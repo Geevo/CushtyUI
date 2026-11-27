@@ -109,8 +109,16 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// <summary>Each drag out of the window the app began, in order, with how to end it.</summary>
     public List<HeadlessDragOut> DragsOut { get; } = [];
 
+    /// <summary>Whether drags out can begin, true unless a test says otherwise to try a system with none.</summary>
+    public bool CanDragOut { get; set; } = true;
+
     public bool BeginDragOut(DragOutData data, Action<DragOutResult> ended)
     {
+        if (!CanDragOut)
+        {
+            return false;
+        }
+
         DragsOut.Add(new HeadlessDragOut(data, ended));
         return true;
     }

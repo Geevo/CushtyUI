@@ -170,6 +170,28 @@ internal static unsafe class X11DragOut
     /// Starts the drag from <paramref name="sdlWindow"/> on SDL's connection <paramref name="sdlDisplay"/>. False
     /// where it can't: the button already up, the pointer not to be had, or a drag going on.
     /// </summary>
+    private static int s_libraryFound; // 0 not looked for yet, 1 found, -1 not there
+
+    /// <summary>libX11 is there to drag with (SDL may have found its X11 functions another way).</summary>
+    public static bool Available
+    {
+        get
+        {
+            if (s_libraryFound == 0)
+            {
+                bool found = NativeLibrary.TryLoad(X11Lib, out nint library);
+                if (found)
+                {
+                    NativeLibrary.Free(library);
+                }
+
+                s_libraryFound = found ? 1 : -1;
+            }
+
+            return s_libraryFound > 0;
+        }
+    }
+
     public static bool Begin(nint sdlDisplay, nint sdlWindow, DragOutData data, Action<DragOutResult> ended)
     {
         if (s_active || sdlDisplay == 0 || sdlWindow == 0)

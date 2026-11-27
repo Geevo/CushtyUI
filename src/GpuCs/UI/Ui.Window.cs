@@ -28,6 +28,12 @@ public sealed partial class Ui<TMsg>
     public bool WindowActive { get; internal set; } = true;
 
     /// <summary>
+    /// A drag out of the window to another app can begin here (<c>UiContext.BeginDragOut</c>), so a page can show
+    /// one only where it works. Set by the host before each pass.
+    /// </summary>
+    public bool CanDragOut { get; internal set; }
+
+    /// <summary>
     /// How the desktop draws its windows' frames, which <see cref="TitleBar"/> and <see cref="WindowButtons"/> follow:
     /// KWin's Breeze under Plasma, libadwaita's elsewhere (<see cref="FrameStyle.Current"/>). Set by the host.
     /// </summary>

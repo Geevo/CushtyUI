@@ -50,6 +50,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     // Tooltips: the element under the pointer that has one, when its bubble is due, and the one shown.
     private int _tooltipOwner = -1;
     private string? _tooltipText;
+    private System.Numerics.Vector2 _tooltipAt; // where the pointer rested as it showed: the bubble goes by it
     private double _tooltipDue = double.PositiveInfinity, _tooltipHiddenAt = double.NegativeInfinity;
 
     /// <summary>
@@ -1970,6 +1971,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             {
                 RenderStats.TooltipShownFor = _tooltipOwner;
                 _tooltipText = text;
+                _tooltipAt = new System.Numerics.Vector2(_pointerX, _pointerY);
                 _invalid = true;
             }
         }
@@ -2609,6 +2611,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         _ui.CustomFrame = ui.Frame == WindowFrame.Custom;
         _ui.WindowMaximized = ui.IsMaximized;
         _ui.WindowActive = ui.IsActive;
+        _ui.CanDragOut = ui.CanDragOut;
         _ui.FrameStyle = ui.FrameStyle;
         // A pass can leave a virtualised list needing other rows (first layout, a resize): describe again.
         // Twice is enough: the second pass is laid out at the sizes the first one settled.
@@ -2623,7 +2626,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
             if (RenderStats.TooltipShownFor > 0)
             {
-                _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor);
+                _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor, _tooltipAt);
             }
 
             Tree.Update(_ui, ui.Now, animate);

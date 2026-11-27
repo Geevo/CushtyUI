@@ -49,4 +49,10 @@ public interface IWindowControls
     /// the platform can't, and then <paramref name="ended"/> is never called.
     /// </summary>
     bool BeginDragOut(DragOutData data, Action<DragOutResult> ended) => false;
+
+    /// <summary>
+    /// <see cref="BeginDragOut"/> can work in this window, so a page can offer a drag out, or skip preparing files
+    /// for one, before it asks: false where the platform has no drag source.
+    /// </summary>
+    bool CanDragOut => false;
 }

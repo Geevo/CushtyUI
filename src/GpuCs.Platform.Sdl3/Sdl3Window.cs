@@ -629,6 +629,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     }
 
     /// <inheritdoc/>
+    public bool CanDragOut => VideoDriver switch
+    {
+        "wayland" => WaylandDragOut.Available,
+        "x11" => X11DragOut.Available,
+        _ => false, // Windows and macOS: not done yet
+    };
+
+    /// <inheritdoc/>
     public bool BeginDragOut(DragOutData data, Action<DragOutResult> ended)
     {
         if (VideoDriver == "wayland")

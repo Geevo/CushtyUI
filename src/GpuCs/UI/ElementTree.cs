@@ -244,6 +244,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
         public Vector2 Point;
         public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
+        public bool HasPointer;         // a tooltip: by Pointer, where the pointer rested (window logical px)
+        public Vector2 Pointer;
         public bool Draggable;
         public WindowPart WindowPart;   // WindowDrag() or a caption button
         public DragAxis DragAxis;
@@ -1101,7 +1103,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 || node.MatchAnchorWidth != desc.MatchAnchorWidth
                 || node.HasPoint != desc.HasPoint
                 || node.Point != desc.Point
-                || node.Follow != desc.Follow;
+                || node.Follow != desc.Follow
+                || node.HasPointer != desc.HasPointer
+                || node.Pointer != desc.Pointer;
             if (overlay != node.Overlay || (overlay && placementChanged))
             {
                 node.Overlay = overlay;
@@ -1110,6 +1114,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.HasPoint = desc.HasPoint;
                 node.Point = desc.Point;
                 node.Follow = desc.Follow;
+                node.HasPointer = desc.HasPointer;
+                node.Pointer = desc.Pointer;
                 node.ArrangeDirty = true;
                 _orderDirty = true;
             }
@@ -6415,6 +6421,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Gap between a popup and its anchor, and the least distance it keeps from the window edge.</summary>
     public const float PopupGap = 4;
 
+    // A tooltip on an element taller than this goes just below the pointer, PointerReach under where it rested (a
+    // cursor's height, so the bubble doesn't cover what the pointer is on), not under the element's bottom edge.
+    internal const float TallTooltipAnchor = 48;
+    internal const float PointerReach = 20;
+
     /// <summary>The least distance a dialog keeps from the window's edge.</summary>
     public const float DialogMargin = 24;
 
@@ -6528,6 +6539,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             width = MathF.Max(width, anchorRect.Width);
         }
 
+        if (node.HasPointer && anchorRect.Height > TallTooltipAnchor)
+        {
+            // A tooltip on a tall element, a card or a pane: below the pointer, as a browser places a title, rather
+            // than under the element's bottom edge far from it.
+            float bottom = MathF.Min(anchorRect.Bottom, node.Pointer.Y + PointerReach);
+            anchorRect = new RectF(anchorRect.X, anchorRect.Y, anchorRect.Width, MathF.Max(0, bottom - anchorRect.Y));
+        }
+
         width = MathF.Min(width, MathF.Max(0, win.Width - (2 * Margin)));
         float x, y;
         float roomBelow = win.Bottom - Margin - anchorRect.Y, roomAbove = anchorRect.Y - (win.Y + Margin);
@@ -6554,6 +6573,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // Its start on the anchor's, or its end on the anchor's end; either way kept in the window.
             bool atEnd = node.Placement is PopupPlacement.BelowEnd or PopupPlacement.AboveEnd;
             float start = atEnd ? anchorRect.Right - width : anchorRect.X;
+            if (node.HasPointer)
+            {
+                // A tooltip: centred under the pointer where it rests, so a wide row's isn't far off at the row's
+                // left edge; a small control's starts on its left as before.
+                start = MathF.Max(anchorRect.X, node.Pointer.X - (width / 2));
+            }
+
             x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - width));
         }
         else

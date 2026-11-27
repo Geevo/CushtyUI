@@ -193,6 +193,12 @@ public sealed class UiContext : ICompositorSink
         return true;
     }
 
+    /// <summary>
+    /// <see cref="BeginDragOut"/> can work in this window: ask before preparing files for a drag out, or before
+    /// offering one, as it says so only when it's called. False on Windows and macOS for now, true headless.
+    /// </summary>
+    public bool CanDragOut => WindowControls?.CanDragOut ?? false;
+
     /// <summary>A drag out began in this pass: the app ends its press before the next event.</summary>
     internal bool DragOutBegun { get; set; }
 

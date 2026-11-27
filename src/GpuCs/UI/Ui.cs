@@ -106,6 +106,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
     public Vector2 Point;
     public bool Follow;             // a DragPreview: at Point, kept in the window without flipping, never hit
+    public bool HasPointer;         // a tooltip: by Pointer, where the pointer rested (window logical px)
+    public Vector2 Pointer;
     public bool Draggable;          // Draggable(): a drag source carrying Payload
     public WindowPart WindowPart;   // WindowDrag() or a caption button: the host moves, maximizes or closes the window
     public DragAxis DragAxis;       // Draggable(payload, axis): the drag moves only along this axis
@@ -2024,16 +2026,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// A tooltip bubble below the element with visual id <paramref name="anchorVisualId"/>. <c>UiApp</c>
-    /// adds it at the root after <c>Render</c> when a <c>Tooltip</c> is due.
+    /// A tooltip bubble below the element with visual id <paramref name="anchorVisualId"/>, centred under the
+    /// pointer where it rested, <paramref name="pointer"/>, but starting no further left than the element; on a tall
+    /// element, just below the pointer. <c>UiApp</c> adds it at the root after <c>Render</c> when a <c>Tooltip</c>
+    /// is due.
     /// </summary>
-    internal void TooltipBubble(string text, int anchorVisualId)
+    internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer)
     {
         Element<TMsg> element = PopupCore(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
         desc.AnchorVisual = anchorVisualId;
         desc.MatchAnchorWidth = false;
+        desc.HasPointer = true;
+        desc.Pointer = pointer;
         desc.Role = Role.Tooltip;
         using (element.Begin())
         {

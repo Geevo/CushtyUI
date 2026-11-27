@@ -4,6 +4,7 @@ using GpuCs.Desktop;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Scene;
+using GpuCs.Text.FreeType;
 using GpuCs.UI;
 using SceneT = GpuCs.Scene.Scene;
 
@@ -51,6 +52,60 @@ public class TooltipTests
         host.Send(app, PlatformEventKind.PointerDown, buttonBounds.X + 6, buttonBounds.Y + 6);
         await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
         await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(double.PositiveInfinity);
+    }
+
+    // A file manager's row is wide and its tooltip was under the row's left edge, far from the pointer resting at
+    // its right: it's centred under the pointer now, and still starts no further left than its element.
+    [Test]
+    public async Task ATooltipShowsUnderThePointerOnAWideElement()
+    {
+        var (host, app) = ControlFixtures.Start();
+        int button = ControlFixtures.Child(app.AppTree, 2);
+        RectF buttonBounds = app.AppTree.LayoutRect(button);
+        float pointerX = buttonBounds.Right - 4;
+        host.Send(app, PlatformEventKind.PointerMove, pointerX, buttonBounds.Y + 5);
+        host.Clock.Advance(app.TooltipDelay);
+        app.OnTimer(host.Ui);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(button);
+        int bubble = app.AppTree.ChildAt(ElementTree<Msg>.RootVisualId, 3);
+        RectF bubbleBounds = app.AppTree.LayoutRect(bubble);
+        await Assert.That(bubbleBounds.Width).IsLessThan(buttonBounds.Width);
+        await Assert.That(bubbleBounds.X + (bubbleBounds.Width / 2)).IsEqualTo(pointerX).Within(0.5f);
+        await Assert.That(bubbleBounds.Y).IsEqualTo(buttonBounds.Bottom + ElementTree<Msg>.PopupGap);
+    }
+
+    // On a tall element the bubble goes just below the pointer, not under the element's bottom edge, and stays
+    // centred under it.
+    [Test]
+    public async Task ATooltipShowsJustBelowThePointerOnATallElement()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TallCardApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF card = host.Find("Order 1042").Bounds;
+        float pointerX = card.Right - 30;
+        float pointerY = card.Y + 20;
+        host.PointerMove(pointerX, pointerY);
+        host.Advance(1);
+        RectF bubble = host.Find("Placed on Monday", Role.Tooltip).Bounds;
+        await Assert.That(bubble.Y).IsEqualTo(pointerY + ElementTree<Msg>.PointerReach + ElementTree<Msg>.PopupGap)
+            .Within(0.5f);
+        await Assert.That(bubble.Y).IsLessThan(card.Bottom);
+        await Assert.That(bubble.X + (bubble.Width / 2)).IsEqualTo(pointerX).Within(0.5f);
+    }
+
+    private sealed class TallCardApp : UiApp<Msg>
+    {
+        protected override void Render(Ui<Msg> ui)
+        {
+            ui.Root.Padding(20);
+            ui.Box().Key(1).Width(400).Height(240).Label("Order 1042").Tooltip("Placed on Monday");
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+        }
     }
 
     [Test]

@@ -757,7 +757,13 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            if (_outcome.Length > 0)
+            if (!ui.CanDragOut)
+            {
+                // Asked before the drag, so a file manager needn't prepare files the system can't take.
+                ui.Text("This system can't drag out to other apps yet.", key: 3, fontSize: Look.Small,
+                    textColor: theme.MutedText);
+            }
+            else if (_outcome.Length > 0)
             {
                 ui.Text(_outcome, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }

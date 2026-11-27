@@ -127,6 +127,51 @@ public class DragOutTests
         await Assert.That(app.UpCancelled).IsFalse();
     }
 
+    private sealed class AskingApp : UiApp<TableMsg>
+    {
+        public bool RenderSaw;
+        public bool CommandSaw;
+        public bool Begun;
+
+        protected override void Render(Ui<TableMsg> ui)
+        {
+            RenderSaw = ui.CanDragOut;
+            ui.Text("Report 1.txt").Key(1).OnClick(new TableMsg(1));
+        }
+
+        protected override void Update(UiContext ui, TableMsg message)
+        {
+            CommandSaw = ui.CanDragOut;
+            Begun = ui.BeginDragOut(DragOutData.FromFiles("/home/me/Report 1.txt"));
+        }
+    }
+
+    // A page asks before it prepares files for a drag out, in a render or a command: a system that can't take one
+    // says so before any work is done, rather than only when the files are ready.
+    [Test]
+    public async Task APageCanAskWhetherADragOutWillWorkBeforeItBegins()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AskingApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.RenderSaw).IsTrue();
+        host.Click("Report 1.txt");
+        host.Settle();
+        await Assert.That(app.CommandSaw).IsTrue();
+        await Assert.That(app.Begun).IsTrue();
+
+        host.WindowControls.CanDragOut = false;
+        host.Resize(320, 200); // renders again
+        host.Settle();
+        await Assert.That(app.RenderSaw).IsFalse();
+        host.Click("Report 1.txt");
+        host.Settle();
+        await Assert.That(app.CommandSaw).IsFalse();
+        await Assert.That(app.Begun).IsFalse();
+        await Assert.That(host.WindowControls.DragsOut).Count().IsEqualTo(1);
+    }
+
     [Test]
     public async Task UriListEscapesWhatAnAddressCantHold()
     {
