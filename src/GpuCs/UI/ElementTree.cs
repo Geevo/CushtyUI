@@ -522,6 +522,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         DropDisabledInteraction();
+        CheckHeld();
         RestoreListFocus();
         SyncToasts();
         if (themeChanged)
@@ -1879,7 +1880,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (_held >= 0 && _nodes[_held].Disabled)
         {
-            _held = -1;
+            GiveUpHeld();
         }
 
         if (_selecting >= 0 && _nodes[_selecting].Disabled)
@@ -2004,7 +2005,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (_held == index)
         {
-            _held = -1;
+            GiveUpHeld();
         }
 
         if (_moveOwner == index)

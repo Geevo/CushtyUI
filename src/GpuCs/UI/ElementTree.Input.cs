@@ -11,6 +11,9 @@ public sealed partial class ElementTree<TMsg>
 {
     private int _held = -1;      // the element with OnDrag that holds the pointer
     private int _moveOwner = -1; // the element with OnPointerMove the pointer was last over
+    private PointerDrag? _heldDrag; // the held element's drag and message, kept to give it up after the element is gone
+    private TMsg _heldMessage = default!;
+    private bool _heldGivenUp;
 
     private bool TakesFocus(int node) => _nodes[node].HasInput && _inputs[node].TakesFocus;
 
@@ -122,6 +125,8 @@ public sealed partial class ElementTree<TMsg>
         LastCommands = 0;
         FocusForPress(node);
         _held = node;
+        _heldDrag = _inputs[node].Drag;
+        _heldMessage = _inputs[node].DragMessage;
         if (_nodes[node].Paint.HasPressedFill)
         {
             _pressed = node;
@@ -162,7 +167,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (!_nodes[node].Alive || !_nodes[node].HasInput || _inputs[node].Drag is not { } drag)
         {
-            _held = -1;
+            GiveUpHeld();
             return false;
         }
 
@@ -194,16 +199,18 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
+        if (!_nodes[node].Alive || !_nodes[node].HasInput || _inputs[node].Drag is not { } drag)
+        {
+            GiveUpHeld();
+            return true;
+        }
+
         _held = -1;
+        _heldDrag = null;
         if (_pressed == node && !_nodes[node].HasClick) // a clickable one is released by PointerUp, which clicks it
         {
             _pressed = -1;
             SyncPaint(node, interaction: true);
-        }
-
-        if (!_nodes[node].Alive || !_nodes[node].HasInput || _inputs[node].Drag is not { } drag)
-        {
-            return true;
         }
 
         drag.Phase = DragPhase.Up;
@@ -223,6 +230,71 @@ public sealed partial class ElementTree<TMsg>
 
         message = _inputs[node].DragMessage;
         return true;
+    }
+
+    /// <summary>
+    /// The held element's drag was given up since the host last asked: its element went, was disabled or a modal
+    /// opened over it, and the cancelled release is queued (<see cref="TryTakeMessage"/>). A move not yet delivered is
+    /// stale then: the drag already reads as released.
+    /// </summary>
+    public bool TakeHeldGivenUp()
+    {
+        bool givenUp = _heldGivenUp;
+        _heldGivenUp = false;
+        return givenUp;
+    }
+
+    // The held element went, was disabled, lost its OnDrag or a modal opened over it: its drag hears a cancelled
+    // release, as for Escape, rather than holding on to a press that will never be released.
+    private void GiveUpHeld()
+    {
+        _held = -1;
+        PointerDrag? drag = _heldDrag;
+        _heldDrag = null;
+        if (drag == null)
+        {
+            return;
+        }
+
+        drag.Phase = DragPhase.Up;
+        drag.Cancelled = true;
+        _heldGivenUp = true;
+        if (drag.Fire(out bool redraw))
+        {
+            QueueMessage(_heldMessage);
+        }
+
+        if (redraw)
+        {
+            _renderRequested = true;
+        }
+    }
+
+    // After an update: the held element still takes the pointer, under no modal it isn't in, or its drag is given up.
+    private void CheckHeld()
+    {
+        if (_held < 0)
+        {
+            return;
+        }
+
+        int held = _held;
+        int modal = TopModal();
+        bool hasDrag = _nodes[held].Alive && _nodes[held].HasInput && _inputs[held].Drag != null;
+        if (hasDrag && (modal < 0 || IsInside(held, modal)))
+        {
+            _heldDrag = _inputs[held].Drag;
+            _heldMessage = _inputs[held].DragMessage;
+            return;
+        }
+
+        if (_pressed == held)
+        {
+            _pressed = -1;
+            SyncInteraction(held);
+        }
+
+        GiveUpHeld();
     }
 
     /// <summary>

@@ -2745,6 +2745,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             Tree.FlushScrollbarDrag(ui.Now);
             _pacedInputStamp = 0; // sent within this rebuild's own input, if any
         }
+        // The held OnDrag element went: its cancelled release is owed, and a move not yet delivered would come after.
+        if (Tree.TakeHeldGivenUp())
+        {
+            _slidePending = false;
+        }
+
         // The render moved focus off a field (its popup closed): what that read back goes in now.
         if (Tree.TryTakeMessage(out TMsg owed))
         {

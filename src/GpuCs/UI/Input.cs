@@ -50,7 +50,8 @@ public class PointerDrag
     public KeyModifiers Modifiers { get; internal set; }
 
     /// <summary>
-    /// On Up: the drag was given up (Escape, or the window lost the pointer), not released over the window.
+    /// On Up: the drag was given up (Escape, the window lost the pointer, or the element went, was disabled or had a
+    /// modal opened over it), not released over the window.
     /// </summary>
     public bool Cancelled { get; internal set; }
 
