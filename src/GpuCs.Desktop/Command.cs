@@ -37,6 +37,24 @@ public readonly struct Command : IEquatable<Command>
     /// <summary>Whether this is a command or the default value, which does nothing.</summary>
     public bool IsSet => _handler != null;
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Delegate, string> Names =
+        new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// Gives <paramref name="handler"/> a name a report can use, <c>InboxPage.Archive</c>; the build does it for each
+    /// <c>[Command]</c> method, once, as its handler is made.
+    /// </summary>
+    public static THandler Named<THandler>(THandler handler, string name)
+        where THandler : Delegate
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        Names.TryAdd(handler, name);
+        return handler;
+    }
+
+    /// <summary>The method this command calls, as <see cref="Named"/> gave it; null for one never named.</summary>
+    public string? Name => _handler != null && Names.TryGetValue(_handler, out string? name) ? name : null;
+
     /// <summary>A command that calls <paramref name="handler"/> on <paramref name="target"/>.</summary>
     public static Command Of<TTarget>(TTarget target, Action<TTarget> handler)
         where TTarget : class

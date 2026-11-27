@@ -29,7 +29,7 @@ internal sealed class LiveScript
                                             no row was hit
           measure                           start the summary's frame times and counts over, and this script's own
           report                            what the app's thread allocated since measure, keystrokes that allocated,
-                                            and gaps
+                                            gaps, and the slowest command and Render, named
           quit                              report (if measuring) and close the window
         """;
 
@@ -142,19 +142,27 @@ internal sealed class LiveScript
         ISemanticTree? tree,
         Func<double> firstPresent,
         Action resetStats,
-        Func<int, float, bool>? reveal)
+        Func<int, float, bool>? reveal,
+        IInspected? app = null)
     {
         _tree = tree;
         _firstPresent = firstPresent;
         _resetStats = resetStats;
         _reveal = reveal;
+        _app = app;
         return this;
     }
 
+    private IInspected? _app; // the app, whose slowest command and render the report names
+
+    /// <summary>Where the report goes; the console's output unless a test reads it.</summary>
+    public TextWriter Output { get; set; } = Console.Out;
+
     internal LiveScript Bind(DesktopApp app, RenderLoop render)
     {
-        Func<int, float, bool>? reveal = app is IInspected inspected ? inspected.Reveal : null;
-        return Bind(app.SemanticTree, () => render.FirstPresentTime, render.RequestStatsReset, reveal);
+        IInspected? inspected = app as IInspected;
+        Func<int, float, bool>? reveal = inspected != null ? inspected.Reveal : null;
+        return Bind(app.SemanticTree, () => render.FirstPresentTime, render.RequestStatsReset, reveal, inspected);
     }
 
     private sealed class RevealPending : Exception;
@@ -351,6 +359,7 @@ internal sealed class LiveScript
                 _frames = _gapFrames = 0;
                 _worstGap = 0;
                 _ownBytes = 0;
+                _app?.StartWorkTimesOver();
                 _alloc0 = GC.GetAllocatedBytesForCurrentThread(); // last, so nothing above counts
                 return false;
             case "report":
@@ -523,21 +532,36 @@ internal sealed class LiveScript
     private void Report(double now)
     {
         long bytes = GC.GetAllocatedBytesForCurrentThread() - _alloc0 - _ownBytes; // before anything here is formatted
-        Console.WriteLine(
+        Output.WriteLine(
             $"[live] measured {now - _measured0:F1} s: the app's thread allocated {bytes} bytes "
                 + $"(the script's own lookups, {_ownBytes} bytes, left out)");
         if (_keystrokes > 0)
         {
-            Console.WriteLine(
+            Output.WriteLine(
                 $"[live] typing: {_allocatingKeystrokes} of {_keystrokes} keystrokes allocated "
                     + $"({_keystrokeBytes} bytes)");
         }
 
         if (_frames > 0)
         {
-            Console.WriteLine(
+            Output.WriteLine(
                 $"[live] thumb drag: {_gapFrames} of {_frames} presented frames showed a gap in the list; "
                     + $"largest {_worstGap:F0} px");
+        }
+
+        if (_app is { } app)
+        {
+            WorkTimes slowest = app.SlowestWork;
+            if (slowest.Command != null)
+            {
+                Output.WriteLine($"[live] slowest command: {slowest.Command}, {slowest.CommandSeconds * 1000:F1} ms");
+            }
+
+            if (slowest.RenderSeconds > 0)
+            {
+                string after = slowest.RenderAfter != null ? $", after {slowest.RenderAfter}" : "";
+                Output.WriteLine($"[live] slowest Render: {slowest.RenderSeconds * 1000:F1} ms{after}");
+            }
         }
     }
 

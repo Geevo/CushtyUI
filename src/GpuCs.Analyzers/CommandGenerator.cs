@@ -204,6 +204,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
         const string Context = "global::GpuCs.Desktop.UiContext";
         foreach (CommandMethod method in methods)
         {
+            string name = type.Name + "." + method.Name;
             string field = "s_" + char.ToLowerInvariant(method.Name[0]) + method.Name.Substring(1) + "Command";
             string member = method.Name + "Command";
             if (method.ValueType == null)
@@ -214,7 +215,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 string call = method.TakesContext
                     ? $"static (target, ui) => target.{method.Name}(ui)"
                     : $"static target => target.{method.Name}()";
-                text.AppendLine($"    private static readonly {handler} {field} = {call};");
+                text.AppendLine(
+                    $"    private static readonly {handler} {field} = {Command}.Named<{handler}>({call}, \"{name}\");");
                 text.AppendLine($"    /// <summary>Calls <see cref=\"{method.Name}\"/>.</summary>");
                 text.AppendLine($"    {method.Access} {Command} {member} => {Command}.Of(this, {field});");
             }
@@ -226,7 +228,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 string call = method.TakesContext
                     ? $"static (target, ui, value) => target.{method.Name}(ui, value)"
                     : $"static (target, value) => target.{method.Name}(value)";
-                text.AppendLine($"    private static readonly {handler} {field} = {call};");
+                text.AppendLine(
+                    $"    private static readonly {handler} {field} = {Command}.Named<{handler}>({call}, \"{name}\");");
                 text.AppendLine(
                     $"    /// <summary>Calls <see cref=\"{method.Name}\"/> with " +
                     $"<paramref name=\"{method.ValueName}\"/>.</summary>");

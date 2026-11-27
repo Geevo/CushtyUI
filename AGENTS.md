@@ -49,8 +49,8 @@ The loop for a page you wrote:
 7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.
 
 8. On a real desktop, `--live "<script>"` drives the real window at real speed through the same input
-   path as a person, and `quit` prints frame times, input to present and what the app's thread allocated
-   since `measure`: `Gallery --live 'click "Inbox" tab; wait 1; wheel "Inbox" list 3; measure; wheel "Inbox" list 10; quit'`.
+   path as a person, and `quit` prints frame times, input to present, what the app's thread allocated
+   and the slowest command and Render, named, since `measure`: `Gallery --live 'click "Inbox" tab; wait 1; wheel "Inbox" list 3; measure; wheel "Inbox" list 10; quit'`.
    `--live help` lists its commands. The benchmarks in the README are such scripts.
 
 `help` in the script lists every command. From C#, `HeadlessHost` does the same (`host.Check()`,

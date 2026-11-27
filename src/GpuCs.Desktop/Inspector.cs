@@ -24,7 +24,20 @@ internal interface IInspected
     long AppRenderAllocatedBytes { get; }
     bool Reveal(int visualId, float margin);
     void InspectorClosed(Inspector inspector);
+    /// <summary>The slowest Update and Render since <see cref="StartWorkTimesOver"/>, for the live report.</summary>
+    WorkTimes SlowestWork { get; }
+    void StartWorkTimesOver();
 }
+
+/// <summary>
+/// The slowest <c>Update</c> (a command) and <c>Render</c> in a stretch, in seconds, the command's name and the
+/// command the render followed (null when none had come).
+/// </summary>
+internal readonly record struct WorkTimes(
+    double CommandSeconds,
+    string? Command,
+    double RenderSeconds,
+    string? RenderAfter);
 
 /// <summary>
 /// A window that shows another window's elements: their tree, and for the one picked, what it is, where it is, how it

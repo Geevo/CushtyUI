@@ -47,7 +47,8 @@ public class LiveScriptTests
     {
         int resets = 0;
         double end = host.Now + 60;
-        script.Bind(app.SemanticTree, () => 0, () => resets++, app is IInspected inspected ? inspected.Reveal : null);
+        IInspected? inspected = app as IInspected;
+        script.Bind(app.SemanticTree, () => 0, () => resets++, inspected != null ? inspected.Reveal : null, inspected);
         while (host.Now < end && !host.QuitRequested)
         {
             script.Step(host.Ui);
@@ -84,6 +85,26 @@ public class LiveScriptTests
         await Assert.That(resets).IsEqualTo(1);
         await Assert.That(host.QuitRequested).IsTrue();
         await Assert.That(script.Failed).IsFalse();
+    }
+
+    // The report names the slowest command by its [Command] method, and the slowest Render with the command before it.
+    [Test]
+    public async Task TheReportNamesTheSlowestCommandAndRender()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SlowWorkPage();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        var script = LiveScript.Parse("""measure; click "Quick"; click "Slow"; click "Quick"; wait 0.1; quit""");
+        using var report = new StringWriter();
+        script.Output = report;
+        Run(host, app, script);
+
+        string text = report.ToString();
+        await Assert.That(script.Failed).IsFalse();
+        await Assert.That(text).Contains("[live] slowest command: SlowWorkPage.Slow, ");
+        await Assert.That(text).Contains(" ms, after SlowWorkPage.Slow");
+        await Assert.That(app.Quick).IsEqualTo(2);
     }
 
     // Dragging a long list's scrollbar thumb up and down, the pointer moving a thousand times a second as a real
@@ -160,5 +181,38 @@ public class LiveScriptTests
         Run(host, app, script);
         await Assert.That(script.Failed).IsFalse();
         await Assert.That(app.Clicks).IsEqualTo(1);
+    }
+}
+
+// A quick command and a slow one, whose render after is slow too.
+internal sealed partial class SlowWorkPage : UiApp
+{
+    public int Quick;
+    private bool _heavy;
+
+    [Command]
+    private void QuickOne()
+    {
+        Quick++;
+        _heavy = false;
+    }
+
+    [Command]
+    private void Slow()
+    {
+        Thread.Sleep(40);
+        _heavy = true;
+    }
+
+    protected override void Render(Ui<Command> ui)
+    {
+        ui.Root.Padding(10).Gap(10);
+        if (_heavy)
+        {
+            Thread.Sleep(30);
+        }
+
+        ui.Button(QuickOneCommand, "Quick", key: 1);
+        ui.Button(SlowCommand, "Slow", key: 2);
     }
 }

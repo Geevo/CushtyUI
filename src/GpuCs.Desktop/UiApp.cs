@@ -520,6 +520,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     {
         SynchronizationContext? outer = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_sync);
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             Update(ui, message);
@@ -527,7 +528,65 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         finally
         {
             SynchronizationContext.SetSynchronizationContext(outer);
+            long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            if (took > _slowestUpdate)
+            {
+                _slowestUpdate = took;
+                _slowestMessage = message;
+            }
+
+            _lastMessage = message;
+            _delivered = true;
         }
+    }
+
+    // The slowest Update and Render since the times were last started over (the live script's measure), the message
+    // each came from, and the last message delivered, which the next render follows.
+    private long _slowestUpdate, _slowestRender;
+    private TMsg _slowestMessage, _lastMessage, _slowestRenderAfter;
+    private bool _delivered, _renderAfterMessage;
+
+    // Times one Render, keeping it if it's the slowest.
+    private void TimedRender(Ui<TMsg> ui)
+    {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        Render(ui);
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        if (took > _slowestRender)
+        {
+            _slowestRender = took;
+            _slowestRenderAfter = _lastMessage;
+            _renderAfterMessage = _delivered;
+        }
+    }
+
+    // A message as a report names it: a command by its method, anything else as it prints.
+    private static string MessageName(TMsg message)
+    {
+        if (typeof(TMsg) == typeof(Command))
+        {
+            Command command = System.Runtime.CompilerServices.Unsafe.As<TMsg, Command>(ref message);
+            return command.Name ?? "a command made without [Command]";
+        }
+
+        return message.ToString() ?? typeof(TMsg).Name;
+    }
+
+    WorkTimes IInspected.SlowestWork
+    {
+        get
+        {
+            double seconds = 1.0 / System.Diagnostics.Stopwatch.Frequency;
+            string? command = _slowestUpdate > 0 ? MessageName(_slowestMessage) : null;
+            string? after = _renderAfterMessage ? MessageName(_slowestRenderAfter) : null;
+            return new WorkTimes(_slowestUpdate * seconds, command, _slowestRender * seconds, after);
+        }
+    }
+
+    void IInspected.StartWorkTimesOver()
+    {
+        _slowestUpdate = _slowestRender = 0;
+        _delivered = _renderAfterMessage = false;
     }
 
     // The app's timer, with its context current as in Deliver, so an await begun in OnTick carries on on this thread
@@ -2673,7 +2732,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             _ui.Reset(ui.Width, ui.Height);
             _ui.Now = ui.Now;
             long renderBefore = GC.GetAllocatedBytesForCurrentThread();
-            Render(_ui);
+            TimedRender(_ui);
             RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
             if (RenderStats.TooltipShownFor > 0)
             {
@@ -2729,7 +2788,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             // A row revealed out of the part of a long document laid out: the rows round it are described now.
             _ui.Reset(ui.Width, ui.Height);
             _ui.Now = ui.Now;
-            Render(_ui);
+            TimedRender(_ui);
             Tree.Update(_ui, ui.Now, animate);
         }
 
