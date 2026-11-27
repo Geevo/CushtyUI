@@ -349,6 +349,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     public bool ReducedTransparency { get; internal set; }
 
+    /// <summary>
+    /// The text size the OS asks for, as a multiple: every text's size is this times what the page gives it, the
+    /// theme's <see cref="Theme.FontSize"/> or <c>FontSize(n)</c>, so 1.25 makes 14 px text 17.5 px. Set by the host
+    /// before each pass from <c>UiContext.TextScale</c>.
+    /// </summary>
+    public float TextScale { get; internal set; } = 1;
+
     /// <summary>Viewport size in logical pixels for this pass.</summary>
     public float Width { get; private set; }
     public float Height { get; private set; }
@@ -2359,7 +2366,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.HasText = true;
         desc.TextStart = start;
         desc.TextLength = CharCount - start;
-        desc.Text.Size = Theme.FontSize;
+        desc.Text.Size = Theme.FontSize * TextScale;
         desc.Paint.TextColor = Theme.Text;
         return element;
     }
@@ -3587,9 +3594,10 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
 
     // Text -----------------------------------------------------------------------------------
 
+    /// <summary>The text's size in logical px, times the OS's text size (<see cref="Ui{TMsg}.TextScale"/>).</summary>
     public Element<TMsg> FontSize(float size)
     {
-        Desc.Text.Size = size;
+        Desc.Text.Size = size * _ui.TextScale;
         return this;
     }
 

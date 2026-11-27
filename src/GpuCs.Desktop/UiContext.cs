@@ -42,8 +42,30 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public GpuCs.UI.SystemTheme SystemTheme { get; set; }
 
-    /// <summary>Reduced-motion preference: when true, animated property changes snap instead.</summary>
-    public bool ReducedMotion { get; set; }
+    /// <summary>
+    /// Reduced-motion preference: when true, animated property changes snap instead. True while the OS asks for it
+    /// (<see cref="SystemReducedMotion"/>) whatever the app set.
+    /// </summary>
+    public bool ReducedMotion
+    {
+        get => _reducedMotion || SystemReducedMotion;
+        set => _reducedMotion = value;
+    }
+
+    private bool _reducedMotion;
+
+    /// <summary>
+    /// The OS asks for less motion: GNOME's and KDE's animations off or the portal's <c>reduced-motion</c> on Linux,
+    /// "Animation effects" off on Windows. Kept current by the host.
+    /// </summary>
+    public bool SystemReducedMotion { get; set; }
+
+    /// <summary>
+    /// The text size the OS asks for, as a multiple of the page's (GNOME's and KDE's text scaling factor, Windows'
+    /// "Text size"), kept current by the host: 1.25 makes 14 px text 17.5 px. An app may set its own; the OS's
+    /// next change replaces it.
+    /// </summary>
+    public float TextScale { get; set; } = 1;
 
     /// <summary>Reduced-transparency preference: when true, glass draws the theme's solid surface.</summary>
     public bool ReducedTransparency { get; set; }

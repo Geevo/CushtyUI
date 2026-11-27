@@ -789,6 +789,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
                 break;
             case PlatformEventKind.WindowStateChanged: // maximized, restored, activated: a title bar shows it
+            case PlatformEventKind.SystemPreferencesChanged: // text sizes are the render's, times the OS's
                 _invalid = true;
                 break;
             case PlatformEventKind.PresentationChanged:
@@ -2607,6 +2608,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             _ui.Theme = theme;
             _ui.ReducedTransparency = ui.ReducedTransparency; // the tree fades the colours (MotionMode.Off: one frame)
         }
+
+        _ui.TextScale = ui.TextScale;
 
         _ui.CustomFrame = ui.Frame == WindowFrame.Custom;
         _ui.WindowMaximized = ui.IsMaximized;

@@ -82,6 +82,11 @@ public enum PlatformEventKind : byte
     /// shows (<c>UiContext.IsMaximized</c>, <c>IsActive</c>). Sent by the host after the event that changed it.
     /// </summary>
     WindowStateChanged,
+    /// <summary>
+    /// The OS's reduced motion or text size changed (<c>UiContext.SystemReducedMotion</c>, <c>TextScale</c>). Sent to
+    /// every window.
+    /// </summary>
+    SystemPreferencesChanged,
 }
 
 [Flags]

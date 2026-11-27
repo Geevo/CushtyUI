@@ -113,7 +113,8 @@ means the dialog's element (`click "Refund" button`).
 - Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`, and `Checker(colour,
   ColorF.Transparent, 8)` behind a transparent image).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
-  Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another. A path keeps its end with
+  Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another; the system's reduced motion and
+  text size apply by themselves (`ui.TextScale`; headless `textscale 1.5`, `motion reduced`). A path keeps its end with
   `ellipsisAt: EllipsisAt.Start` (or `Middle`). Code and checksums: `font: FontId.Monospace`, the system's, with
   `bold: true` and `italic: true` staying monospace; tabs stop every 8 spaces, or `tabSize: 4`.
   A checkbox's, radio button's or switch's `textColor:` is its label's.

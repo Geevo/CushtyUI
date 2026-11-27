@@ -75,6 +75,9 @@ public static class DesktopHost
         }
 
         var clock = new SystemAnimationClock();
+        // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
+        Sdl3Window? wakeOnPreferences = null;
+        using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakePlain());
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
 
         using var fonts = FontLibrary.CreateDefault(options.Fonts);
@@ -101,7 +104,8 @@ public static class DesktopHost
             FrameStyle.GtkButtonLayout = layout;
         }
 
-        using var windows = new DesktopWindows(options, clock, fonts, shaper);
+        preferences.WaitForFirstRead();
+        using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
         var mainOptions = new WindowOptions
         {
             Title = options.Title,
@@ -115,6 +119,7 @@ public static class DesktopHost
         DesktopWindow main = windows.Create(mainHandle, show: false);
         UiContext ui = main.Ui;
         Sdl3Window window = main.Window;
+        Volatile.Write(ref wakeOnPreferences, window);
         RenderLoop render = main.Render;
         GpuCs.Imaging.ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
         // Ctrl+C or a kill closes the app the way its window would: the loop ends, the summary prints, OnClosed runs.
@@ -232,6 +237,11 @@ public static class DesktopHost
                         Handle(target.App, target.Ui, in platformEvent);
                     }
 
+                    if (stateChanged && platformEvent.Kind == PlatformEventKind.Activated)
+                    {
+                        preferences.Refresh(); // Windows: no message says its settings changed
+                    }
+
                     if (stateChanged)
                     {
                         var stateEvent = new PlatformEvent
@@ -252,6 +262,7 @@ public static class DesktopHost
             }
 
             windows.DeliverDialogs();
+            preferences.ApplyChanges(open, PreferencesChangedHandler);
             live?.Step(ui);
             for (int i = 0; i < open.Count && !ui.QuitRequested; i++)
             {
@@ -458,6 +469,12 @@ public static class DesktopHost
         Console.WriteLine($"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz");
     }
 
+    private static readonly Action<DesktopWindow, PlatformEvent> PreferencesChangedHandler = (window, platformEvent) =>
+    {
+        window.HadEvents = true;
+        Handle(window.App, window.Ui, in platformEvent);
+    };
+
     internal static void Handle(DesktopApp app, UiContext ui, in PlatformEvent platformEvent)
     {
         switch (platformEvent.Kind)
@@ -536,6 +553,7 @@ public static class DesktopHost
                 app.OnEvent(ui, in platformEvent);
                 return;
             case PlatformEventKind.WindowStateChanged:
+            case PlatformEventKind.SystemPreferencesChanged:
                 app.OnEvent(ui, in platformEvent); // not user input: no latency stamp
                 return;
             default:

@@ -46,6 +46,9 @@ internal sealed class DesktopWindows(
     private UiContext.QuitFlag? _quit;
     private bool _wake;
 
+    /// <summary>The OS's reduced motion and text size, given to each window as it's made.</summary>
+    public SystemPreferences? Preferences { get; init; }
+
     /// <summary>Every window's semantic tree as one, for the accessibility bridge.</summary>
     public WindowSemantics Semantics { get; } = new();
 
@@ -220,6 +223,7 @@ internal sealed class DesktopWindows(
         DesktopHost.ApplySize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         ui.SystemTheme = Sdl3Window.SystemTheme;
+        Preferences?.ApplyTo(ui);
         handle.App.OnStart(ui);
         ui.Commit();
         if (show)

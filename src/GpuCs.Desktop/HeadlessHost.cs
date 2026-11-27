@@ -46,6 +46,15 @@ public sealed record HeadlessOptions
     public SystemTheme SystemTheme { get; init; }
 
     /// <summary>
+    /// The OS's text size the windows start with, as a multiple (<see cref="HeadlessHost.SetSystemPreferences"/>
+    /// changes it); 1 by default, whatever this machine's is, so a script draws the same everywhere.
+    /// </summary>
+    public float TextScale { get; init; } = 1;
+
+    /// <summary>Whether the OS asks for reduced motion as the windows start.</summary>
+    public bool SystemReducedMotion { get; init; }
+
+    /// <summary>
     /// The smallest the app lets its window be (its <see cref="DesktopOptions.MinWidth"/>): <c>sweep</c> checks there.
     /// </summary>
     public int MinWidth { get; init; }
@@ -359,6 +368,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, options.Scale);
         Ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         Ui.SystemTheme = root != null ? root.Ui.SystemTheme : options.SystemTheme;
+        Ui.TextScale = root != null ? root.Ui.TextScale : options.TextScale;
+        Ui.SystemReducedMotion = root != null ? root.Ui.SystemReducedMotion : options.SystemReducedMotion;
         _app.OnStart(Ui);
         Ui.Commit();
         Frame();
@@ -525,6 +536,22 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         {
             var changed = new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = theme };
             root._windows[i].Ui.PostEvent(changed);
+        }
+    }
+
+    /// <summary>
+    /// The OS's reduced motion and text size change, as when the user changes them in the system's settings: every
+    /// window is given them and its app hears <see cref="PlatformEventKind.SystemPreferencesChanged"/>.
+    /// </summary>
+    public void SetSystemPreferences(bool reducedMotion, float textScale)
+    {
+        HeadlessHost root = _root;
+        for (int i = 0; i < root._windows.Count; i++)
+        {
+            UiContext ui = root._windows[i].Ui;
+            ui.SystemReducedMotion = reducedMotion;
+            ui.TextScale = textScale;
+            ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.SystemPreferencesChanged });
         }
     }
 

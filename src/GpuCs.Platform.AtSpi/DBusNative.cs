@@ -75,6 +75,9 @@ internal static unsafe partial class DBus
     public static partial byte* dbus_bus_get_unique_name(nint connection);
 
     [LibraryImport(Lib)]
+    public static partial int dbus_bus_request_name(nint connection, byte* name, uint flags, Error* error);
+
+    [LibraryImport(Lib)]
     public static partial void dbus_bus_add_match(nint connection, byte* rule, Error* error);
 
     [LibraryImport(Lib)]

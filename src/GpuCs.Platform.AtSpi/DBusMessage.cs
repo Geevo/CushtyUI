@@ -95,6 +95,13 @@ internal sealed unsafe class DBusWriter : IDisposable
         Close();
     }
 
+    public void VariantBool(bool value)
+    {
+        Open(DBus.TypeVariant, "b");
+        Bool(value);
+        Close();
+    }
+
     public void VariantDouble(double value)
     {
         Open(DBus.TypeVariant, "d");

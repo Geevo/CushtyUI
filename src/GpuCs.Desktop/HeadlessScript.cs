@@ -76,6 +76,8 @@ public static class HeadlessScript
           size <w> <h>                  resize the window (logical px) and lay out again
           theme light | dark            change the system's light or dark setting (an error if the app keeps a
                                         theme of its own, which it would not follow)
+          textscale <n>                 change the system's text size, as a multiple (1.25 makes 14 px 17.5)
+          motion reduced | full         change the system's reduced motion setting
           capture | shot <file.png> ["name" [role]] [pad=N]
                                         render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0);
                                         with an element, scrolled into view and cut to it and 24 px (or N) around
@@ -715,6 +717,33 @@ public static class HeadlessScript
                 });
                 root.Settle();
                 break;
+            case "textscale":
+                {
+                    string given = words[Arg(words, 1)];
+                    if (!float.TryParse(given, System.Globalization.CultureInfo.InvariantCulture, out float scale)
+                        || scale is < 0.5f or > 3f)
+                    {
+                        throw new ArgumentException($"textscale is a multiple from 0.5 to 3, not \"{given}\"");
+                    }
+
+                    host.SetSystemPreferences(host.Ui.SystemReducedMotion, scale);
+                    root.Settle();
+                    break;
+                }
+
+            case "motion":
+                {
+                    bool reduced = words[Arg(words, 1)].ToLowerInvariant() switch
+                    {
+                        "reduced" => true,
+                        "full" => false,
+                        _ => throw new ArgumentException($"motion is reduced or full, not \"{words[1]}\""),
+                    };
+                    host.SetSystemPreferences(reduced, host.Ui.TextScale);
+                    root.Settle();
+                    break;
+                }
+
             case "click":
                 {
                     bool settle = words[^1] != "nosettle"; // to film what the click starts
