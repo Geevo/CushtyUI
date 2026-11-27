@@ -58,7 +58,25 @@ internal static unsafe class WindowMove
     private static nint s_display, s_queue, s_seat, s_pointer, s_compositor;
     private static void* s_seatIface, s_pointerIface, s_registryIface, s_compositorIface, s_regionIface;
     private static uint s_pressSerial;
+    private static bool s_leftHeld;
     private static bool s_waylandTried;
+    private static nint s_dataDeviceManager;
+    private static void* s_dataDeviceManagerIface;
+
+    /// <summary>The display, once <see cref="PrepareWayland"/> bound the seat; 0 before or where it can't.</summary>
+    public static nint Display => s_display;
+
+    /// <summary>Our seat (version 1), for requests that name it.</summary>
+    public static nint Seat => s_seat;
+
+    /// <summary>The serial of the last left press, as our pointer heard it.</summary>
+    public static uint PressSerial => s_pressSerial;
+
+    /// <summary>The left button is held, as our pointer heard it.</summary>
+    public static bool LeftHeld => s_leftHeld;
+
+    /// <summary>The <c>wl_data_device_manager</c> at version 3 (drag actions), or 0 where there's none.</summary>
+    public static nint DataDeviceManager => s_dataDeviceManager;
 
     /// <summary>
     /// The compositor is KWin (it has a global only KWin has). KWin takes an <c>ack_configure</c> of a serial already
@@ -68,7 +86,7 @@ internal static unsafe class WindowMove
 
     private const uint BtnLeft = 0x110;
 
-    /// <summary>Binds the seat once, the first time a window without a system frame opens on Wayland.</summary>
+    /// <summary>Binds the seat once, the first time a window opens on Wayland.</summary>
     public static void PrepareWayland(nint display)
     {
         if (s_waylandTried || display == 0)
@@ -85,6 +103,7 @@ internal static unsafe class WindowMove
             s_pointerIface = (void*)NativeLibrary.GetExport(library, "wl_pointer_interface");
             s_compositorIface = (void*)NativeLibrary.GetExport(library, "wl_compositor_interface");
             s_regionIface = (void*)NativeLibrary.GetExport(library, "wl_region_interface");
+            s_dataDeviceManagerIface = (void*)NativeLibrary.GetExport(library, "wl_data_device_manager_interface");
             s_display = display;
             s_queue = wl_display_create_queue(display);
             nint wrapper = wl_proxy_create_wrapper(display);
@@ -167,6 +186,18 @@ internal static unsafe class WindowMove
             return;
         }
 
+        if (s_dataDeviceManager == 0 && version >= 3 && Is(interfaceName, "wl_data_device_manager"u8))
+        {
+            WaylandArgument* arguments = stackalloc WaylandArgument[4]; // version 3: set_actions and dnd_finished
+            arguments[0].Unsigned = name;
+            arguments[1].Pointer = (nint)interfaceName;
+            arguments[2].Unsigned = 3;
+            arguments[3].Pointer = 0;
+            s_dataDeviceManager = wl_proxy_marshal_array_flags(
+                registry, 0, s_dataDeviceManagerIface, 3, 0, arguments);
+            return;
+        }
+
         if (s_seat != 0 || !Is(interfaceName, "wl_seat"u8))
         {
             return;
@@ -243,9 +274,13 @@ internal static unsafe class WindowMove
     [UnmanagedCallersOnly]
     private static void OnButton(nint data, nint pointer, uint serial, uint time, uint button, uint state)
     {
-        if (button == BtnLeft && state == 1)
+        if (button == BtnLeft)
         {
-            s_pressSerial = serial;
+            s_leftHeld = state == 1;
+            if (s_leftHeld)
+            {
+                s_pressSerial = serial;
+            }
         }
     }
 

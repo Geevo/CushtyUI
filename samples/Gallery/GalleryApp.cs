@@ -249,7 +249,7 @@ public sealed partial class GalleryApp : UiApp
                 (_motionPage ??= new MotionPage(this)).Render(ui);
                 break;
             case Page.Drag:
-                (_drag ??= new DragPage(Drag)).Render(ui);
+                (_drag ??= new DragPage(Drag, this)).Render(ui);
                 break;
             case Page.Custom:
                 Custom.Render(ui);

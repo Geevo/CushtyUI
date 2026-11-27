@@ -105,15 +105,17 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             Sdl.SDL_SetWindowSize(Handle, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
         }
 
+        if (VideoDriver == "wayland")
+        {
+            // Our own seat and pointer, for a frame's move and a drag out (WindowMove, WaylandDragOut).
+            uint properties = Sdl.SDL_GetWindowProperties(Handle);
+            WindowMove.PrepareWayland(GetPointer(properties, "SDL.window.wayland.display"));
+        }
+
         if (frame == WindowFrame.Custom)
         {
             // The edges resize the window; the title bar's drag, double click and menu are the app's (WindowMove).
             Sdl.SDL_SetWindowHitTest(Handle, &HitTest, (void*)(nint)Id);
-            if (VideoDriver == "wayland")
-            {
-                uint properties = Sdl.SDL_GetWindowProperties(Handle);
-                WindowMove.PrepareWayland(GetPointer(properties, "SDL.window.wayland.display"));
-            }
 
             if (OperatingSystem.IsWindows())
             {
@@ -624,6 +626,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
 
         return false; // macOS: not done yet
+    }
+
+    /// <inheritdoc/>
+    public bool BeginDragOut(DragOutData data, Action<DragOutResult> ended)
+    {
+        if (VideoDriver == "wayland")
+        {
+            nint surface = GetPointer(Sdl.SDL_GetWindowProperties(Handle), "SDL.window.wayland.surface");
+            return WaylandDragOut.Begin(surface, data, ended);
+        }
+
+        return false; // X11, Windows and macOS: not done yet
     }
 
     /// <inheritdoc/>

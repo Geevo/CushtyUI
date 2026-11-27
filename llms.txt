@@ -137,6 +137,9 @@ means the dialog's element (`click "Refund" button`).
   in the command;
   `ui.OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and
   `ui.Now` for anything a render shows by time. Headless: `dragfile "name"` holds one, `dropfile`, `leavedrag`.
+- Drags out to other apps: in an `OnDrag`'s command while it moves, `app.DragOut(ui, DragOutData.FromFiles(path),
+  DraggedOutCommand)` hands the press to the system (Wayland; false elsewhere), and `DragOutAnswer` says Copied,
+  Moved or Cancelled in that command. Headless: `dragout copied` ends the last one.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
   `editor = new TextEditor()`, `onChange: EditedCommand` after each edit, `editor.Value` to read or set; `ui.Select(new
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; `.OnKey(keyState, KeyCommand)` with `keyState =

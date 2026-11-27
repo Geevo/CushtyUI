@@ -172,6 +172,30 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Opens the system's window menu (move, size, minimize, close) at (x, y) in logical px.</summary>
     public bool ShowWindowMenu(float x, float y) => WindowControls?.ShowWindowMenu(x, y) ?? false;
 
+    /// <summary>
+    /// Hands the pointer, held down after a left press in the window, to the system to drag <paramref name="data"/>
+    /// out to another app: files to a file manager or a mail, text to an editor. Call it from <c>Update</c> while an
+    /// <c>OnDrag</c> is held, typically once the pointer leaves the window (<c>drag.WindowPoint</c> outside
+    /// <see cref="Width"/> and <see cref="Height"/>) or as soon as the drag starts. The press ends here: the element's
+    /// drag gets its release as cancelled, and the system keeps the real one. <paramref name="ended"/> hears what the
+    /// target did, on any thread; <c>UiApp.DragOut</c> brings it to <c>Update</c> instead. False where the platform
+    /// can't (headless, it is recorded in <c>HeadlessWindowControls.DragsOut</c>).
+    /// </summary>
+    public bool BeginDragOut(GpuCs.Platform.DragOutData data, Action<GpuCs.Platform.DragOutResult>? ended = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (WindowControls is not { } controls || !controls.BeginDragOut(data, ended ?? (_ => { })))
+        {
+            return false;
+        }
+
+        DragOutBegun = true;
+        return true;
+    }
+
+    /// <summary>A drag out began in this pass: the app ends its press before the next event.</summary>
+    internal bool DragOutBegun { get; set; }
+
     /// <summary>A modal child is open: this window takes no input.</summary>
     public bool Blocked => Window is { ModalChildren: > 0 };
 

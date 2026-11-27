@@ -1,6 +1,6 @@
 // Drag and drop: reordering a list, moving things between groups, placing them anywhere, swiping one away
-// with a pointer drag, and taking files and text from other apps. A drag carries a number the app picks; the
-// app decides what a drop means.
+// with a pointer drag, taking files and text from other apps and giving them to other apps. A drag carries a
+// number the app picks; the app decides what a drop means.
 
 using GpuCs;
 using GpuCs.Desktop;
@@ -11,7 +11,7 @@ using GpuCs.UI;
 using static Parts;
 
 // The drag in progress comes from the window: its payload, where it is and what it carries.
-public sealed partial class DragPage(DragState drag)
+public sealed partial class DragPage(DragState drag, GalleryApp app)
 {
     // Payloads: a task is 1-12, a file 100-107, a sticker from the tray 200-203, a sticker on the board 300-311.
     private const int TaskPayload = 1;
@@ -102,6 +102,12 @@ public sealed partial class DragPage(DragState drag)
     private readonly bool[] _gone = new bool[4];
     private readonly List<string> _droppedFiles = new(16);
     private string? _droppedText;
+    private static readonly string[] OutNames = ["Shopping list.txt", "A line of text"];
+    private const string OutText = "Dragged out of a gpu-cs window.";
+    private const float DragOutDistance = 6; // px the pointer moves before the system takes the drag
+    private readonly PointerDrag[] _outDrag = [new(), new()];
+    private bool _draggingOut;
+    private string _outcome = "";
 
     public void Render(Ui<Command> ui)
     {
@@ -113,6 +119,7 @@ public sealed partial class DragPage(DragState drag)
         BoardCard(ui, 4);
         SwipeCard(ui, 5);
         OtherAppsCard(ui, 6);
+        ToOtherAppsCard(ui, 7);
         DragPreviewFor(ui);
     }
 
@@ -718,6 +725,45 @@ public sealed partial class DragPage(DragState drag)
         }
     }
 
+    // A file and a line of text dragged out to another app. The system draws the drag from the first few px.
+    private void ToOtherAppsCard(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        using (Card(ui, key, "To other apps",
+            "BeginDragOut hands a held drag to the system, which carries files or text to another app: a file " +
+            "manager, an editor, a mail. Drag one out, or onto the box above, which takes it as any app's drop."))
+        {
+            using (ui.Row(key: 1, gap: 10, wrap: true))
+            {
+                for (int chip = 0; chip < OutNames.Length; chip++)
+                {
+                    VectorPath icon = chip == 0 ? Look.Doc : Look.TextIcon;
+                    using (ui.Row(
+                        key: 10 + chip,
+                        role: Role.Group,
+                        label: OutNames[chip],
+                        height: 32,
+                        padding: (12, 0),
+                        gap: 6,
+                        alignItems: Align.Center,
+                        radius: 16,
+                        fill: theme.RaisedSurface,
+                        border: (1, theme.Border),
+                        cursor: PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
+                    {
+                        ui.Icon(icon, key: 1, size: 14, textColor: theme.MutedText, role: Role.Decoration);
+                        ui.Text(OutNames[chip], key: 2, fontSize: Look.Small);
+                    }
+                }
+            }
+
+            if (_outcome.Length > 0)
+            {
+                ui.Text(_outcome, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            }
+        }
+    }
+
     // What follows the pointer: a copy of the row, chip or sticker, a little lifted.
     private void DragPreviewFor(Ui<Command> ui)
     {
@@ -960,6 +1006,56 @@ public sealed partial class DragPage(DragState drag)
         {
             _droppedFiles.Add(drag.Files[i]);
         }
+    }
+
+    [Command]
+    private void DragOut(UiContext ui, int chip)
+    {
+        PointerDrag held = _outDrag[chip];
+        if (held.Phase == DragPhase.Down)
+        {
+            _draggingOut = false;
+            return;
+        }
+
+        if (_draggingOut || held.Phase != DragPhase.Move || held.Travel.Length() < DragOutDistance)
+        {
+            return;
+        }
+
+        DragOutData data;
+        if (chip == 0)
+        {
+            // A real file for the target to copy: a note written to the temporary folder as the drag starts.
+            string folder = Path.Combine(Path.GetTempPath(), "gpu-cs-gallery");
+            string note = Path.Combine(folder, OutNames[0]);
+            if (!ui.IsHeadless)
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(note, OutText + "\n");
+            }
+
+            data = DragOutData.FromFiles(note);
+        }
+        else
+        {
+            data = DragOutData.FromText(OutText);
+        }
+
+        _draggingOut = app.DragOut(ui, data, DraggedOutCommand);
+        _outcome = _draggingOut ? "" : "This platform can't drag out to other apps yet.";
+    }
+
+    [Command]
+    private void DraggedOut()
+    {
+        _draggingOut = false;
+        _outcome = app.DragOutAnswer switch
+        {
+            DragOutResult.Copied => "The other app took a copy.",
+            DragOutResult.Moved => "The other app moved it.",
+            _ => "Nothing took it.",
+        };
     }
 
     [Command]

@@ -41,4 +41,12 @@ public interface IWindowControls
 
     /// <summary>Renames the window, as the title bar, the task switcher and the window list show it.</summary>
     void SetTitle(string title) { }
+
+    /// <summary>
+    /// Hands the pointer, held after a left press in the window, to the system to drag <paramref name="data"/> out to
+    /// another app, as a file manager drags files. The system draws the drag until the button is released; the app
+    /// gets no release, and <paramref name="ended"/> is called, on any thread, with what the target did. False where
+    /// the platform can't, and then <paramref name="ended"/> is never called.
+    /// </summary>
+    bool BeginDragOut(DragOutData data, Action<DragOutResult> ended) => false;
 }

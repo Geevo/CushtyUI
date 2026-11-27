@@ -69,6 +69,8 @@ public static class HeadlessScript
           window "title"                send the commands to another window
           close                         press the active window's close button (the app may refuse)
           urls                          the links the app opened, oldest first
+          dragout [copied|moved|cancelled]  what the last drag out to another app carried; with a word,
+                                        end it as a target that took a copy, moved it or refused it would
           dialog                        list the file dialogs waiting for an answer
           dialog <path>... | cancel     answer the oldest file dialog with paths, or cancel it
           size <w> <h>                  resize the window (logical px) and lay out again
@@ -398,6 +400,50 @@ public static class HeadlessScript
             case "help":
                 output.Write(Help);
                 break;
+            case "dragout":
+                {
+                    List<HeadlessDragOut> drags = host.WindowControls.DragsOut;
+                    if (drags.Count == 0)
+                    {
+                        throw new InvalidOperationException("The app began no drag out.");
+                    }
+
+                    HeadlessDragOut last = drags[^1];
+                    foreach (string file in last.Data.Files)
+                    {
+                        output.WriteLine($"file {file}");
+                    }
+
+                    if (last.Data.Text is { } text)
+                    {
+                        output.WriteLine($"text \"{text}\"");
+                    }
+
+                    if (words.Count > 1)
+                    {
+                        DragOutResult result = words[1] switch
+                        {
+                            "copied" => DragOutResult.Copied,
+                            "moved" => DragOutResult.Moved,
+                            "cancelled" => DragOutResult.Cancelled,
+                            _ => throw new InvalidOperationException(
+                                $"dragout takes copied, moved or cancelled, not \"{words[1]}\"."),
+                        };
+                        if (last.Result != null)
+                        {
+                            throw new InvalidOperationException($"The last drag out has ended ({last.Result}).");
+                        }
+
+                        last.End(result);
+                        root.Settle();
+                    }
+                    else if (last.Result is { } ended)
+                    {
+                        output.WriteLine($"ended {ended}");
+                    }
+
+                    break;
+                }
             case "urls":
                 foreach (string url in root.OpenedUrls)
                 {

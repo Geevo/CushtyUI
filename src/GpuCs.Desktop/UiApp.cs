@@ -335,6 +335,87 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     public FileDialogResult FileDialogAnswer
         => _dialogResult ?? throw new InvalidOperationException("No file dialog answer is being delivered.");
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(TMsg Message, DragOutResult Result)> _dragsOut
+        = new();
+    private DragOutResult? _dragOutResult;
+    private bool _dragOutRelease; // the system kept the press for a drag out: a release that comes after is its own
+
+    /// <summary>
+    /// Drags <paramref name="data"/> out of the window to another app (<see cref="UiContext.BeginDragOut"/>). When
+    /// it ends, <paramref name="ended"/> is delivered to <see cref="Update"/> with what the target did in
+    /// <see cref="DragOutAnswer"/>. False where the platform can't, and then nothing is delivered.
+    /// </summary>
+    public bool DragOut(UiContext ui, DragOutData data, TMsg ended)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        return ui.BeginDragOut(data, result =>
+        {
+            _dragsOut.Enqueue((ended, result));
+            if (Environment.CurrentManagedThreadId == _appThread)
+            {
+                ui.WakeWindows();
+            }
+            else
+            {
+                ui.WakeFromAnyThread();
+            }
+        });
+    }
+
+    /// <summary>
+    /// How the drag out being delivered ended: read it while <see cref="Update"/> handles its message.
+    /// </summary>
+    public DragOutResult DragOutAnswer
+        => _dragOutResult ?? throw new InvalidOperationException("No drag out's end is being delivered.");
+
+    // A drag out began: the system has the pointer, so the press ends here as if it were given up. The element being
+    // dragged hears its release as cancelled, a box or a held thumb lets go, and the release the platform sends as it
+    // takes the pointer (SDL does on Wayland, as the pointer leaves the window) is not a click.
+    private void HandOffPress(UiContext ui)
+    {
+        ui.DragOutBegun = false;
+        ElementTree<TMsg> tree = Tree;
+        _dragOutRelease = true;
+        _leftDown = false;
+        _titlePress = false;
+        if (tree.DragActive && !tree.DragExternal)
+        {
+            EndDrag(ui);
+        }
+
+        tree.DragEnd();
+        tree.FieldPointerUp();
+        if (tree.TableBoxRelease(out bool boxed, out TMsg boxedMessage) && boxed)
+        {
+            Dispatch(ui, boxedMessage);
+        }
+
+        tree.ScrollbarPointerUp(ui.Now);
+        tree.EditorPointerUp();
+        if (tree.DraggingElement)
+        {
+            CancelElementDrag(ui);
+        }
+
+        tree.PointerUp(-1, ui.Now, out _);
+        _invalid = true;
+    }
+
+    private void DeliverDragsOut(UiContext ui)
+    {
+        while (_dragsOut.TryDequeue(out (TMsg Message, DragOutResult Result) ended))
+        {
+            _dragOutResult = ended.Result;
+            try
+            {
+                Dispatch(ui, ended.Message);
+            }
+            finally { _dragOutResult = null; }
+
+            _invalid = true;
+        }
+    }
+
     public sealed override void OnFileDialog(UiContext ui, FileDialogResult result)
     {
         for (int i = 0; i < _dialogs.Count; i++)
@@ -640,6 +721,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             return;
         }
 
+        if (ui.DragOutBegun)
+        {
+            HandOffPress(ui);
+        }
+
         if (platformEvent.Kind == PlatformEventKind.PointerDown
             && platformEvent.Button == PointerButton.Left
             && !_countingClicks)
@@ -862,6 +948,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     if (platformEvent.Button == PointerButton.Left)
                     {
                         _leftDown = true;
+                        _dragOutRelease = false; // a new press: no release is the system's now
                     }
 
                     int hit = ui.HitTest(platformEvent.X, platformEvent.Y);
@@ -1040,6 +1127,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     tree.DragPress(hit, platformEvent.X, platformEvent.Y);
                     break;
                 }
+            case PlatformEventKind.PointerUp when platformEvent.Button == PointerButton.Left && _dragOutRelease:
+                _dragOutRelease = false;
+                break;
             case PlatformEventKind.PointerUp when platformEvent.Button == PointerButton.Left:
                 _leftDown = false;
                 if (_titlePress)
@@ -1760,6 +1850,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             Deliver(ui, posted);
             _invalid = true;
         }
+
+        DeliverDragsOut(ui);
+        if (ui.DragOutBegun)
+        {
+            HandOffPress(ui); // a message posted from another thread began a drag out
+        }
+
         // The rest of an awaiting command, its awaited task done: it changes the page, so render again.
         if (RunAwaited())
         {
@@ -1806,6 +1903,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             _slidePending = false;
             Deliver(ui, _slideMessage);
             _invalid = true;
+            if (ui.DragOutBegun)
+            {
+                HandOffPress(ui); // the drag's move began a drag out
+            }
         }
 
         if (_hoverPending)

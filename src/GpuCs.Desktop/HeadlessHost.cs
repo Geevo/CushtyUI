@@ -105,6 +105,39 @@ public sealed class HeadlessWindowControls : IWindowControls
     public List<string> Titles { get; } = [];
 
     public void SetTitle(string title) => Titles.Add(title);
+
+    /// <summary>Each drag out of the window the app began, in order, with how to end it.</summary>
+    public List<HeadlessDragOut> DragsOut { get; } = [];
+
+    public bool BeginDragOut(DragOutData data, Action<DragOutResult> ended)
+    {
+        DragsOut.Add(new HeadlessDragOut(data, ended));
+        return true;
+    }
+}
+
+/// <summary>
+/// A drag out a headless app began: what it carries, and <see cref="End"/> to finish it as a target would, as the
+/// system does on another thread.
+/// </summary>
+public sealed class HeadlessDragOut(DragOutData data, Action<DragOutResult> ended)
+{
+    public DragOutData Data { get; } = data;
+
+    /// <summary>How it ended, once it has.</summary>
+    public DragOutResult? Result { get; private set; }
+
+    /// <summary>Ends the drag as a target that did <paramref name="result"/> would, once.</summary>
+    public void End(DragOutResult result)
+    {
+        if (Result != null)
+        {
+            return;
+        }
+
+        Result = result;
+        ended(result);
+    }
 }
 
 /// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
