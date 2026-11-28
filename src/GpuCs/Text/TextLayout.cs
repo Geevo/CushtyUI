@@ -543,6 +543,8 @@ public sealed class TextLayout
     private int _tabFont = -1;
     private float _tabSize;
 
+    private const char ZeroWidthSpace = '\u200B';
+
     private float Pen(int glyph) => _shaped[glyph].X - _shaped[glyph].OffsetX;
 
     private int VisibleEnd(int start, int end)
@@ -600,9 +602,12 @@ public sealed class TextLayout
                     }
 
                     changed |= EmitLine(lineStart, lineEnd, para.CharStart, para.Rtl);
-                    // A wrapped line's caret end sits before its trailing space, else where the next line starts.
+                    // A wrapped line's caret end sits before the space or zero-width space it wrapped at, so a
+                    // click past its end or End leaves the caret on it; else where the next line starts (a break
+                    // inside a word, which has one index for both).
                     int lastChar = _shaped[lineEnd - 1].Cluster;
-                    _lines[LineCount - 1].CharEnd = text[lastChar] == ' ' ? lastChar : _shaped[lineEnd].Cluster;
+                    bool wrappedAtSpace = text[lastChar] is ' ' or ZeroWidthSpace;
+                    _lines[LineCount - 1].CharEnd = wrappedAtSpace ? lastChar : _shaped[lineEnd].Cluster;
                     lineStart = lineEnd;
                     lastBreak = -1;
                 }
