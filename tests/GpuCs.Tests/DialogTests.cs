@@ -848,6 +848,57 @@ public class DialogTests
         {
         }
     }
+
+    // A dialog with nothing in it to focus left the focus where it was: on the page's button, which Enter and Space
+    // pressed under the dialog.
+    [Test]
+    public async Task ADialogWithNothingToFocusTakesTheKeysFromThePage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool open = false;
+        int archived = 0;
+        var app = new SceneApp(ui =>
+        {
+            ui.Button(Msg.Inner, "Archive").Key(1);
+            if (open)
+            {
+                using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Loading").Begin())
+                {
+                    ui.Text("Loading, please wait.").Key(1);
+                }
+            }
+        }, message =>
+        {
+            if (message == Msg.Toggle)
+            {
+                open = !open;
+            }
+            else if (message == Msg.Inner)
+            {
+                archived++;
+            }
+        });
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 500, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Archive");
+
+        open = true;
+        app.Rerender();
+        host.Settle();
+        host.Key(Keys.Enter);
+        host.Key(Keys.Space);
+        host.Settle();
+        await Assert.That(archived).IsEqualTo(0);
+
+        // Closed, the focus is back on the button.
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(open).IsFalse();
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Archive");
+    }
 }
 
 // Files dragged in while a dialog that takes them is open go to it wherever they are let go of, on the scrim beside its

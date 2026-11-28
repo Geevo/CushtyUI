@@ -196,4 +196,48 @@ public class WheelLatchTests
         int pageRow = tree.FindChild(page, 104);
         await Assert.That(tree.ElementWheel(pageRow, 10, 10, 0, Step, KeyModifiers.None, 1, out _, out _)).IsTrue();
     }
+
+    // A popup in a page that scrolls down, holding a strip that scrolls only sideways (tabs).
+    private static void RenderStripInPopup(Ui<Msg> ui)
+    {
+        ui.Reset(400, 300);
+        ui.Root.AlignItems(Align.Start);
+        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                ui.Box().Key(100 + i).Height(20).Fill(ColorF.White);
+            }
+
+            using (ui.Column().Key(2).Size(100, 30).Absolute(20, 60).Begin())
+            {
+                using (ui.Popup(key: 1).OnDismiss(Msg.Toggle).Begin())
+                {
+                    using (ui.Row().Key(1).Size(100, 20).Scroll(ScrollMode.Horizontal).Begin())
+                    {
+                        for (int i = 0; i < 10; i++)
+                        {
+                            ui.Box().Key(i).Size(40, 20).Shrink(false).Fill(ColorF.White);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // A plain wheel turns sideways over a strip with nothing round it that scrolls down, and the page round the popup
+    // was counted though the wheel stops at the popup's edge: the strip took neither the turn nor the page's scroll.
+    [Test]
+    public async Task APlainWheelScrollsAStripInAPopupOverAPageThatScrollsDown()
+    {
+        var (tree, ui, sink) = ScrollChainAndHoverTests.Make();
+        RenderStripInPopup(ui);
+        tree.Update(ui, 0);
+        int page = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        int strip = tree.FindChild(tree.FindChild(tree.FindChild(page, 2), 1), 1);
+        tree.Wheel(tree.FindChild(strip, 2), 0, Step, 0);
+        Settle(sink.Compositor, 0.6);
+        await Assert.That(sink.Compositor.GetScrollOffset(strip, 0.6).X).IsEqualTo(Step);
+        await Assert.That(sink.Compositor.GetScrollOffset(page, 0.6).Y).IsEqualTo(0f);
+    }
 }

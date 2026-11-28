@@ -5952,11 +5952,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return false;
     }
 
+    // Whether a pane round the element scrolls down, within the popup it's in: the wheel stops at a popup's edge, so
+    // the page that made it doesn't count.
     private bool ScrollsDownAbove(int node)
     {
-        for (int ancestor = _nodes[node].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        for (int at = node; at >= 0 && !_nodes[at].Overlay;)
         {
-            if ((_nodes[ancestor].Layout.Scroll & ScrollMode.Vertical) != 0)
+            at = _nodes[at].Parent;
+            if (at >= 0 && (_nodes[at].Layout.Scroll & ScrollMode.Vertical) != 0)
             {
                 return true;
             }
@@ -7427,6 +7430,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool ModalBlocks(int hitVisualId) => BehindModal(NodeOf(hitVisualId), TopModal());
 
+    /// <summary>
+    /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it, the window's own parts too: what
+    /// the app does there (its menu on its title bar) waits for the dialog.
+    /// </summary>
+    public bool UnderModal(int hitVisualId)
+    {
+        int modal = TopModal();
+        return modal >= 0 && !IsInside(NodeOf(hitVisualId), modal);
+    }
+
     // Whether a dialog is open and this element is outside it, so input to it goes nowhere. What the app marked as
     // the window's own, a press that moves it or a caption button, still works, as a system frame does over a dialog.
     private bool BehindModal(int node, int modal) => modal >= 0 && !IsInside(node, modal) && !IsWindowControl(node);
@@ -7849,9 +7862,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 {
                     SetFocus(field);
                 }
-                else
+                else if (!MenuEdge(top, last: false))
                 {
-                    MenuEdge(top, last: false);
+                    // Nothing in it to focus: the focus leaves the page under it, which takes no keys while it's open,
+                    // and comes back when it closes.
+                    SetFocus(-1);
                 }
             }
             else if (_pressKeptFocus && !switched)

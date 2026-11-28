@@ -16,6 +16,7 @@ public class WindowFrameTests
     {
         public int Acted, CloseAsked;
         public bool Asking;
+        public bool BarMenu;
 
         public FramedApp() => Theme = Theme.Dark;
 
@@ -23,7 +24,13 @@ public class WindowFrameTests
         {
             using (ui.Column().Key(1).Grow().Begin())
             {
-                using (ui.TitleBar().Key(1).Begin())
+                Element<FrameMsg> bar = ui.TitleBar().Key(1);
+                if (BarMenu)
+                {
+                    bar.OnContextMenu(new FrameMsg(100));
+                }
+
+                using (bar.Begin())
                 {
                     ui.WindowButtons(TitleBarSide.Start);
                     ui.Text("Notes").Key(1).Grow().Padding(12, 0);
@@ -477,6 +484,29 @@ public class WindowFrameTests
         host.Settle();
         await Assert.That(app.Acted).IsEqualTo(0);
         await Assert.That(host.Find("Discard changes?", Role.Dialog)).IsNotNull();
+    }
+
+    // The app's own menu on its title bar won a right click there, as it should, and under a dialog too: the press,
+    // let through to move the window, ran the app's command behind the dialog, and the window's menu didn't open.
+    [Test]
+    public async Task ARightClickOnTheBarUnderADialogOpensTheWindowsMenuNotTheApps()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FramedApp { BarMenu = true };
+        using HeadlessHost host = Open(app, fonts);
+        RectF title = host.Find("Notes").Bounds;
+        host.ContextClick(title.X + 20, title.Center.Y);
+        host.Settle();
+        await Assert.That(app.Acted).IsEqualTo(100);
+        await Assert.That(host.WindowControls.Menus.Count).IsEqualTo(0);
+
+        app.Asking = true;
+        app.Invalidate();
+        host.Settle();
+        host.ContextClick(title.X + 20, title.Center.Y);
+        host.Settle();
+        await Assert.That(app.Acted).IsEqualTo(100);
+        await Assert.That(host.WindowControls.Menus.Count).IsEqualTo(1);
     }
 
     [Test]

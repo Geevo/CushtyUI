@@ -721,9 +721,10 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
         if (platformEvent.Button == PointerButton.Right)
         {
-            if (tree.TryContextMenu(hit, out _))
+            // The app's own menu wins, but not under a dialog, where only the window's parts take a press.
+            if (!tree.UnderModal(hit) && tree.TryContextMenu(hit, out _))
             {
-                return false; // the app's own menu wins
+                return false;
             }
 
             ui.ShowWindowMenu(platformEvent.X, platformEvent.Y);
