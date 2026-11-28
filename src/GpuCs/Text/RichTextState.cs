@@ -277,7 +277,7 @@ public sealed partial class RichTextState
     // A character of an image's text (Markdown's ![text](address)): its link is the image's address, and the link
     // the image is in, if any, is kept apart.
     internal const uint ImageBit = 0x20;
-    private Dictionary<int, int>? _imageTargets; // an image's address id: the id of the link it is in
+    private Dictionary<int, int>? _imageTargets; // an image's own link id: the id of the link it is in
 
     internal static bool IsImage(uint attr) => (attr & ImageBit) != 0;
 
@@ -287,12 +287,13 @@ public sealed partial class RichTextState
     internal string? ImageTarget(int image) =>
         _imageTargets != null && _imageTargets.TryGetValue(image, out int target) ? LinkAddress(target) : null;
 
-    // A link drawn read-only, starting at index, was clicked or pressed: an image's is the link it is in.
+    // A link drawn read-only, starting at index, was clicked or pressed: an image's is the link it is in, or with
+    // none the image's own address.
     internal void LinkClickedAt(int index)
     {
         LinkAction = RichLinkAction.Open;
         uint attr = _attr[index];
-        LinkClicked = IsImage(attr) ? ImageTarget(LinkOf(attr)) : LinkAt(index);
+        LinkClicked = IsImage(attr) ? ImageTarget(LinkOf(attr)) ?? LinkAt(index) : LinkAt(index);
         if (Document != null)
         {
             Document.LinkClicked = LinkClicked;
@@ -518,6 +519,18 @@ public sealed partial class RichTextState
         }
 
         EndRewrite(selectionStart, selectionEnd, keepSelection: true);
+    }
+
+    // A link of its own, as an image is: what link it is in is its own, though another uses the same address.
+    private int AddLink(string address)
+    {
+        if (_linkCount == _links.Length)
+        {
+            Array.Resize(ref _links, _linkCount * 2);
+        }
+
+        _links[_linkCount++] = address;
+        return _linkCount;
     }
 
     private int InternLink(string address)

@@ -344,7 +344,8 @@ public sealed partial class Ui<TMsg>
     }
 
     // A paragraph of images (a logo, a row of badges), wrapping: each its own size up to the text's width, or its
-    // text where the loader has none. One in a link is a Tab stop that follows it, as a link's text is.
+    // text where the loader has none. One in a link is a Tab stop that follows it, as a link's text is, and an image's
+    // text one to its address.
     private void RichImages(RichTextState state, int blockIndex, in RichTextStyle style, float size, ColorF linkColor)
     {
         int start = state.BlockStart(blockIndex), end = state.BlockEnd(blockIndex);
@@ -373,7 +374,8 @@ public sealed partial class Ui<TMsg>
 
                 ReadOnlySpan<char> alt = text[runStart..runEnd];
                 ImageSource? image = state.Document!.ImageAt(state.LinkAddress(link)!);
-                bool linked = _richLinks && state.ImageTarget(link) != null;
+                // One that isn't drawn is a link to its address, as amid text.
+                bool linked = _richLinks && (image == null || state.ImageTarget(link) != null);
                 Element<TMsg> item = image != null
                     ? ImageCore(image).MaxWidthOfParent(1).Label(alt)
                     : TextCore(alt).Font(style.Regular).FontSize(size).TextColor(linkColor);

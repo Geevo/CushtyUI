@@ -644,4 +644,23 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
         await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png docs/logo.png");
     }
+
+    // An image's text amid text gave no address, or the address of a link the same image was in before it; and one
+    // not loaded was drawn as a link but wasn't one.
+    [Test]
+    public async Task AnImagesTextIsALinkToItsAddress()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ImageApp(
+            "[![build](badge.png)](https://ci.example)\n\nText with ![inline](badge.png) in it.\n\n![gone](nope.png)");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        host.Click("inline", Role.Link);
+        host.Settle();
+        host.Click("gone", Role.Link);
+        host.Settle();
+        host.Click("build", Role.Link);
+        host.Settle();
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("badge.png nope.png https://ci.example");
+    }
 }

@@ -1051,7 +1051,8 @@ public sealed partial class RichTextState
                 _dead[bracket.Pos - 1] = true;
             }
 
-            AddLinkSpan(bracket.Pos + 1, _document.InternLink(address!), bracket.Image);
+            int linkId = bracket.Image ? _document.AddLink(address!) : _document.InternLink(address!);
+            AddLinkSpan(bracket.Pos + 1, linkId, bracket.Image);
             // No link in a link. The brackets still active are those opened since the last link, at the top.
             if (!bracket.Image)
             {
@@ -1336,7 +1337,7 @@ public sealed partial class RichTextState
                     Emit(character);
                 }
 
-                AddLinkSpan(from, _document.InternLink(source), image: true);
+                AddLinkSpan(from, _document.AddLink(source), image: true);
             }
             else if (!closing && (Is(name, "script") || Is(name, "style") || Is(name, "textarea")))
             {
