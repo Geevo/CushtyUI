@@ -722,4 +722,13 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
         await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png");
     }
+
+    // A <script> or a <style> on its own line was dropped but left an empty paragraph, 22 px tall.
+    [Test]
+    public async Task HtmlThatGoesLeavesNoParagraph()
+    {
+        string markdown = "Before.\n\n<script>alert(1)</script>\n\n<style>p { }</style>\n\n<!-- note -->\n\nAfter.";
+        await Assert.That(Html(markdown)).IsEqualTo("<p>Before.</p><p>After.</p>");
+        await Assert.That(RichTextState.FromMarkdown("<script>x</script>").IsEmpty).IsTrue();
+    }
 }

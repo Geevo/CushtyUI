@@ -611,7 +611,14 @@ public sealed partial class RichTextState
             else
             {
                 string text = _raw.ToString().TrimEnd();
+                int before = _document.Length;
                 new MarkdownInline(_document, 0) { References = _references }.Read(text);
+                // A paragraph that was only HTML that goes (a <script>, a comment) is no paragraph, as on a forge.
+                if (_kind == RichBlockKind.Paragraph && _document.Length == before)
+                {
+                    _raw.Clear();
+                    return;
+                }
             }
 
             _document.AppendRaw(BlockSeparator, _document.NewTerminator(_kind, _level));
