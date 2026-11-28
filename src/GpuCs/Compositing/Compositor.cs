@@ -288,9 +288,13 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         // An opacity group: visuals placed under it inherit its opacity but are not clipped to it.
         public bool PassThrough;
         public bool NoHit;          // the pointer goes through it to what's under (HitTest(false))
-        // != 0: visual id of a scroller whose sideways offset this one's children also follow.
+        // != 0: visual id of a scroller whose sideways offset this one's children also follow, or, by ScrollXMode,
+        // that it is held still against (a table's pinned column) or clipped short of the pinned columns under.
         public int ScrollXId;
         public int ScrollXIndex;    // resolved index of ScrollXId (-1 = none); see ResolveClips
+        public ScrollFollowMode ScrollXMode;
+        // ScrollFollowMode.Under: where the columns pinned at the start end and those at the end begin, laid out.
+        public Vector2 ScrollXLimits;
         public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
         public int GlyphStart, GlyphCount, GlyphFill;
         public int RectStart, RectCount, RectFill;  // text rectangles in _rects (spans, underlines, selection)
@@ -824,6 +828,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 if (_indexById.TryGetValue(command.VisualId, out int followIndex))
                 {
                     _visuals[followIndex].ScrollXId = (int)command.Value.X;
+                    _visuals[followIndex].ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
+                    _visuals[followIndex].ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
                     _clipsDirty = true;
                     NeedsRedraw = true;
                 }
@@ -2643,6 +2649,36 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 world = parent.ChildWorld;
             }
 
+            if (visual.ScrollXIndex >= 0
+                && visual.ScrollXMode != ScrollFollowMode.Children
+                && _visuals[visual.ScrollXIndex].Scrollable)
+            {
+                ref Visual scroller = ref _visuals[visual.ScrollXIndex];
+                ref SpringTrack scrollerX = ref _tracks[scroller.TrackSlot][ScrollX];
+                double scrolled = PresentedScroll(ref scrollerX, time, out float scrollCarry);
+                switch (visual.ScrollXMode)
+                {
+                    case ScrollFollowMode.PinStart:
+                        // Put back by as far as the scroller has gone: still at its start.
+                        ox += scrolled;
+                        carry.X -= scrollCarry;
+                        break;
+                    case ScrollFollowMode.PinEnd:
+                        // Laid out at the content's end: held there as the box's own end.
+                        ox += scrolled - MaxScroll(ref scroller, 0);
+                        carry.X -= scrollCarry;
+                        break;
+                    case ScrollFollowMode.Under:
+                        // The pinned columns' edges, laid out where this is, moved as the pinned ones are moved.
+                        double unscrolled = ox + scrolled;
+                        float left = MathF.Max(clip.X, (float)(unscrolled + visual.ScrollXLimits.X));
+                        float end = (float)(unscrolled - MaxScroll(ref scroller, 0) + visual.ScrollXLimits.Y);
+                        float right = MathF.Max(left, MathF.Min(clip.Right, end));
+                        clip = new RectF(left, clip.Y, right - left, clip.Height);
+                        break;
+                }
+            }
+
             ref Frame frame = ref _frame[i];
             frame.Opacity = visual.BaseOpacity * alpha;
             // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
@@ -2676,7 +2712,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             frame.Carry = carry;
             frame.ChildCarry = visual.Scrollable ? carry + visual.ScrollCarry : carry;
             frame.ChildOffsetX = ox - visual.BaseScrollX;
-            if (visual.ScrollXIndex >= 0 && _visuals[visual.ScrollXIndex].Scrollable)
+            if (visual.ScrollXIndex >= 0
+                && visual.ScrollXMode == ScrollFollowMode.Children
+                && _visuals[visual.ScrollXIndex].Scrollable)
             {
                 // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
                 // a frame behind its table's columns would shear at every step of a scroll.

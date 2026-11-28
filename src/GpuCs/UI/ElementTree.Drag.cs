@@ -137,6 +137,13 @@ public sealed partial class ElementTree<TMsg>
         DragActive = true;
         _external = false;
         _dragTarget = -1;
+        if (_nodes[candidate].Part == ControlPart.Header && _controls[candidate] is TableState table)
+        {
+            // A table's title: the table shows its column landing where the title is dragged.
+            _movingTable = table;
+            table.MovingColumn = _nodes[candidate].OptionIndex;
+        }
+
         _autoScroll = -1;
         _semanticChanges++;
         return true;
@@ -409,8 +416,21 @@ public sealed partial class ElementTree<TMsg>
 
         message = _external ? _fileDrops[target] : _drops[target];
         DragInfo.Dropped = true;
+        if (_nodes[target].Part == ControlPart.ColumnTitles
+            && _controls[target] is TableState table
+            && table == _movingTable
+            && table.MovingColumn >= 0
+            && DragInfo.Slot >= 0)
+        {
+            int column = table.MovingColumn;
+            table.MoveColumn(column, DragInfo.Slot);
+            table.Ask(TableAction.MoveColumn, column);
+        }
+
         return true;
     }
+
+    private TableState? _movingTable; // the table whose title is being dragged
 
     /// <summary>
     /// Ends the drag (dropped or cancelled) and clears <see cref="Ui{TMsg}.Drag"/>. True if one was running.
@@ -425,6 +445,12 @@ public sealed partial class ElementTree<TMsg>
 
         DragActive = _external = false;
         _dragTarget = -1;
+        if (_movingTable != null)
+        {
+            _movingTable.MovingColumn = -1;
+            _movingTable = null;
+        }
+
         _autoScroll = -1;
         if (_hovered >= 0)
         {

@@ -16,7 +16,7 @@ public sealed partial class Ui<TMsg>
 
     // Where a column's resize edge sits from its title's end: 6 px wide, its line 1 px in from the column's edge.
     private const float EdgeX = 8; // the title's padding: its edge at the column's
-    private const string ColumnEdgeTip = "Drag to resize; double-click to reset";
+    private const string ColumnEdgeTip = "Drag to resize; double-click to fit";
 
     private static readonly VectorPath ChevronRightIcon =
         VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
@@ -182,13 +182,38 @@ public sealed partial class Ui<TMsg>
                 titles.MinWidth(state.TotalWidth + 8);
             }
 
+            ref ElementDesc<TMsg> titlesDesc = ref Items[titles.Index];
+            titlesDesc.Part = ControlPart.ColumnTitles;
+            titlesDesc.Control = state;
+            if (state.MovableColumns)
+            {
+                titles.OnDrop(changed);
+            }
+
+            // A title being dragged leaves a gap where it would land, and its column's cells are shown there.
+            int moving = Drag.Active && state.MovableColumns ? state.MovingColumn : -1;
+            state.OrderFor(moving, moving >= 0 ? Drag.Slot : -1);
             using (titles.Begin())
             {
-                TableColumn[] columns = state.Columns;
-                for (int column = 0; column < columns.Length; column++)
+                ReadOnlySpan<int> order = state.ShownOrder;
+                for (int place = 0; place < order.Length; place++)
                 {
+                    int column = order[place];
+                    if (column == moving)
+                    {
+                        Element<TMsg> gap = DropGapCore().Key("gpu-cs.table.gap").Width(state.Widths[column])
+                            .FillHeight();
+                        ShrinkToFit(state, column, ref Items[gap.Index].Layout);
+                        continue;
+                    }
+
                     HeaderCell(state, column, changed);
                 }
+            }
+
+            if (moving >= 0)
+            {
+                MovingTitle(state, moving);
             }
         }
 
@@ -230,7 +255,10 @@ public sealed partial class Ui<TMsg>
         TableColumn definition = state.Columns[column];
         float width = state.Widths[column];
         bool sorted = state.SortColumn == column;
+        // Pinned or scrolling under what is, a title's text goes with it only if it clips, as a row's cells do.
+        bool pinned = state.PinsAtStart + state.PinsAtEnd > 0;
         Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center)
+            .Clip(pinned)
             .Role(Role.ColumnHeader);
         ShrinkToFit(state, column, ref Items[cell.Index].Layout);
         if (definition.Share > 0)
@@ -241,6 +269,11 @@ public sealed partial class Ui<TMsg>
         if (definition.Sortable)
         {
             cell.HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed);
+        }
+
+        if (state.MovableColumns)
+        {
+            cell.Draggable(column, DragAxis.Horizontal);
         }
 
         cell.Tooltip(state.HeaderTooltip(column));
@@ -280,6 +313,21 @@ public sealed partial class Ui<TMsg>
             using (edge.Begin())
             {
                 BoxCore().Key(1).Absolute(5, 6).Size(1, ListRowHeight - 12).Fill(Theme.Border);
+            }
+        }
+    }
+
+    // The title being dragged, lifted off the header under the pointer.
+    private void MovingTitle(TableState state, int column)
+    {
+        using (DragPreviewCore().Key("gpu-cs.table.moving").Begin())
+        {
+            Element<TMsg> title = RowCore().Key(1).Width(Drag.SourceSize.X).Height(Drag.SourceSize.Y).Padding(8, 0)
+                .AlignItems(Align.Center).Fill(Theme.RaisedSurface).Radius(MathF.Max(0, Theme.Radius - 2)).Lifted();
+            using (title.Begin())
+            {
+                Text(state.Columns[column].Header).Key(1).Grow().Bold().FontSize(Theme.FontSize - 1).Ellipsis()
+                    .TextAlign(state.Columns[column].Align);
             }
         }
     }
@@ -338,7 +386,7 @@ public sealed partial class Ui<TMsg>
         layout.MinWidth = MathF.Min(state.Columns[column].MinWidth, state.Widths[column]);
     }
 
-    // Closing a table row: its cells take their columns' widths.
+    // Closing a table row: its cells take their columns' widths, and are put in the order the columns are shown.
     private void SizeCells(int row)
     {
         var state = (TableState)Items[row].Control!;
@@ -348,6 +396,13 @@ public sealed partial class Ui<TMsg>
              child = Items[child].NextSibling, column++)
         {
             ref ElementDesc<TMsg> cell = ref Items[child];
+            if (state.MovableColumns && !cell.HasKey)
+            {
+                // Known by its column, not its place, so moving the column doesn't swap what the cells keep.
+                cell.Key = ElementKeys.Of(CellKeyBase + column);
+                cell.HasKey = true;
+            }
+
             cell.Layout.Width = Length.Px(state.Widths[column]);
             cell.Layout.Grow = state.Columns[column].Share;
             cell.Layout.GrowFromZero = false;
@@ -368,6 +423,53 @@ public sealed partial class Ui<TMsg>
             {
                 cell.Role = Role.TableCell;
             }
+        }
+
+        if (column == state.Widths.Length && !IsInOrder(state.ShownOrder))
+        {
+            ShowCellsInOrder(row, state.ShownOrder);
+        }
+    }
+
+    // A key no app's long key is likely to be: the cells of a table whose columns move are known by their column.
+    private const long CellKeyBase = 0x3A_7AB1_E000_0000;
+
+    private static bool IsInOrder(ReadOnlySpan<int> order)
+    {
+        for (int place = 0; place < order.Length; place++)
+        {
+            if (order[place] != place)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Relinks a row's cells, made in the columns' order, in the order they're shown; anything after them stays last.
+    private void ShowCellsInOrder(int row, ReadOnlySpan<int> order)
+    {
+        Span<int> cells = order.Length <= 64 ? stackalloc int[order.Length] : new int[order.Length];
+        int child = Items[row].FirstChild;
+        for (int column = 0; column < cells.Length; column++)
+        {
+            cells[column] = child;
+            child = Items[child].NextSibling;
+        }
+
+        int rest = child;
+        Items[row].FirstChild = cells[order[0]];
+        for (int place = 0; place < order.Length - 1; place++)
+        {
+            Items[cells[order[place]]].NextSibling = cells[order[place + 1]];
+        }
+
+        int last = cells[order[^1]];
+        Items[last].NextSibling = rest;
+        if (rest < 0)
+        {
+            Items[row].LastChild = last;
         }
     }
 }

@@ -206,7 +206,9 @@ means the dialog's element (`click "Refund" button`).
   RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Element<Command> list = ui.Table(table, n,
   ChangedCommand))` with `VirtualWindow rows = list.RowsOnScreen;` first in it, and per row
   `using (ui.TableRow(table, row))` with one element per column (a Column for name over email).
-  Without FitRows it fills its parent and scrolls, for a long list in a pane.
+  Without FitRows it fills its parent and scrolls, for a long list in a pane. `MovableColumns = true` lets titles
+  be dragged to move their columns (`table.ColumnOrder`); with `ScrollSideways = true`, `PinnedAtStart = 1` keeps
+  the first column in place as the rest scroll sideways under it.
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Selection FocusRing Scrim`;
   `theme.Readable(text, fill, under)` for a colour of your own that has to read. A scrollbar easier to grab:

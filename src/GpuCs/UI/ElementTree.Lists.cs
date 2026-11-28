@@ -574,8 +574,8 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// The second press of a double click on a table's column edge: the column goes back to its
-    /// <see cref="TableColumn.Width"/>, as <see cref="TableAction.Resize"/>. True if the press was on an edge;
+    /// The second press of a double click on a table's column edge: the column fits what it shows, its title and its
+    /// cells in the rows on screen, as <see cref="TableAction.Resize"/>. True if the press was on an edge;
     /// <paramref name="changed"/> and its message if the width was another.
     /// </summary>
     public bool ColumnEdgeDoubleClick(int hitVisualId, out bool changed, out TMsg message)
@@ -594,7 +594,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        float width = MathF.Max(table.Columns[column].MinWidth, table.Columns[column].Width);
+        float width = MathF.Max(table.Columns[column].MinWidth, FitColumn(node, table, column));
         if (width != table.Widths[column])
         {
             table.Widths[column] = width;
@@ -604,6 +604,103 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return true;
+    }
+
+    // The widest a column's title or its cells in the rows built ask for, up to MaxFitWidth.
+    private float FitColumn(int edge, TableState table, int column)
+    {
+        const float MaxFitWidth = 1000;
+        int title = _nodes[edge].Parent;
+        float widest = NaturalWidth(title);
+        int place = table.ShownOrder.IndexOf(column);
+        int titles = _nodes[title].Parent;
+        int header = titles >= 0 ? _nodes[titles].Parent : -1;
+        int tableNode = header >= 0 ? _nodes[header].Parent : -1;
+        for (int part = tableNode >= 0 ? _nodes[tableNode].FirstChild : -1;
+             part >= 0;
+             part = _nodes[part].NextSibling)
+        {
+            if (_nodes[part].Part == ControlPart.TableBody)
+            {
+                widest = MathF.Max(widest, WidestCell(part, place, depth: 0));
+            }
+        }
+
+        return MathF.Ceiling(MathF.Min(widest, MaxFitWidth));
+    }
+
+    // The widest cell at this place in the rows under a table's body (a virtual list may hold them a level down).
+    private float WidestCell(int parent, int place, int depth)
+    {
+        float widest = 0;
+        for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (!_nodes[child].Alive)
+            {
+                continue;
+            }
+
+            if (_nodes[child].Part != ControlPart.TableRow)
+            {
+                if (depth < 2)
+                {
+                    widest = MathF.Max(widest, WidestCell(child, place, depth + 1));
+                }
+
+                continue;
+            }
+
+            int cell = _nodes[child].FirstChild;
+            for (int skip = 0; skip < place && cell >= 0; skip++)
+            {
+                cell = _nodes[cell].NextSibling;
+            }
+
+            if (cell >= 0)
+            {
+                widest = MathF.Max(widest, NaturalWidth(cell));
+            }
+        }
+
+        return widest;
+    }
+
+    // How wide an element would be to show all it holds on one line: its text or its children, and its padding.
+    private float NaturalWidth(int index)
+    {
+        ref Node node = ref _nodes[index];
+        bool row = node.Layout.Direction == Axis.Row;
+        float content = 0;
+        int flow = 0;
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (!_nodes[child].Alive || _nodes[child].Layout.Absolute || _nodes[child].IsSpan)
+            {
+                continue;
+            }
+
+            float width = NaturalWidth(child) + _nodes[child].Layout.Margin.Horizontal;
+            content = row ? content + width : MathF.Max(content, width);
+            flow++;
+        }
+
+        if (row && flow > 1)
+        {
+            content += node.Layout.Gap * (flow - 1);
+        }
+
+        if (node.HasText && _texts[index] is { } text)
+        {
+            content = MathF.Max(content, MathF.Ceiling(text.MaxContentWidth * PixelScale) / PixelScale);
+        }
+
+        Length fixedWidth = node.Layout.Width;
+        if (node.FirstChild < 0 && !node.HasText && fixedWidth.Kind == SizeKind.Fixed)
+        {
+            content = fixedWidth.Value;   // an icon or a box of its own size
+        }
+
+        return content + node.Layout.Padding.Horizontal;
     }
 
     // A held column edge: the column's right edge follows the pointer.

@@ -34,10 +34,18 @@ public enum TableAction : byte
     /// Sort by <see cref="TableState.SortColumn"/>, <see cref="TableState.SortDescending"/> (already set).
     /// </summary>
     Sort,
-    /// <summary>A column's width changed (<see cref="TableState.Widths"/>).</summary>
+    /// <summary>
+    /// A column's width changed (<see cref="TableState.Widths"/>): its edge dragged, or double-clicked to fit what it
+    /// shows.
+    /// </summary>
     Resize,
     /// <summary>Enter, or a double click, on <see cref="TableState.FocusRow"/>.</summary>
     Activate,
+    /// <summary>
+    /// A column was dragged to another place (<see cref="TableState.MovableColumns"/>): <see cref="TableState.Target"/>
+    /// is the column, and <see cref="TableState.ColumnOrder"/> already says where each now is.
+    /// </summary>
+    MoveColumn,
 }
 
 /// <summary>
@@ -56,9 +64,12 @@ public sealed class TableState
         Widths = new float[columns.Length];
         _headerTips = new string?[columns.Length];
         _headerTipsFor = new string?[columns.Length];
+        _order = new int[columns.Length];
+        _shownOrder = new int[columns.Length];
         for (int i = 0; i < columns.Length; i++)
         {
             Widths[i] = MathF.Max(columns[i].MinWidth, columns[i].Width);
+            _order[i] = i;
         }
     }
 
@@ -209,6 +220,68 @@ public sealed class TableState
     /// to, each in proportion to its width and down to its <see cref="TableColumn.MinWidth"/>.
     /// </summary>
     public bool ScrollSideways { get; set; }
+
+    /// <summary>
+    /// A title dragged sideways moves its column, the rows' cells with it, and the table's message says so
+    /// (<see cref="TableAction.MoveColumn"/>). The app still describes each row's cells in the order of
+    /// <see cref="Columns"/>; the table shows them in <see cref="ColumnOrder"/>. Off by default.
+    /// </summary>
+    public bool MovableColumns { get; set; }
+
+    /// <summary>
+    /// How many columns, the first in <see cref="ColumnOrder"/>, stay at the table's start while its rows scroll
+    /// sideways (<see cref="ScrollSideways"/>), as a spreadsheet's frozen columns: the others scroll under them.
+    /// </summary>
+    public int PinnedAtStart { get; set; }
+
+    /// <summary>How many columns, the last in <see cref="ColumnOrder"/>, stay at the table's end as its rows scroll
+    /// sideways.</summary>
+    public int PinnedAtEnd { get; set; }
+
+    // The columns held still at the start and the end, as many as there are, only while the rows scroll sideways.
+    internal int PinsAtStart => ScrollSideways ? Math.Clamp(PinnedAtStart, 0, Widths.Length) : 0;
+
+    internal int PinsAtEnd => ScrollSideways ? Math.Clamp(PinnedAtEnd, 0, Widths.Length - PinsAtStart) : 0;
+
+    /// <summary>
+    /// Which column is shown at each place, left to right: indexes into <see cref="Columns"/>. Moving a column
+    /// changes it; an app that keeps the user's order sets it back with <see cref="MoveColumn"/>.
+    /// </summary>
+    public ReadOnlySpan<int> ColumnOrder => _order;
+
+    private readonly int[] _order;
+
+    /// <summary>
+    /// Shows <paramref name="column"/> at <paramref name="place"/> (0 the leftmost), the others in order.
+    /// </summary>
+    public void MoveColumn(int column, int place)
+    {
+        int from = Array.IndexOf(_order, column);
+        if (from < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(column));
+        }
+
+        Reorder.Move(_order.AsSpan(), from, place);
+    }
+
+    // The order this render shows: ColumnOrder, or with the column being dragged at the place it would land.
+    internal ReadOnlySpan<int> ShownOrder => _shownOrder;
+    private readonly int[] _shownOrder;
+
+    // The column whose title is being dragged, while it is.
+    internal int MovingColumn = -1;
+
+    internal void OrderFor(int moving, int slot)
+    {
+        _order.CopyTo(_shownOrder, 0);
+        if (moving < 0 || slot < 0)
+        {
+            return;
+        }
+
+        Reorder.Move(_shownOrder.AsSpan(), Array.IndexOf(_shownOrder, moving), slot);
+    }
 
     /// <summary>The columns' widths added up, in logical px.</summary>
     public float TotalWidth

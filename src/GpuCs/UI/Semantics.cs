@@ -134,6 +134,8 @@ internal enum ControlPart : byte
     RichLink,
     // A labelled field: its label, the app's control, and an error or hint under it.
     Field,
+    // A table's row of titles, which a title dragged to move its column is dropped in.
+    ColumnTitles,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>

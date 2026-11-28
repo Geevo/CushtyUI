@@ -200,6 +200,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool NoHit;              // it or a box round it is HitTest(false): sent with its clip
         // visual id of the scroller this one's children follow sideways (a table's header)
         public int SentScrollFollow;
+        public ScrollFollowMode SentPin;   // a table's cell: held at the start or end, or scrolling under those
+        public Vector2 SentPinLimits;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
         public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
         public Transform2D SentTransform;
@@ -3121,6 +3123,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         int tab = _nodes[index].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
         SyncScroll(index);
+        if (_nodes[index].Part is ControlPart.TableRow or ControlPart.ColumnTitles)
+        {
+            PinTableRow(index);
+        }
 
         if (tab >= 0)
         {
@@ -4852,12 +4858,160 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             int source = _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
             if (_nodes[header].SentScrollFollow == source)
             {
-                return;
+                break;
             }
 
             _nodes[header].SentScrollFollow = source;
             Send(CompositorCommand.ScrollFollow(header + 1, source, _now));
+            break;
+        }
+
+        if (_controls[body] is TableState state)
+        {
+            PinTableColumns(table, body, state);
+        }
+    }
+
+    // A table's pinned columns stay put as its rows scroll sideways and the rest are clipped between them: the cells
+    // of each row and the titles each told which they are.
+    private void PinTableColumns(int table, int body, TableState state)
+    {
+        int start = state.PinsAtStart, end = state.PinsAtEnd;
+        int scroller = start + end > 0 && _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
+        for (int part = _nodes[table].FirstChild; part >= 0; part = _nodes[part].NextSibling)
+        {
+            if (_nodes[part].Part != ControlPart.TableHeader)
+            {
+                continue;
+            }
+
+            for (int titles = _nodes[part].FirstChild; titles >= 0; titles = _nodes[titles].NextSibling)
+            {
+                if (_nodes[titles].Part == ControlPart.ColumnTitles)
+                {
+                    PinCells(titles, scroller, start, end, state.Widths.Length);
+                }
+            }
+        }
+
+        PinRows(body, scroller, start, end, state.Widths.Length, depth: 0);
+    }
+
+    // A table's row or its titles laid out on their own (a title dropped, a row scrolled in): their cells are told
+    // whether they're pinned, as the body tells them all when it is laid out.
+    private void PinTableRow(int row)
+    {
+        if (_controls[row] is not TableState state)
+        {
             return;
+        }
+
+        int body = -1;
+        if (_nodes[row].Part == ControlPart.TableRow)
+        {
+            body = _nodes[row].Parent;
+            while (body >= 0 && _nodes[body].Part != ControlPart.TableBody)
+            {
+                body = _nodes[body].Parent;
+            }
+        }
+        else
+        {
+            int header = _nodes[row].Parent;
+            int table = header >= 0 ? _nodes[header].Parent : -1;
+            for (int part = table >= 0 ? _nodes[table].FirstChild : -1; part >= 0; part = _nodes[part].NextSibling)
+            {
+                if (_nodes[part].Part == ControlPart.TableBody)
+                {
+                    body = part;
+                }
+            }
+        }
+
+        if (body < 0)
+        {
+            return;
+        }
+
+        int start = state.PinsAtStart, end = state.PinsAtEnd;
+        int scroller = start + end > 0 && _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
+        PinCells(row, scroller, start, end, state.Widths.Length);
+    }
+
+    private void PinRows(int parent, int scroller, int start, int end, int columns, int depth)
+    {
+        for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Part == ControlPart.TableRow)
+            {
+                PinCells(child, scroller, start, end, columns);
+            }
+            else if (depth < 2)
+            {
+                PinRows(child, scroller, start, end, columns, depth + 1);
+            }
+        }
+    }
+
+    // A row's cells, or the titles, in the order shown: the first start of them held at the start, the last end at
+    // the end, and the others clipped to between where those end and begin.
+    private void PinCells(int row, int scroller, int start, int end, int columns)
+    {
+        const float Open = 1e7f; // no column pinned on that side: nothing clipped there
+        float startEdge = -Open, endEdge = Open;
+        int place = 0;
+        for (int cell = _nodes[row].FirstChild; cell >= 0 && place < columns; cell = _nodes[cell].NextSibling)
+        {
+            if (_nodes[cell].Layout.Absolute)
+            {
+                continue;
+            }
+
+            if (place == start - 1)
+            {
+                startEdge = _nodes[cell].Rect.Right;
+            }
+
+            if (place == columns - end)
+            {
+                endEdge = _nodes[cell].Rect.X;
+            }
+
+            place++;
+        }
+
+        place = 0;
+        for (int cell = _nodes[row].FirstChild; cell >= 0 && place < columns; cell = _nodes[cell].NextSibling)
+        {
+            if (_nodes[cell].Layout.Absolute)
+            {
+                continue;
+            }
+
+            ScrollFollowMode mode = ScrollFollowMode.Under;
+            if (place < start)
+            {
+                mode = ScrollFollowMode.PinStart;
+            }
+            else if (place >= columns - end)
+            {
+                mode = ScrollFollowMode.PinEnd;
+            }
+
+            place++;
+            int source = scroller;
+            Vector2 limits = mode == ScrollFollowMode.Under ? new Vector2(startEdge, endEdge) : default;
+            ref Node node = ref _nodes[cell];
+            bool same = node.SentPin == mode && node.SentPinLimits == limits;
+            if (node.SentScrollFollow == source && (source == 0 || same))
+            {
+                continue;
+            }
+
+            node.SentScrollFollow = source;
+            node.SentPin = mode;
+            node.SentPinLimits = limits;
+            Send(CompositorCommand.ScrollFollow(cell + 1, source, _now, mode, limits.X, limits.Y));
         }
     }
 

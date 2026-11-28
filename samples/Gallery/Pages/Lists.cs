@@ -97,7 +97,7 @@ public sealed partial class ListsPage
         new TableColumn("Status", 150),
         new TableColumn("Date", 170),
         new TableColumn("Amount", 140, Align: TextAlign.End))
-    { ScrollSideways = true };
+    { ScrollSideways = true, MovableColumns = true, PinnedAtStart = 1 };
 
     // The tree: its open folders flattened into rows.
     private readonly Node _project = MakeProject();
@@ -261,8 +261,9 @@ public sealed partial class ListsPage
         }
 
         using (Card(ui, 3, "A table",
-            "Orders. Click a title to sort by it, again for the other way; drag a title's edge to resize. Ctrl and " +
-            "Shift select more than one."))
+            "Orders. Click a title to sort by it, again for the other way. Drag a title to move its column, its " +
+            "edge to resize it, or double-click the edge to fit what it shows. The first column stays put as the " +
+            "rest scroll sideways. Ctrl and Shift select more than one."))
         {
             using (ui.Column(key: 1).Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
             using (Element<Command> table = ui.Table(

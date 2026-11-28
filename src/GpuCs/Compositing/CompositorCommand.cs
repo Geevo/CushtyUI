@@ -108,8 +108,10 @@ public enum CommandKind : byte
     /// </summary>
     SetWindowHidden,
     /// <summary>
-    /// The visual's children also follow the sideways scroll of the scroller with visual id Value.X (0 stops it): a
-    /// table's header moving with its body.
+    /// The visual and the sideways scroll of the scroller with visual id Value.X (0 stops it), as
+    /// <see cref="ScrollFollowMode"/> Value.Y says: its children follow it (a table's header moving with its body),
+    /// it stays put (a pinned column), or it is clipped to between x Value.Z and Value.W as laid out, the edges of
+    /// the columns pinned at the start and at the end.
     /// </summary>
     SetScrollFollow,
     /// <summary>
@@ -150,6 +152,19 @@ public enum CommandKind : byte
 /// Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding, typing
 /// dots bouncing in turn).
 /// </summary>
+/// <summary>How a visual goes with another's sideways scroll (<see cref="CommandKind.SetScrollFollow"/>).</summary>
+public enum ScrollFollowMode : byte
+{
+    /// <summary>Its children move with it, as the scroller's own do: a table's header over its body.</summary>
+    Children,
+    /// <summary>It stays at the scroller's start however far that scrolls: a column pinned at the start.</summary>
+    PinStart,
+    /// <summary>It stays at the scroller's end: a column pinned at the end.</summary>
+    PinEnd,
+    /// <summary>It scrolls, clipped to between the columns pinned at the start and those at the end.</summary>
+    Under,
+}
+
 public enum LoopKind : byte
 {
     None,
@@ -356,10 +371,21 @@ public struct CompositorCommand
         };
 
     /// <summary>
-    /// The visual's children also move with the sideways scroll of <paramref name="scrollerId"/> (0: none).
+    /// The visual's children also move with the sideways scroll of <paramref name="scrollerId"/> (0: none), or, by
+    /// <paramref name="mode"/>, it is held still against that scroll or clipped to what is between the columns held
+    /// still at the start (ending at x <paramref name="start"/> as laid out) and at the end (from
+    /// <paramref name="end"/>).
     /// </summary>
-    public static CompositorCommand ScrollFollow(int id, int scrollerId, double time) =>
-        new() { Kind = CommandKind.SetScrollFollow, VisualId = id, Value = new(scrollerId, 0, 0, 0), Time = time };
+    public static CompositorCommand ScrollFollow(
+        int id, int scrollerId, double time,
+        ScrollFollowMode mode = ScrollFollowMode.Children, float start = 0, float end = 0) =>
+        new()
+        {
+            Kind = CommandKind.SetScrollFollow,
+            VisualId = id,
+            Value = new(scrollerId, (int)mode, start, end),
+            Time = time,
+        };
 
     public static CompositorCommand Text(
         int id, int glyphCount, int font, float size, double time, bool clip = false) =>

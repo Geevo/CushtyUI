@@ -59,7 +59,7 @@ public static class HeadlessScript
         + """
           type "text"                   type text into the focused element
           typeinto "name" "text"        focus a text or password field, select all, type
-          scroll "name" [role] <dy>     wheel over an element (positive dy scrolls down)
+          scroll "name" [role] <dy> [dx]  wheel over an element (positive dy scrolls down, dx right)
           expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, selected, unselected,
                                         disabled, enabled, invalid, valid, present, gone (no such element), value=TEXT
           settle [max-seconds]          step frames until nothing moves, then wait for image decodes and the app's
@@ -927,13 +927,14 @@ public static class HeadlessScript
                 break;
             case "scroll":
                 {
-                    // scroll "name" [role] <amount>, the role as click and find take it.
+                    // scroll "name" [role] <down> [across], the role as click and find take it.
                     Role role = RoleAt(words, 2);
                     SemanticNode node = host.Find(words[Arg(words, 1)], role);
                     float x = node.Bounds.X + (node.Bounds.Width / 2);
                     float y = node.Bounds.Y + (node.Bounds.Height / 2);
                     int amountAt = role == Role.None ? 2 : 3;
-                    host.Wheel(x, y, 0, Num(words[Arg(words, amountAt)]));
+                    float across = words.Count > amountAt + 1 ? Num(words[amountAt + 1]) : 0;
+                    host.Wheel(x, y, across, Num(words[Arg(words, amountAt)]));
                     host.Settle();
                     break;
                 }
