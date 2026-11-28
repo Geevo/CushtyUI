@@ -1,0 +1,321 @@
+using GpuCs.Imaging;
+using GpuCs.Platform;
+using GpuCs.Text;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// One command in a <see cref="Ui{TMsg}.CommandPalette"/>: its name, what taking it sends, and how it's shown and
+/// found.
+/// </summary>
+/// <param name="Name">What it's called and found by, "Toggle word wrap".</param>
+/// <param name="Run">Sent when it's taken (Enter on it, or a click).</param>
+/// <param name="Group">Shown muted beside the name, "View".</param>
+/// <param name="Shortcut">Shown at the row's end as the keys that run it elsewhere; the palette doesn't bind
+/// it.</param>
+/// <param name="Icon">Drawn before the name.</param>
+/// <param name="Keywords">Other words it's found by, "wrap lines soft": matched as the name is, ranked after
+/// it.</param>
+public readonly record struct PaletteCommand<TMsg>(
+    string Name,
+    TMsg Run,
+    string? Group = null,
+    KeyChord Shortcut = default,
+    VectorPath? Icon = null,
+    string? Keywords = null);
+
+/// <summary>
+/// App-owned state of a <see cref="Ui{TMsg}.CommandPalette"/>: whether it's open, what's typed in it and the commands
+/// taken lately. Keep one per window. <see cref="Open"/> it from a command (a button, a shortcut such as Ctrl+Shift+P)
+/// and <see cref="Close"/> it from the palette's close message; taking a command closes it.
+/// </summary>
+public sealed class PaletteState
+{
+    /// <summary>Most commands taken lately that an empty palette lists first.</summary>
+    public const int RecentCount = 5;
+
+    internal readonly PaletteCombo Combo;
+
+    public PaletteState()
+    {
+        Combo = new PaletteCombo(this);
+    }
+
+    /// <summary>Whether it's shown.</summary>
+    public bool IsOpen { get; private set; }
+
+    /// <summary>What's typed: the commands are found by it.</summary>
+    public TextEditor Query => Combo.Editor;
+
+    /// <summary>The name of the command last taken, or null.</summary>
+    public string? LastTaken { get; private set; }
+
+    /// <summary>
+    /// The commands shown, as indexes into the list the palette was last given, best first: those taken lately, then
+    /// the rest in order, while nothing is typed.
+    /// </summary>
+    public ReadOnlySpan<int> Matches => Shown.AsSpan(0, ShownCount);
+
+    /// <summary>The command the keyboard is on (Enter takes it), as an index into <see cref="Matches"/>.</summary>
+    public int Active => Combo.Active;
+
+    /// <summary>Shows the palette with nothing typed and the first command active.</summary>
+    public void Open()
+    {
+        IsOpen = true;
+        Combo.Editor.SetText("");
+        Combo.IsOpen = true;
+        Combo.Active = 0;
+        Stale = true;
+    }
+
+    /// <summary>Hides the palette.</summary>
+    public void Close()
+    {
+        IsOpen = false;
+        Combo.Close();
+    }
+
+    // The commands of the last render (the app's list, not copied), and those shown, best first.
+    internal object? Commands;
+    internal int[] Shown = [];
+    internal int ShownCount;
+    internal int[] Ranks = [];
+    internal bool Stale = true;
+
+    // Whether any command has an icon: those without one leave its room, so the names line up.
+    internal bool AnyIcon;
+    private char[] _filteredFor = new char[32];
+    private int _filteredLength;
+    internal readonly string?[] Recent = new string?[RecentCount];
+
+    // Whether the matches are for these commands and this query; if not, they're to be found again (and the query
+    // kept).
+    internal bool NeedsFilter(object commands, int count)
+    {
+        ReadOnlySpan<char> query = Combo.Editor.Text;
+        bool same = !Stale
+            && ReferenceEquals(commands, Commands)
+            && Shown.Length >= count
+            && query.SequenceEqual(_filteredFor.AsSpan(0, _filteredLength));
+        if (same)
+        {
+            return false;
+        }
+
+        Commands = commands;
+        Stale = false;
+        if (_filteredFor.Length < query.Length)
+        {
+            _filteredFor = new char[Math.Max(query.Length, _filteredFor.Length * 2)];
+        }
+
+        query.CopyTo(_filteredFor);
+        _filteredLength = query.Length;
+        if (Shown.Length < count)
+        {
+            Shown = new int[Math.Max(count, 16)];
+            Ranks = new int[Shown.Length];
+        }
+
+        return true;
+    }
+
+    // The command of this name was taken: the palette closes and the name goes to the front of the recent ones.
+    internal void Taken(string name)
+    {
+        LastTaken = name;
+        int at = Array.IndexOf(Recent, name);
+        int from = at >= 0 ? at : Recent.Length - 1;
+        for (int i = from; i > 0; i--)
+        {
+            Recent[i] = Recent[i - 1];
+        }
+
+        Recent[0] = name;
+        Stale = true;
+        Close();
+    }
+
+    internal int RecentIndex(string name)
+    {
+        for (int i = 0; i < Recent.Length; i++)
+        {
+            if (Recent[i] is { } recent && recent == name)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// How well <paramref name="query"/> matches <paramref name="text"/>, ignoring case: below 0 if its letters don't
+    /// all appear in order. The whole query at the start of a word ranks first, then anywhere, then its letters
+    /// spread out, each better at the start of a word or next to the one before. <paramref name="matched"/>, when as
+    /// long as the text, says which letters matched.
+    /// </summary>
+    public static int Score(ReadOnlySpan<char> text, ReadOnlySpan<char> query, Span<bool> matched = default)
+    {
+        bool marks = matched.Length >= text.Length;
+        if (marks)
+        {
+            matched[..text.Length].Clear();
+        }
+
+        query = query.Trim();
+        if (query.IsEmpty)
+        {
+            return 0;
+        }
+
+        // As typed, whole: at a word's start, best of all, and the earlier the better.
+        int whole = WholeAt(text, query);
+        if (whole >= 0)
+        {
+            if (marks)
+            {
+                matched.Slice(whole, query.Length).Fill(true);
+            }
+
+            const int WholeAtWord = 2000;
+            const int WholeInside = 1000;
+            int bonus = IsWordStart(text, whole) ? WholeAtWord : WholeInside;
+            return bonus - Math.Min(whole, 500);
+        }
+
+        // Letter by letter, each at the next start of a word that leaves room for the rest, or else the next one.
+        int score = 0;
+        int position = 0;
+        int previous = -2;
+        for (int letter = 0; letter < query.Length; letter++)
+        {
+            char wanted = query[letter];
+            if (wanted == ' ')
+            {
+                continue;
+            }
+
+            int next = Next(text, wanted, position, wordStart: false);
+            if (next < 0)
+            {
+                return -1;
+            }
+
+            int atWord = Next(text, wanted, position, wordStart: true);
+            if (atWord > next && Fits(text, query[(letter + 1)..], atWord + 1))
+            {
+                next = atWord;
+            }
+
+            const int PerLetter = 1;
+            const int AtWordStart = 8;
+            const int AfterTheLast = 5;
+            score += PerLetter;
+            if (IsWordStart(text, next))
+            {
+                score += AtWordStart;
+            }
+
+            if (next == previous + 1)
+            {
+                score += AfterTheLast;
+            }
+
+            if (marks)
+            {
+                matched[next] = true;
+            }
+
+            previous = next;
+            position = next + 1;
+        }
+
+        return score;
+    }
+
+    // Where the query is in the text, at a word's start if it's at one anywhere, ignoring case; -1 if nowhere.
+    private static int WholeAt(ReadOnlySpan<char> text, ReadOnlySpan<char> query)
+    {
+        int first = -1;
+        for (int from = 0; from <= text.Length - query.Length;)
+        {
+            int at = text[from..].IndexOf(query, StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                break;
+            }
+
+            at += from;
+            if (IsWordStart(text, at))
+            {
+                return at;
+            }
+
+            if (first < 0)
+            {
+                first = at;
+            }
+
+            from = at + 1;
+        }
+
+        return first;
+    }
+
+    private static int Next(ReadOnlySpan<char> text, char wanted, int from, bool wordStart)
+    {
+        char lower = char.ToLowerInvariant(wanted);
+        for (int i = from; i < text.Length; i++)
+        {
+            if (char.ToLowerInvariant(text[i]) == lower && (!wordStart || IsWordStart(text, i)))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // Whether the rest of the query's letters still appear in order from here.
+    private static bool Fits(ReadOnlySpan<char> text, ReadOnlySpan<char> rest, int from)
+    {
+        foreach (char wanted in rest)
+        {
+            if (wanted == ' ')
+            {
+                continue;
+            }
+
+            from = Next(text, wanted, from, wordStart: false);
+            if (from < 0)
+            {
+                return false;
+            }
+
+            from++;
+        }
+
+        return true;
+    }
+
+    // A word starts at the text's start, after a space or a mark, and at a capital after a small letter.
+    private static bool IsWordStart(ReadOnlySpan<char> text, int index)
+    {
+        if (index == 0)
+        {
+            return true;
+        }
+
+        char before = text[index - 1];
+        char at = text[index];
+        return !char.IsLetterOrDigit(before) || (char.IsLower(before) && char.IsUpper(at));
+    }
+}
+
+// The palette's text and list run on a combo box's keys; what it does on Enter, a click and Escape is its own.
+internal sealed class PaletteCombo(PaletteState palette) : ComboState
+{
+    public PaletteState Palette { get; } = palette;
+}

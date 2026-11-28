@@ -37,8 +37,14 @@ public sealed partial class ElementTree<TMsg>
             chips.SelectedChip = -1;
         }
 
-        QueueMessage(_clicks[text]);
         _renderRequested = true;
+        if (combo is PaletteCombo)
+        {
+            combo.Active = 0; // the best match, which Enter takes; the palette finds them itself
+            return;
+        }
+
+        QueueMessage(_clicks[text]);
     }
 
     /// <summary>
@@ -101,20 +107,18 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    // The open list of the combo whose text is f, or -1.
+    // The open list of the combo whose text is field, or -1: in its box, or (a palette's) beside it.
     private int ComboListOf(int field)
     {
         int box = _nodes[field].Parent;
-        if (box < 0)
+        for (int depth = 0; depth < 2 && box >= 0; depth++, box = _nodes[box].Parent)
         {
-            return -1;
-        }
-
-        for (int child = _nodes[box].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if (_nodes[child].Alive && _nodes[child].Part == ControlPart.ComboList)
+            for (int child = _nodes[box].FirstChild; child >= 0; child = _nodes[child].NextSibling)
             {
-                return child;
+                if (_nodes[child].Alive && _nodes[child].Part == ControlPart.ComboList)
+                {
+                    return child;
+                }
             }
         }
 
@@ -124,7 +128,8 @@ public sealed partial class ElementTree<TMsg>
     // Moves the keyboard's suggestion and brings it into view (the list may not have realised it yet).
     private void SetActive(int field, ComboState combo, int active)
     {
-        active = Math.Clamp(active, -1, combo.Count - 1);
+        int lowest = combo is PaletteCombo && combo.Count > 0 ? 0 : -1; // a palette always has one to take
+        active = Math.Clamp(active, lowest, combo.Count - 1);
         _renderRequested = true;
         if (active == combo.Active)
         {
@@ -162,6 +167,16 @@ public sealed partial class ElementTree<TMsg>
         if (chips != null && chips.SelectedChip >= 0 && ChipKey(chips, key, plain, ref send))
         {
             return true;
+        }
+
+        if (combo is PaletteCombo palette && PaletteKey(palette, key, plain, ref send, ref message))
+        {
+            return true;
+        }
+
+        if (combo is PaletteCombo && (alt || key is Keys.Escape or Keys.Tab))
+        {
+            return false; // Escape is the dialog's (its close message), and the list stays open
         }
 
         switch (key)
@@ -254,6 +269,39 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
+    // Enter on a palette takes the active command, which closes it; with none matching, Enter does nothing.
+    private bool PaletteKey(PaletteCombo palette, int key, bool plain, ref bool send, ref TMsg message)
+    {
+        if (key is not (Keys.Enter or Keys.KeypadEnter) || !plain)
+        {
+            return false;
+        }
+
+        _renderRequested = true;
+        send = TakeCommand(palette, palette.Active, ref message);
+        return true;
+    }
+
+    // The command at index of the palette's matches: its message, and the palette closed and told of it.
+    private static bool TakeCommand(PaletteCombo palette, int index, ref TMsg message)
+    {
+        PaletteState state = palette.Palette;
+        if (state.Commands is not IReadOnlyList<PaletteCommand<TMsg>> commands || (uint)index >= (uint)state.ShownCount)
+        {
+            return false;
+        }
+
+        int command = state.Shown[index];
+        if ((uint)command >= (uint)commands.Count)
+        {
+            return false;
+        }
+
+        message = commands[command].Run;
+        state.Taken(commands[command].Name);
+        return true;
+    }
+
     // Keys while a chip is selected: Backspace and Delete remove it, Left and Right move, anything else goes back to
     // the text.
     private bool ChipKey(ChipState chips, int key, bool plain, ref bool send)
@@ -295,7 +343,11 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        if (_nodes[node].Part == ControlPart.ComboOption)
+        if (_nodes[node].Part == ControlPart.ComboOption && combo is PaletteCombo palette)
+        {
+            send = TakeCommand(palette, _nodes[node].OptionIndex, ref message);
+        }
+        else if (_nodes[node].Part == ControlPart.ComboOption)
         {
             int text = ComboTextOf(node);
             if (text >= 0)
@@ -342,9 +394,9 @@ public sealed partial class ElementTree<TMsg>
     // A press outside a combo's open list (and its text) closes it; the press goes on.
     private void CloseComboOutside(int hitVisualId)
     {
-        if (FocusedCombo is not { IsOpen: true } combo)
+        if (FocusedCombo is not { IsOpen: true } combo || combo is PaletteCombo)
         {
-            return;
+            return; // a palette's list is open while it is; a press outside it is the dialog's
         }
 
         int box = _nodes[_focused].Parent;

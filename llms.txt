@@ -131,11 +131,15 @@ means the dialog's element (`click "Refund" button`).
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
+  Segmented Slider Select ComboBox CommandPalette TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`.
 - `ui.ComboBox(state, values, Changed, descriptions: labels)`: each value with what it's for beside it, muted.
+- Command palette: `readonly PaletteState _palette = new();`, a `PaletteCommand<Command>[]` made once
+  (`new("Bold", BoldCommand, "Format", chord, icon, Keywords: "strong")`), `ui.CommandPalette(_palette, commands,
+  ClosePaletteCommand)` (nothing while closed), opened by `_palette.Open()` from `ui.Shortcut(Keys.P, Ctrl|Shift, ...)`;
+  taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`.
 - `ui.Banner(kind, close).Begin()` with no text: the page's own words inside (a `Paragraph`), then actions.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
   `SubMenu` hold `MenuItem`, `MenuCheck`, `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a

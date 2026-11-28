@@ -117,6 +117,9 @@ CALLS = [
      "ComboState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null, "
      + "IReadOnlyList<string>? descriptions = null",
      "state, suggestions, changed, placeholder, descriptions", False),
+    ("CommandPalette",
+     "PaletteState state, IReadOnlyList<PaletteCommand<TMsg>> commands, TMsg close, string? placeholder = null",
+     "state, commands, close, placeholder", False),
     ("Chip", "string label", "label", False),
     ("Chip", "string label, TMsg remove", "label, remove", False),
     ("ChipField", "ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null",

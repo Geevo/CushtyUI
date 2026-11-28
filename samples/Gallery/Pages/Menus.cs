@@ -1,5 +1,5 @@
-// Menus and popups: a menu bar that formats a note, context menus on files, popups on each side of their button,
-// and tooltips. Everything in them does what it says.
+// Menus and popups: a menu bar that formats a note, a command palette that runs the same commands, context menus on
+// files, popups on each side of their button, and tooltips. Everything in them does what it says.
 
 using GpuCs;
 using GpuCs.Platform;
@@ -23,6 +23,7 @@ public sealed partial class MenusPage
     private static readonly KeyChord NewChord = new(Keys.N, KeyModifiers.Ctrl | KeyModifiers.Alt);
     private static readonly KeyChord UndoChord = new(Keys.Z, KeyModifiers.Ctrl);
     private static readonly KeyChord CountChord = new(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift);
+    private static readonly KeyChord PaletteChord = new(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
 
     // The folders' shortcuts: in the menu while it is open, and on the selected folder while it is closed.
     private static readonly KeyChord OpenChord = new(Keys.O, KeyModifiers.Ctrl);
@@ -65,7 +66,39 @@ public sealed partial class MenusPage
     private int _adds;
     private bool _watching;
 
-    public MenusPage() => ResetFiles();
+    // The note's commands, made once: the palette keeps the list and finds in it as you type.
+    private readonly PaletteState _palette = new();
+    private readonly PaletteCommand<Command>[] _paletteCommands;
+
+    public MenusPage()
+    {
+        ResetFiles();
+        var commands = new List<PaletteCommand<Command>>
+        {
+            new("Bold", ToggleBoldCommand, "Format", BoldChord, Look.Bold),
+            new("Italic", ToggleItalicCommand, "Format", ItalicChord, Look.Italic),
+            new("New note", NewNoteCommand, "File", NewChord, Look.Plus, "blank empty"),
+            new("Revert to the sample", RevertCommand, "File", Keywords: "reset original"),
+            new("Undo", UndoCommand, "Edit", UndoChord, Keywords: "back"),
+            new("Show or hide the word count", ToggleWordCountCommand, "View", CountChord, Keywords: "words"),
+        };
+        for (int size = 0; size < NoteSizes.Length; size++)
+        {
+            commands.Add(new($"Text size: {NoteSizes[size]}", PickSizeCommand(size), "Format", Keywords: "font"));
+        }
+
+        for (int align = 0; align < NoteAligns.Length; align++)
+        {
+            commands.Add(new($"Align {NoteAligns[align].ToLowerInvariant()}", PickAlignCommand(align), "Format"));
+        }
+
+        for (int paper = 0; paper < Papers.Length; paper++)
+        {
+            commands.Add(new($"Paper: {Papers[paper]}", PickPaperCommand(paper), "View", Keywords: "background"));
+        }
+
+        _paletteCommands = [.. commands];
+    }
 
     [Command]
     private void ResetFiles()
@@ -93,13 +126,15 @@ public sealed partial class MenusPage
     public void Render(Ui<Command> ui)
     {
         Header(ui, "COMPONENTS", "Menus and popups",
-            "A menu bar with submenus and shortcuts, context menus, popups that open beside what opened them, and "
-            + "tooltips. Open them with the mouse or the keyboard: Down opens a menu, the arrows move, Escape closes.");
+            "A menu bar with submenus and shortcuts, a command palette, context menus, popups that open beside what "
+            + "opened them, and tooltips. Open them with the mouse or the keyboard: Down opens a menu, the arrows "
+            + "move, Escape closes.");
         ui.Shortcut(BoldChord.Key, BoldChord.Modifiers, ToggleBoldCommand);
         ui.Shortcut(ItalicChord.Key, ItalicChord.Modifiers, ToggleItalicCommand);
         ui.Shortcut(NewChord.Key, NewChord.Modifiers, NewNoteCommand);
         ui.Shortcut(UndoChord.Key, UndoChord.Modifiers, UndoCommand);
         ui.Shortcut(CountChord.Key, CountChord.Modifiers, ToggleWordCountCommand);
+        ui.Shortcut(PaletteChord.Key, PaletteChord.Modifiers, OpenPaletteCommand);
         if (_fileSelected >= 0 && _fileMenu < 0)
         {
             ui.Shortcut(OpenChord.Key, OpenChord.Modifiers, OpenFileCommand(_fileSelected));
@@ -113,6 +148,7 @@ public sealed partial class MenusPage
         }
 
         MenuBarCard(ui, 2);
+        PaletteCard(ui, 5);
         ContextCard(ui, 3);
         using (ui.Grid(key: 4).Gap(16).Columns(2))
         {
@@ -478,6 +514,28 @@ public sealed partial class MenusPage
         }
     }
 
+    // A command palette over the note's commands: what's typed finds them, best first, and taking one runs it on the
+    // note above.
+    private void PaletteCard(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        using (Card(ui, key, "Command palette",
+            "Every command in one search, as an editor's Ctrl+Shift+P. Type a few letters of a name, Up and Down to "
+            + "move, Enter to run it on the note above. With nothing typed, the ones run lately come first."))
+        {
+            using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
+            {
+                ui.Button(OpenPaletteCommand, Look.Search, "Run a command", key: 1);
+                Span<char> keys = stackalloc char[32];
+                ui.Text(keys[..PaletteChord.Format(keys)], key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+            }
+
+            string last = _palette.LastTaken ?? "Nothing run from the palette yet.";
+            ui.Text(last, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+            ui.CommandPalette(_palette, _paletteCommands, ClosePaletteCommand, "Search the note's commands", key: 3);
+        }
+    }
+
     // Tooltips on a row of icon buttons, one of them disabled: its tooltip still shows.
     private void TooltipCard(Ui<Command> ui, int key)
     {
@@ -698,6 +756,12 @@ public sealed partial class MenusPage
         _reminder = reminder;
         _reminderOpen = false;
     }
+
+    [Command]
+    private void OpenPalette() => _palette.Open();
+
+    [Command]
+    private void ClosePalette() => _palette.Close();
 
     [Command]
     private void Like() => _likes++;

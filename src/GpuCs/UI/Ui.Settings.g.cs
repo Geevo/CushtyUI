@@ -1491,6 +1491,40 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
+    /// <inheritdoc cref="CommandPaletteCore"/>
+    public Element<TMsg> CommandPalette(
+        PaletteState state,
+        IReadOnlyList<PaletteCommand<TMsg>> commands,
+        TMsg close,
+        string? placeholder = null,
+        ElementKey? key = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = CommandPaletteCore(
+            state, commands, close, placeholder, callerFile, callerLine, callerMember);
+
+        if (key.HasValue)
+        {
+            element.SetKey(key.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="ChipCore(string, string, int, string)"/>
     public Element<TMsg> Chip(
         string label,
