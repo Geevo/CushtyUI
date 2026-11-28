@@ -571,9 +571,13 @@ internal static unsafe class Icu
 
         if (OperatingSystem.IsWindows())
         {
+            // Windows' own ICU, from System32 only: not a copy planted in the app's folder, the current directory or
+            // on PATH.
             foreach (string name in (string[])["icu.dll", "icuuc.dll"])
             {
-                if (NativeLibrary.TryLoad(name, out nint handle) && Bind(handle, ""))
+                const DllImportSearchPath System32 = DllImportSearchPath.System32;
+                bool loaded = NativeLibrary.TryLoad(name, typeof(Icu).Assembly, System32, out nint handle);
+                if (loaded && Bind(handle, ""))
                 {
                     return;
                 }
