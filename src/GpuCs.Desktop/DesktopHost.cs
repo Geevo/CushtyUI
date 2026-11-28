@@ -304,6 +304,8 @@ public static class DesktopHost
                     each.App.OnTimer(each.Ui);
                 }
 
+                each.Ui.RestIfDue(each.App);
+
                 // The main window publishes every batch (as it always has); others only when they have something.
                 if (each == main || each.HadEvents || each.Ui.HasUncommitted)
                 {
@@ -493,6 +495,12 @@ public static class DesktopHost
 
     internal static void Handle(DesktopApp app, UiContext ui, in PlatformEvent platformEvent)
     {
+        if (platformEvent.Kind is not (PlatformEventKind.None or PlatformEventKind.DisplayChanged
+            or PlatformEventKind.Wake or PlatformEventKind.PresentationChanged))
+        {
+            ui.MarkActive();
+        }
+
         switch (platformEvent.Kind)
         {
             case PlatformEventKind.None:

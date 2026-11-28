@@ -61,6 +61,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
     public ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
 
+    /// <summary>The builder each render describes the page into (tests).</summary>
+    internal Ui<TMsg> Builder => _ui;
+
     public override ISemanticTree? SemanticTree => _tree;
 
     public override ISemanticActions? SemanticActions => this;
@@ -2065,6 +2068,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         due = Math.Min(due, _menuHoverDue);
         due = Math.Min(due, Math.Min(Tree.FieldTimerDue, Tree.TypeAheadTimerDue));
         return Math.Min(due, Math.Min(Tree.ToastTimerDue, Tree.SpellTimerDue));
+    }
+
+    /// <summary>
+    /// The element tree, the builder's buffers and the compositor's visuals shrink to what the page shows now, where
+    /// each holds four times that.
+    /// </summary>
+    public sealed override void OnRest(UiContext ui)
+    {
+        _tree?.Trim(_ui);
+        ui.Send(GpuCs.Compositing.CompositorCommand.Trim());
     }
 
     public sealed override void OnTimer(UiContext ui)

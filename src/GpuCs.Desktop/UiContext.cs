@@ -21,6 +21,38 @@ public sealed class UiContext : ICompositorSink
         _queue = queue;
         _snapshot = snapshot;
         Clock = clock;
+        _activeAt = clock.Now;
+    }
+
+    /// <summary>
+    /// How long a window goes without an event (input, a posted event, a resize) before it gives back what grew
+    /// for a busier moment (<see cref="DesktopApp.OnRest"/>).
+    /// </summary>
+    public const double RestSeconds = 10;
+
+    private double _activeAt;
+    private bool _rested;
+
+    /// <summary>When the window is next at rest, or infinity once it has rested with nothing since.</summary>
+    internal double RestDue => _rested ? double.PositiveInfinity : _activeAt + RestSeconds;
+
+    /// <summary>Something happened: the rest is counted from now.</summary>
+    internal void MarkActive()
+    {
+        _activeAt = Now;
+        _rested = false;
+    }
+
+    /// <summary>Calls <see cref="DesktopApp.OnRest"/> once the window has rested <see cref="RestSeconds"/>.</summary>
+    internal void RestIfDue(DesktopApp app)
+    {
+        if (Now < RestDue)
+        {
+            return;
+        }
+
+        _rested = true;
+        app.OnRest(this);
     }
 
     public AnimationClock Clock { get; }

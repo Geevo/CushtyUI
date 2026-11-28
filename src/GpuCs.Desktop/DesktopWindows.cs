@@ -118,7 +118,8 @@ internal sealed class DesktopWindows(
     }
 
     /// <summary>
-    /// How long the loop may sleep: until the earliest app timer, 0 with posted events or a wake pending.
+    /// How long the loop may sleep: until the earliest app timer or a window's rest, 0 with posted events or a wake
+    /// pending.
     /// </summary>
     public int TimeoutMs()
     {
@@ -136,7 +137,7 @@ internal sealed class DesktopWindows(
                 return 0;
             }
 
-            timer = Math.Min(timer, open.App.NextTimer(open.Ui));
+            timer = Math.Min(timer, Math.Min(open.App.NextTimer(open.Ui), open.Ui.RestDue));
         }
 
         if (double.IsPositiveInfinity(timer))

@@ -784,6 +784,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             _app.OnTimer(Ui);
         }
 
+        Ui.RestIfDue(_app);
         Ui.Commit();
         AccessibilityBridge?.AfterCommit();
         Frame();

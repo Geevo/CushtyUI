@@ -717,6 +717,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             case CommandKind.SetBackground:
                 SetWindowColor(0, command);
                 break;
+            case CommandKind.Trim:
+                Trim();
+                break;
             case CommandKind.SetLoop:
                 {
                     if (!_indexById.TryGetValue(command.VisualId, out int loopIndex))
@@ -1178,6 +1181,73 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         _count = write;
         _dead = 0;
         _clipsDirty = true;
+    }
+
+    /// <summary>How many visuals, springs and glyphs the arrays hold room for (tests).</summary>
+    internal (int Visuals, int Tracks, int Glyphs) Capacity => (_visuals.Length, _tracks.Length, _glyphs.Length);
+
+    /// <summary>How many times <see cref="Trim"/> ran (tests).</summary>
+    internal int Trims { get; private set; }
+
+    /// <summary>
+    /// Gives back what grew for a busier moment (<see cref="CommandKind.Trim"/>): the visuals close up, and their
+    /// arrays, their springs (renumbered in the visuals' own order), the paint order's keys, the frame and the glyph
+    /// and text-rect runs shrink to what is live where each holds four times that. Nothing drawn changes.
+    /// </summary>
+    public void Trim()
+    {
+        Trims++;
+        Compact();
+        int visuals = Collections.Capacity.Trimmed(_visuals.Length, _count, 64);
+        if (visuals < _visuals.Length)
+        {
+            Array.Resize(ref _visuals, visuals);
+        }
+
+        if (_frame.Length > _visuals.Length)
+        {
+            _frame = new Frame[_visuals.Length];
+        }
+
+        if (_orderKeys.Length > _visuals.Length)
+        {
+            _orderKeys = new long[_visuals.Length];
+            _orderSpare = new long[_visuals.Length];
+            _orderDirty = true;
+        }
+
+        int tracks = Collections.Capacity.Trimmed(_tracks.Length, _count, 64);
+        if (tracks < _tracks.Length)
+        {
+            var kept = new Channels[tracks];
+            for (int i = 0; i < _count; i++)
+            {
+                kept[i] = _tracks[_visuals[i].TrackSlot];
+                _visuals[i].TrackSlot = i;
+            }
+
+            _tracks = kept;
+            _freeTracks = new int[tracks];
+            _freeTrackCount = 0;
+            _trackTop = _count;
+        }
+
+        // CompactGlyphs and CompactRects copy the live runs into the spare buffer, which becomes the buffer.
+        int glyphs = Collections.Capacity.Trimmed(_glyphs.Length, _glyphLive, 1024);
+        if (glyphs < _glyphs.Length)
+        {
+            _glyphsSpare = new GlyphRef[glyphs];
+            CompactGlyphs(0);
+        }
+
+        int rects = Collections.Capacity.Trimmed(_rects.Length, _rectLive, 64);
+        if (rects < _rects.Length)
+        {
+            _rectsSpare = new TextRect[rects];
+            CompactRects(0);
+        }
+
+        Collections.Capacity.TrimExcess(_indexById, 64);
     }
 
     /// <summary>Fade used when a popup closes.</summary>

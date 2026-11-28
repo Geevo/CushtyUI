@@ -1627,6 +1627,34 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _morphTo[_morphToCount++] = node;
     }
 
+    // Every array kept by node index, made the same length: grown as a node is made past the end, shrunk by Trim.
+    private void ResizeNodes(int size)
+    {
+        Array.Resize(ref _nodes, size);
+        Array.Resize(ref _clicks, size);
+        Array.Resize(ref _texts, size);
+        Array.Resize(ref _editors, size);
+        Array.Resize(ref _richShapes, size);
+        Array.Resize(ref _richLinks, size);
+        Array.Resize(ref _dismiss, size);
+        Array.Resize(ref _contextMenus, size);
+        Array.Resize(ref _changes, size);
+        Array.Resize(ref _drops, size);
+        Array.Resize(ref _resizes, size);
+        Array.Resize(ref _moves, size);
+        Array.Resize(ref _fileDrops, size);
+        Array.Resize(ref _tooltips, size);
+        Array.Resize(ref _inputs, size);
+        Array.Resize(ref _selects, size);
+        Array.Resize(ref _controls, size);
+        Array.Resize(ref _labels, size);
+        Array.Resize(ref _sources, size);
+        Array.Resize(ref _a11y, size);
+        Array.Resize(ref _images, size);
+        Array.Resize(ref _gridTracks, size);
+        Array.Resize(ref _gridSizes, size);
+    }
+
     private int CreateNode(int parent, long key)
     {
         int index;
@@ -1639,29 +1667,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             index = _highWater++;
             if (index == _nodes.Length)
             {
-                Array.Resize(ref _nodes, index * 2);
-                Array.Resize(ref _clicks, index * 2);
-                Array.Resize(ref _texts, index * 2);
-                Array.Resize(ref _editors, index * 2);
-                Array.Resize(ref _richShapes, index * 2);
-                Array.Resize(ref _richLinks, index * 2);
-                Array.Resize(ref _dismiss, index * 2);
-                Array.Resize(ref _contextMenus, index * 2);
-                Array.Resize(ref _changes, index * 2);
-                Array.Resize(ref _drops, index * 2);
-                Array.Resize(ref _resizes, index * 2);
-                Array.Resize(ref _moves, index * 2);
-                Array.Resize(ref _fileDrops, index * 2);
-                Array.Resize(ref _tooltips, index * 2);
-                Array.Resize(ref _inputs, index * 2);
-                Array.Resize(ref _selects, index * 2);
-                Array.Resize(ref _controls, index * 2);
-                Array.Resize(ref _labels, index * 2);
-                Array.Resize(ref _sources, index * 2);
-                Array.Resize(ref _a11y, index * 2);
-                Array.Resize(ref _images, index * 2);
-                Array.Resize(ref _gridTracks, index * 2);
-                Array.Resize(ref _gridSizes, index * 2);
+                ResizeNodes(index * 2);
             }
         }
 

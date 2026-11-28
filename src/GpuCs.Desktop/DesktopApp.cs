@@ -48,6 +48,14 @@ public abstract class DesktopApp
     }
 
     /// <summary>
+    /// The window has had no event for <see cref="UiContext.RestSeconds"/>: give back buffers and caches that grew
+    /// for a busier moment (a long list shown once). Called once each time the window comes to rest.
+    /// </summary>
+    public virtual void OnRest(UiContext ui)
+    {
+    }
+
+    /// <summary>
     /// The user asked to close the window (its close button, Alt+F4). Return false to keep it open (to ask about
     /// unsaved changes first, say); true closes it, which for the main window quits.
     /// </summary>

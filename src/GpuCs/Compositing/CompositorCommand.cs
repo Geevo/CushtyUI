@@ -134,6 +134,11 @@ public enum CommandKind : byte
     /// scrollbar is the whole document's.
     /// </summary>
     SetScrollRange,
+    /// <summary>
+    /// The app is at rest: what grew for a busier moment (visuals, their springs, glyph runs) shrinks to what is
+    /// shown now, and the renderer's buffers with it. Nothing on screen changes.
+    /// </summary>
+    Trim,
 }
 
 /// <summary>
@@ -432,6 +437,9 @@ public struct CompositorCommand
     /// </summary>
     public static CompositorCommand WindowActive(bool active, double time) =>
         new() { Kind = CommandKind.SetWindowActive, Value = new Vector4(active ? 1 : 0, 0, 0, 0), Time = time };
+
+    /// <summary>See <see cref="CommandKind.Trim"/>.</summary>
+    public static CompositorCommand Trim() => new() { Kind = CommandKind.Trim };
 
     /// <summary>
     /// The window's background; with a spring it moves there (a theme fade), without one it is set at once.
