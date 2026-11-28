@@ -311,6 +311,38 @@ public class MarkdownTests
         await Assert.That(table.Rows[2][1].ToHtml()).IsEqualTo("<p>b</p>");
     }
 
+    // An escaped backtick opened a code span all the same, so "| \\`left | right\\` |" was one cell, all its text in
+    // the first and the second empty. An escaped backtick is the cell's text.
+    [Test]
+    public async Task AnEscapedBacktickOpensNoCodeSpanInACell()
+    {
+        MarkdownDocument document = MarkdownDocument.Parse("| A | B |\n|---|---|\n| \\`left | right\\` |");
+        MarkdownTable table = document.Parts[0].Table!;
+        await Assert.That(table.Rows[0][0].ToHtml()).IsEqualTo("<p>`left</p>");
+        await Assert.That(table.Rows[0][1].ToHtml()).IsEqualTo("<p>right`</p>");
+    }
+
+    // A link's address with an entity's text in it, "R&amp;D", was saved as it is and read back as the character the
+    // entity names. An "&" that starts one is saved escaped, and an entity after a backslash is read as text.
+    [Test]
+    [Arguments("docs/test?q=R&amp;D")]
+    [Arguments("docs/a b?x=&lt;&gt;")]
+    [Arguments("a=1&b=2&c")]
+    public async Task ALinksAddressComesBackFromMarkdownAsItWent(string address)
+    {
+        var state = new RichTextState();
+        state.SetText("see");
+        state.Select(0, 3);
+        state.SetLink(address);
+        string markdown = state.ToMarkdown();
+        RichTextState back = RichTextState.FromMarkdown(markdown);
+        await Assert.That(back.LinkAt(1)).IsEqualTo(address);
+        await Assert.That(back.ToMarkdown()).IsEqualTo(markdown);
+        await Assert.That(RichTextState.FromMarkdown("[x](a\\&amp;b)").LinkAt(0)).IsEqualTo("a&amp;b");
+        await Assert.That(RichTextState.FromMarkdown("[x](<a\\&amp;b>)").LinkAt(0)).IsEqualTo("a&amp;b");
+        await Assert.That(RichTextState.FromMarkdown("[x](a&amp;b)").LinkAt(0)).IsEqualTo("a&b");
+    }
+
     // A fenced block's blank lines before its first text were dropped, a line break added only after some text.
     [Test]
     public async Task FencedCodeKeepsItsBlankLinesAtTheStart()

@@ -407,6 +407,14 @@ public sealed class MarkdownDocument
                 continue;
             }
 
+            // An escaped backtick is the cell's text, opening no code span; the escape stays for the cell's reader.
+            if (character == '\\' && at + 1 < row.Length && row[at + 1] == '`')
+            {
+                cell.Append(row, at, 2);
+                at++;
+                continue;
+            }
+
             // A code span, opened by a run of backticks and closed by a run as long, is kept whole, its pipes too; a
             // run with none as long after it is backticks.
             if (character == '`')

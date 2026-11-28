@@ -11,6 +11,30 @@ public class DialogTests
 {
     // A screen reader's focus on a button behind a dialog was turned down, but its scroll to the same button moved
     // the page under the dialog.
+    // A desktop screen reader's ScrollIntoView goes through the windows' router, which had no such method: the
+    // interface's default turned it down, and the page stayed at 0 though the app scrolls when asked itself.
+    [Test]
+    public async Task AScreenReadersScrollReachesTheAppThroughItsWindow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).FillWidth().FillHeight().Scroll().Begin())
+            {
+                ui.Box().Key(1).Size(100, 1500);
+                ui.Box().Key(2).Size(120, 40).Role(Role.Button).Label("Far down");
+                ui.Box().Key(3).Size(100, 400);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        float before = host.Find("Far down", Role.Button).Bounds.Y;
+        int far = host.WindowSemantics().First(node => node.Name == "Far down").VisualId;
+        await Assert.That(host.WindowActions.ScrollIntoView(far)).IsTrue();
+        host.Settle();
+        await Assert.That(host.Find("Far down", Role.Button).Bounds.Y).IsLessThan(before - 1000);
+    }
+
     [Test]
     public async Task AScreenReadersScrollDoesntMoveThePageBehindADialog()
     {

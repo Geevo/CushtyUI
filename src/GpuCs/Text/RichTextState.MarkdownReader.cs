@@ -1331,6 +1331,10 @@ public sealed partial class RichTextState
                     {
                         afterSpace++;
                     }
+                    else if (Entity(text, ref afterSpace, destination))
+                    {
+                        continue;
+                    }
 
                     destination.Append(text[afterSpace++]);
                 }
@@ -1356,6 +1360,12 @@ public sealed partial class RichTextState
                         afterSpace += 2;
                         continue;
                     }
+
+                    if (Entity(text, ref afterSpace, destination))
+                    {
+                        continue;
+                    }
+
                     // Parentheses nest 32 deep, as in cmark: "[a](" over and over was a search to the line's end each.
                     if (character == '(')
                     {
@@ -1422,9 +1432,23 @@ public sealed partial class RichTextState
                 return false;
             }
 
-            address = HtmlDecode(destination.ToString());
+            address = destination.ToString();
             after = afterSpace + 1;
             return address.Length > 0;
+        }
+
+        // An entity at this place in a destination, "&amp;", is the character it stands for; one after a backslash
+        // isn't one ("\&amp;" is those five characters), so they're decoded as the destination is read, not after.
+        private static bool Entity(string text, ref int at, System.Text.StringBuilder destination)
+        {
+            if (text[at] != '&' || HtmlReader.Entity(text.AsSpan(at), out int length) is not { } entity)
+            {
+                return false;
+            }
+
+            destination.Append(entity);
+            at += length;
+            return true;
         }
 
         internal static string HtmlDecode(string text)

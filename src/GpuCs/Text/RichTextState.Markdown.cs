@@ -605,16 +605,17 @@ public sealed partial class RichTextState
             }
         }
 
-        if (plain)
+        if (!plain)
         {
-            markdown.Append(address);
-            return;
+            markdown.Append('<');
         }
 
-        markdown.Append('<');
-        foreach (char character in address)
+        for (int i = 0; i < address.Length; i++)
         {
-            if (character is '<' or '>' or '\\')
+            // An "&" that starts an entity, as in "R&amp;D", is escaped: read back, it would be the character it names.
+            char character = address[i];
+            bool entity = character == '&' && HtmlReader.Entity(address.AsSpan(i), out _) != null;
+            if (character is '<' or '>' or '\\' || entity)
             {
                 markdown.Append('\\');
             }
@@ -622,6 +623,9 @@ public sealed partial class RichTextState
             markdown.Append(char.IsControl(character) ? ' ' : character);
         }
 
-        markdown.Append('>');
+        if (!plain)
+        {
+            markdown.Append('>');
+        }
     }
 }

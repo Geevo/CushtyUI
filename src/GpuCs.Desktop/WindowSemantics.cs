@@ -172,4 +172,5 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
         => ActionsFor(visualId, out int id)?.Select(id, anchor, caret) ?? false;
     public bool Step(int visualId, int steps) => ActionsFor(visualId, out int id)?.Step(id, steps) ?? false;
     public bool Expand(int visualId, bool expand) => ActionsFor(visualId, out int id)?.Expand(id, expand) ?? false;
+    public bool ScrollIntoView(int visualId) => ActionsFor(visualId, out int id)?.ScrollIntoView(id) ?? false;
 }

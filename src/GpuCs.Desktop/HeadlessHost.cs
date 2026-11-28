@@ -1590,6 +1590,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public IReadOnlyList<SemanticNode> WindowSemantics() => _root._semantics.GetSemantics();
 
     /// <summary>
+    /// The actions a desktop screen reader takes on the windows' elements, by the ids of <see cref="WindowSemantics"/>:
+    /// each goes to the window the element is in, as the platform's accessibility bridge sends them.
+    /// </summary>
+    public ISemanticActions WindowActions => _root._semantics;
+
+    /// <summary>
     /// Scrolls each scroller the element is in so it and <paramref name="margin"/> px round it show, and settles; its
     /// bounds after.
     /// </summary>

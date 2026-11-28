@@ -27,9 +27,17 @@ internal sealed class DragApp : UiApp<DMsg>
     public bool OverFiles;
 
 
+    public bool Asking;
+
     public void SetArchiveOff(bool off)
     {
         ArchiveOff = off;
+        Invalidate();
+    }
+
+    public void SetAsking(bool asking)
+    {
+        Asking = asking;
         Invalidate();
     }
 
@@ -82,6 +90,14 @@ internal sealed class DragApp : UiApp<DMsg>
             .OnFileDrop(files).Label("Attachments").Begin())
         {
             ui.Text("Drop files here");
+        }
+
+        if (Asking)
+        {
+            using (ui.Dialog(key: 4, label: "Saving").Begin())
+            {
+                ui.Button(new DMsg(DAct.None), "Done").Key(1);
+            }
         }
 
         if (ui.Drag.Active && !ui.Drag.External)
@@ -264,6 +280,32 @@ public class DragTests
             host.Settle();
             await Assert.That(app.Drops).IsEqualTo(0);
             await Assert.That(app.Lists[1].Count).IsEqualTo(5);
+        }
+    }
+
+    // A drag held at a list's edge went on scrolling it after a dialog opened, the pointer not moving: its drop was
+    // turned down but its timer still scrolled the list behind the dialog, from 153 px to 760 in 0.8 s.
+    [Test]
+    public async Task AHeldDragScrollsNoListBehindADialog()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            int inbox = host.Find("Inbox").VisualId;
+            Vector2 item1 = Mid(host, "Item 1");
+            host.DragTo(item1.X, item1.Y, item1.X, 296, release: false);
+            host.Advance(0.3);
+            app.SetAsking(true);
+            host.Advance(0.3); // the last step's scroll eases out
+            host.Snapshot.TryGetScrollOffset(inbox, out Vector2 opened);
+            await Assert.That(opened.Y).IsGreaterThan(0f);
+            host.Advance(0.8);
+            host.Snapshot.TryGetScrollOffset(inbox, out Vector2 later);
+            await Assert.That(later.Y).IsEqualTo(opened.Y).Within(1f);
+            host.PointerUp(item1.X, 296);
+            host.Settle();
+            await Assert.That(app.Drops).IsEqualTo(0);
         }
     }
 

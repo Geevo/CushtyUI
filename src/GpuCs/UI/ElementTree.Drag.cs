@@ -343,6 +343,11 @@ public sealed partial class ElementTree<TMsg>
 
         for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
+            if (modal >= 0 && !IsInside(node, modal))
+            {
+                break;
+            }
+
             if ((_nodes[node].Layout.Scroll & ScrollMode.Vertical) != 0)
             {
                 _autoScroll = node;
@@ -485,10 +490,13 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool DragAutoScroll(float dt, double now)
     {
+        // A list behind a dialog opened while the drag was held scrolls no more, as its drop is turned down.
         int scroller = _autoScroll;
+        int modal = TopModal();
         if (!DragActive
             || scroller < 0
             || !_nodes[scroller].Alive
+            || (modal >= 0 && !IsInside(scroller, modal))
             || Snapshot == null
             || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds))
         {
