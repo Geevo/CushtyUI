@@ -4581,9 +4581,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     size += free * grow / growTotal;
                 }
 
+                // A max as a share of the parent (an image as wide as the text at most) holds here too.
                 size = row
-                    ? Clamp(size, childLayout.MinWidth, childLayout.MaxWidth)
-                    : Clamp(size, childLayout.MinHeight, childLayout.MaxHeight);
+                    ? Clamp(size, childLayout.MinWidth, MaxAlong(childIndex, width: true))
+                    : Clamp(size, childLayout.MinHeight, MaxAlong(childIndex, width: false));
                 if (size > limit && (grow > 0 || WrapsAlong(childIndex, row)))
                 {
                     size = MathF.Max(0, limit);
@@ -4601,11 +4602,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
                 else if (row)
                 {
-                    crossSize = Clamp(depth, childLayout.MinHeight, childLayout.MaxHeight);
+                    crossSize = Clamp(depth, childLayout.MinHeight, MaxAlong(childIndex, width: false));
                 }
                 else
                 {
-                    crossSize = Clamp(depth, childLayout.MinWidth, childLayout.MaxWidth);
+                    crossSize = Clamp(depth, childLayout.MinWidth, MaxAlong(childIndex, width: true));
                 }
 
                 float crossOffset = align switch

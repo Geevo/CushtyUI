@@ -521,6 +521,7 @@ public sealed partial class RichTextState
         private readonly List<int> _openers = [];
         private readonly List<(int From, int To, uint Mark)> _markSpans = [];
         private readonly List<(int From, int To, uint Link)> _linkSpans = [];
+        private readonly List<(int From, int To, uint Link)> _images = []; // the images inside a link closing
         private Dictionary<int, Queue<int>>? _ticks;
         private int _angleSearchFrom = -1, _angleClose = -1;
         private int _bareRunEnd = -1, _bareTries;
@@ -1049,14 +1050,29 @@ public sealed partial class RichTextState
                 _dead[bracket.Pos - 1] = true;
             }
 
-            uint link = (uint)_document.InternLink(address!) << LinkShift;
-            // The links inside this one (images) give way to it.
-            while (_linkSpans.Count > 0 && _linkSpans[^1].From > bracket.Pos)
+            int linkId = _document.InternLink(address!);
+            uint link = (uint)linkId << LinkShift | (bracket.Image ? ImageBit : 0);
+            // The links inside this one (images) give way to it; an image keeps its own, and this is the link it is in.
+            int inner = _linkSpans.Count;
+            while (inner > 0 && _linkSpans[inner - 1].From > bracket.Pos)
             {
-                _linkSpans.RemoveAt(_linkSpans.Count - 1);
+                inner--;
             }
 
+            _images.Clear();
+            for (int index = inner; index < _linkSpans.Count; index++)
+            {
+                uint innerLink = _linkSpans[index].Link;
+                if ((innerLink & ImageBit) != 0 && !bracket.Image)
+                {
+                    _images.Add(_linkSpans[index]);
+                    _document.SetImageTarget((int)(innerLink >> LinkShift), linkId);
+                }
+            }
+
+            _linkSpans.RemoveRange(inner, _linkSpans.Count - inner);
             _linkSpans.Add((bracket.Pos + 1, _chars.Count, link));
+            _linkSpans.AddRange(_images); // after, so their text keeps them
             // No link in a link. The brackets still active are those opened since the last link, at the top.
             if (!bracket.Image)
             {

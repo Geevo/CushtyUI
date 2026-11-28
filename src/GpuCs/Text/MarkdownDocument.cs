@@ -1,4 +1,5 @@
 using System.Text;
+using GpuCs.Imaging;
 
 namespace GpuCs.Text;
 
@@ -100,6 +101,35 @@ public sealed class MarkdownDocument
     /// with a link message: read it when that message comes. It is the address as written, a relative one too.
     /// </summary>
     public string? LinkClicked { get; internal set; }
+
+    /// <summary>
+    /// Loads an image, <c>![text](address)</c>, by its address as written (a relative one too): the image, or null to
+    /// show its text. A paragraph of nothing but images (a logo, a row of badges) is drawn as those images, each its
+    /// own size up to the text's width; an image amid text is its text, as a link to it. Each address is asked for
+    /// once, and the document keeps what came back: the app owns it, to dispose of with the document. Set it before
+    /// the document is first drawn.
+    /// </summary>
+    public Func<string, ImageSource?>? LoadImage { get; set; }
+
+    private Dictionary<string, ImageSource?>? _images;
+
+    // The image at an address, loaded once; null with no loader or none there.
+    internal ImageSource? ImageAt(string address)
+    {
+        if (LoadImage == null)
+        {
+            return null;
+        }
+
+        _images ??= new Dictionary<string, ImageSource?>(StringComparer.Ordinal);
+        if (!_images.TryGetValue(address, out ImageSource? image))
+        {
+            image = LoadImage(address);
+            _images[address] = image;
+        }
+
+        return image;
+    }
 
     /// <summary>Reads <paramref name="markdown"/>.</summary>
     public static MarkdownDocument Parse(string markdown)

@@ -1,5 +1,6 @@
 using System.Text;
 using GpuCs.Desktop;
+using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -527,5 +528,84 @@ public class MarkdownTests
         await Assert.That(host.Find("nested", Role.Checkbox).Bounds.X).IsGreaterThan(open.Bounds.X);
         await Assert.That(host.Find("a task", Role.Text).Bounds.X).IsGreaterThan(open.Bounds.Right);
         await Assert.That(host.Check()).IsEmpty();
+    }
+
+    internal sealed class ImageApp : UiApp<PickMsg>
+    {
+        public readonly List<string?> Opened = [];
+        public readonly List<string> Loaded = [];
+        public readonly MarkdownDocument Document = MarkdownDocument.Parse(
+            "[![build](badge.png)](https://ci.example) ![logo](logo.png)\n\n![wide](wide.png)\n\n"
+            + "Text with ![inline](logo.png) in it.\n\n![missing](nope.png)");
+
+        public ImageApp()
+        {
+            Document.LoadImage = address =>
+            {
+                Loaded.Add(address);
+                return address switch
+                {
+                    "badge.png" => Solid(90, 20, 0, 200, 0),
+                    "logo.png" => Solid(300, 80, 255, 0, 0),
+                    "wide.png" => Solid(1000, 100, 0, 0, 255),
+                    _ => null,
+                };
+            };
+        }
+
+        private static ImageSource Solid(int width, int height, byte red, byte green, byte blue)
+        {
+            byte[] rgba = new byte[width * height * 4];
+            for (int i = 0; i < rgba.Length; i += 4)
+            {
+                rgba[i] = red;
+                rgba[i + 1] = green;
+                rgba[i + 2] = blue;
+                rgba[i + 3] = 255;
+            }
+
+            return ImageSource.FromPixels(width, height, rgba);
+        }
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, fillWidth: true))
+            {
+                ui.Markdown(Document, new PickMsg(1), key: 2);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message) => Opened.Add(Document.LinkClicked);
+    }
+
+    // A README's logo was drawn as a link "logo", and an app had no way to draw it.
+    [Test]
+    public async Task AMarkdownParagraphOfImagesDrawsThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ImageApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+
+        RectF logo = host.Find("logo", Role.Image).Bounds;
+        await Assert.That(logo.Width).IsEqualTo(300);
+        await Assert.That(logo.Height).IsEqualTo(80);
+        RectF badge = host.Find("build", Role.Link).Bounds;
+        await Assert.That(badge.Width).IsEqualTo(90);
+        await Assert.That(badge.Right).IsLessThan(logo.X);
+        // As wide as the text at most, its height following.
+        RectF wide = host.Find("wide", Role.Image).Bounds;
+        await Assert.That(wide.Width).IsEqualTo(560);
+        await Assert.That(wide.Height).IsEqualTo(56);
+        // Amid text an image is its text, a link to it; one the loader hasn't is its text.
+        await Assert.That(host.Find("inline", Role.Link).Bounds.Height).IsLessThan(30);
+        host.Find("missing");
+        byte red = host.Capture().Pixel((int)logo.Center.X, (int)logo.Center.Y)[0];
+        await Assert.That(red).IsGreaterThan((byte)200);
+
+        host.Click("build", Role.Link);
+        host.Settle();
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
+        await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png wide.png nope.png");
     }
 }

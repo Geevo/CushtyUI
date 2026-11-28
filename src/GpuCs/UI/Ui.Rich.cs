@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using GpuCs.Imaging;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -250,6 +251,12 @@ public sealed partial class Ui<TMsg>
                 BoxCore().Key(3).Width(10);
             }
 
+            if (!editable && state.Document?.LoadImage != null && ImagesOnly(state, blockIndex))
+            {
+                RichImages(state, blockIndex, in style, size, linkColor);
+                return;
+            }
+
             bool rule = block.Kind == RichBlockKind.Rule;
             Element<TMsg> para = ParagraphCore().Key(4).Wrap().Font(style.Regular).FontSize(size).TextColor(color);
             if (!rule)
@@ -311,6 +318,76 @@ public sealed partial class Ui<TMsg>
                     BoxCore().Key(1).Grow().Height(thickness).Radius(thickness / 2)
                         .Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(Role.Separator);
                 }
+            }
+        }
+    }
+
+    // Whether a block holds images and nothing else but spaces.
+    private static bool ImagesOnly(RichTextState state, int blockIndex)
+    {
+        int start = state.BlockStart(blockIndex), end = state.BlockEnd(blockIndex);
+        ReadOnlySpan<char> text = state.RawText;
+        bool any = false;
+        for (int i = start; i < end; i++)
+        {
+            if (RichTextState.IsImage(state.AttrAt(i)))
+            {
+                any = true;
+            }
+            else if (!char.IsWhiteSpace(text[i]) && text[i] != RichTextState.LineBreak)
+            {
+                return false;
+            }
+        }
+
+        return any;
+    }
+
+    // A paragraph of images (a logo, a row of badges), wrapping: each its own size up to the text's width, or its
+    // text where the loader has none. One in a link is a Tab stop that follows it, as a link's text is.
+    private void RichImages(RichTextState state, int blockIndex, in RichTextStyle style, float size, ColorF linkColor)
+    {
+        int start = state.BlockStart(blockIndex), end = state.BlockEnd(blockIndex);
+        ReadOnlySpan<char> text = state.RawText;
+        using (RowCore().Key(4).Grow().WrapItems().Gap(4).AlignItems(Align.Center).Begin())
+        {
+            int runStart = start;
+            while (runStart < end)
+            {
+                uint attr = state.AttrAt(runStart);
+                int link = RichTextState.LinkId(attr);
+                int runEnd = runStart + 1;
+                if (!RichTextState.IsImage(attr))
+                {
+                    runStart = runEnd;
+                    continue;
+                }
+
+                // The image's text may change marks part way; it is one image while its address holds.
+                while (runEnd < end
+                    && RichTextState.IsImage(state.AttrAt(runEnd))
+                    && RichTextState.LinkId(state.AttrAt(runEnd)) == link)
+                {
+                    runEnd++;
+                }
+
+                ReadOnlySpan<char> alt = text[runStart..runEnd];
+                ImageSource? image = state.Document!.ImageAt(state.LinkAddress(link)!);
+                bool linked = _richLinks && state.ImageTarget(link) != null;
+                Element<TMsg> item = image != null
+                    ? ImageCore(image).MaxWidthOfParent(1).Label(alt)
+                    : TextCore(alt).Font(style.Regular).FontSize(size).TextColor(linkColor);
+                item.Key(runStart - start + 1);
+                if (linked)
+                {
+                    item.OnClick(_richLinkMessage).Role(Role.Link);
+                    ref ElementDesc<TMsg> desc = ref Items[item.Index];
+                    desc.Part = ControlPart.RichLink;
+                    desc.Control = state;
+                    desc.OptionIndex = runStart;
+                }
+
+                runStart = runEnd;
             }
         }
     }

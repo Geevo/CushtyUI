@@ -274,11 +274,25 @@ public sealed partial class RichTextState
     // The Markdown document this state is a part of, which hears of its links' clicks too.
     internal MarkdownDocument? Document { get; set; }
 
-    // A link drawn read-only, starting at index, was clicked or pressed.
+    // A character of an image's text (Markdown's ![text](address)): its link is the image's address, and the link
+    // the image is in, if any, is kept apart.
+    internal const uint ImageBit = 0x20;
+    private Dictionary<int, int>? _imageTargets; // an image's address id: the id of the link it is in
+
+    internal static bool IsImage(uint attr) => (attr & ImageBit) != 0;
+
+    internal void SetImageTarget(int image, int target) => (_imageTargets ??= [])[image] = target;
+
+    // The address of the link an image is in, or null.
+    internal string? ImageTarget(int image) =>
+        _imageTargets != null && _imageTargets.TryGetValue(image, out int target) ? LinkAddress(target) : null;
+
+    // A link drawn read-only, starting at index, was clicked or pressed: an image's is the link it is in.
     internal void LinkClickedAt(int index)
     {
         LinkAction = RichLinkAction.Open;
-        LinkClicked = LinkAt(index);
+        uint attr = _attr[index];
+        LinkClicked = IsImage(attr) ? ImageTarget(LinkOf(attr)) : LinkAt(index);
         if (Document != null)
         {
             Document.LinkClicked = LinkClicked;

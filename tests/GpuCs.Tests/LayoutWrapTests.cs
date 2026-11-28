@@ -283,4 +283,23 @@ public class LayoutWrapTests
         await GridTests.Is(fixture.Grid(), 0, 0, 10, 56);
         await GridTests.Is(fixture.Child(2), 12, 28, 20, 16);
     }
+
+    // A wrapping row of images: one wider than the text was drawn at its own width past the row, as a wrapping row
+    // took a child's max width but not its share of the parent.
+    [Test]
+    public async Task AShareOfTheParentHoldsInAWrappingRow()
+    {
+        var (tree, ui, _, _) = Make();
+        ui.Reset(400, 300);
+        using (ui.Row().Key(1).Width(300).WrapItems().Begin())
+        {
+            ui.Box().Key(1).Size(1000, 40).MaxWidthOfParent(1);
+            ui.Box().Key(2).Size(500, 40).MaxWidthOfParent(0.5f);
+        }
+
+        tree.Update(ui, 0);
+        int row = Child(tree, ElementTree<Msg>.RootVisualId, 1);
+        await Assert.That(tree.LayoutRect(Child(tree, row, 1)).Width).IsEqualTo(300f);
+        await Assert.That(tree.LayoutRect(Child(tree, row, 2)).Width).IsEqualTo(150f);
+    }
 }
