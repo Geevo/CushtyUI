@@ -229,4 +229,58 @@ public class TableLoadTests
         host.Settle();
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4,4");
     }
+
+    // A table as tall as its rows on a page that scrolls, below what the page shows at first.
+    private sealed class PageTableApp : UiApp<int>
+    {
+        public readonly TableState Table = new(new TableColumn("Order", 160)) { MoreToLoad = true, FitRows = true };
+        public readonly List<int> Asks = [];
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ui.Column(key: 1).Height(200).FillWidth().Scroll().Label("Page"))
+            {
+                ui.Box(key: 2).Height(450).FillWidth();
+                using (ChildScope<int> rows = ui.Table(Table, 100, 1).Key(3).Label("Orders").Begin())
+                {
+                    for (int row = rows.First; row < rows.End; row++)
+                    {
+                        using (ui.TableRow(Table, row).Begin())
+                        {
+                            ui.Text("Order").Key(1);
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+            if (Table.Action == TableAction.LoadMore)
+            {
+                Asks.Add(Table.Target);
+            }
+        }
+    }
+
+    // The table's last row on screen was counted from its own height, all its rows, and not the page's clip: a table
+    // scrolled out of sight asked for more at once.
+    [Test]
+    public async Task ATableOnAPageAsksForMoreOnlyWhenThePageShowsItsEnd()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageTableApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Asks.Count).IsEqualTo(0);
+
+        host.Wheel(200, 100, 0, 1200);
+        host.Settle();
+        await Assert.That(app.Asks.Count).IsEqualTo(0);
+
+        host.Wheel(200, 100, 0, 100_000);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Asks)).IsEqualTo("100");
+    }
 }

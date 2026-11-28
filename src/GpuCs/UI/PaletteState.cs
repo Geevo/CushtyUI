@@ -91,7 +91,10 @@ public sealed class PaletteState
 
     // The words each command was found by when the matches were found: its name, other words and group.
     private string?[] _filteredWords = [];
+    // The commands taken lately, latest first, each known by its name and group: two of one name in different
+    // groups are two commands.
     internal readonly string?[] Recent = new string?[RecentCount];
+    internal readonly string?[] RecentGroups = new string?[RecentCount];
 
     // Whether the matches are for these commands, as many as before and found by the same words, and this query; if
     // not, they're to be found again (and the query kept). The app's list may have changed in place: a match past its
@@ -161,27 +164,29 @@ public sealed class PaletteState
         return true;
     }
 
-    // The command of this name was taken: the palette closes and the name goes to the front of the recent ones.
-    internal void Taken(string name)
+    // The command of this name and group was taken: the palette closes and it goes to the front of the recent ones.
+    internal void Taken(string name, string? group)
     {
         LastTaken = name;
-        int at = Array.IndexOf(Recent, name);
+        int at = RecentIndex(name, group);
         int from = at >= 0 ? at : Recent.Length - 1;
         for (int i = from; i > 0; i--)
         {
             Recent[i] = Recent[i - 1];
+            RecentGroups[i] = RecentGroups[i - 1];
         }
 
         Recent[0] = name;
+        RecentGroups[0] = group;
         Stale = true;
         Close();
     }
 
-    internal int RecentIndex(string name)
+    internal int RecentIndex(string name, string? group)
     {
         for (int i = 0; i < Recent.Length; i++)
         {
-            if (Recent[i] is { } recent && recent == name)
+            if (Recent[i] is { } recent && recent == name && RecentGroups[i] == group)
             {
                 return i;
             }

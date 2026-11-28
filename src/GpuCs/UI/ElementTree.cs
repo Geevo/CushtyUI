@@ -4208,8 +4208,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
+            // As much of the body as the panes round it show: none, for a table as tall as its rows scrolled out of
+            // a page's sight, which asks for nothing until the page shows it.
+            float shownBottom = ShownBottom(index);
+            float top = node.Rect.Y + node.Layout.Padding.Top;
+            if (shownBottom <= node.Rect.Y)
+            {
+                continue;
+            }
+
             float stride = node.VRowHeight + node.Layout.Gap;
-            float viewport = MathF.Max(stride, node.Rect.Height - node.Layout.Padding.Vertical);
+            float inside = MathF.Min(node.Rect.Height - node.Layout.Padding.Vertical, shownBottom - top);
+            float viewport = MathF.Max(stride, inside);
             float offset = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
             int lastShown = (int)MathF.Ceiling((offset + viewport) / stride);
             if (table.AsksForMore(lastShown))
@@ -4217,6 +4227,49 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 QueueMessage(_clicks[index]);
             }
         }
+    }
+
+    // The bottom of what the panes and clips above the element leave of it on screen, in its own layout's terms, or
+    // its top if they leave nothing: each scroller above moves it by its offset, and each clip cuts it.
+    private float ShownBottom(int index)
+    {
+        ref Node node = ref _nodes[index];
+        float top = node.Rect.Y;
+        float bottom = node.Rect.Bottom;
+        float scrolled = 0;
+        for (int ancestor = node.Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            ref Node above = ref _nodes[ancestor];
+            if (above.Layout.Scroll != ScrollMode.None)
+            {
+                scrolled += ScrollOffsetY(ancestor);
+            }
+
+            bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
+            if (clips && above.HasRect)
+            {
+                top = MathF.Max(top, above.Rect.Y + scrolled);
+                bottom = MathF.Min(bottom, above.Rect.Bottom + scrolled);
+            }
+        }
+
+        return bottom > top ? bottom : node.Rect.Y;
+    }
+
+    // How far a pane is scrolled down: a list's own offset, else what was last presented.
+    private float ScrollOffsetY(int index)
+    {
+        if (_nodes[index].Virtual)
+        {
+            return _nodes[index].ScrollY;
+        }
+
+        if (Snapshot != null && Snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
+        {
+            return offset.Y;
+        }
+
+        return 0;
     }
 
     private VirtualWindow DesiredWindow(int index, int count, float stride)

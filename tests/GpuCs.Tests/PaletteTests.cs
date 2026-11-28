@@ -285,4 +285,41 @@ public class PaletteTests
         host.Settle();
         await Assert.That(app.Ran.Count).IsEqualTo(0);
     }
+
+    // The commands taken lately were kept by name and found again as the first of that name: Open from Workspace,
+    // taken, came back as Open from Files, both shown as recently used, and Enter ran the one from Files.
+    [Test]
+    public async Task ACommandTakenIsKnownFromAnotherOfTheSameName()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ShrinkingPaletteApp();
+        app.Commands.Clear();
+        app.Commands.Add(new PaletteCommand<int>("Open", 10, Group: "Files"));
+        app.Commands.Add(new PaletteCommand<int>("Open", 11, Group: "Workspace"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Ran)).IsEqualTo("11");
+
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        int recent = 0;
+        foreach (SemanticNode option in Semantics.FindAll(host.Semantics(), "Open", Role.Option))
+        {
+            if (option.Description == "recently used")
+            {
+                recent++;
+            }
+        }
+
+        await Assert.That(recent).IsEqualTo(1);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Ran)).IsEqualTo("11,11");
+    }
 }

@@ -298,7 +298,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         message = commands[command].Run;
-        state.Taken(commands[command].Name);
+        state.Taken(commands[command].Name, commands[command].Group);
         return true;
     }
 

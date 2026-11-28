@@ -424,9 +424,10 @@ public sealed partial class Ui<TMsg>
              child = Items[child].NextSibling, column++)
         {
             ref ElementDesc<TMsg> cell = ref Items[child];
-            if (state.MovableColumns && !cell.HasKey)
+            if (!cell.HasKey)
             {
-                // Known by its column, not its place, so moving the column doesn't swap what the cells keep.
+                // Known by its column, not its place, so moving the column (by a drag or by the app) doesn't swap
+                // what the cells keep: a focused field's text, a toggle's state.
                 cell.Key = ElementKeys.Of(CellKeyBase + column);
                 cell.HasKey = true;
             }

@@ -96,7 +96,9 @@ public sealed partial class Ui<TMsg>
         {
             for (int recent = 0; recent < state.Recent.Length; recent++)
             {
-                int found = state.Recent[recent] is { } name ? IndexOfCommand(commands, name) : -1;
+                int found = state.Recent[recent] is { } name
+                    ? IndexOfCommand(commands, name, state.RecentGroups[recent])
+                    : -1;
                 if (found >= 0)
                 {
                     state.Shown[count++] = found;
@@ -136,7 +138,7 @@ public sealed partial class Ui<TMsg>
                 score = other - KeywordsBelowName;
             }
 
-            if (state.RecentIndex(command.Name) >= 0)
+            if (state.RecentIndex(command.Name, command.Group) >= 0)
             {
                 score += RecentBonus;
             }
@@ -150,11 +152,11 @@ public sealed partial class Ui<TMsg>
         state.ShownCount = count;
     }
 
-    private static int IndexOfCommand(IReadOnlyList<PaletteCommand<TMsg>> commands, string name)
+    private static int IndexOfCommand(IReadOnlyList<PaletteCommand<TMsg>> commands, string name, string? group)
     {
         for (int i = 0; i < commands.Count; i++)
         {
-            if (commands[i].Name == name)
+            if (commands[i].Name == name && commands[i].Group == group)
             {
                 return i;
             }
@@ -188,8 +190,9 @@ public sealed partial class Ui<TMsg>
             for (int i = rows.First; i < rows.End; i++)
             {
                 int command = state.Shown[i];
-                bool recent = query.IsEmpty && state.RecentIndex(commands[command].Name) >= 0;
-                PaletteRow(state, commands[command], query, i, recent);
+                PaletteCommand<TMsg> found = commands[command];
+                bool recent = query.IsEmpty && state.RecentIndex(found.Name, found.Group) >= 0;
+                PaletteRow(state, found, query, i, recent);
             }
         }
     }

@@ -217,6 +217,55 @@ public class TableColumnTests
         await Assert.That(Differing(before, after, title)).IsEqualTo(0);
     }
 
+    // A row of fields made at one place in a loop, one to a column, in a table whose columns the app moves.
+    private sealed class FieldsApp : UiApp<int>
+    {
+        public readonly TableState Table = new(new TableColumn("Alpha", 160), new TableColumn("Beta", 160));
+        public readonly TextEditor[] Editors = [new TextEditor(), new TextEditor()];
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ChildScope<int> rows = ui.Table(Table, 1, 1).Key(1).Label("Fields").Begin())
+            {
+                for (int row = rows.First; row < rows.End; row++)
+                {
+                    using (ui.TableRow(Table, row).Begin())
+                    {
+                        for (int column = 0; column < Editors.Length; column++)
+                        {
+                            ui.TextField(Editors[column], label: Table.Columns[column].Header);
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // Columns the app moves (not dragged, so not MovableColumns) left the cells known by their place: the field
+    // focused in Beta's place was Alpha's after the move, and what was typed went into Alpha.
+    [Test]
+    public async Task TypingInAFieldWhoseColumnTheAppMovedGoesOnIntoItsOwnField()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        host.Click("Beta", Role.TextField);
+        host.Settle();
+        app.Table.MoveColumn(1, 0);
+        app.Invalidate();
+        host.Settle();
+        host.Type("x");
+        host.Settle();
+        await Assert.That(app.Editors[0].Text.ToString()).IsEqualTo("");
+        await Assert.That(app.Editors[1].Text.ToString()).IsEqualTo("x");
+    }
+
     // How many pixels in the box differ between the two pictures.
     private static int Differing(RgbaImage first, RgbaImage second, RectF box)
     {
