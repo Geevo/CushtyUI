@@ -18,6 +18,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool KeepsSelection; // a selected table row or list item: a fill the app gives it is for when it isn't
     public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
                                 // hands back its body
+    public int TextTo;          // 1 + the label a text setting on this one goes to: an icon button's, a row of no text
+    public int IconTo;          // 1 + the icon that takes its text colour too
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
     public int SourceLine;
     public string? SourceMember; // the app's method it was described in (CallerMemberName)
@@ -934,10 +936,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
         using (button.Begin())
         {
-            Icon(icon).Size(16, 16).TextColor(text).Role(Role.Decoration);
+            Element<TMsg> mark = Icon(icon).Size(16, 16).TextColor(text).Role(Role.Decoration);
+            Items[button.Index].IconTo = mark.Index + 1;
             if (!bare)
             {
-                Text(label).TextColor(text);
+                Element<TMsg> words = Text(label).TextColor(text);
+                Items[button.Index].TextTo = words.Index + 1;
             }
         }
 
@@ -3868,25 +3872,45 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>The text's size in logical px, times the OS's text size (<see cref="Ui{TMsg}.TextScale"/>).</summary>
     public Element<TMsg> FontSize(float size)
     {
-        Desc.Text.Size = size * _ui.TextScale;
+        TextDesc.Text.Size = size * _ui.TextScale;
         return this;
     }
 
     public Element<TMsg> Font(FontId font)
     {
-        Desc.Text.Font = font;
+        TextDesc.Text.Font = font;
         return this;
+    }
+
+    // Where a text setting goes: the element, or the label of an icon button, a row with no text of its own.
+    private ref ElementDesc<TMsg> TextDesc
+    {
+        get
+        {
+            int to = Desc.TextTo;
+            return ref to != 0 ? ref _ui.Items[to - 1] : ref Desc;
+        }
     }
 
     /// <summary>The bold face of the element's font (bold italic if it is italic).</summary>
     /// <summary>Bold text; <c>Bold(false)</c> leaves it as it is, for text that is bold only sometimes.</summary>
     [SetsNothingForNone]
-    public Element<TMsg> Bold(bool on = true) { if (on) { Desc.Text.Font = Desc.Text.Font.WithBold(); } return this; }
+    public Element<TMsg> Bold(bool on = true)
+    {
+        if (on)
+        {
+            ref ElementDesc<TMsg> desc = ref TextDesc;
+            desc.Text.Font = desc.Text.Font.WithBold();
+        }
+
+        return this;
+    }
 
     /// <summary>The italic face of the element's font (bold italic if it is bold).</summary>
     public Element<TMsg> Italic()
     {
-        Desc.Text.Font = Desc.Text.Font.WithItalic();
+        ref ElementDesc<TMsg> desc = ref TextDesc;
+        desc.Text.Font = desc.Text.Font.WithItalic();
         return this;
     }
 
@@ -3895,16 +3919,18 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <c>ui.Span</c>.</summary>
     public Element<TMsg> Underline(bool on = true)
     {
-        Desc.Decoration = on ? Desc.Decoration | TextDecoration.Underline : Desc.Decoration & ~TextDecoration.Underline;
+        ref ElementDesc<TMsg> desc = ref TextDesc;
+        desc.Decoration = on ? desc.Decoration | TextDecoration.Underline : desc.Decoration & ~TextDecoration.Underline;
         return this;
     }
 
     /// <summary>Strikes the text through, in its colour, at the font's strikeout position and thickness.</summary>
     public Element<TMsg> Strikethrough(bool on = true)
     {
-        Desc.Decoration = on
-            ? Desc.Decoration | TextDecoration.Strikethrough
-            : Desc.Decoration & ~TextDecoration.Strikethrough;
+        ref ElementDesc<TMsg> desc = ref TextDesc;
+        desc.Decoration = on
+            ? desc.Decoration | TextDecoration.Strikethrough
+            : desc.Decoration & ~TextDecoration.Strikethrough;
         return this;
     }
 
@@ -3967,6 +3993,16 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> TextColor(ColorF color)
     {
         Desc.Paint.TextColor = color;
+        if (Desc.TextTo != 0)
+        {
+            _ui.Items[Desc.TextTo - 1].Paint.TextColor = color;
+        }
+
+        if (Desc.IconTo != 0)
+        {
+            _ui.Items[Desc.IconTo - 1].Paint.TextColor = color;
+        }
+
         // A checkbox, radio button or switch is a row of its mark and its label: the colour is the label's. Set as the
         // control is made, its label, when it has one, is the last of its four elements.
         bool toggle = Desc.Role is GpuCs.UI.Role.Checkbox or GpuCs.UI.Role.RadioButton or GpuCs.UI.Role.Switch;
@@ -4047,14 +4083,14 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>
     public Element<TMsg> LineHeight(float multiple)
     {
-        Desc.Text.LineHeight = multiple;
+        TextDesc.Text.LineHeight = multiple;
         return this;
     }
 
     /// <summary>Logical px added after each character, as CSS's <c>letter-spacing</c> (negative tightens).</summary>
     public Element<TMsg> LetterSpacing(float px)
     {
-        Desc.Text.LetterSpacing = px;
+        TextDesc.Text.LetterSpacing = px;
         return this;
     }
 

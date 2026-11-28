@@ -3128,6 +3128,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             SyncScrollExtent(index);
         }
+        else if (_nodes[index].HasSentExtent)
+        {
+            StopScrolling(index);
+        }
 
         if (tab >= 0)
         {
@@ -4762,7 +4766,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // box at half a pixel gets no bar from a whole-size rounding that the box's own edges didn't make.
         RectF snapped = SnapToPixels(new RectF(node.Rect.X, node.Rect.Y,
             right + node.Layout.Padding.Right - node.Rect.X, bottom + node.Layout.Padding.Bottom - node.Rect.Y));
-        var extent = new Vector2(snapped.Width, snapped.Height);
+        // An axis it doesn't scroll has nothing past the box, however wide the content: no bar is drawn or pressed
+        // there, and nothing pages it along (a vertical list's track clicked sideways moved it 180 px).
+        RectF box = SnapToPixels(node.Rect);
+        float width = (node.Layout.Scroll & ScrollMode.Horizontal) != 0 ? snapped.Width : box.Width;
+        float height = (node.Layout.Scroll & ScrollMode.Vertical) != 0 ? snapped.Height : box.Height;
+        var extent = new Vector2(width, height);
         float bar = node.Layout.Scrollbar;
         bool stick = node.Layout.StickToEnd;
         if (node.Gutter != node.SentGutter)
@@ -4791,6 +4800,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             Jump(index, MathF.Max(0, extent.Y - node.Rect.Height));
         }
+    }
+
+    // A scroller that no longer scrolls, or now scrolls itself: its offset, bars and gutter are taken away with it,
+    // or its content stayed where it was scrolled to and clipped short of the gutter.
+    private void StopScrolling(int index)
+    {
+        ref Node node = ref _nodes[index];
+        node.HasSentExtent = false;
+        node.SentExtent = default;
+        node.SentGutter = default;
+        node.Gutter = default;
+        node.ScrollY = 0;
+        Send(CompositorCommand.NoScroll(index + 1, _now));
     }
 
     // A list of measured rows longer than its band tells the compositor where the band starts in the document, and

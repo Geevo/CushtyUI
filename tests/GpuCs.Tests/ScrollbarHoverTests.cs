@@ -241,6 +241,102 @@ public class ScrollbarHoverTests
         await Assert.That((int)host.Capture().Pixel(gutterX, (int)list.Y + 200)[0]).IsGreaterThan(200);
     }
 
+    // A pane the compositor scrolls, with a gutter, that becomes one the page scrolls itself (and leaves at the top).
+    internal sealed class ScrollsItselfLaterApp : UiApp<int>
+    {
+        public bool Itself;
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(Black).Padding(20);
+            Element<int> pane = ui.Column(key: 1, role: Role.List, label: "Pane").Size(200, 200).Fill(Black);
+            if (Itself)
+            {
+                pane.ScrollsItself();
+            }
+            else
+            {
+                pane.Scroll(ScrollMode.Vertical).Scrollbars(gutter: true);
+            }
+
+            using (pane)
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    string? label = i == 0 ? "First" : null;
+                    ui.Box(key: i, role: Role.Group, label: label).Height(30).FillWidth().Fill(new ColorF(1, 0, 0, 1));
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message) => Itself = true;
+    }
+
+    [Test]
+    public async Task APaneThatComesToScrollItselfLosesTheOffsetAndGutter()
+    {
+        // The tree took the gutter away but said so only while laying out a scroller, and the compositor kept the
+        // offset: the content stayed 100 px up and clipped short of the strip.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ScrollsItselfLaterApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
+        host.Settle();
+        RectF pane = host.Find("Pane").Bounds;
+        host.Wheel(pane.Center.X, pane.Center.Y, 0, 100);
+        host.Settle();
+        await Assert.That(host.Find("First").Bounds.Y).IsEqualTo(pane.Y - 100).Within(0.5f);
+
+        app.Post(1);
+        host.Settle();
+        await Assert.That(app.Itself).IsTrue();
+        await Assert.That(host.Find("First").Bounds.Y).IsEqualTo(pane.Y).Within(0.5f);
+        RgbaImage shot = host.Capture();
+        await Assert.That((int)shot.Pixel((int)pane.Right - 3, (int)pane.Y + 100)[0]).IsGreaterThan(200);
+    }
+
+    // A list that scrolls down only, with a row far wider than it.
+    internal sealed class DownOnlyApp : UiApp<int>
+    {
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(Black).Padding(20);
+            using (ui.Column(key: "down", role: Role.List, label: "Down")
+                .Size(200, 200)
+                .Scroll(ScrollMode.Vertical)
+                .Fill(Black)
+                .Scrollbars())
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    ui.Box(key: i).Size(600, 30).Fill(new ColorF(1, 0, 0, 1));
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AListThatScrollsDownHasNoBarAcross()
+    {
+        // The bars were worked out from the content on both axes, so a vertical list drew a bar along its bottom and
+        // a press on its track paged it sideways.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DownOnlyApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
+        host.Settle();
+        RectF list = host.Find("Down").Bounds;
+        float x = list.X + 150;
+        float y = list.Bottom - 3;
+        host.PointerMove(x, y);
+        host.PointerDown(x, y);
+        host.PointerUp(x, y);
+        host.Settle();
+        await Assert.That(app.ScrollOffsetOf("down").X).IsEqualTo(0f);
+    }
+
     [Test]
     public async Task ByDefaultABarStaysAsItIs()
     {

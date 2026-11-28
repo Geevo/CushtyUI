@@ -941,7 +941,11 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
                 break;
             case CommandKind.SetScrollExtent:
-                if (_indexById.TryGetValue(command.VisualId, out int extentIndex))
+                if (_indexById.TryGetValue(command.VisualId, out int stopIndex) && float.IsNaN(command.Value.X))
+                {
+                    StopScrolling(ref _visuals[stopIndex]);
+                }
+                else if (_indexById.TryGetValue(command.VisualId, out int extentIndex))
                 {
                     ref Visual extentVisual = ref _visuals[extentIndex];
                     // At the bottom (or heading there) before the content grew: go on to the new bottom, as a chat or
@@ -2349,6 +2353,27 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             {
                 ActiveTrackCount++;
             }
+        }
+    }
+
+    // CompositorCommand.NoScroll: the content goes back to where it lies, unclipped by a gutter, with no bars.
+    private void StopScrolling(ref Visual visual)
+    {
+        if (visual.Scrollable)
+        {
+            _tracks[visual.TrackSlot][ScrollX].Snap(0);
+            _tracks[visual.TrackSlot][ScrollY].Snap(0);
+        }
+
+        visual.Scrollable = false;
+        visual.StickToEnd = false;
+        visual.Overscrolled = false;
+        visual.ScrollbarDragging = false;
+        visual.ScrollExtent = default;
+        visual.ScrollbarSize = 0;
+        if (visual.Extra != 0)
+        {
+            _extras[visual.Extra - 1].Gutter = default;
         }
     }
 

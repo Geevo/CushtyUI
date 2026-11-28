@@ -31,6 +31,25 @@ internal sealed class ButtonApp : UiApp<Pick>
 
 public class ButtonTests
 {
+    [Test]
+    public async Task AnIconButtonsLabelTakesTheTextSettingsAPlainOnesDoes()
+    {
+        // The settings went on the icon button's row, which has no text, after its label was made: the label stayed
+        // at the theme's size and colour.
+        var colour = new ColorF(0.9f, 0.2f, 0.1f, 1);
+        var ui = new Ui<Pick>();
+        ui.Reset(400, 300);
+        Element<Pick> plain = ui.Button(new Pick(0), "Save").FontSize(35).TextColor(colour).Bold();
+        Element<Pick> iconed = ui.Button(new Pick(1), Icons.Plus, "Save").FontSize(35).TextColor(colour).Bold();
+        ElementDesc<Pick> words = ui.Items[ui.Items[iconed.Index].LastChild];
+        ElementDesc<Pick> mark = ui.Items[ui.Items[iconed.Index].FirstChild];
+        ElementDesc<Pick> alone = ui.Items[plain.Index];
+        await Assert.That(words.Text.Size).IsEqualTo(alone.Text.Size);
+        await Assert.That(words.Text.Font).IsEqualTo(alone.Text.Font);
+        await Assert.That(words.Paint.TextColor).IsEqualTo(colour);
+        await Assert.That(mark.Paint.TextColor).IsEqualTo(colour);
+    }
+
     private static HeadlessHost Open(DesktopApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = 320, Height = 80, Fonts = fonts });
 

@@ -404,6 +404,12 @@ public struct CompositorCommand
             Time = time,
         };
 
+    /// <summary>
+    /// The visual no longer scrolls (its element went from <c>Scroll()</c> to none, or to <c>ScrollsItself()</c>): its
+    /// offset goes back to the start and its extent, bars and gutter go.
+    /// </summary>
+    public static CompositorCommand NoScroll(int id, double time) => ScrollExtent(id, float.NaN, 0, time);
+
     /// <summary>See <see cref="CommandKind.SetScrollRange"/>.</summary>
     public static CompositorCommand ScrollRange(int id, double origin, double document, double time) =>
         new()
