@@ -2779,6 +2779,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         return false;
     }
 
+    private const int MaxRebuildsAsked = 4;
+    private int _rebuildsAsked;
+
     private void Rebuild(UiContext ui, bool animate)
     {
         long start = Stopwatch.GetTimestamp();
@@ -2824,6 +2827,18 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             {
                 RenderStats.TooltipShownFor = -1;
                 _tooltipText = null;
+                continue;
+            }
+
+            // The owner's tooltip says something else now, or nothing: the bubble was described with the old text.
+            if (RenderStats.TooltipShownFor > 0 && Tree.TooltipText != _tooltipText)
+            {
+                _tooltipText = Tree.TooltipText;
+                if (_tooltipText == null)
+                {
+                    RenderStats.TooltipShownFor = -1;
+                }
+
                 continue;
             }
 
@@ -2900,10 +2915,21 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             Rebuild(ui, animate);
             return;
         }
-        // The tree's own state changed with the update (a toast came in and is described again at rest).
+        // The tree's own state changed with the update (a toast came in and is described again at rest). A few times
+        // over here at most: a request that kept coming would run the stack out, so past that it waits for a frame.
         if (Tree.TakeRenderRequest())
         {
-            Rebuild(ui, animate);
+            if (_rebuildsAsked < MaxRebuildsAsked)
+            {
+                _rebuildsAsked++;
+                Rebuild(ui, animate);
+                _rebuildsAsked--;
+            }
+            else
+            {
+                _invalid = true;
+            }
+
             return;
         }
 

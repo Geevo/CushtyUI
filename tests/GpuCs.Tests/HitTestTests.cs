@@ -45,11 +45,42 @@ public class HitTestTests
         }
     }
 
-    private static void Click(HeadlessHost host)
+    // A styled paragraph lying over a button, its spans kept from render to render once given.
+    private sealed class StyledShadeApp : UiApp<SubMsg>
     {
-        host.PointerMove(100, 30);
-        host.PointerDown(100, 30);
-        host.PointerUp(100, 30);
+        private static readonly StyledText Note = new("three new mails here", [new(0, 5, 0), new(10, 5, 1)]);
+
+        public bool NoteTakesHits = true;
+        public int Clicks;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            Theme theme = ui.Theme;
+            ReadOnlySpan<SpanLook> looks = [new(theme.Accent), new(Bold: true)];
+            ui.Root.AlignItems(Align.Start);
+            using (ui.Column(key: 1).Width(200).Height(60))
+            {
+                ui.Box(key: 1, role: Role.Button, label: "Save")
+                    .Width(200).Height(60)
+                    .Fill(theme.AccentFill)
+                    .OnClick(new SubMsg(1));
+                ui.Paragraph(Note, looks, key: 2)
+                    .Width(200).Height(60).Absolute(0, 0)
+                    .HitTest(NoteTakesHits);
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            Clicks++;
+        }
+    }
+
+    private static void Click(HeadlessHost host, float x = 100, float y = 30)
+    {
+        host.PointerMove(x, y);
+        host.PointerDown(x, y);
+        host.PointerUp(x, y);
         host.Settle();
     }
 
@@ -99,6 +130,25 @@ public class HitTestTests
         app.Invalidate();
         host.Settle();
         Click(host);
+        await Assert.That(app.Clicks).IsEqualTo(1);
+    }
+
+    // A styled paragraph keeps its spans while its text and looks are the same, and they had kept taking hits
+    // after the paragraph stopped: a click over its text, through it to the button, still didn't reach it.
+    [Test]
+    public async Task AStyledParagraphThatStopsTakingHitsLetsAClickThroughOverItsSpans()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new StyledShadeApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        Click(host, 20, 30);
+        await Assert.That(app.Clicks).IsEqualTo(0);
+
+        app.NoteTakesHits = false;
+        app.Invalidate();
+        host.Settle();
+        Click(host, 20, 30);
         await Assert.That(app.Clicks).IsEqualTo(1);
     }
 

@@ -136,4 +136,47 @@ public class TooltipTests
         app.OnTimer(host.Ui);
         await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(button);
     }
+
+    // A button whose tooltip says what it will do, which a message changes while the pointer rests on it.
+    private sealed class ChangingTipApp : UiApp<int>
+    {
+        public string? Tip = "Mute";
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Padding(20).AlignItems(Align.Start).Fill(ui.Theme.Background);
+            ui.Button(1, "Sound", key: 1).Tooltip(Tip);
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // The bubble was made from the text taken when it opened, and kept while its element stayed the same: a tooltip
+    // the app changed under a resting pointer went on saying the old thing until the pointer left.
+    [Test]
+    public async Task AnOpenTooltipShowsItsNewTextWhenTheAppChangesIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ChangingTipApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        RectF button = host.Find("Sound", Role.Button).Bounds;
+        host.PointerMove(button.X + 5, button.Y + 5);
+        host.Advance(1);
+        await Assert.That(host.Dump()).Contains("Mute");
+
+        app.Tip = "Unmute";
+        app.Invalidate();
+        host.Settle();
+        string shown = host.Dump();
+        await Assert.That(shown).Contains("Unmute");
+        await Assert.That(shown.Replace("Unmute", "", StringComparison.Ordinal)).DoesNotContain("Mute");
+
+        app.Tip = null;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
+    }
 }

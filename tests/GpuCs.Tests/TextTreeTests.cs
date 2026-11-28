@@ -454,6 +454,40 @@ public class TextTreeTests
         await Assert.That(ParagraphText(tree)).IsEqualTo("alpha beta gamma");
     }
 
+    // Two paragraphs of one text: one resized, the other not. The other's version told the page every paragraph of it
+    // kept its spans, so the resized one was left out again each render and asked for another, without end.
+    [Test]
+    public async Task OneOfTwoParagraphsOfATextResizedTakesItsSpansAgain()
+    {
+        var (tree, ui, _) = Make();
+        ColorF red = new(0.8f, 0.1f, 0.1f, 1);
+        void Page(float second)
+        {
+            ui.Reset(400, 300);
+            ReadOnlySpan<SpanLook> looks = [new(red), new(ui.Theme.Accent, Bold: true)];
+            ui.Paragraph(Greeting, looks, key: 1).FontSize(14);
+            ui.Paragraph(Greeting, looks, key: 2).FontSize(second);
+            ui.FlushStyledSpans();
+        }
+
+        Page(14);
+        tree.Update(ui, 0);
+        tree.TakeRenderRequest();
+        Page(24);
+        tree.Update(ui, 1);
+        int asks = 0;
+        for (int render = 0; render < 5 && tree.TakeRenderRequest(); render++)
+        {
+            asks++;
+            Page(24);
+            tree.Update(ui, 2 + render);
+        }
+
+        int second = tree.ChildAt(ElementTree<Msg>.RootVisualId, 1);
+        await Assert.That(asks).IsEqualTo(1);
+        await Assert.That(tree.GetTextLayout(second)!.Style.Size).IsEqualTo(24f);
+    }
+
     // The spans take the paragraph's colour and decoration where their look gives none: a paragraph whose colour or
     // underline changed, with the same text and looks, kept spans of the old colour and asked for no render.
     [Test]

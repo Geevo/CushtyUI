@@ -1,3 +1,4 @@
+using System.Numerics;
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Text.FreeType;
@@ -270,7 +271,8 @@ public class ScrollbarHoverTests
                 for (int i = 0; i < 20; i++)
                 {
                     string? label = i == 0 ? "First" : null;
-                    ui.Box(key: i, role: Role.Group, label: label).Size(200, 30).Fill(new ColorF(1, 0, 0, 1));
+                    ColorF fill = i == 0 ? new ColorF(0, 1, 0, 1) : new ColorF(1, 0, 0, 1);
+                    ui.Box(key: i, role: Role.Group, label: label).Size(200, 30).Fill(fill);
                 }
             }
         }
@@ -301,6 +303,9 @@ public class ScrollbarHoverTests
         await Assert.That(host.Find("First").Bounds.Y).IsEqualTo(pane.Y).Within(0.5f);
         RgbaImage shot = host.Capture();
         await Assert.That((int)shot.Pixel((int)pane.Right - 3, (int)pane.Y + 100)[0]).IsGreaterThan(200);
+
+        // Drawn there too: the compositor placed the content by the offset it last presented, 100 px up.
+        await Assert.That((int)shot.Pixel((int)pane.X + 10, (int)pane.Y + 10)[1]).IsGreaterThan(200);
     }
 
     // A list that scrolls down only, with a row far wider than it.
@@ -422,5 +427,71 @@ public class ScrollbarHoverTests
         host.DragTo(x, list.Y + 20, x, list.Y + 120);
         host.Settle();
         await Assert.That(host.Find("Row 0").Bounds.Y).IsEqualTo(firstY);
+    }
+
+    // A pane the app takes away while its thumb is held, and then another in the same place.
+    private sealed class SwappedPaneApp : UiApp<int>
+    {
+        public int Pane;
+
+        public bool Dragging => Tree.DraggingScrollbar;
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.AlignItems(Align.Start).Fill(ui.Theme.Background);
+            if (Pane < 0)
+            {
+                return;
+            }
+
+            string name = Pane == 0 ? "First" : "Second";
+            using (ui.Column(key: 10 + Pane, label: name)
+                .Width(200).Height(300)
+                .Scroll(ScrollMode.Vertical)
+                .Scrollbars())
+            {
+                for (int row = 0; row < 100; row++)
+                {
+                    ui.Text("Row").Key(row).Height(30);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // The held thumb was kept by the pane's slot, and a pane made in it after the held one went was moved by the
+    // drag as though it were the one held.
+    [Test]
+    public async Task AThumbHeldOnAPaneThatGoesDoesntMoveThePaneMadeInItsPlace()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SwappedPaneApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        int first = host.Find("First").VisualId;
+        host.PointerMove(196, 10);
+        host.PointerDown(196, 10);
+        host.PointerMove(196, 60);
+        host.Settle();
+        await Assert.That(host.Snapshot.TryGetScrollOffset(first, out Vector2 held)).IsTrue();
+        await Assert.That(held.Y).IsGreaterThan(100f);
+
+        // Gone for a render, then a new one, made in the slot the held one left.
+        app.Pane = -1;
+        app.Invalidate();
+        host.Settle();
+        app.Pane = 1;
+        app.Invalidate();
+        host.Settle();
+        int second = host.Find("Second").VisualId;
+        host.PointerMove(196, 200);
+        host.PointerUp(196, 200);
+        host.Settle();
+        host.Snapshot.TryGetScrollOffset(second, out Vector2 moved);
+        await Assert.That(moved.Y).IsEqualTo(0f);
+        await Assert.That(app.Dragging).IsFalse();
     }
 }

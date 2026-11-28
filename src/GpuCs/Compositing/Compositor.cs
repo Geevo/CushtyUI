@@ -2371,6 +2371,11 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             _tracks[visual.TrackSlot][ScrollY].Snap(0);
         }
 
+        // Children are placed by the offset last presented, not the tracks: it goes with them.
+        visual.BaseScrollX = 0;
+        visual.BaseScrollY = 0;
+        visual.BaseScroll = default;
+        visual.ScrollCarry = default;
         visual.Scrollable = false;
         visual.StickToEnd = false;
         visual.Overscrolled = false;

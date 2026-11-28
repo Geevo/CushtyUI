@@ -440,6 +440,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private readonly HashSet<int> _spanKeepers = [];
     private readonly List<int> _spanKeepersGone = [];
 
+    // Versions a paragraph left out spans of and couldn't keep: the next render gives them to every paragraph of that
+    // version, or another paragraph keeping it would have the page leave them out again, and again.
+    private readonly HashSet<long> _spansRefused = [];
+
     /// <summary>
     /// What was last presented (set by the host). Popups use it to place themselves against where
     /// their anchor is on screen; without it they assume nothing is scrolled.
@@ -627,6 +631,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _spanKeepersGone.Clear();
+        foreach (long refused in _spansRefused)
+        {
+            ui.KeptSpanVersions.Remove(refused);
+        }
+
+        _spansRefused.Clear();
     }
 
     // Pairs elements that went with those that came under the same morph key. Runs after reconciling, when
@@ -962,7 +972,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int countChange = 0;
         // A paragraph whose spans are the same StyledText and looks it had, in the same place in the tree,
         // keeps them as they are: a highlighted file is thousands of spans, each costing every render.
-        bool keepsSpans = KeepsSpans(index, ref desc, animated, own, spring, disabled, inert, clipAncestor);
+        bool keepsSpans = KeepsSpans(index, ref desc, animated, own, spring, disabled, inert, noHit, clipAncestor);
         if (desc.IsParagraph)
         {
             _nodes[index].Decoration = desc.Decoration;
@@ -1286,6 +1296,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 // The page left out spans it was told were kept, but something they take from the paragraph changed
                 // (or it is new): what it has stays for this update, and the page renders again to give them.
                 _renderRequested = true;
+                _spansRefused.Add(desc.SpansVersion);
                 keepsSpans = !node.IsNew && node.IsParagraph && node.HasText && _texts[index] != null;
                 node.KeptSpansVersion = 0;
             }
@@ -1557,6 +1568,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SpringSpec spring,
         bool disabled,
         bool inert,
+        bool noHit,
         int clipAncestor)
     {
         ref Node node = ref _nodes[index];
@@ -1576,6 +1588,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && node.Spring == spring
             && node.Disabled == disabled
             && node.Inert == inert
+            && node.NoHit == noHit
             && node.SentClip == clipAncestor;
     }
 
@@ -1986,6 +1999,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_hovered == index)
         {
             _hovered = -1;
+        }
+
+        // A thumb held on a pane that goes lets go: a pane made after in its slot isn't the one held.
+        if (_dragScroller == index)
+        {
+            _dragScroller = -1;
+            _dragPending = false;
         }
 
         if (_hoverHeldIn == index)
@@ -4815,6 +4835,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick)
         {
+            // The band laid out is as long as it was, but the document it's part of, or where it starts in it, may
+            // not be: rows measured or added past the band, or the band moved along.
+            SyncScrollRange(index);
             return;
         }
 
@@ -5754,7 +5777,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool scrolled = false;
         for (int node = start; node >= 0 && (dx != 0 || dy != 0); node = _nodes[node].Parent)
         {
-            ScrollMode mode = _nodes[node].Layout.Scroll;
+            // A disabled pane takes no input: the wheel goes on to what's around it.
+            bool takesInput = !_nodes[node].Disabled && !_nodes[node].Inert;
+            ScrollMode mode = takesInput ? _nodes[node].Layout.Scroll : ScrollMode.None;
             float scrollX = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
             float scrollY = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
             // A plain wheel scrolls a sideways-only row (tabs) when nothing around it scrolls down.
@@ -5990,7 +6015,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
         {
             ref Node node = ref _nodes[index];
-            if (node.Layout.Scrollbar <= 0 || node.Layout.Scroll == ScrollMode.None || !node.HasSentExtent)
+            bool takesInput = !node.Disabled && !node.Inert;
+            bool scrolls = node.Layout.Scroll != ScrollMode.None && node.HasSentExtent;
+            if (node.Layout.Scrollbar <= 0 || !scrolls || !takesInput)
             {
                 continue;
             }

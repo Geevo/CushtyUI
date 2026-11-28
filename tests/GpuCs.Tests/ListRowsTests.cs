@@ -152,6 +152,10 @@ public class ListRowsTests
             {
                 ScrollToRow("reader", message.Arg);
             }
+            else if (message.Act == 4)
+            {
+                Rows.Add(message.Arg);
+            }
         }
     }
 
@@ -165,6 +169,26 @@ public class ListRowsTests
             await Assert.That(step).IsEqualTo(above.Height + 2).Within(1f)
                 .Because($"line {line} follows line {line - 1} a line and its gap down");
         }
+    }
+
+    // The part laid out is as long as before when rows are added far past it, so the bars' range wasn't sent again:
+    // the thumb stood for the first ten million lines of twenty, and dragged to the bottom it stopped halfway.
+    [Test]
+    public async Task AHugeListThatGrowsPastItsLaidOutPartScrollsThroughTheNewRows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new HugeReaderApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        app.Post(new SubMsg(4, HugeReaderApp.Count));
+        host.Settle();
+
+        var list = new RectF(0, HugeReaderApp.Top, 300, HugeReaderApp.ListHeight);
+        var document = new Vector2(300, (float)(app.Rows.Total + ((app.Rows.Count - 1) * 2.0)));
+        Scrollbars.Track(list, document, 6, 1, out RectF track);
+        host.DragTo(track.Center.X, track.Y + 4, track.Center.X, track.Bottom + 50);
+        host.Settle();
+        await Assert.That(app.ShownTop).IsGreaterThan((2 * HugeReaderApp.Count) - 100);
     }
 
     // A list of ten million lines goes to any of them and lays them out to the pixel; its thumb stands for the whole

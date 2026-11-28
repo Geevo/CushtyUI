@@ -196,4 +196,73 @@ public class DisabledTests
             await Assert.That(host.Find("Writes to disk", Role.Tooltip)).IsNotNull();
         }
     }
+
+    // A page that scrolls holding a pane that scrolls, which can be disabled.
+    private sealed class DisabledPaneApp : UiApp<int>
+    {
+        public bool PaneOff = true;
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ui.Column(key: 1, label: "Page").Width(400).Height(400).Scroll(ScrollMode.Vertical))
+            {
+                using (ui.Column(key: 1, label: "Pane")
+                    .Width(200).Height(300).Shrink(false)
+                    .Scroll(ScrollMode.Vertical)
+                    .Scrollbars()
+                    .Disabled(PaneOff))
+                {
+                    for (int row = 0; row < 100; row++)
+                    {
+                        ui.Text("Row").Key(row).Height(30);
+                    }
+                }
+
+                ui.Box(key: 2).Height(1000).Shrink(false);
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    private static float ScrolledY(HeadlessHost host, string name)
+    {
+        host.Snapshot.TryGetScrollOffset(host.Find(name).VisualId, out System.Numerics.Vector2 offset);
+        return offset.Y;
+    }
+
+    // A disabled pane took the wheel and its thumb as an enabled one does: it scrolls no more than it can be typed
+    // in, and the wheel over it goes on to the page around it.
+    [Test]
+    public async Task ADisabledPaneTakesNeitherTheWheelNorItsThumb()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DisabledPaneApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        host.Wheel(100, 100, 0, 200);
+        host.Settle();
+        await Assert.That(ScrolledY(host, "Pane")).IsEqualTo(0f);
+        await Assert.That(ScrolledY(host, "Page")).IsGreaterThan(0f);
+
+        host.Wheel(100, 100, 0, -10_000);
+        host.Settle();
+        host.PointerMove(196, 10);
+        host.PointerDown(196, 10);
+        host.PointerMove(196, 100);
+        host.PointerUp(196, 100);
+        host.Settle();
+        await Assert.That(ScrolledY(host, "Pane")).IsEqualTo(0f);
+
+        // Enabled, the same wheel moves the pane.
+        app.PaneOff = false;
+        app.Invalidate();
+        host.Settle();
+        host.Wheel(100, 100, 0, 200);
+        host.Settle();
+        await Assert.That(ScrolledY(host, "Pane")).IsGreaterThan(0f);
+    }
 }
