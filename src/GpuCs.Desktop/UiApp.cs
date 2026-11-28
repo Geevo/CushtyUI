@@ -687,6 +687,24 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         Deliver(ui, message);
     }
 
+    // What the pointer is over. On a dialog's scrim, what's under it if the app marked that as the window's own (a
+    // caption button, a place that moves the window), so the window still moves, minimizes and closes with a dialog
+    // open, as one with the system's frame does.
+    private static int PointerHit(ElementTree<TMsg> tree, UiContext ui, float x, float y)
+    {
+        int hit = ui.HitTest(x, y);
+        if (ui.Frame != WindowFrame.Custom || !tree.IsScrim(hit))
+        {
+            return hit;
+        }
+
+        const int MostScrims = 8;
+        Span<int> scrims = stackalloc int[MostScrims];
+        int count = tree.ScrimVisuals(scrims);
+        int under = ui.HitTest(x, y, scrims[..count]);
+        return tree.IsWindowControlAt(under) ? under : hit;
+    }
+
     /// <summary>
     /// The distance the pointer moves, held on the title bar, before the window moves with it (logical px).
     /// </summary>
@@ -1024,7 +1042,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     break;
                 }
 
-                int over = ui.HitTest(platformEvent.X, platformEvent.Y);
+                int over = PointerHit(tree, ui, platformEvent.X, platformEvent.Y);
                 tree.ScrollbarHover(over, platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now);
                 tree.PointerMove(over, ui.Now);
                 if (tree.WantsHover(over))
@@ -1047,7 +1065,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         _dragOutRelease = false; // a new press: no release is the system's now
                     }
 
-                    int hit = ui.HitTest(platformEvent.X, platformEvent.Y);
+                    int hit = PointerHit(tree, ui, platformEvent.X, platformEvent.Y);
                     // A press outside an open popup closes it; outside a context menu or in a submenu's parent it
                     // goes on to what it hit.
                     if (tree.CloseSelectOutside(hit))
@@ -1330,7 +1348,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     break;
                 }
 
-                if (tree.PointerUp(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now, out TMsg message))
+                if (tree.PointerUp(PointerHit(tree, ui, platformEvent.X, platformEvent.Y), ui.Now, out TMsg message))
                 {
                     Dispatch(ui, message);
                 }

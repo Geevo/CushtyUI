@@ -5641,8 +5641,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         int hit = NodeOf(hitVisualId);
-        int modal = TopModal();
-        if (modal >= 0 && !IsInside(hit, modal))
+        if (BehindModal(hit, TopModal()))
         {
             hit = -1; // nothing behind a dialog hovers
         }
@@ -7380,11 +7379,62 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>
     /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it: the input goes nowhere.
     /// </summary>
-    public bool ModalBlocks(int hitVisualId)
+    public bool ModalBlocks(int hitVisualId) => BehindModal(NodeOf(hitVisualId), TopModal());
+
+    // Whether a dialog is open and this element is outside it, so input to it goes nowhere. What the app marked as
+    // the window's own, a press that moves it or a caption button, still works, as a system frame does over a dialog.
+    private bool BehindModal(int node, int modal) => modal >= 0 && !IsInside(node, modal) && !IsWindowControl(node);
+
+    // Whether the element is a caption button (or a part of one), or a press on it moves the window (WindowDrag()).
+    private bool IsWindowControl(int node)
     {
-        int modal = TopModal();
-        return modal >= 0 && !IsInside(NodeOf(hitVisualId), modal);
+        for (int index = node; index >= 0; index = _nodes[index].Parent)
+        {
+            if (_nodes[index].WindowPart > WindowPart.TitleBar)
+            {
+                return true;
+            }
+
+            if (_nodes[index].WindowPart == WindowPart.TitleBar)
+            {
+                break;
+            }
+        }
+
+        return WindowPartOf(node) == WindowPart.TitleBar;
     }
+
+    /// <summary>Whether <paramref name="hitVisualId"/> is an open dialog's scrim.</summary>
+    public bool IsScrim(int hitVisualId)
+    {
+        int node = NodeOf(hitVisualId);
+        return node >= 0 && _nodes[node].Scrim;
+    }
+
+    /// <summary>
+    /// The visual ids of the open dialogs' scrims, into <paramref name="into"/> as far as it holds them: a hit test
+    /// skipping them finds what's under a dialog. Returns how many it wrote.
+    /// </summary>
+    public int ScrimVisuals(Span<int> into)
+    {
+        int count = 0;
+        for (int i = 0; i < _overlayCount && count < into.Length; i++)
+        {
+            int overlay = _overlays[i];
+            if (_nodes[overlay].Alive && _nodes[overlay].Scrim)
+            {
+                into[count++] = overlay + 1;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Whether a press at <paramref name="hitVisualId"/> is on something the app marked as the window's own: a caption
+    /// button, or a place that moves the window. A press on a dialog's scrim over one goes to it.
+    /// </summary>
+    public bool IsWindowControlAt(int hitVisualId) => IsWindowControl(NodeOf(hitVisualId));
 
     /// <summary>
     /// A press on <paramref name="hitVisualId"/>: if it is outside the top-most dismissible popup,
@@ -9845,9 +9895,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// bar: the nearest element at or above it marked <c>WindowDrag()</c>, with nothing between that takes the press
     /// itself (a click, focus, a drag, a context menu, text). None otherwise.
     /// </summary>
-    public WindowPart WindowPartAt(int hitVisualId)
+    public WindowPart WindowPartAt(int hitVisualId) => WindowPartOf(NodeOf(hitVisualId));
+
+    private WindowPart WindowPartOf(int hit)
     {
-        for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
+        for (int index = hit; index >= 0; index = _nodes[index].Parent)
         {
             ref Node node = ref _nodes[index];
             if (node.WindowPart != WindowPart.None)

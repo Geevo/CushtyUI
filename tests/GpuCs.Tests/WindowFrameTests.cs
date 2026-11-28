@@ -15,6 +15,7 @@ public class WindowFrameTests
     private sealed class FramedApp : UiApp<FrameMsg>
     {
         public int Acted, CloseAsked;
+        public bool Asking;
 
         public FramedApp() => Theme = Theme.Dark;
 
@@ -31,6 +32,14 @@ public class WindowFrameTests
                 }
 
                 ui.Box().Key(2).Grow();
+            }
+
+            if (Asking)
+            {
+                using (ui.Dialog(key: 2, label: "Discard changes?").DialogTop(100).OnDismiss(new FrameMsg(0)))
+                {
+                    ui.Text("Your edits will be lost.").Key(1);
+                }
             }
         }
 
@@ -427,6 +436,47 @@ public class WindowFrameTests
         host.Settle();
         await Assert.That(app.CloseAsked).IsEqualTo(1); // as the system's close button asks
         await Assert.That(app.Acted).IsEqualTo(0); // neither reached Update
+    }
+
+    // A dialog's scrim took every press over the window, the app's title bar's too: the window couldn't be moved,
+    // maximized, minimized or closed while a dialog was open, as one with the system's frame can.
+    [Test]
+    public async Task TheBarStillMovesAndItsButtonsWorkUnderADialog()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FramedApp();
+        using HeadlessHost host = Open(app, fonts);
+        RectF title = host.Find("Notes").Bounds;
+        RectF minimize = host.Find("Minimize", Role.Button).Bounds;
+        RectF close = host.Find("Close", Role.Button).Bounds;
+        RectF share = host.Find("Share", Role.Button).Bounds;
+        app.Asking = true;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(host.Find("Discard changes?", Role.Dialog)).IsNotNull();
+
+        host.PointerDown(title.X + 20, title.Center.Y);
+        host.PointerMove(title.X + 40, title.Center.Y);
+        host.Pump();
+        host.PointerUp(title.X + 40, title.Center.Y);
+        await Assert.That(host.WindowControls.Moves).IsEqualTo(1);
+        host.Click(title.X + 20, title.Center.Y);
+        host.Click(title.X + 20, title.Center.Y, clicks: 2);
+        host.Settle();
+        await Assert.That(host.WindowControls.IsMaximized).IsTrue();
+
+        host.Click(minimize.Center.X, minimize.Center.Y);
+        host.Settle();
+        await Assert.That(host.WindowControls.Minimized).IsEqualTo(1);
+        host.Click(close.Center.X, close.Center.Y);
+        host.Settle();
+        await Assert.That(app.CloseAsked).IsEqualTo(1);
+
+        // The app's own button in the bar is behind the dialog like the rest of the page.
+        host.Click(share.Center.X, share.Center.Y);
+        host.Settle();
+        await Assert.That(app.Acted).IsEqualTo(0);
+        await Assert.That(host.Find("Discard changes?", Role.Dialog)).IsNotNull();
     }
 
     [Test]
