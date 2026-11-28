@@ -31,6 +31,90 @@ internal sealed class ButtonApp : UiApp<Pick>
 
 public class ButtonTests
 {
+    // A plain and an icon button, each 150 px, with a caption too long for them, ellipsised, right to left and
+    // turning green under the pointer.
+    internal sealed class CaptionApp : UiApp<Pick>
+    {
+        public const string Caption = "A caption far too long for its button to hold";
+        public const string IconCaption = "Another caption far too long for its button";
+        public static readonly ColorF Green = new(0, 1, 0, 1);
+
+        protected override void Render(Ui<Pick> ui)
+        {
+            ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
+            ui.Button(new Pick(0), Caption, key: 1)
+                .Width(150)
+                .Ellipsis()
+                .TextDirection(TextDirection.RightToLeft)
+                .HoverTextColor(Green);
+            ui.Button(new Pick(1), Icons.Plus, IconCaption, key: 2)
+                .Width(150)
+                .Ellipsis()
+                .TextDirection(TextDirection.RightToLeft)
+                .HoverTextColor(Green);
+        }
+
+        protected override void Update(UiContext ui, Pick message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AnIconButtonsLabelTakesItsEllipsisDirectionAndHoverColour()
+    {
+        // These went on the icon button's row, which has no text: its caption ran 920 px past the button, left to
+        // right, and kept its colour under the pointer.
+        var ui = new Ui<Pick>();
+        ui.Reset(400, 300);
+        Element<Pick> iconed = ui.Button(new Pick(1), Icons.Plus, "Save")
+            .Ellipsis()
+            .TextDirection(TextDirection.RightToLeft)
+            .HoverTextColor(CaptionApp.Green);
+        ElementDesc<Pick> words = ui.Items[ui.Items[iconed.Index].LastChild];
+        await Assert.That(words.Text.Ellipsis).IsTrue();
+        await Assert.That(words.Text.Direction).IsEqualTo(TextDirection.RightToLeft);
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CaptionApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        foreach (string name in (string[])[CaptionApp.Caption, CaptionApp.IconCaption])
+        {
+            (int inside, int past) = GreenUnder(host, name);
+            await Assert.That(inside).IsGreaterThan(20);
+            await Assert.That(past).IsEqualTo(0);
+        }
+    }
+
+    // Hovers the button and counts the green pixels on its line, in it and past its right edge.
+    private static (int Inside, int Past) GreenUnder(HeadlessHost host, string button)
+    {
+        RectF bounds = host.Find(button, Role.Button).Bounds;
+        host.PointerMove(bounds.X + 20, bounds.Center.Y);
+        host.Settle();
+        RgbaImage shot = host.Capture();
+        int inside = 0;
+        int past = 0;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+        {
+            for (int x = 0; x < shot.Width; x++)
+            {
+                ReadOnlySpan<byte> pixel = shot.Pixel(x, y);
+                bool green = pixel[1] > 200 && pixel[0] < 80 && pixel[2] < 80;
+                if (green && x < bounds.Right)
+                {
+                    inside++;
+                }
+                else if (green)
+                {
+                    past++;
+                }
+            }
+        }
+
+        return (inside, past);
+    }
+
     [Test]
     public async Task AnIconButtonsLabelTakesTheTextSettingsAPlainOnesDoes()
     {

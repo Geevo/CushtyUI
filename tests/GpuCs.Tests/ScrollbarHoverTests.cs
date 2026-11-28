@@ -242,14 +242,20 @@ public class ScrollbarHoverTests
     }
 
     // A pane the compositor scrolls, with a gutter, that becomes one the page scrolls itself (and leaves at the top).
-    internal sealed class ScrollsItselfLaterApp : UiApp<int>
+    internal sealed class ScrollsItselfLaterApp(string layout) : UiApp<int>
     {
         public bool Itself;
 
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(Black).Padding(20);
-            Element<int> pane = ui.Column(key: 1, role: Role.List, label: "Pane").Size(200, 200).Fill(Black);
+            Element<int> pane = layout switch
+            {
+                "grid" => ui.Grid(key: 1, role: Role.List, label: "Pane").Columns(1),
+                "wrap" => ui.Row(key: 1, role: Role.List, label: "Pane").WrapItems(),
+                _ => ui.Column(key: 1, role: Role.List, label: "Pane"),
+            };
+            pane.Size(200, 200).Fill(Black);
             if (Itself)
             {
                 pane.ScrollsItself();
@@ -264,7 +270,7 @@ public class ScrollbarHoverTests
                 for (int i = 0; i < 20; i++)
                 {
                     string? label = i == 0 ? "First" : null;
-                    ui.Box(key: i, role: Role.Group, label: label).Height(30).FillWidth().Fill(new ColorF(1, 0, 0, 1));
+                    ui.Box(key: i, role: Role.Group, label: label).Size(200, 30).Fill(new ColorF(1, 0, 0, 1));
                 }
             }
         }
@@ -273,12 +279,15 @@ public class ScrollbarHoverTests
     }
 
     [Test]
-    public async Task APaneThatComesToScrollItselfLosesTheOffsetAndGutter()
+    [Arguments("column")]
+    [Arguments("grid")]
+    [Arguments("wrap")]
+    public async Task APaneThatComesToScrollItselfLosesTheOffsetAndGutter(string layout)
     {
         // The tree took the gutter away but said so only while laying out a scroller, and the compositor kept the
         // offset: the content stayed 100 px up and clipped short of the strip.
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new ScrollsItselfLaterApp();
+        var app = new ScrollsItselfLaterApp(layout);
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
         host.Settle();
         RectF pane = host.Find("Pane").Bounds;
@@ -335,6 +344,64 @@ public class ScrollbarHoverTests
         host.PointerUp(x, y);
         host.Settle();
         await Assert.That(app.ScrollOffsetOf("down").X).IsEqualTo(0f);
+    }
+
+    // A list that scrolls down only, widening from 200 to 380 px on the theme's spring, its rows wider still.
+    internal sealed class WideningApp : UiApp<int>
+    {
+        public bool Wide;
+        public int Clicks;
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(Black).Padding(20);
+            float width = Wide ? 380 : 200;
+            using (ui.Column(key: "down", role: Role.List, label: "Down")
+                .Size(width, 200)
+                .Scroll(ScrollMode.Vertical)
+                .Fill(Black)
+                .Scrollbars())
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    ui.Box(key: i).Size(600, 30).Fill(new ColorF(1, 0, 0, 1)).OnClick(2);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+            if (message == 1)
+            {
+                Wide = true;
+            }
+            else
+            {
+                Clicks++;
+            }
+        }
+    }
+
+    [Test]
+    public async Task AListThatScrollsDownTakesNoPressAcrossWhileItWidens()
+    {
+        // The axis it doesn't scroll sent the box's new width as its extent, which the narrower box still on screen
+        // overflowed: a press along its bottom was taken by a bar that wasn't drawn for it.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WideningApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 300, Fonts = fonts });
+        host.Settle();
+        RectF list = host.Find("Down").Bounds;
+        float x = list.X + 100;
+        float y = list.Bottom - 6;
+        app.Post(1);
+        host.Advance(1.0 / 60);
+        await Assert.That(host.Find("Down").Bounds.Width).IsLessThan(370f);
+        host.PointerMove(x, y);
+        host.PointerDown(x, y);
+        host.PointerUp(x, y);
+        host.Settle();
+        await Assert.That(app.Clicks).IsEqualTo(1);
     }
 
     [Test]

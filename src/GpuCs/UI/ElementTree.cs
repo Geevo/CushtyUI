@@ -2932,11 +2932,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (layout.Wrap)
         {
             ArrangeWrapped(index, rect, inner, row);
-            if (layout.Scroll != ScrollMode.None)
-            {
-                SyncScrollExtent(index);
-            }
-
+            SyncScroll(index);
             return;
         }
 
@@ -3124,14 +3120,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         int tab = _nodes[index].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
-        if (_nodes[index].Layout.Scroll != ScrollMode.None)
-        {
-            SyncScrollExtent(index);
-        }
-        else if (_nodes[index].HasSentExtent)
-        {
-            StopScrolling(index);
-        }
+        SyncScroll(index);
 
         if (tab >= 0)
         {
@@ -3673,10 +3662,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Arrange(childIndex, new RectF(x, y, width, height));
         }
 
-        if (layout.Scroll != ScrollMode.None)
-        {
-            SyncScrollExtent(index);
-        }
+        SyncScroll(index);
     }
 
     // A grid child's place along one axis of its cell: stretched (auto size, Stretch) or filling it, else at its
@@ -4736,6 +4722,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return true;
     }
 
+    // Every layout that can scroll ends here: a box that scrolls sends its extent, and one that has stopped (or now
+    // scrolls itself) has its offset, bars and gutter taken away, whichever way it lays out its children.
+    private void SyncScroll(int index)
+    {
+        if (_nodes[index].Layout.Scroll != ScrollMode.None)
+        {
+            SyncScrollExtent(index);
+        }
+        else if (_nodes[index].HasSentExtent)
+        {
+            StopScrolling(index);
+        }
+    }
+
     private void SyncScrollExtent(int index)
     {
         ref Node node = ref _nodes[index];
@@ -4766,11 +4766,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // box at half a pixel gets no bar from a whole-size rounding that the box's own edges didn't make.
         RectF snapped = SnapToPixels(new RectF(node.Rect.X, node.Rect.Y,
             right + node.Layout.Padding.Right - node.Rect.X, bottom + node.Layout.Padding.Bottom - node.Rect.Y));
-        // An axis it doesn't scroll has nothing past the box, however wide the content: no bar is drawn or pressed
-        // there, and nothing pages it along (a vertical list's track clicked sideways moved it 180 px).
-        RectF box = SnapToPixels(node.Rect);
-        float width = (node.Layout.Scroll & ScrollMode.Horizontal) != 0 ? snapped.Width : box.Width;
-        float height = (node.Layout.Scroll & ScrollMode.Vertical) != 0 ? snapped.Height : box.Height;
+        // An axis it doesn't scroll has nothing to scroll, however wide the content: no bar is drawn or pressed there,
+        // and nothing pages it along (a vertical list's track clicked sideways moved it 180 px). Its extent is 0, not
+        // the box's size, which a box still widening to it (its presented size short of it) would overflow.
+        float width = (node.Layout.Scroll & ScrollMode.Horizontal) != 0 ? snapped.Width : 0;
+        float height = (node.Layout.Scroll & ScrollMode.Vertical) != 0 ? snapped.Height : 0;
         var extent = new Vector2(width, height);
         float bar = node.Layout.Scrollbar;
         bool stick = node.Layout.StickToEnd;
@@ -6186,10 +6186,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.EditScrollX = scroll;
         SyncText(index);
-        if (node.Layout.Scroll != ScrollMode.None)
-        {
-            SyncScrollExtent(index);
-        }
+        SyncScroll(index);
 
         if (index != _focused)
         {

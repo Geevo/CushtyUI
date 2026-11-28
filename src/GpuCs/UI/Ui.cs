@@ -3489,6 +3489,18 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     {
         Desc.Paint.HoverTextColor = color;
         Desc.Paint.HasHoverTextColor = true;
+        // An icon button's label and icon change with the button, the pointer over either being over it.
+        foreach (int part in (ReadOnlySpan<int>)[Desc.TextTo, Desc.IconTo])
+        {
+            if (part != 0)
+            {
+                ref PaintStyle paint = ref _ui.Items[part - 1].Paint;
+                paint.HoverTextColor = color;
+                paint.HasHoverTextColor = true;
+                paint.SharesHover = true;
+            }
+        }
+
         return this;
     }
 
@@ -3497,6 +3509,17 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     {
         Desc.Paint.PressedTextColor = color;
         Desc.Paint.HasPressedTextColor = true;
+        foreach (int part in (ReadOnlySpan<int>)[Desc.TextTo, Desc.IconTo])
+        {
+            if (part != 0)
+            {
+                ref PaintStyle paint = ref _ui.Items[part - 1].Paint;
+                paint.PressedTextColor = color;
+                paint.HasPressedTextColor = true;
+                paint.SharesHover = true;
+            }
+        }
+
         return this;
     }
 
@@ -4016,7 +4039,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     public Element<TMsg> TextAlign(TextAlign align)
     {
-        Desc.Text.Align = align;
+        TextDesc.Text.Align = align;
         return this;
     }
 
@@ -4027,7 +4050,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Wrap(bool wrap = true)
     {
-        ref ElementDesc<TMsg> desc = ref Desc;
+        ref ElementDesc<TMsg> desc = ref TextDesc;
         if (desc.HasText || desc.IsParagraph)
         {
             desc.Text.Wrap = wrap;
@@ -4043,7 +4066,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>Truncates lines that don't fit the arranged width with "…".</summary>
     public Element<TMsg> Ellipsis(bool ellipsis = true)
     {
-        Desc.Text.Ellipsis = ellipsis;
+        TextDesc.Text.Ellipsis = ellipsis;
         return this;
     }
 
@@ -4053,8 +4076,9 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Ellipsis(EllipsisAt at)
     {
-        Desc.Text.Ellipsis = true;
-        Desc.Text.EllipsisAt = at;
+        ref ElementDesc<TMsg> desc = ref TextDesc;
+        desc.Text.Ellipsis = true;
+        desc.Text.EllipsisAt = at;
         return this;
     }
 
@@ -4064,7 +4088,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> TabSize(int spaces)
     {
-        Desc.Text.TabSize = (byte)Math.Clamp(spaces, 1, 255);
+        TextDesc.Text.TabSize = (byte)Math.Clamp(spaces, 1, 255);
         return this;
     }
 
@@ -4076,7 +4100,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> TextDirection(TextDirection direction)
     {
-        Desc.Text.Direction = direction;
+        TextDesc.Text.Direction = direction;
         return this;
     }
 
