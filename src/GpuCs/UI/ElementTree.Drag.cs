@@ -300,6 +300,10 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
+    // Whether the element is the scrim made just before this dialog, over the window behind it.
+    private bool IsScrimOf(int node, int modal) =>
+        _nodes[node].Scrim && _nodes[node].Parent == _nodes[modal].Parent && _nodes[node].NextSibling == modal;
+
     /// <summary>
     /// After the drag moved (or content scrolled under it): the drop target now under the pointer
     /// (<paramref name="hitVisualId"/>, hit-tested without the preview), where in it the pointer is, and
@@ -314,9 +318,13 @@ public sealed partial class ElementTree<TMsg>
 
         DragState drag = DragInfo;
         int target = -1;
+        int modal = TopModal();
         for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
-            if (_nodes[node].Disabled)
+            // While a dialog is open only what's in it takes a drop, and its scrim (which takes the dialog's files),
+            // though it's made inside a drop zone of the page.
+            bool outside = modal >= 0 && !IsInside(node, modal);
+            if (_nodes[node].Disabled || (outside && !IsScrimOf(node, modal)))
             {
                 break;
             }
@@ -324,6 +332,11 @@ public sealed partial class ElementTree<TMsg>
             if (_external ? _nodes[node].HasFileDrop : _nodes[node].HasDrop)
             {
                 target = node;
+                break;
+            }
+
+            if (outside)
+            {
                 break;
             }
         }

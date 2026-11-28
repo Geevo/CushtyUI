@@ -247,6 +247,7 @@ public sealed class MarkdownDocument
         out string code)
     {
         var text = new StringBuilder();
+        bool first = true;
         for (; lineIndex < lines.Length; lineIndex++)
         {
             string line = lines[lineIndex];
@@ -264,11 +265,13 @@ public sealed class MarkdownDocument
                 drop++;
             }
 
-            if (text.Length > 0)
+            // Lines join with a line break, blank ones at the start too.
+            if (!first)
             {
                 text.Append('\n');
             }
 
+            first = false;
             text.Append(line, drop, line.Length - drop);
         }
 
@@ -394,7 +397,6 @@ public sealed class MarkdownDocument
         }
 
         var cell = new StringBuilder();
-        int ticks = 0;
         for (int at = 0; at < row.Length; at++)
         {
             char character = row[at];
@@ -405,12 +407,19 @@ public sealed class MarkdownDocument
                 continue;
             }
 
+            // A code span, opened by a run of backticks and closed by a run as long, is kept whole, its pipes too; a
+            // run with none as long after it is backticks.
             if (character == '`')
             {
-                ticks ^= 1;
+                int run = TickRun(row, at);
+                int close = CloseOfTicks(row, at + run, run);
+                int end = close >= 0 ? close + run : at + run;
+                cell.Append(row, at, end - at);
+                at = end - 1;
+                continue;
             }
 
-            if (character == '|' && ticks == 0)
+            if (character == '|')
             {
                 cells.Add(cell.ToString().Trim());
                 cell.Clear();
@@ -422,5 +431,39 @@ public sealed class MarkdownDocument
 
         cells.Add(cell.ToString().Trim());
         return cells;
+    }
+
+    private static int TickRun(string row, int at)
+    {
+        int end = at;
+        while (end < row.Length && row[end] == '`')
+        {
+            end++;
+        }
+
+        return end - at;
+    }
+
+    // Where the next run of exactly this many backticks starts from here, or -1.
+    private static int CloseOfTicks(string row, int from, int run)
+    {
+        for (int at = from; at < row.Length;)
+        {
+            if (row[at] != '`')
+            {
+                at++;
+                continue;
+            }
+
+            int length = TickRun(row, at);
+            if (length == run)
+            {
+                return at;
+            }
+
+            at += length;
+        }
+
+        return -1;
     }
 }

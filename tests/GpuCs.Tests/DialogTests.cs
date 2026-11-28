@@ -1002,6 +1002,63 @@ public class DialogFileDropTests
         await Assert.That(app.Drops).IsEqualTo(2);
     }
 
+    // A dialog made inside the page's drop zone, taking no files itself.
+    private sealed class ZoneApp : UiApp<SubMsg>
+    {
+        public bool Asking = true;
+        public int Drops;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            using (ui.Column().Key(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments").Begin())
+            {
+                ui.Text("Drop attachments here").Key(1);
+                if (Asking)
+                {
+                    using (ui.Dialog(key: 2, label: "Sending"))
+                    {
+                        ui.Button(new SubMsg(4), "Done").Key(1);
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+            if (message.Act == 3 && Drag.Dropped)
+            {
+                Drops++;
+            }
+            else if (message.Act == 4)
+            {
+                Asking = false;
+            }
+        }
+    }
+
+    // The drop target was the nearest one up from where files were let go of, past a dialog's edge, so files let go
+    // of on a dialog's Done went to the page's drop zone the dialog was made in. Only what's in a dialog takes them.
+    [Test]
+    public async Task FilesLetGoOfInADialogDontReachTheDropZoneItsMadeIn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ZoneApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        host.Settle();
+        RectF done = host.Find("Done", Role.Button).Bounds;
+        host.DropFiles(done.X + (done.Width / 2), done.Y + (done.Height / 2), "/tmp/notes.zip");
+        host.Settle();
+        host.DropFiles(20, 20, "/tmp/web.zip");
+        host.Settle();
+        await Assert.That(app.Drops).IsEqualTo(0);
+
+        host.Click("Done", Role.Button);
+        host.Settle();
+        host.DropFiles(20, 20, "/tmp/web.zip");
+        host.Settle();
+        await Assert.That(app.Drops).IsEqualTo(1);
+    }
+
     // A dialog with no label of its own, its title a DialogTitle, and one over it that has no title.
     private sealed class TitledDialogApp : UiApp<SubMsg>
     {

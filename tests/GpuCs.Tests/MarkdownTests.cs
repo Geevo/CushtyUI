@@ -294,6 +294,34 @@ public class MarkdownTests
         await Assert.That(parts[3].Kind).IsEqualTo(MarkdownPartKind.Rich);
     }
 
+    // A cell's code span was known by each backtick flipping it, so a pipe in a span of two backticks split the cell,
+    // the span in two and the last cell lost: a span closes on a run of backticks as long as the one that opened it.
+    [Test]
+    public async Task APipeInACodeSpanOfMoreBackticksStaysInItsCell()
+    {
+        MarkdownDocument document = MarkdownDocument.Parse(
+            "| Code | Note |\n|---|---|\n| ``a|b`` | tail |\n| ``x`|`y`` | ``` `z` ``` |\n| `` a | b |");
+        MarkdownTable table = document.Parts[0].Table!;
+        await Assert.That(table.Rows.Count).IsEqualTo(3);
+        await Assert.That(table.Rows[0][0].ToHtml()).IsEqualTo("<p><code>a|b</code></p>");
+        await Assert.That(table.Rows[0][1].ToHtml()).IsEqualTo("<p>tail</p>");
+        await Assert.That(table.Rows[1][0].ToHtml()).IsEqualTo("<p><code>x`|`y</code></p>");
+        await Assert.That(table.Rows[1][1].ToHtml()).IsEqualTo("<p><code>`z`</code></p>");
+        // Backticks with no run as long after them are text, and a pipe after them still ends the cell.
+        await Assert.That(table.Rows[2][1].ToHtml()).IsEqualTo("<p>b</p>");
+    }
+
+    // A fenced block's blank lines before its first text were dropped, a line break added only after some text.
+    [Test]
+    public async Task FencedCodeKeepsItsBlankLinesAtTheStart()
+    {
+        MarkdownDocument document = MarkdownDocument.Parse("```py\n\n\nprint('hi')\n\n```");
+        await Assert.That(document.Parts[0].Code).IsEqualTo("\n\nprint('hi')\n");
+        MarkdownDocument empty = MarkdownDocument.Parse("```\n```\n\n```\n\n```");
+        await Assert.That(empty.Parts[0].Code).IsEqualTo("");
+        await Assert.That(empty.Parts[1].Code).IsEqualTo("");
+    }
+
     [Test]
     public async Task ATableCantStartInTheMiddleOfAParagraph()
     {
