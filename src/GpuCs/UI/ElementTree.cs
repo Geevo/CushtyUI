@@ -6808,9 +6808,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// in a menu that stays open (a submenu's parent), or outside a popup placed at a point (a context menu), so a
     /// right click on another row opens that row's menu and a left click selects it, as a file manager's do. A press
     /// outside a popup beside its opener (a menu button's, a menu bar's) only closes it, or the opener would open it
-    /// again. Dialogs are never closed from outside.
+    /// again. Dialogs are never closed from outside. With <paramref name="rightClickGoesOn"/>, a right click outside
+    /// any menu goes on too, as on Windows: a right click doesn't open a menu's opener.
     /// </summary>
-    public bool TryDismissOutside(int hitVisualId, out TMsg message, out bool goesOn)
+    public bool TryDismissOutside(int hitVisualId, out TMsg message, out bool goesOn, bool rightClickGoesOn = false)
     {
         message = default;
         goesOn = false;
@@ -6848,7 +6849,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             target = ancestor;
         }
 
-        goesOn |= _nodes[target].HasPoint;
+        goesOn |= _nodes[target].HasPoint || (rightClickGoesOn && _nodes[target].MenuPart == MenuPart.Menu);
         message = _dismiss[target];
         return true;
     }

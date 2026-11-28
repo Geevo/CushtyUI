@@ -68,6 +68,39 @@ public class MenuBarTests
         await Assert.That(app.Behinds).IsEqualTo(0);
     }
 
+    // A right click outside a menu bar's menu (View's, clear of the button) closes it, and on Windows goes on to
+    // what's under it, opening that element's context menu in the same click, as Windows' own menus and Chrome do
+    // there; elsewhere it only closes it. A left click outside only closes it on both, or a title pressed would open
+    // its menu again.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ARightClickOutsideAMenuGoesOnToWhatsUnderItOnWindows(bool goesOn)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BarApp { RightClickGoesOnPastMenus = goesOn };
+        using HeadlessHost host = MenuBarHost.Open(app, fonts);
+        host.Settle();
+        SemanticNode behind = host.Find("Behind", Role.Button);
+        float x = behind.Bounds.X + behind.Bounds.Width / 2, y = behind.Bounds.Y + behind.Bounds.Height / 2;
+
+        MenuBarHost.ClickOn(host, host.Find("View", Role.MenuItem));
+        host.Settle();
+        await Assert.That(app.Menu).IsEqualTo(2);
+        host.ContextClick(x, y);
+        host.Settle();
+        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.BehindMenus).IsEqualTo(goesOn ? 1 : 0);
+        await Assert.That(app.Behinds).IsEqualTo(0);
+
+        MenuBarHost.ClickOn(host, host.Find("View", Role.MenuItem));
+        host.Settle();
+        MenuBarHost.ClickOn(host, behind);
+        host.Settle();
+        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.Behinds).IsEqualTo(0);
+    }
+
     [Test]
     public async Task PickingAnItemSendsItsMessageAndAChecksToggles()
     {

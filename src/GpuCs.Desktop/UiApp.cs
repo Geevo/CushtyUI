@@ -1026,7 +1026,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                         break;
                     }
 
-                    if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool goesOn))
+                    bool rightClickGoesOn = platformEvent.Button == PointerButton.Right && RightClickGoesOnPastMenus;
+                    if (tree.TryDismissOutside(hit, out TMsg dismiss, out bool goesOn, rightClickGoesOn))
                     {
                         Dispatch(ui, dismiss);
                         if (!goesOn)
@@ -2611,6 +2612,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     /// <see cref="DevTools.IsOn"/>: in <c>dotnet run</c>, and in a published build only with <c>GPUCS_DEVTOOLS=1</c>.
     /// </summary>
     public bool InspectorShortcut { get; set; } = true;
+
+    /// <summary>
+    /// Whether a right click outside an open menu bar's or menu button's menu, having closed it, goes on to what's
+    /// under it, opening that element's context menu in the same click. On by default on Windows, where menus do
+    /// so; elsewhere the click only closes the menu. A press outside a context menu always goes on, and one outside
+    /// a select's list or another popup only closes it.
+    /// </summary>
+    public bool RightClickGoesOnPastMenus { get; set; } = OperatingSystem.IsWindows();
 
     /// <summary>The inspector open on this window, or null.</summary>
     public Inspector? Inspector => _inspector;

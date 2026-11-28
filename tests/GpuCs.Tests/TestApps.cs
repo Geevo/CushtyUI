@@ -205,7 +205,7 @@ internal sealed class BarApp : UiApp<BMsg>
     public static readonly string[] ThemeNames = ["System", "Light", "Dark"];
     public static readonly string[] Views = ["Edit", "Preview", "Split"];
 
-    public int Menu = -1, Sub = -1, View, ThemeIndex, News, Saves, Quits, Discards, Closes, Behinds;
+    public int Menu = -1, Sub = -1, View, ThemeIndex, News, Saves, Quits, Discards, Closes, Behinds, BehindMenus;
     public bool Wrap = true;
     public BAct Asking; // About, Confirm (primary) or Discard (destructive)
     public BMsg Last;
@@ -242,7 +242,7 @@ internal sealed class BarApp : UiApp<BMsg>
 
         using (ui.Row().Key(2).Padding(12).Gap(12).AlignItems(Align.Center).Begin())
         {
-            ui.Button(new BMsg(BAct.Behind), "Behind").Key(1);
+            ui.Button(new BMsg(BAct.Behind), "Behind").Key(1).OnContextMenu(new BMsg(BAct.BehindMenu));
             using (ui.Segmented().Key(2).Label("View").Begin())
             {
                 for (int view = 0; view < Views.Length; view++)
@@ -391,6 +391,9 @@ internal sealed class BarApp : UiApp<BMsg>
             case BAct.Behind:
                 Behinds++;
                 break;
+            case BAct.BehindMenu:
+                BehindMenus++;
+                break;
         }
     }
 }
@@ -514,5 +517,5 @@ public enum Msg { None, Toggle, Remove, Inner }
 public enum BAct : byte
 {
     None, OpenMenu, CloseMenu, OpenSub, CloseSub, New, Save, Quit, Wrap, Theme, About, View, Confirm, Discard, Close,
-    Behind, Note,
+    Behind, Note, BehindMenu,
 }
