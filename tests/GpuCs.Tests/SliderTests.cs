@@ -12,6 +12,22 @@ namespace GpuCs.Tests;
 /// <summary>Sliders: the pointer, keys and step, and moves sent at most once a presented frame.</summary>
 public class SliderTests
 {
+    // A step that doesn't land on the end made it unreachable: 0 to 10 in threes stopped at 9 on End and past the
+    // end. The end is a value too, taken when nearer than the last step.
+    [Test]
+    [Arguments(10f, 10f)]
+    [Arguments(40f, 10f)]
+    [Arguments(9.6f, 10f)]
+    [Arguments(9.4f, 9f)]
+    [Arguments(5f, 6f)]
+    [Arguments(0f, 0f)]
+    public async Task ASteppedSlidersEndCanBeReached(float wanted, float value)
+    {
+        var slider = new SliderState(0, 10, 0, step: 3);
+        slider.Set(wanted);
+        await Assert.That(slider.Value).IsEqualTo(value);
+    }
+
     [Test]
     public async Task ASliderFollowsThePointerAndKeysAndSnapsToItsStep()
     {

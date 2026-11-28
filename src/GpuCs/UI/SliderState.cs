@@ -114,7 +114,17 @@ public sealed class SliderState
 
         if (Step > 0)
         {
-            value = Min + (MathF.Round((value - Min) / Step) * Step);
+            // The steps from Min, and Max itself when a step doesn't land on it: 0 to 10 in threes takes 9 or 10,
+            // whichever is nearer, so the end the slider shows can be reached.
+            float lastStep = Min + (MathF.Floor((Max - Min) / Step) * Step);
+            if (value > lastStep)
+            {
+                value = value - lastStep < Max - value ? lastStep : Max;
+            }
+            else
+            {
+                value = Min + (MathF.Round((value - Min) / Step) * Step);
+            }
         }
 
         return Math.Clamp(value, Min, Max);

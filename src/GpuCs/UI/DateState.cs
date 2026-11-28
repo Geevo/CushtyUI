@@ -180,6 +180,36 @@ public sealed class DateState : IFieldPopup
         }
     }
 
+    // Years added in the culture's calendar: the same month, by name, held at the calendar's first and last days. A
+    // year's months don't all keep their numbers where years have more or fewer: a Hebrew leap year puts a month
+    // before Nisan, so a month in a year's second half keeps its place from the year's end (23 Nisan 5786 is month 7
+    // of 12, 23 Nisan 5787 month 8 of 13).
+    internal DateOnly AddYears(DateOnly day, int years)
+    {
+        DateTime time = day.ToDateTime(TimeOnly.MinValue);
+        try
+        {
+            DateTime moved = _calendar.AddYears(time, years);
+            int months = _calendar.GetMonthsInYear(_calendar.GetYear(time), _calendar.GetEra(time));
+            int month = _calendar.GetMonth(time);
+            int year = _calendar.GetYear(moved);
+            int era = _calendar.GetEra(moved);
+            int movedMonths = _calendar.GetMonthsInYear(year, era);
+            if (movedMonths != months && month * 2 > months)
+            {
+                int movedMonth = Math.Clamp(movedMonths - (months - month), 1, movedMonths);
+                int movedDay = Math.Min(_calendar.GetDayOfMonth(time), _calendar.GetDaysInMonth(year, movedMonth, era));
+                moved = _calendar.ToDateTime(year, movedMonth, movedDay, 0, 0, 0, 0, era);
+            }
+
+            return DateOnly.FromDateTime(moved);
+        }
+        catch (ArgumentException)
+        {
+            return years < 0 ? CalendarFirst : CalendarLast;
+        }
+    }
+
     // The first cell of the grid: the week day the month starts on, going back to the culture's first day.
     internal DateOnly GridStart
     {

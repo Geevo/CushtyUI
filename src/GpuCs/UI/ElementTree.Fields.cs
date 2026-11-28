@@ -675,7 +675,6 @@ public sealed partial class ElementTree<TMsg>
 
                     var day = DateOnly.FromDayNumber(_nodes[focused].OptionIndex);
                     int week = ((int)day.DayOfWeek - (int)date.FirstDayOfWeek + 7) % 7;
-                    int months = shift ? 12 : 1;
                     DateOnly to;
                     switch (key)
                     {
@@ -704,10 +703,10 @@ public sealed partial class ElementTree<TMsg>
                             to = AddDays(day, 6 - week);
                             break;
                         case Keys.PageUp:
-                            to = date.AddMonths(day, -months);
+                            to = shift ? date.AddYears(day, -1) : date.AddMonths(day, -1);
                             break;
                         case Keys.PageDown:
-                            to = date.AddMonths(day, months);
+                            to = shift ? date.AddYears(day, 1) : date.AddMonths(day, 1);
                             break;
                         default:
                             return false;

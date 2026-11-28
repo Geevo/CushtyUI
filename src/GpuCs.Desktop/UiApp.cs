@@ -2266,9 +2266,14 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     // Assistive technology actions: each applies at once, as the input it stands for would, and re-renders.
 
+    // The window's context, if an action may act on this element now: not while the window is blocked, nor on an
+    // element behind a dialog, which a press couldn't reach either (the window's own controls in its bar can be).
+    private UiContext? ActsOn(int visualId) =>
+        _context is { Blocked: false } ui && !Tree.ModalBlocks(visualId) ? ui : null;
+
     bool ISemanticActions.Focus(int visualId)
     {
-        if (_context is not { Blocked: false } ui)
+        if (ActsOn(visualId) is not { } ui)
         {
             return false;
         }
@@ -2280,7 +2285,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.Activate(int visualId)
     {
-        if (_context is not { Blocked: false } ui || !Tree.TryActivate(visualId, out bool deliver, out TMsg message))
+        if (ActsOn(visualId) is not { } ui || !Tree.TryActivate(visualId, out bool deliver, out TMsg message))
         {
             return false;
         }
@@ -2297,7 +2302,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.SetValue(int visualId, double value)
     {
-        if (_context is not { Blocked: false } ui)
+        if (ActsOn(visualId) is not { } ui)
         {
             return false;
         }
@@ -2319,7 +2324,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.Step(int visualId, int steps)
     {
-        if (_context is not { Blocked: false } ui
+        if (ActsOn(visualId) is not { } ui
             || !Tree.TryStep(visualId, steps, double.NaN, out bool changed, out TMsg message))
         {
             return false;
@@ -2336,7 +2341,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.Expand(int visualId, bool expand)
     {
-        if (_context is not { Blocked: false } ui
+        if (ActsOn(visualId) is not { } ui
             || !Tree.TryExpand(visualId, expand, out bool deliver, out TMsg message))
         {
             return false;
@@ -2566,12 +2571,12 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.SetText(int visualId, string text)
     {
-        if (_context is { Blocked: false } && Tree.RichOf(visualId) is { } rich)
+        if (ActsOn(visualId) is { } && Tree.RichOf(visualId) is { } rich)
         {
             return ((ISemanticActions)this).ReplaceText(visualId, 0, rich.Length, text);
         }
 
-        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor)
+        if (ActsOn(visualId) is not { } ui || Tree.EditorOf(visualId) is not { } editor)
         {
             return false;
         }
@@ -2586,7 +2591,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.ReplaceText(int visualId, int start, int end, string text)
     {
-        if (_context is not { Blocked: false } ui)
+        if (ActsOn(visualId) is not { } ui)
         {
             return false;
         }
@@ -2633,16 +2638,16 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     bool ISemanticActions.Select(int visualId, int anchor, int caret)
     {
-        if (_context is { Blocked: false } && Tree.RichOf(visualId) is { } rich)
+        if (ActsOn(visualId) is { } richUi && Tree.RichOf(visualId) is { } rich)
         {
             int version = rich.Version;
             rich.Select(Math.Clamp(anchor, 0, rich.Length), Math.Clamp(caret, 0, rich.Length));
             Tree.RichEdited(visualId, rich.Version != version);
-            AfterAction(_context);
+            AfterAction(richUi);
             return true;
         }
 
-        if (_context is not { Blocked: false } ui || Tree.EditorOf(visualId) is not { } editor)
+        if (ActsOn(visualId) is not { } ui || Tree.EditorOf(visualId) is not { } editor)
         {
             return false;
         }

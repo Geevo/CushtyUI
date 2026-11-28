@@ -284,15 +284,81 @@ public class FieldsTests
         return new string(hex, 0, ColorState.WriteHex(color, alpha, hex));
     }
 
-    // A culture whose calendar is Um Al-Qura. Globalization is invariant here, and its culture takes only the
-    // Gregorian calendar through the setter, so the calendar is put in its field.
-    private static CultureInfo UmAlQura()
+    // A culture whose calendar is another than the Gregorian. Globalization is invariant here, and its culture takes
+    // only the Gregorian calendar through the setter, so the calendar is put in its field.
+    private static CultureInfo CultureWith(Calendar calendar)
     {
         var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         typeof(DateTimeFormatInfo)
             .GetField("calendar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .SetValue(culture.DateTimeFormat, new UmAlQuraCalendar());
+            .SetValue(culture.DateTimeFormat, calendar);
         return culture;
+    }
+
+    private static CultureInfo UmAlQura() => CultureWith(new UmAlQuraCalendar());
+
+    // Shift+Page Down went 12 months on, which from a Hebrew year of 12 into a leap year of 13 lands on the month
+    // before the same one: 23 Nisan 5786 went to 23 Adar II 5787. A year on is the same month by name, and from a
+    // leap year 12 months were right (23 Nisan 5784 to 23 Nisan 5785) and stay so.
+    [Test]
+    [Arguments(2026, 4, 10, 2027, 4, 30)]
+    [Arguments(2024, 5, 1, 2025, 4, 21)]
+    public async Task ShiftPageDownInAHebrewCalendarGoesToTheSameMonthAYearOn(
+        int year, int month, int day, int nextYear, int nextMonth, int nextDay)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var start = new DateOnly(year, month, day);
+        var app = new CalendarApp(new DateState(start, culture: CultureWith(new HebrewCalendar())));
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 480, Fonts = fonts });
+        host.Settle();
+        host.Focus("Day", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.PageDown, KeyModifiers.Shift);
+        host.Settle();
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Date.Value).IsEqualTo(new DateOnly(nextYear, nextMonth, nextDay));
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.PageUp, KeyModifiers.Shift);
+        host.Settle();
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Date.Value).IsEqualTo(start);
+    }
+
+    // With a dialog open a press on the form did nothing, but a screen reader's actions still focused, opened, typed
+    // into and set the fields behind it.
+    [Test]
+    public async Task AScreenReadersActionsDontReachBehindADialog()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp { Asking = true };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        var actions = (ISemanticActions)app;
+        int quantity = host.Find("Quantity", Role.SpinButton).VisualId;
+        int price = host.Find("Price", Role.SpinButton).VisualId;
+        int start = host.Find("Start date", Role.ComboBox).VisualId;
+        await Assert.That(actions.SetValue(quantity, 7)).IsFalse();
+        await Assert.That(actions.Step(quantity, 1)).IsFalse();
+        await Assert.That(actions.Focus(quantity)).IsFalse();
+        await Assert.That(actions.SetText(price, "5")).IsFalse();
+        await Assert.That(actions.Activate(start)).IsFalse();
+        host.Settle();
+        await Assert.That(app.Quantity.Value).IsEqualTo(3);
+        await Assert.That(app.Price.Editor.Text.ToString()).IsEqualTo("9.50");
+        await Assert.That(app.Start.IsOpen).IsFalse();
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Done");
+        await Assert.That(actions.Activate(host.Find("Done", Role.Button).VisualId)).IsTrue();
+
+        // Without the dialog, they reach the form.
+        app.Asking = false;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(actions.SetValue(host.Find("Quantity", Role.SpinButton).VisualId, 7)).IsTrue();
+        await Assert.That(app.Quantity.Value).IsEqualTo(7);
     }
 
     // The calendar's month was the culture's (Rajab 1447, named as invariant names its seventh month) and its days
