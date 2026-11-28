@@ -260,6 +260,23 @@ public class FieldsTests
         await Assert.That(low.Value).IsEqualTo(0.1);
     }
 
+    // A screen reader's value for a number field went through a float, so 1000000.01 was set as 1000000.00 though
+    // typing it kept the cent. It's set as asked.
+    [Test]
+    public async Task AScreenReadersValueForANumberFieldKeepsItsPlaces()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var amount = new NumberState(0, 0, 10_000_000, 0.01, decimals: 2);
+        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Key(1).Width(200).Label("Amount"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        var actions = (ISemanticActions)app;
+        await Assert.That(actions.SetValue(host.Find("Amount", Role.SpinButton).VisualId, 1_000_000.01)).IsTrue();
+        host.Settle();
+        await Assert.That(amount.Value).IsEqualTo(1_000_000.01);
+        await Assert.That(amount.Editor.Text.ToString()).IsEqualTo("1000000.01");
+    }
+
     // The picker put the hue and alpha of a colour set exactly on the sliders' steps: #FF000001 came out #FF000000,
     // and #6366F1 as #6365F1.
     [Test]

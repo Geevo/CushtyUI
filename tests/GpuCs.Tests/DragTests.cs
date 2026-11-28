@@ -309,6 +309,38 @@ public class DragTests
         }
     }
 
+    // A drag held at a list's edge went on scrolling it after the list was turned off, from 153 px to 760 in 0.8 s:
+    // its drop was turned down but its timer didn't ask whether the list was still on.
+    [Test]
+    public async Task AHeldDragScrollsNoListTurnedOff()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            int archive = host.Find("Archive").VisualId;
+            app.Lists[1].AddRange(Enumerable.Range(105, 25));
+            app.Invalidate();
+            host.Settle();
+            Vector2 item1 = Mid(host, "Item 1");
+            RectF list = host.Find("Archive").Bounds;
+            float x = list.X + 40;
+            host.DragTo(item1.X, item1.Y, x, list.Bottom - 4, release: false);
+            host.Advance(0.3);
+            host.Snapshot.TryGetScrollOffset(archive, out Vector2 held);
+            await Assert.That(held.Y).IsGreaterThan(0f);
+            app.SetArchiveOff(true);
+            host.Advance(0.3); // the last step's scroll eases out
+            host.Snapshot.TryGetScrollOffset(archive, out Vector2 off);
+            host.Advance(0.8);
+            host.Snapshot.TryGetScrollOffset(archive, out Vector2 later);
+            await Assert.That(later.Y).IsEqualTo(off.Y).Within(1f);
+            host.PointerUp(x, list.Bottom - 4);
+            host.Settle();
+            await Assert.That(app.Drops).IsEqualTo(0);
+        }
+    }
+
     [Test]
     public async Task DraggingToTheEdgeScrollsTheList()
     {

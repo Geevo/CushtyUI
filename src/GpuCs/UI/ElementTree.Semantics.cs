@@ -94,8 +94,11 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    /// <summary>Sets a slider's value; <paramref name="changed"/> and its message if the value moved.</summary>
-    public bool TrySetSlider(int visualId, float value, out bool changed, out TMsg message)
+    /// <summary>
+    /// A screen reader's value for a colour square or a number field, as it was asked for (a number field keeps a
+    /// double's places); <paramref name="changed"/> and its message if the value moved.
+    /// </summary>
+    public bool TrySetValue(int visualId, double value, out bool changed, out TMsg message)
     {
         int node = NodeOf(visualId);
         changed = false;
@@ -107,7 +110,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (_nodes[node].Part == ControlPart.ColorPad && _controls[node] is ColorState color)
         {
-            changed = color.SetSv(value, color.Brightness); // the square's value is its saturation
+            changed = color.SetSv((float)value, color.Brightness); // the square's value is its saturation
             message = _clicks[node];
             return true;
         }

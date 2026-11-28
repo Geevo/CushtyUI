@@ -2330,7 +2330,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         }
 
         if (!Tree.TryStep(visualId, 0, value, out bool changed, out TMsg message)
-            && !Tree.TrySetSlider(visualId, (float)value, out changed, out message))
+            && !Tree.TrySetValue(visualId, value, out changed, out message))
         {
             return false;
         }

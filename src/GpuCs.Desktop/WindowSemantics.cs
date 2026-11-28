@@ -5,25 +5,33 @@ namespace GpuCs.Desktop;
 /// <summary>
 /// Every window's semantic tree as one, for accessibility: each window is a root (a frame named by its title),
 /// and its visual ids are offset by <c>slot &lt;&lt; 24</c> so they stay unique. The main window has slot 0, so an
-/// app with one window reads exactly as its own tree. Actions go to the window an id belongs to.
+/// app with one window reads exactly as its own tree. Actions go to the window an id belongs to. A closed window's slot
+/// is used again only once every other one has been, so an id a screen reader kept from it reaches no other window.
 /// </summary>
 internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindowFrames
 {
     private const int SlotShift = 24, LocalMask = (1 << SlotShift) - 1;
+    private const int Slots = 1 << (31 - SlotShift); // as many as fit in a positive id
     private readonly List<AppWindow> _windows = [];
     private long _structure;
+    private int _nextSlot;
 
     public void Add(AppWindow window)
     {
-        int slot = 0;
-        while (SlotTaken(slot))
+        for (int tried = 0; tried < Slots; tried++)
         {
-            slot++;
+            int slot = (_nextSlot + tried) % Slots;
+            if (!SlotTaken(slot))
+            {
+                window.Slot = slot;
+                _nextSlot = (slot + 1) % Slots;
+                _windows.Add(window);
+                _structure++;
+                return;
+            }
         }
 
-        window.Slot = slot;
-        _windows.Add(window);
-        _structure++;
+        throw new InvalidOperationException($"No more than {Slots} windows can be open at once.");
     }
 
     public void Remove(AppWindow window)

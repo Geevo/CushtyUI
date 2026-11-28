@@ -168,6 +168,32 @@ internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
     }
 }
 
+// A main window that opens a window holding one button, named as asked; each press is counted by its name.
+internal sealed class OneButtonMainApp : UiApp<WMsg>
+{
+    public readonly Dictionary<string, int> Presses = [];
+
+    protected override void Render(Ui<WMsg> ui)
+    {
+        ui.Button(new WMsg(WAct.OpenSettings), "Open Preview").Key(1);
+        ui.Button(new WMsg(WAct.OpenDialog), "Open Discard").Key(2);
+    }
+
+    protected override void Update(UiContext ui, WMsg message)
+    {
+        string name = message.Act == WAct.OpenSettings ? "Preview" : "Discard";
+        ui.OpenWindow(new OneButtonApp(this, name), new WindowOptions { Title = name, Width = 200, Height = 100 });
+    }
+}
+
+internal sealed class OneButtonApp(OneButtonMainApp main, string name) : UiApp<SetMsg>
+{
+    protected override void Render(Ui<SetMsg> ui) => ui.Button(new SetMsg(SetAct.Apply), name).Key(1);
+
+    protected override void Update(UiContext ui, SetMsg message) =>
+        main.Presses[name] = main.Presses.GetValueOrDefault(name) + 1;
+}
+
 public class WindowTests
 {
     internal static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
@@ -220,6 +246,34 @@ public class WindowTests
             await Assert.That(host.Active).IsEqualTo(host);
             await Assert.That(host.QuitRequested).IsFalse();
         }
+    }
+
+    // A window's elements reach a screen reader with ids holding its slot, and a closed window's slot went to the next
+    // one opened: an id kept for Preview in a window since closed was Discard's in the new one, and activating it
+    // pressed Discard. A slot is used again only once every other one has been.
+    [Test]
+    public async Task AScreenReadersIdFromAClosedWindowReachesNoOther()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new OneButtonMainApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Click("Open Preview", Role.Button);
+        host.Settle();
+        int preview = host.WindowSemantics().First(node => node.Name == "Preview" && node.Role == Role.Button).VisualId;
+        host.Activate("Preview").RequestClose();
+        host.Settle();
+        host.Click("Open Discard", Role.Button);
+        host.Settle();
+        int discard = host.WindowSemantics().First(node => node.Name == "Discard" && node.Role == Role.Button).VisualId;
+        await Assert.That(discard).IsNotEqualTo(preview);
+        await Assert.That(host.WindowActions.Activate(preview)).IsFalse();
+        host.Settle();
+        await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(0);
+        await Assert.That(host.WindowActions.Activate(discard)).IsTrue();
+        host.Settle();
+        await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(1);
     }
 
     [Test]
