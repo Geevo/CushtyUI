@@ -265,27 +265,39 @@ public sealed class TerminalBuffer
             _count = keep;
         }
 
+        // The main screen takes the new size under the alternate one too, so it's whole when the program leaves:
+        // its cursor, kept aside meanwhile, stays on its line, and lines under it go when the screen is shorter.
+        int mainRow = _alternate == null ? CursorRow : _mainSavedRow;
+        int cursorLine = _count - Rows + mainRow;
+        int below = _count - 1 - cursorLine;
+        int cut = Math.Min(below, Math.Max(0, Rows - rows));
+        _count -= cut;
+        while (_count < rows)
+        {
+            _lines[(_start + _count) % _lines.Length] = new Line(columns);
+            _count++;
+        }
+
+        mainRow = Math.Clamp(cursorLine - (_count - rows), 0, rows - 1);
         if (_alternate == null)
         {
-            // The cursor stays on its line: lines under it go when the screen is shorter.
-            int cursorLine = _count - Rows + CursorRow;
-            int below = _count - 1 - cursorLine;
-            int cut = Math.Min(below, Math.Max(0, Rows - rows));
-            _count -= cut;
-            while (_count < rows)
-            {
-                _lines[(_start + _count) % _lines.Length] = new Line(columns);
-                _count++;
-            }
-
-            CursorRow = Math.Clamp(cursorLine - (_count - rows), 0, rows - 1);
+            CursorRow = mainRow;
+        }
+        else
+        {
+            _mainSavedRow = mainRow;
         }
 
         Columns = columns;
         Rows = rows;
-        for (int i = 0; i < LineCount; i++)
+        for (int i = 0; i < _count; i++)
         {
-            LineAt(i).Fit(columns);
+            _lines[(_start + i) % _lines.Length].Fit(columns);
+        }
+
+        foreach (Line line in _alternate ?? [])
+        {
+            line.Fit(columns);
         }
 
         CursorColumn = Math.Min(CursorColumn, columns - 1);
@@ -414,6 +426,14 @@ public sealed class TerminalBuffer
         line.Chars[CursorColumn] = character;
         line.Styles[CursorColumn] = _style;
         line.Length = Math.Max(line.Length, CursorColumn + 1);
+
+        // Written over half of a pair, the other half goes too; a first half waits for its second, written next.
+        Mend(line, CursorColumn);
+        if (!char.IsHighSurrogate(character))
+        {
+            Mend(line, CursorColumn + 1);
+        }
+
         if (CursorColumn == Columns - 1)
         {
             _wrapPending = true;
@@ -421,6 +441,23 @@ public sealed class TerminalBuffer
         else
         {
             CursorColumn++;
+        }
+    }
+
+    // Where a line's cells are cut at a column (written, erased, deleted or moved up to it), a pair's half left on one
+    // side without the other on the next becomes a blank, so a line is always text an encoding can hold.
+    private static void Mend(Line line, int column)
+    {
+        if (column > 0 && column <= line.Length && char.IsHighSurrogate(line.Chars[column - 1])
+            && (column == line.Length || !char.IsLowSurrogate(line.Chars[column])))
+        {
+            line.Chars[column - 1] = ' ';
+        }
+
+        if (column < line.Length && char.IsLowSurrogate(line.Chars[column])
+            && (column == 0 || !char.IsHighSurrogate(line.Chars[column - 1])))
+        {
+            line.Chars[column] = ' ';
         }
     }
 
@@ -855,6 +892,7 @@ public sealed class TerminalBuffer
                 if (_style.Background.IsDefault)
                 {
                     line.Length = Math.Min(line.Length, CursorColumn);
+                    Mend(line, line.Length);
                 }
                 else
                 {
@@ -890,6 +928,9 @@ public sealed class TerminalBuffer
             line.Styles[i] = blank;
         }
 
+        Mend(line, from);
+        Mend(line, to);
+
         if (to > line.Length && !blank.IsPlain)
         {
             line.Length = to;
@@ -912,6 +953,7 @@ public sealed class TerminalBuffer
         Array.Copy(line.Chars, CursorColumn + count, line.Chars, CursorColumn, line.Length - CursorColumn - count);
         Array.Copy(line.Styles, CursorColumn + count, line.Styles, CursorColumn, line.Length - CursorColumn - count);
         line.Length -= count;
+        Mend(line, CursorColumn);
     }
 
     private void InsertChars(int count)
@@ -937,6 +979,9 @@ public sealed class TerminalBuffer
         }
 
         line.Length = Math.Min(Columns, line.Length + count);
+        Mend(line, CursorColumn);
+        Mend(line, end);
+        Mend(line, line.Length);
     }
 
     private void Sgr()

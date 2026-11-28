@@ -86,6 +86,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int FirstChild;
         public int NextSibling;
         public uint Generation;
+        public uint Made;               // which node made in this tree it is: a visual id's slot is used again
         public bool Alive;
         public bool IsNew;
         public int MorphFrom;           // 1 + index in _morphFrom this update when it starts from a morph source
@@ -375,6 +376,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int[] _scratch = new int[256];
     private int _scratchTop;
     private uint _generation;
+    private uint _nodesMade;
     private double _now;
     private bool _animateLayout;
     private bool _orderDirty;
@@ -1746,6 +1748,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _a11y[index] = default;
         _images[index] = null;
         node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
+        node.Made = ++_nodesMade;
         if (parent >= 0)
         {
             _byKey.Add(new NodeKey(parent, key), index);
@@ -10134,6 +10137,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         int node = visualId - 1;
         return node >= 0 && node < _highWater && _nodes[node].Alive ? node : -1;
+    }
+
+    /// <summary>
+    /// Which element made in this tree a visual id is, 0 if none is alive there: an id is used again once its element
+    /// is gone, so two elements at one id, one after the other, have different numbers.
+    /// </summary>
+    public uint Identity(int visualId)
+    {
+        int node = NodeOf(visualId);
+        return node >= 0 ? _nodes[node].Made : 0;
     }
 
     // Inspection (tests, tooling) ----------------------------------------------------------------

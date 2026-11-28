@@ -822,6 +822,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             if (platformEvent.Kind == PlatformEventKind.TouchDown)
             {
                 _touchedHit = PointerHit(tree, ui, platformEvent.X, platformEvent.Y);
+                _touchedIdentity = tree.Identity(_touchedHit);
             }
 
             int made = _touch.Touch(in platformEvent, ui.Now, _touchMade);
@@ -829,11 +830,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             for (int i = 0; i < made; i++)
             {
                 // A tap is pressed as it lifts: on what the finger went down on, and not at all if something else
-                // came there since (a dialog opened while the finger was down, a row moved under it).
+                // came there since (a dialog opened while the finger was down, a row moved under it), its visual id
+                // too when the one it went down on went and another took its id.
                 PlatformEventKind kind = _touchMade[i].Kind;
                 if (kind == PlatformEventKind.PointerDown)
                 {
-                    stale = PointerHit(tree, ui, _touchMade[i].X, _touchMade[i].Y) != _touchedHit;
+                    int hit = PointerHit(tree, ui, _touchMade[i].X, _touchMade[i].Y);
+                    stale = hit != _touchedHit || tree.Identity(hit) != _touchedIdentity;
                 }
 
                 if (stale && kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp)
@@ -2702,6 +2705,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     internal UiContext? Context => _context;
     private readonly TouchGestures _touch = new();
     private int _touchedHit = -1; // what was under the finger as it went down
+    private uint _touchedIdentity; //   and which element that was, its id being used again once it's gone
     private readonly PlatformEvent[] _touchMade = new PlatformEvent[4];
     private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
 

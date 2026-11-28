@@ -211,8 +211,58 @@ public sealed class ChipState : ComboState
     /// <summary>The chip last removed (for <see cref="ComboEvent.ChipRemoved"/>).</summary>
     public string Removed { get; internal set; } = "";
 
-    /// <summary>The chip selected by Backspace or the arrows (the next Backspace removes it), or -1.</summary>
-    public int SelectedChip { get; internal set; } = -1;
+    private int _selectedChip = -1;
+    private string? _selectedText;
+
+    /// <summary>
+    /// The chip selected by Backspace or the arrows (the next Backspace removes it), or -1. It follows its chip when
+    /// the app changes <see cref="Chips"/>: with one before it removed it's one less, and with it removed, -1.
+    /// </summary>
+    public int SelectedChip
+    {
+        get
+        {
+            Follow();
+            return _selectedChip;
+        }
+
+        internal set
+        {
+            _selectedChip = (uint)value < (uint)Chips.Count ? value : -1;
+            _selectedText = _selectedChip >= 0 ? Chips[_selectedChip] : null;
+        }
+    }
+
+    // The selected chip is known by its text: where it is now, the nearest to where it was if the list holds it twice,
+    // or nowhere.
+    private void Follow()
+    {
+        if (_selectedChip < 0)
+        {
+            return;
+        }
+
+        if (_selectedChip < Chips.Count && Chips[_selectedChip] == _selectedText)
+        {
+            return;
+        }
+
+        int found = -1;
+        for (int i = 0; i < Chips.Count; i++)
+        {
+            bool nearer = found < 0 || Math.Abs(i - _selectedChip) < Math.Abs(found - _selectedChip);
+            if (Chips[i] == _selectedText && nearer)
+            {
+                found = i;
+            }
+        }
+
+        _selectedChip = found;
+        if (found < 0)
+        {
+            _selectedText = null;
+        }
+    }
 
     internal override bool Take(int index)
     {

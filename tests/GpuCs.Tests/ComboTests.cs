@@ -264,6 +264,42 @@ public class ComboTests
         await Assert.That(app.Country.Value).IsEqualTo("Region 990");
     }
 
+    // The selected chip was an index the app's changes to the list didn't move: with Bob selected and Ann removed,
+    // Delete removed Cal, now where Bob was. It follows its chip, and goes when its chip does.
+    [Test]
+    public async Task ASelectedChipFollowsItsChipWhenTheAppChangesTheList()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ComboApp();
+        app.To.Chips.AddRange(["Ann Archer", "Bob Baker", "Cal Cole"]);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("To", Role.TextField);
+        host.Key(Keys.Backspace);
+        host.Key(Keys.Left);
+        await Assert.That(app.To.SelectedChip).IsEqualTo(1);
+        app.To.Chips.RemoveAt(0);
+        app.Rerender();
+        host.Settle();
+        await Assert.That(app.To.SelectedChip).IsEqualTo(0);
+        host.Key(Keys.Delete);
+        host.Settle();
+        await Assert.That(app.To.Removed).IsEqualTo("Bob Baker");
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Cal Cole");
+
+        // With its chip gone, nothing is selected: Delete removes nothing.
+        host.Key(Keys.Backspace);
+        await Assert.That(app.To.SelectedChip).IsEqualTo(0);
+        app.To.Chips.Clear();
+        app.To.Chips.Add("Dee Drake");
+        app.Rerender();
+        host.Settle();
+        await Assert.That(app.To.SelectedChip).IsEqualTo(-1);
+        host.Key(Keys.Delete);
+        host.Settle();
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Dee Drake");
+    }
+
     [Test]
     public async Task AChipFieldMakesSelectsAndRemovesChips()
     {

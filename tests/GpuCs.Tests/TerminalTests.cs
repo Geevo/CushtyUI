@@ -103,6 +103,53 @@ public class TerminalTests
         await Assert.That(narrow.LineString(narrow.ScreenStart + 1)).IsEqualTo("a");
     }
 
+    // Resized in the alternate screen, the main one kept its size: taller, ScreenStart went below 0 back on it and the
+    // next write threw; wider, its lines were too short for what was written past the old width.
+    [Test]
+    public async Task AResizeInTheAlternateScreenResizesTheMainOne()
+    {
+        var taller = new TerminalBuffer(10, 3, scrollback: 5);
+        taller.Write("$ vim\r\n");
+        taller.Write("\x1b[?1049h\x1b[2J\x1b[Hvim");
+        taller.Resize(10, 6);
+        taller.Write("\x1b[?1049l");
+        await Assert.That(taller.ScreenStart).IsGreaterThanOrEqualTo(0);
+        taller.Write("$ ls\r\n$ ");
+        await Assert.That(taller.LineString(taller.ScreenStart)).IsEqualTo("$ vim");
+        await Assert.That(taller.LineString(taller.ScreenStart + 1)).IsEqualTo("$ ls");
+
+        var wider = new TerminalBuffer(4, 3, scrollback: 5);
+        wider.Write("\x1b[?1049h");
+        wider.Resize(12, 3);
+        wider.Write("\x1b[?1049l");
+        wider.Write("abcdefghij");
+        await Assert.That(wider.LineString(wider.ScreenStart)).IsEqualTo("abcdefghij");
+    }
+
+    // An edit of one cell of a character past U+FFFF (written over, erased or deleted) left its other half alone,
+    // text no encoding holds: that half becomes a blank.
+    [Test]
+    [Arguments(1, "x", "x !")]
+    [Arguments(1, "\x1b[X", "  !")]
+    [Arguments(1, "\x1b[K", "")]
+    [Arguments(1, "\x1b[P", " !")]
+    [Arguments(1, "\x1b[@", " \U0001F600!")]
+    [Arguments(2, "x", " x!")]
+    [Arguments(2, "\x1b[X", "  !")]
+    [Arguments(2, "\x1b[K", "")]
+    [Arguments(2, "\x1b[P", " !")]
+    [Arguments(2, "\x1b[@", "   !")]
+    public async Task AnEditOfHalfACharacterPastUFFFFLeavesNoHalf(int column, string edit, string expected)
+    {
+        var strict = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+        var buffer = new TerminalBuffer(10, 3, scrollback: 5);
+        buffer.Write($"\U0001F600!\x1b[{column}G");
+        buffer.Write(edit);
+        string line = buffer.LineString(buffer.ScreenStart);
+        _ = strict.GetByteCount(line);
+        await Assert.That(line.TrimEnd()).IsEqualTo(expected.TrimEnd());
+    }
+
     internal sealed class DrawApp : UiApp<TermMsg>
     {
         public readonly TerminalBuffer Buffer = new(40, 6, scrollback: 100);

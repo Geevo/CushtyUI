@@ -53,6 +53,27 @@ internal sealed class TouchApp : UiApp<TouchMsg>
     }
 }
 
+// One button at one place, which the test swaps for another of another key, or takes away.
+internal sealed class SwapApp : UiApp<TouchMsg>
+{
+    public const int Preview = 1, Discard = 2;
+    public int Shown = Preview;
+    public readonly int[] Presses = new int[3];
+
+    public void Rerender() => Invalidate();
+
+    protected override void Render(Ui<TouchMsg> ui)
+    {
+        string name = Shown == Preview ? "Preview" : "Discard";
+        if (Shown != 0)
+        {
+            ui.Button(new TouchMsg(Shown), name).Key(Shown).Absolute(40, 40).Size(120, 40);
+        }
+    }
+
+    protected override void Update(UiContext ui, TouchMsg message) => Presses[message.Row]++;
+}
+
 // A finger on a touch screen came as SDL's mouse events made from it: a tap clicked, but a pan was a press and a drag,
 // which selects or drags rather than scrolls, and a flick stopped dead as the finger lifted. Touches come as touch
 // events now, and TouchGestures makes a tap a click, a pan a scroll and a flick a fling.
@@ -123,6 +144,36 @@ public class TouchTests
             host.Settle();
             await Assert.That(app.Discards).IsEqualTo(1);
         }
+    }
+
+    // What was under the finger was known by its visual id, which is used again: Preview touched, gone for a render,
+    // and Discard put at its place took its id, so the lift pressed Discard. It's known as the element it was.
+    [Test]
+    public async Task ATapPressesNothingThatTookTheVisualIdOfWhatItWentDownOn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SwapApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        int preview = host.Find("Preview", Role.Button).VisualId;
+        host.TouchDown(100, 60);
+        app.Shown = 0;
+        app.Rerender();
+        host.Settle();
+        app.Shown = SwapApp.Discard;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Find("Discard", Role.Button).VisualId).IsEqualTo(preview);
+        host.TouchUp(100, 60);
+        host.Settle();
+        await Assert.That(app.Presses[SwapApp.Discard]).IsEqualTo(0);
+        await Assert.That(app.Presses[SwapApp.Preview]).IsEqualTo(0);
+
+        host.Tap(100, 60);
+        host.Settle();
+        await Assert.That(app.Presses[SwapApp.Discard]).IsEqualTo(1);
     }
 
     // Touch events can come far apart. A finger that lifted 140 px from where it went down, with no move between, was

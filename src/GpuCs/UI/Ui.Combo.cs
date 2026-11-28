@@ -137,11 +137,6 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> desc = ref Items[box.Index];
         desc.Role = Role.ComboBox;
         desc.Control = state;
-        if (state.SelectedChip >= state.Chips.Count)
-        {
-            state.SelectedChip = -1;
-        }
-
         using (box.Begin())
         {
             for (int i = 0; i < state.Chips.Count; i++)
