@@ -17,8 +17,8 @@ public enum DragPhase : byte { Down, Move, Up }
 /// </summary>
 public class PointerDrag
 {
-    /// <summary>Down, Move or Up.</summary>
-    public DragPhase Phase { get; internal set; }
+    /// <summary>Down, Move or Up; Up until the first press, so a drag never pressed isn't held.</summary>
+    public DragPhase Phase { get; internal set; } = DragPhase.Up;
 
     /// <summary>
     /// The pointer in the element's own space (0,0 is its top left; transforms such as a rotation are undone).

@@ -181,6 +181,9 @@ public class CustomInputTests
         var app = new InputApp();
         using HeadlessHost host = Open(app, InputApp.Width, InputApp.Height, fonts);
         host.Settle();
+        // Not held before it's pressed: a control drawn from Held looks at rest on its first frame.
+        await Assert.That(app.Pad.Held).IsFalse();
+        await Assert.That(new PointerDrag().Phase).IsEqualTo(DragPhase.Up);
         SemanticNode pad = host.Find("Pad");
         Vector2 at = Centre(pad);
         host.PointerDown(at.X, at.Y);
@@ -231,6 +234,44 @@ public class CustomInputTests
         host.Click(at.X, at.Y);
         host.Click(at.X, at.Y, clicks: 2);
         await Assert.That(app.Doubles).IsEqualTo(1);
+    }
+
+    // A knob whose cursor says whether it's held, as a page draws one.
+    internal sealed class GrabApp : UiApp<int>
+    {
+        public readonly PointerDrag Knob = new();
+
+        protected override void Render(Ui<int> ui)
+        {
+            PointerCursor cursor = Knob.Held ? PointerCursor.Grabbing : PointerCursor.Grab;
+            ui.Root.Fill(ui.Theme.Background).Padding(40);
+            ui.Box(key: 1, role: Role.Slider, label: "Knob")
+                .Size(80)
+                .Fill(ui.Theme.Accent)
+                .OnDrag(Knob, 1).Cursor(cursor)
+                .Value(0, 0, 10, 1);
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ACursorTheRenderChangesShowsWithoutAMove()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GrabApp();
+        using HeadlessHost host = Open(app, 200, 200, fonts);
+        host.Settle();
+        Vector2 at = Centre(host.Find("Knob"));
+        host.PointerMove(at.X, at.Y);
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Grab);
+        // The press's render asks for Grabbing: it shows with the pointer still.
+        host.PointerDown(at.X, at.Y);
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Grabbing);
+        host.PointerUp(at.X, at.Y);
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Grab);
     }
 
     [Test]

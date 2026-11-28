@@ -58,7 +58,7 @@ public sealed class KnobState
 
             if (Phase != DragPhase.Move)
             {
-                return Phase == DragPhase.Up; // the release redraws: the cursor goes back
+                return true; // the press and the release redraw: the cursor closes and opens the hand
             }
 
             return knob.Set(_start + (Travel.X - Travel.Y) * 0.5);
@@ -173,6 +173,156 @@ public sealed class RatingState
     }
 }
 
+/// <summary>
+/// A list the page scrolls itself, for a scrollbar of its own: how far down it is and the hooks that move it. The
+/// wheel over the list, a press or a drag on the bar's track, and the arrows, Page keys, Home and End on the bar
+/// all set <see cref="Offset"/>, and the page lays the rows out that far up.
+/// </summary>
+public sealed class OwnScrollState
+{
+    /// <summary>The shortest a thumb gets, so a long list's stays easy to take.</summary>
+    public const float MinThumb = 28;
+
+    /// <summary>How far a wheel notch, an arrow key or a stepper moves the list.</summary>
+    public const float Line = 40;
+
+    /// <param name="content">How tall the rows are together.</param>
+    /// <param name="view">How much of them the list shows.</param>
+    /// <param name="thumb">A thumb this long whatever the list's length, a knob; 0 for one as long as the share in
+    /// view.</param>
+    public OwnScrollState(float content, float view, float thumb = 0)
+    {
+        Content = content;
+        View = view;
+        _thumb = thumb;
+        Track = new TrackDrag(this);
+        Wheel = new Roll(this);
+        Steps = new Step(this);
+        Hover = new Over(this);
+    }
+
+    /// <summary>How tall the rows are together, and how much of them the list shows.</summary>
+    public float Content { get; }
+    public float View { get; }
+
+    /// <summary>How far down the list is, from 0 to <see cref="Max"/>.</summary>
+    public float Offset { get; private set; }
+    public float Max => MathF.Max(0, Content - View);
+    public float Fraction => Max > 0 ? Offset / Max : 0;
+
+    /// <summary>Whether the pointer is over the bar, which a bar may widen or light for.</summary>
+    public bool Hovered { get; private set; }
+
+    public PointerDrag Track { get; }
+    public WheelState Wheel { get; }
+    public StepState Steps { get; }
+    public PointerState Hover { get; }
+
+    private readonly float _thumb;
+
+    /// <summary>The thumb's length on a track this long: the share of the list in view, or the knob's.</summary>
+    public float ThumbLength(float track)
+    {
+        if (_thumb > 0)
+        {
+            return _thumb;
+        }
+
+        return MathF.Min(track, MathF.Max(MinThumb, track * View / Content));
+    }
+
+    /// <summary>Where the thumb starts on a track this long.</summary>
+    public float ThumbTop(float track) => (track - ThumbLength(track)) * Fraction;
+
+    public bool ScrollTo(float offset)
+    {
+        float clamped = Math.Clamp(offset, 0, Max);
+        if (clamped == Offset)
+        {
+            return false;
+        }
+
+        Offset = clamped;
+        return true;
+    }
+
+    public bool ScrollBy(float distance) => ScrollTo(Offset + distance);
+
+    // A press on the thumb takes it where it was pressed; a press on the track brings the thumb's middle there.
+    // Either way the thumb then follows the pointer.
+    private sealed class TrackDrag(OwnScrollState scroll) : PointerDrag
+    {
+        private float _grab;
+
+        protected override bool OnDrag()
+        {
+            float track = Size.Y;
+            float thumb = scroll.ThumbLength(track);
+            if (Phase == DragPhase.Down)
+            {
+                float top = scroll.ThumbTop(track);
+                bool onThumb = Point.Y >= top && Point.Y <= top + thumb;
+                _grab = onThumb ? Point.Y - top : thumb / 2;
+            }
+
+            if (Phase == DragPhase.Up)
+            {
+                return true; // the release redraws: the thumb lets go
+            }
+
+            float room = track - thumb;
+            bool moved = room > 0 && scroll.ScrollTo((Point.Y - _grab) / room * scroll.Max);
+            return moved || Phase == DragPhase.Down;
+        }
+    }
+
+    // A wheel notch is 20: two of them a line.
+    private sealed class Roll(OwnScrollState scroll) : WheelState
+    {
+        protected override bool OnWheel() => scroll.ScrollBy(Delta.Y);
+    }
+
+    // The arrows a line, Page Up and Down ten, Home and End to either end.
+    private sealed class Step(OwnScrollState scroll) : StepState
+    {
+        protected override bool OnStep() => scroll.ScrollTo((float)Apply(scroll.Offset, 0, scroll.Max, Line));
+    }
+
+    private sealed class Over(OwnScrollState scroll) : PointerState
+    {
+        protected override bool OnPointerMove()
+        {
+            if (Inside == scroll.Hovered)
+            {
+                return false;
+            }
+
+            scroll.Hovered = Inside;
+            return true;
+        }
+    }
+}
+
+/// <summary>An A to Z rail: a press or a drag on it goes to the names under the letter there.</summary>
+public sealed class LetterRail(OwnScrollState scroll, float[] letterTops) : PointerDrag
+{
+    /// <summary>The letter under the pointer while the rail is held, 0 to 25.</summary>
+    public int Letter { get; private set; }
+
+    protected override bool OnDrag()
+    {
+        if (Phase == DragPhase.Up)
+        {
+            return true; // the bubble goes
+        }
+
+        int letter = Math.Clamp((int)(Point.Y / Size.Y * letterTops.Length), 0, letterTops.Length - 1);
+        bool changed = letter != Letter || Phase == DragPhase.Down;
+        Letter = letter;
+        return scroll.ScrollTo(letterTops[letter]) || changed;
+    }
+}
+
 public sealed partial class CustomPage(GalleryApp gallery)
 {
     private static readonly string[] Percents = MakePercents();
@@ -189,6 +339,75 @@ public sealed partial class CustomPage(GalleryApp gallery)
         "Plan the demo",
     ];
 
+    private const float PaneWidth = 196;
+    private const float PaneHeight = 300;
+    private const float BarWidth = 24;
+    private const float RailKnob = 16;
+    private const float NameHeight = 34;
+    private const float LetterHeight = 26;
+
+    private static readonly string[] Names =
+    [
+        "Ada", "Alan", "Barbara", "Bjarne", "Claude", "Cleve", "Dennis", "Donald", "Edsger", "Ellen",
+        "Frances", "Fred", "Grace", "Guido", "Hedy", "Herb", "Ivan", "Irene", "Jean", "John",
+        "Ken", "Katherine", "Linus", "Lynn", "Margaret", "Mary", "Niklaus", "Nancy", "Ole", "Olga",
+        "Peter", "Radia", "Rasmus", "Rob", "Sophie", "Steve", "Tim", "Tony", "Ursula", "Udi",
+        "Vint", "Valerie", "Ward", "Whitfield", "Xavier", "Xiao", "Yukihiro", "Yvonne", "Zed", "Zoe",
+    ];
+
+    private static readonly string[] Letters = MakeLetters();
+    private static readonly float[] LetterTops = MakeLetterTops();
+
+    // The names under each letter's heading, A to Z, with each heading's place in the list.
+    private static string[] MakeLetters()
+    {
+        var letters = new string[26];
+        for (int i = 0; i < 26; i++)
+        {
+            letters[i] = ((char)('A' + i)).ToString();
+        }
+
+        return letters;
+    }
+
+    private static float[] MakeLetterTops()
+    {
+        var tops = new float[26];
+        float top = 0;
+        for (int letter = 0; letter < 26; letter++)
+        {
+            tops[letter] = top;
+            top += LetterHeight + NamesUnder(letter) * NameHeight;
+        }
+
+        return tops;
+    }
+
+    private static int NamesUnder(int letter)
+    {
+        int count = 0;
+        foreach (string name in Names)
+        {
+            if (name[0] == 'A' + letter)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static readonly float PlainHeight = Names.Length * NameHeight;
+    private static readonly float LetteredHeight = 26 * LetterHeight + Names.Length * NameHeight;
+
+    private readonly OwnScrollState _pillScroll = new(PlainHeight, PaneHeight);
+    private readonly OwnScrollState _railScroll = new(PlainHeight, PaneHeight, thumb: RailKnob);
+    private readonly OwnScrollState _stepperScroll = new(PlainHeight, PaneHeight);
+    private readonly OwnScrollState _letterScroll = new(LetteredHeight, PaneHeight);
+    private LetterRail? _letterRailMade;
+
+    // Made on first use: a field's initialiser can't read another field.
+    private LetterRail LetterRailOf => _letterRailMade ??= new LetterRail(_letterScroll, LetterTops);
     private readonly KnobState[] _knobs = [new(62), new(40), new(75), new(30)];
     private readonly RatingState _rating = new(3);
     private readonly RatingState _ratingOff = new(2);
@@ -223,8 +442,230 @@ public sealed partial class CustomPage(GalleryApp gallery)
         RatingCard(ui, 3);
         PadCard(ui, 4);
         SwitchCard(ui, 5);
+        ScrollbarsCard(ui, 7);
         LoadCard(ui, 6);
     }
+
+    // Four scrollbars over lists the page scrolls itself: ScrollsItself says so, OnWheel takes the wheel, and the
+    // rows are laid out Offset up. Each bar is a box with OnDrag for its track and OnStep for the keys, and reads as a
+    // slider of the list's place.
+    private void ScrollbarsCard(Ui<Command> ui, int key)
+    {
+        using (Card(ui, key, "Scrollbars",
+            "A list the page scrolls itself can have any bar: OnWheel moves the rows, OnDrag on the track takes the " +
+            "thumb or jumps to a press, OnStep takes the keys. A pill that widens under the pointer, a rail with a " +
+            "knob, steppers either side of a thumb, and an A to Z index."))
+        using (ui.Row(key: 1).FillWidth().Gap(20).WrapItems(balance: true))
+        {
+            PillPane(ui, 1);
+            RailPane(ui, 2);
+            StepperPane(ui, 3);
+            LetterPane(ui, 4);
+        }
+    }
+
+    // A list of names the page scrolls itself, opened for the caller to draw its bar in: ScrollsItself clips it and
+    // keeps the native scrolling out, OnWheel moves it, and the rows are laid out Offset up. Motion springs a wheel's
+    // move and snaps while the pointer drags, so the rows keep up with a thumb.
+    private static Element<Command> NameList(
+        Ui<Command> ui, string caption, OwnScrollState scroll, float rowsWidth, bool lettered = false)
+    {
+        Theme theme = ui.Theme;
+        Element<Command> list = ui.Column(key: 2, role: Role.List, label: caption)
+            .Size(PaneWidth, PaneHeight)
+            .ScrollsItself()
+            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border)
+            .OnWheel(scroll.Wheel, default);
+        using (ui.Column(key: 1).Width(rowsWidth).Absolute(0, -scroll.Offset))
+        {
+            int name = 0;
+            for (int letter = 0; letter < 26; letter++)
+            {
+                if (lettered)
+                {
+                    ui.Text(Letters[letter], key: 100 + letter, role: Role.Heading)
+                        .FillWidth().Height(LetterHeight).Padding(14, 0)
+                        .FontSize(Look.Small).Bold().TextColor(theme.AccentText).Fill(theme.Hover);
+                }
+
+                for (int count = NamesUnder(letter); count > 0; count--)
+                {
+                    ui.Text(Names[name], key: name + 1).FillWidth().Height(NameHeight).Padding(14, 0);
+                    name++;
+                }
+            }
+        }
+
+        return list;
+    }
+
+    // What every bar is to a screen reader and the keyboard: a slider of the list's place, with the arrows, Page
+    // keys, Home and End, and the pointer's press and drag on its track.
+    private static Element<Command> Bar(Ui<Command> ui, int key, string caption, OwnScrollState scroll) =>
+        ui.Column(key: key, role: Role.Slider, label: caption)
+            .OnDrag(scroll.Track, default)
+            .OnStep(scroll.Steps, default, Axis.Column)
+            .OnPointerMove(scroll.Hover, default)
+            .Value(scroll.Offset, 0, scroll.Max, OwnScrollState.Line);
+
+    // A pill over the list's edge, as the built-in bar is: 4 px at rest, 8 px and brighter under the pointer.
+    private void PillPane(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        OwnScrollState scroll = _pillScroll;
+        bool lit = scroll.Hovered || scroll.Track.Held;
+        float width = lit ? 8 : 4;
+        ColorF color = lit ? theme.ScrollbarActive : theme.Scrollbar;
+        float track = PaneHeight - 8;
+        using (ui.Column(key: key).Gap(8))
+        {
+            ui.Text("Overlay pill", key: 1).FontSize(Look.Small).Bold();
+            using (NameList(ui, "Names, overlay pill", scroll, PaneWidth))
+            using (Bar(ui, 2, "Place, overlay pill", scroll)
+                .Absolute(PaneWidth - BarWidth, 4).Size(BarWidth, track))
+            {
+                ui.Box(key: 1, role: Role.Decoration)
+                    .Absolute(BarWidth - width - 4, scroll.ThumbTop(track))
+                    .Size(width, scroll.ThumbLength(track))
+                    .Fill(color).Radius(width / 2);
+            }
+        }
+    }
+
+    // A thin rail with a knob: lit with the accent down to the knob, and while it's held a bubble saying how far.
+    private void RailPane(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        OwnScrollState scroll = _railScroll;
+        float track = PaneHeight - 24;
+        float knobTop = scroll.ThumbTop(track);
+        float middle = BarWidth / 2;
+        using (ui.Column(key: key).Gap(8))
+        {
+            ui.Text("Rail and knob", key: 1).FontSize(Look.Small).Bold();
+            using (NameList(ui, "Names, rail and knob", scroll, PaneWidth - BarWidth))
+            using (Bar(ui, 2, "Place, rail and knob", scroll)
+                .Absolute(PaneWidth - BarWidth - 4, 12).Size(BarWidth, track))
+            {
+                ui.Box(key: 1, role: Role.Decoration)
+                    .Absolute(middle - 1.5f, 0).Size(3, track).Fill(theme.Track).Radius(1.5f);
+                ui.Box(key: 2, role: Role.Decoration)
+                    .Absolute(middle - 1.5f, 0).Size(3, knobTop + RailKnob / 2).Fill(theme.Accent).Radius(1.5f);
+                ui.Box(key: 3, role: Role.Decoration)
+                    .Absolute(middle - RailKnob / 2, knobTop).Size(RailKnob)
+                    .Fill(theme.RaisedSurface).Border(3, theme.Accent).Radius(RailKnob / 2)
+                    .Scale(scroll.Hovered || scroll.Track.Held ? 1.2f : 1);
+                if (scroll.Track.Held)
+                {
+                    int percent = (int)MathF.Round(scroll.Fraction * 100);
+                    ui.Text(Percents[percent], key: 4, role: Role.Decoration)
+                        .Absolute(-58, knobTop - 4).Width(52).Height(24)
+                        .TextAlign(TextAlign.Center).FontSize(Look.Small).Bold()
+                        .Fill(theme.Accent).TextColor(theme.OnAccent).Radius(12);
+                }
+            }
+        }
+    }
+
+    // A gutter with a stepper at each end and a thumb with a grip between them.
+    private void StepperPane(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        OwnScrollState scroll = _stepperScroll;
+        float track = PaneHeight - 2 * BarWidth - 4;
+        bool held = scroll.Track.Held;
+        ColorF thumbColor = held ? theme.ScrollbarActive : theme.Scrollbar;
+        using (ui.Column(key: key).Gap(8))
+        {
+            ui.Text("Steppers and grip", key: 1).FontSize(Look.Small).Bold();
+            using (NameList(ui, "Names, steppers and grip", scroll, PaneWidth - BarWidth))
+            using (ui.Column(key: 2)
+                .Absolute(PaneWidth - BarWidth - 1, 1).Size(BarWidth, PaneHeight - 2).Padding(0, 2)
+                .Fill(theme.Hover))
+            {
+                Stepper(ui, 1, "Up", -90, StepNamesCommand(-1));
+                using (Bar(ui, 2, "Place, steppers and grip", scroll).Width(BarWidth).Height(track))
+                {
+                    using (ui.Column(key: 1, role: Role.Decoration)
+                        .Absolute(6, scroll.ThumbTop(track)).Size(BarWidth - 12, scroll.ThumbLength(track))
+                        .Gap(3).Center()
+                        .Fill(thumbColor).Radius((BarWidth - 12) / 2))
+                    {
+                        for (int line = 0; line < 3; line++)
+                        {
+                            ui.Box(key: line).Size(6, 1.5f).Fill(theme.Surface);
+                        }
+                    }
+                }
+
+                Stepper(ui, 3, "Down", 90, StepNamesCommand(1));
+            }
+        }
+    }
+
+    private static void Stepper(Ui<Command> ui, int key, string label, float turn, Command step)
+    {
+        Theme theme = ui.Theme;
+        using (ui.Column(key: key, role: Role.Button, label: label)
+            .Size(BarWidth).Center().Radius(6)
+            .HoverFill(theme.Track).PressedFill(theme.Border)
+            .OnClick(step).Cursor(PointerCursor.Pointer))
+        {
+            ui.Icon(Look.Chevron, key: 1, role: Role.Decoration).Size(14).Rotate(turn).TextColor(theme.MutedText);
+        }
+    }
+
+    [Command]
+    private void StepNames(int lines) => _stepperScroll.ScrollBy(lines * OwnScrollState.Line);
+
+    // An A to Z index beside a list under letter headings: a press or a drag on a letter goes there, the letter in
+    // view is lit, and while it's held a bubble shows the letter under the pointer.
+    private void LetterPane(Ui<Command> ui, int key)
+    {
+        Theme theme = ui.Theme;
+        OwnScrollState scroll = _letterScroll;
+        float rail = PaneHeight - 12;
+        float letterStep = rail / 26;
+        int inView = 0;
+        while (inView < 25 && LetterTops[inView + 1] <= scroll.Offset + 1)
+        {
+            inView++;
+        }
+
+        using (ui.Column(key: key).Gap(8))
+        {
+            ui.Text("A to Z index", key: 1).FontSize(Look.Small).Bold();
+            using (NameList(ui, "Names, A to Z", scroll, PaneWidth - BarWidth, lettered: true))
+            using (ui.Column(key: 2, role: Role.Slider, label: "Place, A to Z")
+                .Absolute(PaneWidth - BarWidth - 2, 6).Size(BarWidth, rail)
+                .OnDrag(LetterRailOf, default)
+                .OnStep(scroll.Steps, default, Axis.Column)
+                .Value(scroll.Offset, 0, scroll.Max, OwnScrollState.Line)
+                .ValueText(Letters[inView]))
+            {
+                // Every other letter, as a phone's index does where all 26 won't fit: a press between two still goes
+                // to the letter under it, and the bubble names it.
+                for (int slot = 0; slot < 13; slot++)
+                {
+                    bool lit = slot == inView / 2;
+                    ui.Text(Letters[slot * 2], key: slot + 1, role: Role.Decoration)
+                        .Absolute(0, slot * 2 * letterStep).Width(BarWidth).Height(2 * letterStep)
+                        .TextAlign(TextAlign.Center).FontSize(Look.Small).Bold(lit)
+                        .TextColor(lit ? theme.AccentText : theme.MutedText);
+                }
+
+                if (LetterRailOf.Held)
+                {
+                    float bubbleTop = Math.Clamp(LetterRailOf.Letter * letterStep - 18, 0, rail - 40);
+                    ui.Text(Letters[LetterRailOf.Letter], key: 30, role: Role.Decoration)
+                        .Absolute(-52, bubbleTop).Size(40)
+                        .TextAlign(TextAlign.Center).FontSize(Look.Heading).Bold()
+                        .Fill(theme.Accent).TextColor(theme.OnAccent).Radius(20);
+                }
+            }
+        }
+    }
+
 
     // Four knobs: three to turn, one disabled. The knob is the slider, so its pointer space isn't turned; only
     // the indicator inside it is.

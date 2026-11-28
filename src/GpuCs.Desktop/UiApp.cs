@@ -2904,6 +2904,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             return;
         }
 
+        // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
+        // event's own sync ran before it, so another move would be needed to show it.
+        if (_pointerInside)
+        {
+            SyncCursor(ui, _pointerX, _pointerY);
+        }
+
         RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         RenderStats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
         RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;
