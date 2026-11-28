@@ -85,14 +85,16 @@
        the executable instead (opt in until every library is covered). Without native/out the system
        libraries and WebGPUSharp's Dawn are used, as before. -->
   <PropertyGroup>
+    <!-- An executable, console or not: a Windows app is a WinExe, and was given the system's libraries unwarned. -->
+    <GpuCsIsExecutable Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">true</GpuCsIsExecutable>
     <GpuCsNativeRid>$(RuntimeIdentifier)</GpuCsNativeRid>
     <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</GpuCsNativeRid>
     <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</GpuCsNativeRid>
     <GpuCsNativeDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)/</GpuCsNativeDir>
-    <GpuCsNativeShared Condition="'$(OutputType)' == 'Exe' and Exists('$(GpuCsNativeDir)libgpucs-native.so') and Exists('$(GpuCsNativeDir)libwebgpu_dawn.so')">true</GpuCsNativeShared>
+    <GpuCsNativeShared Condition="'$(GpuCsIsExecutable)' == 'true' and Exists('$(GpuCsNativeDir)libgpucs-native.so') and Exists('$(GpuCsNativeDir)libwebgpu_dawn.so')">true</GpuCsNativeShared>
     <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
     <!-- Windows: our Dawn (native/scripts/dawn-windows.ps1, with native/patches/dawn applied) in place of WebGPUSharp's. -->
-    <GpuCsNativeDawnWin Condition="'$(OutputType)' == 'Exe' and $([MSBuild]::IsOSPlatform('Windows')) and Exists('$(GpuCsNativeDir)webgpu_dawn.dll')">true</GpuCsNativeDawnWin>
+    <GpuCsNativeDawnWin Condition="'$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Windows')) and Exists('$(GpuCsNativeDir)webgpu_dawn.dll')">true</GpuCsNativeDawnWin>
     <GpuCsNativeDawnWin Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeDawnWin>
     <!-- Windows, NativeAOT with -p:GpuCsStaticNative=true: the static libraries (native/scripts/build-windows-static.ps1 and
          dawn-windows.ps1 -Static) in native/out/<rid>-static. -->
@@ -103,7 +105,7 @@
        right-to-left text is laid out left to right: a new worktree of gpu-cs has no native/out, and seven tests
        failed there with nothing saying why. The build says so. GpuCsSystemLibraries=true says it's meant. -->
   <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(OutputType)' == 'Exe' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+          Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
              Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on WebGPUSharp's Dawn and the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>

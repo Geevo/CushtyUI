@@ -53,6 +53,36 @@ public class AppTargetsTests
             .IsEqualTo(folds);
     }
 
+    // A WinExe app, as a Windows app is, was given the system's libraries with no warning:
+    // the targets gave gpu-cs's own native build to an Exe only.
+    [Test]
+    [Arguments("Exe")]
+    [Arguments("WinExe")]
+    public async Task AnAppOfEitherOutputTypeIsGivenTheNativeBuild(string outputType)
+    {
+        string? root = Root();
+        if (root == null || !File.Exists(Path.Combine(root, "native", "out", "linux-x64", "libgpucs-native.so")))
+        {
+            Skip.Test("no native build in this checkout");
+        }
+
+        string properties = $"<OutputType>{outputType}</OutputType><PublishAot>false</PublishAot>";
+        JsonElement result = await EvaluateApp("net10.0", properties, ["-getProperty:GpuCsNativeShared"]);
+        await Assert.That(result.GetProperty("Properties").GetProperty("GpuCsNativeShared").GetString())
+            .IsEqualTo("true");
+    }
+
+    private static string? Root()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        return root;
+    }
+
     // The ILCompiler pack's version the SDK will bring for a NativeAOT app on the framework, its runtime pack's, and
     // whether the app references the ILCompiler package itself.
     private static async Task<(string Compiler, string Runtime, bool ExplicitReference)> Evaluate(string framework)
@@ -85,12 +115,7 @@ public class AppTargetsTests
     // MSBuild's answer to the queries for a NativeAOT app on the framework, with the properties added to its own.
     private static async Task<JsonElement> EvaluateApp(string framework, string properties, string[] queries)
     {
-        string? root = AppContext.BaseDirectory;
-        while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root);
-        }
-
+        string? root = Root();
         if (root == null)
         {
             Skip.Test("not run from the repository");
