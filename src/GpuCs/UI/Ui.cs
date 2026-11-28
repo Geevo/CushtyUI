@@ -3977,6 +3977,19 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
+    /// Makes this container a tab group: the tab indices inside it order its own stops, among themselves, and the
+    /// group as a whole takes its place in the order around it as one element with <paramref name="index"/> would,
+    /// so a panel's <c>TabIndex(1)</c> goes first in the panel, not first on the page. Doesn't make it focusable.
+    /// </summary>
+    public Element<TMsg> TabGroup(int index = 0)
+    {
+        ref InputDesc<TMsg> input = ref In;
+        input.TabGroup = true;
+        input.TabIndex = index;
+        return this;
+    }
+
+    /// <summary>
     /// Delivers <paramref name="message"/> for each key pressed while this element, or anything inside it, has the
     /// focus, with <paramref name="key"/> filled in. Keys that type go to a focused text field first. Set
     /// <see cref="KeyState.Handled"/> to false in <c>Update</c> to pass a key on to the elements around this one,

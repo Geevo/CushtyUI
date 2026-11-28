@@ -249,6 +249,7 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public bool Focusable;
     public bool KeepsFocus;          // a press here leaves the focus where it is
     public int TabIndex;
+    public bool TabGroup;            // the tab indices inside count among themselves
     public KeyState? Key;
     public TMsg KeyMessage;
     public TextState? Text;

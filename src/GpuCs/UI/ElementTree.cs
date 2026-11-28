@@ -8039,6 +8039,75 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // an empty list is a stop of its own
             || (IsListContainer(node) && RowNode(node, 0) < 0 && _nodes[node].FirstChild < 0));
 
+    /// <summary>Each node's place in the walk FocusNextWithin last made, which TabBefore orders by.</summary>
+    private int[] _tabPosition = [];
+
+    /// <summary>The tab groups deep a stop's place is worked out through; deeper ones count as none.</summary>
+    private const int MaxTabGroupDepth = 16;
+
+    private bool IsTabGroup(int node) => _nodes[node].HasInput && _inputs[node].TabGroup;
+
+    // Whether stop comes before other in tab order. Each is a chain from its outermost tab group down to itself;
+    // where the chains first differ, the two elements there are ordered as stops are, positive TabIndex first,
+    // lowest first, then by place in the page. A group comes before what's inside it.
+    private bool TabBefore(int stop, int other)
+    {
+        Span<int> chainA = stackalloc int[MaxTabGroupDepth + 1];
+        Span<int> chainB = stackalloc int[MaxTabGroupDepth + 1];
+        int lengthA = TabChain(stop, chainA), lengthB = TabChain(other, chainB);
+        int level = 0;
+        while (level < lengthA && level < lengthB && chainA[level] == chainB[level])
+        {
+            level++;
+        }
+
+        if (level == lengthA || level == lengthB)
+        {
+            return lengthA < lengthB;
+        }
+
+        int first = chainA[level], second = chainB[level];
+        int tabFirst = Math.Max(0, TabIndexOf(first)), tabSecond = Math.Max(0, TabIndexOf(second));
+        if (tabFirst > 0 != tabSecond > 0)
+        {
+            return tabFirst > 0;
+        }
+
+        if (tabFirst != tabSecond)
+        {
+            return tabFirst < tabSecond;
+        }
+
+        return _tabPosition[first] < _tabPosition[second];
+    }
+
+    // Fills chain with the node's tab groups, outermost first, then the node; gives the length.
+    private int TabChain(int node, Span<int> chain)
+    {
+        int depth = 0;
+        for (int up = _nodes[node].Parent; up >= 0; up = _nodes[up].Parent)
+        {
+            if (IsTabGroup(up) && depth < MaxTabGroupDepth)
+            {
+                depth++;
+            }
+        }
+
+        int length = depth + 1;
+        chain[depth] = node;
+        int at = depth;
+        for (int up = _nodes[node].Parent; up >= 0 && at > 0; up = _nodes[up].Parent)
+        {
+            if (IsTabGroup(up))
+            {
+                at--;
+                chain[at] = up;
+            }
+        }
+
+        return length;
+    }
+
     private int NextPreOrder(int node)
     {
         if (_nodes[node].FirstChild >= 0)
@@ -8069,7 +8138,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // Tab order over the nodes from root up to end (exclusive; -1 for the whole tree). Stops with a positive TabIndex
-    // come first, lowest first, then the rest in document order; a negative TabIndex is never a stop.
+    // come first, lowest first, then the rest in document order; a negative TabIndex is never a stop. Inside a
+    // TabGroup the same holds among its own stops, and the group sits in the order around it as one stop (TabBefore).
     private bool FocusNextWithin(int root, int end, bool backward)
     {
         int currentGroup;
@@ -8086,23 +8156,29 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             currentGroup = RovingGroupOf(_focused);
         }
 
-        // Pass 0 finds where the focus is in the order; pass 1 picks the stop before or after it.
-        long current = -1;
+        if (_tabPosition.Length < _nodes.Length)
+        {
+            _tabPosition = new int[_nodes.Length];
+        }
+
+        // Pass 0 numbers the nodes and finds where the focus is in the order; pass 1 picks the stop before or after
+        // it. Each stop is compared by the node that holds its place in the order, a group's first item for a group.
+        int current = -1;
         int target = -1, wrap = -1;
-        long targetOrder = 0, wrapOrder = 0;
+        int targetPlace = -1, wrapPlace = -1;
         for (int pass = 0; pass < 2; pass++)
         {
             int lastGroup = -1, position = 0;
             for (int node = root; node >= 0 && node != end; node = NextPreOrder(node))
             {
                 position++;
+                _tabPosition[node] = position;
                 if (!IsFocusable(node))
                 {
                     continue;
                 }
 
                 int tab = TabIndexOf(node);
-                long order = tab > 0 ? ((long)tab << 32) | (uint)position : (1L << 62) | (uint)position;
                 if (tab < 0
                     || _nodes[node].MenuPart == MenuPart.Title
                     || _nodes[node].Part is ControlPart.Header
@@ -8114,7 +8190,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     // it.
                     if (node == _focused)
                     {
-                        current = order;
+                        current = node;
                     }
 
                     continue;
@@ -8133,7 +8209,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
                 if (node == _focused || (group >= 0 && group == currentGroup))
                 {
-                    current = order;
+                    current = node;
                     continue;
                 }
 
@@ -8144,10 +8220,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
                 int stop = group >= 0 ? RovingEntry(group) : node;
                 // The wrap target: the first stop (going forward) or the last (going back).
-                if (wrap < 0 || (backward ? order > wrapOrder : order < wrapOrder))
+                if (wrap < 0 || (backward ? TabBefore(wrapPlace, node) : TabBefore(node, wrapPlace)))
                 {
                     wrap = stop;
-                    wrapOrder = order;
+                    wrapPlace = node;
                 }
 
                 if (current < 0)
@@ -8156,12 +8232,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 bool nearer = backward
-                    ? order < current && (target < 0 || order > targetOrder)
-                    : order > current && (target < 0 || order < targetOrder);
+                    ? TabBefore(node, current) && (target < 0 || TabBefore(targetPlace, node))
+                    : TabBefore(current, node) && (target < 0 || TabBefore(node, targetPlace));
                 if (nearer)
                 {
                     target = stop;
-                    targetOrder = order;
+                    targetPlace = node;
                 }
             }
         }
