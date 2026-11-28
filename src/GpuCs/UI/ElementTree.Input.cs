@@ -365,6 +365,11 @@ public sealed partial class ElementTree<TMsg>
             node >= 0;
             node = HandlerAbove(_nodes[node].Parent, InputKind.Wheel))
         {
+            if (!InsideOutOfNoPopup(hit, node))
+            {
+                break; // a popup's wheel isn't the page's that made it
+            }
+
             if (latch >= 0 && node != latch && IsInside(node, latch))
             {
                 continue;

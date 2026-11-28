@@ -239,9 +239,31 @@ public class TableLoadTests
         public bool Sideways;
         public int Count = 100;
 
+        // In a pane 200 px tall that clips, the table moved (Translate) down this far, or laid out below the pane
+        // and moved back up into it when negative.
+        public float? Moved;
+
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
+            if (Moved is { } moved)
+            {
+                using (ui.Column(key: 5).Width(400).Height(200).Clip().Label("Pane"))
+                {
+                    if (moved < 0)
+                    {
+                        ui.Box(key: 2).Height(-moved).Width(10).Shrink(false);
+                    }
+
+                    using (ui.Column(key: 6).Translate(0, moved))
+                    {
+                        Orders(ui, 3);
+                    }
+                }
+
+                return;
+            }
+
             if (Sideways)
             {
                 using (ui.Row(key: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
@@ -317,6 +339,28 @@ public class TableLoadTests
 
         // Scrolled into sight, its four rows ask for more.
         host.Wheel(100, 100, 1000, 0);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4");
+    }
+
+    // The rows shown were found from where the table was laid out, not where it was moved to: a table moved out of a
+    // pane's sight asked for more, and one laid out past the pane and moved into it never asked.
+    [Test]
+    public async Task ATableMovedOutOfAPanesSightAsksForNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageTableApp { Moved = 400, Count = 4 };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Asks.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ATableMovedIntoAPanesSightAsksForMore()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageTableApp { Moved = -400, Count = 4 };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
         host.Settle();
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4");
     }

@@ -4231,35 +4231,61 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // The bottom of what the panes and clips above the element leave of it on screen, in its own layout's terms, or
     // its top if they leave nothing, above and below or to either side: each scroller above moves it by its offset,
-    // and each clip cuts it.
+    // each clip cuts it, and each element moved, scaled or turned (Translate) moves it as it's drawn.
     private float ShownBottom(int index)
     {
         ref Node node = ref _nodes[index];
-        float top = node.Rect.Y;
-        float bottom = node.Rect.Bottom;
-        float left = node.Rect.X;
-        float right = node.Rect.Right;
-        Vector2 scrolled = Vector2.Zero;
-        for (int ancestor = node.Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+
+        // What's shown, carried up to the window: through each pane's scroll, clip and move (Translate, Scale,
+        // Rotate), and the way from the table to where it's drawn with it, to bring what's shown back.
+        RectF shown = node.Rect;
+        Matrix3x2 toWindow = Matrix3x2.Identity;
+        for (int at = index; at >= 0; at = _nodes[at].Parent)
         {
-            ref Node above = ref _nodes[ancestor];
-            if (above.Layout.Scroll != ScrollMode.None)
+            ref Node above = ref _nodes[at];
+            if (at != index)
             {
-                scrolled += ScrollOffset(ancestor);
+                if (above.Layout.Scroll != ScrollMode.None)
+                {
+                    Vector2 scrolled = ScrollOffset(at);
+                    shown = new RectF(shown.X - scrolled.X, shown.Y - scrolled.Y, shown.Width, shown.Height);
+                    toWindow *= Matrix3x2.CreateTranslation(-scrolled);
+                }
+
+                bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
+                if (clips && above.HasRect)
+                {
+                    shown = shown.Intersect(above.Rect);
+                }
             }
 
-            bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
-            if (clips && above.HasRect)
+            if (!above.SentTransform.IsIdentity)
             {
-                top = MathF.Max(top, above.Rect.Y + scrolled.Y);
-                bottom = MathF.Min(bottom, above.Rect.Bottom + scrolled.Y);
-                left = MathF.Max(left, above.Rect.X + scrolled.X);
-                right = MathF.Min(right, above.Rect.Right + scrolled.X);
+                Matrix3x2 moved = TransformMatrix(above.SentTransform, above.Rect);
+                shown = PresentationSnapshot.TransformBounds(moved, shown);
+                toWindow *= moved;
             }
         }
 
-        bool shown = bottom > top && right > left;
-        return shown ? bottom : node.Rect.Y;
+        if (shown.Width <= 0 || shown.Height <= 0 || !Matrix3x2.Invert(toWindow, out Matrix3x2 fromWindow))
+        {
+            return node.Rect.Y;
+        }
+
+        return PresentationSnapshot.TransformBounds(fromWindow, shown).Bottom;
+    }
+
+    // An element's transform as the compositor draws it: scaled and turned about its origin, then moved.
+    private static Matrix3x2 TransformMatrix(in Transform2D transform, RectF rect)
+    {
+        var origin = new Vector2(
+            rect.X + (rect.Width * transform.OriginX),
+            rect.Y + (rect.Height * transform.OriginY));
+        Matrix3x2 matrix = Matrix3x2.CreateTranslation(-origin)
+            * Matrix3x2.CreateScale(transform.ScaleX, transform.ScaleY)
+            * Matrix3x2.CreateRotation(transform.Rotate * (MathF.PI / 180))
+            * Matrix3x2.CreateTranslation(origin + new Vector2(transform.TranslateX, transform.TranslateY));
+        return matrix;
     }
 
     // How far a pane is scrolled: what was last presented, and a list's own offset down it.
@@ -5903,7 +5929,27 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && _nodes[latch].Key == _wheelLatchKey
             && _nodes[latch].Layout.Scroll != ScrollMode.None
             && hit >= 0
-            && IsInside(hit, latch);
+            && InsideOutOfNoPopup(hit, latch);
+    }
+
+    // Whether the element is the ancestor or inside it without leaving a popup on the way: a popup (a menu, a dialog)
+    // made in a page is drawn over it and isn't part of it for the wheel.
+    private bool InsideOutOfNoPopup(int node, int ancestor)
+    {
+        for (int index = node; index >= 0; index = _nodes[index].Parent)
+        {
+            if (index == ancestor)
+            {
+                return true;
+            }
+
+            if (_nodes[index].Overlay)
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private bool ScrollsDownAbove(int node)
