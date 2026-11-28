@@ -11,229 +11,291 @@ public readonly partial struct Element<TMsg>
 {
     /// <summary>As <see cref="Width(Length)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Width(Length? value) => value.HasValue ? Width(value.Value) : this;
 
     /// <summary>As <see cref="Height(Length)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Height(Length? value) => value.HasValue ? Height(value.Value) : this;
 
     /// <summary>As <see cref="Size(Length)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Size(Length? value) => value.HasValue ? Size(value.Value) : this;
 
     /// <summary>As <see cref="MinWidth(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> MinWidth(float? value) => value.HasValue ? MinWidth(value.Value) : this;
 
     /// <summary>As <see cref="MaxWidth(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> MaxWidth(float? value) => value.HasValue ? MaxWidth(value.Value) : this;
 
     /// <summary>As <see cref="MinHeight(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> MinHeight(float? value) => value.HasValue ? MinHeight(value.Value) : this;
 
     /// <summary>As <see cref="MaxHeight(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> MaxHeight(float? value) => value.HasValue ? MaxHeight(value.Value) : this;
 
     /// <summary>As <see cref="MaxWidthOfParent(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> MaxWidthOfParent(float? value) => value.HasValue ? MaxWidthOfParent(value.Value) : this;
 
     /// <summary>As <see cref="MaxHeightOfParent(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> MaxHeightOfParent(float? value) => value.HasValue ? MaxHeightOfParent(value.Value) : this;
 
     /// <summary>As <see cref="Shrink(bool)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Shrink(bool? value) => value.HasValue ? Shrink(value.Value) : this;
 
     /// <summary>As <see cref="Padding(Edges)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Padding(Edges? value) => value.HasValue ? Padding(value.Value) : this;
 
     /// <summary>As <see cref="Margin(Edges)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Margin(Edges? value) => value.HasValue ? Margin(value.Value) : this;
 
     /// <summary>As <see cref="Gap(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Gap(float? value) => value.HasValue ? Gap(value.Value) : this;
 
     /// <summary>As <see cref="AlignItems(Align)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> AlignItems(Align? value) => value.HasValue ? AlignItems(value.Value) : this;
 
     /// <summary>As <see cref="Justify(Justify)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Justify(Justify? value) => value.HasValue ? Justify(value.Value) : this;
 
     /// <summary>As <see cref="AlignSelf(Align)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> AlignSelf(Align? value) => value.HasValue ? AlignSelf(value.Value) : this;
 
     /// <summary>As <see cref="Columns(int)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Columns(int? value) => value.HasValue ? Columns(value.Value) : this;
 
     /// <summary>As <see cref="Pin(PinPosition)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Pin(PinPosition? value) => value.HasValue ? Pin(value.Value) : this;
 
     /// <summary>As <see cref="Fill(ColorF)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Fill(ColorF? value) => value.HasValue ? Fill(value.Value) : this;
 
     /// <summary>As <see cref="Gradient(GradientFill)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Gradient(GradientFill? value) => value.HasValue ? Gradient(value.Value) : this;
 
     /// <summary>As <see cref="HoverFill(ColorF)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> HoverFill(ColorF? value) => value.HasValue ? HoverFill(value.Value) : this;
 
     /// <summary>As <see cref="PressedFill(ColorF)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> PressedFill(ColorF? value) => value.HasValue ? PressedFill(value.Value) : this;
 
     /// <summary>As <see cref="Radius(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Radius(float? value) => value.HasValue ? Radius(value.Value) : this;
 
     /// <summary>As <see cref="Border(Outline)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Border(Outline? value) => value.HasValue ? Border(value.Value) : this;
 
     /// <summary>As <see cref="Shadow(BoxShadow)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Shadow(BoxShadow? value) => value.HasValue ? Shadow(value.Value) : this;
 
     /// <summary>As <see cref="Opacity(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Opacity(float? value) => value.HasValue ? Opacity(value.Value) : this;
 
     /// <summary>As <see cref="FocusRing(bool)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> FocusRing(bool? value) => value.HasValue ? FocusRing(value.Value) : this;
 
     /// <summary>As <see cref="Scroll(ScrollMode)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Scroll(ScrollMode? value) => value.HasValue ? Scroll(value.Value) : this;
 
     /// <summary>As <see cref="ScrollsItself(ScrollMode)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> ScrollsItself(ScrollMode? value) => value.HasValue ? ScrollsItself(value.Value) : this;
 
     /// <summary>As <see cref="Transition(Transition)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Transition(Transition? value) => value.HasValue ? Transition(value.Value) : this;
 
     /// <summary>As <see cref="Animate(SpringSpec)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Animate(SpringSpec? value) => value.HasValue ? Animate(value.Value) : this;
 
     /// <summary>As <see cref="FontSize(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> FontSize(float? value) => value.HasValue ? FontSize(value.Value) : this;
 
     /// <summary>As <see cref="Font(FontId)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Font(FontId? value) => value.HasValue ? Font(value.Value) : this;
 
     /// <summary>As <see cref="TextColor(ColorF)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> TextColor(ColorF? value) => value.HasValue ? TextColor(value.Value) : this;
 
     /// <summary>As <see cref="Ellipsis(EllipsisAt)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Ellipsis(EllipsisAt? value) => value.HasValue ? Ellipsis(value.Value) : this;
 
     /// <summary>As <see cref="TabSize(int)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> TabSize(int? value) => value.HasValue ? TabSize(value.Value) : this;
 
     /// <summary>As <see cref="LineHeight(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> LineHeight(float? value) => value.HasValue ? LineHeight(value.Value) : this;
 
     /// <summary>As <see cref="LetterSpacing(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> LetterSpacing(float? value) => value.HasValue ? LetterSpacing(value.Value) : this;
 
     /// <summary>As <see cref="TextAlign(TextAlign)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> TextAlign(TextAlign? value) => value.HasValue ? TextAlign(value.Value) : this;
 
     /// <summary>As <see cref="OnClick(TMsg)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> OnClick(TMsg? value) => value.HasValue ? OnClick(value.Value) : this;
 
     /// <summary>As <see cref="OnChange(TMsg)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> OnChange(TMsg? value) => value.HasValue ? OnChange(value.Value) : this;
 
     /// <summary>As <see cref="OnDismiss(TMsg)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> OnDismiss(TMsg? value) => value.HasValue ? OnDismiss(value.Value) : this;
 
     /// <summary>As <see cref="OnDoubleClick(TMsg)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> OnDoubleClick(TMsg? value) => value.HasValue ? OnDoubleClick(value.Value) : this;
 
     /// <summary>As <see cref="OnFocusChange(TMsg)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> OnFocusChange(TMsg? value) => value.HasValue ? OnFocusChange(value.Value) : this;
 
     /// <summary>As <see cref="OnFileDrop(TMsg)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> OnFileDrop(TMsg? value) => value.HasValue ? OnFileDrop(value.Value) : this;
 
     /// <summary>As <see cref="Cursor(PointerCursor)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Cursor(PointerCursor? value) => value.HasValue ? Cursor(value.Value) : this;
 
     /// <summary>As <see cref="HitTest(bool)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> HitTest(bool? value) => value.HasValue ? HitTest(value.Value) : this;
 
     /// <summary>As <see cref="FillWidth()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> FillWidth(bool on) => on ? FillWidth() : this;
 
     /// <summary>As <see cref="FillHeight()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> FillHeight(bool on) => on ? FillHeight() : this;
 
     /// <summary>As <see cref="Grow()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Grow(bool on) => on ? Grow() : this;
 
     /// <summary>As <see cref="Share()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Share(bool on) => on ? Share() : this;
 
     /// <summary>As <see cref="Center()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Center(bool on) => on ? Center() : this;
 
     /// <summary>As <see cref="Clip()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Clip(bool on) => on ? Clip() : this;
 
     /// <summary>As <see cref="ShowOnHover()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> ShowOnHover(bool on) => on ? ShowOnHover() : this;
 
     /// <summary>As <see cref="HideOnHover()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> HideOnHover(bool on) => on ? HideOnHover() : this;
 
     /// <summary>As <see cref="Scrollbars()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Scrollbars(bool on) => on ? Scrollbars() : this;
 
     /// <summary>As <see cref="WindowDrag()"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> WindowDrag(bool on) => on ? WindowDrag() : this;
+
+    /// <summary>As <see cref="Italic()"/> when <paramref name="on"/> is true; false leaves the element
+    /// as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> Italic(bool on) => on ? Italic() : this;
 }

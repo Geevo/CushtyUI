@@ -274,18 +274,10 @@ public sealed partial class MenusPage
             else
             {
                 ui.Text(NoteTitle, key: 2).FillWidth().FontSize(size + 6).Bold().TextColor(ink).TextAlign(align);
-                Element<Command> body = ui.Text(NoteText, key: 3)
+                ui.Text(NoteText, key: 3)
                     .FillWidth()
-                    .FontSize(size).TextColor(ink).Wrap().LineHeight(1.5f).TextAlign(align);
-                if (_note.Bold)
-                {
-                    body.Bold();
-                }
-
-                if (_note.Italic)
-                {
-                    body.Italic();
-                }
+                    .FontSize(size).TextColor(ink).Wrap().LineHeight(1.5f).TextAlign(align)
+                    .Bold(_note.Bold).Italic(_note.Italic);
             }
 
             ui.Spacer(key: 4);

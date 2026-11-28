@@ -14,3 +14,4 @@ GPUCS006 | GpuCs | Error | A [Command] method that can't be made a command
 GPUCS007 | GpuCs | Warning | A lambda that allocates every render
 GPUCS008 | GpuCs | Warning | A using round an element that doesn't open
 GPUCS009 | GpuCs | Warning | A container opened without a using
+GPUCS010 | GpuCs | Warning | A setting that can stay in the chain

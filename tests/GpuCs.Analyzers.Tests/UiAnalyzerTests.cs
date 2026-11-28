@@ -258,5 +258,64 @@ public class UiAnalyzerTests
         """, helpers: """
         private static Element<M> Panel(Ui<M> ui) => ui.Column(key: 8);
         """);
-}
 
+    // GPUCS010: an if holding one setter on an element kept in a local. Each setter taking nothing takes a bool too,
+    // and each taking a value takes it as nullable, doing nothing for false or null: an app port had ten such ifs.
+    // Wrap(false) on a paragraph says something of its own, so an if round Wrap() is left alone.
+    [Test]
+    public Task ASettingThatCanStayInTheChainIsFound() => Check("""
+        ColorF? tint = _busy ? t.Accent : null;
+        Element<M> row = ui.Box(key: 1).Padding(8);
+        if (_busy) // GPUCS010
+        {
+            row.Center();
+        }
+
+        if (tint.HasValue) // GPUCS010
+        {
+            row.Fill(tint.Value);
+        }
+
+        if (tint != null) // GPUCS010
+        {
+            row.TextColor(tint.Value);
+        }
+
+        if (_busy)
+        {
+            row.Fill(t.Accent);
+        }
+
+        if (_busy)
+        {
+            row.Center();
+        }
+        else
+        {
+            row.Clip();
+        }
+
+        if (_busy)
+        {
+            row.Center();
+            row.Clip();
+        }
+
+        if (_busy)
+        {
+            row.Opacity(0.5f);
+        }
+
+        if (_busy)
+        {
+            row.Wrap();
+        }
+
+        if (_busy) // GPUCS010
+        {
+            row.Disabled();
+        }
+
+        ui.Box(key: 2).Center(_busy).Fill(tint);
+        """);
+}

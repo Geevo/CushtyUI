@@ -25,11 +25,7 @@ internal sealed class RadioApp : UiApp<Pick>
         {
             for (int i = 0; i < Sizes.Length; i++)
             {
-                var radio = ui.Radio(Selected == i, new Pick(i), Sizes[i]).Key(10 + i);
-                if (i == 1)
-                {
-                    radio.Disabled();
-                }
+                ui.Radio(Selected == i, new Pick(i), Sizes[i]).Key(10 + i).Disabled(i == 1);
             }
         }
 
@@ -106,11 +102,7 @@ internal sealed class TabsApp : UiApp<Pick>
         {
             for (int i = 0; i < Names.Length; i++)
             {
-                Element<Pick> tab = ui.Tab(i == Selected, new Pick(i), Names[i]).Key(i + 1);
-                if (i == 3)
-                {
-                    tab.Disabled();
-                }
+                ui.Tab(i == Selected, new Pick(i), Names[i]).Key(i + 1).Disabled(i == 3);
             }
         }
 

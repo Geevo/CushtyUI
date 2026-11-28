@@ -3641,6 +3641,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// chat, a log, a terminal. Scrolled up to read, it stays where it is. A <see cref="Virtualize(ListRows, TMsg)"/>
     /// list also starts at its end.
     /// </summary>
+    [SetsNothingForNone]
     public Element<TMsg> StickToEnd(bool on = true)
     {
         Desc.Layout.StickToEnd = on;
@@ -3680,6 +3681,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>The bold face of the element's font (bold italic if it is italic).</summary>
     /// <summary>Bold text; <c>Bold(false)</c> leaves it as it is, for text that is bold only sometimes.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Bold(bool on = true) { if (on) { Desc.Text.Font = Desc.Text.Font.WithBold(); } return this; }
 
     /// <summary>The italic face of the element's font (bold italic if it is bold).</summary>
@@ -4356,6 +4358,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's
     /// <see cref="Theme.DisabledOpacity"/>. Tooltips still show. Reported as disabled in the semantic tree.
     /// </summary>
+    [SetsNothingForNone]
     public Element<TMsg> Disabled(bool disabled = true)
     {
         Desc.Disabled = disabled;
@@ -4364,6 +4367,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>What this element holds is still loading (skeletons stand in for it): a screen reader says so, as
     /// for <c>aria-busy</c>.</summary>
+    [SetsNothingForNone]
     public Element<TMsg> Busy(bool busy = true)
     {
         Desc.Busy = busy;

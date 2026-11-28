@@ -58,9 +58,10 @@ The loop for a page you wrote:
 
 ## The compiler finds the rest
 
-The analyzers (GPUCS001 to 009, in the README) run in every app's build. Fix what they report rather than
+The analyzers (GPUCS001 to 010, in the README) run in every app's build. Fix what they report rather than
 silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an unkeyed element in a
-loop, an icon button with no name, a lambda capturing a local in a render, a `using` round a Box. A GPUCS100
+loop, an icon button with no name, a lambda capturing a local in a render, a `using` round a Box, an `if` round a setter
+that takes a bool or a nullable. A GPUCS100
 warning means the build isn't on gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 
 ## Writing pages
