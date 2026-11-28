@@ -251,7 +251,7 @@ public sealed partial class Ui<TMsg>
             _ => ("Close", "gpu-cs.window.close"),
         };
         Element<TMsg> button = BoxCore().Key(key).Size(width, size)
-            .OnClick(default!).TabIndex(-1).KeepsFocus().Role(Role.Button).Label(label).Tooltip(label);
+            .OnClick(default).TabIndex(-1).KeepsFocus().Role(Role.Button).Label(label).Tooltip(label);
         Items[button.Index].WindowPart = part;
         return button;
     }

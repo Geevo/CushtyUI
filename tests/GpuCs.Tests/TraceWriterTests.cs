@@ -101,7 +101,7 @@ public class TraceWriterTests
 
         foreach (string file in new[] { "src/GpuCs.Desktop/RenderLoop.cs", "src/GpuCs/Diagnostics/ResizeTrace.cs" })
         {
-            string source = File.ReadAllText(Path.Combine(root!, file));
+            string source = File.ReadAllText(Path.Combine(root, file));
             await Assert.That(source).DoesNotContain("Console.WriteLine(").Because(file);
             await Assert.That(source).DoesNotContain("OpenStandardOutput").Because(file);
         }

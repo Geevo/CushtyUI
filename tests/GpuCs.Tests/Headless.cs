@@ -24,7 +24,7 @@ internal static class Headless
             Skip.Test("no system fonts found");
         }
 
-        return fonts!;
+        return fonts;
     }
 
     /// <summary>

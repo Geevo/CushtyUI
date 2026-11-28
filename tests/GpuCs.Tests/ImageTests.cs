@@ -114,8 +114,8 @@ public class ImageTests
         await Assert.That(missing.Wait(TimeSpan.FromSeconds(10))).IsTrue();
         await Assert.That(broken.State).IsEqualTo(ImageState.Failed);
         await Assert.That(missing.State).IsEqualTo(ImageState.Failed);
-        await Assert.That(broken.Error!).Contains("broken.png: ");
-        await Assert.That(missing.Error!).Contains("nope.png");
+        await Assert.That(broken.Error).Contains("broken.png: ");
+        await Assert.That(missing.Error).Contains("nope.png");
         await Assert.That(broken.Levels.Length).IsEqualTo(0);
 
         // In a window: nothing drawn, laid out at its fixed size only, and the dump says so.

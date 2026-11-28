@@ -1475,7 +1475,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     private bool _touching;
     private ulong _touchFinger;
 
-    private unsafe void TranslateFinger(
+    private void TranslateFinger(
         in SdlTouchFingerEvent finger, ref PlatformEvent platformEvent, float toLogical, float offset)
     {
         bool first = finger.Type == SdlEventType.FingerDown && !_touching;

@@ -25,7 +25,7 @@ internal unsafe struct FT_FaceRec
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FT_GlyphSlotRec
+internal struct FT_GlyphSlotRec
 {
     public nint Library, Face, Next;
     public uint GlyphIndex;

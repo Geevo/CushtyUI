@@ -402,7 +402,7 @@ public sealed class TextLayout
         }
         else if (_runCount == 0)
         {
-            count = shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch!);
+            count = shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch);
         }
         else
         {
@@ -423,7 +423,7 @@ public sealed class TextLayout
             }
 
             _paraRuns[runCount - 1] = _paraRuns[runCount - 1] with { End = end - start };
-            count = shaper.Shape(all[start..end], _paraRuns.AsSpan(0, runCount), ref scratch!);
+            count = shaper.Shape(all[start..end], _paraRuns.AsSpan(0, runCount), ref scratch);
         }
 
         bool rtl = count > 0 && shaper.LastParagraphRtl;
@@ -1231,7 +1231,7 @@ public sealed class TextLayout
 
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
-        int count = shaper.Shape("…", Style.Font, Style.Size, ref scratch!);
+        int count = shaper.Shape("…", Style.Font, Style.Size, ref scratch);
         _ellipsisGlyph = count > 0 ? scratch[0].Glyph : 0;
         _ellipsisAdvance = count > 0 ? scratch[0].Advance : 0;
         _hasEllipsis = true;

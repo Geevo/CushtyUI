@@ -20,7 +20,7 @@ public partial class WindowsFrameTests
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)]
-    private unsafe struct MonitorInfo
+    private struct MonitorInfo
     {
         public uint Size;
         public Rect Monitor, Work;

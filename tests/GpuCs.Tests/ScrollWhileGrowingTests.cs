@@ -64,7 +64,7 @@ public class ScrollWhileGrowingTests
         {
             if (node.Role == Role.Text && node.Bounds.Y > list.Bounds.Y + 40 && node.Bounds.Bottom < list.Bounds.Bottom)
             {
-                return (node.Name!, node.Bounds.Y);
+                return (node.Name, node.Bounds.Y);
             }
         }
 

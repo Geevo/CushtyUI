@@ -26,14 +26,14 @@ public class CodeStyleTests
         var tooLong = new List<string>();
         foreach (string folder in Rewritten)
         {
-            foreach (string file in SourceFiles(Path.Combine(root!, folder)))
+            foreach (string file in SourceFiles(Path.Combine(root, folder)))
             {
                 string[] lines = File.ReadAllLines(file);
                 for (int i = 0; i < lines.Length; i++)
                 {
                     if (lines[i].Length > MaxColumns)
                     {
-                        string where = Path.GetRelativePath(root!, file);
+                        string where = Path.GetRelativePath(root, file);
                         tooLong.Add($"{where}:{i + 1} is {lines[i].Length} columns");
                     }
                 }

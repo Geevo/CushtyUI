@@ -69,7 +69,7 @@ public sealed partial class Ui<TMsg>
         [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return Chip(label, default!, hasRemove: false, selected: false, null);
+        return Chip(label, default, hasRemove: false, selected: false, null);
     }
 
     private Element<TMsg> Chip(string label, TMsg remove, bool hasRemove, bool selected, ComboState? state)

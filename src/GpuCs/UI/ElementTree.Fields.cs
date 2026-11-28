@@ -33,14 +33,14 @@ public sealed partial class ElementTree<TMsg>
 
         if (_fieldMessageCount == 0)
         {
-            message = default!;
+            message = default;
             return false;
         }
 
         message = _fieldMessages[0];
         _fieldMessageCount--;
         Array.Copy(_fieldMessages, 1, _fieldMessages, 0, _fieldMessageCount);
-        _fieldMessages[_fieldMessageCount] = default!;
+        _fieldMessages[_fieldMessageCount] = default;
         return true;
     }
 
@@ -197,7 +197,7 @@ public sealed partial class ElementTree<TMsg>
     public bool FieldPointerDown(int hitVisualId, double now, out bool send, out TMsg message)
     {
         send = false;
-        message = default!;
+        message = default;
         for (int current = NodeOf(hitVisualId); current >= 0; current = _nodes[current].Parent)
         {
             ref Node node = ref _nodes[current];
@@ -274,7 +274,7 @@ public sealed partial class ElementTree<TMsg>
     public bool FieldTimer(double now, out bool send, out TMsg message)
     {
         send = false;
-        message = default!;
+        message = default;
         int stepping = _stepping;
         if (stepping < 0 || now < _stepDue)
         {
@@ -335,7 +335,9 @@ public sealed partial class ElementTree<TMsg>
         if (inside)
         {
             SetFocus(focusField && field >= 0 ? field : -1); // first: a hex being edited is read
-        } ((IFieldPopup)_controls[popup]!).IsOpen = false;
+        }
+
+        ((IFieldPopup)_controls[popup]!).IsOpen = false;
         _renderRequested = true;
     }
 

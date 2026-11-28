@@ -8047,7 +8047,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>The focused text field's <c>OnChange</c> message, after the user edited it.</summary>
     public bool TryFocusedChange(out TMsg message)
     {
-        message = default!;
+        message = default;
         if (_focused < 0 || !_nodes[_focused].Alive || !_nodes[_focused].HasChange)
         {
             return false;

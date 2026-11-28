@@ -117,7 +117,7 @@ internal static partial class UiaNative
     public static partial int UiaDisconnectProvider(IRawElementProviderSimple provider);
 
     [LibraryImport("oleaut32.dll")]
-    public static unsafe partial nint SafeArrayCreateVector(ushort variantType, int lowerBound, uint elements);
+    public static partial nint SafeArrayCreateVector(ushort variantType, int lowerBound, uint elements);
 
     [LibraryImport("oleaut32.dll")]
     public static unsafe partial int SafeArrayPutElement(nint array, int* index, void* value);

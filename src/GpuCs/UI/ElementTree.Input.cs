@@ -12,7 +12,7 @@ public sealed partial class ElementTree<TMsg>
     private int _held = -1;      // the element with OnDrag that holds the pointer
     private int _moveOwner = -1; // the element with OnPointerMove the pointer was last over
     private PointerDrag? _heldDrag; // the held element's drag and message, kept to give it up after the element is gone
-    private TMsg _heldMessage = default!;
+    private TMsg _heldMessage = default;
     private bool _heldGivenUp;
 
     private bool TakesFocus(int node) => _nodes[node].HasInput && _inputs[node].TakesFocus;
