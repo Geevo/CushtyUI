@@ -2427,6 +2427,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.TextStart = start;
         desc.TextLength = CharCount - start;
         desc.Text.Size = Theme.FontSize * TextScale;
+        desc.Text.Direction = Theme.TextDirection;
         desc.Paint.TextColor = Theme.Text;
         return element;
     }

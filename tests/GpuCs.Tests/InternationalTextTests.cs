@@ -170,6 +170,58 @@ public class InternationalTextTests
         await Assert.That(leftmost - code.X).IsLessThan(20f);
     }
 
+    internal sealed class NameApp : UiApp<int>
+    {
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(20);
+            ui.Text("שלום.txt", key: 1, role: Role.Group, label: "Name")
+                .Width(400)
+                .TextColor(new ColorF(1, 1, 1, 1));
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // The leftmost lit pixel of a file's name, from its box's left edge.
+    private static float NameStart(FontLibrary fonts, Theme theme)
+    {
+        using var host = new HeadlessHost(
+            new NameApp { Theme = theme }, new HeadlessOptions { Width = 500, Height = 100, Fonts = fonts });
+        host.Settle();
+        RectF name = host.Find("Name").Bounds;
+        RgbaImage image = host.Capture();
+        int leftmost = int.MaxValue;
+        for (int y = (int)name.Y; y < (int)name.Bottom; y++)
+        {
+            for (int x = (int)name.X; x < (int)name.Right; x++)
+            {
+                if (image.Pixel(x, y)[0] > 80)
+                {
+                    leftmost = Math.Min(leftmost, x);
+                    break;
+                }
+            }
+        }
+
+        return leftmost - name.X;
+    }
+
+    // An app port showing archive names had to set each text's direction, or a Hebrew name aligned right and showed
+    // as "txt.שלום"; a theme sets it once for every text that doesn't set its own.
+    [Test]
+    public async Task AThemeSetsTheDirectionOfTextThatSetsNone()
+    {
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, "שלום", "Hebrew font");
+        float byDefault = NameStart(fonts, Theme.Dark);
+        float leftToRight = NameStart(fonts, Theme.Dark with { TextDirection = TextDirection.LeftToRight });
+        await Assert.That(byDefault).IsGreaterThan(200f);
+        await Assert.That(leftToRight).IsLessThan(4f);
+    }
+
     [Test]
     public async Task NumbersInsideRightToLeftTextStayLeftToRight()
     {
