@@ -119,6 +119,41 @@ public readonly partial struct Element<TMsg>
     [SetsNothingForNone]
     public Element<TMsg> PressedFill(ColorF? value) => value.HasValue ? PressedFill(value.Value) : this;
 
+    /// <summary>As <see cref="HoverTextColor(ColorF)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> HoverTextColor(ColorF? value) => value.HasValue ? HoverTextColor(value.Value) : this;
+
+    /// <summary>As <see cref="PressedTextColor(ColorF)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> PressedTextColor(ColorF? value) => value.HasValue ? PressedTextColor(value.Value) : this;
+
+    /// <summary>As <see cref="HoverBorder(ColorF)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> HoverBorder(ColorF? value) => value.HasValue ? HoverBorder(value.Value) : this;
+
+    /// <summary>As <see cref="DragOverFill(ColorF)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> DragOverFill(ColorF? value) => value.HasValue ? DragOverFill(value.Value) : this;
+
+    /// <summary>As <see cref="DragOverBorder(ColorF)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> DragOverBorder(ColorF? value) => value.HasValue ? DragOverBorder(value.Value) : this;
+
+    /// <summary>As <see cref="DragOverBorder(Outline)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> DragOverBorder(Outline? value) => value.HasValue ? DragOverBorder(value.Value) : this;
+
+    /// <summary>As <see cref="HoverBorder(Outline)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> HoverBorder(Outline? value) => value.HasValue ? HoverBorder(value.Value) : this;
+
     /// <summary>As <see cref="Radius(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
     [SetsNothingForNone]

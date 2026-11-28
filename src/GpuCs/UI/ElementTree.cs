@@ -4971,17 +4971,36 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             state = node.Parent >= 0 ? FindUp(node.Parent, pressable: false) : -1;
         }
 
-        if (state >= 0 && state == _pressed && paint.HasPressedFill)
+        bool pressed = state >= 0 && state == _pressed;
+        bool hovered = state >= 0 && (state == _hovered || state == _pressed || HoversInside(state));
+        bool dragOver = index == _dragTarget && _dragTarget >= 0;
+        if (pressed && paint.HasPressedFill)
         {
             fill = paint.PressedFill;
         }
-        else if (state >= 0 && (state == _hovered || state == _pressed || HoversInside(state)) && paint.HasHoverFill)
+        else if (hovered && paint.HasHoverFill)
         {
             fill = paint.HoverFill;
         }
 
+        if (dragOver && paint.HasDragOverFill)
+        {
+            fill = paint.DragOverFill;
+        }
+
         ColorF borderColor = paint.BorderColor;
         float borderWidth = paint.BorderWidth;
+        if (dragOver && paint.HasDragOverBorder)
+        {
+            borderColor = paint.DragOverBorderColor;
+            borderWidth = paint.DragOverBorderWidth >= 0 ? paint.DragOverBorderWidth : borderWidth;
+        }
+        else if (hovered && paint.HasHoverBorder)
+        {
+            borderColor = paint.HoverBorderColor;
+            borderWidth = paint.HoverBorderWidth >= 0 ? paint.HoverBorderWidth : borderWidth;
+        }
+
         Vector4 sides = paint.BorderSides;
         BorderLine line = paint.BorderLine;
         if (index == RingOwner(_focused) && !_quietFocus && !IsListContainer(index) && !node.NoFocusRing)
@@ -5171,9 +5190,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentGlassText = paint.GlassText;
         }
 
+        ColorF ownTextColor = paint.TextColor;
+        if (pressed && paint.HasPressedTextColor)
+        {
+            ownTextColor = paint.PressedTextColor;
+        }
+        else if (hovered && paint.HasHoverTextColor)
+        {
+            ownTextColor = paint.HoverTextColor;
+        }
+
         ColorF textColor = node.ShowsPlaceholder
-            ? paint.TextColor with { A = paint.TextColor.A * PlaceholderAlpha }
-            : paint.TextColor;
+            ? ownTextColor with { A = ownTextColor.A * PlaceholderAlpha }
+            : ownTextColor;
         bool drawsText = node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0;
         if (drawsText && (!node.HasSentTextColor || node.SentTextColor != textColor))
         {
@@ -9376,7 +9405,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         for (int ancestor = _nodes[node].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
         {
-            if (_nodes[ancestor].Paint.HasHoverFill)
+            if (_nodes[ancestor].Paint.HasHoverPaint)
             {
                 SyncInteraction(ancestor);
             }
@@ -9402,7 +9431,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 SyncPaint(child, interaction: true);
             }
 
-            if (!sharer.HasClick && !sharer.Paint.HasHoverFill || sharer.Paint.SharesHover)
+            if (!sharer.HasClick && !sharer.Paint.HasHoverPaint || sharer.Paint.SharesHover)
             {
                 SyncSharers(child); // below another owner: its own
             }
@@ -9491,7 +9520,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue; // it follows the one above
             }
 
-            bool lights = pressable ? current.Paint.HasPressedFill || current.Draggable : current.Paint.HasHoverFill;
+            bool lights = pressable ? current.Paint.HasPressedPaint || current.Draggable : current.Paint.HasHoverPaint;
             if (current.HasClick || lights)
             {
                 return node;

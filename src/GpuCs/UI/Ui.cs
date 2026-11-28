@@ -3366,6 +3366,76 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
+    /// The text's colour while the pointer is over the element, as CSS's <c>:hover { color }</c>: a muted icon
+    /// button that comes up to the text's colour, a link that darkens. Drawn by the compositor, with no render. A
+    /// part of a row that changes with the row takes <see cref="SharesHover"/> too.
+    /// </summary>
+    public Element<TMsg> HoverTextColor(ColorF color)
+    {
+        Desc.Paint.HoverTextColor = color;
+        Desc.Paint.HasHoverTextColor = true;
+        return this;
+    }
+
+    /// <summary>The text's colour while the element is pressed, in place of <see cref="HoverTextColor"/>.</summary>
+    public Element<TMsg> PressedTextColor(ColorF color)
+    {
+        Desc.Paint.PressedTextColor = color;
+        Desc.Paint.HasPressedTextColor = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The border's colour while the pointer is over the element, at the width <see cref="Border(float, ColorF)"/>
+    /// gave: a field or card whose edge comes up on hover. The focus ring still wins while it has the focus.
+    /// </summary>
+    public Element<TMsg> HoverBorder(ColorF color) => HoverBorder(-1, color);
+
+    /// <summary>The border while the pointer is over the element, its width and colour.</summary>
+    public Element<TMsg> HoverBorder(float width, ColorF color)
+    {
+        Desc.Paint.HoverBorderColor = color;
+        Desc.Paint.HoverBorderWidth = width;
+        Desc.Paint.HasHoverBorder = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The fill while a drag inside the app is over this drop target (<see cref="OnDrop"/>), in place of working out
+    /// <c>ui.IsDragOver(drop)</c> in the render: the target under the drag lights up and the one it left goes back.
+    /// Give it only while the drag is one the target takes, <c>.DragOverFill(takesFiles ? lit : null)</c>.
+    /// </summary>
+    public Element<TMsg> DragOverFill(ColorF color)
+    {
+        Desc.Paint.DragOverFill = color;
+        Desc.Paint.HasDragOverFill = true;
+        return this;
+    }
+
+    /// <summary>The border's colour while a drag is over this drop target, at the width it has.</summary>
+    public Element<TMsg> DragOverBorder(ColorF color) => DragOverBorder(-1, color);
+
+    /// <summary>
+    /// The border while a drag is over this drop target, as an <see cref="Outline"/>: <c>(2, t.Accent)</c>.
+    /// </summary>
+    public Element<TMsg> DragOverBorder(Outline outline) => DragOverBorder(Widest(outline.Widths), outline.Color);
+
+    /// <summary>The border while the pointer is over the element, as an <see cref="Outline"/>.</summary>
+    public Element<TMsg> HoverBorder(Outline outline) => HoverBorder(Widest(outline.Widths), outline.Color);
+
+    private static float Widest(Edges widths) =>
+        MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom));
+
+    /// <summary>The border while a drag is over this drop target, its width and colour.</summary>
+    public Element<TMsg> DragOverBorder(float width, ColorF color)
+    {
+        Desc.Paint.DragOverBorderColor = color;
+        Desc.Paint.DragOverBorderWidth = width;
+        Desc.Paint.HasDragOverBorder = true;
+        return this;
+    }
+
+    /// <summary>
     /// A drop shadow (CSS box-shadow): offset, blur radius and colour in logical px, and a spread that grows the shape.
     /// It follows the corner radius, animates with the element's spring, and isn't drawn under the element.
     /// </summary>

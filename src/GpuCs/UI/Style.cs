@@ -397,6 +397,31 @@ public record struct PaintStyle
     public ColorF PressedFill;
     public bool HasHoverFill;
     public bool HasPressedFill;
+    /// <summary>The text's colour while hovered, or while the owner is with <see cref="SharesHover"/>.</summary>
+    public ColorF HoverTextColor;
+    /// <summary>The text's colour while pressed.</summary>
+    public ColorF PressedTextColor;
+    /// <summary>
+    /// The border's colour while hovered, and its width when <see cref="HoverBorderWidth"/> isn't negative.
+    /// </summary>
+    public ColorF HoverBorderColor;
+    public float HoverBorderWidth;
+    /// <summary>The fill while a drag inside the app is over this drop target.</summary>
+    public ColorF DragOverFill;
+    /// <summary>The border's colour while a drag is over this drop target, and its width unless negative.</summary>
+    public ColorF DragOverBorderColor;
+    public float DragOverBorderWidth;
+    public bool HasHoverTextColor;
+    public bool HasPressedTextColor;
+    public bool HasHoverBorder;
+    public bool HasDragOverFill;
+    public bool HasDragOverBorder;
+
+    /// <summary>Whether anything about it changes while hovered: it lights up as a button does.</summary>
+    public readonly bool HasHoverPaint => HasHoverFill || HasHoverTextColor || HasHoverBorder;
+
+    /// <summary>Whether anything about it changes while pressed.</summary>
+    public readonly bool HasPressedPaint => HasPressedFill || HasPressedTextColor;
     /// <summary>
     /// Shown only while the pointer is over the nearest element above it that reacts to hover (a row with a hover
     /// fill or a click), or the focus is inside that element. Set by <c>ShowOnHover</c>.

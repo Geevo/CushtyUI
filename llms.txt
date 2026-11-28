@@ -139,6 +139,9 @@ means the dialog's element (`click "Refund" button`).
   `SubMenu` hold `MenuItem`, `MenuCheck`, `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a
   group, lined up with the items' labels; a
   menu that may outgrow a short window takes `.Scroll(ScrollMode.Vertical)` and is its items' height until it can't be.
+- A look for a state, chained, with no re-render: `.HoverFill(t.Hover)`, `.HoverTextColor(t.Accent)`,
+  `.HoverBorder(t.Accent)`, `.PressedFill(t.Pressed)`, `.PressedTextColor(...)`, and on a drop target
+  `.DragOverFill(lit).DragOverBorder(litBorder)`, where `ColorF? lit` is null unless the drag is one it takes.
 - Drags from other apps: `.OnFileDrop(DropCommand)` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
   in the command;
   `ui.OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and

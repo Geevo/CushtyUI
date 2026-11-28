@@ -257,11 +257,12 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             "Drop each file in its group. The group under the drag lights up. A disabled source doesn't drag, and " +
             "a disabled target takes nothing: the contract is locked, and the archive is closed."))
         {
-            bool overTray = ui.IsDragOver(DropInTrayCommand) && DraggingIn(FilePayload, SortFiles.Length);
-            ColorF trayBorder = overTray ? theme.Accent : theme.Border;
+            // Lit by gpu-cs while a file is dragged over it; only a file's drag lights it.
+            ColorF? trayLit = DraggingIn(FilePayload, SortFiles.Length) ? theme.Accent : null;
             using (ui.Row(key: 1, role: Role.Group, label: "Unsorted")
                 .MinHeight(64).FillWidth().Padding(12).Gap(8).AlignItems(Align.Center).WrapItems()
-                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, trayBorder).OnDrop(DropInTrayCommand))
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border).DragOverBorder(trayLit)
+                .OnDrop(DropInTrayCommand))
             {
                 if (placed == SortFiles.Length)
                 {
@@ -307,14 +308,15 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
     {
         bool closed = bucket == ArchiveBucket;
         Command drop = DropInBucketCommand(bucket);
-        bool over = ui.IsDragOver(drop) && DraggingIn(FilePayload, SortFiles.Length);
-        ColorF fill = over ? theme.Accent.WithAlpha(0.12f) : StageFill(theme);
-        float borderWidth = over ? 2 : 1;
-        ColorF border = over ? theme.Accent : theme.Border;
+        // Lit by gpu-cs while a file is dragged over it; only a file's drag lights it.
+        bool takesFiles = DraggingIn(FilePayload, SortFiles.Length);
+        ColorF? lit = takesFiles ? theme.Accent.WithAlpha(0.12f) : null;
+        Outline? litBorder = takesFiles ? (2, theme.Accent) : null;
         ColorF iconColor = closed ? theme.MutedText : theme.AccentText;
         using (ui.Column(key: bucket + 1, role: Role.Group, label: BucketNames[bucket])
             .Width(212).MinHeight(150).Padding(12).Gap(8)
-            .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border)
+            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border)
+            .DragOverFill(lit).DragOverBorder(litBorder)
             .Disabled(closed).OnDrop(drop))
         {
             using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))

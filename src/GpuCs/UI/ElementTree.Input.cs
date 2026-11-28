@@ -127,7 +127,7 @@ public sealed partial class ElementTree<TMsg>
         _held = node;
         _heldDrag = _inputs[node].Drag;
         _heldMessage = _inputs[node].DragMessage;
-        if (_nodes[node].Paint.HasPressedFill)
+        if (_nodes[node].Paint.HasPressedPaint)
         {
             _pressed = node;
             SyncPaint(node, interaction: true);
