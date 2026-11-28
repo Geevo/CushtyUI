@@ -641,7 +641,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         if (arguments.Count != 1
             || arguments[0].Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "Value" } value
             || !Tests(statement.Condition, value.Expression.ToString())
-            || !HasOverload(setter, type => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T))
+            || !HasOverload(setter, type => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            || !ReadsFreely(context, value.Expression))
         {
             return;
         }
@@ -650,6 +651,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(
             Diagnostic.Create(SetterInAnIf, statement.IfKeyword.GetLocation(), name + "(...)", given, "null"));
     }
+
+    // Whether reading the nullable once in place of twice changes nothing: a local, a parameter or a field. A property
+    // or a call may do something each time it's read, so the chain would do less than the if.
+    private static bool ReadsFreely(SyntaxNodeAnalysisContext context, ExpressionSyntax nullable) =>
+        context.SemanticModel.GetSymbolInfo(nullable, context.CancellationToken).Symbol
+            is ILocalSymbol or IParameterSymbol or IFieldSymbol;
 
     // Whether the element has an overload of the setter taking one parameter of the kind asked for, marked
     // [SetsNothingForNone]: Wrap(false) on a paragraph says something of its own, so isn't one.

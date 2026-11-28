@@ -313,6 +313,51 @@ public class TextTreeTests
         await Assert.That(colors[2]).IsEqualTo(grey);
     }
 
+    // The spans were made, characters and all, as the next element was added: by then that element had started its
+    // own text, so the label after the paragraph read "Afteralpha beta gamma", and the first span took its line.
+    [Test]
+    public async Task TheElementAfterAStyledParagraphKeepsItsTextAndLine()
+    {
+        var (_, ui, _) = Make();
+        ui.Reset(400, 300);
+        ReadOnlySpan<SpanLook> looks = [new(Bold: true), new(Bold: true)];
+        int count = 3;
+        ui.Paragraph(Greeting, looks, key: 1).Font(FontId.Monospace);
+        ui.Text("After", key: 2);
+        ui.Paragraph(Greeting, looks, key: 3).Font(FontId.Monospace);
+        ui.Text($"{count} more", key: 4);
+        ui.FlushStyledSpans();
+        var spans = new List<string>();
+        var labels = new List<string>();
+        var spanFiles = new List<string?>();
+        var labelLines = new List<int>();
+        for (int index = 0; index < ui.Count; index++)
+        {
+            ref ElementDesc<Msg> desc = ref ui.Items[index];
+            if (!desc.HasText || desc.IsParagraph)
+            {
+                continue;
+            }
+
+            string text = new(ui.Chars.AsSpan(desc.TextStart, desc.TextLength));
+            if (desc.IsSpan)
+            {
+                spans.Add(text);
+                spanFiles.Add(desc.SourceFile);
+            }
+            else
+            {
+                labels.Add(text);
+                labelLines.Add(desc.SourceFile == null ? 0 : desc.SourceLine);
+            }
+        }
+
+        await Assert.That(string.Join("|", labels)).IsEqualTo("After|3 more");
+        await Assert.That(string.Join("|", spans)).IsEqualTo("alpha| beta |gamma|alpha| beta |gamma");
+        await Assert.That(labelLines.All(line => line > 0)).IsTrue();
+        await Assert.That(spanFiles.All(file => file == null)).IsTrue();
+    }
+
     // A run is a span with its look and the text between runs a span of the paragraph's own look, in order.
     [Test]
     public async Task AStyledTextsRunsAreSpansWithTheirLooks()

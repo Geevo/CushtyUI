@@ -316,6 +316,14 @@ public class UiAnalyzerTests
             row.Disabled();
         }
 
+        // A property is read twice by the if and once by the chain: it may do something each time, so it stays.
+        if (NextTint.HasValue)
+        {
+            row.Fill(NextTint.Value);
+        }
+
         ui.Box(key: 2).Center(_busy).Fill(tint);
+        """, helpers: """
+        private static ColorF? NextTint => null;
         """);
 }

@@ -2241,7 +2241,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     // A styled paragraph's spans start from its settings, including those chained after the call
     // (.Font(FontId.Monospace)), so they're made once the chain is done: when the next element comes, a container
-    // closes or the render ends (FlushStyledSpans). None are made where the paragraph keeps the ones it has.
+    // closes or the render ends (FlushStyledSpans). Their characters go in now, as the call's own: by the time the
+    // spans are made, the next element may have started writing its text. None are made where the paragraph keeps
+    // the ones it has.
     private Element<TMsg> StyledSpans(Element<TMsg> paragraph, StyledText text, ReadOnlySpan<SpanLook> looks)
     {
         FlushStyledSpans();
@@ -2262,11 +2264,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         looks.CopyTo(_pendingLooks);
         _pendingLookCount = looks.Length;
         _pendingText = text;
+        _pendingTextStart = CharCount;
+        AppendChars(text.Text);
         _pendingParagraph = paragraph.Index;
         return paragraph;
     }
 
     private int _pendingParagraph = -1;
+    private int _pendingTextStart;
     private StyledText? _pendingText;
     private SpanLook[] _pendingLooks = new SpanLook[8];
     private int _pendingLookCount;
@@ -2282,20 +2287,24 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         int paragraph = _pendingParagraph;
         StyledText text = _pendingText!;
         ReadOnlySpan<SpanLook> looks = _pendingLooks.AsSpan(0, _pendingLookCount);
+        int textStart = _pendingTextStart;
         _pendingParagraph = -1;
         _pendingText = null;
+        // The line set for the element coming next is its own: the spans take none.
+        string? sourceFile = _sourceFile;
+        _sourceFile = null;
         Push(paragraph);
-        ReadOnlySpan<char> chars = text.Text;
+        int length = text.Text.Length;
         int at = 0;
         int key = 0;
         foreach (StyledRun run in text.Runs)
         {
             if (run.Start > at)
             {
-                PlainSpan(chars[at..run.Start], key++);
+                SpanOver(textStart + at, run.Start - at, key++);
             }
 
-            Element<TMsg> span = PlainSpan(chars.Slice(run.Start, run.Length), key++);
+            Element<TMsg> span = SpanOver(textStart + run.Start, run.Length, key++);
             if ((uint)run.Look < (uint)looks.Length)
             {
                 Restyle(span, looks[run.Look]);
@@ -2304,19 +2313,21 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             at = run.Start + run.Length;
         }
 
-        if (at < chars.Length)
+        if (at < length)
         {
-            PlainSpan(chars[at..], key);
+            SpanOver(textStart + at, length - at, key);
         }
 
         Pop();
+        _sourceFile = sourceFile;
     }
 
-    private Element<TMsg> PlainSpan(ReadOnlySpan<char> text, int key)
+    // A span of characters already in the arena.
+    private Element<TMsg> SpanOver(int start, int length, int key)
     {
-        int start = CharCount;
-        AppendChars(text);
-        return NewSpan(start).Key(key);
+        Element<TMsg> span = NewSpan(start).Key(key);
+        Items[span.Index].TextLength = length;
+        return span;
     }
 
     private static void Restyle(Element<TMsg> span, SpanLook look)
