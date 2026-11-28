@@ -663,4 +663,35 @@ public class MarkdownTests
         host.Settle();
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("badge.png nope.png https://ci.example");
     }
+
+    // A drag over a numbered list took its "1." and "2." with the items' text, where a browser leaves a list's
+    // markers out, as they are drawn, not text.
+    [Test]
+    public async Task ADragOverAListLeavesItsNumbersOut()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SelectApp("Steps:\n\n1. First item\n2. Second item\n\nDone.");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF from = host.Find("Steps:", Role.Text).Bounds, to = host.Find("Done.", Role.Text).Bounds;
+        host.DragTo(from.X + 1, from.Center.Y, to.Right - 1, to.Center.Y);
+        char[] buffer = [];
+        int length = app.Tree.GetSelectedText(ref buffer);
+        await Assert.That(new string(buffer, 0, length)).IsEqualTo("Steps:\nFirst item\nSecond item\nDone.");
+    }
+
+    internal sealed class SelectApp(string markdown) : UiApp<PickMsg>
+    {
+        private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, fillWidth: true).Selectable().Begin())
+            {
+                ui.Markdown(_document, key: 2);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message) { }
+    }
 }

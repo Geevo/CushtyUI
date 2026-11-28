@@ -243,6 +243,7 @@ public sealed partial class ElementTree<TMsg>
             && !node.ShowsPlaceholder
             && _editors[index] == null
             && node.Part != ControlPart.RichBlock
+            && node.Role != Role.Decoration // drawn, not text: a list's number, as a browser's ::marker
             && _texts[index] != null;
     }
 
