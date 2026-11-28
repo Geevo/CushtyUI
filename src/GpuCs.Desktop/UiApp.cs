@@ -819,9 +819,28 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 tree.HoldScroll(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
             }
 
+            if (platformEvent.Kind == PlatformEventKind.TouchDown)
+            {
+                _touchedHit = PointerHit(tree, ui, platformEvent.X, platformEvent.Y);
+            }
+
             int made = _touch.Touch(in platformEvent, ui.Now, _touchMade);
+            bool stale = false;
             for (int i = 0; i < made; i++)
             {
+                // A tap is pressed as it lifts: on what the finger went down on, and not at all if something else
+                // came there since (a dialog opened while the finger was down, a row moved under it).
+                PlatformEventKind kind = _touchMade[i].Kind;
+                if (kind == PlatformEventKind.PointerDown)
+                {
+                    stale = PointerHit(tree, ui, _touchMade[i].X, _touchMade[i].Y) != _touchedHit;
+                }
+
+                if (stale && kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp)
+                {
+                    continue;
+                }
+
                 OnEvent(ui, in _touchMade[i]);
             }
 
@@ -2682,6 +2701,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     /// <summary>This window's context once started (for windows of the app that work with it).</summary>
     internal UiContext? Context => _context;
     private readonly TouchGestures _touch = new();
+    private int _touchedHit = -1; // what was under the finger as it went down
     private readonly PlatformEvent[] _touchMade = new PlatformEvent[4];
     private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
 

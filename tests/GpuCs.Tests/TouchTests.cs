@@ -13,7 +13,12 @@ internal sealed class TouchApp : UiApp<TouchMsg>
 {
     public const int Rows = 40, RowHeight = 30, ListHeight = 300;
     public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Row {row}")];
+    public const int Discard = -1;
     public readonly int[] Clicks = new int[Rows];
+    public bool Asking;
+    public int Discards;
+
+    public void Rerender() => Invalidate();
 
     protected override void Render(Ui<TouchMsg> ui)
     {
@@ -25,9 +30,27 @@ internal sealed class TouchApp : UiApp<TouchMsg>
                 ui.Text(Names[row]).Key(row).Height(RowHeight).Padding(8, 6).OnClick(new TouchMsg(row));
             }
         }
+
+        if (Asking)
+        {
+            using (ui.Dialog(key: 2, label: "Unsaved").Begin())
+            {
+                ui.Button(new TouchMsg(Discard), "Discard").Key(1);
+            }
+        }
     }
 
-    protected override void Update(UiContext ui, TouchMsg message) => Clicks[message.Row]++;
+    protected override void Update(UiContext ui, TouchMsg message)
+    {
+        if (message.Row == Discard)
+        {
+            Discards++;
+        }
+        else
+        {
+            Clicks[message.Row]++;
+        }
+    }
 }
 
 // A finger on a touch screen came as SDL's mouse events made from it: a tap clicked, but a pan was a press and a drag,
@@ -66,6 +89,66 @@ public class TouchTests
             await Assert.That(app.Clicks[3]).IsEqualTo(1);
             await Assert.That(app.Clicks.Sum()).IsEqualTo(1);
             await Assert.That(host.Find("Row 3").Is(SemanticState.Hovered)).IsFalse();
+        }
+    }
+
+    // A tap was pressed as it lifted, on what was there then: a finger that went down on the list and lifted where a
+    // dialog had opened since pressed the dialog's Discard. It presses nothing when what's under it changed.
+    [Test]
+    public async Task ATapPressesNothingThatCameUnderTheFingerAfterItWentDown()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            app.Asking = true;
+            app.Rerender();
+            host.Settle();
+            RectF discard = host.Find("Discard", Role.Button).Bounds;
+            float x = discard.X + (discard.Width / 2), y = discard.Y + (discard.Height / 2);
+            app.Asking = false;
+            app.Rerender();
+            host.Settle();
+            host.TouchDown(x, y);
+            app.Asking = true;
+            app.Rerender();
+            host.Settle();
+            host.TouchUp(x, y);
+            host.Settle();
+            await Assert.That(app.Discards).IsEqualTo(0);
+            await Assert.That(app.Clicks.Sum()).IsEqualTo(0);
+
+            // A tap on it now that it's there presses it.
+            host.Tap(x, y);
+            host.Settle();
+            await Assert.That(app.Discards).IsEqualTo(1);
+        }
+    }
+
+    // Touch events can come far apart. A finger that lifted 140 px from where it went down, with no move between, was
+    // a tap on the row it began on; with moves 10 and 40 px along, the lift's 100 px more didn't scroll. Where it
+    // lifts is a move too, and what's past the slop scrolls however few moves came.
+    [Test]
+    [Arguments(0)]
+    [Arguments(2)]
+    public async Task AFewFarApartTouchEventsPanTheWholeWay(int moves)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.TouchDown(100, 250);
+            if (moves > 0)
+            {
+                host.TouchMove(100, 240);
+                host.TouchMove(100, 210);
+            }
+
+            host.Advance(0.3); // held still before it lifts, so it doesn't fling
+            host.TouchUp(100, 110);
+            host.Settle();
+            await Assert.That(Scrolled(host)).IsEqualTo(140 - TouchGestures.Slop).Within(1f);
+            await Assert.That(app.Clicks.Sum()).IsEqualTo(0);
         }
     }
 

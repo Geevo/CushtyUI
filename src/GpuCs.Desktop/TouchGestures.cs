@@ -134,11 +134,12 @@ public sealed class TouchGestures
                 return 0;
             }
 
-            // A pan from here: the slop itself doesn't scroll, so the page doesn't jump as it starts.
+            // A pan from the slop's edge on the way here: the slop itself doesn't scroll, so the page doesn't jump
+            // as it starts, and what's past it does, though the finger's first move reported was already far.
             _panning = true;
-            _lastX = touch.X;
-            _lastY = touch.Y;
-            return 0;
+            float away = MathF.Sqrt((awayX * awayX) + (awayY * awayY));
+            _lastX = _startX + (awayX * Slop / away);
+            _lastY = _startY + (awayY * Slop / away);
         }
 
         // The content follows the finger: a finger moving up moves it up, a positive delta.
@@ -157,12 +158,15 @@ public sealed class TouchGestures
     private int Up(in PlatformEvent touch, double now, Span<PlatformEvent> made)
     {
         _down = false;
+
+        // Where it lifts is its last move: a finger that went past the slop with no move between pans, and one
+        // panning scrolls the way from its last move.
+        int scrolled = Move(in touch, now, made);
         if (_panning)
         {
             _panning = false;
-            int count = Move(in touch, now, made);
             StartFling(now);
-            return count;
+            return scrolled;
         }
 
         if (_stoppedFling)

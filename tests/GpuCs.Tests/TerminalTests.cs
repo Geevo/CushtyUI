@@ -82,6 +82,27 @@ public class TerminalTests
         await Assert.That(buffer.LineString(buffer.ScreenStart + 1)).IsEqualTo("ef");
     }
 
+    // A cell a UTF-16 unit, a character past U+FFFF in the last column wrapped between its halves, leaving two lines
+    // no encoding can hold. It wraps whole, and a buffer one column wide, which can't hold it, shows U+FFFD.
+    [Test]
+    public async Task ACharacterPastUFFFFWrapsWhole()
+    {
+        var strict = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+        var buffer = new TerminalBuffer(4, 3, scrollback: 5);
+        buffer.Write("abc\U0001F600d");
+        await Assert.That(buffer.LineString(buffer.ScreenStart)).IsEqualTo("abc ");
+        await Assert.That(buffer.LineString(buffer.ScreenStart + 1)).IsEqualTo("\U0001F600d");
+        for (int line = 0; line < buffer.LineCount; line++)
+        {
+            _ = strict.GetByteCount(buffer.LineString(line));
+        }
+
+        var narrow = new TerminalBuffer(1, 3, scrollback: 5);
+        narrow.Write("\U0001F600a");
+        await Assert.That(narrow.LineString(narrow.ScreenStart)).IsEqualTo("\uFFFD");
+        await Assert.That(narrow.LineString(narrow.ScreenStart + 1)).IsEqualTo("a");
+    }
+
     internal sealed class DrawApp : UiApp<TermMsg>
     {
         public readonly TerminalBuffer Buffer = new(40, 6, scrollback: 100);

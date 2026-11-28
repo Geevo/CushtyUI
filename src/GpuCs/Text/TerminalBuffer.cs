@@ -57,7 +57,8 @@ public readonly record struct TerminalStyle(
 /// backspaces and tabs; SGR (bold, faint, italic, underline, inverse, strikethrough, the 16 colours, the 256 and
 /// RGB); cursor moves, erasing in the line and the screen, inserting and deleting characters and lines, a scroll
 /// region, saving the cursor, the alternate screen and showing or hiding the cursor. Window titles and other OSC
-/// strings are read and left out. A character is one cell: wide characters take one.
+/// strings are read and left out. A character is one cell: wide characters take one, and one past U+FFFF two, its
+/// UTF-16 halves, which wrap together.
 /// </summary>
 public sealed class TerminalBuffer
 {
@@ -95,6 +96,9 @@ public sealed class TerminalBuffer
     }
 
     private readonly int _scrollback;
+
+    // A character past U+FFFF in a buffer one column wide was written as U+FFFD: its second half is left out.
+    private bool _dropLowSurrogate;
 
     // The main screen's lines, scrollback first, as a ring: _start is the oldest, _count of them.
     private Line[] _lines;
@@ -379,6 +383,26 @@ public sealed class TerminalBuffer
 
     private void Put(char character)
     {
+        // A character past U+FFFF is two UTF-16 halves in two cells, kept on one line: one that would start in the
+        // last column wraps whole, a blank left where it would have begun. A line one column wide holds neither half.
+        if (char.IsHighSurrogate(character) && !_wrapPending && CursorColumn == Columns - 1)
+        {
+            if (Columns == 1)
+            {
+                Put('\uFFFD');
+                _dropLowSurrogate = true;
+                return;
+            }
+
+            Put(' ');
+        }
+        else if (char.IsLowSurrogate(character) && _dropLowSurrogate)
+        {
+            _dropLowSurrogate = false;
+            return;
+        }
+
+        _dropLowSurrogate = false;
         if (_wrapPending)
         {
             CursorColumn = 0;
