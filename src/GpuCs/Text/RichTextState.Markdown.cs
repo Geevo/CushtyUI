@@ -16,13 +16,35 @@ public sealed partial class RichTextState
         return state;
     }
 
+    // A part of a larger document, read with the definitions found across all of it.
+    internal static RichTextState FromMarkdown(string markdown, Dictionary<string, string>? references)
+    {
+        var state = new RichTextState(markdown.Length + 16);
+        state.SetMarkdown(markdown, references);
+        return state;
+    }
+
+    // The reference definitions in a whole document, label (normalised) to address, or null for none.
+    internal static Dictionary<string, string>? FindReferences(string markdown)
+    {
+        if (!markdown.Contains("]:", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var reader = new MarkdownReader(new RichTextState(16));
+        return reader.FindDefinitions(markdown);
+    }
+
     /// <summary>Replaces the document with one read from Markdown.</summary>
-    public void SetMarkdown(ReadOnlySpan<char> markdown)
+    public void SetMarkdown(ReadOnlySpan<char> markdown) => SetMarkdown(markdown, null);
+
+    private void SetMarkdown(ReadOnlySpan<char> markdown, Dictionary<string, string>? references)
     {
         _length = 0;
         _linkCount = 0;
         _linkIds?.Clear();
-        new MarkdownReader(this).Read(markdown);
+        new MarkdownReader(this, references).Read(markdown);
         if (_length == 0 || _text[_length - 1] != BlockSeparator)
         {
             AppendRaw(BlockSeparator, NewTerminator(RichBlockKind.Paragraph, 0));

@@ -4,7 +4,8 @@ public sealed partial class RichTextState
 {
     // Reads Markdown into the state's buffers (which the caller has emptied): a line at a time into blocks,
     // then each block's text through CommonMark's inline rules.
-    private sealed class MarkdownReader(RichTextState document)
+    // references: those of the larger document this is a part of, which its own add to.
+    private sealed class MarkdownReader(RichTextState document, Dictionary<string, string>? references = null)
     {
         private readonly RichTextState _document = document;
         private readonly System.Text.StringBuilder _raw = new(); // the open block's text, lines joined by '\n'
@@ -18,7 +19,8 @@ public sealed partial class RichTextState
         private bool _indented; // the open code block is indented, not fenced
         private int _pendingBlanks; // blank lines inside an indented code block, not yet known to be in it
 
-        private Dictionary<string, string>? _references; // a reference definition's label, normalised: its address
+        // a reference definition's label, normalised: its address
+        private Dictionary<string, string>? _references = references;
         private HashSet<int>? _definitionLines; // the lines that are definitions, read and not shown
 
         public void Read(ReadOnlySpan<char> markdown)
@@ -56,7 +58,7 @@ public sealed partial class RichTextState
 
         // The reference definitions, [label]: address "title", each on a line of its own outside code, after a blank
         // line, a heading, a code block or another definition, as one can't go on a paragraph; the first holds.
-        private void FindDefinitions(ReadOnlySpan<char> markdown)
+        public Dictionary<string, string>? FindDefinitions(ReadOnlySpan<char> markdown)
         {
             int position = 0;
             bool canStart = true;
@@ -97,6 +99,8 @@ public sealed partial class RichTextState
                 position = end
                     + (markdown[end] == '\r' && end + 1 < markdown.Length && markdown[end + 1] == '\n' ? 2 : 1);
             }
+
+            return _references;
         }
 
         // [label]: address, or <address>, with an optional title after it, and nothing else on the line.

@@ -736,6 +736,24 @@ public class MarkdownTests
         await Assert.That(html).DoesNotContain("guide.md</p>");
     }
 
+    // A document split at its fences and tables read each part alone, so a definition reached only its own part.
+    [Test]
+    public async Task ADocumentsReferencesReachAcrossItsCodeAndTables()
+    {
+        MarkdownDocument document = MarkdownDocument.Parse(
+            "See [the guide][g].\n\n```\n[x]: no.md\n```\n[g]: docs/guide.md\n\n[m]: more.md\n\n```\ncode\n```\n\n"
+            + "Then [more][m].\n\n| Link |\n|---|\n| [cell][m] |\n\nAnd [the guide][g].");
+        IReadOnlyList<MarkdownPart> parts = document.Parts;
+        string Html(int part) => parts[part].Rich!.ToHtml();
+        string kinds = string.Join(" ", parts.Select(part => part.Kind));
+        await Assert.That(kinds).IsEqualTo("Rich Code Code Rich Table Rich");
+        await Assert.That(Html(0)).IsEqualTo("<p>See <a href=\"docs/guide.md\">the guide</a>.</p>");
+        await Assert.That(parts[1].Code).IsEqualTo("[x]: no.md");
+        await Assert.That(Html(3)).IsEqualTo("<p>Then <a href=\"more.md\">more</a>.</p>");
+        await Assert.That(parts[4].Table!.Rows[0][0].ToHtml()).IsEqualTo("<p><a href=\"more.md\">cell</a></p>");
+        await Assert.That(Html(5)).IsEqualTo("<p>And <a href=\"docs/guide.md\">the guide</a>.</p>");
+    }
+
     // A <script> or a <style> on its own line was dropped but left an empty paragraph, 22 px tall.
     [Test]
     public async Task HtmlThatGoesLeavesNoParagraph()

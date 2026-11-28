@@ -142,6 +142,8 @@ public sealed class MarkdownDocument
 
     private void Read(string markdown)
     {
+        // A definition reaches uses on either side of a fence or a table, which split the text into parts.
+        _references = RichTextState.FindReferences(markdown);
         string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var rich = new StringBuilder();
         int lineIndex = 0;
@@ -171,6 +173,8 @@ public sealed class MarkdownDocument
         FlushRich(rich);
     }
 
+    private Dictionary<string, string>? _references;
+
     private void FlushRich(StringBuilder rich)
     {
         if (string.IsNullOrWhiteSpace(rich.ToString()))
@@ -179,10 +183,16 @@ public sealed class MarkdownDocument
             return;
         }
 
-        RichTextState part = RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'));
+        RichTextState part = RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'), _references);
+        rich.Clear();
+        if (part.IsEmpty)
+        {
+            // Only definitions, or HTML that goes: nothing to draw.
+            return;
+        }
+
         part.Document = this;
         _parts.Add(MarkdownPart.OfRich(part));
-        rich.Clear();
     }
 
     // A table may not start in the middle of a paragraph's lines, as GitHub reads it.
@@ -355,7 +365,7 @@ public sealed class MarkdownDocument
         {
             if (column < cells.Count && cells[column].Length > 0)
             {
-                row[column] = RichTextState.FromMarkdown(cells[column]);
+                row[column] = RichTextState.FromMarkdown(cells[column], _references);
                 row[column].Document = this;
                 _cells++;
             }
