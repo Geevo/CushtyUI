@@ -2749,7 +2749,7 @@ public readonly struct ChildScope<TMsg> : IDisposable where TMsg : struct
 /// An element being described this render. A container (<c>ui.Row(...)</c>, <c>ui.Card(...)</c>) is open as it's
 /// made: what follows goes in it until the <c>using</c> round it ends, <c>using (ui.Row(gap: 8)) { ... }</c>.
 /// </summary>
-public readonly struct Element<TMsg> : IDisposable where TMsg : struct
+public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
 
@@ -2934,26 +2934,17 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
-    /// <summary>Fills the parent's width when <paramref name="fill"/> is true, as a stacked layout.</summary>
-    public Element<TMsg> FillWidth(bool fill) => fill ? FillWidth() : this;
-
     public Element<TMsg> FillHeight()
     {
         Desc.Layout.Height = Length.Fill();
         return this;
     }
 
-    /// <summary>Fills the parent's height when <paramref name="fill"/> is true.</summary>
-    public Element<TMsg> FillHeight(bool fill) => fill ? FillHeight() : this;
-
     public Element<TMsg> Grow(float weight = 1)
     {
         Desc.Layout.Grow = weight;
         return this;
     }
-
-    /// <summary>Grows into the room left when <paramref name="grow"/> is true.</summary>
-    public Element<TMsg> Grow(bool grow) => grow ? Grow() : this;
 
     /// <summary>
     /// Takes a share of its row's (or column's) room by <paramref name="weight"/> alone, whatever its content: three
@@ -2970,9 +2961,6 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         Desc.Layout.GrowFromZero = true;
         return this;
     }
-
-    /// <summary>Takes an equal share of the room when <paramref name="share"/> is true.</summary>
-    public Element<TMsg> Share(bool share) => share ? Share() : this;
 
     /// <summary>
     /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
@@ -3177,9 +3165,6 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
         Desc.Paint.Fill = color;
         return this;
     }
-
-    /// <summary>Fills the element when <paramref name="color"/> has a value; null leaves it unfilled.</summary>
-    public Element<TMsg> Fill(ColorF? color) => color.HasValue ? Fill(color.Value) : this;
 
     public Element<TMsg> Radius(float radius)
     {

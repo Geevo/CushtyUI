@@ -78,7 +78,9 @@ A container (`Row Column Card Grid Table ListBox Field Dialog Menu Popup Tabs Sp
 as it's made and closes at the end of its `using` (a closing tag, as in `using (Html.BeginForm())`, not memory
 management). A call takes what the element is: its own content (a text, a command and a label) and its
 `key:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
-input: `ui.Row(key: id).Gap(8).Padding(12, 8).Fill(t.Surface).Border(1, t.Border).Radius(8).OnClick(OpenCommand)`. A `[Command]` method in a partial
+input: `ui.Row(key: id).Gap(8).Padding(12, 8).Fill(t.Surface).Border(1, t.Border).Radius(8).OnClick(OpenCommand)`.
+A value that may be absent stays in the chain: a setter given null does nothing (`.TextColor(bad ? t.Danger : null)`),
+and one that takes nothing takes a bool (`.Center(centred)`). A `[Command]` method in a partial
 class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
 A field given no command (`ui.DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
 so does a table (`ui.Table(state, count, key: "files")`), which keeps its selection and sort.
