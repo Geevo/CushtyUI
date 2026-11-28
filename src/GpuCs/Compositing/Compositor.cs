@@ -2211,15 +2211,29 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     /// window as a narrow one, so it passes over what it lights at one pace.</summary>
     public const float SweepSpeed = 900;
 
-    /// <summary>Nearest scrollable ancestor (through the clip chain), or -1.</summary>
+    /// <summary>
+    /// Nearest scrollable ancestor (through the clip chain), or -1. The chain ends at a popup (a menu, a dialog): what
+    /// the scrollers in it can't take rubber-bands them rather than scrolling the page under it, which would carry the
+    /// popup, made in the page, away with it.
+    /// </summary>
     private int ScrollParent(int index)
     {
+        if (_visuals[index].Unclipped)
+        {
+            return -1;
+        }
+
         int id = _visuals[index].ClipId;
         while (id != 0 && _indexById.TryGetValue(id, out int parent))
         {
             if (_visuals[parent].Scrollable)
             {
                 return parent;
+            }
+
+            if (_visuals[parent].Unclipped)
+            {
+                return -1;
             }
 
             id = _visuals[parent].ClipId;

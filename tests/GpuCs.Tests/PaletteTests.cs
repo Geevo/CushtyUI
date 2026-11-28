@@ -322,4 +322,92 @@ public class PaletteTests
         host.Settle();
         await Assert.That(string.Join(",", app.Ran)).IsEqualTo("11,11");
     }
+
+    // A palette on a page that scrolls, as the Gallery's: made inside the page's scrolling column.
+    private sealed class PagePaletteApp : UiApp<int>
+    {
+        public readonly PaletteState Palette = new();
+        public readonly List<PaletteCommand<int>> Commands = [];
+        public bool ShowPopup;
+
+        public PagePaletteApp()
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                Commands.Add(new PaletteCommand<int>($"Command {i}", i));
+            }
+        }
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ui.Column(key: 1).FillWidth().Height(600).Scroll().Label("Page"))
+            {
+                ui.Text("Top of the page").Key(2).Height(40).Shrink(false);
+                ui.Box(key: 3).Height(3000).FillWidth().Shrink(false);
+                ui.CommandPalette(Palette, Commands, -1, key: 4);
+                if (ShowPopup)
+                {
+                    using (ui.Column(key: 5).Size(100, 30).Absolute(20, 60))
+                    {
+                        using (ui.Popup(key: 1).Padding(12).OnDismiss(-1))
+                        {
+                            ui.Text("In a popup").Key(1);
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // The wheel went from what was under it to each pane round it that scrolls, out of the palette and on to the
+    // page that made it: the page scrolled under the palette, and the palette and its scrim, laid out in the page,
+    // went with it, off the window.
+    [Test]
+    public async Task TheWheelOverAnOpenPaletteDoesntScrollThePageUnderIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PagePaletteApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        host.Settle();
+        float top = host.Find("Top of the page").Bounds.Y;
+        host.Wheel(400, 300, 0, 100);
+        host.Settle();
+        await Assert.That(host.Find("Top of the page").Bounds.Y).IsEqualTo(top - 100);
+        top -= 100;
+
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        RectF search = host.Find("Search commands", Role.ComboBox).Bounds;
+        // Past the end of the list, and then back past its start.
+        host.Wheel(search.X + 40, search.Y + (search.Height / 2), 0, 2000);
+        host.Settle();
+        await Assert.That(host.Find("Top of the page").Bounds.Y).IsEqualTo(top);
+        RectF option = host.Find("Command 29", Role.Option).Bounds;
+        host.Wheel(option.X + 40, option.Y + (option.Height / 2), 0, -4000);
+        host.Settle();
+        await Assert.That(host.Find("Search commands", Role.ComboBox).Bounds.Y).IsEqualTo(search.Y);
+        await Assert.That(host.Find("Top of the page").Bounds.Y).IsEqualTo(top);
+    }
+
+    // A popup that doesn't scroll itself sent the wheel on to the page that made it, which took the popup with it.
+    [Test]
+    public async Task TheWheelOverAPopupThatDoesntScrollDoesntScrollThePageUnderIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PagePaletteApp { ShowPopup = true };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        host.Settle();
+        RectF text = host.Find("In a popup").Bounds;
+        float top = host.Find("Top of the page").Bounds.Y;
+        host.Wheel(text.X + 10, text.Y + (text.Height / 2), 0, 300);
+        host.Settle();
+        await Assert.That(host.Find("Top of the page").Bounds.Y).IsEqualTo(top);
+        await Assert.That(host.Find("In a popup").Bounds.Y).IsEqualTo(text.Y);
+    }
 }

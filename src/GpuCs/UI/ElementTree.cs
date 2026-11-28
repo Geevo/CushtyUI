@@ -5845,8 +5845,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 scrollX = dy;
             }
 
+            // A popup (a menu, a dialog) is made in the page that opened it but isn't part of it: the wheel over
+            // it stops at its edge rather than scrolling the page under it, and the popup away with the page.
+            bool lastInPopup = _nodes[node].Overlay;
             if (scrollX == 0 && scrollY == 0)
             {
+                if (lastInPopup)
+                {
+                    break;
+                }
+
                 continue;
             }
 
@@ -5858,7 +5866,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             scrolled = true;
-            if (turnsSideways)
+            if (turnsSideways || lastInPopup)
             {
                 break;
             }
