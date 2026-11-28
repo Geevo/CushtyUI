@@ -657,7 +657,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public void SetWindowActive(bool active)
     {
         Window.IsActive = active;
-        Ui.Send(CompositorCommand.WindowActive(active, Ui.Now));
+        PlatformEventKind change = active ? PlatformEventKind.Activated : PlatformEventKind.Deactivated;
+        Ui.PostEvent(new PlatformEvent { Kind = change }); // the frame's shadow, and fonts installed meanwhile
         Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
     }
 

@@ -131,6 +131,16 @@ public sealed class TextLayout
     public ReadOnlySpan<LayoutGlyph> Glyphs => _glyphs.AsSpan(0, GlyphCount);
     public ReadOnlySpan<TextLine> Lines => _lines.AsSpan(0, LineCount);
 
+    private static int s_fontsGeneration;
+    private int _fontsGeneration;
+
+    /// <summary>
+    /// Fonts were added that may have characters laid out before without one (a font installed while the app runs):
+    /// every layout shapes again the next time it's laid out, and <see cref="NeedsLayout(ReadOnlySpan{char}, in
+    /// TextStyle, float)"/> says so.
+    /// </summary>
+    public static void FontsChanged() => Interlocked.Increment(ref s_fontsGeneration);
+
     /// <summary>True when the inputs differ from the last <see cref="Layout"/> (no allocation either way).</summary>
     public bool NeedsLayout(ReadOnlySpan<char> text, in TextStyle style, float wrapWidth) =>
         NeedsLayout(text, style, wrapWidth, default);
@@ -138,6 +148,7 @@ public sealed class TextLayout
     /// <inheritdoc cref="NeedsLayout(ReadOnlySpan{char}, in TextStyle, float)"/>
     public bool NeedsLayout(ReadOnlySpan<char> text, in TextStyle style, float wrapWidth, ReadOnlySpan<TextRun> runs) =>
         !Text.SequenceEqual(text)
+            || _fontsGeneration != Volatile.Read(ref s_fontsGeneration)
             || Style != style
             || Effective(wrapWidth) != Effective(WrapWidth)
             || !Runs.SequenceEqual(runs);
@@ -230,8 +241,10 @@ public sealed class TextLayout
             }
         }
 
-        if (textChanged || runsChanged || Style != style || _paragraphCount == 0)
+        int fonts = Volatile.Read(ref s_fontsGeneration);
+        if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration)
         {
+            _fontsGeneration = fonts;
             if (Style.Font != style.Font || Style.Size != style.Size)
             {
                 _hasEllipsis = false;

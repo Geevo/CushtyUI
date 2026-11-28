@@ -87,6 +87,11 @@ public enum PlatformEventKind : byte
     /// every window.
     /// </summary>
     SystemPreferencesChanged,
+    /// <summary>
+    /// The system's fonts changed and characters that had no font may have one now (a font installed while the app
+    /// runs): text is laid out again. Sent as a window is activated, or as it comes to rest, when it happened.
+    /// </summary>
+    FontsChanged,
 }
 
 [Flags]

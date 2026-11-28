@@ -167,6 +167,13 @@ public sealed unsafe class FontLibrary : IDisposable
         library.Add(boldItalic);
         library.AddMonospace(monospace);
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
+        if (library.DiscoverFallbacks && NativeResolver.Has("fontconfig"))
+        {
+            // Started now, fontconfig is ready by the time a page first shows a character the UI faces lack.
+            library._fontConfig = FontConfig.SystemFonts;
+            library._fontConfig.Warm();
+        }
+
         return library;
     }
 
@@ -235,6 +242,60 @@ public sealed unsafe class FontLibrary : IDisposable
 
     private readonly Dictionary<uint, bool> _discovered = [];
     private bool _candidatesAdded;
+    private FontConfig? _fontConfig;
+    private int _misses, _configGeneration;
+
+    /// <summary>
+    /// One more each time <see cref="RefreshFallbacks"/> found the system's fonts changed: a shaper looks again for
+    /// the characters it had no font for.
+    /// </summary>
+    public int Generation { get; private set; }
+
+    /// <summary>Fallbacks are looked for in a fontconfig file of the test's own, with fonts of its own.</summary>
+    internal void UseFontConfig(string file)
+    {
+        _fontConfig = FontConfig.FromFile(file);
+        DiscoverFallbacks = true;
+    }
+
+    /// <summary>
+    /// Looks again for the characters no font was found for, if the system's fonts changed since (a font installed
+    /// while the app runs): true when they did, and the shapers and text layouts look again as they next shape.
+    /// Does nothing when every character had a font, and little otherwise: fontconfig compares its directories'
+    /// times. The host calls it as a window is activated and as it comes to rest.
+    /// </summary>
+    public bool RefreshFallbacks()
+    {
+        lock (_gate)
+        {
+            if (_misses == 0 || _fontConfig == null)
+            {
+                return false;
+            }
+
+            _fontConfig.Refresh();
+            if (_fontConfig.Generation == _configGeneration)
+            {
+                return false;
+            }
+
+            // Another library may have found the change first: the configuration is the system's, shared.
+            _configGeneration = _fontConfig.Generation;
+            foreach ((uint codepoint, bool found) in _discovered)
+            {
+                if (!found)
+                {
+                    _discovered.Remove(codepoint);
+                }
+            }
+
+            _misses = 0;
+            Generation++;
+        }
+
+        TextLayout.FontsChanged();
+        return true;
+    }
 
     /// <summary>
     /// Looks for a system font covering <paramref name="codepoint"/> and registers it as a fallback.
@@ -256,9 +317,15 @@ public sealed unsafe class FontLibrary : IDisposable
             }
 
             int before = _count;
-            if (NativeResolver.Has("fontconfig"))
+            if (_fontConfig == null && NativeResolver.Has("fontconfig"))
             {
-                FontConfigLookup(codepoint);
+                _fontConfig = FontConfig.SystemFonts;
+                _configGeneration = _fontConfig.Generation;
+            }
+
+            if (_fontConfig != null)
+            {
+                FontConfigLookup(_fontConfig, codepoint);
             }
             else if (!_candidatesAdded)
             {
@@ -294,12 +361,16 @@ public sealed unsafe class FontLibrary : IDisposable
                 }
             }
 
-            _discovered[codepoint] = _count > before;
-            return _count > before;
+            bool added = _count > before;
+            _discovered[codepoint] = added;
+            if (!added)
+            {
+                _misses++;
+            }
+
+            return added;
         }
     }
-
-    private static bool s_fcInit;
 
     /// <summary>
     /// Emoji in the supplementary planes (faces, gestures, flags' regional indicators...). They are looked
@@ -327,31 +398,25 @@ public sealed unsafe class FontLibrary : IDisposable
     // cairo is present, or colour bitmaps (CBDT, sbix), which need only FreeType. Otherwise without colour
     // (color=false), so glyphs are drawn as coverage: COLR-only fonts without cairo have no outlines to
     // draw. Noto Color Emoji (COLRv1 on Fedora, CBDT on Debian/Ubuntu) and Noto Emoji are the usual matches.
-    private void FontConfigLookup(uint codepoint)
+    private void FontConfigLookup(FontConfig config, uint codepoint)
     {
         bool emoji = IsEmoji(codepoint);
-        if (!s_fcInit)
-        {
-            Fc.FcInit();
-            s_fcInit = true;
-        }
-
         if (emoji && (ColorGlyphPainter.Supported || ColorBitmapsSupported)
-            && FontConfigMatch(codepoint, emoji, color: true, out string? path, out int faceIndex)
+            && config.Match(codepoint, emoji, color: true, out string? path, out int faceIndex)
             && HasDrawableColor(path!, faceIndex))
         {
             AddCore(path!, faceIndex, fallback: true, emoji);
             return;
         }
 
-        if (FontConfigMatch(codepoint, emoji, color: false, out path, out faceIndex))
+        if (config.Match(codepoint, emoji, color: false, out path, out faceIndex))
         {
             AddCore(path!, faceIndex, fallback: true, emoji);
         }
     }
 
     // On the heap: a path is the app's or fontconfig's, of any length, and a stackalloc of it could end the thread.
-    private static byte[] NullTerminated(string path)
+    internal static byte[] NullTerminated(string path)
     {
         byte[] name = new byte[System.Text.Encoding.UTF8.GetByteCount(path) + 1];
         System.Text.Encoding.UTF8.GetBytes(path, name);
@@ -376,69 +441,6 @@ public sealed unsafe class FontLibrary : IDisposable
         HB.hb_face_destroy(face);
         HB.hb_blob_destroy(blob);
         return color;
-    }
-
-    private static bool FontConfigMatch(uint codepoint, bool emoji, bool color, out string? path, out int faceIndex)
-    {
-        path = null;
-        faceIndex = 0;
-        nint pattern = Fc.FcPatternCreate();
-        nint charset = Fc.FcCharSetCreate();
-        try
-        {
-            fixed (byte* family = "family\0"u8,
-                sans = "sans-serif\0"u8,
-                emojiFamily = "emoji\0"u8,
-                colorKey = "color\0"u8,
-                cs = "charset\0"u8,
-                file = "file\0"u8,
-                index = "index\0"u8)
-            {
-                Fc.FcPatternAddString(pattern, family, emoji ? emojiFamily : sans);
-                Fc.FcPatternAddBool(pattern, colorKey, color ? 1 : 0);
-                Fc.FcCharSetAddChar(charset, codepoint);
-                Fc.FcPatternAddCharSet(pattern, cs, charset);
-                Fc.FcConfigSubstitute(0, pattern, Fc.MatchPattern);
-                Fc.FcDefaultSubstitute(pattern);
-                int result;
-                nint match = Fc.FcFontMatch(0, pattern, &result);
-                if (match == 0)
-                {
-                    return false;
-                }
-
-                try
-                {
-                    nint has;
-                    byte* filePath;
-                    int faceNumber = 0;
-                    if (Fc.FcPatternGetCharSet(match, cs, 0, &has) != Fc.ResultMatch
-                        || Fc.FcCharSetHasChar(has, codepoint) == 0)
-                    {
-                        return false;
-                    }
-
-                    if (Fc.FcPatternGetString(match, file, 0, &filePath) != Fc.ResultMatch)
-                    {
-                        return false;
-                    }
-
-                    Fc.FcPatternGetInteger(match, index, 0, &faceNumber);
-                    path = new string((sbyte*)filePath);
-                    faceIndex = faceNumber & 0xFFFF;
-                    return true;
-                }
-                finally
-                {
-                    Fc.FcPatternDestroy(match);
-                }
-            }
-        }
-        finally
-        {
-            Fc.FcCharSetDestroy(charset);
-            Fc.FcPatternDestroy(pattern);
-        }
     }
 
     private static string? FirstExisting(string[] paths)
@@ -570,6 +572,7 @@ public sealed unsafe class FontLibrary : IDisposable
             }
 
             _count = 0;
+            _fontConfig?.Release();
         }
     }
 }
@@ -597,6 +600,9 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 
     // Fallback font per codepoint the requested font lacks (-1: none found). Bounded by the characters used.
     private readonly Dictionary<uint, int> _fallback = [];
+
+    // The library's generation the misses in _fallback were found in: a newer one looks for them again.
+    private int _fallbackGeneration;
 
     private static readonly Lock BreakInitLock = new();
     private static bool s_breaksReady;
@@ -763,6 +769,11 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     // The fallback font for a codepoint the requested font lacks, or -1.
     private int FallbackFor(uint codepoint)
     {
+        if (_fallbackGeneration != _library.Generation)
+        {
+            ForgetMisses();
+        }
+
         if (_fallback.TryGetValue(codepoint, out int font))
         {
             return font;
@@ -818,6 +829,24 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     }
 
     private bool _emojiDiscovered;
+
+    // The system's fonts changed (RefreshFallbacks): the characters no font had are looked for again.
+    private void ForgetMisses()
+    {
+        _fallbackGeneration = _library.Generation;
+        foreach ((uint codepoint, int font) in _fallback)
+        {
+            if (font < 0)
+            {
+                _fallback.Remove(codepoint);
+            }
+        }
+
+        _emojiDiscovered = false;
+    }
+
+    /// <summary>See <see cref="FontLibrary.RefreshFallbacks"/>.</summary>
+    public bool RefreshFonts() => _library.RefreshFallbacks();
 
     // emojiFonts: true = only emoji fonts, false = only other fonts, null = any.
     private int ScanFallbacks(uint codepoint, bool? emojiFonts)

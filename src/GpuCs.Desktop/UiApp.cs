@@ -854,6 +854,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 break;
             case PlatformEventKind.WindowStateChanged: // maximized, restored, activated: a title bar shows it
             case PlatformEventKind.SystemPreferencesChanged: // text sizes are the render's, times the OS's
+            case PlatformEventKind.FontsChanged: // characters drawn as boxes may have a font now
                 _invalid = true;
                 break;
             case PlatformEventKind.PresentationChanged:
@@ -2071,11 +2072,17 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     }
 
     /// <summary>
-    /// The element tree, the builder's buffers and the compositor's visuals shrink to what the page shows now, where
-    /// each holds four times that.
+    /// Fonts installed meanwhile are looked for (characters drawn as boxes may have one now), then the element tree,
+    /// the builder's buffers and the compositor's visuals shrink to what the page shows now, where each holds four
+    /// times that.
     /// </summary>
     public sealed override void OnRest(UiContext ui)
     {
+        if (ui.Shaper?.RefreshFonts() == true && _tree != null)
+        {
+            Rebuild(ui, animate: false); // a font installed meanwhile, for characters drawn as boxes
+        }
+
         _tree?.Trim(_ui);
         ui.Send(GpuCs.Compositing.CompositorCommand.Trim());
     }

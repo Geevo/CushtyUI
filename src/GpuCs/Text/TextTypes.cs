@@ -136,6 +136,12 @@ public interface ITextShaper
     FontMetrics GetMetrics(FontId font, float size);
 
     /// <summary>
+    /// Looks again for fonts for the characters it had none for, if the system's fonts changed since: true when they
+    /// did (text is then laid out again). The host asks as a window is activated and as it comes to rest.
+    /// </summary>
+    bool RefreshFonts() => false;
+
+    /// <summary>
     /// Shapes <paramref name="text"/> as one line. Grows <paramref name="glyphs"/> if needed and returns
     /// the glyph count. Pen positions start at 0.
     /// </summary>

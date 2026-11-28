@@ -351,7 +351,22 @@ internal static unsafe partial class Fc
     }
 
     [LibraryImport(Lib)]
-    public static partial int FcInit();
+    public static partial nint FcInitLoadConfigAndFonts();
+
+    [LibraryImport(Lib)]
+    public static partial nint FcConfigCreate();
+
+    [LibraryImport(Lib)]
+    public static partial int FcConfigParseAndLoad(nint config, byte* file, int complain);
+
+    [LibraryImport(Lib)]
+    public static partial int FcConfigBuildFonts(nint config);
+
+    [LibraryImport(Lib)]
+    public static partial int FcConfigUptoDate(nint config);
+
+    [LibraryImport(Lib)]
+    public static partial void FcConfigDestroy(nint config);
 
     [LibraryImport(Lib)]
     public static partial nint FcPatternCreate();

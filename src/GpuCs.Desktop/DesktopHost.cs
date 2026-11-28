@@ -511,6 +511,12 @@ public static class DesktopHost
             case PlatformEventKind.Deactivated:
                 // A frame of the window's own changes its shadow with focus, as the desktop's frames do.
                 ui.Send(CompositorCommand.WindowActive(platformEvent.Kind == PlatformEventKind.Activated, ui.Now));
+                // Back from another app, which may have installed a font: characters that had none may have one.
+                if (platformEvent.Kind == PlatformEventKind.Activated && ui.Shaper?.RefreshFonts() == true)
+                {
+                    app.OnEvent(ui, new PlatformEvent { Kind = PlatformEventKind.FontsChanged });
+                }
+
                 return;
             case PlatformEventKind.Quit:
                 ui.Quit();
