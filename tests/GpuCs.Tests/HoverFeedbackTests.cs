@@ -238,4 +238,69 @@ public class HoverFeedbackTests
         }
         protected override void Update(UiContext ui, Msg message) { }
     }
+
+    // A row of a table whose name cell takes a drag of its own: the cell is what the pointer hovers there.
+    private sealed class CellApp : UiApp<SubMsg>
+    {
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            for (int row = 0; row < 2; row++)
+            {
+                using (ui.Row().Key(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
+                {
+                    ui.Box()
+                        .Key(1)
+                        .Size(100, 40)
+                        .HoverFill(new ColorF(0, 0, 1, 1))
+                        .Role(Role.Button)
+                        .Label($"Name {row}");
+                    ui.Box().Key(2).Grow();
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message) { }
+    }
+
+    private static int Channel(RgbaImage shot, float x, float y, int channel) => shot.Pixel((int)x, (int)y)[channel];
+
+    // A row lost its hover while the pointer was on a cell in it that takes input of its own, as gpu-cs hovered one
+    // element: it keeps it now, as CSS's :hover holds for every element the pointer is inside, and the cell shows its
+    // own too.
+    [Test]
+    public async Task ARowKeepsItsHoverOverACellThatTakesInput()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new CellApp(),
+            new HeadlessOptions { Width = 320, Height = 100, Fonts = fonts });
+        host.Settle();
+        RectF name = host.Find("Name 0", Role.Button).Bounds;
+        float y = name.Center.Y;
+
+        // On the row past the cell: the row lit, the cell not.
+        host.PointerMove(200, y);
+        host.Advance(0.5);
+        RgbaImage shot = host.Capture();
+        await Assert.That(Channel(shot, 200, (int)y, 1)).IsGreaterThan(250);
+        await Assert.That(Channel(shot, 50, (int)y, 1)).IsGreaterThan(250);
+
+        // On the cell: the cell blue, and the row still lit round it.
+        host.PointerMove(50, y);
+        host.Advance(0.5);
+        shot = host.Capture();
+        await Assert.That(Channel(shot, 50, (int)y, 2)).IsGreaterThan(250);
+        await Assert.That(Channel(shot, 50, (int)y, 1)).IsLessThan(5);
+        await Assert.That(Channel(shot, 200, (int)y, 1)).IsGreaterThan(250);
+        // The other row stays dark.
+        await Assert.That(Channel(shot, 200, (int)y + 40, 1)).IsLessThan(5);
+
+        // Off both: dark.
+        host.PointerMove(50, y + 40);
+        host.Advance(0.5);
+        shot = host.Capture();
+        await Assert.That(Channel(shot, 200, (int)y, 1)).IsLessThan(5);
+        await Assert.That(Channel(shot, 50, (int)y, 2)).IsLessThan(5);
+    }
 }

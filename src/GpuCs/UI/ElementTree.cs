@@ -1879,6 +1879,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             int hovered = _hovered;
             _hovered = -1;
             SyncInteraction(hovered);
+            SyncHoverAround(hovered);
         }
 
         if (_pressed >= 0 && _nodes[_pressed].Disabled)
@@ -4925,7 +4926,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             fill = paint.PressedFill;
         }
-        else if (state >= 0 && (state == _hovered || state == _pressed) && paint.HasHoverFill)
+        else if (state >= 0 && (state == _hovered || state == _pressed || HoversInside(state)) && paint.HasHoverFill)
         {
             fill = paint.HoverFill;
         }
@@ -5212,6 +5213,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _hoverHeldIn = container;
         _hoverHandover = false;
         SyncInteraction(old);
+        SyncHoverAround(old);
     }
 
     /// <summary>
@@ -5263,6 +5265,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             SyncInteraction(target);
         }
+
+        SyncHoverAround(old);
+        SyncHoverAround(target);
 
         SyncToasts();
         return true;
@@ -9301,6 +9306,28 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // An element's hover or press changed: repaint it and the SharesHover elements that follow it.
+    // The pointer is on something inside this element that takes input of its own (a row's cell that drags): the
+    // element shows its hover too, as CSS's :hover holds for every element the pointer is inside. Not while dragging,
+    // where the hovered element is the drop target.
+    private bool HoversInside(int node) => _hovered >= 0 && _dragTarget < 0 && IsInside(_hovered, node);
+
+    // The hover moved to or from this element: those around it showing a hover of their own follow (HoversInside).
+    private void SyncHoverAround(int node)
+    {
+        if (node < 0)
+        {
+            return;
+        }
+
+        for (int ancestor = _nodes[node].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Paint.HasHoverFill)
+            {
+                SyncInteraction(ancestor);
+            }
+        }
+    }
+
     private void SyncInteraction(int node)
     {
         SyncPaint(node, interaction: true);
