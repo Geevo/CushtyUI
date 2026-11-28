@@ -98,6 +98,11 @@ public enum Role : byte
     Heading,
     /// <summary>A row of buttons that act on something (a list's selection, an editor's text).</summary>
     ToolBar,
+    /// <summary>
+    /// Content to read rather than a set of controls: a viewer's text or bytes, as the web's <c>role="document"</c>.
+    /// A screen reader browses it line by line. Name it (<c>label:</c>), as "Text" or "Bytes".
+    /// </summary>
+    Document,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>

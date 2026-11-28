@@ -956,10 +956,11 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 }
 
                 break;
-            case CommandKind.ScrollIntoView:
+            case CommandKind.ScrollIntoView or CommandKind.ScrollIntoViewCentred:
                 if (_indexById.TryGetValue(command.VisualId, out int revealIndex))
                 {
-                    Reveal(ref _visuals[revealIndex], command.Value, time);
+                    bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
+                    Reveal(ref _visuals[revealIndex], command.Value, time, centred);
                 }
 
                 break;
@@ -1022,6 +1023,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             or CommandKind.ScrollBy
             or CommandKind.SetScrollExtent
             or CommandKind.ScrollIntoView
+            or CommandKind.ScrollIntoViewCentred
             or CommandKind.ScrollTo
             or CommandKind.ScrollShift;
         if (movesTracks && _indexById.TryGetValue(command.VisualId, out int live))
@@ -2236,7 +2238,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
     }
 
-    private void Reveal(ref Visual visual, Vector4 area, double time)
+    private void Reveal(ref Visual visual, Vector4 area, double time, bool centred)
     {
         if (!visual.Scrollable)
         {
@@ -2249,7 +2251,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             double view = _tracks[visual.TrackSlot][axis == 0 ? Width : Height].Target;
             double start = axis == 0 ? area.X : area.Y, end = start + (axis == 0 ? area.Z : area.W);
             double offset = track.Target;
-            if (start < offset)
+            bool outOfView = end <= offset || start >= offset + view;
+            if (centred && outOfView && end - start < view)
+            {
+                offset = ((start + end) / 2) - (view / 2);
+            }
+            else if (start < offset)
             {
                 offset = start;
             }

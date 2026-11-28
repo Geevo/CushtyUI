@@ -530,6 +530,7 @@ public sealed unsafe partial class AtSpiBridge
             Role.ListItem => (32, "list item"),
             Role.Heading => (83, "heading"),
             Role.ToolBar => (63, "tool bar"),
+            Role.Document => (82, "document frame"),
             _ => (67, "unknown"),
         };
     }

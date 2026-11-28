@@ -208,4 +208,35 @@ public class SemanticsTests
         await Assert.That(tip.Is(SemanticState.Visible)).IsTrue();
         await Assert.That(tip.Depth).IsEqualTo(1);
     }
+
+    // A viewer's text is a document to browse, not a group of controls, as the web's role="document".
+    [Test]
+    public async Task AViewerIsADocument()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new DocumentApp(),
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        SemanticNode document = host.Find("Text", Role.Document);
+        await Assert.That(document).IsNotNull();
+        await Assert.That(host.Dump()).Contains("document \"Text\"");
+        await Assert.That(host.Semantics()[host.Find("First line").Parent]).IsEqualTo(document);
+    }
+}
+
+internal sealed class DocumentApp : UiApp<int>
+{
+    protected override void Render(Ui<int> ui)
+    {
+        using (ui.Column().Key(1).Grow().Role(Role.Document).Label("Text").Begin())
+        {
+            ui.Text("First line").Key(1);
+            ui.Text("Second line").Key(2);
+        }
+    }
+
+    protected override void Update(UiContext ctx, int msg)
+    {
+    }
 }

@@ -9207,7 +9207,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // Brings node into view inside the nearest scroll container.
-    private void RevealInScroller(int node)
+    private void RevealInScroller(int node, bool centred = false)
     {
         for (int scroller = _nodes[node].Parent; scroller >= 0; scroller = _nodes[scroller].Parent)
         {
@@ -9223,7 +9223,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 rect.Y - origin.Y - Margin,
                 rect.Width + (2 * Margin),
                 rect.Height + (2 * Margin));
-            Send(CompositorCommand.Reveal(scroller + 1, contentRect, _now));
+            Send(CompositorCommand.Reveal(scroller + 1, contentRect, _now, centred));
             break;
         }
     }

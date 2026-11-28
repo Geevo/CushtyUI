@@ -427,6 +427,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         Role.SpinButton => 50016,
         Role.Status => 50017,
         Role.ToolBar => 50021,
+        Role.Document => 50030,
         _ => 50025,
     };
 

@@ -243,6 +243,8 @@ public sealed partial class Ui<TMsg>
             cell.HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(changed);
         }
 
+        cell.Tooltip(state.HeaderTooltip(column));
+
         ref ElementDesc<TMsg> desc = ref Items[cell.Index];
         desc.Part = ControlPart.Header;
         desc.Control = state;

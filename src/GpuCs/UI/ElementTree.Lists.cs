@@ -86,7 +86,8 @@ public sealed partial class ElementTree<TMsg>
 
     // Moves the keyboard to a row: focuses it if realised (revealing it), else reveals where it will be and lets the
     // list hold the focus until the row comes.
-    private void FocusRow(int list, int row, bool quiet)
+    // Centred: a row out of view is scrolled to the middle rather than to the nearer edge (type-ahead's).
+    private void FocusRow(int list, int row, bool quiet, bool centred = false)
     {
         int node = RowNode(list, row);
         if (node >= 0)
@@ -99,7 +100,7 @@ public sealed partial class ElementTree<TMsg>
                 SyncPaint(node, interaction: true);
             }
 
-            RevealInScroller(node);
+            RevealInScroller(node, centred);
             return;
         }
 
@@ -107,7 +108,7 @@ public sealed partial class ElementTree<TMsg>
         const float Margin = 8;
         RectF slot = RowRect(list, row);
         var withMargin = new RectF(slot.X, slot.Y - Margin, slot.Width, slot.Height + (2 * Margin));
-        Send(CompositorCommand.Reveal(list + 1, withMargin, _now));
+        Send(CompositorCommand.Reveal(list + 1, withMargin, _now, centred));
     }
 
     /// <summary>
@@ -183,13 +184,18 @@ public sealed partial class ElementTree<TMsg>
         {
             bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
             bool shift = (modifiers & KeyModifiers.Shift) != 0;
+            bool second = clicks == 2; // its first click did the selecting; this one opens the row
             if (shift && table.Anchor >= 0)
             {
-                table.SelectRange(table.Anchor, row);
+                table.SelectRange(table.Anchor, row, add: ctrl);
             }
             else if (ctrl)
             {
-                table.Select(row, !table.IsSelected(row));
+                if (!second)
+                {
+                    table.Select(row, !table.IsSelected(row));
+                }
+
                 table.Anchor = row;
             }
             else
@@ -204,7 +210,7 @@ public sealed partial class ElementTree<TMsg>
             }
 
             table.FocusRow = row;
-            table.Ask(clicks == 2 && !ctrl && !shift ? TableAction.Activate : TableAction.Select, row);
+            table.Ask(second ? TableAction.Activate : TableAction.Select, row);
         }
 
         FocusRow(list, row, quiet: true);
@@ -461,7 +467,7 @@ public sealed partial class ElementTree<TMsg>
         table.Anchor = found;
         table.FocusRow = found;
         table.Ask(TableAction.Select, found);
-        FocusRow(list, found, quiet: false);
+        FocusRow(list, found, quiet: false, centred: true);
         return true;
     }
 

@@ -31,10 +31,10 @@ public static class HeadlessScript
                                         only those, -code to leave one out. Codes:
         {CODES}
         """
-        + "\n  click \"name\" [role] [double] [nosettle]  click the middle of an element (scrolled into view), "
-        + "twice with double\n"
+        + "\n  click \"name\" [role] [keys] [double] [nosettle]  click the middle of an element (scrolled into "
+        + "view), twice with double, with keys held: ctrl, shift, alt, meta or ctrl+shift\n"
         + """
-          click <x> <y> [double]        click at a point (logical px)
+          click <x> <y> [keys] [double] click at a point (logical px)
           click <x> <y> clicks <n>      one press the system counts as the nth of quick ones: whether a press
                                         after one on a neighbouring row is a double click
           menu "name" [role]            right-click an element (opens its context menu)
@@ -758,12 +758,14 @@ public static class HeadlessScript
                         words.RemoveAt(words.Count - 1);
                     }
 
+                    KeyModifiers held = TakeModifiers(words);
                     bool twice = words.Count >= 3 && words[^1] == "double";
                     if (twice)
                     {
                         words.RemoveAt(words.Count - 1);
                     }
 
+                    held |= TakeModifiers(words);
                     byte clicks = 1;
                     if (words.Count >= 5 && words[^2] == "clicks")
                     {
@@ -771,21 +773,22 @@ public static class HeadlessScript
                         words.RemoveRange(words.Count - 2, 2);
                     }
 
+                    held |= TakeModifiers(words);
                     if (words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]))
                     {
-                        host.Click(Num(words[1]), Num(words[2]), clicks: clicks);
+                        host.Click(Num(words[1]), Num(words[2]), held, clicks);
                         if (twice)
                         {
-                            host.Click(Num(words[1]), Num(words[2]), clicks: 2);
+                            host.Click(Num(words[1]), Num(words[2]), held, clicks: 2);
                         }
                     }
                     else if (twice)
                     {
-                        host.DoubleClick(words[Arg(words, 1)], RoleAt(words, 2));
+                        host.DoubleClick(words[Arg(words, 1)], RoleAt(words, 2), held);
                     }
                     else
                     {
-                        host.Click(words[Arg(words, 1)], RoleAt(words, 2));
+                        host.Click(words[Arg(words, 1)], RoleAt(words, 2), held);
                     }
 
                     if (settle)
@@ -1580,6 +1583,37 @@ public static class HeadlessScript
             ? number
             : throw new ArgumentException(
                 $"expected a whole number, not \"{text}\" (help lists each command's arguments)");
+
+    // A click's last word when it names keys held, "ctrl" or "ctrl+shift": taken off the words and returned.
+    private static KeyModifiers TakeModifiers(List<string> words)
+    {
+        if (words.Count < 3)
+        {
+            return KeyModifiers.None;
+        }
+
+        KeyModifiers held = KeyModifiers.None;
+        foreach (string part in words[^1].ToLowerInvariant().Split('+'))
+        {
+            KeyModifiers one = part switch
+            {
+                "ctrl" or "control" => KeyModifiers.Ctrl,
+                "shift" => KeyModifiers.Shift,
+                "alt" => KeyModifiers.Alt,
+                "meta" or "super" or "cmd" => KeyModifiers.Meta,
+                _ => KeyModifiers.None,
+            };
+            if (one == KeyModifiers.None)
+            {
+                return KeyModifiers.None;
+            }
+
+            held |= one;
+        }
+
+        words.RemoveAt(words.Count - 1);
+        return held;
+    }
 
     /// <summary>"ctrl+shift+tab" → (Tab, Ctrl|Shift). Single characters are their own key code.</summary>
     internal static (int Key, KeyModifiers Mods) ParseKey(string combo)

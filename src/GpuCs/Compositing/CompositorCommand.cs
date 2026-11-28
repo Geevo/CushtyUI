@@ -38,6 +38,11 @@ public enum CommandKind : byte
     /// <summary>Scrolls the container just enough to show Value (x, y, w, h, relative to its content).</summary>
     ScrollIntoView,
     /// <summary>
+    /// As <see cref="ScrollIntoView"/>, but an area out of view is scrolled to the middle of the view rather than to
+    /// its nearer edge (a row type-ahead lands on); one already in view stays where it is.
+    /// </summary>
+    ScrollIntoViewCentred,
+    /// <summary>
     /// Scrolls to a position: Value = (x, y, <see cref="ScrollToMode"/>, 1 while a scrollbar is being dragged).
     /// NaN leaves that axis alone; the result is clamped to the content (never overscrolls).
     /// </summary>
@@ -419,10 +424,10 @@ public struct CompositorCommand
     public static CompositorCommand ScrollWithin(int id, float dx, float dy, double time) =>
         new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 1, 0), Time = time };
 
-    public static CompositorCommand Reveal(int id, RectF contentRect, double time) =>
+    public static CompositorCommand Reveal(int id, RectF contentRect, double time, bool centred = false) =>
         new()
         {
-            Kind = CommandKind.ScrollIntoView,
+            Kind = centred ? CommandKind.ScrollIntoViewCentred : CommandKind.ScrollIntoView,
             VisualId = id,
             Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height),
             Time = time,

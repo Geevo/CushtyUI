@@ -1671,7 +1671,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// Clicks the middle of the visible part of the element with this name (and role), scrolling it into view
     /// first if it is scrolled out of sight, as a person would.
     /// </summary>
-    public SemanticNode Click(string name, Role role = Role.None)
+    public SemanticNode Click(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {
         SemanticNode node = Find(name, role);
         if (!node.Is(SemanticState.Visible))
@@ -1686,7 +1686,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 $"Can't click {node.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
         }
 
-        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
+        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), modifiers);
         return node;
     }
 
@@ -1694,11 +1694,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// Double-clicks the middle of the element with this name (and role), scrolled into view as
     /// <see cref="Click(string, Role)"/> does.
     /// </summary>
-    public SemanticNode DoubleClick(string name, Role role = Role.None)
+    public SemanticNode DoubleClick(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {
-        SemanticNode node = Click(name, role);
+        SemanticNode node = Click(name, role, modifiers);
         node = Find(name, role);
-        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), clicks: 2);
+        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), modifiers, 2);
         return node;
     }
 

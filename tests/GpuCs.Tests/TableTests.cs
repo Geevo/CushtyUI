@@ -118,6 +118,7 @@ internal sealed class TypeAheadTableApp : UiApp<TableMsg>
     private static readonly string[] Fruit = ["apple", "banana", "cherry", "citrus", "date"];
     private static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"{Fruit[row / 60]} {row}")];
     public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+    public readonly List<TableAction> Actions = [];
     public int Heard;
 
     public TypeAheadTableApp()
@@ -146,6 +147,7 @@ internal sealed class TypeAheadTableApp : UiApp<TableMsg>
     protected override void Update(UiContext ctx, TableMsg msg)
     {
         Heard++;
+        Actions.Add(Table.Action);
     }
 }
 
@@ -654,6 +656,138 @@ public class TableTests
         host.Type("zz");
         host.Settle();
         await Assert.That(app.Table.FocusRow).IsEqualTo(61).Because("a name no row has leaves the row");
+    }
+
+    // Ctrl+Shift+click adds the anchor's range to what is selected, as Explorer does, rather than replacing it; a
+    // double click opens its row whatever is held, a Ctrl one after its first click did the toggling.
+    [Test]
+    public async Task CtrlShiftClickAddsARangeAndAModifiedDoubleClickOpens()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        System.Numerics.Vector2 Cell(int row) => host.Find(TypeAheadTableApp.Name(row), Role.TableCell).Bounds.Center;
+
+        host.Click(TypeAheadTableApp.Name(0), Role.TableCell);
+        host.Click(Cell(3).X, Cell(3).Y, KeyModifiers.Ctrl);
+        host.Click(Cell(5).X, Cell(5).Y, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        host.Settle();
+        string selected = string.Join(' ', Enumerable.Range(0, 8).Where(app.Table.IsSelected));
+        await Assert.That(selected).IsEqualTo("0 3 4 5");
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(4);
+
+        app.Actions.Clear();
+        host.Click(Cell(7).X, Cell(7).Y, KeyModifiers.Ctrl, clicks: 1);
+        host.Click(Cell(7).X, Cell(7).Y, KeyModifiers.Ctrl, clicks: 2);
+        host.Settle();
+        await Assert.That(app.Actions).Contains(TableAction.Activate);
+        await Assert.That(app.Table.IsSelected(7) && app.Table.IsSelected(0)).IsTrue()
+            .Because("the second click of a Ctrl double click doesn't toggle the row off again");
+
+        app.Actions.Clear();
+        host.Click(Cell(2).X, Cell(2).Y, KeyModifiers.Shift, clicks: 1);
+        host.Click(Cell(2).X, Cell(2).Y, KeyModifiers.Shift, clicks: 2);
+        host.Settle();
+        await Assert.That(app.Actions).Contains(TableAction.Activate);
+    }
+
+    // A headless script clicks with keys held, "click x y ctrl+shift" or "click "name" cell ctrl", to try the
+    // selection a person makes with them.
+    [Test]
+    public async Task AScriptClicksWithKeysHeld()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        System.Numerics.Vector2 third = host.Find(TypeAheadTableApp.Name(2), Role.TableCell).Bounds.Center;
+        string script = $"click \"{TypeAheadTableApp.Name(0)}\" cell\n"
+            + $"click \"{TypeAheadTableApp.Name(4)}\" cell ctrl\n"
+            + $"click {third.X} {third.Y} ctrl+shift\n";
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+        await Assert.That(code).IsEqualTo(0).Because(output.ToString());
+        string selected = string.Join(' ', Enumerable.Range(0, 8).Where(app.Table.IsSelected));
+        await Assert.That(selected).IsEqualTo("0 2 3 4");
+    }
+
+    // A first letter looks from the row after the focused one, selected or not, so the row the table is on isn't
+    // the match for its own initial.
+    [Test]
+    public async Task AFirstLetterStepsPastTheFocusedRowEvenUnselected()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        System.Numerics.Vector2 first = host.Find(TypeAheadTableApp.Name(0), Role.TableCell).Bounds.Center;
+        host.Click(first.X, first.Y);
+        host.Click(first.X, first.Y, KeyModifiers.Ctrl); // deselected, still focused
+        host.Settle();
+        await Assert.That(app.Table.SelectedCount == 0 && app.Table.FocusRow == 0).IsTrue();
+
+        host.Type("a");
+        host.Settle();
+        await Assert.That(app.Table.FocusRow).IsEqualTo(1);
+    }
+
+    // Type-ahead landing on a row out of view scrolls it to the middle of the table, not to its bottom edge.
+    [Test]
+    public async Task TypeAheadCentresARowThatWasOutOfView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        host.Click(TypeAheadTableApp.Name(0), Role.TableCell);
+        host.Settle();
+
+        host.Type("d");
+        host.Settle();
+        await Assert.That(app.Table.FocusRow).IsEqualTo(240);
+        SemanticNode cell = host.Find(TypeAheadTableApp.Name(240), Role.TableCell);
+        SemanticNode table = host.Find("Fruit", Role.Table);
+        float header = host.Find("Name", Role.ColumnHeader).Bounds.Bottom;
+        float middle = (header + table.Bounds.Bottom) / 2;
+        await Assert.That(Math.Abs(cell.Bounds.Center.Y - middle)).IsLessThan(app.Table.RowHeight);
+
+        host.Type("x"); // "dx" names nothing; the row stays
+        host.Advance(1.2);
+        host.Type("d"); // the next date, in view already: no scroll
+        host.Settle();
+        float before = cell.Bounds.Y;
+        await Assert.That(app.Table.FocusRow).IsEqualTo(241);
+        SemanticNode next = host.Find(TypeAheadTableApp.Name(240), Role.TableCell);
+        await Assert.That(next.Bounds.Y).IsEqualTo(before).Because("a row in view isn't moved to the middle");
+    }
+
+    // A sortable column's header says what a click on it does, "Sort by Name", as a file manager's does.
+    [Test]
+    public async Task ASortableHeaderHasASortByTooltip()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        System.Numerics.Vector2 header = host.Find("Size", Role.ColumnHeader).Bounds.Center;
+        host.PointerMove(header.X, header.Y);
+        host.Advance(1.5);
+        await Assert.That(host.Find("Sort by Size", Role.Tooltip)).IsNotNull();
+        await Assert.That(new TableState(new TableColumn("Kind", Sortable: false)).HeaderTooltip(0)).IsNull();
+        await Assert.That(new TableState(new TableColumn("Kind", Tooltip: "")).HeaderTooltip(0)).IsNull();
+        await Assert.That(new TableState(new TableColumn("Kind", Tooltip: "Sort by type")).HeaderTooltip(0))
+            .IsEqualTo("Sort by type");
     }
 
     // A row's own fill, such as a stripe, is for when it isn't selected: a selected striped row shows the selection

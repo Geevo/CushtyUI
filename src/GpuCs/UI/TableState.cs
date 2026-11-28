@@ -10,13 +10,16 @@ namespace GpuCs.UI;
 /// <param name="Align">How its cells' text is aligned (numbers read best at the end).</param>
 /// <param name="Share">Takes this share of the room the columns leave in a table wider than they add up to, as
 /// <c>Grow</c>: a Name column with <c>Share: 1</c> fills a card's width and the rest keep theirs.</param>
+/// <param name="Tooltip">What the header's tooltip says: by default "Sort by {Header}" for a sortable column and
+/// nothing for another; <c>""</c> for none.</param>
 public readonly record struct TableColumn(
     string Header,
     float Width = 120,
     float MinWidth = 40,
     bool Sortable = true,
     TextAlign Align = TextAlign.Start,
-    float Share = 0);
+    float Share = 0,
+    string? Tooltip = null);
 
 /// <summary>What the user asked a <see cref="Ui{TMsg}.Table"/> for: read it in the table's message.</summary>
 public enum TableAction : byte
@@ -48,6 +51,8 @@ public sealed class TableState
         ArgumentNullException.ThrowIfNull(columns);
         Columns = columns;
         Widths = new float[columns.Length];
+        _headerTips = new string?[columns.Length];
+        _headerTipsFor = new string?[columns.Length];
         for (int i = 0; i < columns.Length; i++)
         {
             Widths[i] = MathF.Max(columns[i].MinWidth, columns[i].Width);
@@ -55,6 +60,32 @@ public sealed class TableState
     }
 
     public TableColumn[] Columns { get; }
+
+    // Each header's tooltip, made once for the header it was made for rather than each render.
+    private readonly string?[] _headerTips;
+    private readonly string?[] _headerTipsFor;
+
+    internal string? HeaderTooltip(int column)
+    {
+        TableColumn definition = Columns[column];
+        if (definition.Tooltip is { } tooltip)
+        {
+            return tooltip.Length == 0 ? null : tooltip;
+        }
+
+        if (!definition.Sortable)
+        {
+            return null;
+        }
+
+        if (!ReferenceEquals(_headerTipsFor[column], definition.Header))
+        {
+            _headerTipsFor[column] = definition.Header;
+            _headerTips[column] = "Sort by " + definition.Header;
+        }
+
+        return _headerTips[column];
+    }
 
     /// <summary>
     /// Each row's height in logical px, <see cref="Ui{TMsg}.ListRowHeight"/> by default: 48 or so for a cell of two
@@ -137,9 +168,9 @@ public sealed class TableState
             prefix = prefix[..1];
             from++;
         }
-        else if (prefix.Length == 1 && from < Count && IsSelected(from))
+        else if (prefix.Length == 1 && FocusRow >= 0)
         {
-            from++; // a first letter steps past the row it's on, as Explorer does
+            from++; // a first letter steps past the row it's on, selected or not, as Explorer does
         }
 
         for (int step = 0; step < Count; step++)
@@ -230,11 +261,16 @@ public sealed class TableState
     }
 
     /// <summary>
-    /// Selects the rows from <paramref name="from"/> to <paramref name="to"/> (either order), and only those.
+    /// Selects the rows from <paramref name="from"/> to <paramref name="to"/> (either order): only those, or with
+    /// <paramref name="add"/> those as well as what is selected already (Ctrl+Shift+click).
     /// </summary>
-    public void SelectRange(int from, int to)
+    public void SelectRange(int from, int to, bool add = false)
     {
-        ClearSelection();
+        if (!add)
+        {
+            ClearSelection();
+        }
+
         if (Count == 0)
         {
             return;
@@ -244,10 +280,8 @@ public sealed class TableState
         int high = Math.Clamp(Math.Max(from, to), 0, Count - 1);
         for (int row = low; row <= high; row++)
         {
-            _selected[row] = true;
+            Select(row);
         }
-
-        SelectedCount = high - low + 1;
     }
 
     // Keeps what is selected, for a box drawn with Ctrl to add to.
