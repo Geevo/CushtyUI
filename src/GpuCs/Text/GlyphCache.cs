@@ -5,9 +5,11 @@ namespace GpuCs.Text;
 /// <summary>
 /// Where a rasterized glyph lives in the atlas. Empty glyphs (spaces) have zero size. Colour glyphs
 /// (<see cref="Color"/>) live in the colour page (premultiplied BGRA), the rest in the coverage page.
+/// <see cref="Scale"/> is the pixels asked for per texel: 1, or more for a glyph too big for its page, drawn from
+/// a smaller raster scaled up.
 /// </summary>
 public readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top,
-    bool Color = false);
+    bool Color = false, float Scale = 1);
 
 /// <summary>
 /// One shelf-packed CPU-side atlas texture with a dirty region for upload. Grows by doubling up to
@@ -68,6 +70,12 @@ public sealed class AtlasPage
     }
 
     private const int Pad = 1;
+
+    /// <summary>
+    /// The largest side a glyph too big for the page is drawn from: a quarter of the page's, so one huge glyph
+    /// doesn't make the page clear for every glyph after it.
+    /// </summary>
+    internal int LargestScaled => MaxSize / 4;
 
     /// <summary>Whether a glyph of this size fits in an empty page at the maximum size.</summary>
     internal bool CanEverFit(int width, int height) => width + Pad <= MaxSize && height + Pad <= MaxSize;
@@ -231,7 +239,10 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
     /// </summary>
     public int Growths => _lookupGrowths + (_pathRasterizer?.Growths ?? 0) + _rasterizer.Growths;
 
-    /// <summary>Glyphs dropped because they are larger than their page's maximum size.</summary>
+    /// <summary>
+    /// Glyphs and paths larger than their page's maximum size, drawn from a smaller raster scaled up (or not at all
+    /// where even that didn't fit).
+    /// </summary>
     public int Oversized { get; private set; }
 
     public int GlyphCount => _entries.Count;
@@ -264,28 +275,33 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         {
             _pathRasterizer ??= new GpuCs.Imaging.PathRasterizer();
             GpuCs.Imaging.PathRasterizer rasterizer = _pathRasterizer;
-            if (rasterizer.Rasterize(path, key.Item2 / 64f, out int left, out int top))
+            float asked = key.Item2 / 64f, drawn = asked;
+            bool drawsSomething = rasterizer.Rasterize(path, drawn, out int left, out int top);
+            if (drawsSomething && !Gray.CanEverFit(rasterizer.Width, rasterizer.Height))
             {
-                if (!Gray.CanEverFit(rasterizer.Width, rasterizer.Height))
-                {
-                    Oversized++;
-                }
-                else
-                {
-                    if (!Gray.Allocate(rasterizer.Width, rasterizer.Height, out int x, out int y))
-                    {
-                        Clear();
-                        if (!Gray.Allocate(rasterizer.Width, rasterizer.Height, out x, out y))
-                        {
-                            throw new InvalidOperationException("Path did not fit an empty atlas page.");
-                        }
-                    }
+                // As a glyph too big for the page is: from a smaller raster, scaled up. A path scales exactly, so
+                // once is enough; the margin is the rasterizer's pixel of antialiasing round it.
+                Oversized++;
+                drawn *= (Gray.LargestScaled - 2) / (float)Math.Max(rasterizer.Width, rasterizer.Height);
+                drawsSomething = rasterizer.Rasterize(path, drawn, out left, out top)
+                    && Gray.CanEverFit(rasterizer.Width, rasterizer.Height);
+            }
 
-                    Gray.Blit(rasterizer.Coverage.AsSpan(0, rasterizer.Width * rasterizer.Height), rasterizer.Width,
-                        rasterizer.Height, x, y);
-                    entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)rasterizer.Width, (ushort)rasterizer.Height,
-                        (short)left, (short)-top);
+            if (drawsSomething)
+            {
+                if (!Gray.Allocate(rasterizer.Width, rasterizer.Height, out int x, out int y))
+                {
+                    Clear();
+                    if (!Gray.Allocate(rasterizer.Width, rasterizer.Height, out x, out y))
+                    {
+                        throw new InvalidOperationException("Path did not fit an empty atlas page.");
+                    }
                 }
+
+                Gray.Blit(rasterizer.Coverage.AsSpan(0, rasterizer.Width * rasterizer.Height), rasterizer.Width,
+                    rasterizer.Height, x, y);
+                entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)rasterizer.Width, (ushort)rasterizer.Height,
+                    (short)left, (short)-top, Scale: asked / drawn);
             }
         }
 
@@ -329,8 +345,11 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         AtlasPage page = Color ??= new AtlasPage(4, _colorInitialSize, _colorMaxSize);
         if (!page.CanEverFit(width, height))
         {
+            // From a smaller raster, scaled up, as a path alone is.
             Oversized++;
-            return default;
+            float smaller = scale * (page.LargestScaled - 2) / Math.Max(width, height);
+            GlyphEntry drawn = RasterizeLayers(icon, smaller);
+            return drawn.Width == 0 ? default : drawn with { Scale = drawn.Scale * scale / smaller };
         }
 
         if (_layered.Length < width * height * 4)
@@ -477,30 +496,18 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         else
         {
             AtlasPage page = image.Color ? (Color ??= new AtlasPage(4, _colorInitialSize, _colorMaxSize)) : Gray;
-            if (!page.CanEverFit(image.Width, image.Height))
+            float scale = 1;
+            bool fits = page.CanEverFit(image.Width, image.Height);
+            if (!fits)
             {
-                // Larger than the page's maximum (a huge font size): draw nothing rather than clearing the
-                // atlas for a glyph that would not fit even in an empty page. Cached so it is not
-                // rasterized again every frame.
+                // Larger than the page can ever hold (a huge font size, text zoomed far in): drawn from a raster no
+                // bigger than LargestScaled, scaled up to the size asked for, softer than its own size but there.
+                // Cached, as every entry is, so it is rasterized once.
                 Oversized++;
-                entry = default;
+                fits = TryRasterizeSmaller(font, glyph, key.SizeQ / 64f, page, ref image, out scale);
             }
-            else
-            {
-                if (!page.Allocate(image.Width, image.Height, out int x, out int y))
-                {
-                    // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
-                    Clear();
-                    if (!page.Allocate(image.Width, image.Height, out x, out y))
-                    {
-                        throw new InvalidOperationException("Glyph did not fit an empty atlas page.");
-                    }
-                }
 
-                page.Blit(image, x, y);
-                entry = new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height,
-                    (short)image.Left, (short)image.Top, image.Color);
-            }
+            entry = fits ? Place(page, image, scale) : default;
         }
 
         int capacity = _entries.Capacity;
@@ -511,6 +518,50 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         }
 
         return entry;
+    }
+
+    // A glyph again at a size whose raster fits the page's LargestScaled; scale is the size asked for over the size
+    // drawn. Outlines don't scale exactly with the size (hinting, a bitmap font's strikes), so it shrinks again if
+    // the first try is still too big.
+    private bool TryRasterizeSmaller(
+        FontId font, uint glyph, float pixelSize, AtlasPage page, ref GlyphImage image, out float scale)
+    {
+        int largest = page.LargestScaled;
+        float size = pixelSize;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            size *= largest / (float)Math.Max(image.Width, image.Height);
+            if (!_rasterizer.TryRasterize(font, glyph, size, 0, out image) || image.Width == 0 || image.Height == 0)
+            {
+                break;
+            }
+
+            if (image.Width <= largest && image.Height <= largest && image.Color == (page == Color))
+            {
+                scale = pixelSize / size;
+                return true;
+            }
+        }
+
+        scale = 1;
+        return false;
+    }
+
+    private GlyphEntry Place(AtlasPage page, in GlyphImage image, float scale)
+    {
+        if (!page.Allocate(image.Width, image.Height, out int x, out int y))
+        {
+            // Bounded memory: start over. Callers detect this via Resets and rebuild the frame.
+            Clear();
+            if (!page.Allocate(image.Width, image.Height, out x, out y))
+            {
+                throw new InvalidOperationException("Glyph did not fit an empty atlas page.");
+            }
+        }
+
+        page.Blit(image, x, y);
+        return new GlyphEntry((ushort)x, (ushort)y, (ushort)image.Width, (ushort)image.Height,
+            (short)image.Left, (short)image.Top, image.Color, scale);
     }
 
     /// <summary>Returns the coverage page's region changed since the last call (texel rect), if any.</summary>

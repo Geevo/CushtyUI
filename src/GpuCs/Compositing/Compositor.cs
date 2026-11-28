@@ -3481,6 +3481,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             return 0;
         }
 
+        Vector4 box = GlyphBox(entry);
+
         scene.CurrentTransform = resample ? frame.World : 0; // snapped: in the window
         ref QuadPrimitive quad = ref scene.AddQuad();
         if (resample)
@@ -3488,10 +3490,10 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             // Through the transform: the bitmap is resampled, its texels 1 / (scale · zoom) local px apart.
             float texelSize = 1 / (scale * zoom);
             quad.Bounds = new Vector4(
-                origin.X + (entry.Left * texelSize),
-                origin.Y - (entry.Top * texelSize),
-                entry.Width * texelSize,
-                entry.Height * texelSize);
+                origin.X + (box.X * texelSize),
+                origin.Y - (box.Y * texelSize),
+                box.Z * texelSize,
+                box.W * texelSize);
             quad.GlyphScale = 1 / zoom;
         }
         else
@@ -3523,12 +3525,11 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             }
 
             quad.Bounds = new Vector4(
-                (ox + entry.Left) * inverseScale,
-                (oy - entry.Top) * inverseScale,
-                entry.Width * inverseScale,
-                entry.Height * inverseScale);
+                (ox + box.X) * inverseScale,
+                (oy - box.Y) * inverseScale,
+                box.Z * inverseScale,
+                box.W * inverseScale);
             if (glide)
-
             {
                 quad.GlyphScale = 1;
             }
@@ -3540,6 +3541,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         quad.Clip = ToVector(clip);
         // A layered icon keeps its own colours.
         quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+        ResampleIfScaled(ref quad, entry);
         scene.CurrentTransform = frame.World;
         return 1;
     }
@@ -3628,12 +3630,14 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 continue;
             }
 
+            Vector4 box = GlyphBox(entry);
+
             ref QuadPrimitive quad = ref scene.AddQuad();
             quad.Bounds = new Vector4(
-                (snappedX + glide.X + entry.Left) * inverseScale,
-                (baseline + glide.Y - entry.Top) * inverseScale,
-                entry.Width * inverseScale,
-                entry.Height * inverseScale);
+                (snappedX + glide.X + box.X) * inverseScale,
+                (baseline + glide.Y - box.Y) * inverseScale,
+                box.Z * inverseScale,
+                box.W * inverseScale);
             quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
             quad.Background = color;
             quad.Opacity = opacity;
@@ -3644,6 +3648,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 quad.GlyphScale = 1; // resampled 1:1 at the fractional position
             }
 
+            ResampleIfScaled(ref quad, entry);
             emitted++;
         }
 
@@ -3728,6 +3733,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     continue;
                 }
 
+                Vector4 box = GlyphBox(entry);
+
                 snappedX += carried.X;
                 if (glide)
                 {
@@ -3736,7 +3743,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
                 ref QuadPrimitive quad = ref scene.AddQuad();
                 quad.Bounds = new Vector4(
-                    (snappedX + entry.Left) * inv, (baseline - entry.Top) * inv, entry.Width * inv, entry.Height * inv);
+                    (snappedX + box.X) * inv, (baseline - box.Y) * inv, box.Z * inv, box.W * inv);
                 quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
                 quad.Background = color;
                 quad.Opacity = opacity;
@@ -3747,6 +3754,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     quad.GlyphScale = 1; // resampled 1:1 at the fractional position
                 }
 
+                ResampleIfScaled(ref quad, entry);
                 emitted++;
             }
 
@@ -3775,18 +3783,21 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     continue;
                 }
 
+                Vector4 box = GlyphBox(entry);
+
                 ref QuadPrimitive quad = ref scene.AddQuad();
                 quad.Bounds = new Vector4(
-                    (snappedX + entry.Left) * inverseScale,
-                    (baseline - entry.Top) * inverseScale,
-                    entry.Width * inverseScale,
-                    entry.Height * inverseScale);
+                    (snappedX + box.X) * inverseScale,
+                    (baseline - box.Y) * inverseScale,
+                    box.Z * inverseScale,
+                    box.W * inverseScale);
                 quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
                 quad.Background = color;
                 quad.Opacity = opacity;
                 quad.Clip = restClip;
                 quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
                 quad.GlyphScale = 1;
+                ResampleIfScaled(ref quad, entry);
                 emitted++;
             }
 
@@ -3810,18 +3821,21 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 continue;
             }
 
+            Vector4 box = GlyphBox(entry);
+
             ref QuadPrimitive quad = ref scene.AddQuad();
             quad.Bounds = new Vector4(
-                px + (entry.Left * texelSize),
-                py - (entry.Top * texelSize),
-                entry.Width * texelSize,
-                entry.Height * texelSize);
+                px + (box.X * texelSize),
+                py - (box.Y * texelSize),
+                box.Z * texelSize,
+                box.W * texelSize);
             quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
             quad.Background = color;
             quad.Opacity = opacity;
             quad.Clip = clip;
             quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
             quad.GlyphScale = texelSize * scale;
+            ResampleIfScaled(ref quad, entry);
             emitted++;
         }
 
@@ -3908,22 +3922,41 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 continue;
             }
 
+            Vector4 box = GlyphBox(entry);
+
             ref QuadPrimitive quad = ref scene.AddQuad();
             quad.Bounds = new Vector4(
-                (px + (entry.Left * shrink)) * inverseScale,
-                (py - (entry.Top * shrink)) * inverseScale,
-                entry.Width * shrink * inverseScale,
-                entry.Height * shrink * inverseScale);
+                (px + (box.X * shrink)) * inverseScale,
+                (py - (box.Y * shrink)) * inverseScale,
+                box.Z * shrink * inverseScale,
+                box.W * shrink * inverseScale);
             quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
             quad.Background = color;
             quad.Opacity = opacity;
             quad.Clip = clip;
             quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
             quad.GlyphScale = shrink;
+            ResampleIfScaled(ref quad, entry);
             emitted++;
         }
 
         return emitted;
+    }
+
+    /// <summary>
+    /// A glyph's or path's box from its pen, in the pixels it was asked for: its bitmap's, times the entry's scale
+    /// where it was drawn from a smaller raster (too big for the atlas).
+    /// </summary>
+    private static Vector4 GlyphBox(in GlyphEntry entry) => new(
+        entry.Left * entry.Scale, entry.Top * entry.Scale, entry.Width * entry.Scale, entry.Height * entry.Scale);
+
+    /// <summary>A glyph drawn from a smaller raster is resampled to its box, not drawn a texel to a pixel.</summary>
+    private static void ResampleIfScaled(ref QuadPrimitive quad, in GlyphEntry entry)
+    {
+        if (entry.Scale != 1 && quad.GlyphScale == 0)
+        {
+            quad.GlyphScale = entry.Scale;
+        }
     }
 
     /// <summary>The smallest size of the form 2^(n/4) at or above <paramref name="pixelSize"/>.</summary>

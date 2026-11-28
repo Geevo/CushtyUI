@@ -529,18 +529,63 @@ public class TextTreeTests
     }
 
     [Test]
-    public async Task AGlyphLargerThanTheAtlasIsDroppedWithoutClearing()
+    public async Task AGlyphLargerThanTheAtlasIsDrawnFromASmallerRasterWithoutClearing()
     {
-        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        var rasterizer = new FakeRasterizer();
+        var cache = new GlyphCache(rasterizer, 64, 128);
         GlyphEntry small = cache.Get(FontId.Regular, 'a', 20, 0);
-        // 400 px: 160×280 texels, more than a 128² page can ever hold.
+        // 400 px: 160×280 texels, more than a 128² page can ever hold. Drawn from a raster of at most 32 px a side
+        // (a quarter of the page), 8.75 times smaller, which comes back to 280 px.
         GlyphEntry huge = cache.Get(FontId.Regular, 'b', 400, 0);
-        await Assert.That(huge.Width).IsEqualTo((ushort)0);
+        await Assert.That(huge.Height).IsLessThanOrEqualTo((ushort)32);
+        await Assert.That(huge.Width).IsGreaterThan((ushort)0);
+        await Assert.That(huge.Scale).IsGreaterThan(8f).And.IsLessThan(9.5f);
+        await Assert.That(MathF.Abs((huge.Height * huge.Scale) - 280)).IsLessThan(huge.Scale);
         await Assert.That(cache.Oversized).IsEqualTo(1);
         await Assert.That(cache.Resets).IsEqualTo(0);
         await Assert.That(cache.Get(FontId.Regular, 'a', 20, 0)).IsEqualTo(small); // still cached, atlas intact
-        cache.Get(FontId.Regular, 'b', 400, 0);
-        await Assert.That(cache.Oversized).IsEqualTo(1); // the miss is cached too
+        int calls = rasterizer.Calls;
+        await Assert.That(cache.Get(FontId.Regular, 'b', 400, 0)).IsEqualTo(huge);
+        await Assert.That(rasterizer.Calls).IsEqualTo(calls); // cached: not rasterized twice a frame
+        await Assert.That(small.Scale).IsEqualTo(1f);
+    }
+
+    [Test]
+    public async Task APathLargerThanTheAtlasIsDrawnFromASmallerRaster()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        GpuCs.Imaging.VectorPath square = GpuCs.Imaging.VectorPath.Parse("M4 4H20V20H4Z");
+        // 16 view-box units at 20 px a unit: 320 px, past the page's 128.
+        GlyphEntry entry = cache.GetPath(square.Id, 20);
+        await Assert.That(entry.Width).IsGreaterThan((ushort)0).And.IsLessThanOrEqualTo((ushort)32);
+        await Assert.That(MathF.Abs((entry.Width * entry.Scale) - 320)).IsLessThan(2 * entry.Scale);
+        await Assert.That(cache.Resets).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task AGlyphLargerThanTheAtlasIsDrawnAtItsOwnSizeResampled()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 128);
+        var (tree, ui, sink) = Make(cache);
+        ui.Reset(800, 600);
+        ui.Text("b").FontSize(400);
+        tree.Update(ui, 0);
+        var scene = new SceneT();
+        sink.Compositor.BuildScene(scene, 0);
+        QuadPrimitive glyph = default;
+        foreach (ref readonly QuadPrimitive quad in scene.Quads)
+        {
+            if (quad.Kind == QuadPrimitive.KindGlyph)
+            {
+                glyph = quad;
+            }
+        }
+
+        // 160×280 px on screen from a 32 px raster, resampled rather than drawn a texel to a pixel.
+        await Assert.That(MathF.Abs(glyph.Bounds.W - 280)).IsLessThan(10f);
+        await Assert.That(MathF.Abs(glyph.Bounds.Z - 160)).IsLessThan(10f);
+        await Assert.That(glyph.CornerRadii.W).IsLessThanOrEqualTo(32f);
+        await Assert.That(glyph.GlyphScale).IsNotEqualTo(0f);
     }
 
     [Test]
