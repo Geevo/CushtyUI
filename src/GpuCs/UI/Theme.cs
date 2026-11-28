@@ -81,6 +81,9 @@ public sealed record Theme
     public ColorF Hover { get; init; }
     public ColorF Pressed { get; init; }
 
+    /// <summary>Laid over every other row of a striped table (<see cref="TableState.Striped"/>).</summary>
+    public ColorF Stripe { get; init; }
+
     /// <summary>The keyboard focus ring.</summary>
     public ColorF FocusRing { get; init; }
     /// <summary>Selected text, behind the glyphs.</summary>
@@ -170,6 +173,7 @@ public sealed record Theme
         CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.25f)),
         Hover = new(1, 1, 1, 0.05f),
         Pressed = new(1, 1, 1, 0.10f),
+        Stripe = new(1, 1, 1, 0.03f),
         FocusRing = new(0.38f, 0.62f, 1f),
         Selection = new(0.30f, 0.50f, 0.95f, 0.45f),
         Error = new(1f, 0.36f, 0.48f),
@@ -216,6 +220,7 @@ public sealed record Theme
         CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.04f)),
         Hover = new(0, 0, 0, 0.05f),
         Pressed = new(0, 0, 0, 0.10f),
+        Stripe = new(0, 0, 0, 0.03f),
         FocusRing = new(0.15f, 0.42f, 0.92f),
         Selection = new(0.20f, 0.45f, 0.95f, 0.28f),
         Error = new(0.82f, 0.13f, 0.25f),

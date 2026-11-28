@@ -53,6 +53,19 @@ public enum TableAction : byte
 /// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
 /// sorts or filters, it decides what stays selected).
 /// </summary>
+/// <summary>
+/// How close a <see cref="TableState"/>'s rows sit: their height, and the header's and the cells' padding.
+/// </summary>
+public enum TableDensity : byte
+{
+    /// <summary>Rows of 28 px, cells padded 8 px each side.</summary>
+    Standard,
+    /// <summary>Rows of 24 px, cells padded 6 px: more rows in the room, for a dense list.</summary>
+    Compact,
+    /// <summary>Rows of 40 px, cells padded 12 px: room for a control in a cell, or a touch screen.</summary>
+    Large,
+}
+
 public sealed class TableState
 {
     private bool[] _selected = new bool[64];
@@ -112,6 +125,50 @@ public sealed class TableState
     /// lines, a name over an email.
     /// </summary>
     public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
+
+    /// <summary>
+    /// How close the rows sit: setting it sets <see cref="RowHeight"/> (24, 28 or 40 px), and the header's height
+    /// and the cells' side padding follow it. Set <see cref="RowHeight"/> after it for rows of another height.
+    /// </summary>
+    public TableDensity Density
+    {
+        get => _density;
+        set
+        {
+            _density = value;
+            RowHeight = value switch
+            {
+                TableDensity.Compact => CompactRowHeight,
+                TableDensity.Large => LargeRowHeight,
+                _ => Ui<int>.ListRowHeight,
+            };
+        }
+    }
+
+    private const float CompactRowHeight = 24, LargeRowHeight = 40;
+    private TableDensity _density;
+
+    // The header's height: as tall as a row of the density, 36 px at most.
+    internal float HeaderHeight => _density switch
+    {
+        TableDensity.Compact => CompactRowHeight,
+        TableDensity.Large => 36,
+        _ => Ui<int>.ListRowHeight,
+    };
+
+    // Each side of a cell, and of a title, unless the cell is given its own padding.
+    internal float CellPadding => _density switch
+    {
+        TableDensity.Compact => 6,
+        TableDensity.Large => 12,
+        _ => 8,
+    };
+
+    /// <summary>
+    /// Every other row has <see cref="Theme.Stripe"/> laid over it, the second, fourth and on, so a wide row is
+    /// easy to follow across. A selected row keeps <see cref="Theme.Selection"/>. Off by default.
+    /// </summary>
+    public bool Striped { get; set; }
 
     /// <summary>
     /// The table is as tall as its header and rows, for a table on a page that scrolls (in a card, a settings page).

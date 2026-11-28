@@ -99,6 +99,11 @@ public sealed partial class ListsPage
         new TableColumn("Amount", 140, Align: TextAlign.End))
     { ScrollSideways = true, MovableColumns = true, PinnedAtStart = 1 };
 
+    // The table's densities, closest first, and their names.
+    private static readonly TableDensity[] Densities =
+        [TableDensity.Compact, TableDensity.Standard, TableDensity.Large];
+    private static readonly string[] DensityNames = ["Compact", "Standard", "Large"];
+
     // The tree: its open folders flattened into rows.
     private readonly Node _project = MakeProject();
     private readonly TreeState _folders = new(0) { OpenOnClick = true };
@@ -263,8 +268,23 @@ public sealed partial class ListsPage
         using (Card(ui, 3, "A table",
             "Orders. Click a title to sort by it, again for the other way. Drag a title to move its column, its " +
             "edge to resize it, or double-click the edge to fit what it shows. The first column stays put as the " +
-            "rest scroll sideways. Ctrl and Shift select more than one."))
+            "rest scroll sideways. Ctrl and Shift select more than one. Set the rows closer or further apart, and " +
+            "stripe them."))
         {
+            using (ui.Row(key: 3).Gap(16).AlignItems(Align.Center))
+            {
+                using (ui.Segmented(key: 1, label: "Density"))
+                {
+                    for (int i = 0; i < Densities.Length; i++)
+                    {
+                        bool picked = _orderTable.Density == Densities[i];
+                        ui.Segment(picked, PickDensityCommand(i), DensityNames[i], key: i + 1);
+                    }
+                }
+
+                ui.Switch(_orderTable.Striped, StripeOrdersCommand, "Striped rows", key: 2);
+            }
+
             using (ui.Column(key: 1).Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
             using (Element<Command> table = ui.Table(
                 _orderTable,
@@ -564,6 +584,18 @@ public sealed partial class ListsPage
     private void PickPerson(int person) => _person = _person == person ? -1 : person;
 
     // The table selects and resizes by itself; a sort puts the orders in the new order.
+    [Command]
+    private void PickDensity(int density)
+    {
+        _orderTable.Density = Densities[density];
+    }
+
+    [Command]
+    private void StripeOrders()
+    {
+        _orderTable.Striped = !_orderTable.Striped;
+    }
+
     [Command]
     private void OrdersChanged()
     {

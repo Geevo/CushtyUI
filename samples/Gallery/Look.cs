@@ -64,6 +64,7 @@ public static class Look
         KnobShadow = new ColorF(0, 0, 0, 0.35f),
         Hover = new ColorF(1, 1, 1, 0.05f),
         Pressed = new ColorF(1, 1, 1, 0.09f),
+        Stripe = new ColorF(1, 1, 1, 0.03f),
         Error = ColorF.FromRgb(0xFF5C7A),
         SpellError = ColorF.FromRgb(0xFF5C7A),
         Success = ColorF.FromRgb(0x34D399),
@@ -101,6 +102,7 @@ public static class Look
         KnobShadow = new ColorF(0, 0, 0, 0.25f),
         Hover = new ColorF(0, 0, 0, 0.04f),
         Pressed = new ColorF(0, 0, 0, 0.08f),
+        Stripe = new ColorF(0, 0, 0, 0.025f),
         // Deep enough to read as text on white and on the page, 4.5:1 or more.
         Error = ColorF.FromRgb(0xBE123C),
         SpellError = ColorF.FromRgb(0xE11D48),

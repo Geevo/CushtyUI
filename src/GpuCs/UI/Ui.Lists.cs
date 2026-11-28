@@ -14,8 +14,6 @@ public sealed partial class Ui<TMsg>
 
     private const float TreeIndent = 16;
 
-    // Where a column's resize edge sits from its title's end: 6 px wide, its line 1 px in from the column's edge.
-    private const float EdgeX = 8; // the title's padding: its edge at the column's
     private const string ColumnEdgeTip = "Drag to resize; double-click to fit";
 
     private static readonly VectorPath ChevronRightIcon =
@@ -171,7 +169,7 @@ public sealed partial class Ui<TMsg>
 
         bool sideways = state.ScrollSideways;
         // The header clips; its titles sit in a row as wide as the columns, which moves sideways with the body.
-        Element<TMsg> header = RowCore().Key("gpu-cs.table.header").FillWidth().Height(ListRowHeight)
+        Element<TMsg> header = RowCore().Key("gpu-cs.table.header").FillWidth().Height(state.HeaderHeight)
             .Fill(Theme.Surface).Clip();
         Items[header.Index].Part = ControlPart.TableHeader;
         using (header.Begin())
@@ -257,7 +255,8 @@ public sealed partial class Ui<TMsg>
         bool sorted = state.SortColumn == column;
         // Pinned or scrolling under what is, a title's text goes with it only if it clips, as a row's cells do.
         bool pinned = state.PinsAtStart + state.PinsAtEnd > 0;
-        Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(8, 0).Gap(4).AlignItems(Align.Center)
+        Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(state.CellPadding, 0).Gap(4)
+            .AlignItems(Align.Center)
             .Clip(pinned)
             .Role(Role.ColumnHeader);
         ShrinkToFit(state, column, ref Items[cell.Index].Layout);
@@ -303,7 +302,9 @@ public sealed partial class Ui<TMsg>
                     .TextColor(Theme.MutedText);
             }
 
-            Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, EdgeX, 0).Size(6, ListRowHeight)
+            // Past the title's padding to the column's end: 6 px wide, its line 1 px in from the column's edge.
+            Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, state.CellPadding, 0)
+                .Size(6, state.HeaderHeight)
                 .Role(Role.Decoration).Tooltip(ColumnEdgeTip);
             ref ElementDesc<TMsg> edgeDesc = ref Items[edge.Index];
             edgeDesc.Part = ControlPart.ColumnEdge;
@@ -312,7 +313,7 @@ public sealed partial class Ui<TMsg>
             edgeDesc.Click = changed;
             using (edge.Begin())
             {
-                BoxCore().Key(1).Absolute(5, 6).Size(1, ListRowHeight - 12).Fill(Theme.Border);
+                BoxCore().Key(1).Absolute(5, 6).Size(1, state.HeaderHeight - 12).Fill(Theme.Border);
             }
         }
     }
@@ -336,7 +337,7 @@ public sealed partial class Ui<TMsg>
     /// One row of a <see cref="Table"/>, inside its <c>Begin()</c>: describe one element per column in it (text, or a
     /// row of an icon and text); each is given its column's width, padding and alignment, and read as a cell. A
     /// <c>fill:</c> or <c>hoverFill:</c> given it is for when it isn't selected: a selected row keeps
-    /// <see cref="Theme.Selection"/>, so striped rows are <c>fill: row % 2 == 1 ? stripe : null</c>.
+    /// <see cref="Theme.Selection"/>. <see cref="TableState.Striped"/> stripes the rows.
     /// </summary>
     [Keyed]
     private Element<TMsg> TableRowCore(
@@ -352,8 +353,15 @@ public sealed partial class Ui<TMsg>
         }
 
         bool selected = state.Selectable && state.IsSelected(row);
+        bool stripe = state.Striped && row % 2 == 1;
+        ColorF fill = (selected, stripe) switch
+        {
+            (true, _) => Theme.Selection,
+            (_, true) => Theme.Stripe,
+            _ => ColorF.Transparent,
+        };
         Element<TMsg> item = RowCore().Key(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center)
-            .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Selection : ColorF.Transparent)
+            .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(fill)
             .Role(Role.TableRow, selected);
         if (state.Selectable)
         {
@@ -409,7 +417,7 @@ public sealed partial class Ui<TMsg>
             ShrinkToFit(state, column, ref cell.Layout);
             if (cell.Layout.Padding == default)
             {
-                cell.Layout.Padding = Edges.Symmetric(8, 0);
+                cell.Layout.Padding = Edges.Symmetric(state.CellPadding, 0);
             }
 
             cell.Layout.Clip = true;
