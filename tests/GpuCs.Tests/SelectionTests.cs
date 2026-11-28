@@ -234,6 +234,46 @@ public class SelectionTests
         await Assert.That(fixture.Got.Count).IsEqualTo(4);
     }
 
+    private static readonly KeyState ViewKeys = new();
+
+    // A press in selectable text inside a Focusable() view focused nothing, so the view's OnKey heard no more keys:
+    // the press focuses the view, as a browser focuses a tabindex section, and its keys go on working.
+    [Test]
+    public async Task APressInTheTextFocusesTheViewAroundIt()
+    {
+        using var fixture = new Fixture(ui =>
+        {
+            ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+            using (ui.Column().Key(5).Padding(8).Focusable().OnKey(ViewKeys, Msg.Remove).Begin())
+            {
+                using (ui.Column().Key(1).Selectable().Begin())
+                {
+                    ui.Text(First).Key(10);
+                }
+            }
+
+            ui.Text("Not selectable").Key(2);
+        });
+        int view = fixture.Tree.FindChild(ElementTree<Msg>.RootVisualId, 5);
+        int column = fixture.Tree.FindChild(view, 1);
+        int label = fixture.Tree.FindChild(column, 10);
+        RectF bounds = fixture.Bounds(label);
+        float middle = bounds.Y + (bounds.Height / 2);
+        fixture.Host.DragTo(bounds.X + 2, middle, bounds.X + 40, middle);
+        await Assert.That(fixture.Selected()).IsNotEqualTo("");
+        await Assert.That(fixture.Tree.FocusedVisualId).IsEqualTo(view);
+        await Assert.That(fixture.Tree.FocusRingShown).IsFalse();
+        fixture.Host.Key(Keys.Escape);
+        await Assert.That(string.Join(' ', fixture.Got)).IsEqualTo("Remove");
+        await Assert.That(ViewKeys.Key).IsEqualTo(Keys.Escape);
+
+        // With nothing focusable around it, a press in the text still leaves nothing focused.
+        using var plain = new Fixture();
+        Vector2 point = plain.At(plain.Label, 3);
+        plain.Host.Click(point.X, point.Y);
+        await Assert.That(plain.Tree.FocusedVisualId).IsEqualTo(-1);
+    }
+
     [Test]
     public async Task AClickOnALinkActivatesItAndAClickOutsideClears()
     {

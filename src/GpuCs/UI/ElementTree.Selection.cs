@@ -869,7 +869,19 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        if (_focused >= 0)
+        // As in a browser, the press focuses the nearest element around the text that takes focus (a Focusable()
+        // view whose keys move through it), with no ring, or leaves nothing focused.
+        int holder = hit;
+        while (holder >= 0 && !FocusesOnPress(holder))
+        {
+            holder = _nodes[holder].Parent;
+        }
+
+        if (holder >= 0)
+        {
+            QuietFocus(holder);
+        }
+        else if (_focused >= 0)
         {
             SetFocus(-1);
         }
