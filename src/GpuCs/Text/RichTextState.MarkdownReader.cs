@@ -597,6 +597,7 @@ public sealed partial class RichTextState
             }
 
             _open = false;
+            TextAlign align = TextAlign.Start;
             if (_kind == RichBlockKind.Code)
             {
                 for (int i = 0; i < _raw.Length; i++)
@@ -612,16 +613,30 @@ public sealed partial class RichTextState
             {
                 string text = _raw.ToString().TrimEnd();
                 int before = _document.Length;
-                new MarkdownInline(_document, 0) { References = _references }.Read(text);
+                var inline = new MarkdownInline(_document, 0) { References = _references };
+                inline.Read(text);
                 // A paragraph that was only HTML that goes (a <script>, a comment) is no paragraph, as on a forge.
                 if (_kind == RichBlockKind.Paragraph && _document.Length == before)
                 {
                     _raw.Clear();
                     return;
                 }
+
+                align = inline.Align;
+                if (_kind == RichBlockKind.Paragraph && inline.HeadingLevel > 0)
+                {
+                    _kind = RichBlock.Heading(inline.HeadingLevel);
+                    _level = 0;
+                }
             }
 
-            _document.AppendRaw(BlockSeparator, _document.NewTerminator(_kind, _level));
+            uint terminator = _document.NewTerminator(_kind, _level);
+            if (align != TextAlign.Start)
+            {
+                _document.SetBlockAlign(IdOf(terminator), align);
+            }
+
+            _document.AppendRaw(BlockSeparator, terminator);
             _raw.Clear();
         }
     }
@@ -654,6 +669,12 @@ public sealed partial class RichTextState
         // The document's reference definitions, by label (MarkdownReader.Label), or null for none.
         public Dictionary<string, string>? References { get; init; }
         private int _underline, _bold, _italic, _struck, _code; // HTML tags open
+        private bool _tagBreak; // a closing </p> or </summary>: a break before what comes next, if anything does
+
+        // How the block's lines go, from its own HTML tag's align; and an <h1> to <h6>'s level, 0 for none.
+        public TextAlign Align { get; private set; }
+
+        public int HeadingLevel { get; private set; }
 
         // What keeps a block's reading in proportion to its length, each once a walk over the rest of the line per
         // character, found by fuzzing: the delimiters still open, as a stack; the marks of emphasis and links, as
@@ -765,7 +786,7 @@ public sealed partial class RichTextState
                             {
                                 Break();
                             }
-                            else
+                            else if (_chars.Count > 0)
                             {
                                 Emit(' ');
                             }
@@ -897,6 +918,22 @@ public sealed partial class RichTextState
 
         private void Emit(char character, uint extra = 0)
         {
+            if (_tagBreak)
+            {
+                if (character == ' ')
+                {
+                    return; // the space a newline after the tag reads as
+                }
+
+                _tagBreak = false;
+                if (character != LineBreak)
+                {
+                    _chars.Add(LineBreak);
+                    _attrs.Add(Marks());
+                    _dead.Add(false);
+                }
+            }
+
             _chars.Add(character);
             _attrs.Add(Marks() | extra);
             _dead.Add(false);
@@ -1524,7 +1561,13 @@ public sealed partial class RichTextState
                     Emit(character);
                 }
 
-                AddLinkSpan(from, _document.AddLink(source), image: true);
+                int image = _document.AddLink(source);
+                AddLinkSpan(from, image, image: true);
+                float width = Pixels(Attribute(inner, "width")), height = Pixels(Attribute(inner, "height"));
+                if (width > 0 || height > 0)
+                {
+                    _document.SetImageSize(image, width, height);
+                }
             }
             else if (!closing && (Is(name, "script") || Is(name, "style") || Is(name, "textarea")))
             {
@@ -1533,13 +1576,44 @@ public sealed partial class RichTextState
                 int endClose = end < 0 ? -1 : text.IndexOf('>', end);
                 return endClose < 0 ? text.Length : endClose + 1;
             }
-            else if (closing && (Is(name, "summary") || Is(name, "p") || Is(name, "div")))
+            else if (closing && (Is(name, "summary") || Is(name, "p") || Is(name, "div") || HeadingTag(name) > 0))
             {
-                Break(); // what follows a summary or a paragraph goes on the next line
+                // What follows a summary or a paragraph goes on the next line, if anything does.
+                _tagBreak = _chars.Count > 0 && _chars[^1] != LineBreak;
+            }
+            else if (!closing && _chars.Count == 0 && (Is(name, "p") || Is(name, "div") || HeadingTag(name) > 0))
+            {
+                // A block's own tag starting it, as a README's <p align="center"> or <h1 align="center">.
+                Align = Attribute(inner, "align") switch
+                {
+                    string align when align.Equals("center", StringComparison.OrdinalIgnoreCase) => TextAlign.Center,
+                    string align when align.Equals("right", StringComparison.OrdinalIgnoreCase) => TextAlign.End,
+                    _ => Align,
+                };
+                HeadingLevel = HeadingTag(name);
             }
             // Any other tag goes, leaving its text, as a forge's renderer does.
 
             return angleClose + 1;
+        }
+
+        // h1 to h6's level, or 0.
+        private static int HeadingTag(ReadOnlySpan<char> name) =>
+            name.Length == 2 && name[0] is 'h' or 'H' && name[1] is >= '1' and <= '6' ? name[1] - '0' : 0;
+
+        // An HTML length in px ("120" or "120px"), or 0 for none or a share ("50%").
+        private static float Pixels(string? value)
+        {
+            ReadOnlySpan<char> number = value.AsSpan().Trim();
+            if (number.EndsWith("px", StringComparison.OrdinalIgnoreCase))
+            {
+                number = number[..^2];
+            }
+
+            bool read = float.TryParse(
+                number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+                out float pixels);
+            return read && pixels > 0 && pixels < 100_000 ? pixels : 0;
         }
 
         // An HTML tag's name: a letter, then letters, digits and "-".

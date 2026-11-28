@@ -302,4 +302,27 @@ public class LayoutWrapTests
         await Assert.That(tree.LayoutRect(Child(tree, row, 1)).Width).IsEqualTo(300f);
         await Assert.That(tree.LayoutRect(Child(tree, row, 2)).Width).IsEqualTo(150f);
     }
+
+    // A centred row of badges that wraps was drawn from the left: a wrapping row took no justify.
+    [Test]
+    [Arguments(Justify.Center, 50f, 150f)]
+    [Arguments(Justify.End, 100f, 300f)]
+    [Arguments(Justify.Start, 0f, 0f)]
+    public async Task EachLineOfAWrappingRowIsJustified(Justify justify, float firstX, float thirdX)
+    {
+        var (tree, ui, _, _) = Make();
+        ui.Reset(500, 300);
+        using (ui.Row().Key(1).Width(500).WrapItems().Justify(justify).Begin())
+        {
+            ui.Box().Key(1).Size(200, 40);
+            ui.Box().Key(2).Size(200, 40);
+            ui.Box().Key(3).Size(200, 40);
+        }
+
+        tree.Update(ui, 0);
+        int row = Child(tree, ElementTree<Msg>.RootVisualId, 1);
+        await Assert.That(tree.LayoutRect(Child(tree, row, 1)).X).IsEqualTo(firstX);
+        await Assert.That(tree.LayoutRect(Child(tree, row, 2)).X).IsEqualTo(firstX + 200);
+        await Assert.That(tree.LayoutRect(Child(tree, row, 3)).X).IsEqualTo(thirdX);
+    }
 }

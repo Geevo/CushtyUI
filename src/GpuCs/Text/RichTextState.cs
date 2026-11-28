@@ -279,6 +279,21 @@ public sealed partial class RichTextState
     internal const uint ImageBit = 0x20;
     private Dictionary<int, int>? _imageTargets; // an image's own link id: the id of the link it is in
 
+    private Dictionary<int, TextAlign>? _blockAligns; // a block's id: how its lines go, from HTML's align
+    private Dictionary<int, (float Width, float Height)>? _imageSizes; // an image's own link id: HTML's width, height
+
+    internal void SetBlockAlign(int id, TextAlign align) => (_blockAligns ??= [])[id] = align;
+
+    // How a read-only block's lines go: as HTML's align in Markdown said, or from the start.
+    internal TextAlign BlockAlign(int block) =>
+        _blockAligns != null && _blockAligns.TryGetValue(BlockId(block), out TextAlign align) ? align : TextAlign.Start;
+
+    internal void SetImageSize(int image, float width, float height) => (_imageSizes ??= [])[image] = (width, height);
+
+    // The width and height an image's HTML gave, 0 for its own.
+    internal (float Width, float Height) ImageSize(int image) =>
+        _imageSizes != null && _imageSizes.TryGetValue(image, out (float, float) size) ? size : default;
+
     internal static bool IsImage(uint attr) => (attr & ImageBit) != 0;
 
     internal void SetImageTarget(int image, int target) => (_imageTargets ??= [])[image] = target;

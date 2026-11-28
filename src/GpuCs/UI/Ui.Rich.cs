@@ -251,9 +251,10 @@ public sealed partial class Ui<TMsg>
                 BoxCore().Key(3).Width(10);
             }
 
+            TextAlign align = editable ? TextAlign.Start : state.BlockAlign(blockIndex);
             if (!editable && state.Document?.LoadImage != null && ImagesOnly(state, blockIndex))
             {
-                RichImages(state, blockIndex, in style, size, linkColor);
+                RichImages(state, blockIndex, in style, size, linkColor, align);
                 return;
             }
 
@@ -267,6 +268,11 @@ public sealed partial class Ui<TMsg>
             if (style.LineHeight > 0 && !block.IsHeading)
             {
                 para.LineHeight(style.LineHeight);
+            }
+
+            if (align != TextAlign.Start)
+            {
+                para.TextAlign(align);
             }
 
             if (editable)
@@ -346,11 +352,18 @@ public sealed partial class Ui<TMsg>
     // A paragraph of images (a logo, a row of badges), wrapping: each its own size up to the text's width, or its
     // text where the loader has none. One in a link is a Tab stop that follows it, as a link's text is, and an image's
     // text one to its address.
-    private void RichImages(RichTextState state, int blockIndex, in RichTextStyle style, float size, ColorF linkColor)
+    private void RichImages(
+        RichTextState state, int blockIndex, in RichTextStyle style, float size, ColorF linkColor, TextAlign align)
     {
         int start = state.BlockStart(blockIndex), end = state.BlockEnd(blockIndex);
         ReadOnlySpan<char> text = state.RawText;
-        using (RowCore().Key(4).Grow().WrapItems().Gap(4).AlignItems(Align.Center).Begin())
+        Justify justify = align switch
+        {
+            TextAlign.Center => Justify.Center,
+            TextAlign.End => Justify.End,
+            _ => Justify.Start,
+        };
+        using (RowCore().Key(4).Grow().WrapItems().Gap(4).AlignItems(Align.Center).Justify(justify).Begin())
         {
             int runStart = start;
             while (runStart < end)
@@ -379,6 +392,18 @@ public sealed partial class Ui<TMsg>
                 Element<TMsg> item = image != null
                     ? ImageCore(image).MaxWidthOfParent(1).Label(alt)
                     : TextCore(alt).Font(style.Regular).FontSize(size).TextColor(linkColor);
+                (float width, float height) = state.ImageSize(link);
+                // HTML's width or height; with one, the other follows the image's shape.
+                if (image != null && width > 0)
+                {
+                    item.Width(width);
+                }
+
+                if (image != null && height > 0)
+                {
+                    item.Height(height);
+                }
+
                 item.Key(runStart - start + 1);
                 if (linked)
                 {

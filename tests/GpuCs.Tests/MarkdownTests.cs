@@ -731,4 +731,57 @@ public class MarkdownTests
         await Assert.That(Html(markdown)).IsEqualTo("<p>Before.</p><p>After.</p>");
         await Assert.That(RichTextState.FromMarkdown("<script>x</script>").IsEmpty).IsTrue();
     }
+
+    // The first and last columns in a box with a pixel unlike the one at its top left: where its text is drawn.
+    private static (float Left, float Right) Ink(GpuCs.Diagnostics.RgbaImage capture, RectF box)
+    {
+        byte background = capture.Pixel((int)box.X, (int)box.Y)[0];
+        float left = float.MaxValue, right = float.MinValue;
+        for (int y = (int)box.Y; y < (int)box.Bottom; y++)
+        {
+            for (int x = (int)box.X; x < (int)box.Right; x++)
+            {
+                if (Math.Abs(capture.Pixel(x, y)[0] - background) > 60)
+                {
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x + 1);
+                }
+            }
+        }
+
+        return (left, right);
+    }
+
+    // A README's <p align="center"><img ... width="120"></p> drew its logo at the left, at its own 300 px.
+    [Test]
+    public async Task MarkdownsHtmlAlignsAndSizes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ImageApp(
+            "<p align=\"center\">\n  <img src=\"logo.png\" alt=\"the logo\" width=\"120\">\n</p>\n\n"
+            + "<h1 align=\"center\">Quillmark</h1>\n\n<p align=\"right\">Right.</p>\n\n"
+            + "<img src=\"logo.png\" alt=\"tall\" height=\"40px\">\n\n<p>Summary\n</p>\nAfter.");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 500, Fonts = fonts });
+        host.Settle();
+        // The text is 560 px wide from 20.
+        RectF logo = host.Find("the logo", Role.Image).Bounds;
+        await Assert.That(logo.Width).IsEqualTo(120);
+        await Assert.That(logo.Height).IsEqualTo(32);
+        await Assert.That(logo.Center.X).IsEqualTo(300).Within(1);
+        SemanticNode heading = host.Find("Quillmark", Role.Heading);
+        await Assert.That(heading.Level).IsEqualTo(1);
+        var capture = host.Capture();
+        (float titleLeft, float titleRight) = Ink(capture, heading.Bounds);
+        await Assert.That((titleLeft + titleRight) / 2).IsEqualTo(300).Within(3);
+        (_, float rightEdge) = Ink(capture, host.Find("Right.").Bounds);
+        await Assert.That(rightEdge).IsEqualTo(580).Within(3);
+        RectF tall = host.Find("tall", Role.Image).Bounds;
+        await Assert.That(tall.Height).IsEqualTo(40);
+        await Assert.That(tall.Width).IsEqualTo(150);
+        await Assert.That(tall.X).IsEqualTo(20);
+        // A closing </p> breaks the line only before something, a newline after it reading as nothing.
+        string html = Html("<p>Summary\n</p>\nAfter.");
+        await Assert.That(html).IsEqualTo("<p>Summary<br>After.</p>");
+        await Assert.That(Html("<p>Only</p>")).IsEqualTo("<p>Only</p>");
+    }
 }

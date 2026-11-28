@@ -4566,7 +4566,45 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 break;
             }
 
-            float free = limit - length, pos = row ? inner.X : inner.Y;
+            float free = limit - length;
+            // What the line leaves goes before, between or around its children by the justify, as in CSS.
+            float used = 0;
+            int flow = 0;
+            for (int childIndex = first; childIndex != next; childIndex = _nodes[childIndex].NextSibling)
+            {
+                if (InLine(childIndex))
+                {
+                    used += WrappedLength(childIndex, row, free, growTotal, limit) + (flow > 0 ? layout.Gap : 0);
+                    flow++;
+                }
+            }
+
+            float left = limit - used, lead = 0, between = layout.Gap;
+            if (growTotal <= 0 && left > 0)
+            {
+                switch (layout.Justify)
+                {
+                    case Justify.Center:
+                        lead = left * 0.5f;
+                        break;
+                    case Justify.End:
+                        lead = left;
+                        break;
+                    case Justify.SpaceBetween:
+                        if (flow > 1)
+                        {
+                            between += left / (flow - 1);
+                        }
+
+                        break;
+                    case Justify.SpaceAround:
+                        lead = left / flow * 0.5f;
+                        between += left / flow;
+                        break;
+                }
+            }
+
+            float pos = (row ? inner.X : inner.Y) + lead;
             for (int childIndex = first; childIndex != next; childIndex = _nodes[childIndex].NextSibling)
             {
                 if (!InLine(childIndex))
@@ -4575,21 +4613,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 ref LayoutStyle childLayout = ref _nodes[childIndex].Layout;
-                float size = MainOf(childIndex, row), grow = GrowWeight(ref childLayout, row);
-                if (grow > 0 && free > 0)
-                {
-                    size += free * grow / growTotal;
-                }
-
-                // A max as a share of the parent (an image as wide as the text at most) holds here too.
-                size = row
-                    ? Clamp(size, childLayout.MinWidth, MaxAlong(childIndex, width: true))
-                    : Clamp(size, childLayout.MinHeight, MaxAlong(childIndex, width: false));
-                if (size > limit && (grow > 0 || WrapsAlong(childIndex, row)))
-                {
-                    size = MathF.Max(0, limit);
-                }
-
+                float size = WrappedLength(childIndex, row, free, growTotal, limit);
                 Length crossLength = row ? childLayout.Height : childLayout.Width;
                 Align align = childLayout.AlignSelf ?? layout.AlignItems;
                 bool stretch = crossLength.Kind == SizeKind.Fill
@@ -4618,12 +4642,34 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Arrange(childIndex, row
                     ? new RectF(pos, crossPos + crossOffset, size, crossSize)
                     : new RectF(crossPos + crossOffset, pos, crossSize, size));
-                pos += size + layout.Gap;
+                pos += size + between;
             }
 
             crossPos += depth + layout.RowGap;
             first = next;
         }
+    }
+
+    // A child's length along a wrapped line: its own and its share of what the line leaves, held to its least and most.
+    private float WrappedLength(int childIndex, bool row, float free, float growTotal, float limit)
+    {
+        ref LayoutStyle childLayout = ref _nodes[childIndex].Layout;
+        float size = MainOf(childIndex, row), grow = GrowWeight(ref childLayout, row);
+        if (grow > 0 && free > 0)
+        {
+            size += free * grow / growTotal;
+        }
+
+        // A max as a share of the parent (an image as wide as the text at most) holds here too.
+        size = row
+            ? Clamp(size, childLayout.MinWidth, MaxAlong(childIndex, width: true))
+            : Clamp(size, childLayout.MinHeight, MaxAlong(childIndex, width: false));
+        if (size > limit && (grow > 0 || WrapsAlong(childIndex, row)))
+        {
+            size = MathF.Max(0, limit);
+        }
+
+        return size;
     }
 
     /// <summary>
