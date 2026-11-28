@@ -410,4 +410,37 @@ public class PaletteTests
         await Assert.That(host.Find("Top of the page").Bounds.Y).IsEqualTo(top);
         await Assert.That(host.Find("In a popup").Bounds.Y).IsEqualTo(text.Y);
     }
+
+    // Typing made the best match active, as Enter takes, and left the list where it was scrolled: at the bottom of
+    // sixty, the forty that matched showed the last ten, and Enter ran the first, out of sight.
+    [Test]
+    public async Task TypingInAScrolledPaletteShowsTheMatchEnterTakes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ShrinkingPaletteApp();
+        app.Commands.Clear();
+        for (int i = 0; i < 60; i++)
+        {
+            string name = i < 20 ? $"Write {i}" : $"Read {i}";
+            app.Commands.Add(new PaletteCommand<int>(name, i));
+        }
+
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        RectF list = host.Find("Commands", Role.ListBox).Bounds;
+        host.Wheel(list.X + 40, list.Y + 40, 0, 5000);
+        host.Settle();
+        host.Type("read");
+        host.Settle();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(40);
+
+        RectF active = host.Find("Read 20", Role.Option).Bounds;
+        await Assert.That(active.Y).IsGreaterThanOrEqualTo(list.Y);
+        await Assert.That(active.Bottom).IsLessThanOrEqualTo(list.Bottom);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Ran)).IsEqualTo("20");
+    }
 }

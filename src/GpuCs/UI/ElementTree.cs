@@ -4230,46 +4230,53 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // The bottom of what the panes and clips above the element leave of it on screen, in its own layout's terms, or
-    // its top if they leave nothing: each scroller above moves it by its offset, and each clip cuts it.
+    // its top if they leave nothing, above and below or to either side: each scroller above moves it by its offset,
+    // and each clip cuts it.
     private float ShownBottom(int index)
     {
         ref Node node = ref _nodes[index];
         float top = node.Rect.Y;
         float bottom = node.Rect.Bottom;
-        float scrolled = 0;
+        float left = node.Rect.X;
+        float right = node.Rect.Right;
+        Vector2 scrolled = Vector2.Zero;
         for (int ancestor = node.Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
         {
             ref Node above = ref _nodes[ancestor];
             if (above.Layout.Scroll != ScrollMode.None)
             {
-                scrolled += ScrollOffsetY(ancestor);
+                scrolled += ScrollOffset(ancestor);
             }
 
             bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
             if (clips && above.HasRect)
             {
-                top = MathF.Max(top, above.Rect.Y + scrolled);
-                bottom = MathF.Min(bottom, above.Rect.Bottom + scrolled);
+                top = MathF.Max(top, above.Rect.Y + scrolled.Y);
+                bottom = MathF.Min(bottom, above.Rect.Bottom + scrolled.Y);
+                left = MathF.Max(left, above.Rect.X + scrolled.X);
+                right = MathF.Min(right, above.Rect.Right + scrolled.X);
             }
         }
 
-        return bottom > top ? bottom : node.Rect.Y;
+        bool shown = bottom > top && right > left;
+        return shown ? bottom : node.Rect.Y;
     }
 
-    // How far a pane is scrolled down: a list's own offset, else what was last presented.
-    private float ScrollOffsetY(int index)
+    // How far a pane is scrolled: what was last presented, and a list's own offset down it.
+    private Vector2 ScrollOffset(int index)
     {
+        Vector2 offset = Vector2.Zero;
+        if (Snapshot != null && Snapshot.TryGetScrollOffset(index + 1, out Vector2 presented))
+        {
+            offset = presented;
+        }
+
         if (_nodes[index].Virtual)
         {
-            return _nodes[index].ScrollY;
+            offset.Y = _nodes[index].ScrollY;
         }
 
-        if (Snapshot != null && Snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
-        {
-            return offset.Y;
-        }
-
-        return 0;
+        return offset;
     }
 
     private VirtualWindow DesiredWindow(int index, int count, float stride)
@@ -6170,9 +6177,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         int node = _dragScroller;
-        if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert)
+        int modal = TopModal();
+        bool underModal = modal >= 0 && !IsInside(node, modal);
+        if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert || underModal)
         {
-            // Gone, or turned off while held: it takes no more of the drag, as it would take no press.
+            // Gone, turned off or under a modal opened while held: it takes no more of the drag, as it would take no
+            // press.
             LetGoOfThumb(node);
             return false;
         }

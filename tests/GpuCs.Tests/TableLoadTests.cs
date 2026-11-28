@@ -230,26 +230,46 @@ public class TableLoadTests
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4,4");
     }
 
-    // A table as tall as its rows on a page that scrolls, below what the page shows at first.
+    // A table as tall as its rows on a page that scrolls, below what the page shows at first, or (Sideways) in a strip
+    // that scrolls sideways, past its right end.
     private sealed class PageTableApp : UiApp<int>
     {
         public readonly TableState Table = new(new TableColumn("Order", 160)) { MoreToLoad = true, FitRows = true };
         public readonly List<int> Asks = [];
+        public bool Sideways;
+        public int Count = 100;
 
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
+            if (Sideways)
+            {
+                using (ui.Row(key: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
+                {
+                    ui.Box(key: 2).Width(450).Height(10).Shrink(false);
+                    Orders(ui, 3);
+                }
+
+                return;
+            }
+
             using (ui.Column(key: 1).Height(200).FillWidth().Scroll().Label("Page"))
             {
                 ui.Box(key: 2).Height(450).FillWidth();
-                using (ChildScope<int> rows = ui.Table(Table, 100, 1).Key(3).Label("Orders").Begin())
+                Orders(ui, 3);
+            }
+        }
+
+        private void Orders(Ui<int> ui, int key)
+        {
+            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Key(key).Width(300).Shrink(false)
+                .Label("Orders").Begin())
+            {
+                for (int row = rows.First; row < rows.End; row++)
                 {
-                    for (int row = rows.First; row < rows.End; row++)
+                    using (ui.TableRow(Table, row).Begin())
                     {
-                        using (ui.TableRow(Table, row).Begin())
-                        {
-                            ui.Text("Order").Key(1);
-                        }
+                        ui.Text("Order").Key(1);
                     }
                 }
             }
@@ -282,5 +302,22 @@ public class TableLoadTests
         host.Wheel(200, 100, 0, 100_000);
         host.Settle();
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("100");
+    }
+
+    // Only the page's clip from above and below was counted: a table in a strip that scrolls sideways, past what the
+    // strip shows, asked for more at once.
+    [Test]
+    public async Task ATablePastAStripsEndAsksForNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PageTableApp { Sideways = true, Count = 4 };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Asks.Count).IsEqualTo(0);
+
+        // Scrolled into sight, its four rows ask for more.
+        host.Wheel(100, 100, 1000, 0);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4");
     }
 }

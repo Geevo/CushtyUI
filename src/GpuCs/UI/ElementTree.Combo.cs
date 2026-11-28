@@ -40,7 +40,17 @@ public sealed partial class ElementTree<TMsg>
         _renderRequested = true;
         if (combo is PaletteCombo)
         {
-            combo.Active = 0; // the best match, which Enter takes; the palette finds them itself
+            // The best match, which Enter takes, and the list back at its top to show it: scrolled down the last
+            // matches, the one Enter takes was out of sight. The palette finds them itself.
+            combo.Active = 0;
+            int popup = ComboListOf(text);
+            int rows = popup >= 0 ? _nodes[popup].FirstChild : -1;
+            if (rows >= 0 && _nodes[rows].Layout.Scroll != ScrollMode.None)
+            {
+                _nodes[rows].ScrollY = 0;
+                Send(CompositorCommand.ScrollTo(rows + 1, float.NaN, 0, ScrollToMode.Snap, _now));
+            }
+
             return;
         }
 

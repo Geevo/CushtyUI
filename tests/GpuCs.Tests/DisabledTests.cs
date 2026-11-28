@@ -201,6 +201,7 @@ public class DisabledTests
     private sealed class DisabledPaneApp : UiApp<int>
     {
         public bool PaneOff = true;
+        public bool AskOpen;
 
         protected override void Render(Ui<int> ui)
         {
@@ -220,6 +221,14 @@ public class DisabledTests
                 }
 
                 ui.Box(key: 2).Height(1000).Shrink(false);
+            }
+
+            if (AskOpen)
+            {
+                using (ui.Dialog(key: 2, label: "Discard changes?").OnDismiss(0))
+                {
+                    ui.Text("Your edits will be lost.").Key(1);
+                }
             }
         }
 
@@ -284,6 +293,32 @@ public class DisabledTests
         app.PaneOff = true;
         app.Invalidate();
         host.Settle();
+        host.PointerMove(196, 200);
+        host.PointerUp(196, 200);
+        host.Settle();
+        await Assert.That(ScrolledY(host, "Pane")).IsEqualTo(held);
+    }
+
+    // The drag checked the pane was there and on, not whether a modal had opened over it: a dialog opened with the
+    // thumb held left the pane under it scrolling with the pointer.
+    [Test]
+    public async Task APaneUnderAModalOpenedWhileItsThumbIsHeldScrollsNoFurther()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DisabledPaneApp { PaneOff = false };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(196, 10);
+        host.PointerDown(196, 10);
+        host.PointerMove(196, 40);
+        host.Settle();
+        float held = ScrolledY(host, "Pane");
+        await Assert.That(held).IsGreaterThan(0f);
+
+        app.AskOpen = true;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(host.Find("Discard changes?", Role.Dialog)).IsNotNull();
         host.PointerMove(196, 200);
         host.PointerUp(196, 200);
         host.Settle();
