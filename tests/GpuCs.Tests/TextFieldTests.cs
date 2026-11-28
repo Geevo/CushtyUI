@@ -656,4 +656,58 @@ public class TextFieldTests
     }
 
     internal static bool Focused(HeadlessHost host) => host.Find("Message", Role.TextField).Is(SemanticState.Focused);
+
+    // A search field grown in a toolbar with a button after it, as an app port's: typing a long text widened the
+    // field past its room, pushing the button on, and a field that is a group of its own (here its opacity) passed
+    // its clip through to its text, drawn left of it as it scrolled to the caret.
+    private sealed class ToolbarApp(TextEditor editor) : UiApp<Msg>
+    {
+        protected override void Render(Ui<Msg> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            using (ui.Row(key: 1, width: 400, gap: 0))
+            {
+                ui.Box(key: 1, width: 60, height: 30, fill: new ColorF(0, 0, 1, 1));
+                ui.TextField(editor, key: 2, label: "Search", grow: true, opacity: 0.95f);
+                ui.Box(key: 3, role: Role.Button, label: "Add", width: 80, height: 30);
+            }
+        }
+
+        protected override void Update(UiContext ui, Msg message) { }
+    }
+
+    [Test]
+    public async Task ALongTextNeitherWidensAFieldNorIsDrawnPastIt()
+    {
+        var editor = new TextEditor();
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new ToolbarApp(editor),
+            new HeadlessOptions { Width = 420, Height = 60, Fonts = fonts });
+        host.Settle();
+        float empty = host.Find("Search", Role.TextField).Bounds.Width;
+        host.Click("Search", Role.TextField);
+        host.Type(new string('a', 120));
+        host.Settle();
+        host.PointerDown(30, 50);
+        host.PointerUp(30, 50);
+        host.Settle();
+
+        await Assert.That(host.Find("Search", Role.TextField).Bounds.Width).IsEqualTo(empty);
+        await Assert.That(host.Find("Add", Role.Button).Bounds.Right).IsEqualTo(400f);
+        RgbaImage shot = host.Capture();
+        int drawnOver = 0;
+        for (int y = 2; y < 28; y++)
+        {
+            for (int x = 2; x < 58; x++)
+            {
+                if (shot.Pixel(x, y)[0] > 8)
+                {
+                    drawnOver++;
+                }
+            }
+        }
+
+        await Assert.That(drawnOver).IsEqualTo(0);
+    }
 }

@@ -701,7 +701,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// render). Clicking focuses it; while focused it takes typing, IME composition, caret and
     /// selection keys, clipboard and undo. Caret moves and selection need no re-render; text changes
     /// re-render, re-shaping only this field. Single-line unless <see cref="TextEditor.Multiline"/>,
-    /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text.
+    /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text. A single-line
+    /// field clips its text and may shrink below it in a row short of room (its least width is 0, as an
+    /// <c>&lt;input&gt;</c>'s is), so a long text scrolls in the field rather than widening it.
     /// </summary>
     private Element<TMsg> TextFieldCore(
         TextEditor editor, string? placeholder = null, [CallerFilePath] string callerFile = "",
@@ -755,6 +757,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             // It grows with its text; given a height or a max, it scrolls the rest, with a bar as any scroller has.
             desc.Layout.Scroll = ScrollMode.Vertical;
             desc.Layout.Scrollbar = 6;
+        }
+        else
+        {
+            // As an <input>: what it holds neither widens it past the room it is given, nor is drawn past its
+            // edges as it scrolls to the caret.
+            desc.Layout.MinWidth = 0;
+            desc.Layout.MinWidthGiven = true;
+            desc.Layout.Clip = true;
         }
 
         desc.Layout.Padding = Edges.Symmetric(8, 6);
