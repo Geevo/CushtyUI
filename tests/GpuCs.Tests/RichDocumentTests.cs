@@ -381,10 +381,10 @@ public class RichDocumentTests
     [Test]
     public async Task HeadingsReadAndWrite()
     {
-        // h1 to h3 are headings, h4 to h6 the third level; in a list or a quote a heading is bold text.
+        // h1 to h6 are headings; in a list or a quote a heading is bold text.
         var state = Doc("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h5>Five</h5><ul><li><h2>In</h2></li></ul>"
             + "<blockquote><h1>Q</h1></blockquote>");
-        await Assert.That(state.ToHtml()).IsEqualTo("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h3>Five</h3><ul>"
+        await Assert.That(state.ToHtml()).IsEqualTo("<h1>One</h1><h2>Two <i>it</i></h2><h3>Three</h3><h5>Five</h5><ul>"
             + "<li><b>In</b></li></ul><blockquote><p><b>Q</b></p></blockquote>");
         await Assert.That(state.Block(0)).IsEqualTo(new RichBlock(RichBlockKind.Heading1));
         await Assert.That(state.Block(1).HeadingLevel).IsEqualTo(2);

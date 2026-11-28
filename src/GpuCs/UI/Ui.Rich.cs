@@ -93,7 +93,16 @@ public sealed partial class Ui<TMsg>
     public const float RichIndent = 24;
 
     /// <summary>A heading's text size against the body's: level 1, 2 and 3.</summary>
-    public static float RichHeadingScale(int level) => level switch { 1 => 1.6f, 2 => 1.3f, 3 => 1.12f, _ => 1 };
+    public static float RichHeadingScale(int level) => level switch
+    {
+        1 => 1.6f,
+        2 => 1.3f,
+        3 => 1.12f,
+        4 => 1,
+        5 => 0.92f,
+        6 => 0.85f,
+        _ => 1,
+    };
 
     /// <summary>
     /// A rich-text editor for <paramref name="state"/> (app state: the same instance every render). It takes typing,
@@ -174,7 +183,7 @@ public sealed partial class Ui<TMsg>
         {
             top = 0;
         }
-        else if (block.IsList && (before is RichBlockKind.Bullet or RichBlockKind.Numbered))
+        else if (block.IsList && RichBlock.IsListKind(before))
         {
             top = listSpace;
         }
@@ -230,6 +239,10 @@ public sealed partial class Ui<TMsg>
                     }
                 }
             }
+            else if (block.IsTask)
+            {
+                RichTaskBox(block.Kind == RichBlockKind.TaskDone, size, in style);
+            }
             else if (block.Kind == RichBlockKind.Quote)
             {
                 BoxCore().Key(2).Width(3).FillHeight().Radius(1.5f)
@@ -237,8 +250,13 @@ public sealed partial class Ui<TMsg>
                 BoxCore().Key(3).Width(10);
             }
 
-            Element<TMsg> para = ParagraphCore().Key(4).Wrap().Grow().Font(style.Regular).FontSize(size)
-                .TextColor(color);
+            bool rule = block.Kind == RichBlockKind.Rule;
+            Element<TMsg> para = ParagraphCore().Key(4).Wrap().Font(style.Regular).FontSize(size).TextColor(color);
+            if (!rule)
+            {
+                para.Grow();
+            }
+
             if (style.LineHeight > 0 && !block.IsHeading)
             {
                 para.LineHeight(style.LineHeight);
@@ -281,6 +299,41 @@ public sealed partial class Ui<TMsg>
                 else
                 {
                     RichSpans(state, blockIndex, block, in style, linkColor);
+                }
+            }
+
+            if (rule)
+            {
+                // A line across, centred in a line's height; the empty paragraph before it holds the caret.
+                float thickness = MathF.Max(1, MathF.Round(size * 0.15f));
+                using (RowCore().Key(5).Grow().Height(size).AlignItems(Align.Center).Begin())
+                {
+                    BoxCore().Key(1).Grow().Height(thickness).Radius(thickness / 2)
+                        .Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(Role.Separator);
+                }
+            }
+        }
+    }
+
+    // A task item's box in place of its bullet: read-only (disabled), checked or not, named by the item's text.
+    private void RichTaskBox(bool done, float size, in RichTextStyle style)
+    {
+        float lineHeight = style.LineHeight > 0 ? style.LineHeight : 1.36f;
+        float box = MathF.Round(size * 1.05f);
+        using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * lineHeight))
+            .AlignItems(Align.Center).Justify(Justify.End).Padding(new Edges(0, 0, 8, 0)).Begin())
+        {
+            Element<TMsg> check = BoxCore().Key(1).Size(box, box).Radius(MathF.Round(box * 0.28f))
+                .Fill(done ? Theme.Accent : Theme.Field)
+                .Border(done ? 0 : 1.5f, done ? Theme.Accent : Theme.FieldBorder)
+                .Justify(Justify.Center).AlignItems(Align.Center)
+                .Role(Role.Checkbox, done).LabelledBy(4).Disabled(); // as a forge's <input disabled>
+            using (check.Begin())
+            {
+                if (done)
+                {
+                    float tick = MathF.Round(box * 0.78f);
+                    Icon(CheckBoxTick).Size(tick, tick).TextColor(Theme.OnAccent).Role(Role.Decoration);
                 }
             }
         }

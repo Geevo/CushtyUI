@@ -23,6 +23,7 @@ public sealed partial class RichTextState
         private readonly List<RichBlockKind> _lists = [];
         private uint _marks;
         private int _link, _quote, _pre, _skip, _li, _wordLevel, _heading;
+        private RichBlockKind _task; // Task or TaskDone for the item a checkbox began, Paragraph for none
         private byte _wordMarker; // a Word list paragraph's hidden marker: 0 not seen yet, 1 a bullet, 2 a number
         private bool _hasContent, _pendingSpace, _afterPre;
         private bool _pendingItem; // an <li> or <pre> with nothing in it yet
@@ -87,7 +88,7 @@ public sealed partial class RichTextState
 
             string name = rest[nameStart..position].ToString().ToLowerInvariant();
             string? href = null, style = null, cls = null;
-            bool selfClosing = false;
+            bool selfClosing = false, checkbox = false, isChecked = false;
             while (position < rest.Length && rest[position] != '>')
             {
                 char character = rest[position];
@@ -172,6 +173,14 @@ public sealed partial class RichTextState
                 {
                     cls = value;
                 }
+                else if (attr.Equals("type", StringComparison.OrdinalIgnoreCase))
+                {
+                    checkbox = string.Equals(value, "checkbox", StringComparison.OrdinalIgnoreCase);
+                }
+                else if (attr.Equals("checked", StringComparison.OrdinalIgnoreCase))
+                {
+                    isChecked = true;
+                }
             }
 
             int next = position < rest.Length ? at + position + 1 : html.Length;
@@ -203,6 +212,16 @@ public sealed partial class RichTextState
                     return next;
                 case "hr":
                     Break();
+                    if (_skip == 0)
+                    {
+                        _document.AppendRaw(BlockSeparator, _document.NewTerminator(RichBlockKind.Rule, 0));
+                    }
+
+                    return next;
+                // A checkbox first in a bulleted item makes it a task.
+                case "input" when checkbox && _li > 0 && !_hasContent && _lists.Count > 0
+                    && _lists[^1] == RichBlockKind.Bullet:
+                    _task = isChecked ? RichBlockKind.TaskDone : RichBlockKind.Task;
                     return next;
                 case "img" or "meta" or "link" or "input" or "wbr" or "col" or "area" or "base" or "source" or "param"
                     or "embed":
@@ -300,7 +319,7 @@ public sealed partial class RichTextState
                     && _quote == 0
                     && _pre == 0
                     && _wordLevel == 0:
-                    _heading = Math.Min(name[1] - '0', 3);
+                    _heading = name[1] - '0';
                     break;
                 case "b" or "strong" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6":
                     _marks |= (uint)RichMark.Bold;
@@ -618,7 +637,8 @@ public sealed partial class RichTextState
             }
             else if (_lists.Count > 0 && _li > 0)
             {
-                _kind = _lists[^1];
+                _kind = _task == RichBlockKind.Paragraph ? _lists[^1] : _task;
+                _task = RichBlockKind.Paragraph;
                 _level = Math.Min(_lists.Count - 1, MaxLevel);
             }
             else if (_wordLevel > 0)

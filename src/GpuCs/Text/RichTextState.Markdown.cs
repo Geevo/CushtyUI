@@ -72,7 +72,7 @@ public sealed partial class RichTextState
 
             if (previous != -1)
             {
-                bool list = block.IsList && previous is (int)RichBlockKind.Bullet or (int)RichBlockKind.Numbered;
+                bool list = block.IsList && previous >= 0 && RichBlock.IsListKind((RichBlockKind)previous);
                 if (list)
                 {
                     markdown.Append('\n');
@@ -87,7 +87,7 @@ public sealed partial class RichTextState
                 }
             }
 
-            if (!block.IsList || previous is not ((int)RichBlockKind.Bullet or (int)RichBlockKind.Numbered))
+            if (!block.IsList || previous < 0 || !RichBlock.IsListKind((RichBlockKind)previous))
             {
                 depth = 0;
             }
@@ -98,7 +98,8 @@ public sealed partial class RichTextState
                 case RichBlockKind.Code:
                     WriteFence(markdown, start, end);
                     break;
-                case RichBlockKind.Heading1 or RichBlockKind.Heading2 or RichBlockKind.Heading3:
+                case RichBlockKind.Heading1 or RichBlockKind.Heading2 or RichBlockKind.Heading3
+                    or RichBlockKind.Heading4 or RichBlockKind.Heading5 or RichBlockKind.Heading6:
                     {
                         markdown.Append('#', block.HeadingLevel).Append(' ');
                         int from = markdown.Length;
@@ -121,7 +122,10 @@ public sealed partial class RichTextState
                     markdown.Append("> ");
                     WriteMarkdownInline(markdown, start, end, "> ", 0);
                     break;
-                case RichBlockKind.Bullet or RichBlockKind.Numbered:
+                case RichBlockKind.Rule:
+                    markdown.Append("---");
+                    break;
+                case RichBlockKind.Bullet or RichBlockKind.Numbered or RichBlockKind.Task or RichBlockKind.TaskDone:
                     {
                         int level = block.Level;
                         while (depth < level)
@@ -138,6 +142,11 @@ public sealed partial class RichTextState
                         {
                             markdown.Append("- ");
                             marker = 2;
+                        }
+                        else if (block.IsTask)
+                        {
+                            markdown.Append(block.Kind == RichBlockKind.TaskDone ? "- [x] " : "- [ ] ");
+                            marker = 2; // the item's lines go on under its box
                         }
                         else
                         {

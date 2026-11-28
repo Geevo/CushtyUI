@@ -10,18 +10,44 @@ namespace GpuCs.Text;
 public enum RichMark : byte { None = 0, Bold = 1, Italic = 2, Underline = 4, Strikethrough = 8, Code = 16, Link = 32 }
 
 /// <summary>What a block of rich text is.</summary>
-public enum RichBlockKind : byte { Paragraph, Bullet, Numbered, Quote, Code, Heading1, Heading2, Heading3 }
+public enum RichBlockKind : byte
+{
+    Paragraph,
+    Bullet,
+    Numbered,
+    Quote,
+    Code,
+    Heading1,
+    Heading2,
+    Heading3,
+    Heading4,
+    Heading5,
+    Heading6,
+    /// <summary>
+    /// A horizontal rule (Markdown's <c>---</c>, HTML's <c>&lt;hr&gt;</c>): a line across, with no text.
+    /// </summary>
+    Rule,
+    /// <summary>A bulleted item with an empty box in place of its bullet (Markdown's <c>- [ ]</c>).</summary>
+    Task,
+    /// <summary>A bulleted item with a checked box in place of its bullet (Markdown's <c>- [x]</c>).</summary>
+    TaskDone,
+}
 
 /// <summary>A block's kind and, for list items, its level (0 is the outermost).</summary>
 public readonly record struct RichBlock(RichBlockKind Kind, int Level = 0)
 {
-    public bool IsList => Kind is RichBlockKind.Bullet or RichBlockKind.Numbered;
-    public bool IsHeading => Kind >= RichBlockKind.Heading1;
-    /// <summary>1 to 3 for a heading, 0 for any other block.</summary>
+    public bool IsList => IsListKind(Kind);
+    /// <summary>A task item, its box checked or not.</summary>
+    public bool IsTask => Kind is RichBlockKind.Task or RichBlockKind.TaskDone;
+    public bool IsHeading => Kind is >= RichBlockKind.Heading1 and <= RichBlockKind.Heading6;
+    /// <summary>1 to 6 for a heading, 0 for any other block.</summary>
     public int HeadingLevel => IsHeading ? Kind - RichBlockKind.Heading1 + 1 : 0;
-    /// <summary>The heading kind for a level, 1 to 3 (deeper levels are 3).</summary>
+    /// <summary>The heading kind for a level, 1 to 6 (deeper levels are 6).</summary>
     public static RichBlockKind Heading(int level) =>
-        (RichBlockKind)((int)RichBlockKind.Heading1 + Math.Clamp(level, 1, 3) - 1);
+        (RichBlockKind)((int)RichBlockKind.Heading1 + Math.Clamp(level, 1, 6) - 1);
+    /// <summary>A list item's kind: bulleted, numbered or a task.</summary>
+    public static bool IsListKind(RichBlockKind kind) =>
+        kind is RichBlockKind.Bullet or RichBlockKind.Numbered or RichBlockKind.Task or RichBlockKind.TaskDone;
 }
 
 /// <summary>Whether a mark is on across the selection (or for what is typed next), off, or on for part of it.</summary>
@@ -34,9 +60,8 @@ public enum RichLinkAction : byte { None, Edit, Open }
 
 /// <summary>
 /// An app-owned rich text document with its caret, selection, IME composition and undo history: paragraphs,
-/// headings at three levels, bullet and numbered list items with levels, quotes and code blocks, holding text with
-/// bold, italic,
-/// underline, strikethrough, code and links. Shown and edited by <c>ui.RichTextEditor</c>.
+/// headings at six levels, rules, bullet, numbered and task list items with levels, quotes and code blocks, holding
+/// text with bold, italic, underline, strikethrough, code and links. Shown and edited by <c>ui.RichTextEditor</c>.
 /// <para>
 /// It is stored flat: one character buffer in which each block ends with '\n' (the last one too, hidden), a
 /// parallel table of attributes (the marks and link of each character, the kind, level and identity of each
@@ -94,11 +119,12 @@ public sealed partial class RichTextState
 
     // Attributes ---------------------------------------------------------------------------------
 
+    // A block's terminator: its kind in 4 bits, its level in 4 and its id in 24.
     private static uint Terminator(RichBlockKind kind, int level, int id) =>
-        (uint)kind | (uint)Math.Clamp(level, 0, MaxLevel) << 3 | (uint)(id & 0xFFFFFF) << 7;
-    private static RichBlockKind KindOf(uint attr) => (RichBlockKind)(attr & 7);
-    private static int LevelOf(uint attr) => (int)(attr >> 3 & 15);
-    private static int IdOf(uint attr) => (int)(attr >> 7);
+        (uint)kind | (uint)Math.Clamp(level, 0, MaxLevel) << 4 | (uint)(id & 0xFFFFFF) << 8;
+    private static RichBlockKind KindOf(uint attr) => (RichBlockKind)(attr & 15);
+    private static int LevelOf(uint attr) => (int)(attr >> 4 & 15);
+    private static int IdOf(uint attr) => (int)(attr >> 8);
     private static uint WithBlock(uint attr, RichBlockKind kind, int level) => Terminator(kind, level, IdOf(attr));
     private static int LinkOf(uint attr) => (int)(attr >> LinkShift);
     private static RichMark MarksOf(uint attr) => (RichMark)(attr & MarkBits) | (LinkOf(attr) != 0 ? RichMark.Link : 0);
@@ -631,7 +657,7 @@ public sealed partial class RichTextState
 
             uint attr = _scratchAttrs[i];
             RichBlockKind kind = KindOf(attr);
-            if (kind is not (RichBlockKind.Bullet or RichBlockKind.Numbered))
+            if (!RichBlock.IsListKind(kind))
             {
                 continue;
             }
@@ -648,7 +674,7 @@ public sealed partial class RichTextState
 
     private void SetBlocks(int firstBlock, int lastBlock, RichBlockKind kind, bool keepLevel, int delta)
     {
-        bool list = kind is RichBlockKind.Bullet or RichBlockKind.Numbered;
+        bool list = RichBlock.IsListKind(kind);
         int rangeStart = BlockStart(firstBlock), rangeEnd = _blockEnd[lastBlock] + 1;
         BeginRewrite(rangeStart, rangeEnd);
         for (int i = 0; i < _scratchLength; i++)
@@ -659,7 +685,7 @@ public sealed partial class RichTextState
             }
 
             uint attr = _scratchAttrs[i];
-            bool wasList = KindOf(attr) is RichBlockKind.Bullet or RichBlockKind.Numbered;
+            bool wasList = RichBlock.IsListKind(KindOf(attr));
             int level;
             if (!list)
             {
@@ -796,7 +822,7 @@ public sealed partial class RichTextState
         _scratchLength = 1;
         Replace(caret, 0, group, Coalesce.None, caretAfter: caret + 1);
         // From a heading's end, the text goes on in a paragraph.
-        if (kind >= RichBlockKind.Heading1 && caret == end)
+        if (new RichBlock(kind).IsHeading && caret == end)
         {
             SetBlocksGrouped(block + 1, RichBlockKind.Paragraph, 0, group);
         }

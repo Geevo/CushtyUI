@@ -218,6 +218,8 @@ public sealed partial class RichTextState
                         _items.Clear();
                     }
 
+                    Start(RichBlockKind.Rule, 0);
+                    Flush();
                     return;
                 }
                 // A heading.
@@ -270,8 +272,6 @@ public sealed partial class RichTextState
                         }
 
                         int content = indent + marker + (empty || gap > 4 ? 1 : gap);
-                        Start(kind, Math.Min(_items.Count, MaxLevel));
-                        _items.Add(content);
                         // More than four spaces after the marker: the item's text is code, one space in.
                         ReadOnlySpan<char> itemText = empty switch
                         {
@@ -279,6 +279,15 @@ public sealed partial class RichTextState
                             false when gap > 4 => Unindent(text, 1),
                             false => text[textAt..],
                         };
+                        // "[ ] " or "[x] " first in a bulleted item: a task, its box in place of the bullet.
+                        if (kind == RichBlockKind.Bullet && gap <= 4 && TaskBox(itemText, out bool done, out int box))
+                        {
+                            kind = done ? RichBlockKind.TaskDone : RichBlockKind.Task;
+                            itemText = itemText[box..];
+                        }
+
+                        Start(kind, Math.Min(_items.Count, MaxLevel));
+                        _items.Add(content);
                         Append(itemText);
                         return;
                     }
@@ -349,6 +358,28 @@ public sealed partial class RichTextState
                 }
             }
 
+            return true;
+        }
+
+        // A task item's box, "[ ]", "[x]" or "[X]", then a space or a tab and some text.
+        private static bool TaskBox(ReadOnlySpan<char> text, out bool done, out int length)
+        {
+            done = false;
+            length = 0;
+            if (text.Length < 5 || text[0] != '[' || text[2] != ']' || text[1] is not (' ' or 'x' or 'X')
+                || text[3] is not (' ' or '\t'))
+            {
+                return false;
+            }
+
+            Indent(text[3..], out int textAt);
+            if (textAt == text.Length - 3)
+            {
+                return false;
+            }
+
+            done = text[1] != ' ';
+            length = 3 + textAt;
             return true;
         }
 

@@ -193,7 +193,7 @@ public class MarkdownTests
             + "<ol><li>first</li><li>second</li></ol></li>"
             + "<li><a href=\"https://a.test/logo.png\">logo</a></li></ul>"
             + "<blockquote><p>Quoted text that carries on</p></blockquote>"
-            + "<pre>var x = 1;  </pre><pre>indented code</pre>"
+            + "<pre>var x = 1;  </pre><pre>indented code</pre><hr>"
             + "<p>Line one<br>line two<br>line three <u>under</u> © 2<i>3</i>4 snake_case_name</p>");
     }
 
@@ -467,5 +467,65 @@ public class MarkdownTests
         await Assert.That(lists[1].Depth).IsGreaterThan(lists[0].Depth);
         int quote = IndexOf(nodes.Single(node => node.Role == Role.BlockQuote));
         await Assert.That(nodes.Count(node => node.Parent == quote)).IsEqualTo(2);
+    }
+
+    // A README's fourth-level heading was drawn as large as a third, and its rule as nothing.
+    [Test]
+    public async Task AMarkdownDocumentHasSixHeadingLevelsAndARule()
+    {
+        const string Markdown = "### Three\n\n#### Four\n\n###### Six\n\n---\n\nAfter.";
+        RichTextState state = RichTextState.FromMarkdown(Markdown);
+        await Assert.That(state.Block(1).Kind).IsEqualTo(RichBlockKind.Heading4);
+        await Assert.That(state.Block(2).Kind).IsEqualTo(RichBlockKind.Heading6);
+        await Assert.That(state.Block(3).Kind).IsEqualTo(RichBlockKind.Rule);
+        await Assert.That(state.ToMarkdown()).IsEqualTo(Markdown);
+        await Assert.That(state.ToHtml()).IsEqualTo("<h3>Three</h3><h4>Four</h4><h6>Six</h6><hr><p>After.</p>");
+        await Assert.That(RichTextState.FromHtml(state.ToHtml()).ToMarkdown()).IsEqualTo(Markdown);
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new StructureApp(Markdown), new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF three = host.Find("Three", Role.Heading).Bounds;
+        RectF four = host.Find("Four", Role.Heading).Bounds;
+        RectF six = host.Find("Six", Role.Heading).Bounds;
+        await Assert.That(host.Find("Four", Role.Heading).Level).IsEqualTo(4);
+        await Assert.That(host.Find("Six", Role.Heading).Level).IsEqualTo(6);
+        await Assert.That(four.Height).IsLessThan(three.Height);
+        await Assert.That(six.Height).IsLessThan(four.Height);
+        SemanticNode rule = host.Semantics().Single(node => node.Role == Role.Separator);
+        RectF after = host.Find("After.", Role.Text).Bounds;
+        await Assert.That(rule.Bounds.Width).IsGreaterThan(500);
+        await Assert.That(rule.Bounds.Y).IsGreaterThan(six.Bottom);
+        await Assert.That(after.Y).IsGreaterThan(rule.Bounds.Bottom + 8);
+    }
+
+    // A README's task list was drawn as bullets reading "[ ] a task".
+    [Test]
+    public async Task AMarkdownTaskListHasBoxes()
+    {
+        const string Markdown = "- [ ] a task\n- [x] a done task\n  - [ ] nested";
+        RichTextState state = RichTextState.FromMarkdown(Markdown);
+        await Assert.That(state.Block(0)).IsEqualTo(new RichBlock(RichBlockKind.Task));
+        await Assert.That(state.Block(1)).IsEqualTo(new RichBlock(RichBlockKind.TaskDone));
+        await Assert.That(state.Block(2)).IsEqualTo(new RichBlock(RichBlockKind.Task, 1));
+        await Assert.That(state.ToPlainText()).IsEqualTo("- [ ] a task\n- [x] a done task\n  - [ ] nested");
+        await Assert.That(state.ToMarkdown()).IsEqualTo(Markdown);
+        await Assert.That(RichTextState.FromHtml(state.ToHtml()).ToMarkdown()).IsEqualTo(Markdown);
+        // A bullet whose text only starts with brackets stays a bullet.
+        await Assert.That(RichTextState.FromMarkdown("- [x]\n- [y] no").Block(0).Kind)
+            .IsEqualTo(RichBlockKind.Bullet);
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new StructureApp(Markdown), new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        SemanticNode open = host.Find("a task", Role.Checkbox);
+        SemanticNode done = host.Find("a done task", Role.Checkbox);
+        await Assert.That(open.Is(SemanticState.Checked)).IsFalse();
+        await Assert.That(done.Is(SemanticState.Checked)).IsTrue();
+        await Assert.That(host.Find("nested", Role.Checkbox).Bounds.X).IsGreaterThan(open.Bounds.X);
+        await Assert.That(host.Find("a task", Role.Text).Bounds.X).IsGreaterThan(open.Bounds.Right);
+        await Assert.That(host.Check()).IsEmpty();
     }
 }

@@ -203,11 +203,21 @@ public sealed partial class RichTextState
                 plain.Append(CultureInfo, $"{ListNumber(blockIndex)}");
                 plain.Append(". ");
                 break;
+            case RichBlockKind.Task or RichBlockKind.TaskDone:
+                plain.Append(' ', block.Level * 2).Append(block.Kind == RichBlockKind.TaskDone ? "- [x] " : "- [ ] ");
+                break;
             case RichBlockKind.Quote:
                 plain.Append("> ");
                 break;
+            case RichBlockKind.Rule:
+                plain.Append("---");
+                break;
         }
     }
+
+    // The list a kind of item goes in: a numbered one, or a bulleted one (tasks too).
+    private static RichBlockKind ListTag(RichBlockKind kind) =>
+        kind == RichBlockKind.Numbered ? RichBlockKind.Numbered : RichBlockKind.Bullet;
 
     private static readonly System.Globalization.CultureInfo CultureInfo =
         System.Globalization.CultureInfo.InvariantCulture;
@@ -238,7 +248,7 @@ public sealed partial class RichTextState
                     depth--;
                 }
 
-                if (depth == want && lists[depth - 1] != block.Kind)
+                if (depth == want && lists[depth - 1] != ListTag(block.Kind))
                 {
                     html.Append("</li>").Append(lists[depth - 1] == RichBlockKind.Numbered ? "</ol>" : "</ul>");
                     depth--;
@@ -251,7 +261,7 @@ public sealed partial class RichTextState
 
                 while (depth < want)
                 {
-                    lists[depth] = depth == want - 1 ? block.Kind : RichBlockKind.Bullet;
+                    lists[depth] = depth == want - 1 ? ListTag(block.Kind) : RichBlockKind.Bullet;
                     html.Append(lists[depth] == RichBlockKind.Numbered ? "<ol>" : "<ul>");
                     depth++;
                     if (depth < want)
@@ -261,6 +271,13 @@ public sealed partial class RichTextState
                 }
 
                 html.Append("<li>");
+                if (block.IsTask)
+                {
+                    html.Append(block.Kind == RichBlockKind.TaskDone
+                        ? "<input type=\"checkbox\" disabled checked> "
+                        : "<input type=\"checkbox\" disabled> ");
+                }
+
                 WriteInline(html, start, end, emptyBreak: false);
                 if (start < end && _text[end - 1] == LineBreak)
                 {
@@ -287,7 +304,11 @@ public sealed partial class RichTextState
                 quote = false;
             }
 
-            if (block.Kind == RichBlockKind.Code)
+            if (block.Kind == RichBlockKind.Rule)
+            {
+                html.Append("<hr>");
+            }
+            else if (block.Kind == RichBlockKind.Code)
             {
                 html.Append("<pre>");
                 if (start < end && _text[start] == LineBreak)
