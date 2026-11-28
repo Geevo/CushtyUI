@@ -132,6 +132,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
     public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
+    public bool HasSelectAll, HasCopy;
+    public TMsg SelectAll, Copy;    // OnSelectAll(), OnCopy(): Ctrl+A and Ctrl+C there go to the app
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
@@ -3687,11 +3689,35 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>
     /// Makes the text inside this element selectable: drag, double-click a word, triple-click a paragraph, Shift+click
     /// and Shift+arrows; Ctrl+A selects all of it and Ctrl+C copies. One selection can run across its labels and
-    /// paragraphs.
+    /// paragraphs. <see cref="OnSelectAll"/> and <see cref="OnCopy"/> give those two keys to the app instead.
     /// </summary>
     public Element<TMsg> Selectable(bool on = true)
     {
         Desc.Selectable = on;
+        return this;
+    }
+
+    /// <summary>
+    /// Sends <paramref name="message"/> for Ctrl+A (Cmd+A) in this <see cref="Selectable"/> element's text, in place
+    /// of selecting all the text it shows: for a document that shows only the part on screen (a virtual list of
+    /// lines), whose all is more than the tree has. The selection is left as it was.
+    /// </summary>
+    public Element<TMsg> OnSelectAll(TMsg message)
+    {
+        Desc.SelectAll = message;
+        Desc.HasSelectAll = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Sends <paramref name="message"/> for Ctrl+C (Cmd+C) in this <see cref="Selectable"/> element's text, in place
+    /// of copying the selection, whether or not any of its text is selected: the app copies what it holds selected,
+    /// which may be more than is on screen. <c>ElementTree.GetSelectedText</c> has the part the tree selected.
+    /// </summary>
+    public Element<TMsg> OnCopy(TMsg message)
+    {
+        Desc.Copy = message;
+        Desc.HasCopy = true;
         return this;
     }
 

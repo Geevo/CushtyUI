@@ -1060,7 +1060,6 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    /// <summary>Ctrl+C and Ctrl+A for selectable text, and Shift with the arrows, Home and End to extend it.</summary>
     /// <summary>Selects all the text inside the first element keyed <paramref name="key"/>, which must be (or be
     /// inside) a <c>Selectable()</c> element: a menu's Select all. False when there is no such text.</summary>
     public bool SelectAllKeyed(string key)
@@ -1129,12 +1128,67 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
+    /// <summary>
+    /// The message the last key sent for a <c>Selectable()</c> element's <c>OnSelectAll</c> or <c>OnCopy</c>, taken
+    /// once: <see cref="EditorKey"/> returns Handled for it.
+    /// </summary>
+    public bool TryTakeSelectionMessage(out TMsg message)
+    {
+        message = _selectionMessage;
+        bool had = _hasSelectionMessage;
+        _hasSelectionMessage = false;
+        return had;
+    }
+
+    private TMsg _selectionMessage;
+    private bool _hasSelectionMessage;
+
+    // The Selectable() element Ctrl+A and Ctrl+C act in: the selection's, or the focused element's; -1 for none.
+    private int SelectionKeyRoot()
+    {
+        if (_selRoot >= 0)
+        {
+            return _selRoot;
+        }
+
+        return _focused >= 0 && _nodes[_focused].Alive ? SelectableRoot(_focused) : -1;
+    }
+
+    // The Selectable() element at or around root with an OnCopy (or OnSelectAll), short of a text field; -1 for none.
+    private int SelectionHandler(int root, bool copy)
+    {
+        for (int node = root; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_editors[node] != null || _nodes[node].Part == ControlPart.RichText)
+            {
+                return -1;
+            }
+
+            bool handles = copy ? _nodes[node].HasCopy : _nodes[node].HasSelectAll;
+            if (handles && _nodes[node].Selectable)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
+
+    // Ctrl+C and Ctrl+A for selectable text, and Shift with the arrows, Home and End to extend it.
     private EditResult SelectionKey(in PlatformEvent input, ITextInputHost? host)
     {
         bool shift = (input.Modifiers & KeyModifiers.Shift) != 0;
         bool ctrl = (input.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
         if (ctrl && !shift && input.Key == 'c')
         {
+            int copier = SelectionHandler(SelectionKeyRoot(), copy: true);
+            if (copier >= 0)
+            {
+                _selectionMessage = _copies[copier];
+                _hasSelectionMessage = true;
+                return EditResult.Handled;
+            }
+
             if (!HasTextSelection)
             {
                 return EditResult.None;
@@ -1147,19 +1201,18 @@ public sealed partial class ElementTree<TMsg>
 
         if (ctrl && !shift && input.Key == 'a')
         {
-            int root = -1;
-            if (_selRoot >= 0)
-            {
-                root = _selRoot;
-            }
-            else if (_focused >= 0 && _nodes[_focused].Alive)
-            {
-                root = SelectableRoot(_focused);
-            }
-
+            int root = SelectionKeyRoot();
             if (root < 0)
             {
                 return EditResult.None;
+            }
+
+            int selector = SelectionHandler(root, copy: false);
+            if (selector >= 0)
+            {
+                _selectionMessage = _selectAlls[selector];
+                _hasSelectionMessage = true;
+                return EditResult.Handled;
             }
 
             return SelectAll(root) ? EditResult.Handled : EditResult.None;

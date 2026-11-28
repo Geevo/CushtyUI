@@ -269,6 +269,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SpanStart, SpanEnd;  // a span's characters in its paragraph's text
         public TextDecoration Decoration;
         public bool Selectable;
+        public bool HasSelectAll, HasCopy; // OnSelectAll(), OnCopy() on a Selectable() element
         public int SelA, SelB;          // the part of the text selection in this text node
         public bool SelMore;            // the selection runs on past its end (a sliver shows the break)
         public uint SelStamp;
@@ -384,6 +385,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
+    private TMsg[] _selectAlls = new TMsg[256];
+    private TMsg[] _copies = new TMsg[256];
     private TMsg[] _changes = new TMsg[256];
     private TMsg[] _drops = new TMsg[256];
     private TMsg[] _resizes = new TMsg[256];
@@ -1279,6 +1282,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.Selectable = desc.Selectable;
+            node.HasSelectAll = desc.HasSelectAll;
+            node.HasCopy = desc.HasCopy;
+            _selectAlls[index] = desc.SelectAll;
+            _copies[index] = desc.Copy;
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
             if (node.IsNew || textToggled || pathToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
             {
@@ -1638,6 +1645,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _richLinks, size);
         Array.Resize(ref _dismiss, size);
         Array.Resize(ref _contextMenus, size);
+        Array.Resize(ref _selectAlls, size);
+        Array.Resize(ref _copies, size);
         Array.Resize(ref _changes, size);
         Array.Resize(ref _drops, size);
         Array.Resize(ref _resizes, size);

@@ -1848,6 +1848,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     private bool Edit(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
         EditResult result = tree.EditorKey(in platformEvent, ui.TextInput, ui.Now);
+        if (tree.TryTakeSelectionMessage(out TMsg selection))
+        {
+            Dispatch(ui, selection); // a Selectable() element's OnSelectAll or OnCopy
+        }
+
         if (result == EditResult.TextChanged)
         {
             _invalid = true;

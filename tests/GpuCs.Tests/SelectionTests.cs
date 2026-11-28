@@ -194,6 +194,46 @@ public class SelectionTests
         await Assert.That(fixture.Host.TextInput.ClipboardHtml).IsEqualTo("<p>ad the <u>rel</u></p>");
     }
 
+    // A document that shows only the lines on screen can't let the tree select all of it or copy only what it
+    // shows: OnSelectAll and OnCopy give Ctrl+A and Ctrl+C to the app, from text in a Selectable() inside too.
+    [Test]
+    public async Task OnSelectAllAndOnCopyGiveTheKeysToTheApp()
+    {
+        using var fixture = new Fixture(ui =>
+        {
+            ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+            using (ui.Column().Key(1).Selectable().OnSelectAll(Msg.Toggle).OnCopy(Msg.Inner).Begin())
+            {
+                ui.Text(First).Key(10);
+                using (ui.Column().Key(11).Selectable().Begin())
+                {
+                    ui.Text(Last).Key(12);
+                }
+            }
+        });
+        Vector2 point = fixture.At(fixture.Label, 3);
+        fixture.Host.Click(point.X, point.Y);
+        fixture.Host.Key('a', KeyModifiers.Ctrl);
+        await Assert.That(string.Join(' ', fixture.Got)).IsEqualTo("Toggle");
+        await Assert.That(fixture.Selected()).IsEqualTo("");
+
+        // Ctrl+C with a part selected, and with nothing: the app's message, the clipboard left alone.
+        fixture.Host.Key(Keys.Right, KeyModifiers.Shift);
+        fixture.Host.Key('c', KeyModifiers.Ctrl);
+        fixture.Host.Click(point.X, point.Y);
+        fixture.Host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(string.Join(' ', fixture.Got)).IsEqualTo("Toggle Inner Inner");
+        await Assert.That(fixture.Host.TextInput.Clipboard).IsEqualTo("");
+
+        // In the Selectable() inside it, the keys still go to the one around it that takes them.
+        int inner = fixture.Tree.FindChild(fixture.Tree.FindChild(fixture.Column, 11), 12);
+        Vector2 lower = fixture.At(inner, 2);
+        fixture.Host.Click(lower.X, lower.Y);
+        fixture.Host.Key('a', KeyModifiers.Ctrl);
+        await Assert.That(fixture.Got[^1]).IsEqualTo(Msg.Toggle);
+        await Assert.That(fixture.Got.Count).IsEqualTo(4);
+    }
+
     [Test]
     public async Task AClickOnALinkActivatesItAndAClickOutsideClears()
     {
