@@ -20,6 +20,7 @@ internal sealed class TableApp : UiApp<TableMsg>
     public int Count = Rows;
     public int Sorts, Resizes, Activated = -1;
     public TableAction Last;
+    public int FocusOnActivate = -1; // an Enter opens a folder: the app chooses this row of what it lists
 
     protected override void Render(Ui<TableMsg> ui)
     {
@@ -68,6 +69,13 @@ internal sealed class TableApp : UiApp<TableMsg>
         if (Table.Action == TableAction.Activate)
         {
             Activated = Table.Target;
+            if (FocusOnActivate >= 0)
+            {
+                Table.ClearSelection();
+                Table.Select(FocusOnActivate);
+                Table.FocusRow = FocusOnActivate;
+                Table.Anchor = FocusOnActivate;
+            }
         }
     }
 }
@@ -281,6 +289,27 @@ public class TableTests
         await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
         ClickRow(host, 6, clicks: 2);
         await Assert.That(app.Activated).IsEqualTo(6);
+    }
+
+    // An app that opened a folder on Enter and set FocusRow to its first row left the focus on the row element of
+    // the row it was on, so Down went on from there.
+    [Test]
+    public async Task TheFocusGoesWhereTheAppSetsFocusRow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp { FocusOnActivate = 0 };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        ClickRow(host, 3);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Activated).IsEqualTo(3);
+        await Assert.That(Row(host, 0).Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(Row(host, 3).Is(SemanticState.Focused)).IsFalse();
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(app.Table.FocusRow).IsEqualTo(1);
+        await Assert.That(app.Table.IsSelected(1)).IsTrue();
     }
 
     [Test]

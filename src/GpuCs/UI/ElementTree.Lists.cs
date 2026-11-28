@@ -65,9 +65,30 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    // After an update: a list holding the focus for a row that is realised again gives it to the row.
+    // After an update: a list holding the focus for a row that is realised again gives it to the row; and a focused
+    // table row the app moved FocusRow from (a folder opened, its first row chosen) gives it to that row.
     private void RestoreListFocus()
     {
+        if (_focused >= 0 && IsListRow(_focused))
+        {
+            int list = ListOf(_focused);
+            if (list >= 0 && _controls[list] is TableState { FocusRow: >= 0 } table
+                && table.FocusRow != _nodes[_focused].OptionIndex)
+            {
+                int was = _focused;
+                int focusRow = RowNode(list, table.FocusRow);
+                _focused = focusRow >= 0 ? focusRow : list; // the list holds it until the row is realised
+                _semanticChanges++;
+                SyncPaint(was, interaction: false);
+                if (focusRow >= 0)
+                {
+                    SyncPaint(focusRow, interaction: false);
+                }
+            }
+
+            return;
+        }
+
         if (_focused < 0 || !IsListContainer(_focused))
         {
             return;
