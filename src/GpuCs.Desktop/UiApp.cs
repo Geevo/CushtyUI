@@ -1985,6 +1985,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         // Update may post more: they are delivered in this pass too.
         while (_posted.TryDequeue(out TMsg posted))
         {
+            // A posted message is activity, as input is: what it grows is given back after a rest from it.
+            ui.MarkActive();
             Deliver(ui, posted);
             _invalid = true;
         }

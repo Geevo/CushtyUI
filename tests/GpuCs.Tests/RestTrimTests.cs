@@ -69,6 +69,31 @@ public class RestTrimTests
         await Assert.That(host.Compositor.Trims).IsEqualTo(1);
     }
 
+    // A message posted from a background task woke the window but didn't count as activity: once it had rested, a
+    // refresh that grew the page and went back to a few rows was never given back.
+    [Test]
+    public async Task APostedMessagePutsOffTheRest()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var page = new PostedRowsPage();
+        using var host = new HeadlessHost(page, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Advance(UiContext.RestSeconds + 1);
+        await Assert.That(host.Compositor.Trims).IsEqualTo(1);
+
+        page.Post(ManyRows);
+        host.Settle();
+        await Assert.That(page.Tree.NodeCapacity).IsGreaterThan(ManyRows);
+        page.Post(RestTrimPage.FewRows);
+        host.Settle();
+        host.Advance(UiContext.RestSeconds - 1);
+        await Assert.That(host.Compositor.Trims).IsEqualTo(1);
+        host.Advance(2);
+        host.Settle();
+        await Assert.That(host.Compositor.Trims).IsEqualTo(2);
+        await Assert.That(page.Tree.NodeCapacity).IsLessThan(ManyRows);
+    }
+
     private static void Show(HeadlessHost host, RestTrimPage page, int rows)
     {
         page.Rows = rows;
@@ -88,6 +113,28 @@ internal sealed class RestTrimPage : UiApp
         using (ui.Column().Scroll().Begin())
         {
             for (int i = 0; i < Rows; i++)
+            {
+                ui.Text(ui.Format($"Row {i}"), key: i);
+            }
+        }
+    }
+}
+
+// Shows as many rows as the last message posted to it says.
+internal sealed class PostedRowsPage : UiApp<int>
+{
+    private int _rows = RestTrimPage.FewRows;
+
+    protected override void Update(UiContext ui, int message)
+    {
+        _rows = message;
+    }
+
+    protected override void Render(Ui<int> ui)
+    {
+        using (ui.Column().Scroll().Begin())
+        {
+            for (int i = 0; i < _rows; i++)
             {
                 ui.Text(ui.Format($"Row {i}"), key: i);
             }
