@@ -21,6 +21,9 @@ public sealed class UiAppStats
     /// </summary>
     public long AppRenderAllocatedBytes { get; internal set; }
 
+    /// <summary>The time the app's own <c>Render</c> calls have taken so far, in seconds.</summary>
+    public double AppRenderSeconds { get; internal set; }
+
     /// <summary>Number of render passes so far (scroll frames and springs never add to it).</summary>
     public int RenderCount { get; internal set; }
 

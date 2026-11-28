@@ -555,6 +555,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Render(ui);
         long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        RenderStats.AppRenderSeconds += took / (double)System.Diagnostics.Stopwatch.Frequency;
         if (took > _slowestRender)
         {
             _slowestRender = took;
