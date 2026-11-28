@@ -277,6 +277,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
         public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
         public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
+        public byte Level;                  // a heading's level, 1 to 6; 0 for none
         public bool Masked;                 // a password's text: shown as dots, not copied
         public float SplitPosition;         // a Split: the position it was described with
     }
@@ -993,6 +994,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _selects[index] = desc.Select;
             _controls[index] = desc.Control;
             node.Part = desc.Part;
+            node.Level = desc.Level;
             if (desc.Part == ControlPart.RichText)
             {
                 ReconcileRich(index, ref desc);
@@ -9259,6 +9261,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // A click's message, noting a caption button's part for the host (TakeWindowAction).
     private TMsg Click(int node)
     {
+        if (_nodes[node].Part == ControlPart.RichLink && _controls[node] is RichTextState rich)
+        {
+            rich.LinkClickedAt(_nodes[node].OptionIndex);
+        }
+
         WindowPart part = _nodes[node].WindowPart;
         _windowAction = part > WindowPart.TitleBar ? part : WindowPart.None;
         return _clicks[node];

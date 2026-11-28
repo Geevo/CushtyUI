@@ -245,6 +245,20 @@ public sealed partial class RichTextState
     /// <summary>With <see cref="RichLinkAction.Open"/>: the address clicked.</summary>
     public string? LinkClicked { get; internal set; }
 
+    // The Markdown document this state is a part of, which hears of its links' clicks too.
+    internal MarkdownDocument? Document { get; set; }
+
+    // A link drawn read-only, starting at index, was clicked or pressed.
+    internal void LinkClickedAt(int index)
+    {
+        LinkAction = RichLinkAction.Open;
+        LinkClicked = LinkAt(index);
+        if (Document != null)
+        {
+            Document.LinkClicked = LinkClicked;
+        }
+    }
+
     public void MoveTo(int index, bool extend = false)
     {
         index = Math.Clamp(index, 0, Length);

@@ -360,4 +360,112 @@ public class MarkdownTests
         {
         }
     }
+
+    // A README in an app port's reader: its links drew as links and did nothing, no click, no Tab stop, not in the
+    // tree; the paragraph was one text element.
+    internal sealed class LinkApp : UiApp<PickMsg>
+    {
+        public readonly List<string?> Opened = [];
+
+        public readonly MarkdownDocument Document = MarkdownDocument.Parse(
+            "A small tool, with a [link](docs/usage.md) in it.\n\n| Site |\n|---|\n| [home](https://example.com) |");
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, fillWidth: true))
+            {
+                ui.Button(new PickMsg(0), "Before", key: 1);
+                ui.Markdown(Document, new PickMsg(1), key: 2);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message)
+        {
+            if (message.Row == 1)
+            {
+                Opened.Add(Document.LinkClicked);
+            }
+        }
+    }
+
+    [Test]
+    public async Task AMarkdownLinkIsClickedAndReachedAsALink()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LinkApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts });
+        host.Settle();
+
+        host.Click("link", Role.Link);
+        host.Settle();
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md");
+
+        host.Click("Before", Role.Button);
+        host.Key(Keys.Tab);
+        await Assert.That(host.Focused?.Name).IsEqualTo("link");
+        host.Key(Keys.Tab);
+        await Assert.That(host.Focused?.Name).IsEqualTo("home");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md https://example.com");
+    }
+
+    internal sealed class StructureApp(string markdown) : UiApp<PickMsg>
+    {
+        private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
+
+        protected override void Render(Ui<PickMsg> ui)
+        {
+            using (ui.Column(key: 1, padding: 20, fillWidth: true))
+            {
+                ui.Markdown(_document, key: 2);
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message) { }
+    }
+
+    // A README's headings, lists and quote were each plain text to a screen reader, so it couldn't go by heading or
+    // tell a list's length or depth.
+    [Test]
+    public async Task AMarkdownDocumentsHeadingsListsAndQuoteHaveRoles()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new StructureApp("# Quillmark\n\n## Install\n\n- Download it\n  - nested bullet\n- Run it\n\n" +
+                "> Quoted\n>\n> twice\n\nAfter."),
+            new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+
+        await Assert.That(host.Find("Quillmark", Role.Heading).Level).IsEqualTo(1);
+        await Assert.That(host.Find("Install", Role.Heading).Level).IsEqualTo(2);
+        IReadOnlyList<SemanticNode> nodes = host.Semantics();
+        List<SemanticNode> lists = [.. nodes.Where(node => node.Role == Role.List)];
+        await Assert.That(lists.Count).IsEqualTo(2);
+        // A node's parent is its index in the list.
+        int ItemsIn(SemanticNode list)
+        {
+            int index = IndexOf(list);
+            return nodes.Count(node => node.Parent == index && node.Role == Role.ListItem);
+        }
+
+        int IndexOf(SemanticNode wanted)
+        {
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (ReferenceEquals(nodes[i], wanted))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        await Assert.That(ItemsIn(lists[0])).IsEqualTo(2);
+        await Assert.That(ItemsIn(lists[1])).IsEqualTo(1);
+        await Assert.That(lists[1].Depth).IsGreaterThan(lists[0].Depth);
+        int quote = IndexOf(nodes.Single(node => node.Role == Role.BlockQuote));
+        await Assert.That(nodes.Count(node => node.Parent == quote)).IsEqualTo(2);
+    }
 }

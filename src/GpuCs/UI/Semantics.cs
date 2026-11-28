@@ -103,6 +103,10 @@ public enum Role : byte
     /// A screen reader browses it line by line. Name it (<c>label:</c>), as "Text" or "Bytes".
     /// </summary>
     Document,
+    /// <summary>
+    /// Text quoted from elsewhere, as the web's <c>&lt;blockquote&gt;</c>: a Markdown <c>&gt;</c> block's lines.
+    /// </summary>
+    BlockQuote,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>
@@ -126,6 +130,8 @@ internal enum ControlPart : byte
     Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,
+    // A link in read-only rich text: Control is the state it is in, OptionIndex where it starts.
+    RichLink,
     // A labelled field: its label, the app's control, and an error or hint under it.
     Field,
 }
@@ -248,7 +254,7 @@ public sealed record SemanticNode(
     /// <summary>A rich-text link's address; null for anything else.</summary>
     public string? Uri { get; init; }
 
-    /// <summary>A tree item's level, 1 at the top; 0 for anything else.</summary>
+    /// <summary>A tree item's level, 1 at the top, or a heading's, 1 to 6; 0 for anything else.</summary>
     public int Level { get; init; }
 
     /// <summary>The value as a number when <see cref="Value"/> is words (<c>ValueText</c>); NaN otherwise.</summary>
@@ -596,7 +602,7 @@ public static class Semantics
             builder.Append(node.Is(SemanticState.Checked) ? " checked" : " unchecked");
         }
 
-        if (node.Role is Role.TreeItem && node.Level > 0)
+        if (node.Role is (Role.TreeItem or Role.Heading) && node.Level > 0)
         {
             builder.Append(" level=").Append(node.Level);
         }

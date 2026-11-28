@@ -409,7 +409,7 @@ public sealed partial class ElementTree<TMsg>
             state |= picked ? SemanticState.Selected : SemanticState.Checked;
         }
 
-        int level = 0;
+        int level = node.Level;
         if (node.Part == ControlPart.TreeRow
             && _controls[index] is TreeState tree
             && (uint)node.OptionIndex < (uint)tree.Count)

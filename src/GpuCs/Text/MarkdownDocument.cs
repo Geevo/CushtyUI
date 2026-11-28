@@ -95,6 +95,12 @@ public sealed class MarkdownDocument
 
     public IReadOnlyList<MarkdownPart> Parts => _parts;
 
+    /// <summary>
+    /// The address of the link last clicked, or pressed with Enter, in the document as <c>ui.Markdown</c> drew it
+    /// with a link message: read it when that message comes. It is the address as written, a relative one too.
+    /// </summary>
+    public string? LinkClicked { get; internal set; }
+
     /// <summary>Reads <paramref name="markdown"/>.</summary>
     public static MarkdownDocument Parse(string markdown)
     {
@@ -143,7 +149,9 @@ public sealed class MarkdownDocument
             return;
         }
 
-        _parts.Add(MarkdownPart.OfRich(RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'))));
+        RichTextState part = RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'));
+        part.Document = this;
+        _parts.Add(MarkdownPart.OfRich(part));
         rich.Clear();
     }
 
@@ -318,6 +326,7 @@ public sealed class MarkdownDocument
             if (column < cells.Count && cells[column].Length > 0)
             {
                 row[column] = RichTextState.FromMarkdown(cells[column]);
+                row[column].Document = this;
                 _cells++;
             }
             else

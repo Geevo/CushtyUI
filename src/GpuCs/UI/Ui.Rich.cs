@@ -194,6 +194,11 @@ public sealed partial class Ui<TMsg>
         float indent = block.IsList ? block.Level * RichIndent : 0;
         Element<TMsg> row = RowCore().Key(state.BlockId(blockIndex)).Padding(new Edges(indent, top, 0, 0))
             .AlignItems(Align.Start);
+        if (block.IsList && !editable)
+        {
+            row.Role(Role.ListItem);
+        }
+
         using (row.Begin())
         {
             if (block.Kind == RichBlockKind.Numbered)
@@ -258,6 +263,11 @@ public sealed partial class Ui<TMsg>
             else if (block.IsHeading)
             {
                 para.Font(style.Bold).FontSize(MathF.Round(size * RichHeadingScale(block.HeadingLevel)));
+                if (!editable)
+                {
+                    para.Role(Role.Heading);
+                    Items[para.Index].Level = (byte)block.HeadingLevel;
+                }
             }
 
             using (para.Begin())
@@ -291,7 +301,8 @@ public sealed partial class Ui<TMsg>
         {
             if (runStart == composeAt)
             {
-                RichSpan(preedit, (state.TypingMarks & ~RichMark.Link) | heading, 0, in style, linkColor, code, state);
+                RichSpan(
+                    preedit, (state.TypingMarks & ~RichMark.Link) | heading, 0, in style, linkColor, code, state, -1);
                 composeAt = -1;
                 if (runStart == end)
                 {
@@ -308,14 +319,14 @@ public sealed partial class Ui<TMsg>
 
             RichSpan(
                 text[runStart..runEnd], RichTextState.Marks(attr) | heading, RichTextState.LinkId(attr), in style,
-                linkColor, code, state);
+                linkColor, code, state, runStart);
             runStart = runEnd;
         }
     }
 
     private void RichSpan(
         ReadOnlySpan<char> chars, RichMark marks, int link, in RichTextStyle style, ColorF linkColor, bool codeBlock,
-        RichTextState state)
+        RichTextState state, int at)
     {
         int start = CharCount;
         AppendChars(chars);
@@ -361,6 +372,20 @@ public sealed partial class Ui<TMsg>
         if (link != 0)
         {
             span.TextColor(linkColor);
+            if (_richLinks && at >= 0)
+            {
+                // Read-only text given a link message: the link is a Tab stop, and a click or Enter on it says
+                // which it was before the message.
+                span.OnClick(_richLinkMessage);
+                ref ElementDesc<TMsg> desc = ref Items[span.Index];
+                desc.Part = ControlPart.RichLink;
+                desc.Control = state;
+                desc.OptionIndex = at;
+            }
         }
     }
+
+    // While read-only rich text given a link message is described: its links take it.
+    private bool _richLinks;
+    private TMsg _richLinkMessage;
 }

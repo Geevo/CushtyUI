@@ -531,6 +531,7 @@ public sealed unsafe partial class AtSpiBridge
             Role.Heading => (83, "heading"),
             Role.ToolBar => (63, "tool bar"),
             Role.Document => (82, "document frame"),
+            Role.BlockQuote => (105, "block quote"),
             _ => (67, "unknown"),
         };
     }

@@ -135,6 +135,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasSelectAll, HasCopy;
     public TMsg SelectAll, Copy;    // OnSelectAll(), OnCopy(): Ctrl+A and Ctrl+C there go to the app
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
+    public byte Level;              // a heading's level, 1 to 6; 0 for none
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
     public int Input;               // its handlers and screen-reader values: index + 1 in Ui.Inputs (0 = none)

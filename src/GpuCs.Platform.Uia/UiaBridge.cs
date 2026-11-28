@@ -332,9 +332,15 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
             30024 => ComVariant.Create("GpuCs"), // FrameworkId
             30002 => ComVariant.Create(Environment.ProcessId), // ProcessId
             30004 => ComVariant.Create(node.Role.ToString().ToLowerInvariant()), // LocalizedControlType
+            30173 => node.Role == Role.Heading && node.Level is > 0 and < 10
+                ? ComVariant.Create(HeadingLevelNone + node.Level) // HeadingLevel: HeadingLevel1 is 80051
+                : default,
             _ => default, // not supported
         };
     }
+
+    // UIA's HeadingLevel_None; HeadingLevel1 to 9 follow it.
+    private const int HeadingLevelNone = 80050;
 
     // An element's key when it has one, else the low bits of its visual id.
     private static string AutomationId(SemanticNode node)
@@ -412,7 +418,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         Role.Image => 50006,
         Role.Link => 50005,
         Role.RadioButton => 50013,
-        Role.RadioGroup or Role.Group => 50026,
+        Role.RadioGroup or Role.Group or Role.BlockQuote => 50026,
         Role.ComboBox => 50003,
         Role.TabList => 50018,
         Role.Tab => 50019,

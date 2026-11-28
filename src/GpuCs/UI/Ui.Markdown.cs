@@ -60,6 +60,30 @@ public sealed partial class Ui<TMsg>
     {
         ArgumentNullException.ThrowIfNull(state);
         Source(callerFile, callerLine, callerMember);
+        return DrawRichText(state, style);
+    }
+
+    /// <summary>
+    /// <paramref name="state"/>'s blocks, read-only, as <c>RichText</c>, its
+    /// links Tab stops read as links: a click on one, or Enter, sets <see cref="RichTextState.LinkClicked"/> to its
+    /// address and delivers <paramref name="link"/>. The app opens it (<c>ui.OpenUrl</c> for a web address) or
+    /// follows a relative one itself.
+    /// </summary>
+    private Element<TMsg> RichTextCore(
+        RichTextState state, TMsg link, RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        Source(callerFile, callerLine, callerMember);
+        (bool links, TMsg message) = (_richLinks, _richLinkMessage);
+        (_richLinks, _richLinkMessage) = (true, link);
+        Element<TMsg> root = DrawRichText(state, style);
+        (_richLinks, _richLinkMessage) = (links, message);
+        return root;
+    }
+
+    private Element<TMsg> DrawRichText(RichTextState state, RichTextStyle style)
+    {
         style = style.WithFaces();
         float size = style.Size > 0 ? style.Size : Theme.FontSize;
         ColorF color = style.Color.A > 0 ? style.Color : Theme.Text;
@@ -67,12 +91,54 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> root = ColumnCore().Selectable().FillWidth();
         using (root.Begin())
         {
+            // A screen reader goes by list and by quote: a list's items are in a list, a level deeper in a list of
+            // its own inside the one round it, and a run of quoted blocks is a group.
+            Span<int> lists = stackalloc int[RichTextState.MaxLevel + 1];
+            int listsOpen = 0, quote = -1;
             var before = (RichBlockKind)255;
             for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
             {
                 RichBlock block = state.Block(blockIndex);
+                int id = state.BlockId(blockIndex);
+                int depth = block.IsList ? Math.Min(block.Level + 1, lists.Length) : 0;
+                while (listsOpen > depth)
+                {
+                    Close(lists[--listsOpen]);
+                }
+
+                if (quote >= 0 && block.Kind != RichBlockKind.Quote)
+                {
+                    Close(quote);
+                    quote = -1;
+                }
+
+                while (listsOpen < depth)
+                {
+                    // Keyed apart from the blocks' rows, by the first item's block and how deep.
+                    Element<TMsg> list = ColumnCore().Key(-((id * 16) + listsOpen + 1)).FillWidth().Role(Role.List);
+                    Push(list.Index);
+                    lists[listsOpen++] = list.Index;
+                }
+
+                if (quote < 0 && block.Kind == RichBlockKind.Quote)
+                {
+                    Element<TMsg> group = ColumnCore().Key(-(id * 16)).FillWidth().Role(Role.BlockQuote);
+                    Push(group.Index);
+                    quote = group.Index;
+                }
+
                 RichBlockRow(state, blockIndex, block, before, in style, size, color, linkColor, null, editable: false);
                 before = block.Kind;
+            }
+
+            while (listsOpen > 0)
+            {
+                Close(lists[--listsOpen]);
+            }
+
+            if (quote >= 0)
+            {
+                Close(quote);
             }
         }
 
@@ -153,6 +219,28 @@ public sealed partial class Ui<TMsg>
     {
         ArgumentNullException.ThrowIfNull(table);
         Source(callerFile, callerLine, callerMember);
+        return DrawMarkdownTable(table, style);
+    }
+
+    /// <summary>
+    /// A table read from Markdown, as <c>MarkdownTable</c>, its links taking
+    /// <paramref name="link"/> as <c>RichText</c>'s do.
+    /// </summary>
+    private Element<TMsg> MarkdownTableCore(
+        MarkdownTable table, TMsg link, RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        Source(callerFile, callerLine, callerMember);
+        (bool links, TMsg message) = (_richLinks, _richLinkMessage);
+        (_richLinks, _richLinkMessage) = (true, link);
+        Element<TMsg> root = DrawMarkdownTable(table, style);
+        (_richLinks, _richLinkMessage) = (links, message);
+        return root;
+    }
+
+    private Element<TMsg> DrawMarkdownTable(MarkdownTable table, RichTextStyle style)
+    {
         style = style.WithFaces();
         float size = style.Size > 0 ? style.Size : Theme.FontSize;
         ColorF color = style.Color.A > 0 ? style.Color : Theme.Text;
@@ -238,6 +326,31 @@ public sealed partial class Ui<TMsg>
     {
         ArgumentNullException.ThrowIfNull(document);
         Source(callerFile, callerLine, callerMember);
+        return DrawMarkdown(document, style, callerFile, callerLine);
+    }
+
+    /// <summary>
+    /// A Markdown document drawn whole, as <c>Markdown</c>, its links Tab
+    /// stops read as links: a click on one, or Enter, sets <see cref="MarkdownDocument.LinkClicked"/> to its address
+    /// as written and delivers <paramref name="link"/>. The app opens a web address with <c>ui.OpenUrl</c> and
+    /// follows a relative one itself, as into an archive or a folder.
+    /// </summary>
+    private Element<TMsg> MarkdownCore(
+        MarkdownDocument document, TMsg link, RichTextStyle style = default, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        Source(callerFile, callerLine, callerMember);
+        (bool links, TMsg message) = (_richLinks, _richLinkMessage);
+        (_richLinks, _richLinkMessage) = (true, link);
+        Element<TMsg> root = DrawMarkdown(document, style, callerFile, callerLine);
+        (_richLinks, _richLinkMessage) = (links, message);
+        return root;
+    }
+
+    private Element<TMsg> DrawMarkdown(
+        MarkdownDocument document, RichTextStyle style, string callerFile, int callerLine)
+    {
         float size = style.Size > 0 ? style.Size : Theme.FontSize;
         Element<TMsg> root = ColumnCore().FillWidth().Gap(MathF.Round(size * 0.75f));
         using (root.Begin())
