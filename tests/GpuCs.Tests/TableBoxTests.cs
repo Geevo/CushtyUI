@@ -18,13 +18,16 @@ public class TableBoxTests
         public readonly PointerDrag NameDrag = new();
         public int Count = 18;
         public bool NameDrags;
+        public bool Off;
+        public bool Asking;
         public int Drags;
         public int Opened = -1;
         public readonly List<string> Actions = [];
 
         protected override void Render(Ui<TableMsg> ui)
         {
-            using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1)).Key(1).Label("Files").Begin())
+            Element<TableMsg> table = ui.Table(Table, Count, new TableMsg(1)).Key(1).Label("Files").Disabled(Off);
+            using (ChildScope<TableMsg> rows = table.Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
@@ -38,6 +41,14 @@ public class TableBoxTests
 
                         ui.Text(TableApp.Size(row)).Key(2);
                     }
+                }
+            }
+
+            if (Asking)
+            {
+                using (ui.Dialog(key: 2, label: "Copying").Begin())
+                {
+                    ui.Button(new TableMsg(3), "Done").Key(1);
                 }
             }
         }
@@ -96,6 +107,43 @@ public class TableBoxTests
         host.Settle();
         await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
         await Assert.That(BoxShown(app)).IsFalse();
+    }
+
+    // A box held while its table was turned off, or a dialog opened over it, went on selecting the rows the pointer
+    // moved over, as the table would take no press then, and took the focus from the dialog's button.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ABoxHeldWhenItsTableIsTurnedOffOrADialogOpensSelectsNoMore(bool dialog)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BoxApp();
+        using HeadlessHost host = Host(app, fonts);
+        host.Settle();
+        (float x0, float y0) = SizeCell(host, 1);
+        (float x1, float y1) = SizeCell(host, 3);
+        host.DragTo(x0, y0, x1, y1, release: false);
+        host.Settle();
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        app.Off = !dialog;
+        app.Asking = dialog;
+        app.Invalidate();
+        host.Settle();
+        string focusedBefore = MenuBarHost.Focused(host);
+        app.Actions.Clear();
+        (float x2, float y2) = SizeCell(host, 8);
+        host.PointerMove(x2, y2);
+        host.Settle();
+        host.PointerUp(x2, y2);
+        host.Settle();
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.Actions).IsEmpty();
+        await Assert.That(BoxShown(app)).IsFalse();
+        await Assert.That(MenuBarHost.Focused(host)).IsEqualTo(focusedBefore);
+        if (dialog)
+        {
+            await Assert.That(focusedBefore).IsEqualTo("Done");
+        }
     }
 
     // An app that starts work on the focused row (a preview) couldn't tell a box was held, so started it for each row

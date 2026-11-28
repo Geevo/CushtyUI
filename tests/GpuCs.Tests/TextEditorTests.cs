@@ -200,6 +200,33 @@ public class TextEditorTests
         await Assert.That(multi.Text.ToString()).IsEqualTo("a\nb");
     }
 
+    // A redo put back what was typed, not what was kept: a single-line field's CRs came back.
+    [Test]
+    public async Task ARedoInASingleLineFieldKeepsItsLineBreaksSpaces()
+    {
+        var ed = new TextEditor();
+        ed.Insert("a\rb\r\nc");
+        await Assert.That(ed.Text.ToString()).IsEqualTo("a b  c");
+        ed.Undo();
+        ed.Redo();
+        await Assert.That(ed.Text.ToString()).IsEqualTo("a b  c");
+    }
+
+    // A limit that fell inside a surrogate pair kept its first half, text no encoding can hold.
+    [Test]
+    [Arguments("😀", "abc")]
+    [Arguments("d😀", "abcd")]
+    [Arguments("😀😀", "abc")]
+    public async Task MaxLengthNeverKeepsHalfASurrogatePair(string typed, string kept)
+    {
+        var ed = new TextEditor("abc") { MaxLength = 4 };
+        ed.Move(CaretMove.End);
+        ed.Insert(typed);
+        string text = ed.Text.ToString();
+        await Assert.That(text).IsEqualTo(kept);
+        await Assert.That(char.IsSurrogate(text[^1])).IsFalse();
+    }
+
     [Test]
     public async Task TheCaretNeverSplitsASurrogatePair()
     {

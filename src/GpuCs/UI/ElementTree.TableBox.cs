@@ -146,6 +146,12 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
+        if (!BoxStillHeld())
+        {
+            LetGoOfBox();
+            return false;
+        }
+
         _boxPoint = new Vector2(x, y);
         if (!_boxing)
         {
@@ -173,8 +179,14 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        if (!_boxing || Snapshot == null || !_nodes[_boxBody].Alive)
+        if (!_boxing || Snapshot == null)
         {
+            return false;
+        }
+
+        if (!BoxStillHeld())
+        {
+            LetGoOfBox();
             return false;
         }
 
@@ -212,7 +224,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        if (_boxing && _nodes[_boxBody].Alive)
+        if (_boxing && BoxStillHeld())
         {
             BoxSelect(out _);
             if (_controls[_boxBody] is TableState held)
@@ -232,6 +244,29 @@ public sealed partial class ElementTree<TMsg>
         _boxBody = -1;
         _boxing = false;
         return true;
+    }
+
+    // Whether the table a box is held on still takes it: not gone, turned off or under a modal opened while held, as
+    // it would then take no press.
+    private bool BoxStillHeld()
+    {
+        int body = _boxBody;
+        int modal = TopModal();
+        bool underModal = modal >= 0 && !IsInside(body, modal);
+        return _nodes[body].Alive && !_nodes[body].Disabled && !_nodes[body].Inert && !underModal;
+    }
+
+    // The box goes where it is, the rows it selected staying selected, and the rest of the drag is the pointer's own.
+    private void LetGoOfBox()
+    {
+        if (_controls[_boxBody] is TableState table && table.BoxShown)
+        {
+            table.BoxShown = false;
+            _renderRequested = true;
+        }
+
+        _boxBody = -1;
+        _boxing = false;
     }
 
     // The px a frame the rows scroll with the pointer where it is: up (negative), down, or none.

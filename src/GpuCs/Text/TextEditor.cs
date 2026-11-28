@@ -557,7 +557,24 @@ public sealed class TextEditor(int capacity = 64)
             return;
         }
 
-        Replace(start, removed, text.Length > room ? text[..Math.Max(0, room)] : text, typing: true);
+        if (text.Length > room)
+        {
+            // Cut at a character's end: half a surrogate pair would be text no encoding can hold.
+            int kept = Math.Max(0, room);
+            if (kept > 0 && char.IsHighSurrogate(text[kept - 1]))
+            {
+                kept--;
+            }
+
+            if (kept == 0 && removed == 0)
+            {
+                return;
+            }
+
+            text = text[..kept];
+        }
+
+        Replace(start, removed, text, typing: true);
     }
 
     /// <summary>
@@ -629,16 +646,7 @@ public sealed class TextEditor(int capacity = 64)
             Record(start, removeLength, insert, typing, deleting);
         }
 
-        EnsureCapacity(_length - removeLength + insertLength);
-        int tail = _length - (start + removeLength);
-        Array.Copy(_text, start + removeLength, _text, start + insertLength, tail);
-        for (int i = 0; i < insertLength; i++)
-        {
-            char character = insert[i];
-            _text[start + i] = !Multiline && (character == '\n' || character == '\r') ? ' ' : character;
-        }
-
-        _length = _length - removeLength + insertLength;
+        Splice(start, removeLength, insert);
         Caret = Anchor = start + insertLength;
         Changed(text: true);
     }
@@ -808,7 +816,10 @@ public sealed class TextEditor(int capacity = 64)
         insert.CopyTo(_text.AsSpan(start));
         if (!Multiline)
         {
-            _text.AsSpan(start, insert.Length).Replace('\n', ' ');
+            // Line breaks become spaces, a CR as well as an LF: what a redo puts back is what was typed.
+            Span<char> inserted = _text.AsSpan(start, insert.Length);
+            inserted.Replace('\n', ' ');
+            inserted.Replace('\r', ' ');
         }
 
         _length += insert.Length - removeLength;
