@@ -204,7 +204,7 @@ means the dialog's element (`click "Refund" button`).
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Selection FocusRing Scrim`;
   `theme.Readable(text, fill, under)` for a colour of your own that has to read. A scrollbar easier to grab:
-  `Theme.Dark with { ScrollbarHoverThickness = 12, ScrollbarHover = ... }` widens and lights it under the pointer.
+  `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer.
 
 ## Docs
 

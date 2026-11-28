@@ -49,7 +49,7 @@ public static class Look
     private static readonly Theme DarkBase = Theme.Dark with
     {
         // A thin bar that widens and comes up under the pointer, so it's easy to grab.
-        ScrollbarHoverThickness = 12,
+        ScrollbarHoverThickness = 10,
         ScrollbarHover = new ColorF(1, 1, 1, 0.5f),
         Background = ColorF.FromRgb(0x0B0C10),
         Surface = ColorF.FromRgb(0x14161C),
@@ -86,7 +86,7 @@ public static class Look
     private static readonly Theme LightBase = Theme.Light with
     {
         // A thin bar that widens and comes up under the pointer, so it's easy to grab.
-        ScrollbarHoverThickness = 12,
+        ScrollbarHoverThickness = 10,
         ScrollbarHover = new ColorF(0, 0, 0, 0.5f),
         Background = ColorF.FromRgb(0xF3F3F6),
         Surface = ColorF.FromRgb(0xFFFFFF),
