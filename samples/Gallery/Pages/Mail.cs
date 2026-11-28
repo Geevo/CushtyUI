@@ -104,17 +104,10 @@ public sealed partial class MailPage(GalleryApp app)
             "and plain text that went, and Undo brings the draft back.");
 
         var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        using (ui.Column(
-            key: 2,
-            fillWidth: true,
-            height: 640,
-            padding: 24,
-            gap: 12,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            clip: true,
-            shadow: new BoxShadow(0, 1, 2, shadow)))
+        using (ui.Column(key: 2)
+            .Height(640).FillWidth().Padding(24).Gap(12)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
+            .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip())
         {
             ui.Text("New message", key: 1, fontSize: Look.Heading, bold: true);
             if (_outside.Length > 0)
@@ -168,7 +161,7 @@ public sealed partial class MailPage(GalleryApp app)
                     share: true).Spellcheck(_checkSpelling).OnContextMenu(SubjectContextMenuCommand);
             }
 
-            using (ui.Column(key: 6, grow: true, fillWidth: true, gap: 6))
+            using (ui.Column(key: 6).FillWidth().Grow().Gap(6))
             {
                 Toolbar(ui);
                 ui.RichTextEditor(
@@ -183,7 +176,7 @@ public sealed partial class MailPage(GalleryApp app)
                     fillWidth: true).Spellcheck(_checkSpelling).OnContextMenu(BodyContextMenuCommand);
             }
 
-            using (ui.Row(key: 7, fillWidth: true, gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 7).FillWidth().Gap(12).AlignItems(Align.Center))
             {
                 ui.Text(_status, key: 1, grow: true, fontSize: Look.Small, textColor: theme.MutedText);
                 SpellingDrop(ui);
@@ -239,7 +232,7 @@ public sealed partial class MailPage(GalleryApp app)
     // The formatting toolbar. Presses on it leave the focus in the body, so the caret and selection stay put.
     private void Toolbar(Ui<Command> ui)
     {
-        using (ui.Row(key: 1, gap: 2, alignItems: Align.Center, wrapItems: true).KeepsFocus())
+        using (ui.Row(key: 1).Gap(2).AlignItems(Align.Center).WrapItems().KeepsFocus())
         {
             FontDrop(ui);
             SizeDrop(ui);
@@ -373,19 +366,10 @@ public sealed partial class MailPage(GalleryApp app)
         ColorF fill = open ? theme.Pressed : ColorF.Transparent;
         ColorF hoverFill = open ? theme.Pressed : theme.Hover;
         // Its button, left open for the caller's using to put its menu in.
-        Element<Command> drop = ui.Row(
-            key: key,
-            role: Role.Button,
-            label: name,
-            tooltip: name,
-            gap: 6,
-            padding: (8, 4),
-            minHeight: 32,
-            alignItems: Align.Center,
-            radius: Look.ControlRadius,
-            fill: fill,
-            hoverFill: hoverFill,
-            onClick: click).Expanded(open);
+        Element<Command> drop = ui.Row(key: key, role: Role.Button, label: name)
+            .MinHeight(32).Padding(8, 4).Gap(6).AlignItems(Align.Center)
+            .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
+            .Tooltip(name).OnClick(click).Expanded(open);
         if (value != null)
         {
             ui.Text(value, key: 1, fontSize: Look.Small, role: Role.Decoration);
@@ -394,7 +378,7 @@ public sealed partial class MailPage(GalleryApp app)
         {
             // The colour menu shows the colour itself: the text's colour while it's automatic.
             ColorF swatch = _colour == 0 ? theme.Text : ColourValues[_colour];
-            ui.Box(key: 1, role: Role.Decoration, size: 14, radius: 7, fill: swatch);
+            ui.Box(key: 1, role: Role.Decoration).Size(14).Fill(swatch).Radius(7);
         }
 
         ui.Icon(Chevron, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration);
@@ -463,15 +447,15 @@ public sealed partial class MailPage(GalleryApp app)
 
     private static void ToolGap(Ui<Command> ui, int key)
     {
-        using (ui.Column(key: key, padding: (6, 0), role: Role.Decoration))
+        using (ui.Column(key: key, role: Role.Decoration).Padding(6, 0))
         {
-            ui.Box(key: 1, width: 1, height: 20, fill: ui.Theme.Border);
+            ui.Box(key: 1).Width(1).Height(20).Fill(ui.Theme.Border);
         }
     }
 
     private static Element<Command> Field(Ui<Command> ui, int key, string label)
     {
-        Element<Command> row = ui.Row(key: key, fillWidth: true, gap: 12, alignItems: Align.Center);
+        Element<Command> row = ui.Row(key: key).FillWidth().Gap(12).AlignItems(Align.Center);
         ui.Text(label, key: 1, width: 64, textColor: ui.Theme.MutedText, role: Role.Decoration);
         return row;
     }
@@ -544,7 +528,7 @@ public sealed partial class MailPage(GalleryApp app)
             ui.DialogTitle(title);
             ui.Text(help, key: 2, wrap: true, textColor: ui.Theme.MutedText);
             ui.TextField(_address, "https://", key: 3, fillWidth: true, label: "Address");
-            using (ui.Row(key: 4, gap: 8, justify: Justify.End))
+            using (ui.Row(key: 4).Gap(8).Justify(Justify.End))
             {
                 if (editing)
                 {
@@ -580,7 +564,7 @@ public sealed partial class MailPage(GalleryApp app)
                 fill: theme.Hover,
                 fontSize: Look.Small,
                 wrap: true).Selectable();
-            using (ui.Row(key: 6, gap: 8, justify: Justify.End))
+            using (ui.Row(key: 6).Gap(8).Justify(Justify.End))
             {
                 ui.Button(CloseSentCommand, "Close", ButtonKind.Primary, key: 1, minWidth: 80).Default();
             }

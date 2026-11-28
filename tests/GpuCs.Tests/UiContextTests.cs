@@ -20,7 +20,7 @@ public class UiContextTests
 
         protected override void Render(Ui<Msg> ui)
         {
-            using (ui.Row(gap: 8))
+            using (ui.Row().Gap(8))
             {
                 ui.Button(Msg.Copy, "Copy");
                 ui.Button(Msg.Paste, "Paste");

@@ -16,88 +16,27 @@ public sealed partial class Ui<TMsg>
         ElementKey? key = null,
         Role? role = null,
         string? label = null,
-        string? tooltip = null,
-        Length? width = null,
-        Length? height = null,
-        Length? size = null,
-        float? minWidth = null,
-        float? maxWidth = null,
-        float? minHeight = null,
-        float? maxHeight = null,
-        float? maxWidthOfParent = null,
-        float? maxHeightOfParent = null,
-        bool fillWidth = false,
-        bool fillHeight = false,
-        bool grow = false,
-        bool share = false,
-        bool? shrink = null,
-        Edges? padding = null,
-        Edges? margin = null,
-        float? gap = null,
-        Align? alignItems = null,
-        Justify? justify = null,
-        Align? alignSelf = null,
-        bool center = false,
-        bool wrapItems = false,
-        int? columns = null,
-        (float X, float Y)? absolute = null,
-        PinPosition? pin = null,
-        ColorF? fill = null,
-        GradientFill? gradient = null,
-        ColorF? hoverFill = null,
-        ColorF? pressedFill = null,
-        float? radius = null,
-        Outline? border = null,
-        BoxShadow? shadow = null,
-        bool clip = false,
-        float? opacity = null,
-        bool showOnHover = false,
-        bool hideOnHover = false,
-        bool? focusRing = null,
-        ElementKey? morph = null,
-        ScrollMode? scroll = null,
-        ScrollMode? scrollsItself = null,
-        bool scrollbars = false,
-        bool stickToEnd = false,
-        Transition? transition = null,
-        SpringSpec? animate = null,
-        float? fontSize = null,
-        FontId? font = null,
-        bool bold = false,
-        ColorF? textColor = null,
-        bool wrap = false,
-        bool ellipsis = false,
-        EllipsisAt? ellipsisAt = null,
-        int? tabSize = null,
-        float? lineHeight = null,
-        float? letterSpacing = null,
-        TextAlign? textAlign = null,
-        TMsg? onClick = null,
-        TMsg? onChange = null,
-        TMsg? onDismiss = null,
-        TMsg? onDoubleClick = null,
-        TMsg? onFocusChange = null,
-        TMsg? onFileDrop = null,
-        (PointerDrag Drag, TMsg Moved)? onDrag = null,
-        PointerCursor? cursor = null,
-        bool? hitTest = null,
-        bool windowDrag = false,
-        string? error = null,
-        bool disabled = false,
-        bool busy = false,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = BoxCore(callerFile, callerLine, callerMember);
-        Apply(
-            element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
-            alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill,
-            pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
-            scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
-            ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
+
+        if (key.HasValue)
+        {
+            element.SetKey(key.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
         return element;
     }
 
@@ -107,88 +46,27 @@ public sealed partial class Ui<TMsg>
         ElementKey? key = null,
         Role? role = null,
         string? label = null,
-        string? tooltip = null,
-        Length? width = null,
-        Length? height = null,
-        Length? size = null,
-        float? minWidth = null,
-        float? maxWidth = null,
-        float? minHeight = null,
-        float? maxHeight = null,
-        float? maxWidthOfParent = null,
-        float? maxHeightOfParent = null,
-        bool fillWidth = false,
-        bool fillHeight = false,
-        bool grow = false,
-        bool share = false,
-        bool? shrink = null,
-        Edges? padding = null,
-        Edges? margin = null,
-        float? gap = null,
-        Align? alignItems = null,
-        Justify? justify = null,
-        Align? alignSelf = null,
-        bool center = false,
-        bool wrapItems = false,
-        int? columns = null,
-        (float X, float Y)? absolute = null,
-        PinPosition? pin = null,
-        ColorF? fill = null,
-        GradientFill? gradient = null,
-        ColorF? hoverFill = null,
-        ColorF? pressedFill = null,
-        float? radius = null,
-        Outline? border = null,
-        BoxShadow? shadow = null,
-        bool clip = false,
-        float? opacity = null,
-        bool showOnHover = false,
-        bool hideOnHover = false,
-        bool? focusRing = null,
-        ElementKey? morph = null,
-        ScrollMode? scroll = null,
-        ScrollMode? scrollsItself = null,
-        bool scrollbars = false,
-        bool stickToEnd = false,
-        Transition? transition = null,
-        SpringSpec? animate = null,
-        float? fontSize = null,
-        FontId? font = null,
-        bool bold = false,
-        ColorF? textColor = null,
-        bool wrap = false,
-        bool ellipsis = false,
-        EllipsisAt? ellipsisAt = null,
-        int? tabSize = null,
-        float? lineHeight = null,
-        float? letterSpacing = null,
-        TextAlign? textAlign = null,
-        TMsg? onClick = null,
-        TMsg? onChange = null,
-        TMsg? onDismiss = null,
-        TMsg? onDoubleClick = null,
-        TMsg? onFocusChange = null,
-        TMsg? onFileDrop = null,
-        (PointerDrag Drag, TMsg Moved)? onDrag = null,
-        PointerCursor? cursor = null,
-        bool? hitTest = null,
-        bool windowDrag = false,
-        string? error = null,
-        bool disabled = false,
-        bool busy = false,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = RowCore(callerFile, callerLine, callerMember);
-        Apply(
-            element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
-            alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill,
-            pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
-            scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
-            ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
+
+        if (key.HasValue)
+        {
+            element.SetKey(key.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
         return Open(element);
     }
 
@@ -198,88 +76,27 @@ public sealed partial class Ui<TMsg>
         ElementKey? key = null,
         Role? role = null,
         string? label = null,
-        string? tooltip = null,
-        Length? width = null,
-        Length? height = null,
-        Length? size = null,
-        float? minWidth = null,
-        float? maxWidth = null,
-        float? minHeight = null,
-        float? maxHeight = null,
-        float? maxWidthOfParent = null,
-        float? maxHeightOfParent = null,
-        bool fillWidth = false,
-        bool fillHeight = false,
-        bool grow = false,
-        bool share = false,
-        bool? shrink = null,
-        Edges? padding = null,
-        Edges? margin = null,
-        float? gap = null,
-        Align? alignItems = null,
-        Justify? justify = null,
-        Align? alignSelf = null,
-        bool center = false,
-        bool wrapItems = false,
-        int? columns = null,
-        (float X, float Y)? absolute = null,
-        PinPosition? pin = null,
-        ColorF? fill = null,
-        GradientFill? gradient = null,
-        ColorF? hoverFill = null,
-        ColorF? pressedFill = null,
-        float? radius = null,
-        Outline? border = null,
-        BoxShadow? shadow = null,
-        bool clip = false,
-        float? opacity = null,
-        bool showOnHover = false,
-        bool hideOnHover = false,
-        bool? focusRing = null,
-        ElementKey? morph = null,
-        ScrollMode? scroll = null,
-        ScrollMode? scrollsItself = null,
-        bool scrollbars = false,
-        bool stickToEnd = false,
-        Transition? transition = null,
-        SpringSpec? animate = null,
-        float? fontSize = null,
-        FontId? font = null,
-        bool bold = false,
-        ColorF? textColor = null,
-        bool wrap = false,
-        bool ellipsis = false,
-        EllipsisAt? ellipsisAt = null,
-        int? tabSize = null,
-        float? lineHeight = null,
-        float? letterSpacing = null,
-        TextAlign? textAlign = null,
-        TMsg? onClick = null,
-        TMsg? onChange = null,
-        TMsg? onDismiss = null,
-        TMsg? onDoubleClick = null,
-        TMsg? onFocusChange = null,
-        TMsg? onFileDrop = null,
-        (PointerDrag Drag, TMsg Moved)? onDrag = null,
-        PointerCursor? cursor = null,
-        bool? hitTest = null,
-        bool windowDrag = false,
-        string? error = null,
-        bool disabled = false,
-        bool busy = false,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = ColumnCore(callerFile, callerLine, callerMember);
-        Apply(
-            element, key, role, label, tooltip, width, height, size, minWidth, maxWidth, minHeight, maxHeight,
-            maxWidthOfParent, maxHeightOfParent, fillWidth, fillHeight, grow, share, shrink, padding, margin, gap,
-            alignItems, justify, alignSelf, center, wrapItems, columns, absolute, pin, fill, gradient, hoverFill,
-            pressedFill, radius, border, shadow, clip, opacity, showOnHover, hideOnHover, focusRing, morph, scroll,
-            scrollsItself, scrollbars, stickToEnd, transition, animate, fontSize, font, bold, textColor, wrap, ellipsis,
-            ellipsisAt, tabSize, lineHeight, letterSpacing, textAlign, onClick, onChange, onDismiss, onDoubleClick,
-            onFocusChange, onFileDrop, onDrag, cursor, hitTest, windowDrag, error, disabled, busy);
+
+        if (key.HasValue)
+        {
+            element.SetKey(key.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
         return Open(element);
     }
 

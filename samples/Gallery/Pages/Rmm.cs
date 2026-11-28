@@ -798,7 +798,7 @@ public sealed partial class RmmPage
             "when the cause goes away.");
         Summary(ui, 2, theme);
         DeviceTable(ui, 3, theme);
-        using (ui.Row(key: 4, fillWidth: true, gap: 20, alignItems: Align.Stretch))
+        using (ui.Row(key: 4).FillWidth().Gap(20).AlignItems(Align.Stretch))
         {
             Detail(ui, 1, theme);
             AlertsCard(ui, 2, theme);
@@ -928,16 +928,11 @@ public sealed partial class RmmPage
 
     private void DeviceTable(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column(
-            key: key,
-            fillWidth: true,
-            height: 480,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            clip: true))
+        using (ui.Column(key: key)
+            .Height(480).FillWidth()
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border).Clip())
         {
-            using (ui.Row(key: 1, fillWidth: true, padding: (14, 10), gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().Padding(14, 10).Gap(12).AlignItems(Align.Center))
             {
                 ui.Text("Devices", key: 1, fontSize: Look.Lead, bold: true);
                 ui.Text($"{_rowCount} shown", key: 2, fontSize: Look.Caption, textColor: theme.MutedText, grow: true);
@@ -949,16 +944,9 @@ public sealed partial class RmmPage
                     }
                 }
 
-                using (ui.Row(
-                    key: 4,
-                    width: 230,
-                    height: 36,
-                    gap: 8,
-                    alignItems: Align.Center,
-                    padding: (10, 0),
-                    radius: Look.ControlRadius,
-                    fill: theme.Field,
-                    border: (1, theme.FieldBorder)).RingsFocus())
+                using (ui.Row(key: 4)
+                    .Width(230).Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
+                    .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
                 {
                     ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
                     ui.TextField(
@@ -974,8 +962,8 @@ public sealed partial class RmmPage
                 }
             }
 
-            ui.Box(key: 2, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
-            using (ui.Column(key: 3, fillWidth: true, grow: true, fill: theme.Background))
+            ui.Box(key: 2, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
+            using (ui.Column(key: 3).FillWidth().Grow().Fill(theme.Background))
             {
                 using (Element<Command> table = ui.Table(
                     _table,
@@ -1014,9 +1002,9 @@ public sealed partial class RmmPage
         ColorF muted = theme.Readable(theme.MutedText, _table.IsSelected(row) ? theme.Selection : default);
         using (ui.TableRow(_table, row))
         {
-            using (ui.Row(key: 1, gap: 10, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(10).AlignItems(Align.Center))
             {
-                ui.Box(key: 1, size: 8, radius: 4, fill: Dot(theme, index), role: Role.Decoration);
+                ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(Dot(theme, index)).Radius(4);
                 ui.Text(device.Name, key: 2, bold: true, ellipsis: true, grow: true);
             }
 
@@ -1025,19 +1013,14 @@ public sealed partial class RmmPage
             if (online)
             {
                 // The processor's load as a bar 52 px long, never less than a sliver.
-                using (ui.Row(key: 4, gap: 8, alignItems: Align.Center))
+                using (ui.Row(key: 4).Gap(8).AlignItems(Align.Center))
                 {
                     float barWidth = MathF.Max(3, 52 * device.Cpu / 100);
-                    using (ui.Column(
-                        key: 1,
-                        width: 52,
-                        height: 6,
-                        radius: 3,
-                        fill: theme.Track,
-                        clip: true,
-                        role: Role.Decoration))
+                    using (ui.Column(key: 1, role: Role.Decoration)
+                        .Width(52).Height(6)
+                        .Fill(theme.Track).Radius(3).Clip())
                     {
-                        ui.Box(key: 1, width: barWidth, height: 6, radius: 3, fill: LoadColour(theme, device.Cpu));
+                        ui.Box(key: 1).Width(barWidth).Height(6).Fill(LoadColour(theme, device.Cpu)).Radius(3);
                     }
 
                     ui.Text($"{device.Cpu:0}%", key: 2);
@@ -1092,22 +1075,15 @@ public sealed partial class RmmPage
     {
         Device device = _devices[_selected];
         bool online = device.State == DeviceState.Online;
-        using (ui.Column(
-            key: key,
-            role: Role.Group,
-            label: "Device",
-            share: true,
-            gap: 18,
-            padding: 20,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border)))
+        using (ui.Column(key: key, role: Role.Group, label: "Device")
+            .Share().Padding(20).Gap(18)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
             DetailTitle(ui, 1, theme, device);
             Actions(ui, 2, theme, device);
             JobLine(ui, 3, theme, device);
             Facts(ui, 4, theme, device);
-            using (ui.Row(key: 5, fillWidth: true, gap: 16))
+            using (ui.Row(key: 5).FillWidth().Gap(16))
             {
                 float cpuNow = online ? device.Cpu : float.NaN;
                 float memNow = online ? device.Mem : float.NaN;
@@ -1115,9 +1091,9 @@ public sealed partial class RmmPage
                 Chart(ui, 2, theme, device.MemHist, "Memory", "Memory, the last minute", memNow);
             }
 
-            using (ui.Row(key: 6, fillWidth: true, gap: 24, alignItems: Align.Start))
+            using (ui.Row(key: 6).FillWidth().Gap(24).AlignItems(Align.Start))
             {
-                using (ui.Column(key: 1, share: true, gap: 12))
+                using (ui.Column(key: 1).Share().Gap(12))
                 {
                     ui.Text("Disks", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
                     Volume(ui, 2, theme, "C:", device.DiskUsed, device.DiskGb);
@@ -1134,7 +1110,7 @@ public sealed partial class RmmPage
 
     private static void DetailTitle(Ui<Command> ui, int key, Theme theme, Device device)
     {
-        using (ui.Row(key: key, fillWidth: true, gap: 14, alignItems: Align.Center))
+        using (ui.Row(key: key).FillWidth().Gap(14).AlignItems(Align.Center))
         {
             GpuCs.Imaging.VectorPath icon = device.Kind switch
             {
@@ -1142,18 +1118,14 @@ public sealed partial class RmmPage
                 Laptop => Look.Laptop,
                 _ => Look.Monitor,
             };
-            using (ui.Column(
-                key: 1,
-                role: Role.Decoration,
-                size: 44,
-                center: true,
-                radius: 12,
-                fill: theme.Accent.WithAlpha(0.14f)))
+            using (ui.Column(key: 1, role: Role.Decoration)
+                .Size(44).Center()
+                .Fill(theme.Accent.WithAlpha(0.14f)).Radius(12))
             {
                 ui.Icon(icon, key: 1, size: 22, textColor: theme.AccentText);
             }
 
-            using (ui.Column(key: 2, gap: 3, grow: true))
+            using (ui.Column(key: 2).Grow().Gap(3))
             {
                 ui.Text(device.Name, key: 1, fontSize: Look.Lead + 2, bold: true);
                 ui.Text(
@@ -1173,7 +1145,7 @@ public sealed partial class RmmPage
     {
         bool online = device.State == DeviceState.Online;
         bool busy = device.Updating || device.Script >= 0;
-        using (ui.Row(key: key, fillWidth: true, gap: 8, alignItems: Align.Center, wrapItems: true))
+        using (ui.Row(key: key).FillWidth().Gap(8).AlignItems(Align.Center).WrapItems())
         {
             if (device.State == DeviceState.Offline)
             {
@@ -1189,20 +1161,11 @@ public sealed partial class RmmPage
             }
 
             Command menuClick = _scriptMenu ? CloseScriptMenuCommand : OpenScriptMenuCommand;
-            using (ui.Row(
-                key: 3,
-                role: Role.Button,
-                label: "Run script",
-                disabled: !online || busy,
-                gap: 6,
-                padding: (12, 0),
-                height: 36,
-                alignItems: Align.Center,
-                radius: Look.ControlRadius,
-                border: (1, theme.FieldBorder),
-                hoverFill: theme.Hover,
-                pressedFill: theme.Pressed,
-                onClick: menuClick).Expanded(_scriptMenu))
+            using (ui.Row(key: 3, role: Role.Button, label: "Run script")
+                .Height(36).Padding(12, 0).Gap(6).AlignItems(Align.Center)
+                .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
+                .Border(1, theme.FieldBorder)
+                .OnClick(menuClick).Disabled(!online || busy).Expanded(_scriptMenu))
             {
                 ui.Text("Run script", key: 1, role: Role.Decoration);
                 ui.Icon(Look.Chevron, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration).Rotate(90);
@@ -1235,13 +1198,9 @@ public sealed partial class RmmPage
 
             if (device.NeedsReboot)
             {
-                using (ui.Row(
-                    key: 5,
-                    gap: 6,
-                    padding: (10, 6),
-                    alignItems: Align.Center,
-                    radius: 8,
-                    fill: theme.Warning.WithAlpha(0.14f)))
+                using (ui.Row(key: 5)
+                    .Padding(10, 6).Gap(6).AlignItems(Align.Center)
+                    .Fill(theme.Warning.WithAlpha(0.14f)).Radius(8))
                 {
                     ui.Icon(Look.Revert, key: 1, size: 14, textColor: theme.Warning, role: Role.Decoration);
                     ui.Text("Restart to finish installing", key: 2, fontSize: Look.Small, textColor: theme.Warning);
@@ -1309,16 +1268,10 @@ public sealed partial class RmmPage
     // The selected device's latest four log entries, newest first.
     private void Activity(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column(key: key, share: true, gap: 10))
+        using (ui.Column(key: key).Share().Gap(10))
         {
             ui.Text("Activity", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
-            using (ui.Column(
-                key: 2,
-                role: Role.List,
-                label: "Activity",
-                fillWidth: true,
-                gap: 8,
-                animate: theme.Spring))
+            using (ui.Column(key: 2, role: Role.List, label: "Activity").FillWidth().Gap(8).Animate(theme.Spring))
             {
                 int shown = 0;
                 // Back through the ring from the newest; a slot never written, or one before the first, ends it.
@@ -1358,16 +1311,11 @@ public sealed partial class RmmPage
             _ => "Waking",
         };
         ColorF fill = colour.WithAlpha(0.14f);
-        using (ui.Row(
-            key: key,
-            gap: 7,
-            padding: (11, 5),
-            alignItems: Align.Center,
-            radius: 14,
-            fill: fill,
-            animate: theme.Spring))
+        using (ui.Row(key: key)
+            .Padding(11, 5).Gap(7).AlignItems(Align.Center)
+            .Fill(fill).Radius(14).Animate(theme.Spring))
         {
-            ui.Box(key: 1, size: 8, radius: 4, fill: colour, role: Role.Decoration);
+            ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(colour).Radius(4);
             ui.Text(state, key: 2, fontSize: Look.Small, bold: true, textColor: theme.Readable(colour, fill));
         }
     }
@@ -1381,16 +1329,11 @@ public sealed partial class RmmPage
             return;
         }
 
-        using (ui.Column(
-            key: key,
-            fillWidth: true,
-            gap: 8,
-            padding: (14, 12),
-            radius: 10,
-            fill: theme.Accent.WithAlpha(0.08f),
-            border: (1, theme.Accent.WithAlpha(0.25f))))
+        using (ui.Column(key: key)
+            .FillWidth().Padding(14, 12).Gap(8)
+            .Fill(theme.Accent.WithAlpha(0.08f)).Radius(10).Border(1, theme.Accent.WithAlpha(0.25f)))
         {
-            using (ui.Row(key: 1, gap: 10, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(10).AlignItems(Align.Center))
             {
                 ui.Spinner(key: 1, size: 16, label: "Working");
                 if (device.State == DeviceState.Restarting)
@@ -1424,7 +1367,7 @@ public sealed partial class RmmPage
 
     private static Element<Command> Fact(Ui<Command> ui, int key, Theme theme, string name)
     {
-        Element<Command> fact = ui.Column(key: key, gap: 4, role: Role.Group, label: name);
+        Element<Command> fact = ui.Column(key: key, role: Role.Group, label: name).Gap(4);
         ui.Text(name, key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
         return fact;
     }
@@ -1433,9 +1376,9 @@ public sealed partial class RmmPage
         Ui<Command> ui, int key, Theme theme, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? theme.MutedText : LoadColour(theme, now);
-        using (ui.Column(key: key, share: true, gap: 8, padding: (14, 12), radius: 10, border: (1, theme.Border)))
+        using (ui.Column(key: key).Share().Padding(14, 12).Gap(8).Radius(10).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().AlignItems(Align.Center))
             {
                 ui.Text(name, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText, grow: true);
                 if (float.IsNaN(now))
@@ -1448,18 +1391,14 @@ public sealed partial class RmmPage
                 }
             }
 
-            using (ui.Column(key: 2, fillWidth: true, height: 96, clip: true).Snap())
+            using (ui.Column(key: 2).Height(96).FillWidth().Clip().Snap())
             {
                 // Grid lines at 75, 50 and 25%.
                 for (int i = 1; i <= 3; i++)
                 {
-                    ui.Box(
-                        key: 10 + i,
-                        role: Role.Decoration,
-                        fillWidth: true,
-                        height: 1,
-                        fill: theme.Border.WithAlpha(0.6f),
-                        absolute: (0, 24 * i));
+                    ui.Box(key: 10 + i, role: Role.Decoration)
+                        .Height(1).FillWidth().Absolute(0, 24 * i)
+                        .Fill(theme.Border.WithAlpha(0.6f));
                 }
 
                 float areaAlpha = theme.IsDark ? 0.3f : 0.2f;
@@ -1476,7 +1415,7 @@ public sealed partial class RmmPage
                     absolute: (0, 0));
             }
 
-            using (ui.Row(key: 3, fillWidth: true))
+            using (ui.Row(key: 3).FillWidth())
             {
                 ui.Text("60 s ago", key: 1, fontSize: Look.Caption, textColor: theme.MutedText, grow: true);
                 ui.Text("Now", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
@@ -1492,9 +1431,9 @@ public sealed partial class RmmPage
             >= 0.8f => theme.Warning,
             _ => theme.Accent,
         };
-        using (ui.Column(key: key, fillWidth: true, gap: 6, role: Role.Group, label: name))
+        using (ui.Column(key: key, role: Role.Group, label: name).FillWidth().Gap(6))
         {
-            using (ui.Row(key: 1, fillWidth: true))
+            using (ui.Row(key: 1).FillWidth())
             {
                 ui.Text(name, key: 1, bold: true, grow: true);
                 if (size >= 1000)
@@ -1515,16 +1454,9 @@ public sealed partial class RmmPage
                 }
             }
 
-            using (ui.Row(
-                key: 2,
-                role: Role.Decoration,
-                fillWidth: true,
-                height: 8,
-                radius: 4,
-                fill: theme.Track,
-                clip: true))
+            using (ui.Row(key: 2, role: Role.Decoration).Height(8).FillWidth().Fill(theme.Track).Radius(4).Clip())
             {
-                ui.Box(key: 1, fillHeight: true, radius: 4, fill: colour).Share(used);
+                ui.Box(key: 1).FillHeight().Fill(colour).Radius(4).Share(used);
                 ui.Box(key: 2).Share(1 - used);
             }
         }
@@ -1535,16 +1467,16 @@ public sealed partial class RmmPage
         float arg = _logArg[slot];
         LogKind kind = _logKind[slot];
         Span<char> buffer = stackalloc char[24];
-        using (ui.Row(key: 1000 + _logId[slot], fillWidth: true, gap: 10, alignItems: Align.Start))
+        using (ui.Row(key: 1000 + _logId[slot]).FillWidth().Gap(10).AlignItems(Align.Start))
         {
             bool good = kind is LogKind.Back or LogKind.Woke or LogKind.UpdatesDone;
             ColorF dot = good ? theme.Success : theme.Border;
-            using (ui.Column(key: 1, width: 6, height: 18, center: true, role: Role.Decoration))
+            using (ui.Column(key: 1, role: Role.Decoration).Width(6).Height(18).Center())
             {
-                ui.Box(key: 1, size: 6, radius: 3, fill: dot);
+                ui.Box(key: 1).Size(6).Fill(dot).Radius(3);
             }
 
-            using (ui.Column(key: 2, grow: true, gap: 2))
+            using (ui.Column(key: 2).Grow().Gap(2))
             {
                 switch (kind)
                 {
@@ -1614,18 +1546,11 @@ public sealed partial class RmmPage
     // The alerts feed: newest first. Click one to show its device; the tick acknowledges it.
     private void AlertsCard(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column(
-            key: key,
-            role: Role.Group,
-            label: "Alerts",
-            width: 340,
-            gap: 12,
-            padding: new Edges(16, 18, 16, 16),
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border)))
+        using (ui.Column(key: key, role: Role.Group, label: "Alerts")
+            .Width(340).Padding(new Edges(16, 18, 16, 16)).Gap(12)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, gap: 8, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().Gap(8).AlignItems(Align.Center))
             {
                 // The badge counts what still needs looking at, as the summary does; cleared ones wait to be
                 // acknowledged.
@@ -1656,16 +1581,9 @@ public sealed partial class RmmPage
                 ui.Button(AcknowledgeAllCommand, "Acknowledge all", key: 4, disabled: _alertCount == 0);
             }
 
-            using (ui.Column(
-                key: 2,
-                role: Role.List,
-                label: "Alerts",
-                fillWidth: true,
-                grow: true,
-                minHeight: 200,
-                gap: 8,
-                scroll: ScrollMode.Vertical,
-                animate: theme.Spring))
+            using (ui.Column(key: 2, role: Role.List, label: "Alerts")
+                .MinHeight(200).FillWidth().Grow().Gap(8).Scroll(ScrollMode.Vertical)
+                .Animate(theme.Spring))
             {
                 for (int i = 0; i < _alertCount; i++)
                 {
@@ -1674,7 +1592,7 @@ public sealed partial class RmmPage
 
                 if (_alertCount == 0)
                 {
-                    using (ui.Column(key: 1, fillWidth: true, padding: (0, 40), gap: 8, alignItems: Align.Center))
+                    using (ui.Column(key: 1).FillWidth().Padding(0, 40).Gap(8).AlignItems(Align.Center))
                     {
                         ui.Icon(Look.Check, key: 1, size: 28, textColor: theme.Success, role: Role.Decoration);
                         ui.Text("All clear", key: 2, bold: true);
@@ -1710,23 +1628,14 @@ public sealed partial class RmmPage
         float arg = _alertArg[alert];
         Span<char> buffer = stackalloc char[24];
         string name = AlertNames[(int)_alertKind[alert]];
-        using (ui.Row(
-            key: 10_000 + _alertId[alert],
-            role: Role.ListItem,
-            label: name,
-            fillWidth: true,
-            gap: 10,
-            padding: (10, 10),
-            alignItems: Align.Start,
-            radius: 10,
-            fill: fill,
-            hoverFill: hover,
-            border: (1, theme.Border),
-            onClick: ShowDeviceCommand(index),
-            transition: Transition.Slide(TransitionEdge.Right)))
+        using (ui.Row(key: 10_000 + _alertId[alert], role: Role.ListItem, label: name)
+            .FillWidth().Padding(10, 10).Gap(10).AlignItems(Align.Start)
+            .Fill(fill).HoverFill(hover).Radius(10).Border(1, theme.Border)
+            .Transition(Transition.Slide(TransitionEdge.Right))
+            .OnClick(ShowDeviceCommand(index)))
         {
-            ui.Box(key: 1, width: 4, height: 36, radius: 2, fill: colour, role: Role.Decoration);
-            using (ui.Column(key: 2, grow: true, gap: 3))
+            ui.Box(key: 1, role: Role.Decoration).Width(4).Height(36).Fill(colour).Radius(2);
+            using (ui.Column(key: 2).Grow().Gap(3))
             {
                 switch (_alertKind[alert])
                 {

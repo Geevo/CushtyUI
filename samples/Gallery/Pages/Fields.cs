@@ -75,7 +75,7 @@ public sealed partial class FieldsPage
         using (ui.Grid(key: 2, gap: 16, columns: 2))
         {
             using (Card(ui, 1, "Text", "A placeholder until something is typed; checked as you go."))
-            using (ui.Column(key: 1, gap: 14))
+            using (ui.Column(key: 1).Gap(14))
             {
                 FieldLabel(ui, 1, "Name");
                 ui.TextField(_name, "Your name", key: 2, fillWidth: true, label: "Name");
@@ -127,12 +127,12 @@ public sealed partial class FieldsPage
                     2 => theme.Warning,
                     _ => theme.Success,
                 };
-                using (ui.Row(key: 2, gap: 6))
+                using (ui.Row(key: 2).Gap(6))
                 {
                     for (int i = 0; i < 4; i++)
                     {
                         ColorF fill = i < score ? lit : theme.Track;
-                        ui.Box(key: i + 1, role: Role.Decoration, grow: true, height: 6, radius: 3, fill: fill);
+                        ui.Box(key: i + 1, role: Role.Decoration).Height(6).Grow().Fill(fill).Radius(3);
                     }
                 }
 
@@ -141,22 +141,22 @@ public sealed partial class FieldsPage
 
             using (Card(ui, 2, "Numbers", "Type, use Up and Down, or hold a stepper. Values stay in range."))
             {
-                using (ui.Row(key: 1, gap: 16, alignItems: Align.End))
+                using (ui.Row(key: 1).Gap(16).AlignItems(Align.End))
                 {
-                    using (ui.Column(key: 1, gap: 6))
+                    using (ui.Column(key: 1).Gap(6))
                     {
                         FieldLabel(ui, 1, "Quantity");
                         ui.NumberField(_quantity, key: 2, width: 120, label: "Quantity");
                     }
 
-                    using (ui.Column(key: 2, gap: 6))
+                    using (ui.Column(key: 2).Gap(6))
                     {
                         FieldLabel(ui, 1, "Price, £");
                         ui.NumberField(_price, key: 2, width: 140, label: "Price in pounds");
                     }
                 }
 
-                using (ui.Row(key: 2, gap: 8, alignItems: Align.End))
+                using (ui.Row(key: 2).Gap(8).AlignItems(Align.End))
                 {
                     ui.Text("Total", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                     ui.Text($"£{_quantity.Value * _price.Value:N2}", key: 2, fontSize: Look.Heading + 4, bold: true);
@@ -179,15 +179,13 @@ public sealed partial class FieldsPage
             }
 
             using (Card(ui, 2, "Colour", "Drag in the square, or type a hex value."))
-            using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center))
             {
                 ui.ColorField(_colour, key: 1, width: 170, label: "Colour");
                 ColorF faded = _colour.Color.Mix(theme.Background, 0.5f);
-                ui.Box(
-                    key: 2,
-                    role: Role.Decoration,
-                    size: 44,
-                    radius: 12).LinearGradient(_colour.Color, faded, 135).Border(1, theme.Border);
+                ui.Box(key: 2, role: Role.Decoration)
+                    .Size(44)
+                    .Radius(12).LinearGradient(_colour.Color, faded, 135).Border(1, theme.Border);
             }
         }
 
@@ -199,7 +197,7 @@ public sealed partial class FieldsPage
             "several."))
         using (ui.Grid(key: 1, gap: 20, columns: 3))
         {
-            using (ui.Column(key: 1, gap: 6))
+            using (ui.Column(key: 1).Gap(6))
             {
                 FieldLabel(ui, 1, "Plan");
                 ui.Select(_plan, Plans, key: 2, fillWidth: true, label: "Plan");
@@ -210,7 +208,7 @@ public sealed partial class FieldsPage
                     textColor: theme.MutedText);
             }
 
-            using (ui.Column(key: 2, gap: 6))
+            using (ui.Column(key: 2).Gap(6))
             {
                 FieldLabel(ui, 1, "City");
                 ui.ComboBox(
@@ -225,7 +223,7 @@ public sealed partial class FieldsPage
                 ui.Text(city, key: 3, fontSize: Look.Small, textColor: theme.MutedText);
             }
 
-            using (ui.Column(key: 3, gap: 6))
+            using (ui.Column(key: 3).Gap(6))
             {
                 FieldLabel(ui, 1, "Labels");
                 ui.ChipField(

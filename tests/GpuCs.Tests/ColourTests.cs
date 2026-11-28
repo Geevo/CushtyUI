@@ -169,12 +169,11 @@ public class ColourTests
     {
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1, width: 300, height: 80))
+            using (ui.Column(key: 1).Width(300).Height(80))
             {
-                ui.Box(key: 2, fillWidth: true, height: 50, fill: banner);
-                ui.Box(key: 3, fillWidth: true, grow: true, fill: ui.Theme.Background);
-                using (ui.Row(key: 4, absolute: (0, 0), fillWidth: true, height: 40, padding: (12, 0),
-                    alignItems: Align.Center))
+                ui.Box(key: 2).Height(50).FillWidth().Fill(banner);
+                ui.Box(key: 3).FillWidth().Grow().Fill(ui.Theme.Background);
+                using (ui.Row(key: 4).Height(40).FillWidth().Padding(12, 0).AlignItems(Align.Center).Absolute(0, 0))
                 {
                     ui.Text("Northwind Code", textColor: new ColorF(1, 1, 1, 1));
                 }

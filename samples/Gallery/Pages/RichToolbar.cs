@@ -34,7 +34,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         bool inLink = document.LinkAt(document.Caret) != null;
         bool canOutdent = block.IsList && block.Level > 0;
         bool canIndent = block.IsList && block.Level < RichTextState.MaxLevel;
-        using (ui.Row(key: 1, gap: 2, alignItems: Align.Center, wrapItems: true).KeepsFocus())
+        using (ui.Row(key: 1).Gap(2).AlignItems(Align.Center).WrapItems().KeepsFocus())
         {
             MarkTool(ui, 1, RichMark.Bold, Look.Bold, "Bold");
             MarkTool(ui, 2, RichMark.Italic, Look.Italic, "Italic");
@@ -97,18 +97,10 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             iconColor = theme.Text;
         }
 
-        using (Element<Command> button = ui.Column(
-            key: key,
-            role: Role.Button,
-            label: name,
-            tooltip: name,
-            size: 34,
-            center: true,
-            radius: 8,
-            fill: fill,
-            hoverFill: on ? fill : theme.Hover,
-            pressedFill: theme.Pressed,
-            onClick: click).Checked(on))
+        using (Element<Command> button = ui.Column(key: key, role: Role.Button, label: name)
+            .Size(34).Center()
+            .Fill(fill).HoverFill(on ? fill : theme.Hover).PressedFill(theme.Pressed).Radius(8)
+            .Tooltip(name).OnClick(click).Checked(on))
         {
             ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
             return button;
@@ -117,9 +109,9 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
 
     private static void ToolGap(Ui<Command> ui, int key)
     {
-        using (ui.Column(key: key, role: Role.Decoration, padding: (6, 0)))
+        using (ui.Column(key: key, role: Role.Decoration).Padding(6, 0))
         {
-            ui.Box(key: 1, width: 1, height: 20, fill: ui.Theme.Border);
+            ui.Box(key: 1).Width(1).Height(20).Fill(ui.Theme.Border);
         }
     }
 
@@ -149,14 +141,14 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             ui.Text(explanation, key: 2, wrap: true, textColor: theme.MutedText);
             ui.TextField(_address, "https://", key: "address", label: "Address", fillWidth: true);
             bool empty = _address.Text.Trim().Length == 0;
-            using (ui.Row(key: 5, gap: 8))
+            using (ui.Row(key: 5).Gap(8))
             {
                 if (editing)
                 {
                     ui.Button(RemoveLinkCommand, "Remove", key: 1, minWidth: 80);
                 }
 
-                ui.Box(key: 2, grow: true);
+                ui.Box(key: 2).Grow();
                 ui.Button(CancelLinkCommand, "Cancel", key: 3, minWidth: 80);
                 ui.Button(
                     SaveLinkCommand,

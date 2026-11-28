@@ -16,13 +16,13 @@ internal sealed class UsingBoxApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Row(key: 1, gap: 8))
+        using (ui.Row(key: 1).Gap(8))
         {
             try
             {
                 BoxLine = NextLine();
 #pragma warning disable GPUCS008 // the mistake under test
-                using (ui.Box(key: 2, padding: 8))
+                using (ui.Box(key: 2).Padding(8))
 #pragma warning restore GPUCS008
                 {
                     ui.Text("In the row, not the box", key: 3);

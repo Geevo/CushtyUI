@@ -111,7 +111,7 @@ public sealed partial class RichPage
             {
                 for (int i = 0; i < Shortcuts.Length; i++)
                 {
-                    using (ui.Row(key: i + 1, gap: 10, alignItems: Align.Center))
+                    using (ui.Row(key: i + 1).Gap(10).AlignItems(Align.Center))
                     {
                         ui.Text(
                             Shortcuts[i].Keys,
@@ -146,9 +146,9 @@ public sealed partial class RichPage
             "The toolbar follows the caret: a mark is lit when the selection has it all, "
             + "and half lit when only part of it does."))
         {
-            using (ui.Row(key: 1, gap: 12, minHeight: 34, alignItems: Align.Center))
+            using (ui.Row(key: 1).MinHeight(34).Gap(12).AlignItems(Align.Center))
             {
-                using (ui.Row(key: 1, grow: true))
+                using (ui.Row(key: 1).Grow())
                 {
                     if (_view == 0)
                     {
@@ -180,16 +180,9 @@ public sealed partial class RichPage
             }
             else
             {
-                using (ui.Column(
-                    key: 3,
-                    fillWidth: true,
-                    height: 360,
-                    padding: (16, 12),
-                    radius: theme.Radius,
-                    fill: theme.Field,
-                    border: (1, theme.FieldBorder),
-                    scroll: ScrollMode.Vertical,
-                    scrollbars: true).Selectable())
+                using (ui.Column(key: 3)
+                    .Height(360).FillWidth().Padding(16, 12).Scroll(ScrollMode.Vertical).Scrollbars()
+                    .Fill(theme.Field).Radius(theme.Radius).Border(1, theme.FieldBorder).Selectable())
                 {
                     Element<Command> text = ui.Text(
                         _written,
@@ -216,7 +209,7 @@ public sealed partial class RichPage
                 2 => "The HTML it writes, which it reads back to the same document.",
                 _ => "Plain text, for a mail's text part: bullets as “- ”, numbers as “1. ”, quotes as “> ”.",
             };
-            using (ui.Row(key: 4, gap: 16, alignItems: Align.Center))
+            using (ui.Row(key: 4).Gap(16).AlignItems(Align.Center))
             {
                 ui.Text(status, key: 1, grow: true, fontSize: Look.Small, textColor: theme.MutedText, ellipsis: true);
                 ui.Button(StartAgainCommand, "Start again", key: 2);
@@ -243,18 +236,12 @@ public sealed partial class RichPage
 
             using (ui.Grid(key: 2, gap: 16, columns: 2))
             {
-                using (ui.Column(key: 1, gap: 8))
+                using (ui.Column(key: 1).Gap(8))
                 {
                     ui.Text("On the clipboard", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
-                    using (ui.Column(
-                        key: 2,
-                        fillWidth: true,
-                        height: 200,
-                        padding: (12, 10),
-                        radius: theme.Radius,
-                        fill: theme.Hover,
-                        scroll: ScrollMode.Vertical,
-                        scrollbars: true).Selectable())
+                    using (ui.Column(key: 2)
+                        .Height(200).FillWidth().Padding(12, 10).Scroll(ScrollMode.Vertical).Scrollbars()
+                        .Fill(theme.Hover).Radius(theme.Radius).Selectable())
                     {
                         Element<Command> raw = ui.Text(
                             Snippets[_snippet].Html,
@@ -270,7 +257,7 @@ public sealed partial class RichPage
                     }
                 }
 
-                using (ui.Column(key: 2, gap: 8))
+                using (ui.Column(key: 2).Gap(8))
                 {
                     ui.Text("In the editor", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
                     ui.RichTextEditor(

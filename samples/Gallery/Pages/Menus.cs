@@ -129,19 +129,11 @@ public sealed partial class MenusPage
             "Titles that open menus of items with icons, check marks, submenus and shortcuts. "
             + "The shortcuts work with the menus shut, too."))
         {
-            using (ui.Column(
-                key: 1,
-                fillWidth: true,
-                radius: Look.ControlRadius,
-                border: (1, theme.Border),
-                clip: true))
+            using (ui.Column(key: 1).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
             {
-                using (ui.Row(
-                    key: 1,
-                    fillWidth: true,
-                    padding: (6, 4),
-                    fill: StageFill(theme),
-                    border: (new Edges(0, 0, 0, 1), theme.Border)))
+                using (ui.Row(key: 1)
+                    .FillWidth().Padding(6, 4)
+                    .Fill(StageFill(theme)).Border(new Edges(0, 0, 0, 1), theme.Border))
                 using (ui.MenuBar(key: 1, label: "Note", padding: 0, fill: ColorF.Transparent))
                 {
                     for (int menu = 0; menu < MenuNames.Length; menu++)
@@ -161,10 +153,10 @@ public sealed partial class MenusPage
                 Note(ui, 2);
             }
 
-            using (ui.Row(key: 2, gap: 8, alignItems: Align.Center, wrapItems: true))
+            using (ui.Row(key: 2).Gap(8).AlignItems(Align.Center).WrapItems())
             {
                 bool picked = _lastCommand.Length > 0;
-                ui.Box(key: 1, role: Role.Decoration, size: 8, radius: 4, fill: picked ? theme.Success : theme.Track);
+                ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(picked ? theme.Success : theme.Track).Radius(4);
                 ui.Text(
                     picked ? _lastCommand : "Nothing picked yet.",
                     key: 2,
@@ -280,13 +272,7 @@ public sealed partial class MenusPage
         };
         TextAlign align = (TextAlign)_note.Align;
         float size = NoteSizePx[_note.Size];
-        using (ui.Column(
-            key: key,
-            fillWidth: true,
-            minHeight: 190,
-            padding: new Edges(28, 22, 28, 16),
-            gap: 10,
-            fill: paper))
+        using (ui.Column(key: key).MinHeight(190).FillWidth().Padding(new Edges(28, 22, 28, 16)).Gap(10).Fill(paper))
         {
             if (_note.Blank)
             {
@@ -370,12 +356,9 @@ public sealed partial class MenusPage
             "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate "
             + "it or delete it, from the menu or with its shortcut on the selected folder."))
         {
-            using (ui.Row(
-                key: 1,
-                role: Role.Group,
-                label: "Folders",
-                gap: 12,
-                animate: theme.Spring).WrapItems(balance: true))
+            using (ui.Row(key: 1, role: Role.Group, label: "Folders")
+                .Gap(12)
+                .Animate(theme.Spring).WrapItems(balance: true))
             {
                 for (int i = 0; i < _fileCount; i++)
                 {
@@ -383,7 +366,7 @@ public sealed partial class MenusPage
                 }
             }
 
-            using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 2).Gap(12).AlignItems(Align.Center))
             {
                 ui.Button(ResetFilesCommand, "Put them back", key: 1);
                 ui.Text(
@@ -404,20 +387,12 @@ public sealed partial class MenusPage
         ColorF border = selected ? theme.Accent.WithAlpha(0.6f) : theme.Border;
         ColorF hoverFill = selected ? theme.Accent.WithAlpha(theme.IsDark ? 0.22f : 0.14f) : theme.Hover;
         // Keyed by name, so a duplicate or a delete moves the others rather than renaming them.
-        using (ui.Column(
-            key: _files[file],
-            role: Role.Button,
-            label: _files[file],
-            width: 150,
-            padding: 14,
-            gap: 10,
-            radius: 12,
-            fill: fill,
-            border: (1, border),
-            hoverFill: hoverFill,
-            onClick: SelectFileCommand(file)).OnContextMenu(OpenFileMenuCommand(file)))
+        using (ui.Column(key: _files[file], role: Role.Button, label: _files[file])
+            .Width(150).Padding(14).Gap(10)
+            .Fill(fill).HoverFill(hoverFill).Radius(12).Border(1, border)
+            .OnClick(SelectFileCommand(file)).OnContextMenu(OpenFileMenuCommand(file)))
         {
-            using (ui.Row(key: 1, fillWidth: true, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().AlignItems(Align.Center))
             {
                 ui.Icon(Look.Folder, key: 1, role: Role.Decoration, size: 28, textColor: tint);
                 ui.Spacer(key: 2);
@@ -534,22 +509,15 @@ public sealed partial class MenusPage
                 }
             }
 
-            using (ui.Row(key: 2, gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 2).Gap(12).AlignItems(Align.Center))
             {
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
                 Command toggleReminders = _reminderOpen ? CloseRemindersCommand : OpenRemindersCommand;
-                using (ui.Row(
-                    key: 1,
-                    role: Role.Button,
-                    label: reminder,
-                    gap: 8,
-                    padding: (12, 8),
-                    alignItems: Align.Center,
-                    radius: Look.ControlRadius,
-                    border: (1, theme.FieldBorder),
-                    hoverFill: theme.Hover,
-                    pressedFill: theme.Pressed,
-                    onClick: toggleReminders).Expanded(_reminderOpen))
+                using (ui.Row(key: 1, role: Role.Button, label: reminder)
+                    .Padding(12, 8).Gap(8).AlignItems(Align.Center)
+                    .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
+                    .Border(1, theme.FieldBorder)
+                    .OnClick(toggleReminders).Expanded(_reminderOpen))
                 {
                     ui.Icon(Look.Bolt, key: 1, role: Role.Decoration, size: 16, textColor: theme.AccentText);
                     ui.Text(reminder, key: 2, role: Role.Decoration);
@@ -585,16 +553,9 @@ public sealed partial class MenusPage
             "Rest the pointer on a button to see what it does. "
             + "A disabled button still shows its tooltip, to say why."))
         {
-            using (ui.Row(
-                key: 1,
-                role: Role.ToolBar,
-                label: "Actions",
-                gap: 6,
-                padding: 6,
-                alignSelf: Align.Start,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border)))
+            using (ui.Row(key: 1, role: Role.ToolBar, label: "Actions")
+                .Padding(6).Gap(6).AlignSelf(Align.Start)
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
             {
                 ColorF likeColor = _likes > 0 ? theme.Error : theme.MutedText;
                 ColorF boostColor = _boosts > 0 ? theme.Warning : theme.MutedText;

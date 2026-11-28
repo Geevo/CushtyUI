@@ -15,9 +15,9 @@ internal static class Parts
     {
         Theme theme = ui.Theme;
         int spot = CodeBehind.SpotOf(file, 0, title);
-        using (ui.Column(key: 1, gap: 10))
+        using (ui.Column(key: 1).Gap(10))
         {
-            using (ui.Row(key: 4, gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 4).Gap(12).AlignItems(Align.Center))
             {
                 ui.Text(kind, key: 1, grow: true, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
                 CodeButton(ui, 2, spot);
@@ -48,17 +48,13 @@ internal static class Parts
         Theme theme = ui.Theme;
         int spot = CodeBehind.SpotOf(file, line, title);
         ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        Element<Command> card = ui.Column(
-            key: key,
-            gap: 18,
-            padding: 24,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            shadow: new BoxShadow(0, 1, 2, shadow));
-        using (ui.Row(key: 100, gap: 12, alignItems: Align.Start))
+        Element<Command> card = ui.Column(key: key)
+            .Padding(24).Gap(18)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
+            .Shadow(new BoxShadow(0, 1, 2, shadow));
+        using (ui.Row(key: 100).Gap(12).AlignItems(Align.Start))
         {
-            using (ui.Column(key: 1, grow: true, gap: 4))
+            using (ui.Column(key: 1).Grow().Gap(4))
             {
                 ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
                 ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
@@ -96,17 +92,10 @@ internal static class Parts
         Ui<Command> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Command click)
     {
         Theme theme = ui.Theme;
-        using (Element<Command> button = ui.Column(
-            key: key,
-            role: Role.Button,
-            label: tip,
-            tooltip: tip,
-            size: 36,
-            center: true,
-            radius: 8,
-            hoverFill: theme.Hover,
-            pressedFill: theme.Pressed,
-            onClick: click))
+        using (Element<Command> button = ui.Column(key: key, role: Role.Button, label: tip)
+            .Size(36).Center()
+            .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
+            .Tooltip(tip).OnClick(click))
         {
             ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: colour);
             return button;
@@ -116,16 +105,9 @@ internal static class Parts
     internal static Element<Command> SummaryTile(Ui<Command> ui, int key, Theme theme, string title)
     {
         // A grid cell each (Stocks three across, RMM four or two): the tile fills it.
-        Element<Command> tile = ui.Column(
-            key: key,
-            role: Role.Group,
-            label: title,
-            fillWidth: true,
-            gap: 6,
-            padding: (20, 18),
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border));
+        Element<Command> tile = ui.Column(key: key, role: Role.Group, label: title)
+            .FillWidth().Padding(20, 18).Gap(6)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border);
         ui.Text(title, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
         return tile;
     }

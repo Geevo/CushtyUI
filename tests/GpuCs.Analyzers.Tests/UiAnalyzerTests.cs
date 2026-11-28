@@ -195,9 +195,9 @@ public class UiAnalyzerTests
         ui.Button(default, "").Key(4); // GPUCS005
         ui.Button(default, "").Key(5).Label("Close");
         ui.Button(default, "Save").Key(6);
-        using (ui.Row(key: 7, onClick: default)) // GPUCS005
+        using (ui.Row(key: 7).OnClick(default)) // GPUCS005
             ui.Icon(Gear).Key(1);
-        using (ui.Row(key: 8, onClick: default, label: "Settings"))
+        using (ui.Row(key: 8, label: "Settings").OnClick(default))
             ui.Icon(Gear).Key(1);
         ui.Button(default, "", key: 9); // GPUCS005
         ui.Button(default, "", key: 10, tooltip: "Close");
@@ -225,11 +225,11 @@ public class UiAnalyzerTests
     // in its parent and the run-time error named the parent.
     [Test]
     public Task AUsingRoundAnElementThatDoesntOpenIsFound() => Check("""
-        using (ui.Box(key: 1, padding: 8)) // GPUCS008
+        using (ui.Box(key: 1).Padding(8)) // GPUCS008
             ui.Text("in the parent, not the box").Key(1);
         using (ui.Box().Key(2).Fill(t.Surface)) // GPUCS008
             ui.Text("nor here").Key(1);
-        using (ui.Row(key: 3, padding: 8))
+        using (ui.Row(key: 3).Padding(8))
             ui.Text("in the row").Key(1);
         using (ui.Card(key: 4).Fill(t.Surface))
             ui.Text("in the card").Key(1);
@@ -245,11 +245,11 @@ public class UiAnalyzerTests
     // went in it, and the frame ended with the run-time error "Unbalanced Begin()/Dispose()".
     [Test]
     public Task AContainerOpenedWithoutAUsingIsFound() => Check("""
-        ui.Row(key: 1, gap: 8); // GPUCS009
+        ui.Row(key: 1).Gap(8); // GPUCS009
         ui.Card(key: 2).Fill(t.Surface); // GPUCS009
         ui.Box().Key(3).Begin(); // GPUCS009
         ui.Text("a leaf opens nothing").Key(4);
-        ui.Box(key: 5, padding: 8);
+        ui.Box(key: 5).Padding(8);
         using (ui.Column(key: 6))
             ui.Text("closed by its using").Key(1);
         Element<M> open = ui.Row(key: 7);

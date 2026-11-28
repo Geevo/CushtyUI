@@ -120,7 +120,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             "A row or a column lays its children out along one axis. Justify spreads them along it, "
             + "align places them across it, and the gap spaces them."))
         {
-            using (ui.Row(key: 1, gap: 16, wrapItems: true, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center).WrapItems())
             {
                 using (ui.Segmented(key: 1, label: "Direction"))
                 {
@@ -146,7 +146,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                     }
                 }
 
-                using (ui.Row(key: 4, gap: 10, alignItems: Align.Center))
+                using (ui.Row(key: 4).Gap(10).AlignItems(Align.Center))
                 {
                     ui.Text("Gap", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                     ui.Slider(_gap, key: 2, label: "Gap", width: 140);
@@ -163,20 +163,11 @@ public sealed partial class LayoutPage(GalleryApp app)
             bool row = _direction == 0;
             bool stretch = _align == 0;
             ColorF partner = Look.Partner(_app.Accent);
-            using (ui.Column(
-                key: 2,
-                role: Role.Group,
-                label: "Stage",
-                fillWidth: true,
-                height: row ? 260 : 300,
-                padding: 16,
-                gap: _gap.Value,
-                alignItems: (Align)_align,
-                justify: (Justify)_justify,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border),
-                clip: true).Direction(row ? Axis.Row : Axis.Column))
+            using (ui.Column(key: 2, role: Role.Group, label: "Stage")
+                .Height(row ? 260 : 300).FillWidth().Padding(16).Gap(_gap.Value).AlignItems((Align)_align)
+                .Justify((Justify)_justify)
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border).Clip()
+                .Direction(row ? Axis.Row : Axis.Column))
             {
                 ReadOnlySpan<(float W, float H)> sizes = [(64, 48), (110, 80), (56, 104), (88, 60)];
                 for (int i = 0; i < sizes.Length; i++)
@@ -184,11 +175,9 @@ public sealed partial class LayoutPage(GalleryApp app)
                     // Each box a step further from the accent towards its partner.
                     ColorF from = theme.Accent.Mix(partner, 0.2f * i).ReadableOn(theme.OnAccent);
                     ColorF to = partner.Mix(theme.Accent, 0.2f * i).ReadableOn(theme.OnAccent);
-                    using (Element<Command> box = ui.Column(
-                        key: i + 1,
-                        role: Role.Decoration,
-                        center: true,
-                        radius: 10).LinearGradient(from, to, 135))
+                    using (Element<Command> box = ui.Column(key: i + 1, role: Role.Decoration)
+                        .Center()
+                        .Radius(10).LinearGradient(from, to, 135))
                     {
                         // In a column the boxes are half as tall, so all four and the widest gap fit the stage.
                         // Stretched, a box keeps only its length along the axis and fills the stage across it.
@@ -227,7 +216,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             "Children with Grow share what is left of the row by their weights. Click a box to change its weight. "
             + "The last box has a fixed width."))
         {
-            using (ui.Row(key: 1, fillWidth: true, height: 88, gap: 8))
+            using (ui.Row(key: 1).Height(88).FillWidth().Gap(8))
             {
                 for (int i = 0; i < _grow.Length; i++)
                 {
@@ -236,18 +225,11 @@ public sealed partial class LayoutPage(GalleryApp app)
                     int weight = _grow[i];
                     float alpha = theme.IsDark ? 0.14f + (0.08f * weight) : 0.08f + (0.06f * weight);
                     float hoverAlpha = theme.IsDark ? 0.20f + (0.08f * weight) : 0.12f + (0.06f * weight);
-                    using (ui.Column(
-                        key: i + 1,
-                        role: Role.Button,
-                        label: text,
-                        fillHeight: true,
-                        center: true,
-                        gap: 2,
-                        radius: 10,
-                        fill: theme.Accent.WithAlpha(alpha),
-                        hoverFill: theme.Accent.WithAlpha(hoverAlpha),
-                        pressedFill: theme.Accent.WithAlpha(0.40f),
-                        onClick: CycleWeightCommand(i)).Grow(weight))
+                    using (ui.Column(key: i + 1, role: Role.Button, label: text)
+                        .FillHeight().Gap(2).Center()
+                        .Fill(theme.Accent.WithAlpha(alpha)).HoverFill(theme.Accent.WithAlpha(hoverAlpha))
+                        .PressedFill(theme.Accent.WithAlpha(0.40f)).Radius(10)
+                        .OnClick(CycleWeightCommand(i)).Grow(weight))
                     {
                         ui.Text(
                             text,
@@ -259,20 +241,15 @@ public sealed partial class LayoutPage(GalleryApp app)
                     }
                 }
 
-                using (ui.Column(
-                    key: 9,
-                    role: Role.Decoration,
-                    width: 72,
-                    fillHeight: true,
-                    center: true,
-                    radius: 10,
-                    border: (1, theme.FieldBorder)))
+                using (ui.Column(key: 9, role: Role.Decoration)
+                    .Width(72).FillHeight().Center()
+                    .Radius(10).Border(1, theme.FieldBorder))
                 {
                     ui.Text("72 px", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                 }
             }
 
-            using (ui.Row(key: 2, gap: 8, alignItems: Align.Center))
+            using (ui.Row(key: 2).Gap(8).AlignItems(Align.Center))
             {
                 bool even = _grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1;
                 ui.Button(EvenWeightsCommand, "Even them out", key: 1, disabled: even);
@@ -318,14 +295,9 @@ public sealed partial class LayoutPage(GalleryApp app)
                     bool big = columnSpan * rowSpan >= 3;
                     ColorF fill = i == 0 ? firstFill : StageFill(theme);
                     float sides = ui.ByWidth(GalleryApp.Wide, 6, 10);
-                    using (Element<Command> tile = ui.Column(
-                        key: i + 1,
-                        role: Role.Decoration,
-                        padding: (sides, 8),
-                        gap: 2,
-                        radius: 10,
-                        fill: fill,
-                        border: (1, theme.Border)))
+                    using (Element<Command> tile = ui.Column(key: i + 1, role: Role.Decoration)
+                        .Padding(sides, 8).Gap(2)
+                        .Fill(fill).Radius(10).Border(1, theme.Border))
                     {
                         // A column below zero leaves the tile for the grid to place.
                         if (column < 0)
@@ -361,11 +333,8 @@ public sealed partial class LayoutPage(GalleryApp app)
             + "and the tags move between lines."))
         {
             // The row spans the card; its width, as last laid out, caps the box so it never spills out of the card.
-            using (ui.Row(
-                key: "layout.wrap.room",
-                fillWidth: true,
-                gap: 16,
-                alignItems: Align.Center).OnResize(MeasureRoomCommand))
+            using (ui.Row(key: "layout.wrap.room")
+                .FillWidth().Gap(16).AlignItems(Align.Center).OnResize(MeasureRoomCommand))
             {
                 ui.Slider(_wrapWidth, key: 1, label: "Width", width: 320);
                 Span<char> buffer = stackalloc char[24];
@@ -376,16 +345,9 @@ public sealed partial class LayoutPage(GalleryApp app)
                     textColor: theme.MutedText);
             }
 
-            using (ui.Row(
-                key: 2,
-                role: Role.Group,
-                label: "Tags",
-                width: WrapShown,
-                padding: 14,
-                wrapItems: true,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Accent.WithAlpha(0.35f))).Gap(8, 8))
+            using (ui.Row(key: 2, role: Role.Group, label: "Tags")
+                .Width(WrapShown).Padding(14).WrapItems()
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Accent.WithAlpha(0.35f)).Gap(8, 8))
             {
                 for (int i = 0; i < Tags.Length; i++)
                 {
@@ -410,18 +372,12 @@ public sealed partial class LayoutPage(GalleryApp app)
             "Drag a divider, or Tab to it and use the arrow keys (Shift for one pixel), Home and End. "
             + "Each pane keeps to its minimum."))
         {
-            using (ui.Column(
-                key: 1,
-                fillWidth: true,
-                height: 300,
-                radius: Look.ControlRadius,
-                border: (1, theme.Border),
-                clip: true))
+            using (ui.Column(key: 1).Height(300).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
             using (ui.Split(_splitSide, key: 1, label: "Sidebar and content"))
             {
                 ColorF sidebarFill = theme.Accent.WithAlpha(theme.IsDark ? 0.10f : 0.06f);
                 Pane(ui, 1, "Sidebar", Shown(_splitSide), "wide", sidebarFill);
-                using (ui.Column(key: 2, grow: true, fillHeight: true))
+                using (ui.Column(key: 2).FillHeight().Grow())
                 using (ui.Split(_splitStack, key: 1, label: "Top and bottom").Direction(Axis.Column))
                 {
                     Pane(ui, 1, "Top", Shown(_splitStack), "tall", StageFill(theme));
@@ -437,7 +393,7 @@ public sealed partial class LayoutPage(GalleryApp app)
     private static void Pane(Ui<Command> ui, int key, string name, float size, string unit, ColorF fill)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: key, grow: true, fillWidth: true, fillHeight: true, padding: 16, gap: 4, fill: fill))
+        using (ui.Column(key: key).FillWidth().FillHeight().Grow().Padding(16).Gap(4).Fill(fill))
         {
             ui.Text(name, key: 1, bold: true);
             Span<char> buffer = stackalloc char[24];
@@ -454,40 +410,25 @@ public sealed partial class LayoutPage(GalleryApp app)
             "Scroll runs on the render thread, so the app isn't called while it moves. Wheel, drag the bars, "
             + "or click a track to page."))
         {
-            using (ui.Column(
-                key: 1,
-                role: Role.Group,
-                label: "Release notes",
-                fillWidth: true,
-                height: 150,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border),
-                scroll: ScrollMode.Vertical,
-                scrollbars: true))
-            using (ui.Column(key: 1, fillWidth: true, padding: 14, gap: 10))
+            using (ui.Column(key: 1, role: Role.Group, label: "Release notes")
+                .Height(150).FillWidth().Scroll(ScrollMode.Vertical).Scrollbars()
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
+            using (ui.Column(key: 1).FillWidth().Padding(14).Gap(10))
             {
                 for (int i = 0; i < Notes.Length; i++)
                 {
-                    using (ui.Row(key: i + 1, gap: 10, alignItems: Align.Start))
+                    using (ui.Row(key: i + 1).Gap(10).AlignItems(Align.Start))
                     {
                         // The bullet moved down 7 px to sit on the first line's middle.
-                        ui.Box(key: 1, role: Role.Decoration, size: 6, radius: 3, fill: theme.Accent).Translate(0, 7);
+                        ui.Box(key: 1, role: Role.Decoration).Size(6).Fill(theme.Accent).Radius(3).Translate(0, 7);
                         ui.Text(Notes[i], key: 2, grow: true, fontSize: Look.Small, wrap: true, lineHeight: 1.4f);
                     }
                 }
             }
 
-            using (ui.Row(
-                key: 2,
-                role: Role.Group,
-                label: "Colours",
-                fillWidth: true,
-                height: 112,
-                gap: 10,
-                padding: new Edges(0, 0, 0, 12),
-                scroll: ScrollMode.Horizontal,
-                scrollbars: true))
+            using (ui.Row(key: 2, role: Role.Group, label: "Colours")
+                .Height(112).FillWidth().Padding(new Edges(0, 0, 0, 12)).Gap(10).Scroll(ScrollMode.Horizontal)
+                .Scrollbars())
             {
                 for (int i = 0; i < 12; i++)
                 {
@@ -495,14 +436,9 @@ public sealed partial class LayoutPage(GalleryApp app)
                     ColorF to = Look.Partner(i % Look.Accents.Length).ReadableOn(ColorF.White);
                     // Four angles in turn: 90, 120, 150 and 180 degrees.
                     float angle = 90 + (30 * (i % 4));
-                    using (ui.Column(
-                        key: i + 1,
-                        role: Role.Decoration,
-                        width: 132,
-                        height: 96,
-                        padding: 12,
-                        justify: Justify.End,
-                        radius: 12).LinearGradient(from, to, angle))
+                    using (ui.Column(key: i + 1, role: Role.Decoration)
+                        .Width(132).Height(96).Padding(12).Justify(Justify.End)
+                        .Radius(12).LinearGradient(from, to, angle))
                     {
                         ui.Text(
                             Look.AccentNames[i % Look.AccentNames.Length],
@@ -535,39 +471,23 @@ public sealed partial class LayoutPage(GalleryApp app)
             "Absolute(x, y) takes a child out of the flow and puts it at a point in its parent. "
             + "Move the box with the sliders."))
         {
-            using (ui.Column(
-                key: "layout.stage",
-                role: Role.Group,
-                label: "Placement",
-                fillWidth: true,
-                height: 220,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border),
-                clip: true).OnResize(MeasureRoomCommand))
+            using (ui.Column(key: "layout.stage", role: Role.Group, label: "Placement")
+                .Height(220).FillWidth()
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border).Clip()
+                .OnResize(MeasureRoomCommand))
             {
                 // A dotted grid, so the position reads: a 3 px dot every 46 px across and 44 px down.
                 for (int row = 1; row < 5; row++)
                 {
                     for (int column = 1; column * 46 < _stageWidth; column++)
                     {
-                        ui.Box(
-                            key: 100 + (row * 16) + column,
-                            role: Role.Decoration,
-                            size: 3,
-                            radius: 1.5f,
-                            fill: theme.MutedText.WithAlpha(0.25f),
-                            absolute: ((column * 46) - 1.5f, (row * 44) - 1.5f));
+                        ui.Box(key: 100 + (row * 16) + column, role: Role.Decoration)
+                            .Size(3).Absolute((column * 46) - 1.5f, (row * 44) - 1.5f)
+                            .Fill(theme.MutedText.WithAlpha(0.25f)).Radius(1.5f);
                     }
                 }
 
-                using (ui.Column(
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 56,
-                    center: true,
-                    radius: 14,
-                    absolute: (PlaceX, PlaceY))
+                using (ui.Column(key: 1, role: Role.Decoration).Size(56).Center().Absolute(PlaceX, PlaceY).Radius(14)
                     .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                 {
@@ -575,32 +495,19 @@ public sealed partial class LayoutPage(GalleryApp app)
                 }
 
                 // An avatar with its badge pinned over the corner.
-                using (ui.Column(
-                    key: 2,
-                    role: Role.Image,
-                    label: "Avatar with 3 new messages",
-                    size: 56,
-                    absolute: (_stageWidth - 88, 136)))
+                using (ui.Column(key: 2, role: Role.Image, label: "Avatar with 3 new messages")
+                    .Size(56).Absolute(_stageWidth - 88, 136))
                 {
-                    using (ui.Column(
-                        key: 1,
-                        size: 56,
-                        center: true,
-                        radius: 28,
-                        fill: theme.RaisedSurface,
-                        border: (1, theme.Border)))
+                    using (ui.Column(key: 1)
+                        .Size(56).Center()
+                        .Fill(theme.RaisedSurface).Radius(28).Border(1, theme.Border))
                     {
                         ui.Text("AL", key: 1, bold: true, textColor: theme.MutedText);
                     }
 
-                    using (ui.Column(
-                        key: 2,
-                        size: 22,
-                        center: true,
-                        radius: 11,
-                        fill: theme.ErrorFill,
-                        border: (2, theme.Surface),
-                        absolute: (38, -4)))
+                    using (ui.Column(key: 2)
+                        .Size(22).Center().Absolute(38, -4)
+                        .Fill(theme.ErrorFill).Radius(11).Border(2, theme.Surface))
                     {
                         ui.Text("3", key: 1, fontSize: Look.Caption, bold: true, textColor: ColorF.White);
                     }
@@ -629,7 +536,7 @@ public sealed partial class LayoutPage(GalleryApp app)
         using (Card(ui, key, "Tabs",
             "Sections of one place, one shown at a time. The underline slides to the tab you pick."))
         {
-            using (ui.Column(key: 1, gap: 0))
+            using (ui.Column(key: 1).Gap(0))
             {
                 using (ui.Tabs(key: 1, label: "Project"))
                 {
@@ -639,7 +546,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                     }
                 }
 
-                ui.Box(key: 2, role: Role.Decoration, fillWidth: true, height: 1, fill: theme.Border);
+                ui.Box(key: 2, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
             }
 
             // Keyed by the tab, so each tab's panel is an element of its own.
@@ -664,7 +571,7 @@ public sealed partial class LayoutPage(GalleryApp app)
         using (Card(ui, key, "Expanders and accordions",
             "A header that opens and shuts what is under it. The body springs open, "
             + "and what follows slides to make room."))
-        using (ui.Column(key: 1, gap: 14, animate: theme.Spring))
+        using (ui.Column(key: 1).Gap(14).Animate(theme.Spring))
         {
             using (ui.Expander(_advanced, ToggleAdvancedCommand, "Advanced settings", key: 1))
             {
@@ -695,13 +602,9 @@ public sealed partial class LayoutPage(GalleryApp app)
     private static void Code(Ui<Command> ui, int key, ReadOnlySpan<char> code)
     {
         Theme theme = ui.Theme;
-        using (ui.Row(
-            key: key,
-            padding: (12, 8),
-            alignSelf: Align.Start,
-            radius: 8,
-            fill: StageFill(theme),
-            border: (1, theme.Border)))
+        using (ui.Row(key: key)
+            .Padding(12, 8).AlignSelf(Align.Start)
+            .Fill(StageFill(theme)).Radius(8).Border(1, theme.Border))
         {
             ui.Text(code, key: 1, fontSize: Look.Small, textColor: theme.AccentText).Selectable();
         }

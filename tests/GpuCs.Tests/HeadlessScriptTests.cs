@@ -330,16 +330,10 @@ public class HeadlessScriptTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(
-                key: 1,
-                fillWidth: true,
-                fillHeight: true,
-                scroll: ScrollMode.Vertical,
-                padding: 20,
-                gap: 900))
+            using (ui.Column(key: 1).FillWidth().FillHeight().Padding(20).Gap(900).Scroll(ScrollMode.Vertical))
             {
                 ui.Text("Top", key: 1);
-                using (ui.Column(key: 2, label: "Far down", busy: true))
+                using (ui.Column(key: 2, label: "Far down").Busy())
                 {
                     ui.Skeleton(key: 1, width: 200);
                 }

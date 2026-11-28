@@ -18,17 +18,12 @@ public class ElementSettingsTests
         {
             ColorF red = new(1, 0, 0);
             ColorF blue = new(0, 0, 1);
-            ui.Box(key: 1, width: 200, height: 40, gradient: GradientFill.Linear(red, blue, 90));
-            using (ui.Column(key: 2, role: Role.Group, label: "Tab", width: 100, height: 30))
+            ui.Box(key: 1).Width(200).Height(40).Gradient(GradientFill.Linear(red, blue, 90));
+            using (ui.Column(key: 2, role: Role.Group, label: "Tab").Width(100).Height(30))
             {
-                ui.Box(
-                    key: 3,
-                    role: Role.Group,
-                    label: "Underline",
-                    width: 60,
-                    height: 2,
-                    pin: (Align.Center, Align.End, 4, 1),
-                    fill: blue);
+                ui.Box(key: 3, role: Role.Group, label: "Underline")
+                    .Width(60).Height(2).Pin(Align.Center, Align.End, 4, 1)
+                    .Fill(blue);
             }
         }
 

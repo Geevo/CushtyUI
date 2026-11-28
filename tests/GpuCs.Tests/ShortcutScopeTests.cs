@@ -21,7 +21,7 @@ public class ShortcutScopeTests
 
         protected override void Render(Ui<Pane> ui)
         {
-            using (ui.Row(gap: 8, padding: 8))
+            using (ui.Row().Padding(8).Gap(8))
             {
                 PaneOf(ui, Pane.Left, "Left notes");
                 PaneOf(ui, Pane.Right, "Right notes");
@@ -69,7 +69,7 @@ public class ShortcutScopeTests
     {
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Row(gap: 8, padding: 8))
+            using (ui.Row().Padding(8).Gap(8))
             {
                 ui.Button(1, "Save").Shortcut(Keys.S, KeyModifiers.Ctrl);
                 ui.Button(2, "Save all").Shortcut(Keys.S, KeyModifiers.Ctrl);

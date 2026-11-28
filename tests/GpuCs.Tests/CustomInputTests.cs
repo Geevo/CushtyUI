@@ -381,7 +381,7 @@ public class CustomInputTests
 
         protected override void Render(Ui<TerminalTests.TermMsg> ui)
         {
-            ui.Box(key: "surface", label: "Surface", width: 200, height: 100)
+            ui.Box(key: "surface", label: "Surface").Width(200).Height(100)
                 .Focusable()
                 .OnText(Typed, new TerminalTests.TermMsg(1));
         }

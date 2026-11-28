@@ -259,27 +259,17 @@ public class LayoutChecksTests
 
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Column(
-                key: 1,
-                grow: true,
-                fillWidth: true,
-                center: true,
-                padding: 24,
-                scroll: ScrollMode.Vertical))
+            using (ui.Column(key: 1).FillWidth().Grow().Padding(24).Center().Scroll(ScrollMode.Vertical))
             {
                 ColumnLine = LineAfter();
-                using (ui.Column(key: 1, maxWidth: 440, gap: 8, alignItems: Align.Center))
+                using (ui.Column(key: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
                 {
                     ui.Text("Open an archive", key: 1, role: Role.Heading, fontSize: 20, bold: true);
-                    using (ui.Row(
-                        key: 2,
-                        role: Role.Alert,
-                        label: "The archive could not be opened",
-                        gap: 10,
-                        padding: (12, 10),
-                        border: (1, ui.Theme.Error)))
+                    using (ui.Row(key: 2, role: Role.Alert, label: "The archive could not be opened")
+                        .Padding(12, 10).Gap(10)
+                        .Border(1, ui.Theme.Error))
                     {
-                        using (ui.Column(key: 1, gap: 2))
+                        using (ui.Column(key: 1).Gap(2))
                         {
                             ui.Text("The archive could not be opened", key: 1, bold: true);
                             ui.Text(Path, key: 2, textColor: ui.Theme.MutedText);
@@ -327,7 +317,7 @@ public class LayoutChecksTests
         protected override void Render(Ui<Msg> ui)
         {
             ScrollMode axes = ScrollsItself ? ScrollMode.Both : ScrollMode.None;
-            using (ui.Column(key: 1, label: "Reader", width: 300, height: 100, clip: true, scrollsItself: axes)
+            using (ui.Column(key: 1, label: "Reader").Width(300).Height(100).ScrollsItself(axes).Clip()
                 .Focusable())
             {
                 using (ui.Column(key: 1).Translate(0, -7))
@@ -400,12 +390,12 @@ public class LayoutChecksTests
     {
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
         {
-            using (ui.Column(key: 1, fillWidth: true))
+            using (ui.Column(key: 1).FillWidth())
             {
                 for (int i = 0; i < 3; i++)
                 {
                     // A wrapped added line, two lines tall, its number and text at its top.
-                    using (ui.Row(key: i, fillWidth: true, fill: new ColorF(0.75f, 0.92f, 0.8f)))
+                    using (ui.Row(key: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
                     {
                         ui.Text($"{i + 1}", key: 1, width: 40, padding: (12, 0));
                         ui.Text("const total = clamp(12, 0, 999) + offset;", key: 2, width: 120, wrap: true);
@@ -428,7 +418,7 @@ public class LayoutChecksTests
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
         {
             ScrollMode moves = scrollsItself ? ScrollMode.Vertical : ScrollMode.None;
-            using (ui.Row(key: 1, fillWidth: true))
+            using (ui.Row(key: 1).FillWidth())
             {
                 using (ui.Column().Key(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves)
                     .Begin())
@@ -487,20 +477,13 @@ public class LayoutChecksTests
 
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Column(
-                key: 1,
-                role: Role.ScrollView,
-                label: "Program.cs",
-                width: 240,
-                height: 120,
-                padding: (0, 6),
-                fill: ui.Theme.Surface,
-                border: (1, ui.Theme.Border),
-                scroll: ScrollMode.Both))
+            using (ui.Column(key: 1, role: Role.ScrollView, label: "Program.cs")
+                .Width(240).Height(120).Padding(0, 6).Scroll(ScrollMode.Both)
+                .Fill(ui.Theme.Surface).Border(1, ui.Theme.Border))
             {
                 for (int line = 0; line < 2; line++)
                 {
-                    using (ui.Row(key: line, fillWidth: true, height: 20, alignItems: Align.Center))
+                    using (ui.Row(key: line).Height(20).FillWidth().AlignItems(Align.Center))
                     {
                         ui.Text(ui.Format($"{line + 1}"), role: Role.Decoration, width: 32, textAlign: TextAlign.End);
                         using (ui.Paragraph(key: "text", grow: true, wrap: false))
@@ -540,22 +523,20 @@ internal sealed partial class MovedReaderApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column(key: 1, gap: 8, padding: 16))
+        using (ui.Column(key: 1).Padding(16).Gap(8))
         {
             ui.Button(DownCommand, "Down", key: 1);
             ui.Button(RightCommand, "Right", key: 2);
-            using (ui.Column(key: 3, label: "Reader", width: 300, height: 200, clip: true,
-                scrollsItself: ScrollMode.Both))
+            using (ui.Column(key: 3, label: "Reader").Width(300).Height(200).ScrollsItself(ScrollMode.Both).Clip())
             {
                 using (ui.Column(key: 1).Translate(0, -_shift))
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        using (ui.Row(key: line, height: 20, fillWidth: true))
+                        using (ui.Row(key: line).Height(20).FillWidth())
                         {
                             ui.Text(ui.Format($"{line + 1}"), key: 1, width: 40);
-                            using (ui.Row(key: 2, grow: true, height: 20, clip: true,
-                                scrollsItself: ScrollMode.Horizontal))
+                            using (ui.Row(key: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
                             {
                                 ui.Text(Lines[line], key: 1, height: 20, shrink: false,
                                     pin: (Align.Start, Align.Start, -_left, 0));

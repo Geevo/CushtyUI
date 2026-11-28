@@ -84,12 +84,12 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
-        using (ui.Column(padding: (0, 8, 0, 0)))
+        using (ui.Column().Padding(0, 8, 0, 0))
         {
             ui.Box().Height(10);
         }
 
-        using (ui.Column(padding: new Edges(Left: 12)))
+        using (ui.Column().Padding(new Edges(Left: 12)))
         {
             ui.Box().Height(10);
         }
@@ -108,17 +108,17 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
-        using (ui.Column(gap: 8))
+        using (ui.Column().Gap(8))
         {
-            ui.Box(height: 10);
-            ui.Box(height: 10, margin: new Edges(Left: 10, Top: 16));
-            ui.Box(height: 10);
+            ui.Box().Height(10);
+            ui.Box().Height(10).Margin(new Edges(Left: 10, Top: 16));
+            ui.Box().Height(10);
         }
 
         using (ui.Row())
         {
-            ui.Box(width: 50, height: 10, margin: (20, 4, 5, 0));
-            ui.Box(grow: true);
+            ui.Box().Width(50).Height(10).Margin((20, 4, 5, 0));
+            ui.Box().Grow();
         }
 
         tree.Update(ui, 0);
@@ -139,18 +139,18 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 500);
-        using (ui.Row(height: 200))
+        using (ui.Row().Height(200))
         {
-            using (ui.Column(grow: true, padding: 10))
+            using (ui.Column().Grow().Padding(10))
             {
-                using (ui.Column(maxHeightOfParent: 0.5f, scroll: ScrollMode.Vertical))
+                using (ui.Column().MaxHeightOfParent(0.5f).Scroll(ScrollMode.Vertical))
                 {
-                    ui.Box(height: 600);
+                    ui.Box().Height(600);
                 }
             }
 
-            ui.Box(width: 300, maxWidthOfParent: 0.25f, maxWidth: 90, height: 10);
-            ui.Box(width: 300, maxWidthOfParent: 0.25f, height: 10);
+            ui.Box().Width(300).Height(10).MaxWidth(90).MaxWidthOfParent(0.25f);
+            ui.Box().Width(300).Height(10).MaxWidthOfParent(0.25f);
         }
 
         tree.Update(ui, 0);
@@ -182,24 +182,24 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 600);
-        using (ui.Column(maxHeight: 200))
+        using (ui.Column().MaxHeight(200))
         {
-            ui.Box(height: 40);
-            using (ui.Column(shrink: true, minHeight: 0, scroll: ScrollMode.Vertical))
+            ui.Box().Height(40);
+            using (ui.Column().MinHeight(0).Shrink(true).Scroll(ScrollMode.Vertical))
             {
-                ui.Box(height: 30);
-                ui.Box(height: 30);
+                ui.Box().Height(30);
+                ui.Box().Height(30);
             }
         }
 
-        using (ui.Column(maxHeight: 200))
+        using (ui.Column().MaxHeight(200))
         {
-            ui.Box(height: 40);
-            using (ui.Column(shrink: true, minHeight: 0, scroll: ScrollMode.Vertical))
+            ui.Box().Height(40);
+            using (ui.Column().MinHeight(0).Shrink(true).Scroll(ScrollMode.Vertical))
             {
                 for (int i = 0; i < 10; i++)
                 {
-                    ui.Box(key: i, height: 30);
+                    ui.Box(key: i).Height(30);
                 }
             }
         }

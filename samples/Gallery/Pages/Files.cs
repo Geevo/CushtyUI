@@ -434,18 +434,13 @@ public sealed partial class FilesPage
             "column to sort, Ctrl and Shift to select more than one, Enter or a double click to open a folder. " +
             "Right-click for a menu; Delete deletes. Back, forward and up work as in a browser, and so does the path.");
         float shadowAlpha = theme.IsDark ? 0.25f : 0.04f;
-        using (ui.Column(
-            key: 2,
-            fillWidth: true,
-            height: 640,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            clip: true,
-            shadow: new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha))))
+        using (ui.Column(key: 2)
+            .Height(640).FillWidth()
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
+            .Shadow(new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha))).Clip())
         {
             Toolbar(ui, theme);
-            ui.Box(key: 2, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+            ui.Box(key: 2, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
             using (ui.Split(
                 _split,
                 key: 3,
@@ -453,7 +448,7 @@ public sealed partial class FilesPage
                 fillWidth: true,
                 grow: true))
             {
-                using (ui.Column(key: 1, padding: 6))
+                using (ui.Column(key: 1).Padding(6))
                 {
                     ui.TreeView(
                         _tree,
@@ -464,14 +459,14 @@ public sealed partial class FilesPage
                         label: "Folders");
                 }
 
-                using (ui.Column(key: 2, fill: theme.Background))
+                using (ui.Column(key: 2).Fill(theme.Background))
                 {
                     FolderTable(ui, theme);
                     ContextMenu(ui);
                 }
             }
 
-            ui.Box(key: 4, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+            ui.Box(key: 4, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
             StatusBar(ui, theme);
         }
 
@@ -523,14 +518,8 @@ public sealed partial class FilesPage
 
     private void Toolbar(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row(
-            key: 1,
-            role: Role.ToolBar,
-            label: "Navigation",
-            fillWidth: true,
-            padding: (10, 8),
-            gap: 4,
-            alignItems: Align.Center))
+        using (ui.Row(key: 1, role: Role.ToolBar, label: "Navigation")
+            .FillWidth().Padding(10, 8).Gap(4).AlignItems(Align.Center))
         {
             IconButton(ui, 1, Look.Back, "Back", theme.Text, BackCommand).Disabled(!CanStep(-1));
             IconButton(ui, 2, Look.Forward, "Forward", theme.Text, ForwardCommand)
@@ -538,16 +527,9 @@ public sealed partial class FilesPage
             IconButton(ui, 3, Look.Up, "Up a folder", theme.Text, UpCommand)
                 .Disabled(_shown.Parent == null);
             PathBar(ui, theme);
-            using (ui.Row(
-                key: 5,
-                width: 220,
-                height: 36,
-                gap: 8,
-                alignItems: Align.Center,
-                padding: (10, 0),
-                radius: Look.ControlRadius,
-                fill: theme.Field,
-                border: (1, theme.FieldBorder)).RingsFocus())
+            using (ui.Row(key: 5)
+                .Width(220).Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
+                .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
             {
                 ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
                 ui.TextField(
@@ -570,19 +552,9 @@ public sealed partial class FilesPage
     // The path from the disk down: each folder a button that opens it.
     private void PathBar(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row(
-            key: 4,
-            role: Role.Group,
-            label: "Path",
-            grow: true,
-            height: 36,
-            gap: 2,
-            padding: (6, 0),
-            alignItems: Align.Center,
-            radius: Look.ControlRadius,
-            fill: theme.Field,
-            border: (1, theme.FieldBorder),
-            clip: true))
+        using (ui.Row(key: 4, role: Role.Group, label: "Path")
+            .Height(36).Grow().Padding(6, 0).Gap(2).AlignItems(Align.Center)
+            .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).Clip())
         {
             Span<DiskFolder?> path = [null, null, null, null, null, null, null, null];
             int depth = 0;
@@ -632,7 +604,7 @@ public sealed partial class FilesPage
             if (entry < folders)
             {
                 DiskFolder child = folder.Children[entry];
-                using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
+                using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
                 {
                     ui.Icon(Look.Folder, key: 1, size: 16, textColor: theme.AccentText, role: Role.Decoration);
                     ui.Text(child.Name, key: 2, ellipsis: true, grow: true);
@@ -646,7 +618,7 @@ public sealed partial class FilesPage
 
             int file = entry - folders;
             int extension = Extension(folder, file);
-            using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
             {
                 ui.Icon(Look.FileIcon, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
                 ui.Text(
@@ -703,7 +675,7 @@ public sealed partial class FilesPage
 
     private void StatusBar(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row(key: 5, fillWidth: true, padding: (14, 8), gap: 16, alignItems: Align.Center))
+        using (ui.Row(key: 5).FillWidth().Padding(14, 8).Gap(16).AlignItems(Align.Center))
         {
             int folders = _shown.Children.Count;
             int files = _shown.Files;

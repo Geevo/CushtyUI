@@ -433,13 +433,13 @@ public class DialogTests
                 ui.Text("An item with this name is already in the folder.", key: 2, wrap: true);
                 using (ui.Grid(key: 3, columns: 2, gap: 10, fillWidth: true))
                 {
-                    ui.Box(key: 1, height: 160, fill: ui.Theme.Field);
-                    ui.Box(key: 2, height: 160, fill: ui.Theme.Field);
+                    ui.Box(key: 1).Height(160).Fill(ui.Theme.Field);
+                    ui.Box(key: 2).Height(160).Fill(ui.Theme.Field);
                 }
 
                 ui.Text("Same size and date: these are probably the same file.", key: 4);
                 ui.Checkbox(false, new SubMsg(1), "Do this for every other item", key: 5);
-                using (ui.Row(key: 6, gap: 8, fillWidth: true))
+                using (ui.Row(key: 6).FillWidth().Gap(8))
                 {
                     ui.Button(new SubMsg(0), "Cancel", key: 1);
                     ui.Spacer(key: 2);
@@ -517,7 +517,7 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // Two small buttons side by side, crowding each other: under a dialog, they can't be clicked.
-            using (ui.Row(key: 1, padding: 20, gap: 2))
+            using (ui.Row(key: 1).Padding(20).Gap(2))
             {
                 ui.Button(new PaletteMsg(1), "A").Key(1).Size(16, 16).Padding(0);
                 ui.Button(new PaletteMsg(2), "B").Key(2).Size(16, 16).Padding(0);
@@ -571,9 +571,9 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // A list with a bar, 300 px wide in a 400 px window, and a dialog over all of it but the window's edges.
-            using (ui.Column(key: 1, width: 300, height: 300, scroll: ScrollMode.Vertical, scrollbars: true))
+            using (ui.Column(key: 1).Width(300).Height(300).Scroll(ScrollMode.Vertical).Scrollbars())
             {
-                ui.Box(key: 1, fillWidth: true, height: 3000, fill: new ColorF(0, 0, 0));
+                ui.Box(key: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
             }
 
             using (ui.Dialog(key: 2, label: "Code", width: 360, height: 380, padding: 0).DialogTop(10))
@@ -821,10 +821,10 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // Under the dialog: black on the left half, white on the right.
-            using (ui.Row(key: 1, fillWidth: true, fillHeight: true))
+            using (ui.Row(key: 1).FillWidth().FillHeight())
             {
-                ui.Box(key: 1, grow: true, fillHeight: true, fill: new ColorF(0, 0, 0));
-                ui.Box(key: 2, grow: true, fillHeight: true, fill: new ColorF(1, 1, 1));
+                ui.Box(key: 1).FillHeight().Grow().Fill(new ColorF(0, 0, 0));
+                ui.Box(key: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
             }
 
             Element<PaletteMsg> dialog = ui.Dialog(key: 2, label: "Palette",

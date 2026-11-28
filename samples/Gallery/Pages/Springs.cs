@@ -83,24 +83,15 @@ public sealed partial class SpringsPage(GalleryApp app)
         SpringSpec spec = Spec;
         bool narrow = ui.Below(GalleryApp.Wide);
         ColorF cardShadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        using (ui.Row(
-            key: 2,
-            fillWidth: true,
-            height: 560,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            clip: true,
-            shadow: new BoxShadow(0, 1, 2, cardShadow)))
+        using (ui.Row(key: 2)
+            .Height(560).FillWidth()
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
+            .Shadow(new BoxShadow(0, 1, 2, cardShadow)).Clip())
         {
             // The spring.
-            using (ui.Column(
-                key: 1,
-                width: narrow ? 270 : 320,
-                fillHeight: true,
-                padding: 22,
-                gap: 16,
-                border: (new Edges(0, 0, 1, 0), theme.Border)))
+            using (ui.Column(key: 1)
+                .Width(narrow ? 270 : 320).FillHeight().Padding(22).Gap(16)
+                .Border(new Edges(0, 0, 1, 0), theme.Border))
             {
                 ui.Text("The spring", key: 1, fontSize: Look.Lead, bold: true);
                 using (ui.Segmented(key: 2, label: "Spring", fillWidth: true))
@@ -115,25 +106,15 @@ public sealed partial class SpringsPage(GalleryApp app)
                 SpecSlider(ui, 4, "Bounce", _bounce, seconds: false);
 
                 // Its path: from where it was (0) to where it's going (1) over a second and a half.
-                using (ui.Column(
-                    key: 5,
-                    fillWidth: true,
-                    height: 150,
-                    padding: new Edges(0, 12, 0, 8),
-                    radius: Look.ControlRadius,
-                    fill: theme.Background,
-                    border: (1, theme.Border),
-                    clip: true))
+                using (ui.Column(key: 5)
+                    .Height(150).FillWidth().Padding(new Edges(0, 12, 0, 8))
+                    .Fill(theme.Background).Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
                 {
                     // A line at the target, 1, on the 130 px plot under the 12 px padding.
                     float top = _curve.YOf(1);
-                    ui.Box(
-                        key: 1,
-                        role: Role.Decoration,
-                        fillWidth: true,
-                        height: 1,
-                        fill: theme.Border,
-                        absolute: (0, 12 + ((1 - top) * 130)));
+                    ui.Box(key: 1, role: Role.Decoration)
+                        .Height(1).FillWidth().Absolute(0, 12 + ((1 - top) * 130))
+                        .Fill(theme.Border);
                     float fillAlpha = theme.IsDark ? 0.28f : 0.18f;
                     ui.Plot(
                         _curve,
@@ -147,7 +128,7 @@ public sealed partial class SpringsPage(GalleryApp app)
                         animate: theme.Spring);
                 }
 
-                using (ui.Row(key: 6, gap: 24))
+                using (ui.Row(key: 6).Gap(24))
                 {
                     Fact(ui, 1, "Settles in", ui.Format($"{_settle:0.00} s"));
                     Fact(ui, 2, "Goes past by", ui.Format($"{_overshoot * 100:0}%"));
@@ -164,56 +145,40 @@ public sealed partial class SpringsPage(GalleryApp app)
             }
 
             // The stage.
-            using (ui.Column(key: 2, grow: true, fillHeight: true))
+            using (ui.Column(key: 2).FillHeight().Grow())
             {
-                using (ui.Column(
-                    key: 1,
-                    role: Role.Group,
-                    label: "Stage: click or drag to send the puck",
-                    grow: true,
-                    fillWidth: true,
-                    clip: true).OnDrag(_drag, MovePuckCommand))
+                using (ui.Column(key: 1, role: Role.Group, label: "Stage: click or drag to send the puck")
+                    .FillWidth().Grow()
+                    .Clip().OnDrag(_drag, MovePuckCommand))
                 {
                     // A three by three grid of dots round the centre, to see the motion against.
                     for (int i = 0; i < 9; i++)
                     {
                         int column = (i % 3) - 1;
                         int row = (i / 3) - 1;
-                        ui.Box(
-                            key: 100 + i,
-                            role: Role.Decoration,
-                            size: 6,
-                            radius: 3,
-                            fill: theme.Border).Pin(Align.Center, Align.Center, column * 140, row * 110);
+                        ui.Box(key: 100 + i, role: Role.Decoration)
+                            .Size(6)
+                            .Fill(theme.Border).Radius(3).Pin(Align.Center, Align.Center, column * 140, row * 110);
                     }
 
                     // Where it's going.
-                    ui.Box(
-                        key: 1,
-                        role: Role.Decoration,
-                        size: 64,
-                        radius: 32,
-                        border: (2, theme.Accent.WithAlpha(0.45f))).Pin(Align.Center, Align.Center, _targetX, _targetY);
+                    ui.Box(key: 1, role: Role.Decoration)
+                        .Size(64)
+                        .Radius(32).Border(2, theme.Accent.WithAlpha(0.45f))
+                        .Pin(Align.Center, Align.Center, _targetX, _targetY);
                     // The trail, each smaller, fainter and on a slower spring than the one before.
                     for (int i = Trail; i >= 1; i--)
                     {
                         float size = 40 - (i * 6);
                         ColorF fill = Look.Partner(_app.Accent).WithAlpha(0.55f - (i * 0.1f));
                         SpringSpec slower = new(spec.Duration * (1 + (0.35 * i)), spec.Bounce);
-                        ui.Box(
-                            key: 10 + i,
-                            role: Role.Decoration,
-                            size: size,
-                            radius: size / 2,
-                            fill: fill,
-                            animate: slower).Pin(Align.Center, Align.Center, _targetX, _targetY);
+                        ui.Box(key: 10 + i, role: Role.Decoration)
+                            .Size(size)
+                            .Fill(fill).Radius(size / 2).Animate(slower)
+                            .Pin(Align.Center, Align.Center, _targetX, _targetY);
                     }
 
-                    ui.Box(
-                        key: 2,
-                        role: Role.Decoration,
-                        size: 48,
-                        radius: 24)
+                    ui.Box(key: 2, role: Role.Decoration).Size(48).Radius(24)
                         .Pin(Align.Center, Align.Center, _targetX, _targetY)
                         .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                         .Shadow(0, 6, 18, theme.Accent.WithAlpha(0.4f))
@@ -227,25 +192,17 @@ public sealed partial class SpringsPage(GalleryApp app)
                 }
 
                 // Hover colour on the same spring.
-                using (ui.Row(
-                    key: 2,
-                    fillWidth: true,
-                    gap: 10,
-                    padding: 16,
-                    alignItems: Align.Center,
-                    border: (new Edges(0, 1, 0, 0), theme.Border)))
+                using (ui.Row(key: 2)
+                    .FillWidth().Padding(16).Gap(10).AlignItems(Align.Center)
+                    .Border(new Edges(0, 1, 0, 0), theme.Border))
                 {
                     ui.Text("Hover", key: 1, width: 52, fontSize: Look.Small, textColor: theme.MutedText);
                     for (int i = 0; i < Tiles; i++)
                     {
-                        ui.Box(
-                            key: 10 + i,
-                            role: Role.Decoration,
-                            share: true,
-                            height: 40,
-                            radius: Look.ControlRadius,
-                            fill: theme.Hover,
-                            hoverFill: Look.Accents[i % Look.Accents.Length]).PaintSpring(spec);
+                        ui.Box(key: 10 + i, role: Role.Decoration)
+                            .Height(40).Share()
+                            .Fill(theme.Hover).HoverFill(Look.Accents[i % Look.Accents.Length])
+                            .Radius(Look.ControlRadius).PaintSpring(spec);
                     }
                 }
             }
@@ -255,7 +212,7 @@ public sealed partial class SpringsPage(GalleryApp app)
     private void SpecSlider(Ui<Command> ui, int key, string label, SliderState state, bool seconds)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: key, gap: 6, fillWidth: true))
+        using (ui.Column(key: key).FillWidth().Gap(6))
         {
             using (ui.Row(key: 1))
             {
@@ -273,7 +230,7 @@ public sealed partial class SpringsPage(GalleryApp app)
     private static void Fact(Ui<Command> ui, int key, string name, ReadOnlySpan<char> value)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: key, gap: 2))
+        using (ui.Column(key: key).Gap(2))
         {
             ui.Text(name, key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
             ui.Text(value, key: 2, fontSize: Look.Heading, bold: true);

@@ -264,13 +264,7 @@ public sealed partial class ListsPage
             "Orders. Click a title to sort by it, again for the other way; drag a title's edge to resize. Ctrl and " +
             "Shift select more than one."))
         {
-            using (ui.Column(
-                key: 1,
-                fillWidth: true,
-                height: 400,
-                radius: Look.ControlRadius,
-                border: (1, theme.Border),
-                clip: true))
+            using (ui.Column(key: 1).Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
             using (Element<Command> table = ui.Table(
                 _orderTable,
                 OrderCount,
@@ -293,14 +287,9 @@ public sealed partial class ListsPage
             using (Card(ui, 1, "A tree",
                 "A project's folders. The arrow keys move and open them; typing finds one by its name."))
             {
-                using (ui.Column(
-                    key: 1,
-                    fillWidth: true,
-                    grow: true,
-                    minHeight: 300,
-                    radius: Look.ControlRadius,
-                    border: (1, theme.Border),
-                    clip: true))
+                using (ui.Column(key: 1)
+                    .MinHeight(300).FillWidth().Grow()
+                    .Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
                 {
                     ui.TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, key: 1, label: "Project");
                 }
@@ -326,18 +315,11 @@ public sealed partial class ListsPage
     // The search box, the count it leaves and who is selected.
     private void PeopleSearch(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row(key: 1, gap: 12, alignItems: Align.Center))
+        using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
         {
-            using (ui.Row(
-                key: 1,
-                width: 320,
-                height: 38,
-                padding: (12, 0),
-                gap: 8,
-                alignItems: Align.Center,
-                radius: Look.ControlRadius,
-                fill: theme.Field,
-                border: (1, theme.FieldBorder)).RingsFocus())
+            using (ui.Row(key: 1)
+                .Width(320).Height(38).Padding(12, 0).Gap(8).AlignItems(Align.Center)
+                .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
             {
                 ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
                 ui.TextField(
@@ -368,16 +350,10 @@ public sealed partial class ListsPage
 
     private void PeopleList(Ui<Command> ui, Theme theme)
     {
-        using (Element<Command> list = ui.Column(
-            key: 2,
-            role: Role.List,
-            label: "People",
-            fillWidth: true,
-            height: 440,
-            padding: 6,
-            radius: Look.ControlRadius,
-            border: (1, theme.Border),
-            scrollbars: true).Virtualize(_shownCount, PersonRow).VirtualHeaders(_letters, _letterCount, LetterHeading))
+        using (Element<Command> list = ui.Column(key: 2, role: Role.List, label: "People")
+            .Height(440).FillWidth().Padding(6).Scrollbars()
+            .Radius(Look.ControlRadius).Border(1, theme.Border).Virtualize(_shownCount, PersonRow)
+            .VirtualHeaders(_letters, _letterCount, LetterHeading))
         {
             VirtualWindow rows = list.RowsOnScreen;
             // The first letter heading at or after the first row on screen; each row that starts one shows it.
@@ -408,11 +384,11 @@ public sealed partial class ListsPage
         bool selected = index == _person;
         string first = FirstNames[person.First];
         string last = LastNames[person.Last];
-        using (ui.Column(key: row, fillWidth: true))
+        using (ui.Column(key: row).FillWidth())
         {
             if (headed)
             {
-                using (ui.Row(key: 1, height: LetterHeading, padding: (12, 0), alignItems: Align.End))
+                using (ui.Row(key: 1).Height(LetterHeading).Padding(12, 0).AlignItems(Align.End))
                 {
                     ui.Text(last.AsSpan(0, 1), key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
                 }
@@ -420,29 +396,17 @@ public sealed partial class ListsPage
 
             ColorF fill = selected ? theme.Selection : ColorF.Transparent;
             ColorF hoverFill = selected ? theme.Selection : theme.Hover;
-            using (ui.Row(
-                key: 2,
-                height: PersonRow,
-                fillWidth: true,
-                padding: (12, 0),
-                gap: 12,
-                alignItems: Align.Center,
-                radius: Look.ControlRadius - 2,
-                fill: fill,
-                hoverFill: hoverFill,
-                onClick: PickPersonCommand(index)).Role(Role.Option, selected))
+            using (ui.Row(key: 2)
+                .Height(PersonRow).FillWidth().Padding(12, 0).Gap(12).AlignItems(Align.Center)
+                .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
+                .OnClick(PickPersonCommand(index)).Role(Role.Option, selected))
             {
                 // An avatar: the initials on a tint of a colour picked from the name.
                 ColorF tone = Look.Accents[(person.First + person.Last) % Look.Accents.Length];
                 ColorF tint = tone.WithAlpha(theme.IsDark ? 0.28f : 0.16f);
-                using (ui.Row(
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 34,
-                    justify: Justify.Center,
-                    alignItems: Align.Center,
-                    radius: 17,
-                    fill: tint))
+                using (ui.Row(key: 1, role: Role.Decoration)
+                    .Size(34).AlignItems(Align.Center).Justify(Justify.Center)
+                    .Fill(tint).Radius(17))
                 {
                     Span<char> initials = [first[0], last[0]];
                     ui.Text(
@@ -453,7 +417,7 @@ public sealed partial class ListsPage
                         textColor: theme.Readable(tone, tint));
                 }
 
-                using (ui.Column(key: 2, grow: true, gap: 2))
+                using (ui.Column(key: 2).Grow().Gap(2))
                 {
                     char initial = (char)('A' + person.Initial);
                     ui.Text($"{first} {initial}. {last}", key: 1, bold: true, ellipsis: true);
@@ -491,9 +455,9 @@ public sealed partial class ListsPage
                 2 => theme.Warning,
                 _ => theme.MutedText,
             };
-            using (ui.Row(key: 3, gap: 6, alignItems: Align.Center))
+            using (ui.Row(key: 3).Gap(6).AlignItems(Align.Center))
             {
-                ui.Box(key: 1, size: 7, radius: 3.5f, fill: tone, role: Role.Decoration);
+                ui.Box(key: 1, role: Role.Decoration).Size(7).Fill(tone).Radius(3.5f);
                 ui.Text(Statuses[order.Status], key: 2);
             }
 
@@ -522,17 +486,11 @@ public sealed partial class ListsPage
         float borderWidth = picked ? 2 : 1;
         ColorF border = picked ? tone : theme.Border;
         int items = (((tile * 37) + 11) % 90) + 4; // a made-up count, 4 to 93, different for each tile
-        using (ui.Column(
-            key: tile,
-            height: 96,
-            padding: 12,
-            gap: 6,
-            radius: Look.ControlRadius,
-            fill: fill,
-            hoverFill: hoverFill,
-            border: (borderWidth, border),
-            onClick: ToggleTileCommand(tile),
-            animate: theme.Spring).Role(Role.Checkbox, picked))
+        using (ui.Column(key: tile)
+            .Height(96).Padding(12).Gap(6)
+            .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).Border(borderWidth, border)
+            .Animate(theme.Spring)
+            .OnClick(ToggleTileCommand(tile)).Role(Role.Checkbox, picked))
         {
             using (ui.Row(key: 1))
             {

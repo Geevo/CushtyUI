@@ -32,23 +32,16 @@ internal sealed partial class SidebarEdgeApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Row(key: 1, fillWidth: true, fillHeight: true))
+        using (ui.Row(key: 1).FillWidth().FillHeight())
         {
-            ui.Column(key: 2, label: "Sidebar", width: Width, fillHeight: true).Dispose();
-            ui.Box(key: 4, grow: true);
+            ui.Column(key: 2, label: "Sidebar").Width(Width).FillHeight().Dispose();
+            ui.Box(key: 4).Grow();
             // Last, so it is over both sides of the edge, with a line down its middle while the pointer is on it.
-            using (ui.Row(
-                key: 3,
-                role: Role.Separator,
-                label: "Resize the sidebar",
-                onDrag: (_edge, EdgeMovedCommand),
-                onDoubleClick: EdgeResetCommand,
-                absolute: (Width - 8, 0),
-                width: 16,
-                fillHeight: true,
-                justify: Justify.Center))
+            using (ui.Row(key: 3, role: Role.Separator, label: "Resize the sidebar")
+                .Width(16).FillHeight().Justify(Justify.Center).Absolute(Width - 8, 0)
+                .OnDoubleClick(EdgeResetCommand).OnDrag(_edge, EdgeMovedCommand))
             {
-                ui.Box(key: 5, width: 4, fillHeight: true, fill: new ColorF(1, 0, 0, 1), showOnHover: true);
+                ui.Box(key: 5).Width(4).FillHeight().Fill(new ColorF(1, 0, 0, 1)).ShowOnHover();
             }
         }
     }

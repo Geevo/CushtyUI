@@ -100,10 +100,10 @@ public class AxisDragTests
     {
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Column(key: 1, fillWidth: true, fillHeight: true, scroll: ScrollMode.Vertical, padding: 80))
+            using (ui.Column(key: 1).FillWidth().FillHeight().Padding(80).Scroll(ScrollMode.Vertical))
             {
-                using (ui.Column(key: 1, label: "List", width: 300, height: 200, scroll: ScrollMode.Vertical))
-                using (ui.Column(key: 1, fillWidth: true).OnDrop(new SubMsg(1)))
+                using (ui.Column(key: 1, label: "List").Width(300).Height(200).Scroll(ScrollMode.Vertical))
+                using (ui.Column(key: 1).FillWidth().OnDrop(new SubMsg(1)))
                 {
                     for (int row = 0; row < 12; row++)
                     {
@@ -112,12 +112,12 @@ public class AxisDragTests
                             continue;
                         }
 
-                        ui.Box(key: 10 + row, label: RowNames[row], fillWidth: true, height: 40)
+                        ui.Box(key: 10 + row, label: RowNames[row]).Height(40).FillWidth()
                             .Draggable(row, DragAxis.Vertical);
                     }
                 }
 
-                ui.Box(key: 2, width: 300, height: 1000);
+                ui.Box(key: 2).Width(300).Height(1000);
             }
         }
 

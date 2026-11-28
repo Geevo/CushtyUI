@@ -52,11 +52,11 @@ public sealed partial class HomePage(GalleryApp app)
     {
         Hero(ui);
         Numbers(ui);
-        using (ui.Column(key: 4, gap: 16))
+        using (ui.Column(key: 4).Gap(16))
         {
-            using (ui.Row(key: 1, alignItems: Align.End))
+            using (ui.Row(key: 1).AlignItems(Align.End))
             {
-                using (ui.Column(key: 1, grow: true, gap: 4))
+                using (ui.Column(key: 1).Grow().Gap(4))
                 {
                     ui.Text("What it does well", key: 1, fontSize: Look.Heading + 4, bold: true);
                     ui.Text(
@@ -86,54 +86,30 @@ public sealed partial class HomePage(GalleryApp app)
         ColorF from = theme.Accent.ReadableOn(white, 7f);
         ColorF to = Look.Partner(_app.Accent).ReadableOn(white, 7f);
         ColorF shadow = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.28f);
-        using (ui.Column(
-            key: 2,
-            padding: new Edges(52, 52, 40, 52),
-            gap: 40,
-            alignItems: align,
-            radius: 28,
-            clip: true).Direction(direction).LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
+        using (ui.Column(key: 2)
+            .Padding(new Edges(52, 52, 40, 52)).Gap(40).AlignItems(align)
+            .Radius(28).Clip().Direction(direction).LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
         {
             // Light in the gradient, for the glass to bend: a bright pool, a dark one, and two rings.
             ColorF dusk = new(0.05f, 0.02f, 0.2f, 0.35f);
-            ui.Box(
-                key: 1,
-                role: Role.Decoration,
-                size: 420,
-                radius: 210,
-                absolute: (560, -140)).RadialGradient(white.WithAlpha(0.45f), white.WithAlpha(0), toEdges: true);
-            ui.Box(
-                key: 2,
-                role: Role.Decoration,
-                size: 260,
-                radius: 130,
-                absolute: (820, 170)).RadialGradient(dusk, dusk.WithAlpha(0), toEdges: true);
-            ui.Box(
-                key: 3,
-                role: Role.Decoration,
-                size: 320,
-                radius: 160,
-                border: (1.5f, white.WithAlpha(0.28f)),
-                absolute: (640, 40));
-            ui.Box(
-                key: 4,
-                role: Role.Decoration,
-                size: 200,
-                radius: 100,
-                border: (1.5f, white.WithAlpha(0.18f)),
-                absolute: (700, 100));
+            ui.Box(key: 1, role: Role.Decoration)
+                .Size(420).Absolute(560, -140)
+                .Radius(210).RadialGradient(white.WithAlpha(0.45f), white.WithAlpha(0), toEdges: true);
+            ui.Box(key: 2, role: Role.Decoration)
+                .Size(260).Absolute(820, 170)
+                .Radius(130).RadialGradient(dusk, dusk.WithAlpha(0), toEdges: true);
+            ui.Box(key: 3, role: Role.Decoration)
+                .Size(320).Absolute(640, 40)
+                .Radius(160).Border(1.5f, white.WithAlpha(0.28f));
+            ui.Box(key: 4, role: Role.Decoration)
+                .Size(200).Absolute(700, 100)
+                .Radius(100).Border(1.5f, white.WithAlpha(0.18f));
 
-            using (ui.Column(key: 10, grow: true, gap: 20))
+            using (ui.Column(key: 10).Grow().Gap(20))
             {
-                using (ui.Row(
-                    key: 1,
-                    gap: 6,
-                    alignItems: Align.Center,
-                    padding: (10, 5),
-                    alignSelf: Align.Start,
-                    radius: 99,
-                    fill: white.WithAlpha(0.18f),
-                    border: (1, white.WithAlpha(0.25f))))
+                using (ui.Row(key: 1)
+                    .Padding(10, 5).Gap(6).AlignItems(Align.Center).AlignSelf(Align.Start)
+                    .Fill(white.WithAlpha(0.18f)).Radius(99).Border(1, white.WithAlpha(0.25f)))
                 {
                     ui.Icon(Look.Sparkle, key: 1, role: Role.Decoration, size: 13, textColor: white);
                     ui.Text("The gpu-cs gallery", key: 2, fontSize: Look.Caption, bold: true, textColor: white);
@@ -155,7 +131,7 @@ public sealed partial class HomePage(GalleryApp app)
                     textColor: white.WithAlpha(0.88f),
                     wrap: true,
                     lineHeight: 1.5f);
-                using (ui.Row(key: 4, gap: 12, padding: new Edges(0, 8, 0, 0)))
+                using (ui.Row(key: 4).Padding(new Edges(0, 8, 0, 0)).Gap(12))
                 {
                     ColorF darkAccent = theme.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
                     PillButton(ui, 1, "Explore components", Look.Arrow, GoCommand(Page.Text), white, darkAccent);
@@ -178,22 +154,18 @@ public sealed partial class HomePage(GalleryApp app)
                 Rim = new ColorF(1, 1, 1, 0.6f),
                 Shadow = new BoxShadow(0, 18, 40, new ColorF(0.05f, 0.02f, 0.15f, 0.30f)),
             };
-            using (ui.Column(key: 11, width: 300, gap: 18, padding: 22, radius: 24).Glass(heroGlass))
+            using (ui.Column(key: 11).Width(300).Padding(22).Gap(18).Radius(24).Glass(heroGlass))
             {
-                using (ui.Row(key: 1, alignItems: Align.Center, gap: 12))
+                using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
                 {
-                    using (ui.Column(
-                        key: 1,
-                        role: Role.Decoration,
-                        size: 40,
-                        center: true,
-                        radius: 12,
-                        fill: white.WithAlpha(0.22f)))
+                    using (ui.Column(key: 1, role: Role.Decoration)
+                        .Size(40).Center()
+                        .Fill(white.WithAlpha(0.22f)).Radius(12))
                     {
                         ui.Icon(Look.Bolt, key: 1, size: 20, textColor: white);
                     }
 
-                    using (ui.Column(key: 2, grow: true, gap: 2))
+                    using (ui.Column(key: 2).Grow().Gap(2))
                     {
                         ui.Text("Boost", key: 1, bold: true, textColor: white);
                         string state = _heroOn ? "On, at full speed" : "Off";
@@ -203,7 +175,7 @@ public sealed partial class HomePage(GalleryApp app)
                     ui.Switch(_heroOn, BoostCommand, key: 3, label: "Boost");
                 }
 
-                using (ui.Column(key: 2, gap: 10))
+                using (ui.Column(key: 2).Gap(10))
                 {
                     using (ui.Row(key: 1))
                     {
@@ -230,19 +202,11 @@ public sealed partial class HomePage(GalleryApp app)
         ColorF border = default)
     {
         float borderWidth = border.A > 0 ? 1 : 0;
-        using (ui.Row(
-            key: key,
-            role: Role.Button,
-            label: label,
-            gap: 8,
-            padding: (20, 11),
-            alignItems: Align.Center,
-            radius: 99,
-            fill: fill,
-            hoverFill: fill.Mix(text, 0.08f),
-            pressedFill: fill.Mix(text, 0.16f),
-            border: (borderWidth, border),
-            onClick: click))
+        using (ui.Row(key: key, role: Role.Button, label: label)
+            .Padding(20, 11).Gap(8).AlignItems(Align.Center)
+            .Fill(fill).HoverFill(fill.Mix(text, 0.08f)).PressedFill(fill.Mix(text, 0.16f)).Radius(99)
+            .Border(borderWidth, border)
+            .OnClick(click))
         {
             ui.Text(label, key: 1, role: Role.Decoration, bold: true, textColor: text);
             if (icon != null)
@@ -267,15 +231,11 @@ public sealed partial class HomePage(GalleryApp app)
     private static Element<Command> Tile(Ui<Command> ui, int key, VectorPath icon)
     {
         Theme theme = ui.Theme;
-        Element<Command> tile = ui.Column(
-            key: key,
-            gap: 6,
-            padding: 20,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border));
+        Element<Command> tile = ui.Column(key: key)
+            .Padding(20).Gap(6)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border);
         ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
-        using (ui.Column(key: 100, role: Role.Decoration, size: 32, center: true, radius: 9, fill: iconFill))
+        using (ui.Column(key: 100, role: Role.Decoration).Size(32).Center().Fill(iconFill).Radius(9))
         {
             ui.Icon(icon, key: 1, size: 17, textColor: theme.AccentText);
         }
@@ -353,27 +313,17 @@ public sealed partial class HomePage(GalleryApp app)
     {
         Theme theme = ui.Theme;
         ColorF hoverFill = theme.IsDark ? theme.RaisedSurface : theme.Surface.Mix(theme.Accent, 0.03f);
-        using (ui.Column(
-            key: card + 1,
-            role: Role.Link,
-            label: feature.Title,
-            gap: 10,
-            padding: 22,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border),
-            hoverFill: hoverFill,
-            pressedFill: theme.RaisedSurface,
-            onClick: GoCommand(feature.Page)))
+        using (ui.Column(key: card + 1, role: Role.Link, label: feature.Title)
+            .Padding(22).Gap(10)
+            .Fill(theme.Surface).HoverFill(hoverFill).PressedFill(theme.RaisedSurface).Radius(Look.CardRadius)
+            .Border(1, theme.Border)
+            .OnClick(GoCommand(feature.Page)))
         {
-            using (ui.Row(key: 1, alignItems: Align.Center))
+            using (ui.Row(key: 1).AlignItems(Align.Center))
             {
-                using (ui.Column(
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 40,
-                    center: true,
-                    radius: 12).LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135))
+                using (ui.Column(key: 1, role: Role.Decoration)
+                    .Size(40).Center()
+                    .Radius(12).LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135))
                 {
                     ui.Icon(feature.Icon, key: 1, size: 20, textColor: theme.OnAccent);
                 }

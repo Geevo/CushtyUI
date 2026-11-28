@@ -92,6 +92,10 @@ SETTINGS = [
 # the attributes its first parameter carries. Each one's body is the method named <Name>Core.
 # Calls that key their element themselves, so GPUCS004 doesn't ask for a key in a loop.
 KEYED = {"TableRow"}
+# Calls that take only what the element is (its key, role and name): how it's laid out and looks is chained after
+# it, `ui.Row(key: id).Gap(8).Fill(theme.Surface)`.
+SLIM = {"Row", "Column", "Box"}
+IDENTITY = ("key", "role", "label")
 
 CALLS = [
     ("Box", "", "", False),
@@ -308,6 +312,8 @@ def main():
     for name, declaration, forward, opens, *finish in CALLS:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
+        if name in SLIM:
+            settings = [s for s in settings if s[0] in IDENTITY]
         parameters = split_parameters(declaration)
         parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}" for setting, type_, _ in settings]
         parameters += caller
@@ -335,8 +341,18 @@ def main():
             write(packed(split_parameters(core_args), "            ", ");"))
         else:
             write(core_call)
-        write("        Apply(")
-        write(packed(apply_args, "            ", ");"))
+        if name in SLIM:
+            for index, (setting, type_, action) in enumerate(settings):
+                test = f"{setting} != null" if type_ == "string?" else f"{setting}.HasValue"
+                write("")
+                write(f"        if ({test})")
+                write("        {")
+                write(f"            {action};")
+                write("        }")
+            write("")
+        else:
+            write("        Apply(")
+            write(packed(apply_args, "            ", ");"))
         if finish:
             write(f"        return {finish[0]};")
         else:

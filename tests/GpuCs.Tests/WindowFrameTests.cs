@@ -115,15 +115,15 @@ public class WindowFrameTests
     {
         protected override void Render(Ui<Command> ui)
         {
-            using (ui.Column(key: 1, grow: true))
+            using (ui.Column(key: 1).Grow())
             {
-                using (ui.Row(key: 1, fillWidth: true, height: 40, alignItems: Align.Center, windowDrag: true))
+                using (ui.Row(key: 1).Height(40).FillWidth().AlignItems(Align.Center).WindowDrag())
                 {
                     ui.Text("Notes", key: 1, grow: true);
                     ui.WindowButtons();
                 }
 
-                ui.Box(key: 2, grow: true);
+                ui.Box(key: 2).Grow();
             }
         }
     }

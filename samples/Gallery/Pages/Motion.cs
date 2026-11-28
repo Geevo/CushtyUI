@@ -91,7 +91,7 @@ public sealed partial class MotionPage(GalleryApp app)
             "A spring is a duration and a bounce. Press a pill to send it to the other end, again before it lands " +
             "to turn it mid-flight. Each lane has its own spring."))
         {
-            using (ui.Row(key: 1, gap: 16).WrapItems(balance: true))
+            using (ui.Row(key: 1).Gap(16).WrapItems(balance: true))
             {
                 for (int i = 0; i < LaneSprings.Length; i++)
                 {
@@ -100,22 +100,17 @@ public sealed partial class MotionPage(GalleryApp app)
             }
 
             ui.Button(SendAllPillsCommand, "Send them all", key: 2, alignSelf: Align.Start);
-            using (ui.Row(key: 3, gap: 32, wrapItems: true, alignItems: Align.Center, padding: new Edges(12, 0, 0, 0)))
+            using (ui.Row(key: 3).Padding(new Edges(12, 0, 0, 0)).Gap(32).AlignItems(Align.Center).WrapItems())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
-                using (ui.Column(key: 1, gap: 12))
+                using (ui.Column(key: 1).Gap(12))
                 {
                     ui.Text("Your own spring", key: 1, bold: true);
                     // The ball, 48 px, 8 px in from either end of the 420 px track.
                     float ballX = _ballRight ? 420 - 56 : 8;
-                    using (ui.Column(key: 2, width: 420, height: 64, radius: 32, fill: theme.Hover))
+                    using (ui.Column(key: 2).Width(420).Height(64).Fill(theme.Hover).Radius(32))
                     {
-                        ui.Box(
-                            key: 1,
-                            role: Role.Decoration,
-                            size: 48,
-                            radius: 24,
-                            absolute: (ballX, 8))
+                        ui.Box(key: 1, role: Role.Decoration).Size(48).Absolute(ballX, 8).Radius(24)
                             .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                             .Animate(spec);
                     }
@@ -123,7 +118,7 @@ public sealed partial class MotionPage(GalleryApp app)
                     ui.Button(SendBallCommand, "Send it", ButtonKind.Primary, key: 3, alignSelf: Align.Start);
                 }
 
-                using (ui.Column(key: 2, gap: 10))
+                using (ui.Column(key: 2).Gap(10))
                 {
                     SpringSlider(ui, 1, "Duration", _springDuration);
                     SpringSlider(ui, 2, "Bounce", _springBounce);
@@ -147,11 +142,11 @@ public sealed partial class MotionPage(GalleryApp app)
             "Morphs",
             "Give two elements the same Morph key and let one replace the other: the new one starts where the old " +
             "one was, with its size, corners and colour, and springs to its own. Their contents cross-fade."))
-        using (ui.Row(key: 1, gap: 48, wrapItems: true))
+        using (ui.Row(key: 1).Gap(48).WrapItems())
         {
-            using (ui.Column(key: 1, gap: 14, width: 260))
+            using (ui.Column(key: 1).Width(260).Gap(14))
             {
-                using (ui.Row(key: 1, height: 48, alignItems: Align.Center))
+                using (ui.Row(key: 1).Height(48).AlignItems(Align.Center))
                 {
                     SaveButton(ui);
                 }
@@ -164,8 +159,8 @@ public sealed partial class MotionPage(GalleryApp app)
                     textColor: theme.MutedText);
             }
 
-            using (ui.Column(key: 2, gap: 14))
-            using (ui.Column(key: 1, width: 380, height: 170))
+            using (ui.Column(key: 2).Gap(14))
+            using (ui.Column(key: 1).Width(380).Height(170))
             {
                 if (!_panel)
                 {
@@ -177,19 +172,11 @@ public sealed partial class MotionPage(GalleryApp app)
                         fontSize: Look.Small,
                         textColor: theme.MutedText,
                         absolute: (0, 72));
-                    using (ui.Column(
-                        key: 1,
-                        role: Role.Button,
-                        label: "Open the note",
-                        tooltip: "Open the note",
-                        size: 56,
-                        center: true,
-                        radius: 28,
-                        fill: theme.Accent,
-                        onClick: TogglePanelCommand,
-                        absolute: (0, 0),
-                        shadow: new BoxShadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)),
-                        morph: 7002))
+                    using (ui.Column(key: 1, role: Role.Button, label: "Open the note")
+                        .Size(56).Center().Absolute(0, 0)
+                        .Fill(theme.Accent).Radius(28).Shadow(new BoxShadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
+                        .Morph(7002)
+                        .Tooltip("Open the note").OnClick(TogglePanelCommand))
                     {
                         ui.Icon(Look.Plus, key: 1, size: 24, textColor: theme.OnAccent);
                     }
@@ -197,21 +184,12 @@ public sealed partial class MotionPage(GalleryApp app)
                 else
                 {
                     ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.45f : 0.14f);
-                    using (ui.Column(
-                        key: 2,
-                        width: 380,
-                        height: 170,
-                        padding: 20,
-                        gap: 10,
-                        radius: 24,
-                        fill: theme.RaisedSurface,
-                        border: (1, theme.Border),
-                        clip: true,
-                        absolute: (0, 0),
-                        shadow: new BoxShadow(0, 12, 32, shadow),
-                        morph: 7002))
+                    using (ui.Column(key: 2)
+                        .Width(380).Height(170).Padding(20).Gap(10).Absolute(0, 0)
+                        .Fill(theme.RaisedSurface).Radius(24).Border(1, theme.Border)
+                        .Shadow(new BoxShadow(0, 12, 32, shadow)).Clip().Morph(7002))
                     {
-                        using (ui.Row(key: 1, alignItems: Align.Center))
+                        using (ui.Row(key: 1).AlignItems(Align.Center))
                         {
                             ui.Text("A quick note", key: 1, grow: true, fontSize: Look.Lead, bold: true);
                             ui.Button(TogglePanelCommand, "Close", key: 2);
@@ -237,25 +215,17 @@ public sealed partial class MotionPage(GalleryApp app)
         Theme theme = ui.Theme;
         if (_save == Saving)
         {
-            using (ui.Column(key: 2, size: 44, center: true, radius: 22, fill: theme.Accent, morph: 7001))
+            using (ui.Column(key: 2).Size(44).Center().Fill(theme.Accent).Radius(22).Morph(7001))
             {
                 ui.Spinner(key: 1, label: "Saving", textColor: theme.OnAccent);
             }
         }
         else if (_save == Saved)
         {
-            using (ui.Row(
-                key: 3,
-                role: Role.Button,
-                label: "Saved",
-                height: 44,
-                padding: (18, 0),
-                gap: 8,
-                alignItems: Align.Center,
-                radius: 22,
-                fill: theme.Success,
-                onClick: ResetSaveCommand,
-                morph: 7001))
+            using (ui.Row(key: 3, role: Role.Button, label: "Saved")
+                .Height(44).Padding(18, 0).Gap(8).AlignItems(Align.Center)
+                .Fill(theme.Success).Radius(22).Morph(7001)
+                .OnClick(ResetSaveCommand))
             {
                 ui.Icon(Look.Check, key: 1, size: 18, textColor: new ColorF(1, 1, 1));
                 ui.Text("Saved", key: 2, bold: true, textColor: new ColorF(1, 1, 1));
@@ -277,7 +247,7 @@ public sealed partial class MotionPage(GalleryApp app)
             "When the replacing element has a Transition, the change can fade, slide, push or zoom instead of " +
             "morphing. The gallery's pages change this way."))
         {
-            using (ui.Row(key: 1, gap: 16, wrapItems: true, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center).WrapItems())
             {
                 using (ui.Segmented(key: 1, label: "Transition"))
                 {
@@ -291,23 +261,18 @@ public sealed partial class MotionPage(GalleryApp app)
                 ui.Button(NextSlideCommand, "Next", ButtonKind.Primary, key: 3);
             }
 
-            using (ui.Column(key: 2, width: 644, height: 210, radius: 18, fill: theme.Hover, clip: true))
+            using (ui.Column(key: 2).Width(644).Height(210).Fill(theme.Hover).Radius(18).Clip())
             {
                 RectF rect = SlideRects[_slide];
                 bool circle = _slide == CircleSlide;
                 // Each slide a gradient between two of the lane colours, deep enough for white text.
                 ColorF from = LaneColors[_slide * 2 % LaneColors.Length].ReadableOn(ColorF.White, 5.5f);
                 ColorF to = LaneColors[((_slide * 2) + 3) % LaneColors.Length].ReadableOn(ColorF.White, 5.5f);
-                using (ui.Column(
-                    key: 10 + _slide,
-                    width: rect.Width,
-                    height: rect.Height,
-                    padding: 20,
-                    gap: 6,
-                    justify: circle ? Justify.Center : Justify.End,
-                    alignItems: circle ? Align.Center : Align.Start,
-                    radius: circle ? 75 : 20,
-                    absolute: (rect.X, rect.Y)).LinearGradient(from, to, 135).Morph(7003).Transition(SlideTransition()))
+                using (ui.Column(key: 10 + _slide)
+                    .Width(rect.Width).Height(rect.Height).Padding(20).Gap(6)
+                    .AlignItems(circle ? Align.Center : Align.Start).Justify(circle ? Justify.Center : Justify.End)
+                    .Absolute(rect.X, rect.Y)
+                    .Radius(circle ? 75 : 20).LinearGradient(from, to, 135).Morph(7003).Transition(SlideTransition()))
                 {
                     ui.Text(
                         SlideTitles[_slide],
@@ -338,38 +303,26 @@ public sealed partial class MotionPage(GalleryApp app)
             "Liquid",
             "Shapes in a Liquid group are drawn as one. Near each other they grow a neck and run together; pulled " +
             "apart they break into drops. The blend is how far apart they start to join."))
-        using (ui.Row(key: 1, gap: 40, wrapItems: true))
+        using (ui.Row(key: 1).Gap(40).WrapItems())
         {
-            using (ui.Column(key: 1, gap: 14))
+            using (ui.Column(key: 1).Gap(14))
             {
-                using (ui.Column(key: 1, width: 440, height: 180, radius: 18, fill: theme.Hover, clip: true))
-                using (ui.Column(key: 1, width: 440, height: 180, absolute: (0, 0)).Liquid(_blend.Value))
+                using (ui.Column(key: 1).Width(440).Height(180).Fill(theme.Hover).Radius(18).Clip())
+                using (ui.Column(key: 1).Width(440).Height(180).Absolute(0, 0).Liquid(_blend.Value))
                 {
                     // A big drop and a small one, the small one's centre "Apart" px past the big one's edge.
                     float smallX = 160 + _apart.Value - 35;
-                    ui.Box(
-                        key: 1,
-                        role: Role.Decoration,
-                        size: 120,
-                        radius: 60,
-                        fill: theme.Accent,
-                        absolute: (40, 30));
-                    ui.Box(
-                        key: 2,
-                        role: Role.Decoration,
-                        size: 70,
-                        radius: 35,
-                        fill: theme.Accent,
-                        absolute: (smallX, 55));
+                    ui.Box(key: 1, role: Role.Decoration).Size(120).Absolute(40, 30).Fill(theme.Accent).Radius(60);
+                    ui.Box(key: 2, role: Role.Decoration).Size(70).Absolute(smallX, 55).Fill(theme.Accent).Radius(35);
                 }
 
                 SpringSlider(ui, 2, "Apart", _apart);
                 SpringSlider(ui, 3, "Blend", _blend);
             }
 
-            using (ui.Column(key: 2, gap: 14))
+            using (ui.Column(key: 2).Gap(14))
             {
-                using (ui.Column(key: 1, width: 260, height: 220).Liquid(28))
+                using (ui.Column(key: 1).Width(260).Height(220).Liquid(28))
                 {
                     ActionCluster(ui);
                 }
@@ -410,14 +363,9 @@ public sealed partial class MotionPage(GalleryApp app)
             float x = CentreX - 24 + (reach * (float)Math.Cos(angle));
             float y = CentreY - 24 - (reach * (float)Math.Sin(angle));
             // Closed, the actions sit under the + as part of its drop, out of reach of clicks and Tab.
-            using (Element<Command> action = ui.Column(
-                key: i + 1,
-                size: 48,
-                center: true,
-                radius: 24,
-                fill: theme.Accent,
-                animate: new SpringSpec(0.5 + (0.08 * i), 0.2),
-                absolute: (x, y)))
+            using (Element<Command> action = ui.Column(key: i + 1)
+                .Size(48).Center().Absolute(x, y)
+                .Fill(theme.Accent).Radius(24).Animate(new SpringSpec(0.5 + (0.08 * i), 0.2)))
             {
                 if (_cluster)
                 {
@@ -442,16 +390,10 @@ public sealed partial class MotionPage(GalleryApp app)
         }
 
         string name = _cluster ? "Close the actions" : "More actions";
-        using (ui.Column(
-            key: 4,
-            role: Role.Button,
-            label: name,
-            size: 64,
-            center: true,
-            radius: 32,
-            fill: theme.Accent,
-            onClick: ToggleClusterCommand,
-            absolute: (CentreX - 32, CentreY - 32)))
+        using (ui.Column(key: 4, role: Role.Button, label: name)
+            .Size(64).Center().Absolute(CentreX - 32, CentreY - 32)
+            .Fill(theme.Accent).Radius(32)
+            .OnClick(ToggleClusterCommand))
         {
             ui.Icon(
                 Look.Plus,
@@ -472,32 +414,21 @@ public sealed partial class MotionPage(GalleryApp app)
             "Glass shows what is behind it, blurred and bent at its edge. It follows what moves under it; over " +
             "still content it costs nothing more. The Glass page has much more."))
         {
-            using (ui.Column(key: 1, width: 644, height: 200, radius: 18, fill: theme.Hover, clip: true))
+            using (ui.Column(key: 1).Width(644).Height(200).Fill(theme.Hover).Radius(18).Clip())
             {
                 for (int i = 0; i < LaneColors.Length; i++)
                 {
                     // A row of shapes 110 px apart, zigzagging, that runs left to right or back again.
                     float x = _glassShift ? 520 - (i * 110) : 30 + (i * 110);
                     float y = i % 2 == 0 ? 30 : 100;
-                    ui.Box(
-                        key: i + 1,
-                        role: Role.Decoration,
-                        size: 84,
-                        radius: i == 2 ? 20 : 42,
-                        fill: LaneColors[i],
-                        animate: LaneSprings[i],
-                        absolute: (x, y));
+                    ui.Box(key: i + 1, role: Role.Decoration)
+                        .Size(84).Absolute(x, y)
+                        .Fill(LaneColors[i]).Radius(i == 2 ? 20 : 42).Animate(LaneSprings[i]);
                 }
 
-                using (ui.Column(
-                    key: 10,
-                    width: 320,
-                    height: 108,
-                    padding: 20,
-                    gap: 6,
-                    justify: Justify.Center,
-                    radius: 26,
-                    absolute: (162, 46)).Glass())
+                using (ui.Column(key: 10)
+                    .Width(320).Height(108).Padding(20).Gap(6).Justify(Justify.Center).Absolute(162, 46)
+                    .Radius(26).Glass())
                 {
                     ui.Text("Glass", key: 1, fontSize: Look.Lead, bold: true);
                     ui.Text(
@@ -522,7 +453,7 @@ public sealed partial class MotionPage(GalleryApp app)
             "Reduce motion snaps every change to its end, for people who find motion hard; it changes the whole " +
             "gallery. Motion Off moves only what asks for it with Animate. Snap places one element at once."))
         {
-            using (ui.Row(key: 1, gap: 28, wrapItems: true, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(28).AlignItems(Align.Center).WrapItems())
             {
                 ui.Switch(_app.ReducedMotion, ToggleReducedMotionCommand, "Reduce motion", key: 1);
                 using (ui.Segmented(key: 2, label: "Motion"))
@@ -534,25 +465,20 @@ public sealed partial class MotionPage(GalleryApp app)
                 ui.Button(MoveChipsCommand, "Move them", ButtonKind.Primary, key: 3);
             }
 
-            using (ui.Column(key: 2, gap: 10))
+            using (ui.Column(key: 2).Gap(10))
             {
                 for (int i = 0; i < MoveNames.Length; i++)
                 {
-                    using (ui.Row(key: i + 1, gap: 16, alignItems: Align.Center))
+                    using (ui.Row(key: i + 1).Gap(16).AlignItems(Align.Center))
                     {
                         ui.Text(MoveNames[i], key: 1, width: 130, fontSize: Look.Small);
-                        using (ui.Column(key: 2, width: 420, height: 40, radius: 20, fill: theme.Hover))
+                        using (ui.Column(key: 2).Width(420).Height(40).Fill(theme.Hover).Radius(20))
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
                             float chipX = _moved ? 420 - 104 : 4;
-                            Element<Command> chip = ui.Box(
-                                key: 1,
-                                role: Role.Decoration,
-                                width: 100,
-                                height: 32,
-                                radius: 16,
-                                fill: LaneColors[i],
-                                absolute: (chipX, 4));
+                            Element<Command> chip = ui.Box(key: 1, role: Role.Decoration)
+                                .Width(100).Height(32).Absolute(chipX, 4)
+                                .Fill(LaneColors[i]).Radius(16);
                             // The first moves by default, the second snaps, the third has its own spring.
                             if (i == 1)
                             {
@@ -574,23 +500,16 @@ public sealed partial class MotionPage(GalleryApp app)
     private void Lane(Ui<Command> ui, int lane)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: lane + 1, width: 150, gap: 6))
+        using (ui.Column(key: lane + 1).Width(150).Gap(6))
         {
             // The pill, 64 px, 10 px in from the top or the bottom of its 200 px lane.
             float pillY = _laneUp[lane] ? 10 : 200 - 74;
-            using (ui.Column(key: 1, width: 150, height: 200, radius: 20, fill: theme.Hover))
-            using (ui.Column(
-                key: 1,
-                role: Role.Button,
-                label: LaneNames[lane],
-                width: 130,
-                height: 64,
-                radius: 16,
-                fill: LaneColors[lane],
-                hoverFill: LaneColors[lane].WithAlpha(0.8f),
-                animate: LaneSprings[lane],
-                onClick: SendPillCommand(lane),
-                absolute: (10, pillY)))
+            using (ui.Column(key: 1).Width(150).Height(200).Fill(theme.Hover).Radius(20))
+            using (ui.Column(key: 1, role: Role.Button, label: LaneNames[lane])
+                .Width(130).Height(64).Absolute(10, pillY)
+                .Fill(LaneColors[lane]).HoverFill(LaneColors[lane].WithAlpha(0.8f)).Radius(16)
+                .Animate(LaneSprings[lane])
+                .OnClick(SendPillCommand(lane)))
             {
             }
 
@@ -601,7 +520,7 @@ public sealed partial class MotionPage(GalleryApp app)
 
     private static void SpringSlider(Ui<Command> ui, int key, string label, SliderState state)
     {
-        using (ui.Row(key: key, gap: 12, alignItems: Align.Center))
+        using (ui.Row(key: key).Gap(12).AlignItems(Align.Center))
         {
             ui.Text(label, key: 1, fontSize: Look.Small, width: 64);
             ui.Slider(state, key: 2, width: 240, label: label);

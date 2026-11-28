@@ -97,23 +97,17 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             "A dialog of your own, a confirm and a message box. Tab stays inside, Enter presses the default button, " +
             "Escape cancels, and the focus comes back to the button that opened it."))
         {
-            using (ui.Row(
-                key: 1,
-                fillWidth: true,
-                gap: 14,
-                alignItems: Align.Center,
-                padding: 14,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border)))
+            using (ui.Row(key: 1)
+                .FillWidth().Padding(14).Gap(14).AlignItems(Align.Center)
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
             {
                 ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
-                using (ui.Column(key: 1, role: Role.Decoration, size: 40, center: true, radius: 10, fill: iconFill))
+                using (ui.Column(key: 1, role: Role.Decoration).Size(40).Center().Fill(iconFill).Radius(10))
                 {
                     ui.Icon(Look.Doc, key: 1, size: 20, textColor: theme.AccentText);
                 }
 
-                using (ui.Column(key: 2, grow: true, gap: 2))
+                using (ui.Column(key: 2).Grow().Gap(2))
                 {
                     string title = _docName;
                     ColorF titleColor = theme.Text;
@@ -206,7 +200,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 ui.Text("The name can't be empty.", key: 4, fontSize: Look.Small, textColor: theme.Error);
             }
 
-            using (ui.Row(key: 5, gap: 8, justify: Justify.End))
+            using (ui.Row(key: 5).Gap(8).Justify(Justify.End))
             {
                 ui.Button(CancelDialogCommand, "Cancel", key: 1, minWidth: 80);
                 ui.Button(
@@ -227,7 +221,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             "Across the top of what they're about. Read out when they appear, without taking the focus; an error " +
             "reads as an alert."))
         {
-            using (ui.Column(key: 1, fillWidth: true, gap: 10))
+            using (ui.Column(key: 1).FillWidth().Gap(10))
             {
                 if (!_bannerShut[0])
                 {
@@ -330,7 +324,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             "Stacked in the corner, newest at the bottom. They wait while the pointer is over them or the focus is " +
             "in them; F6 takes the focus there and back. An error stays until closed."))
         {
-            using (ui.Row(key: 1, gap: 8, wrapItems: true))
+            using (ui.Row(key: 1).Gap(8).WrapItems())
             {
                 ui.Button(SaveToastCommand, "Save", key: 1);
                 ui.Button(ArchiveToastCommand, "Archive", ButtonKind.Primary, key: 2);
@@ -356,10 +350,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
         using (Card(ui, key, "Progress",
             "A ring and a bar for work of known length that spring to each new value, and a bar and a spinner for " +
             "waits of unknown length. Those two draw frames only while they're on screen."))
-        using (ui.Row(key: 1, gap: 16).Direction(direction))
+        using (ui.Row(key: 1).Gap(16).Direction(direction))
         {
             RingPanel(ui, theme);
-            using (ui.Column(key: 2, gap: 16, grow: true))
+            using (ui.Column(key: 2).Grow().Gap(16))
             {
                 UploadPanel(ui, theme);
                 SyncPanel(ui, theme);
@@ -371,14 +365,9 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private void RingPanel(Ui<Command> ui, Theme theme)
     {
         ColorF partner = Look.Partner(gallery.Accent);
-        using (ui.Column(
-            key: 3,
-            gap: 14,
-            padding: 16,
-            alignItems: Align.Center,
-            radius: Look.ControlRadius,
-            fill: StageFill(theme),
-            border: (1, theme.Border)))
+        using (ui.Column(key: 3)
+            .Padding(16).Gap(14).AlignItems(Align.Center)
+            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
         {
             using (ui.ProgressRing(
                 _storage / 100f,
@@ -399,7 +388,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                     textColor: theme.MutedText);
             }
 
-            using (ui.Row(key: 2, gap: 8))
+            using (ui.Row(key: 2).Gap(8))
             {
                 ui.Button(StorageCommand(-10), "Less", key: 1, disabled: _storage == 0);
                 ui.Button(StorageCommand(10), "More", key: 2, disabled: _storage == 100);
@@ -416,15 +405,11 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private void UploadPanel(Ui<Command> ui, Theme theme)
     {
         Span<char> buffer = stackalloc char[48];
-        using (ui.Column(
-            key: 1,
-            gap: 12,
-            padding: 16,
-            radius: Look.ControlRadius,
-            fill: StageFill(theme),
-            border: (1, theme.Border)))
+        using (ui.Column(key: 1)
+            .Padding(16).Gap(12)
+            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, gap: 10, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().Gap(10).AlignItems(Align.Center))
             {
                 ui.Icon(Look.Doc, key: 1, size: 18, textColor: theme.MutedText, role: Role.Decoration);
                 ui.Text("holiday-photos.zip", key: 2, grow: true, bold: true);
@@ -435,7 +420,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             }
 
             ui.Progress(_upload, key: 2, fillWidth: true, label: "Upload");
-            using (ui.Row(key: 3, gap: 8))
+            using (ui.Row(key: 3).Gap(8))
             {
                 if (_upload >= 1)
                 {
@@ -463,15 +448,11 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
 
     private void SyncPanel(Ui<Command> ui, Theme theme)
     {
-        using (ui.Column(
-            key: 2,
-            gap: 12,
-            padding: 16,
-            radius: Look.ControlRadius,
-            fill: StageFill(theme),
-            border: (1, theme.Border)))
+        using (ui.Column(key: 2)
+            .Padding(16).Gap(12)
+            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, gap: 10, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().Gap(10).AlignItems(Align.Center))
             {
                 if (_syncing)
                 {
@@ -496,10 +477,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             }
             else
             {
-                ui.Box(key: 3, fillWidth: true, height: 6, radius: 3, fill: theme.Track, role: Role.Decoration);
+                ui.Box(key: 3, role: Role.Decoration).Height(6).FillWidth().Fill(theme.Track).Radius(3);
             }
 
-            using (ui.Row(key: 4, gap: 8))
+            using (ui.Row(key: 4).Gap(8))
             {
                 ui.Button(RunSyncCommand, _syncing ? "Stop" : "Sync now", key: 1);
             }
@@ -514,24 +495,13 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             "Skeleton blocks stand where content will be while it loads, so the page has its shape at once and " +
             "nothing jumps when it comes. One light sweeps across them all, run by the compositor: the app " +
             "doesn't render while it waits. busy: true tells a screen reader the profile is loading."))
-        using (ui.Column(
-            key: 1,
-            fillWidth: true,
-            gap: 18,
-            padding: 22,
-            radius: Look.ControlRadius,
-            fill: StageFill(theme),
-            border: (1, theme.Border)))
+        using (ui.Column(key: 1)
+            .FillWidth().Padding(22).Gap(18)
+            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
         {
             string action = _profileLoading ? "Finish loading" : "Load again";
             ui.Button(ProfileLoadCommand, action, key: 1, alignSelf: Align.Start);
-            using (ui.Column(
-                key: 2,
-                label: "Profile",
-                busy: _profileLoading,
-                fillWidth: true,
-                maxWidth: 460,
-                gap: 14))
+            using (ui.Column(key: 2, label: "Profile").MaxWidth(460).FillWidth().Gap(14).Busy(_profileLoading))
             {
                 if (_profileLoading)
                 {
@@ -548,10 +518,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     // The profile's shape: an avatar, a name and a role, a cover and three lines of text.
     private static void ProfileSkeleton(Ui<Command> ui)
     {
-        using (ui.Row(key: 1, gap: 12, alignItems: Align.Center))
+        using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
         {
             ui.Skeleton(key: 1, size: ProfileAvatar, radius: ProfileAvatar / 2);
-            using (ui.Column(key: 2, gap: 8))
+            using (ui.Column(key: 2).Gap(8))
             {
                 ui.Skeleton(key: 1, width: 150, shrink: true);
                 ui.Skeleton(key: 2, width: 100, height: 10, shrink: true);
@@ -559,7 +529,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
         }
 
         ui.Skeleton(key: 2, fillWidth: true, height: ProfileCover, radius: 10);
-        using (ui.Column(key: 3, fillWidth: true, gap: 8))
+        using (ui.Column(key: 3).FillWidth().Gap(8))
         {
             ui.Skeleton(key: 1, fillWidth: true, height: 12);
             ui.Skeleton(key: 2, fillWidth: true, height: 12);
@@ -570,35 +540,25 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private static void Profile(Ui<Command> ui, Theme theme)
     {
         Transition appear = Transition.Fade();
-        using (ui.Row(key: 11, gap: 12, alignItems: Align.Center, transition: appear))
+        using (ui.Row(key: 11).Gap(12).AlignItems(Align.Center).Transition(appear))
         {
-            using (ui.Column(
-                key: 1,
-                role: Role.Decoration,
-                size: ProfileAvatar,
-                center: true,
-                radius: ProfileAvatar / 2,
-                fill: theme.AccentFill))
+            using (ui.Column(key: 1, role: Role.Decoration)
+                .Size(ProfileAvatar).Center()
+                .Fill(theme.AccentFill).Radius(ProfileAvatar / 2))
             {
                 ui.Text("MO", key: 1, bold: true, textColor: theme.OnAccent);
             }
 
-            using (ui.Column(key: 2, gap: 2))
+            using (ui.Column(key: 2).Gap(2))
             {
                 ui.Text("Mara Okafor", key: 1, bold: true);
                 ui.Text("Design lead at Maple & Oak", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
         }
 
-        using (ui.Column(
-            key: 12,
-            fillWidth: true,
-            height: ProfileCover,
-            justify: Justify.End,
-            padding: 14,
-            radius: 10,
-            gradient: GradientFill.Linear(theme.AccentFill, theme.Accent, 135),
-            transition: appear))
+        using (ui.Column(key: 12)
+            .Height(ProfileCover).FillWidth().Padding(14).Justify(Justify.End)
+            .Gradient(GradientFill.Linear(theme.AccentFill, theme.Accent, 135)).Radius(10).Transition(appear))
         {
             ui.Text("The spring catalogue", key: 1, bold: true, textColor: theme.OnAccent);
         }
@@ -656,22 +616,16 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             "The desktop's own dialogs for opening files, saving one and picking a folder. The app carries on " +
             "while one is open; the answer comes as a message."))
         {
-            using (ui.Row(key: 1, gap: 8, wrapItems: true))
+            using (ui.Row(key: 1).Gap(8).WrapItems())
             {
                 ui.Button(PickFileCommand(FileDialogKind.Open), "Open images", key: 1);
                 ui.Button(PickFileCommand(FileDialogKind.Save), "Save as", key: 2);
                 ui.Button(PickFileCommand(FileDialogKind.Folder), "Pick a folder", key: 3);
             }
 
-            using (ui.Column(
-                key: 2,
-                fillWidth: true,
-                gap: 6,
-                padding: 12,
-                minHeight: 96,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border)))
+            using (ui.Column(key: 2)
+                .MinHeight(96).FillWidth().Padding(12).Gap(6)
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
             {
                 ColorF titleColor = _picked.Length == 0 ? theme.MutedText : theme.Text;
                 ui.Text(_pickTitle, key: 1, fontSize: Look.Small, bold: true, textColor: titleColor);
@@ -679,7 +633,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
                 VectorPath icon = _pickKind == FileDialogKind.Folder ? Look.Folder : Look.Doc;
                 for (int i = 0; i < shown; i++)
                 {
-                    using (ui.Row(key: 10 + i, gap: 8, alignItems: Align.Center))
+                    using (ui.Row(key: 10 + i).Gap(8).AlignItems(Align.Center))
                     {
                         ui.Icon(icon, key: 1, size: 15, textColor: theme.MutedText, role: Role.Decoration);
                         ui.Text(_picked[i], key: 2, fontSize: Look.Small, grow: true, ellipsis: true);
@@ -707,7 +661,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
             "A window of its own that stays above this one and talks to it, and a modal one that holds this window " +
             "until it closes."))
         {
-            using (ui.Row(key: 1, gap: 8, wrapItems: true))
+            using (ui.Row(key: 1).Gap(8).WrapItems())
             {
                 ui.Button(TogglePaletteCommand, paletteOpen ? "Close the palette" : "Open a palette", key: 1);
                 ui.Button(OpenExportCommand, "Export...", ButtonKind.Primary, key: 2, disabled: exportOpen);
@@ -725,9 +679,9 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts)
     private static void Status(Ui<Command> ui, int key, ReadOnlySpan<char> text, bool lit)
     {
         Theme theme = ui.Theme;
-        using (ui.Row(key: key, gap: 8, alignItems: Align.Center))
+        using (ui.Row(key: key).Gap(8).AlignItems(Align.Center))
         {
-            ui.Box(key: 1, size: 8, radius: 4, fill: lit ? theme.Success : theme.Track, role: Role.Decoration);
+            ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(lit ? theme.Success : theme.Track).Radius(4);
             ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true);
         }
     }
@@ -1107,19 +1061,12 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<W
                 bool picked = i == _accent;
                 ColorF fill = picked ? theme.Selection : ColorF.Transparent;
                 ColorF hoverFill = picked ? theme.Selection : theme.Hover;
-                using (ui.Row(
-                    key: i + 1,
-                    label: Look.AccentNames[i],
-                    gap: 12,
-                    alignItems: Align.Center,
-                    padding: (8, 6),
-                    radius: Look.ControlRadius,
-                    fill: fill,
-                    hoverFill: hoverFill,
-                    pressedFill: theme.Pressed,
-                    onClick: new WinMsg(PickAccent, i)).Role(Role.RadioButton, picked).RingsFocus())
+                using (ui.Row(key: i + 1, label: Look.AccentNames[i])
+                    .Padding(8, 6).Gap(12).AlignItems(Align.Center)
+                    .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
+                    .OnClick(new WinMsg(PickAccent, i)).Role(Role.RadioButton, picked).RingsFocus())
                 {
-                    ui.Box(key: 1, size: 18, radius: 9, fill: Look.Accents[i], role: Role.Decoration);
+                    ui.Box(key: 1, role: Role.Decoration).Size(18).Fill(Look.Accents[i]).Radius(9);
                     ui.Text(Look.AccentNames[i], key: 2);
                 }
             }
@@ -1167,7 +1114,7 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<Wi
 
         ui.Checkbox(_images, new WinMsg(ToggleImages), "Include images", key: 4);
         ui.Spacer(key: 5);
-        using (ui.Row(key: 6, gap: 8, justify: Justify.End))
+        using (ui.Row(key: 6).Gap(8).Justify(Justify.End))
         {
             ui.Button(new WinMsg(CancelExport), "Cancel", key: 1, minWidth: 80);
             ui.Button(new WinMsg(ConfirmExport), "Export", ButtonKind.Primary, key: 2, minWidth: 80).Default();

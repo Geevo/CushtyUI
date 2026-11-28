@@ -119,24 +119,18 @@ public sealed partial class GalleryApp : UiApp
             TitleBar(ui);
         }
 
-        using (ui.Row(key: 10, grow: true, fillWidth: true))
+        using (ui.Row(key: 10).FillWidth().Grow())
         {
             Sidebar(ui);
             // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over
             // the last; the frame clips them, so neither moves over the sidebar.
             Edges pagePadding = ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
-            using (ui.Column(key: 11, grow: true, fillHeight: true, clip: true))
-            using (ui.Column(
-                key: (int)_page + 1000,
-                transition: PageTransition(),
-                grow: true,
-                fillWidth: true,
-                scroll: ScrollMode.Vertical,
-                scrollbars: true,
-                padding: pagePadding,
-                alignItems: Align.Center,
-                morph: 1))
-            using (ui.Column(key: 1, fillWidth: true, maxWidth: 1060, gap: 28))
+            using (ui.Column(key: 11).FillHeight().Grow().Clip())
+            using (ui.Column(key: (int)_page + 1000)
+                .FillWidth().Grow().Padding(pagePadding).AlignItems(Align.Center).Scroll(ScrollMode.Vertical)
+                .Scrollbars()
+                .Morph(1).Transition(PageTransition()))
+            using (ui.Column(key: 1).MaxWidth(1060).FillWidth().Gap(28))
             {
                 ShowPage(ui);
             }
@@ -191,9 +185,9 @@ public sealed partial class GalleryApp : UiApp
             maxWidth: 920,
             gap: 14))
         {
-            using (ui.Row(key: 1, gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
             {
-                using (ui.Column(key: 1, grow: true, gap: 2))
+                using (ui.Column(key: 1).Grow().Gap(2))
                 {
                     ui.DialogTitle(spot.Title);
                     ReadOnlySpan<char> where = spot.Line > 0
@@ -310,24 +304,13 @@ public sealed partial class GalleryApp : UiApp
         float alpha = theme.IsDark ? 0.30f : 0.22f;
         ColorF accent = theme.Accent;
         ColorF partner = Look.Partner(_accent);
-        ui.Box(
-            key: 1,
-            role: Role.Decoration,
-            size: 900,
-            radius: 450,
-            absolute: (-260, -320)).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
-        ui.Box(
-            key: 2,
-            role: Role.Decoration,
-            size: 720,
-            radius: 360,
-            absolute: (-200, 420)).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
-        ui.Box(
-            key: 3,
-            role: Role.Decoration,
-            size: 900,
-            radius: 450,
-            absolute: (Width - 520, -360))
+        ui.Box(key: 1, role: Role.Decoration)
+            .Size(900).Absolute(-260, -320)
+            .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
+        ui.Box(key: 2, role: Role.Decoration)
+            .Size(720).Absolute(-200, 420)
+            .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
+        ui.Box(key: 3, role: Role.Decoration).Size(900).Absolute(Width - 520, -360).Radius(450)
             .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
     }
 
@@ -352,30 +335,20 @@ public sealed partial class GalleryApp : UiApp
         Theme theme = ui.Theme;
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
-        using (ui.Column(key: 1, width: 248, fillHeight: true, padding: 14))
-        using (ui.Column(
-            key: 1,
-            grow: true,
-            padding: new Edges(14, 18, 14, 14),
-            gap: 14,
-            radius: Look.PanelRadius).Glass())
+        using (ui.Column(key: 1).Width(248).FillHeight().Padding(14))
+        using (ui.Column(key: 1).Grow().Padding(new Edges(14, 18, 14, 14)).Gap(14).Radius(Look.PanelRadius).Glass())
         {
             // The mark and the name.
-            using (ui.Row(key: 1, gap: 12, alignItems: Align.Center, padding: (6, 2)))
+            using (ui.Row(key: 1).Padding(6, 2).Gap(12).AlignItems(Align.Center))
             {
-                using (ui.Column(
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 36,
-                    center: true,
-                    radius: 11)
+                using (ui.Column(key: 1, role: Role.Decoration).Size(36).Center().Radius(11)
                     .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                 {
                     ui.Icon(Look.Sparkle, key: 1, size: 20, textColor: theme.OnAccent);
                 }
 
-                using (ui.Column(key: 2, gap: 1))
+                using (ui.Column(key: 2).Gap(1))
                 {
                     ui.Text("gpu-cs", key: 1, fontSize: Look.Lead, bold: true);
                     ui.Text("Gallery", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
@@ -385,15 +358,9 @@ public sealed partial class GalleryApp : UiApp
             // Search.
             // A faint wash over the glass: white in the dark theme, black in the light.
             ColorF searchFill = theme.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
-            using (ui.Row(
-                key: 2,
-                gap: 8,
-                alignItems: Align.Center,
-                padding: (10, 0),
-                height: 36,
-                radius: Look.ControlRadius,
-                fill: searchFill,
-                border: (1, theme.Border)).RingsFocus())
+            using (ui.Row(key: 2)
+                .Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
+                .Fill(searchFill).Radius(Look.ControlRadius).Border(1, theme.Border).RingsFocus())
             {
                 ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
                 ui.TextField(
@@ -420,7 +387,7 @@ public sealed partial class GalleryApp : UiApp
             }
 
             // The pages, by group.
-            using (ui.Column(key: 3, grow: true, scroll: ScrollMode.Vertical, gap: 2))
+            using (ui.Column(key: 3).Grow().Gap(2).Scroll(ScrollMode.Vertical))
             {
                 ReadOnlySpan<char> query = _search.Text.Trim();
                 string group = "";
@@ -462,11 +429,9 @@ public sealed partial class GalleryApp : UiApp
             }
 
             // Look: light, dark or system, and the accent.
-            using (ui.Column(
-                key: 4,
-                gap: 12,
-                padding: new Edges(4, 12, 4, 4),
-                border: (new Edges(0, 1, 0, 0), theme.Border)))
+            using (ui.Column(key: 4)
+                .Padding(new Edges(4, 12, 4, 4)).Gap(12)
+                .Border(new Edges(0, 1, 0, 0), theme.Border))
             {
                 using (ui.Segmented(key: 1, label: "Appearance"))
                 {
@@ -484,24 +449,19 @@ public sealed partial class GalleryApp : UiApp
                     }
                 }
 
-                using (ui.Row(key: 2, role: Role.RadioGroup, label: "Accent", gap: 8, alignItems: Align.Center))
+                using (ui.Row(key: 2, role: Role.RadioGroup, label: "Accent").Gap(8).AlignItems(Align.Center))
                 {
                     for (int accent = 0; accent < Look.Accents.Length; accent++)
                     {
                         bool on = accent == _accent;
                         ColorF ring = on ? theme.Text : ColorF.Transparent;
                         string name = Look.AccentNames[accent];
-                        using (ui.Column(
-                            key: accent + 1,
-                            label: name,
-                            tooltip: name,
-                            size: 26,
-                            center: true,
-                            radius: 13,
-                            border: (2, ring),
-                            onClick: PickAccentCommand(accent)).Role(Role.RadioButton, on))
+                        using (ui.Column(key: accent + 1, label: name)
+                            .Size(26).Center()
+                            .Radius(13).Border(2, ring)
+                            .Tooltip(name).OnClick(PickAccentCommand(accent)).Role(Role.RadioButton, on))
                         {
-                            ui.Box(key: 1, role: Role.Decoration, size: 18, radius: 9, fill: Look.Accents[accent]);
+                            ui.Box(key: 1, role: Role.Decoration).Size(18).Fill(Look.Accents[accent]).Radius(9);
                         }
                     }
                 }
@@ -517,17 +477,10 @@ public sealed partial class GalleryApp : UiApp
         ColorF fill = selected ? theme.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
         ColorF hoverFill = selected ? fill : theme.Hover;
         ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
-        using (ui.Row(
-            key: key + 1,
-            label: entry.Name,
-            gap: 11,
-            padding: (10, 8),
-            alignItems: Align.Center,
-            radius: Look.ControlRadius,
-            fill: fill,
-            hoverFill: hoverFill,
-            pressedFill: theme.Pressed,
-            onClick: GoCommand(entry.Page)).Role(Role.Tab, selected))
+        using (ui.Row(key: key + 1, label: entry.Name)
+            .Padding(10, 8).Gap(11).AlignItems(Align.Center)
+            .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
+            .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
         {
             ui.Icon(entry.Icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
             ui.Text(

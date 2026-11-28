@@ -22,7 +22,7 @@ public class FocusChangeTests
             ui.Root.AlignItems(Align.Start);
             if (Editing)
             {
-                using (ui.Row(key: "path", gap: 8, onFocusChange: new SubMsg(1)))
+                using (ui.Row(key: "path").Gap(8).OnFocusChange(new SubMsg(1)))
                 {
                     ui.TextField(_path).Key(1).Width(200).Label("Path");
                     ui.TextField(_filter).Key(2).Width(120).Label("Filter");

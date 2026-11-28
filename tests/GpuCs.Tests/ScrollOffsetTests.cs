@@ -33,7 +33,7 @@ public class ScrollOffsetTests
                 }
             }
 
-            using (ui.Column(key: "notes", height: 200, scroll: ScrollMode.Vertical))
+            using (ui.Column(key: "notes").Height(200).Scroll(ScrollMode.Vertical))
             {
                 for (int line = 0; line < 60; line++)
                 {

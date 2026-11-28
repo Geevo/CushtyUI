@@ -149,7 +149,7 @@ public sealed partial class BoardPage(GalleryApp app)
             + "checklist, or move the focused card with Alt and the arrows.");
         Toolbar(ui, 2, theme);
         int dragged = DraggedCard();
-        using (ui.Row(key: 3, fillWidth: true, gap: 12, alignItems: Align.Stretch))
+        using (ui.Row(key: 3).FillWidth().Gap(12).AlignItems(Align.Stretch))
         {
             for (int column = 0; column < 4; column++)
             {
@@ -176,20 +176,11 @@ public sealed partial class BoardPage(GalleryApp app)
     // The search, the tags, and how far along the board is.
     private void Toolbar(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Row(key: key, fillWidth: true, gap: 14, alignItems: Align.Center, wrapItems: true))
+        using (ui.Row(key: key).FillWidth().Gap(14).AlignItems(Align.Center).WrapItems())
         {
-            using (ui.Row(
-                key: 1,
-                width: 250,
-                shrink: true,
-                minWidth: 160,
-                height: 36,
-                gap: 8,
-                alignItems: Align.Center,
-                padding: (10, 0),
-                radius: Look.ControlRadius,
-                fill: theme.Field,
-                border: (1, theme.FieldBorder)).RingsFocus())
+            using (ui.Row(key: 1)
+                .Width(250).Height(36).MinWidth(160).Shrink(true).Padding(10, 0).Gap(8).AlignItems(Align.Center)
+                .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
             {
                 ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
                 ui.TextField(
@@ -214,14 +205,14 @@ public sealed partial class BoardPage(GalleryApp app)
 
             ui.Spacer(key: 3);
             int done = _columnCount[DoneColumn];
-            using (ui.Column(key: 4, width: 180, gap: 6))
+            using (ui.Column(key: 4).Width(180).Gap(6))
             {
                 ui.Text($"{done} of {_cards} done", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                 ui.Progress(_cards == 0 ? 0 : (float)done / _cards, key: 2, label: "Cards done", fillWidth: true);
             }
 
             // Who is on the board: 30 px faces, each 24 px along, so they overlap.
-            using (ui.Column(key: 5, role: Role.Decoration, width: 30 + (24 * (People.Length - 1)), height: 30))
+            using (ui.Column(key: 5, role: Role.Decoration).Width(30 + (24 * (People.Length - 1))).Height(30))
             {
                 for (int person = 0; person < People.Length; person++)
                 {
@@ -233,13 +224,10 @@ public sealed partial class BoardPage(GalleryApp app)
 
     private static Element<Command> Face(Ui<Command> ui, int key, int who, float size, Theme theme)
     {
-        using (Element<Command> face = ui.Column(
-            key: key,
-            tooltip: People[who],
-            size: size,
-            center: true,
-            radius: size / 2,
-            fill: PeopleColors[who].ReadableOn(ColorF.White)))
+        using (Element<Command> face = ui.Column(key: key)
+            .Size(size).Center()
+            .Fill(PeopleColors[who].ReadableOn(ColorF.White)).Radius(size / 2)
+            .Tooltip(People[who]))
         {
             ui.Text(
                 Initials[who],
@@ -345,16 +333,9 @@ public sealed partial class BoardPage(GalleryApp app)
             border = theme.Border;
         }
 
-        using (ui.Column(
-            key: column + 1,
-            role: Role.Group,
-            label: ColumnNames[column],
-            share: true,
-            gap: 10,
-            padding: new Edges(8, 12, 8, 8),
-            radius: Look.CardRadius,
-            fill: fill,
-            border: (1, border)))
+        using (ui.Column(key: column + 1, role: Role.Group, label: ColumnNames[column])
+            .Share().Padding(new Edges(8, 12, 8, 8)).Gap(10)
+            .Fill(fill).Radius(Look.CardRadius).Border(1, border))
         {
             ColumnHeader(ui, column, refuses, dot, theme);
             if (refuses)
@@ -368,13 +349,8 @@ public sealed partial class BoardPage(GalleryApp app)
             }
 
             // The list is the drop target.
-            using (ui.Column(
-                key: 3,
-                fillWidth: true,
-                grow: true,
-                minHeight: CardHeight * 2,
-                padding: ListPadding,
-                gap: CardGap).OnDrop(drop))
+            using (ui.Column(key: 3)
+                .MinHeight(CardHeight * 2).FillWidth().Grow().Padding(ListPadding).Gap(CardGap).OnDrop(drop))
             {
                 // The cards, with the gap before the card at its slot, or after the last.
                 int next = 0;
@@ -403,9 +379,9 @@ public sealed partial class BoardPage(GalleryApp app)
     // A column's name, its count of cards, and its button to add one.
     private void ColumnHeader(Ui<Command> ui, int column, bool refuses, ColorF dot, Theme theme)
     {
-        using (ui.Row(key: 1, gap: 8, alignItems: Align.Center, padding: (6, 0), height: 30))
+        using (ui.Row(key: 1).Height(30).Padding(6, 0).Gap(8).AlignItems(Align.Center))
         {
-            ui.Box(key: 1, role: Role.Decoration, size: 8, radius: 4, fill: dot);
+            ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(dot).Radius(4);
             ui.Text(ColumnNames[column], key: 2, fontSize: Look.Small + 1, bold: true);
             ColorF countFill = theme.IsDark ? new ColorF(1, 1, 1, 0.06f) : new ColorF(0, 0, 0, 0.05f);
             ColorF countText = refuses ? theme.Error : theme.MutedText;
@@ -435,18 +411,10 @@ public sealed partial class BoardPage(GalleryApp app)
             ui.Spacer(key: 4);
             bool doingFull = column == DoingColumn && _columnCount[column] >= DoingLimit;
             bool cannotAdd = doingFull || _cards >= MaxCards;
-            using (ui.Column(
-                key: 5,
-                role: Role.Button,
-                label: AddLabels[column],
-                tooltip: "Add a card",
-                size: 28,
-                center: true,
-                radius: 8,
-                hoverFill: theme.Hover,
-                pressedFill: theme.Pressed,
-                onClick: AddCardCommand(column),
-                disabled: cannotAdd))
+            using (ui.Column(key: 5, role: Role.Button, label: AddLabels[column])
+                .Size(28).Center()
+                .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
+                .Tooltip("Add a card").OnClick(AddCardCommand(column)).Disabled(cannotAdd))
             {
                 ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
             }
@@ -472,21 +440,11 @@ public sealed partial class BoardPage(GalleryApp app)
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
         ColorF border = _movedCard == card ? theme.Accent.WithAlpha(0.6f) : theme.Border;
         var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.3f : 0.06f);
-        using (ui.Column(
-            key: CardKeyBase + card,
-            role: Role.Button,
-            label: _cardTitle[card],
-            fillWidth: true,
-            height: CardHeight,
-            padding: 12,
-            gap: 8,
-            radius: 12,
-            fill: theme.RaisedSurface,
-            border: (1, border),
-            onClick: OpenCardCommand(card),
-            shadow: new BoxShadow(0, 1, 3, shadow),
-            morph: CardMorphBase + card,
-            cursor: PointerCursor.Grab)
+        using (ui.Column(key: CardKeyBase + card, role: Role.Button, label: _cardTitle[card])
+            .Height(CardHeight).FillWidth().Padding(12).Gap(8)
+            .Fill(theme.RaisedSurface).Radius(12).Border(1, border).Shadow(new BoxShadow(0, 1, 3, shadow))
+            .Morph(CardMorphBase + card)
+            .OnClick(OpenCardCommand(card)).Cursor(PointerCursor.Grab)
             .Description(CardDescription(card, column, done, steps))
             .Draggable(CardPayload + card)
             .OnKey(_cardKey, CardKeyCommand(card))
@@ -532,7 +490,7 @@ public sealed partial class BoardPage(GalleryApp app)
             radius: 6,
             fill: tagFill);
         ui.Text(_cardTitle[card], key: 2, role: Role.Decoration, fontSize: Look.Body, bold: true, ellipsis: true);
-        using (ui.Row(key: 3, role: Role.Decoration, gap: 10, alignItems: Align.Center))
+        using (ui.Row(key: 3, role: Role.Decoration).Gap(10).AlignItems(Align.Center))
         {
             Face(ui, 1, _cardWho[card], 22, theme);
             ui.Spacer(key: 2);
@@ -563,14 +521,9 @@ public sealed partial class BoardPage(GalleryApp app)
         int steps = _cardSteps[card].Length;
         int done = System.Numerics.BitOperations.PopCount((uint)_cardDone[card]);
         using (ui.DragPreview(key: 903))
-        using (ui.Column(
-            key: 1,
-            width: drag.SourceSize.X,
-            height: drag.SourceSize.Y,
-            padding: 12,
-            gap: 8,
-            radius: 12,
-            fill: theme.RaisedSurface).Lifted().Morph(CardMorphBase + card))
+        using (ui.Column(key: 1)
+            .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Padding(12).Gap(8)
+            .Fill(theme.RaisedSurface).Radius(12).Lifted().Morph(CardMorphBase + card))
         {
             CardFace(ui, card, theme, steps, done);
         }
@@ -585,7 +538,7 @@ public sealed partial class BoardPage(GalleryApp app)
         {
             ColorF tag = TagColors[_cardTag[card]];
             ColorF tagFill = tag.WithAlpha(theme.IsDark ? 0.22f : 0.12f);
-            using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
             {
                 ui.Text(
                     TagNames[_cardTag[card]],
@@ -601,7 +554,7 @@ public sealed partial class BoardPage(GalleryApp app)
 
             ui.DialogTitle(_cardTitle[card]);
             ui.Text(_cardAbout[card], key: 3, wrap: true, textColor: theme.MutedText, lineHeight: 1.4f);
-            using (ui.Row(key: 4, gap: 10, alignItems: Align.Center))
+            using (ui.Row(key: 4).Gap(10).AlignItems(Align.Center))
             {
                 Face(ui, 1, _cardWho[card], 26, theme);
                 ui.Text(People[_cardWho[card]], key: 2, fontSize: Look.Small);
@@ -611,7 +564,7 @@ public sealed partial class BoardPage(GalleryApp app)
             }
 
             string[] steps = _cardSteps[card];
-            using (ui.Column(key: 5, role: Role.Group, label: "Checklist", gap: 2))
+            using (ui.Column(key: 5, role: Role.Group, label: "Checklist").Gap(2))
             {
                 ui.Text(
                     "Checklist",
@@ -647,7 +600,7 @@ public sealed partial class BoardPage(GalleryApp app)
                 }
             }
 
-            using (ui.Row(key: 7, gap: 8))
+            using (ui.Row(key: 7).Gap(8))
             {
                 ui.Button(DeleteOpenCardCommand, "Delete", ButtonKind.Destructive, key: 1);
                 ui.Spacer(key: 2);

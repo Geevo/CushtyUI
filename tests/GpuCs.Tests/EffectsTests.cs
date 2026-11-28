@@ -385,7 +385,7 @@ public class EffectsTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(10).Fill(ColorF.White);
-            ui.Box(width: 16, height: 16, gradient: GradientFill.Checker(red, ColorF.Transparent, 4));
+            ui.Box().Width(16).Height(16).Gradient(GradientFill.Checker(red, ColorF.Transparent, 4));
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 60, Height = 60 });
         host.Settle();

@@ -22,11 +22,11 @@ internal sealed partial class ClickCursorApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column(key: 1, gap: 8, padding: 16))
+        using (ui.Column(key: 1).Padding(16).Gap(8))
         {
             ui.Button(SaveCommand, "Save", key: 2);
             ui.Button(SaveCommand, "Sent", key: 3, disabled: true);
-            using (ui.Row(key: 4, role: Role.Button, label: "Thread", onClick: SaveCommand, padding: 8))
+            using (ui.Row(key: 4, role: Role.Button, label: "Thread").Padding(8).OnClick(SaveCommand))
             {
                 ui.Text("Plan the invoice export", key: 5);
             }

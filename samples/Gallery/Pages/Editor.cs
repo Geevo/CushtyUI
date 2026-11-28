@@ -191,22 +191,17 @@ public sealed partial class EditorPage
         float borderWidth = over ? 2 : 1;
         ColorF border = over ? theme.Accent : theme.Border;
         var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        using (ui.Column(
-            key: 2,
-            fillWidth: true,
-            height: 680,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (borderWidth, border),
-            clip: true,
-            shadow: new BoxShadow(0, 1, 2, shadow)).OnFileDrop(DropCommand))
+        using (ui.Column(key: 2)
+            .Height(680).FillWidth()
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(borderWidth, border)
+            .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip().OnFileDrop(DropCommand))
         {
             MenuBar(ui);
             Tabs(ui, theme);
-            ui.Box(key: 3, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+            ui.Box(key: 3, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
             Toolbar(ui, theme);
             FindBar(ui, theme);
-            ui.Box(key: 5, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+            ui.Box(key: 5, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
             if (Current is { } doc)
             {
                 if (_outline)
@@ -224,7 +219,7 @@ public sealed partial class EditorPage
                 }
                 else
                 {
-                    using (ui.Column(key: 7, fillWidth: true, grow: true))
+                    using (ui.Column(key: 7).FillWidth().Grow())
                     {
                         Paper(ui, theme, doc);
                     }
@@ -237,22 +232,16 @@ public sealed partial class EditorPage
 
             if (_statusBar)
             {
-                ui.Box(key: 8, fillWidth: true, height: 1, fill: theme.Border, role: Role.Decoration);
+                ui.Box(key: 8, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
                 StatusBar(ui, theme);
             }
 
             if (over)
             {
                 ColorF veil = theme.Surface.WithAlpha(0.88f);
-                using (ui.Column(
-                    key: 10,
-                    role: Role.Decoration,
-                    fillWidth: true,
-                    fillHeight: true,
-                    center: true,
-                    gap: 10,
-                    fill: veil,
-                    absolute: (0, 0)))
+                using (ui.Column(key: 10, role: Role.Decoration)
+                    .FillWidth().FillHeight().Gap(10).Center().Absolute(0, 0)
+                    .Fill(veil))
                 {
                     ui.Icon(Look.Open, key: 1, size: 32, textColor: theme.AccentText);
                     ui.Text("Drop to open it in a new tab", key: 2, fontSize: Look.Lead, bold: true);
@@ -570,14 +559,8 @@ public sealed partial class EditorPage
         // The gap: where the tab would land, read by gpu-cs from the tabs' own widths.
         int gap = dragged == null ? -1 : ui.DropSlot(drop, _documents.IndexOf(dragged));
 
-        using (ui.Row(
-            key: 2,
-            role: Role.TabList,
-            label: "Documents",
-            fillWidth: true,
-            padding: new Edges(8, 2, 8, 6),
-            gap: 4,
-            alignItems: Align.Center).OnDrop(drop))
+        using (ui.Row(key: 2, role: Role.TabList, label: "Documents")
+            .FillWidth().Padding(new Edges(8, 2, 8, 6)).Gap(4).AlignItems(Align.Center).OnDrop(drop))
         {
             int shown = 0;
             for (int i = 0; i <= _documents.Count; i++)
@@ -605,20 +588,10 @@ public sealed partial class EditorPage
                 ColorF hoverFill = selected ? theme.Background : theme.Hover;
                 float borderWidth = selected ? 1 : 0;
                 ColorF border = selected ? theme.Border : ColorF.Transparent;
-                using (ui.Row(
-                    key: 10 + doc.Id,
-                    label: doc.Name,
-                    height: 32,
-                    maxWidth: 220,
-                    padding: new Edges(12, 0, 6, 0),
-                    gap: 6,
-                    alignItems: Align.Center,
-                    radius: 8,
-                    fill: fill,
-                    hoverFill: hoverFill,
-                    border: (borderWidth, border),
-                    onClick: SelectTabCommand(i),
-                    morph: TabMorph + doc.Id)
+                using (ui.Row(key: 10 + doc.Id, label: doc.Name)
+                    .Height(32).MaxWidth(220).Padding(new Edges(12, 0, 6, 0)).Gap(6).AlignItems(Align.Center)
+                    .Fill(fill).HoverFill(hoverFill).Radius(8).Border(borderWidth, border).Morph(TabMorph + doc.Id)
+                    .OnClick(SelectTabCommand(i))
                     .Role(Role.Tab, selected)
                     .Draggable(TabPayload + doc.Id, DragAxis.Horizontal))
                 {
@@ -626,17 +599,10 @@ public sealed partial class EditorPage
                 }
             }
 
-            using (ui.Column(
-                key: -1,
-                role: Role.Button,
-                label: "New document",
-                tooltip: "New document (Ctrl+N)",
-                size: 30,
-                center: true,
-                radius: 8,
-                hoverFill: theme.Hover,
-                pressedFill: theme.Pressed,
-                onClick: NewCommand))
+            using (ui.Column(key: -1, role: Role.Button, label: "New document")
+                .Size(30).Center()
+                .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
+                .Tooltip("New document (Ctrl+N)").OnClick(NewCommand))
             {
                 ui.Icon(Look.Plus, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
             }
@@ -652,22 +618,15 @@ public sealed partial class EditorPage
         bool dirty = doc.Dirty;
         string closeLabel = dirty ? "Close (not saved)" : "Close";
         string closeTip = dirty ? "Not saved. Close" : "Close";
-        using (ui.Column(
-            key: 3,
-            role: Role.Button,
-            label: closeLabel,
-            tooltip: closeTip,
-            size: 22,
-            center: true,
-            radius: 6,
-            hoverFill: theme.Hover,
-            pressedFill: theme.Pressed,
-            onClick: CloseCommand(tab)))
+        using (ui.Column(key: 3, role: Role.Button, label: closeLabel)
+            .Size(22).Center()
+            .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(6)
+            .Tooltip(closeTip).OnClick(CloseCommand(tab)))
         {
             // A dot while the document has unsaved changes, else a cross: a plus turned 45 degrees.
             if (dirty)
             {
-                ui.Box(key: 1, size: 8, radius: 4, fill: theme.Accent, role: Role.Decoration);
+                ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(theme.Accent).Radius(4);
             }
             else
             {
@@ -687,15 +646,10 @@ public sealed partial class EditorPage
         int tab = _documents.IndexOf(doc);
         DragState drag = _app.Drag;
         using (ui.DragPreview(key: 907))
-        using (ui.Row(
-            key: 1,
-            width: drag.SourceSize.X,
-            height: drag.SourceSize.Y,
-            padding: new Edges(12, 0, 6, 0),
-            gap: 6,
-            alignItems: Align.Center,
-            radius: 8,
-            fill: theme.Background).Lifted().Morph(TabMorph + doc.Id))
+        using (ui.Row(key: 1)
+            .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Padding(new Edges(12, 0, 6, 0)).Gap(6)
+            .AlignItems(Align.Center)
+            .Fill(theme.Background).Radius(8).Lifted().Morph(TabMorph + doc.Id))
         {
             TabFace(ui, theme, doc, tab, tab == _tab);
         }
@@ -707,16 +661,10 @@ public sealed partial class EditorPage
         _style.Selected = StyleOf(state);
         bool noDocument = Current == null;
         ColorF findColor = _findOpen ? theme.Accent : theme.Text;
-        using (ui.Row(
-            key: 4,
-            role: Role.ToolBar,
-            label: "Formatting",
-            fillWidth: true,
-            padding: (10, 6),
-            gap: 10,
-            alignItems: Align.Center))
+        using (ui.Row(key: 4, role: Role.ToolBar, label: "Formatting")
+            .FillWidth().Padding(10, 6).Gap(10).AlignItems(Align.Center))
         {
-            using (ui.Column(key: 1, width: 160))
+            using (ui.Column(key: 1).Width(160))
             {
                 ui.Select(
                     _style,
@@ -728,7 +676,7 @@ public sealed partial class EditorPage
                     disabled: noDocument);
             }
 
-            using (ui.Row(key: 2, grow: true))
+            using (ui.Row(key: 2).Grow())
             {
                 _toolbar.Render(ui);
             }
@@ -742,17 +690,9 @@ public sealed partial class EditorPage
     {
         float height = _findOpen ? 46 : 0;
         ColorF tint = theme.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
-        using (ui.Row(
-            key: 9,
-            role: Role.Group,
-            label: "Find",
-            fillWidth: true,
-            height: height,
-            clip: true,
-            padding: new Edges(12, 0, 12, 0),
-            gap: 8,
-            alignItems: Align.Center,
-            fill: tint))
+        using (ui.Row(key: 9, role: Role.Group, label: "Find")
+            .Height(height).FillWidth().Padding(new Edges(12, 0, 12, 0)).Gap(8).AlignItems(Align.Center)
+            .Fill(tint).Clip())
         {
             if (!_findOpen)
             {
@@ -762,16 +702,9 @@ public sealed partial class EditorPage
             RichTextState state = CurrentState;
             bool nothingFound = _find.Text.Length > 0 && state.MatchCount == 0;
             ColorF fieldBorder = nothingFound ? theme.Error : theme.FieldBorder;
-            using (ui.Row(
-                key: 1,
-                width: 300,
-                height: 32,
-                gap: 8,
-                alignItems: Align.Center,
-                padding: (10, 0),
-                radius: Look.ControlRadius,
-                fill: theme.Field,
-                border: (1, fieldBorder)).RingsFocus())
+            using (ui.Row(key: 1)
+                .Width(300).Height(32).Padding(10, 0).Gap(8).AlignItems(Align.Center)
+                .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, fieldBorder).RingsFocus())
             {
                 ui.Icon(Look.Search, key: 1, size: 15, textColor: theme.MutedText, role: Role.Decoration);
                 ui.TextField(
@@ -820,23 +753,15 @@ public sealed partial class EditorPage
             ColorF caseFill = _findCase ? theme.Accent.WithAlpha(caseAlpha) : ColorF.Transparent;
             ColorF caseHover = _findCase ? theme.Accent.WithAlpha(0.2f) : theme.Hover;
             ColorF caseText = _findCase ? theme.AccentText : theme.Text;
-            using (ui.Column(
-                key: 8,
-                label: "Match case",
-                tooltip: "Match case",
-                height: 30,
-                padding: (10, 0),
-                center: true,
-                radius: 8,
-                fill: caseFill,
-                hoverFill: caseHover,
-                pressedFill: theme.Pressed,
-                onClick: ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
+            using (ui.Column(key: 8, label: "Match case")
+                .Height(30).Padding(10, 0).Center()
+                .Fill(caseFill).HoverFill(caseHover).PressedFill(theme.Pressed).Radius(8)
+                .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
             {
                 ui.Text("Aa", key: 1, fontSize: Look.Small, bold: true, textColor: caseText, role: Role.Decoration);
             }
 
-            ui.Box(key: 9, grow: true);
+            ui.Box(key: 9).Grow();
             IconButton(ui, 10, Look.Plus, "Close (Escape)", theme.MutedText, CloseFindCommand).Rotate(45);
         }
     }
@@ -855,7 +780,7 @@ public sealed partial class EditorPage
         }
 
         ColorF tint = theme.IsDark ? new ColorF(1, 1, 1, 0.02f) : new ColorF(0, 0, 0, 0.015f);
-        using (ui.Column(key: 1, fill: tint))
+        using (ui.Column(key: 1).Fill(tint))
         {
             ui.Text(
                 "OUTLINE",
@@ -865,15 +790,8 @@ public sealed partial class EditorPage
                 fontSize: Look.Caption - 1,
                 bold: true,
                 textColor: theme.MutedText);
-            using (ui.Column(
-                key: 2,
-                role: Role.Tree,
-                label: "Outline",
-                grow: true,
-                fillWidth: true,
-                scroll: ScrollMode.Vertical,
-                padding: new Edges(8, 0, 8, 12),
-                gap: 1))
+            using (ui.Column(key: 2, role: Role.Tree, label: "Outline")
+                .FillWidth().Grow().Padding(new Edges(8, 0, 8, 12)).Gap(1).Scroll(ScrollMode.Vertical))
             {
                 float selectedAlpha = theme.IsDark ? 0.20f : 0.11f;
                 for (int i = 0; i < _headCount; i++)
@@ -897,19 +815,12 @@ public sealed partial class EditorPage
                     float barHeight = top ? 14 : 10;
                     float textSize = top ? Look.Small + 0.5f : Look.Small;
                     ColorF textColor = top || selected ? theme.Text : theme.MutedText;
-                    using (ui.Row(
-                        key: id + 1,
-                        fillWidth: true,
-                        padding: new Edges(indent, 6, 8, 6),
-                        gap: 8,
-                        alignItems: Align.Center,
-                        radius: 7,
-                        fill: fill,
-                        hoverFill: hoverFill,
-                        pressedFill: theme.Pressed,
-                        onClick: GoToHeadingCommand(id)).Role(Role.TreeItem, selected))
+                    using (ui.Row(key: id + 1)
+                        .FillWidth().Padding(new Edges(indent, 6, 8, 6)).Gap(8).AlignItems(Align.Center)
+                        .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(7)
+                        .OnClick(GoToHeadingCommand(id)).Role(Role.TreeItem, selected))
                     {
-                        ui.Box(key: 1, width: 3, height: barHeight, radius: 2, fill: bar, role: Role.Decoration);
+                        ui.Box(key: 1, role: Role.Decoration).Width(3).Height(barHeight).Fill(bar).Radius(2);
                         ui.Text(
                             text.IsEmpty ? "Untitled section" : text,
                             key: 2,
@@ -941,14 +852,8 @@ public sealed partial class EditorPage
         // The body size at the zoom, to the nearest half point.
         float size = MathF.Round(Look.Body * Zooms[_zoom] / 100f * 2) / 2;
         var style = new RichTextStyle { Code = GalleryFonts.Code, Size = size };
-        using (ui.Column(key: 2, grow: true, fillHeight: true, clip: true, fill: theme.Background))
-        using (ui.Column(
-            key: doc.Id,
-            transition: Transition.Fade(),
-            grow: true,
-            fillWidth: true,
-            fillHeight: true,
-            morph: "ed-page"))
+        using (ui.Column(key: 2).FillHeight().Grow().Fill(theme.Background).Clip())
+        using (ui.Column(key: doc.Id).FillWidth().FillHeight().Grow().Morph("ed-page").Transition(Transition.Fade()))
         {
             ui.RichTextEditor(
                 doc.State,
@@ -969,7 +874,7 @@ public sealed partial class EditorPage
 
     private void NoDocument(Ui<Command> ui, Theme theme)
     {
-        using (ui.Column(key: 7, fillWidth: true, grow: true, center: true, gap: 14, fill: theme.Background))
+        using (ui.Column(key: 7).FillWidth().Grow().Gap(14).Center().Fill(theme.Background))
         {
             ui.Icon(Look.Doc, key: 1, size: 40, textColor: theme.MutedText.WithAlpha(0.6f), role: Role.Decoration);
             ui.Text("No document open", key: 2, fontSize: Look.Lead, bold: true);
@@ -978,7 +883,7 @@ public sealed partial class EditorPage
                 key: 3,
                 fontSize: Look.Small,
                 textColor: theme.MutedText);
-            using (ui.Row(key: 4, gap: 8))
+            using (ui.Row(key: 4).Gap(8))
             {
                 ui.Button(NewCommand, "New document", ButtonKind.Primary, key: 1);
                 ui.Button(OpenFilesCommand, "Open…", key: 2);
@@ -988,7 +893,7 @@ public sealed partial class EditorPage
 
     private void StatusBar(Ui<Command> ui, Theme theme)
     {
-        using (ui.Row(key: 11, fillWidth: true, padding: (14, 7), gap: 18, alignItems: Align.Center))
+        using (ui.Row(key: 11).FillWidth().Padding(14, 7).Gap(18).AlignItems(Align.Center))
         {
             if (Current is not { } doc)
             {
@@ -1023,7 +928,7 @@ public sealed partial class EditorPage
             }
 
             ui.Text($"{doc.Chars:N0} characters", key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
-            ui.Box(key: 6, grow: true);
+            ui.Box(key: 6).Grow();
             ui.Text(
                 $"{Zooms[_zoom]}%",
                 key: 7,
@@ -1045,9 +950,9 @@ public sealed partial class EditorPage
                 (false, true) => (theme.Success, "Saved"),
                 _ => (theme.MutedText.WithAlpha(0.5f), "Not saved yet"),
             };
-            using (ui.Row(key: 8, gap: 6, alignItems: Align.Center, maxWidth: 420))
+            using (ui.Row(key: 8).MaxWidth(420).Gap(6).AlignItems(Align.Center))
             {
-                ui.Box(key: 1, size: 7, radius: 4, fill: dot, role: Role.Decoration);
+                ui.Box(key: 1, role: Role.Decoration).Size(7).Fill(dot).Radius(4);
                 ui.Text(status, key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
                 if (onDisk)
                 {
@@ -1124,10 +1029,10 @@ public sealed partial class EditorPage
         {
             ui.DialogTitle(ui.Format($"Save changes to {doc.Name}?"));
             ui.Text("Your changes are lost if you don't save them.", key: 2, wrap: true, textColor: theme.MutedText);
-            using (ui.Row(key: 3, gap: 8))
+            using (ui.Row(key: 3).Gap(8))
             {
                 ui.Button(DiscardAndCloseCommand, "Don't save", key: 1, minWidth: 96);
-                ui.Box(key: 2, grow: true);
+                ui.Box(key: 2).Grow();
                 ui.Button(CancelCloseCommand, "Cancel", key: 3, minWidth: 80);
                 ui.Button(SaveAndCloseCommand, "Save", ButtonKind.Primary, key: 4, minWidth: 80).Default();
             }
@@ -1146,7 +1051,7 @@ public sealed partial class EditorPage
             {
                 for (int i = 0; i < Shortcuts.Length; i++)
                 {
-                    using (ui.Row(key: i + 1, gap: 10, alignItems: Align.Center))
+                    using (ui.Row(key: i + 1).Gap(10).AlignItems(Align.Center))
                     {
                         ui.Text(
                             Shortcuts[i].Keys,
@@ -1169,7 +1074,7 @@ public sealed partial class EditorPage
 
             using (ui.Row(key: 3))
             {
-                ui.Box(key: 1, grow: true);
+                ui.Box(key: 1).Grow();
                 ui.Button(CloseDialogsCommand, "Done", ButtonKind.Primary, key: 2, minWidth: 80).Default();
             }
         }

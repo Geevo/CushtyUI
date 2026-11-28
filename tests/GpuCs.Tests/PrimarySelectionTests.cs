@@ -28,13 +28,13 @@ public class PrimarySelectionTests
             ui.TextField(Name, key: 1, label: "Name", width: 240, onChange: Act.Edited);
             ui.TextField(Note, key: 2, label: "Note", width: 240, onChange: Act.Edited);
             ui.PasswordField(Secret, key: 3, label: "Secret", width: 240);
-            using (ui.Column(key: 4, width: 300).Selectable())
+            using (ui.Column(key: 4).Width(300).Selectable())
             {
                 ui.Text("Selectable words here", key: 1);
             }
 
             ui.RichTextEditor(Body, Act.RichEdited, key: 5, label: "Body", width: 300, height: 60);
-            ui.Box(key: 6, width: 100, height: 20);
+            ui.Box(key: 6).Width(100).Height(20);
         }
 
         protected override void Update(UiContext ui, Act message)

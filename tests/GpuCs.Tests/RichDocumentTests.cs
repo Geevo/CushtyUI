@@ -554,11 +554,11 @@ public class RichDocumentTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1, padding: 20, gap: 8, alignItems: Align.Start))
+            using (ui.Column(key: 1).Padding(20).Gap(8).AlignItems(Align.Start))
             {
                 ui.RichText(Tight, key: 2);
                 ui.RichText(Loose, new RichTextStyle { LineHeight = 2 }, key: 3);
-                using (ui.Column(key: 4, width: 200))
+                using (ui.Column(key: 4).Width(200))
                 {
                     ui.RichText(Bare, key: 1);
                     ui.RichText(Padded, new RichTextStyle { InlineCodePadding = (6, 2) }, key: 2);

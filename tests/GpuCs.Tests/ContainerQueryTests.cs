@@ -14,13 +14,13 @@ public class ContainerQueryTests
     // the window's less 308, so it changes at a window 908 wide.
     private static void Page(Ui<Msg> ui)
     {
-        using (ui.Row(key: 1, fillWidth: true, gap: 8))
+        using (ui.Row(key: 1).FillWidth().Gap(8))
         {
             ui.Box().Key(1).Size(300, 40);
-            using (Element<Msg> panel = ui.Column(key: "panel", grow: true))
+            using (Element<Msg> panel = ui.Column(key: "panel").Grow())
             {
                 bool stacked = panel.Below(600);
-                using (stacked ? ui.Column(key: 1, gap: 8) : ui.Row(key: 2, gap: 8))
+                using (stacked ? ui.Column(key: 1).Gap(8) : ui.Row(key: 2).Gap(8))
                 {
                     ui.Text("One").Key(1);
                     ui.Text("Two").Key(2);

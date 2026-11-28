@@ -446,9 +446,9 @@ internal sealed class RowsOnScreenApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Row(key: 1, fillWidth: true, height: 300))
+        using (ui.Row(key: 1).Height(300).FillWidth())
         {
-            using (Element<Command> list = ui.Column(key: 1, share: true, scrollbars: true)
+            using (Element<Command> list = ui.Column(key: 1).Share().Scrollbars()
                 .Virtualize(Count, RowHeight))
             {
                 VirtualWindow rows = list.RowsOnScreen;
@@ -459,7 +459,7 @@ internal sealed class RowsOnScreenApp : UiApp
                 }
             }
 
-            using (ChildScope<Command> rows = ui.Column(key: 2, share: true, scrollbars: true)
+            using (ChildScope<Command> rows = ui.Column(key: 2).Share().Scrollbars()
                 .Virtualize(Count, RowHeight).Begin())
             {
                 Begun = new VirtualWindow(rows.First, rows.End);
@@ -469,7 +469,7 @@ internal sealed class RowsOnScreenApp : UiApp
                 }
             }
 
-            using (Element<Command> late = ui.Column(key: 3, share: true).Virtualize(Count, RowHeight))
+            using (Element<Command> late = ui.Column(key: 3).Share().Virtualize(Count, RowHeight))
             {
                 ui.Text("Already in it", key: -1);
                 try

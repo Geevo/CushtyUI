@@ -724,10 +724,10 @@ public sealed partial class StocksPage
             "the chart and your holdings follow. Pick a range and the line eases into it, hover the chart for the " +
             "price at any time, and buy or sell at the market or with a limit that fills when the price gets there.");
         Summary(ui, 2, theme);
-        using (ui.Row(key: 3, fillWidth: true, gap: 20, alignItems: Align.Stretch))
+        using (ui.Row(key: 3).FillWidth().Gap(20).AlignItems(Align.Stretch))
         {
             Watchlist(ui, 1, theme);
-            using (ui.Column(key: 2, share: true, gap: 20))
+            using (ui.Column(key: 2).Share().Gap(20))
             {
                 ChartCard(ui, 1, theme);
                 // Side by side, or one above the other where the window is too narrow for both: wider than the
@@ -780,13 +780,13 @@ public sealed partial class StocksPage
 
             using (SummaryTile(ui, 3, theme, "Market"))
             {
-                using (ui.Row(key: 2, gap: 10, alignItems: Align.Center))
+                using (ui.Row(key: 2).Gap(10).AlignItems(Align.Center))
                 {
                     // A green dot in a soft ring: the market is open.
-                    using (ui.Column(key: 1, size: 14, center: true, role: Role.Decoration))
+                    using (ui.Column(key: 1, role: Role.Decoration).Size(14).Center())
                     {
-                        ui.Box(key: 1, size: 14, radius: 7, fill: theme.Success.WithAlpha(0.25f), absolute: (0, 0));
-                        ui.Box(key: 2, size: 8, radius: 4, fill: theme.Success, absolute: (3, 3));
+                        ui.Box(key: 1).Size(14).Absolute(0, 0).Fill(theme.Success.WithAlpha(0.25f)).Radius(7);
+                        ui.Box(key: 2).Size(8).Absolute(3, 3).Fill(theme.Success).Radius(4);
                     }
 
                     ui.Text($"Open · {minutes / 60}:{minutes % 60:00}", key: 2, fontSize: 28, bold: true);
@@ -815,22 +815,17 @@ public sealed partial class StocksPage
     {
         int dragged = DraggedStock();
         int gap = dragged < 0 ? -1 : ui.DropSlot(DropCommand, Array.IndexOf(_watch, dragged));
-        using (ui.Column(
-            key: key,
-            width: 318,
-            gap: 10,
-            padding: new Edges(10, 16, 10, 10),
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border)))
+        using (ui.Column(key: key)
+            .Width(318).Padding(new Edges(10, 16, 10, 10)).Gap(10)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, padding: (8, 0), alignItems: Align.Center))
+            using (ui.Row(key: 1).Padding(8, 0).AlignItems(Align.Center))
             {
                 ui.Text("Watchlist", key: 1, fontSize: Look.Lead, bold: true, grow: true);
                 ui.Text("8 stocks", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
             }
 
-            using (ui.Column(key: 2, role: Role.List, label: "Watchlist", fillWidth: true, gap: 2).OnDrop(DropCommand))
+            using (ui.Column(key: 2, role: Role.List, label: "Watchlist").FillWidth().Gap(2).OnDrop(DropCommand))
             {
                 // Eight places: the gap where the dragged stock would land, and the others in order around it.
                 for (int place = 0, at = 0; place < StockCount; place++)
@@ -864,18 +859,13 @@ public sealed partial class StocksPage
         string arrow = change >= 0 ? "▲" : "▼";
         float area = theme.IsDark ? 0.3f : 0.2f;
         ColorF tone = UpDown(theme, change);
-        using (ui.Column(
-            key: key,
-            role: Role.Group,
-            label: "Market index",
-            fillWidth: true,
-            gap: 8,
-            padding: new Edges(8, 14, 8, 6),
-            border: (new Edges(0, 1, 0, 0), theme.Border)))
+        using (ui.Column(key: key, role: Role.Group, label: "Market index")
+            .FillWidth().Padding(new Edges(8, 14, 8, 6)).Gap(8)
+            .Border(new Edges(0, 1, 0, 0), theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, alignItems: Align.End))
+            using (ui.Row(key: 1).FillWidth().AlignItems(Align.End))
             {
-                using (ui.Column(key: 1, gap: 2, grow: true))
+                using (ui.Column(key: 1).Grow().Gap(2))
                 {
                     ui.Text("Gallery 8 index", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
                     ui.Text($"{now:N2}", key: 2, fontSize: Look.Heading, bold: true);
@@ -912,11 +902,9 @@ public sealed partial class StocksPage
         Element<Command> row;
         if (preview)
         {
-            row = ui.Row(
-                key: 1,
-                width: _drag.SourceSize.X,
-                height: _drag.SourceSize.Y,
-                fill: theme.RaisedSurface).Lifted();
+            row = ui.Row(key: 1)
+                .Width(_drag.SourceSize.X).Height(_drag.SourceSize.Y)
+                .Fill(theme.RaisedSurface).Lifted();
         }
         else
         {
@@ -924,14 +912,10 @@ public sealed partial class StocksPage
             float hoverAlpha = theme.IsDark ? 0.20f : 0.13f;
             ColorF fill = selected ? theme.Accent.WithAlpha(fillAlpha) : ColorF.Transparent;
             ColorF hoverFill = selected ? theme.Accent.WithAlpha(hoverAlpha) : theme.Hover;
-            row = ui.Row(
-                key: RowKeys[stock],
-                label: Names[stock],
-                fillWidth: true,
-                fill: fill,
-                hoverFill: hoverFill,
-                onClick: SelectCommand(stock),
-                animate: theme.Spring)
+            row = ui.Row(key: RowKeys[stock], label: Names[stock])
+                .FillWidth()
+                .Fill(fill).HoverFill(hoverFill).Animate(theme.Spring)
+                .OnClick(SelectCommand(stock))
                 .Role(Role.Option, selected)
                 .Draggable(RowPayload + stock, DragAxis.Vertical)
                 .OnKey(_rowKey, WatchKeyCommand(at))
@@ -941,7 +925,7 @@ public sealed partial class StocksPage
         // The row opened as it was made, either way; what both have is set here.
         using (row.Height(60).Padding(10, 0).Gap(10).AlignItems(Align.Center).Radius(12).Morph(RowMorph + stock))
         {
-            using (ui.Column(key: 1, share: true, gap: 2))
+            using (ui.Column(key: 1).Share().Gap(2))
             {
                 ui.Text(Symbols[stock], key: 1, bold: true);
                 ui.Text(Names[stock], key: 2, fontSize: Look.Caption, textColor: theme.MutedText, ellipsis: true);
@@ -957,7 +941,7 @@ public sealed partial class StocksPage
                 height: 28,
                 textColor: tone,
                 animate: theme.Spring);
-            using (ui.Column(key: 3, width: 78, gap: 3, alignItems: Align.End))
+            using (ui.Column(key: 3).Width(78).Gap(3).AlignItems(Align.End))
             {
                 // The price flashes green or red for a moment when it moves; never in the drag preview.
                 sbyte flash = preview ? (sbyte)0 : _flash[stock];
@@ -1013,20 +997,15 @@ public sealed partial class StocksPage
         string arrow = change >= 0 ? "▲" : "▼";
         float percent = change / baseline * 100;
         ColorF tone = UpDown(theme, last - baseline);
-        using (ui.Column(
-            key: key,
-            fillWidth: true,
-            gap: 16,
-            padding: 24,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border)))
+        using (ui.Column(key: key)
+            .FillWidth().Padding(24).Gap(16)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, gap: 16, wrapItems: true, alignItems: Align.Start))
+            using (ui.Row(key: 1).FillWidth().Gap(16).AlignItems(Align.Start).WrapItems())
             {
-                using (ui.Column(key: 1, gap: 4, grow: true))
+                using (ui.Column(key: 1).Grow().Gap(4))
                 {
-                    using (ui.Row(key: 1, gap: 10, alignItems: Align.Center))
+                    using (ui.Row(key: 1).Gap(10).AlignItems(Align.Center))
                     {
                         ColorF chip = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
                         ui.Text(
@@ -1041,7 +1020,7 @@ public sealed partial class StocksPage
                         ui.Text(Names[stock], key: 2, fontSize: Look.Lead, bold: true, ellipsis: true);
                     }
 
-                    using (ui.Row(key: 2, gap: 12, alignItems: Align.End))
+                    using (ui.Row(key: 2).Gap(12).AlignItems(Align.End))
                     {
                         ui.Text($"{shown:N2}", key: 1, fontSize: 40, bold: true);
                         ui.Text(
@@ -1095,12 +1074,7 @@ public sealed partial class StocksPage
     private void ChartPlot(Ui<Command> ui, Theme theme, int stock, ColorF tone, bool hovering, float plotW)
     {
         float height = ChartHeight;
-        using (ui.Column(
-            key: "stocks.chart",
-            fillWidth: true,
-            height: height,
-            clip: true,
-            cursor: PointerCursor.Crosshair)
+        using (ui.Column(key: "stocks.chart").Height(height).FillWidth().Clip().Cursor(PointerCursor.Crosshair)
             .OnResize(ChartResizedCommand)
             .OnPointerMove(_chartPointer, ChartHoverCommand)
             .Snap())
@@ -1126,13 +1100,9 @@ public sealed partial class StocksPage
 
                 // A label gives way to the hover's or the close's where they would overlap.
                 bool covered = MathF.Abs(y - hoverY) < 20 || MathF.Abs(y - closeY) < 18;
-                ui.Box(
-                    key: 10 + line,
-                    role: Role.Decoration,
-                    width: plotW,
-                    height: 1,
-                    fill: theme.Border.WithAlpha(0.7f),
-                    absolute: (0, y));
+                ui.Box(key: 10 + line, role: Role.Decoration)
+                    .Width(plotW).Height(1).Absolute(0, y)
+                    .Fill(theme.Border.WithAlpha(0.7f));
                 ui.Text(
                     $"{price:N2}",
                     key: 20 + line,
@@ -1147,13 +1117,9 @@ public sealed partial class StocksPage
             {
                 // Yesterday's close, dashed.
                 float y = PriceY(_prevClose[stock]);
-                ui.Box(
-                    key: 30,
-                    role: Role.Decoration,
-                    width: plotW,
-                    height: 1,
-                    border: (new Edges(0, 1, 0, 0), theme.MutedText.WithAlpha(0.8f)),
-                    absolute: (0, y)).BorderLine(BorderLine.Dashed);
+                ui.Box(key: 30, role: Role.Decoration)
+                    .Width(plotW).Height(1).Absolute(0, y)
+                    .Border(new Edges(0, 1, 0, 0), theme.MutedText.WithAlpha(0.8f)).BorderLine(BorderLine.Dashed);
                 bool covered = MathF.Abs(y - hoverY) < 22;
                 ui.Text(
                     $"{_prevClose[stock]:N2}",
@@ -1188,42 +1154,25 @@ public sealed partial class StocksPage
                 // Now: a dot at the end of the line.
                 float x = _chart.XOf(_chartCount - 1) * plotW;
                 float y = (1 - _chart.YOf(_chartShow[_chartCount - 1])) * height;
-                ui.Box(
-                    key: 32,
-                    size: 20,
-                    radius: 10,
-                    fill: tone.WithAlpha(0.2f),
-                    role: Role.Decoration,
-                    absolute: (x - 10, y - 10));
-                ui.Box(key: 33, size: 8, radius: 4, fill: tone, role: Role.Decoration, absolute: (x - 4, y - 4));
+                ui.Box(key: 32, role: Role.Decoration)
+                    .Size(20).Absolute(x - 10, y - 10)
+                    .Fill(tone.WithAlpha(0.2f)).Radius(10);
+                ui.Box(key: 33, role: Role.Decoration).Size(8).Absolute(x - 4, y - 4).Fill(tone).Radius(4);
             }
             else
             {
                 // The crosshair, a ring on the line, and the price there on the axis.
                 float x = _chart.XOf(_hover) * plotW;
                 float y = (1 - _chart.YOf(_chartShow[_hover])) * height;
-                ui.Box(
-                    key: 40,
-                    width: 1,
-                    height: height,
-                    fill: theme.Text.WithAlpha(0.35f),
-                    role: Role.Decoration,
-                    absolute: (x, 0));
-                ui.Box(
-                    key: 41,
-                    width: plotW,
-                    height: 1,
-                    fill: theme.Text.WithAlpha(0.18f),
-                    role: Role.Decoration,
-                    absolute: (0, y));
-                ui.Box(
-                    key: 42,
-                    role: Role.Decoration,
-                    size: 12,
-                    radius: 6,
-                    fill: theme.Surface,
-                    border: (3, tone),
-                    absolute: (x - 6, y - 6));
+                ui.Box(key: 40, role: Role.Decoration)
+                    .Width(1).Height(height).Absolute(x, 0)
+                    .Fill(theme.Text.WithAlpha(0.35f));
+                ui.Box(key: 41, role: Role.Decoration)
+                    .Width(plotW).Height(1).Absolute(0, y)
+                    .Fill(theme.Text.WithAlpha(0.18f));
+                ui.Box(key: 42, role: Role.Decoration)
+                    .Size(12).Absolute(x - 6, y - 6)
+                    .Fill(theme.Surface).Radius(6).Border(3, tone);
                 ui.Text(
                     $"{_chartShow[_hover]:N2}",
                     key: 43,
@@ -1245,7 +1194,7 @@ public sealed partial class StocksPage
     // Times along the bottom.
     private void ChartTimes(Ui<Command> ui, Theme theme, float plotW)
     {
-        using (ui.Column(key: 3, fillWidth: true, height: 16, role: Role.Decoration).Snap())
+        using (ui.Column(key: 3, role: Role.Decoration).Height(16).FillWidth().Snap())
         {
             (int At, string Text)[] axis = _axis[_range];
             int slots = RangePoints[_range];
@@ -1328,15 +1277,9 @@ public sealed partial class StocksPage
         float price = Price(stock);
         // Half the row where the cards sit side by side, the full width stacked.
         bool stacked = ui.Below(CardsSideBySide);
-        using (ui.Column(
-            key: key,
-            fillWidth: stacked,
-            share: !stacked,
-            padding: 24,
-            gap: 14,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border)))
+        using (ui.Column(key: key)
+            .FillWidth(stacked).Share(!stacked).Padding(24).Gap(14)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
             ui.Text("Key stats", key: 1, fontSize: Look.Lead, bold: true);
             using (ui.Grid(key: 2, gap: 10, fillWidth: true, columns: 2))
@@ -1395,32 +1338,22 @@ public sealed partial class StocksPage
             float track = ((_chartW + 48 - 20) / 2) - 48 - 4;
             ColorF from = theme.Error.WithAlpha(0.7f);
             ColorF to = theme.Success.WithAlpha(0.7f);
-            using (ui.Column(key: 3, role: Role.Group, label: "52-week range", fillWidth: true, gap: 8))
+            using (ui.Column(key: 3, role: Role.Group, label: "52-week range").FillWidth().Gap(8))
             {
-                using (ui.Row(key: 1, fillWidth: true))
+                using (ui.Row(key: 1).FillWidth())
                 {
                     ui.Text("52-week range", key: 1, fontSize: Look.Small, textColor: theme.MutedText, grow: true);
                     ui.Text($"{low:N2} – {high:N2}", key: 2, fontSize: Look.Small);
                 }
 
-                using (ui.Column(key: 2, fillWidth: true, height: 12))
+                using (ui.Column(key: 2).Height(12).FillWidth())
                 {
-                    ui.Box(
-                        key: 1,
-                        role: Role.Decoration,
-                        fillWidth: true,
-                        height: 4,
-                        radius: 2,
-                        absolute: (0, 4)).LinearGradient(from, to, 90);
-                    ui.Box(
-                        key: 2,
-                        role: Role.Decoration,
-                        width: 4,
-                        height: 12,
-                        radius: 2,
-                        fill: theme.Text,
-                        animate: theme.Spring,
-                        absolute: (position * track, 0));
+                    ui.Box(key: 1, role: Role.Decoration)
+                        .Height(4).FillWidth().Absolute(0, 4)
+                        .Radius(2).LinearGradient(from, to, 90);
+                    ui.Box(key: 2, role: Role.Decoration)
+                        .Width(4).Height(12).Absolute(position * track, 0)
+                        .Fill(theme.Text).Radius(2).Animate(theme.Spring);
                 }
             }
         }
@@ -1429,7 +1362,7 @@ public sealed partial class StocksPage
     // A stat's name over its value: the value goes in the scope.
     private static Element<Command> Stat(Ui<Command> ui, int key, Theme theme, string name)
     {
-        Element<Command> cell = ui.Column(key: key, gap: 3);
+        Element<Command> cell = ui.Column(key: key).Gap(3);
         ui.Text(name, key: 1, fontSize: Look.Small, textColor: theme.MutedText);
         return cell;
     }
@@ -1445,19 +1378,11 @@ public sealed partial class StocksPage
         bool canPlace = _sell ? qty <= _held[stock] : total <= _cash;
         // Half the row where the cards sit side by side, the full width stacked.
         bool stacked = ui.Below(CardsSideBySide);
-        using (ui.Column(
-            key: key,
-            role: Role.Group,
-            label: "Order",
-            fillWidth: stacked,
-            share: !stacked,
-            padding: 24,
-            gap: 14,
-            radius: Look.CardRadius,
-            fill: theme.Surface,
-            border: (1, theme.Border)))
+        using (ui.Column(key: key, role: Role.Group, label: "Order")
+            .FillWidth(stacked).Share(!stacked).Padding(24).Gap(14)
+            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1, fillWidth: true, gap: 12, alignItems: Align.Center))
+            using (ui.Row(key: 1).FillWidth().Gap(12).AlignItems(Align.Center))
             {
                 ui.Text($"Trade {Symbols[stock]}", key: 1, fontSize: Look.Lead, bold: true, grow: true);
                 using (ui.Segmented(key: 2, label: "Side"))
@@ -1467,15 +1392,15 @@ public sealed partial class StocksPage
                 }
             }
 
-            using (ui.Row(key: 2, fillWidth: true, gap: 12, alignItems: Align.End, wrapItems: true))
+            using (ui.Row(key: 2).FillWidth().Gap(12).AlignItems(Align.End).WrapItems())
             {
-                using (ui.Column(key: 1, gap: 6))
+                using (ui.Column(key: 1).Gap(6))
                 {
                     ui.Text("Shares", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                     ui.NumberField(_orderShares, key: 2, width: 110, label: "Shares");
                 }
 
-                using (ui.Column(key: 2, gap: 6))
+                using (ui.Column(key: 2).Gap(6))
                 {
                     ui.Text("Order type", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
                     using (ui.Segmented(key: 2, label: "Order type"))
@@ -1488,7 +1413,7 @@ public sealed partial class StocksPage
 
             if (_limitOrder)
             {
-                using (ui.Column(key: 3, gap: 6))
+                using (ui.Column(key: 3).Gap(6))
                 {
                     string limitName = _sell ? "Sell at or above" : "Buy at or below";
                     ui.Text(limitName, key: 1, fontSize: Look.Small, textColor: theme.MutedText);
@@ -1496,7 +1421,7 @@ public sealed partial class StocksPage
                 }
             }
 
-            using (ui.Column(key: 4, fillWidth: true, gap: 6, padding: new Edges(0, 4, 0, 0)))
+            using (ui.Column(key: 4).FillWidth().Padding(new Edges(0, 4, 0, 0)).Gap(6))
             {
                 using (TicketLine(ui, 1, theme, "Market price"))
                 {
@@ -1547,23 +1472,16 @@ public sealed partial class StocksPage
 
     private void OpenOrders(Ui<Command> ui, Theme theme)
     {
-        using (ui.Column(key: 7, role: Role.List, label: "Open orders", fillWidth: true, gap: 6))
+        using (ui.Column(key: 7, role: Role.List, label: "Open orders").FillWidth().Gap(6))
         {
             ui.Text("Open orders", key: 100, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
             for (int order = 0; order < _openOrders; order++)
             {
                 string side = _ordSell[order] ? "Sell" : "Buy";
                 string symbol = Symbols[_ordStock[order]];
-                using (ui.Row(
-                    key: order + 1,
-                    role: Role.ListItem,
-                    label: "Open order",
-                    fillWidth: true,
-                    gap: 8,
-                    alignItems: Align.Center,
-                    padding: (10, 6),
-                    radius: 8,
-                    fill: theme.Hover))
+                using (ui.Row(key: order + 1, role: Role.ListItem, label: "Open order")
+                    .FillWidth().Padding(10, 6).Gap(8).AlignItems(Align.Center)
+                    .Fill(theme.Hover).Radius(8))
                 {
                     ui.Text(
                         $"{side} {_ordQty[order]} {symbol} at {_ordLimit[order]:N2}",
@@ -1579,7 +1497,7 @@ public sealed partial class StocksPage
     // A name on the left and its value on the right: the value goes in the scope.
     private static Element<Command> TicketLine(Ui<Command> ui, int key, Theme theme, string name)
     {
-        Element<Command> line = ui.Row(key: key, fillWidth: true);
+        Element<Command> line = ui.Row(key: key).FillWidth();
         ui.Text(name, key: 1, fontSize: Look.Small, textColor: theme.MutedText, grow: true);
         return line;
     }
@@ -1595,7 +1513,7 @@ public sealed partial class StocksPage
             onDismiss: CloseReviewCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(_sell ? "Review your sale" : "Review your purchase");
-            using (ui.Column(key: 2, fillWidth: true, gap: 8))
+            using (ui.Column(key: 2).FillWidth().Gap(8))
             {
                 using (TicketLine(ui, 1, theme, "Stock"))
                 {
@@ -1625,7 +1543,7 @@ public sealed partial class StocksPage
                 ? "It waits until the price gets there, and fills then."
                 : "It fills now, at the price when you place it.";
             ui.Text(when, key: 3, fontSize: Look.Small, textColor: theme.MutedText, wrap: true);
-            using (ui.Row(key: 4, gap: 8, justify: Justify.End, fillWidth: true))
+            using (ui.Row(key: 4).FillWidth().Gap(8).Justify(Justify.End))
             {
                 ui.Button(CloseReviewCommand, "Cancel", key: 1);
                 string place = _sell ? "Place sale" : "Place purchase";
@@ -1641,9 +1559,9 @@ public sealed partial class StocksPage
     private void HoldingsCard(Ui<Command> ui, int key, Theme theme)
     {
         using (Card(ui, key, "Holdings", "Click a row to chart it. Values move with the price."))
-        using (ui.Column(key: 1, role: Role.Table, label: "Holdings", fillWidth: true, gap: 2))
+        using (ui.Column(key: 1, role: Role.Table, label: "Holdings").FillWidth().Gap(2))
         {
-            using (ui.Row(key: 1, fillWidth: true, padding: (12, 6)))
+            using (ui.Row(key: 1).FillWidth().Padding(12, 6))
             {
                 for (int column = 0; column < HoldingHeads.Length; column++)
                 {
@@ -1674,19 +1592,12 @@ public sealed partial class StocksPage
                 double today = _held[stock] * (double)DayChange(stock);
                 double gain = value - (_held[stock] * _cost[stock]);
                 ColorF fill = stock == _stock ? theme.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
-                using (ui.Row(
-                    key: 10 + stock,
-                    role: Role.TableRow,
-                    label: Names[stock],
-                    fillWidth: true,
-                    padding: (12, 10),
-                    alignItems: Align.Center,
-                    radius: 10,
-                    fill: fill,
-                    hoverFill: theme.Hover,
-                    onClick: SelectCommand(stock)))
+                using (ui.Row(key: 10 + stock, role: Role.TableRow, label: Names[stock])
+                    .FillWidth().Padding(12, 10).AlignItems(Align.Center)
+                    .Fill(fill).HoverFill(theme.Hover).Radius(10)
+                    .OnClick(SelectCommand(stock)))
                 {
-                    using (ui.Row(key: 1, share: true, gap: 8, alignItems: Align.Center))
+                    using (ui.Row(key: 1).Share().Gap(8).AlignItems(Align.Center))
                     {
                         ui.Text(Symbols[stock], key: 1, bold: true);
                         ui.Text(

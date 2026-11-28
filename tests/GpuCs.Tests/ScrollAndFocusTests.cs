@@ -296,13 +296,7 @@ public class ScrollAndFocusTests
     {
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(
-                key: 1,
-                label: "Log",
-                height: 200,
-                fillWidth: true,
-                scroll: ScrollMode.Vertical,
-                stickToEnd: true))
+            using (ui.Column(key: 1, label: "Log").Height(200).FillWidth().Scroll(ScrollMode.Vertical).StickToEnd())
             {
                 for (int i = 0; i < 40; i++)
                 {
@@ -417,7 +411,7 @@ public class ScrollAndFocusTests
         const string Code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
         var app = new SceneApp(ui =>
         {
-            using (ui.Column(key: 1, fillWidth: true, height: 200, scroll: ScrollMode.Vertical, gap: 10))
+            using (ui.Column(key: 1).Height(200).FillWidth().Gap(10).Scroll(ScrollMode.Vertical))
             {
                 for (int i = 0; i < 8; i++)
                 {
@@ -461,7 +455,7 @@ public class ScrollAndFocusTests
 
         protected override void Render(Ui<PanelMsg> ui)
         {
-            using (ui.Row(key: 1, padding: 20, gap: 20))
+            using (ui.Row(key: 1).Padding(20).Gap(20))
             {
                 ui.Button(new PanelMsg(false), "Details").Key(1);
                 if (!Open)

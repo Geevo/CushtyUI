@@ -145,7 +145,7 @@ public class ShowOnHoverTests
         protected override void Render(Ui<PickMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row(key: 1, width: 300, height: 40, hoverFill: new ColorF(0.1f, 0.1f, 0.1f, 1)))
+            using (ui.Row(key: 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
             {
                 ui.Box().Key(1).Grow();
                 ui.Box().Key(2).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HideOnHover().Role(Role.Image).Label("Age");
@@ -165,7 +165,7 @@ public class ShowOnHoverTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(20);
-            using (ui.Column(key: "panel", width: 200, padding: 12, fill: ui.Theme.Surface))
+            using (ui.Column(key: "panel").Width(200).Padding(12).Fill(ui.Theme.Surface))
             {
                 ui.Text("Operations", key: 1);
                 ui.Button(new SubMsg(1), "Show in folder", key: 2);

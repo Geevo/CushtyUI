@@ -23,7 +23,7 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
         ui.Root.Padding(0);
         if (!SelfScrolls)
         {
-            using (ui.Column(key: "view", role: Role.Group, label: "Text", width: 300, height: ViewHeight)
+            using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
                 .Scroll()
                 .Selectable())
             {
@@ -36,11 +36,11 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
             return;
         }
 
-        using (ui.Column(key: "view", role: Role.Group, label: "Text", width: 300, height: ViewHeight)
+        using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
             .ScrollsItself()
             .OnWheel(_wheel, new ReaderMsg(1)))
         {
-            using (ui.Column(key: "rows", fillWidth: true).Selectable())
+            using (ui.Column(key: "rows").FillWidth().Selectable())
             {
                 int last = Math.Min(Lines, Top + (int)(ViewHeight / LineHeight));
                 for (int line = Top; line < last; line++)
@@ -75,7 +75,7 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
         ui.Root.Padding(0);
         if (!SelfScrolls)
         {
-            using (ui.Column(key: "view", role: Role.Group, label: "Text", width: ViewWidth, height: 100)
+            using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
                 .Scroll(ScrollMode.Both)
                 .Selectable())
             {
@@ -86,11 +86,11 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
             return;
         }
 
-        using (ui.Column(key: "view", role: Role.Group, label: "Text", width: ViewWidth, height: 100)
+        using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
             .ScrollsItself(ScrollMode.Both)
             .OnWheel(_wheel, new ReaderMsg(1)))
         {
-            using (ui.Column(key: "line", width: LineWidth).Translate(-Left, -Down).Selectable())
+            using (ui.Column(key: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
             {
                 ui.Text(Line, key: 1, width: LineWidth, height: 20);
                 ui.Text("Below", key: 2, width: LineWidth, height: 200);

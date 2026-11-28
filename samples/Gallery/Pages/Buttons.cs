@@ -43,30 +43,22 @@ public sealed partial class ButtonsPage(GalleryApp app)
             "Primary for the main action, standard for the rest, destructive for what can't be undone. " +
             "Disabled ones can't be pressed or focused."))
         {
-            using (ui.Row(key: 1, gap: 12, wrapItems: true, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center).WrapItems())
             {
                 ui.Button(PressCommand(0), ButtonNames[0], ButtonKind.Primary, key: 1);
                 ui.Button(PressCommand(1), ButtonNames[1], key: 2);
                 ui.Button(PressCommand(2), ButtonNames[2], ButtonKind.Destructive, key: 3);
                 ui.Button(default, "Disabled", ButtonKind.Primary, key: 4, disabled: true);
-                ui.Box(key: 5, role: Role.Decoration, width: 1, height: 28, fill: theme.Border);
+                ui.Box(key: 5, role: Role.Decoration).Width(1).Height(28).Fill(theme.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
                 ColorF tint = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
                 ColorF hoverTint = theme.Accent.WithAlpha(theme.IsDark ? 0.26f : 0.16f);
                 ColorF pressedTint = theme.Accent.WithAlpha(theme.IsDark ? 0.34f : 0.22f);
                 ColorF tintText = theme.Readable(theme.Accent, tint);
-                using (ui.Row(
-                    key: 6,
-                    role: Role.Button,
-                    label: ButtonNames[3],
-                    gap: 8,
-                    padding: (14, 7),
-                    alignItems: Align.Center,
-                    radius: theme.Radius,
-                    fill: tint,
-                    hoverFill: hoverTint,
-                    pressedFill: pressedTint,
-                    onClick: PressCommand(3)))
+                using (ui.Row(key: 6, role: Role.Button, label: ButtonNames[3])
+                    .Padding(14, 7).Gap(8).AlignItems(Align.Center)
+                    .Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint).Radius(theme.Radius)
+                    .OnClick(PressCommand(3)))
                 {
                     ui.Icon(Look.Plus, key: 1, role: Role.Decoration, size: 16, textColor: tintText);
                     ui.Text(ButtonNames[3], key: 2, role: Role.Decoration, textColor: tintText, bold: true);
@@ -74,17 +66,10 @@ public sealed partial class ButtonsPage(GalleryApp app)
 
                 ColorF likeFill = _liked ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
                 ColorF heart = _liked ? theme.Error : theme.MutedText;
-                using (ui.Column(
-                    key: 7,
-                    label: "Like",
-                    tooltip: _liked ? "Liked" : "Like",
-                    size: 36,
-                    center: true,
-                    radius: 18,
-                    border: (1, theme.Border),
-                    fill: likeFill,
-                    hoverFill: theme.Hover,
-                    onClick: LikeCommand).Role(Role.Switch, _liked))
+                using (ui.Column(key: 7, label: "Like")
+                    .Size(36).Center()
+                    .Fill(likeFill).HoverFill(theme.Hover).Radius(18).Border(1, theme.Border)
+                    .Tooltip(_liked ? "Liked" : "Like").OnClick(LikeCommand).Role(Role.Switch, _liked))
                 {
                     ui.Icon(Look.Heart, key: 1, role: Role.Decoration, size: 18, textColor: heart);
                 }
@@ -96,7 +81,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
         using (ui.Grid(key: 3, gap: 16, columns: 3))
         {
             using (Card(ui, 1, "Checkboxes", "Any number at once."))
-            using (ui.Column(key: 1, gap: 12))
+            using (ui.Column(key: 1).Gap(12))
             {
                 ui.Checkbox(_checks[0], CheckCommand(0), "Email me a receipt", key: 1);
                 ui.Checkbox(_checks[1], CheckCommand(1), "Gift wrap it", key: 2);
@@ -117,7 +102,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
             }
 
             using (Card(ui, 3, "Switches", "On and off, taking effect at once."))
-            using (ui.Column(key: 1, gap: 14))
+            using (ui.Column(key: 1).Gap(14))
             {
                 ui.Switch(_switches[0], SwitchCommand(0), "Wi-Fi", key: 1);
                 ui.Switch(_switches[1], SwitchCommand(1), "Bluetooth", key: 2);
@@ -158,7 +143,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
                 "Chips",
                 "Small choices in a row. Remove ones you don't want, or toggle topics on and off."))
             {
-                using (ui.Row(key: 1, gap: 8, wrapItems: true))
+                using (ui.Row(key: 1).Gap(8).WrapItems())
                 {
                     int left = 0;
                     for (int i = 0; i < Toppings.Length; i++)
@@ -178,7 +163,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
                     }
                 }
 
-                using (ui.Row(key: 2, gap: 8, wrapItems: true))
+                using (ui.Row(key: 2).Gap(8).WrapItems())
                 {
                     for (int i = 0; i < Topics.Length; i++)
                     {
@@ -187,18 +172,10 @@ public sealed partial class ButtonsPage(GalleryApp app)
                         ColorF border = on ? theme.Accent : theme.FieldBorder;
                         ColorF hoverFill = on ? theme.Accent.Mix(theme.Text, 0.1f) : theme.Hover;
                         ColorF text = on ? theme.OnAccent : theme.Text;
-                        using (ui.Row(
-                            key: i + 1,
-                            label: Topics[i],
-                            gap: 6,
-                            padding: (12, 6),
-                            alignItems: Align.Center,
-                            radius: 99,
-                            fill: fill,
-                            border: (1, border),
-                            hoverFill: hoverFill,
-                            animate: theme.Spring,
-                            onClick: ToggleTopicCommand(i)).Role(Role.Checkbox, on))
+                        using (ui.Row(key: i + 1, label: Topics[i])
+                            .Padding(12, 6).Gap(6).AlignItems(Align.Center)
+                            .Fill(fill).HoverFill(hoverFill).Radius(99).Border(1, border).Animate(theme.Spring)
+                            .OnClick(ToggleTopicCommand(i)).Role(Role.Checkbox, on))
                         {
                             if (on)
                             {
@@ -217,7 +194,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
     private void Result(Ui<Command> ui, int key, string? empty)
     {
         Theme theme = ui.Theme;
-        using (ui.Row(key: key, gap: 8, alignItems: Align.Center))
+        using (ui.Row(key: key).Gap(8).AlignItems(Align.Center))
         {
             ColorF dot = _lastButton switch
             {
@@ -225,7 +202,7 @@ public sealed partial class ButtonsPage(GalleryApp app)
                 DeleteButton => theme.Error,
                 _ => theme.Success,
             };
-            ui.Box(key: 1, role: Role.Decoration, size: 8, radius: 4, fill: dot);
+            ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(dot).Radius(4);
             if (empty != null)
             {
                 ui.Text(empty, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
@@ -254,17 +231,13 @@ public sealed partial class ButtonsPage(GalleryApp app)
     {
         Theme theme = ui.Theme;
         float[] series = Series[_range];
-        using (ui.Row(key: key, role: Role.Decoration, height: 96, gap: 10, alignItems: Align.End))
+        using (ui.Row(key: key, role: Role.Decoration).Height(96).Gap(10).AlignItems(Align.End))
         {
             for (int i = 0; i < series.Length; i++)
             {
                 // A bar 12 px at 0 to the row's 96 at 1, and fainter the shorter it is.
                 float value = series[i];
-                ui.Box(
-                    key: i + 1,
-                    grow: true,
-                    height: 12 + (84 * value),
-                    radius: 6)
+                ui.Box(key: i + 1).Height(12 + (84 * value)).Grow().Radius(6)
                     .LinearGradient(theme.Accent, Look.Partner(app.Accent), 180)
                     .Opacity(0.55f + (0.45f * value))
                     .Animate(theme.Spring);

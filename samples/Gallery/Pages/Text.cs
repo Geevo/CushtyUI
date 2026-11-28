@@ -51,12 +51,12 @@ public sealed partial class TextPage
             "Select any of it, follow its links, and drag to see it reflow.");
 
         using (Card(ui, 2, "Type scale", "The gallery's seven sizes, from the hero's display type down to captions."))
-        using (ui.Column(key: 1, gap: 14))
+        using (ui.Column(key: 1).Gap(14))
         {
             for (int i = 0; i < TypeScale.Length; i++)
             {
                 TypeStep step = TypeScale[i];
-                using (ui.Row(key: i + 1, gap: 16, alignItems: Align.Center))
+                using (ui.Row(key: i + 1).Gap(16).AlignItems(Align.Center))
                 {
                     ui.Text(
                         step.Name,
@@ -73,14 +73,14 @@ public sealed partial class TextPage
         using (ui.Grid(key: 3, gap: 16, columns: 2))
         {
             using (Card(ui, 1, "Styles", "Weights, decorations and colours, alone or together."))
-            using (ui.Column(key: 1, gap: 10))
+            using (ui.Column(key: 1).Gap(10))
             {
                 ui.Text("Regular, the body of the page", key: 1);
                 ui.Text("Semibold, for what matters", key: 2, bold: true);
                 ui.Text("Italic, for a word of emphasis", key: 3).Italic();
                 ui.Text("Underlined, at the font's own line", key: 4).Underline();
                 ui.Text("Struck out, but still there", key: 5, textColor: theme.MutedText).Strikethrough();
-                using (ui.Row(key: 6, gap: 14, wrapItems: true))
+                using (ui.Row(key: 6).Gap(14).WrapItems())
                 {
                     ui.Text("Accent", key: 1, bold: true, textColor: theme.AccentText);
                     ui.Text("Success", key: 2, bold: true, textColor: theme.Success);
@@ -136,20 +136,16 @@ public sealed partial class TextPage
 
         using (Card(ui, 4, "Wrapping", "Drag to change the width of the box below."))
         {
-            using (ui.Row(key: 1, gap: 16, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center))
             {
                 ui.Slider(_textWidth, key: 1, width: 320, label: "Width");
                 ui.Text($"{_textWidth.Value:0} px wide", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
             }
 
             ColorF boxFill = theme.Accent.WithAlpha(theme.IsDark ? 0.08f : 0.05f);
-            using (ui.Column(
-                key: 2,
-                width: (float)_textWidth.Value,
-                padding: 16,
-                radius: Look.ControlRadius,
-                fill: boxFill,
-                border: (1, theme.Accent.WithAlpha(0.35f))))
+            using (ui.Column(key: 2)
+                .Width((float)_textWidth.Value).Padding(16)
+                .Fill(boxFill).Radius(Look.ControlRadius).Border(1, theme.Accent.WithAlpha(0.35f)))
             {
                 ui.Text(Flowing, key: 1, wrap: true, lineHeight: 1.5f);
             }
@@ -158,7 +154,7 @@ public sealed partial class TextPage
         using (ui.Grid(key: 5, gap: 16, columns: 2))
         {
             using (Card(ui, 1, "Alignment and truncation", "Start, centre and end, and a line too long for its box."))
-            using (ui.Column(key: 1, gap: 8))
+            using (ui.Column(key: 1).Gap(8))
             {
                 ui.Text(
                     "Aligned to the start",
@@ -195,7 +191,7 @@ public sealed partial class TextPage
             }
 
             using (Card(ui, 2, "Selection", "Drag across, double-click a word, triple-click a paragraph, then Ctrl+C."))
-            using (ui.Column(key: 1, gap: 10).Selectable())
+            using (ui.Column(key: 1).Gap(10).Selectable())
             {
                 ui.Text("One selection can run across labels and paragraphs.", key: 1, wrap: true, bold: true);
                 ui.Text("Start dragging in this line and carry on into the next one: both are selected, " +

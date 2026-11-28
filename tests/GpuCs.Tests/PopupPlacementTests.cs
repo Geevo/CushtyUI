@@ -20,9 +20,9 @@ internal sealed partial class PopupEndApp(PopupPlacement placement) : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column(key: 1, fillWidth: true, fillHeight: true, justify: Justify.Center, alignItems: Align.Center))
+        using (ui.Column(key: 1).FillWidth().FillHeight().AlignItems(Align.Center).Justify(Justify.Center))
         {
-            using (ui.Row(key: 2, role: Role.Button, label: "Full access", width: 80, height: 24))
+            using (ui.Row(key: 2, role: Role.Button, label: "Full access").Width(80).Height(24))
             {
                 using (ui.Popup(_placement, key: 3, label: "Permissions", width: 240, height: 60))
                 {
@@ -39,19 +39,14 @@ internal sealed partial class CardMenuApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 1, fillWidth: true, fillHeight: true, justify: Justify.End, padding: 40))
+        using (ui.Column(key: 1).FillWidth().FillHeight().Padding(40).Justify(Justify.End))
         {
-            using (ui.Column(
-                key: 2,
-                width: 220,
-                padding: 12,
-                fill: theme.Surface,
-                border: (1, theme.Border)))
+            using (ui.Column(key: 2).Width(220).Padding(12).Fill(theme.Surface).Border(1, theme.Border))
             {
-                using (ui.Row(key: 3, gap: 8))
+                using (ui.Row(key: 3).Gap(8))
                 {
                     ui.Text("Ask anything", key: 4, grow: true);
-                    using (ui.Row(key: 5, role: Role.Button, label: "Dictate", size: 32))
+                    using (ui.Row(key: 5, role: Role.Button, label: "Dictate").Size(32))
                     {
                         using (ui.Popup(PopupPlacement.AboveEnd, key: 6, role: Role.Dialog, label: "Set up voice input",
                                    width: 300, padding: 14))

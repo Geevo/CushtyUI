@@ -69,7 +69,7 @@ public sealed partial class SettingsPage
         using (ui.Card(Axis.Row, fillWidth: true, height: 580))
         {
             SectionTabs(ui);
-            using (ui.Column(grow: true, fillHeight: true))
+            using (ui.Column().FillHeight().Grow())
             {
                 SelectedSection(ui);
                 if (HasChanges)
@@ -219,7 +219,7 @@ public sealed partial class SettingsPage
             _ => (theme.Success, "The passwords match."),
         };
         ColorF statusColor = PasswordsDiffer ? theme.Readable(theme.Error) : theme.MutedText;
-        using (ui.Row(gap: 8, alignItems: Align.Center))
+        using (ui.Row().Gap(8).AlignItems(Align.Center))
         {
             StatusDot(ui, dotColor);
             ui.Text(status, fontSize: Look.Small, textColor: statusColor);
@@ -233,7 +233,7 @@ public sealed partial class SettingsPage
         const string HolidayHint = "Others see you're away from this day. Enter or Alt+Down opens the calendar.";
         using (SettingsGroup(ui, "Preferences", PreferencesDescription))
         {
-            using (ui.Row(gap: 24, wrap: true))
+            using (ui.Row().Gap(24).Wrap())
             {
                 using (LabelledField(ui, "Items per page"))
                 {
@@ -261,15 +261,11 @@ public sealed partial class SettingsPage
         {
             for (int i = 0; i < NotificationNames.Length; i++)
             {
-                using (ui.Row(
-                    key: i,
-                    fillWidth: true,
-                    gap: 16,
-                    alignItems: Align.Center,
-                    padding: new Edges(0, 4, 0, 12),
-                    border: underline))
+                using (ui.Row(key: i)
+                    .FillWidth().Padding(new Edges(0, 4, 0, 12)).Gap(16).AlignItems(Align.Center)
+                    .Border(underline))
                 {
-                    using (ui.Column(grow: true, gap: 2))
+                    using (ui.Column().Grow().Gap(2))
                     {
                         ui.Text(NotificationNames[i], role: Role.Decoration, fontSize: Look.Body);
                         ui.Text(
@@ -301,8 +297,8 @@ public sealed partial class SettingsPage
     // A heading and a line under it, then what the group holds; known by its heading.
     private static Element<Command> SettingsGroup(Ui<Command> ui, string heading, string description)
     {
-        Element<Command> group = ui.Column(key: heading, fillWidth: true, gap: 14);
-        using (ui.Column(gap: 3))
+        Element<Command> group = ui.Column(key: heading).FillWidth().Gap(14);
+        using (ui.Column().Gap(3))
         {
             ui.Text(heading, fontSize: Look.Heading, bold: true);
             ui.Text(description, fontSize: Look.Small, textColor: ui.Theme.MutedText, wrap: true, lineHeight: 1.4f);
@@ -314,7 +310,7 @@ public sealed partial class SettingsPage
     // A label above its control, and a hint under the label; known by its label.
     private static Element<Command> LabelledField(Ui<Command> ui, string label, string hint = "")
     {
-        Element<Command> field = ui.Column(key: label, fillWidth: true, gap: 6);
+        Element<Command> field = ui.Column(key: label).FillWidth().Gap(6);
         ui.Text(label, fontSize: Look.Small, bold: true, role: Role.Decoration);
         if (hint.Length > 0)
         {
@@ -326,7 +322,7 @@ public sealed partial class SettingsPage
 
     // A small coloured dot before a line of status.
     private static void StatusDot(Ui<Command> ui, ColorF color) =>
-        ui.Box(role: Role.Decoration, size: 8, radius: 4, fill: color);
+        ui.Box(role: Role.Decoration).Size(8).Fill(color).Radius(4);
 
     // Your initials on your colour, your name and role beside them.
     private void Avatar(Ui<Command> ui)
@@ -335,14 +331,14 @@ public sealed partial class SettingsPage
         ColorF fill = Avatars.ReadableFill(_avatarColour.Color.WithAlpha(1));
         ReadOnlySpan<char> initials = Avatars.Initials(_fullName.Text, _initials);
         ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : "No name";
-        using (ui.Row(gap: 10, padding: new Edges(8, 4, 8, 16), alignItems: Align.Center))
+        using (ui.Row().Padding(new Edges(8, 4, 8, 16)).Gap(10).AlignItems(Align.Center))
         {
-            using (ui.Column(role: Role.Decoration, size: Size, center: true, radius: Size / 2, fill: fill))
+            using (ui.Column(role: Role.Decoration).Size(Size).Center().Fill(fill).Radius(Size / 2))
             {
                 ui.Text(initials, fontSize: Size * 0.36f, bold: true, textColor: Avatars.TextColorOn(fill));
             }
 
-            using (ui.Column(grow: true, gap: 1))
+            using (ui.Column().Grow().Gap(1))
             {
                 ui.Text(name, fontSize: Look.Small, bold: true, ellipsis: true);
                 ui.Text(_jobRole.Text, fontSize: Look.Caption, textColor: ui.Theme.MutedText, ellipsis: true);

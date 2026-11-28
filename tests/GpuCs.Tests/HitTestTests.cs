@@ -20,22 +20,20 @@ public class HitTestTests
             Theme theme = ui.Theme;
             ColorF? shade = ShadeIsClear ? null : theme.Scrim;
             ui.Root.AlignItems(Align.Start);
-            using (ui.Column(key: 1, width: 200, height: 60))
+            using (ui.Column(key: 1).Width(200).Height(60))
             {
-                ui.Box(
-                    key: 1, role: Role.Button, label: "Save",
-                    width: 200, height: 60,
-                    fill: theme.AccentFill,
-                    onClick: new SubMsg(1));
-                using (ui.Column(
-                    key: 2, role: Role.Status, label: "3 new",
-                    absolute: (0, 0), width: 200, height: 60,
-                    fill: shade,
-                    hitTest: ShadeTakesHits))
+                ui.Box(key: 1, role: Role.Button, label: "Save")
+                    .Width(200).Height(60)
+                    .Fill(theme.AccentFill)
+                    .OnClick(new SubMsg(1));
+                using (ui.Column(key: 2, role: Role.Status, label: "3 new")
+                    .Width(200).Height(60).Absolute(0, 0)
+                    .Fill(shade)
+                    .HitTest(ShadeTakesHits))
                 {
                     if (ShadeHoldsABox)
                     {
-                        ui.Box(key: 1, width: 200, height: 60, fill: shade);
+                        ui.Box(key: 1).Width(200).Height(60).Fill(shade);
                     }
                 }
             }

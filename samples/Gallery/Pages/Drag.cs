@@ -145,7 +145,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             "Drag a row and the others move aside to make room for it; let go and it drops into the gap. Hold it " +
             "at the top or bottom edge and the list scrolls. From the keyboard, Alt+Up and Alt+Down move the " +
             "focused row."))
-        using (ui.Row(key: 1, gap: 28, wrapItems: true, alignItems: Align.Start))
+        using (ui.Row(key: 1).Gap(28).AlignItems(Align.Start).WrapItems())
         {
             int dragged = -1;
             if (DraggingIn(TaskPayload, TaskNames.Length))
@@ -159,18 +159,10 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 gap = ui.DropSlot(DropTaskCommand, Array.IndexOf(_order, dragged));
             }
 
-            using (ui.Column(
-                key: 1,
-                role: Role.List,
-                label: "Today",
-                width: 380,
-                height: 264,
-                scroll: ScrollMode.Vertical,
-                scrollbars: true,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, theme.Border)))
-            using (ui.Column(key: 1, fillWidth: true, padding: ListPad).OnDrop(DropTaskCommand))
+            using (ui.Column(key: 1, role: Role.List, label: "Today")
+                .Width(380).Height(264).Scroll(ScrollMode.Vertical).Scrollbars()
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
+            using (ui.Column(key: 1).FillWidth().Padding(ListPad).OnDrop(DropTaskCommand))
             {
                 // The rows in the order they show: the dragged one left out, the gap in its place.
                 for (int shown = 0, at = 0; shown < _order.Length; shown++)
@@ -191,7 +183,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            using (ui.Column(key: 2, gap: 10, width: 320))
+            using (ui.Column(key: 2).Width(320).Gap(10))
             {
                 ui.Text(
                     "The list is the drop target. Drag.Slot says where the row would land, from the rows' own " +
@@ -221,19 +213,10 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
     {
         int id = _order[at];
         ColorF fill = _taskMoved == id ? theme.Accent.WithAlpha(0.10f) : ColorF.Transparent;
-        using (ui.Row(
-            key: 100 + id,
-            role: Role.Option,
-            label: TaskNames[id],
-            fillWidth: true,
-            height: RowHeight,
-            padding: (10, 0),
-            gap: 10,
-            alignItems: Align.Center,
-            radius: 10,
-            fill: fill,
-            morph: 9000 + id,
-            cursor: PointerCursor.Grab)
+        using (ui.Row(key: 100 + id, role: Role.Option, label: TaskNames[id])
+            .Height(RowHeight).FillWidth().Padding(10, 0).Gap(10).AlignItems(Align.Center)
+            .Fill(fill).Radius(10).Morph(9000 + id)
+            .Cursor(PointerCursor.Grab)
             .Draggable(TaskPayload + id, DragAxis.Vertical)
             .OnKey(_taskKey, TaskKeyCommand(at))
             .Focusable())
@@ -247,13 +230,13 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
     // Six dots: the grip a row is held by, two columns of three.
     private static void Grip(Ui<Command> ui, int key, ColorF colour)
     {
-        using (ui.Column(key: key, width: 10, height: 16, role: Role.Decoration))
+        using (ui.Column(key: key, role: Role.Decoration).Width(10).Height(16))
         {
             for (int dot = 0; dot < 6; dot++)
             {
                 int column = dot % 2;
                 int row = dot / 2;
-                ui.Box(key: dot + 1, size: 4, radius: 2, fill: colour, absolute: (column * 6, row * 6));
+                ui.Box(key: dot + 1).Size(4).Absolute(column * 6, row * 6).Fill(colour).Radius(2);
             }
         }
     }
@@ -283,19 +266,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
         {
             bool overTray = ui.IsDragOver(DropInTrayCommand) && DraggingIn(FilePayload, SortFiles.Length);
             ColorF trayBorder = overTray ? theme.Accent : theme.Border;
-            using (ui.Row(
-                key: 1,
-                role: Role.Group,
-                label: "Unsorted",
-                fillWidth: true,
-                minHeight: 64,
-                padding: 12,
-                gap: 8,
-                wrapItems: true,
-                alignItems: Align.Center,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (1, trayBorder)).OnDrop(DropInTrayCommand))
+            using (ui.Row(key: 1, role: Role.Group, label: "Unsorted")
+                .MinHeight(64).FillWidth().Padding(12).Gap(8).AlignItems(Align.Center).WrapItems()
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, trayBorder).OnDrop(DropInTrayCommand))
             {
                 if (placed == SortFiles.Length)
                 {
@@ -311,7 +284,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            using (ui.Row(key: 2, gap: 12).WrapItems(balance: true))
+            using (ui.Row(key: 2).Gap(12).WrapItems(balance: true))
             {
                 for (int bucket = 0; bucket < BucketNames.Length; bucket++)
                 {
@@ -319,7 +292,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            using (ui.Row(key: 3, gap: 16, alignItems: Align.Center))
+            using (ui.Row(key: 3).Gap(16).AlignItems(Align.Center))
             {
                 if (placed == 0)
                 {
@@ -349,20 +322,12 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
         float borderWidth = over ? 2 : 1;
         ColorF border = over ? theme.Accent : theme.Border;
         ColorF iconColor = closed ? theme.MutedText : theme.AccentText;
-        using (ui.Column(
-            key: bucket + 1,
-            role: Role.Group,
-            label: BucketNames[bucket],
-            width: 212,
-            minHeight: 150,
-            padding: 12,
-            gap: 8,
-            radius: Look.ControlRadius,
-            fill: fill,
-            border: (borderWidth, border),
-            disabled: closed).OnDrop(drop))
+        using (ui.Column(key: bucket + 1, role: Role.Group, label: BucketNames[bucket])
+            .Width(212).MinHeight(150).Padding(12).Gap(8)
+            .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border)
+            .Disabled(closed).OnDrop(drop))
         {
-            using (ui.Row(key: 1, gap: 8, alignItems: Align.Center))
+            using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
             {
                 ui.Icon(BucketIcons[bucket], key: 1, role: Role.Decoration, size: 16, textColor: iconColor);
                 ui.Text(BucketNames[bucket], key: 2, bold: true, grow: true);
@@ -372,7 +337,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            using (ui.Row(key: 2, gap: 6, wrapItems: true))
+            using (ui.Row(key: 2).Gap(6).WrapItems())
             {
                 for (int i = 0; i < SortFiles.Length; i++)
                 {
@@ -390,21 +355,10 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
         bool locked = file == SortFiles.Length - 1;
         float opacity = Dragging(FilePayload + file) ? 0.35f : 1;
         PointerCursor cursor = locked ? PointerCursor.NotAllowed : PointerCursor.Grab;
-        using (ui.Row(
-            key: 10 + file,
-            role: Role.Option,
-            label: SortFiles[file],
-            height: 32,
-            padding: (10, 0),
-            gap: 6,
-            alignItems: Align.Center,
-            radius: 16,
-            fill: theme.RaisedSurface,
-            border: (1, theme.Border),
-            opacity: opacity,
-            disabled: locked,
-            morph: 8100 + file,
-            cursor: cursor).Draggable(FilePayload + file))
+        using (ui.Row(key: 10 + file, role: Role.Option, label: SortFiles[file])
+            .Height(32).Padding(10, 0).Gap(6).AlignItems(Align.Center)
+            .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Border).Opacity(opacity).Morph(8100 + file)
+            .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
             ui.Icon(BucketIcons[SortKinds[file]], key: 1, size: 14, textColor: theme.MutedText, role: Role.Decoration);
             ui.Text(SortFiles[file], key: 2, fontSize: Look.Small);
@@ -423,22 +377,16 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
         using (Card(ui, key, "Place it anywhere",
             "Drag a sticker onto the board. Drag.TargetPoint less Drag.Grab is where its corner lands, so it stays " +
             "under the spot you held. Stickers on the board move the same way; drop one on the bin to take it off."))
-        using (ui.Row(key: 1, gap: 20, wrapItems: true, alignItems: Align.Start))
+        using (ui.Row(key: 1).Gap(20).AlignItems(Align.Start).WrapItems())
         {
             bool stickerDragged = DraggingIn(NewStickerPayload, 4) || DraggingIn(StickerPayload, MaxStickers);
             bool overBoard = ui.IsDragOver(DropOnBoardCommand) && stickerDragged;
             float boardBorderWidth = overBoard ? 2 : 1;
             ColorF boardBorder = overBoard ? theme.Accent : theme.Border;
-            using (ui.Column(
-                key: 1,
-                role: Role.Group,
-                label: "Board",
-                width: BoardWidth,
-                height: BoardHeight,
-                radius: Look.ControlRadius,
-                fill: StageFill(theme),
-                border: (boardBorderWidth, boardBorder),
-                clip: true).OnDrop(DropOnBoardCommand))
+            using (ui.Column(key: 1, role: Role.Group, label: "Board")
+                .Width(BoardWidth).Height(BoardHeight)
+                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(boardBorderWidth, boardBorder).Clip()
+                .OnDrop(DropOnBoardCommand))
             {
                 if (_stickers == 0)
                 {
@@ -461,9 +409,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            using (ui.Column(key: 2, gap: 14))
+            using (ui.Column(key: 2).Gap(14))
             {
-                using (ui.Row(key: 1, gap: 10))
+                using (ui.Row(key: 1).Gap(10))
                 {
                     for (int icon = 0; icon < StickerIcons.Length; icon++)
                     {
@@ -501,17 +449,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
         float borderWidth = overBin ? 2 : 1;
         ColorF border = overBin ? theme.Error : theme.Border;
         ColorF iconColor = overBin ? theme.Error : theme.MutedText;
-        using (ui.Column(
-            key: 2,
-            role: Role.Group,
-            label: "Bin",
-            width: 4 * StickerSize + 30,
-            height: 96,
-            gap: 6,
-            center: true,
-            radius: Look.ControlRadius,
-            fill: fill,
-            border: (borderWidth, border)).OnDrop(DropInBinCommand))
+        using (ui.Column(key: 2, role: Role.Group, label: "Bin")
+            .Width(4 * StickerSize + 30).Height(96).Gap(6).Center()
+            .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnDrop(DropInBinCommand))
         {
             ui.Icon(Look.Trash, key: 1, role: Role.Decoration, size: 22, textColor: iconColor);
             ui.Text("Bin", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
@@ -521,17 +461,11 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
     private void Sticker(Ui<Command> ui, int key, int kind, int payload, Theme theme, bool placed, float x, float y)
     {
         float opacity = Dragging(payload) ? 0.3f : 1;
-        using (Element<Command> sticker = ui.Column(
-            key: key,
-            role: Role.Image,
-            label: StickerNames[kind],
-            size: StickerSize,
-            center: true,
-            radius: StickerSize / 2,
-            fill: StickerColors[kind],
-            opacity: opacity,
-            shadow: new BoxShadow(0, 3, 8, new ColorF(0, 0, 0, 0.18f)),
-            cursor: PointerCursor.Grab).Draggable(payload))
+        using (Element<Command> sticker = ui.Column(key: key, role: Role.Image, label: StickerNames[kind])
+            .Size(StickerSize).Center()
+            .Fill(StickerColors[kind]).Radius(StickerSize / 2)
+            .Shadow(new BoxShadow(0, 3, 8, new ColorF(0, 0, 0, 0.18f))).Opacity(opacity)
+            .Cursor(PointerCursor.Grab).Draggable(payload))
         {
             if (placed)
             {
@@ -556,7 +490,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             "that and it springs back."))
         {
             int left = 0;
-            using (ui.Column(key: 1, width: SwipeWidth))
+            using (ui.Column(key: 1).Width(SwipeWidth))
             {
                 for (int i = 0; i < SwipeTitles.Length; i++)
                 {
@@ -569,7 +503,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 }
             }
 
-            using (ui.Row(key: 2, gap: 16, alignItems: Align.Center))
+            using (ui.Row(key: 2).Gap(16).AlignItems(Align.Center))
             {
                 if (left == 0)
                 {
@@ -598,31 +532,20 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
 
         var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.3f : 0.06f);
         PointerCursor cursor = _swipeHeld[notice] ? PointerCursor.Grabbing : PointerCursor.Grab;
-        using (ui.Column(key: notice + 1, fillWidth: true, height: slotHeight))
+        using (ui.Column(key: notice + 1).Height(slotHeight).FillWidth())
         {
-            using (Element<Command> card = ui.Row(
-                key: 1,
-                role: Role.Group,
-                label: SwipeLabels[notice],
-                width: SwipeWidth,
-                height: 68,
-                padding: (14, 0),
-                gap: 12,
-                alignItems: Align.Center,
-                radius: 14,
-                fill: theme.RaisedSurface,
-                border: (1, theme.Border),
-                opacity: opacity,
-                absolute: (0, 0),
-                shadow: new BoxShadow(0, 2, 6, shadow),
-                cursor: cursor)
+            using (Element<Command> card = ui.Row(key: 1, role: Role.Group, label: SwipeLabels[notice])
+                .Width(SwipeWidth).Height(68).Padding(14, 0).Gap(12).AlignItems(Align.Center).Absolute(0, 0)
+                .Fill(theme.RaisedSurface).Radius(14).Border(1, theme.Border).Shadow(new BoxShadow(0, 2, 6, shadow))
+                .Opacity(opacity)
+                .Cursor(cursor)
                 .Translate(x, 0)
                 .OnDrag(_swipe[notice], SwipeCommand(notice))
                 .OnKey(_swipeKey, SwipeKeyCommand(notice))
                 .Focusable())
             {
-                ui.Box(key: 1, size: 36, radius: 18, fill: NoticeColors[notice], role: Role.Decoration);
-                using (ui.Column(key: 2, grow: true, gap: 2))
+                ui.Box(key: 1, role: Role.Decoration).Size(36).Fill(NoticeColors[notice]).Radius(18);
+                using (ui.Column(key: 2).Grow().Gap(2))
                 {
                     ui.Text(SwipeTitles[notice], key: 1, bold: true, ellipsis: true);
                     ui.Text(
@@ -650,18 +573,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             float borderWidth = over ? 2 : 1;
             ColorF border = over ? theme.Accent : theme.Border;
             ColorF iconColor = over ? theme.AccentText : theme.MutedText;
-            using (ui.Column(
-                key: 1,
-                role: Role.Group,
-                label: "Drop files or text here",
-                fillWidth: true,
-                minHeight: 150,
-                padding: 18,
-                gap: 8,
-                center: true,
-                radius: Look.ControlRadius,
-                fill: fill,
-                border: (borderWidth, border)).OnFileDrop(DropFilesCommand))
+            using (ui.Column(key: 1, role: Role.Group, label: "Drop files or text here")
+                .MinHeight(150).FillWidth().Padding(18).Gap(8).Center()
+                .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnFileDrop(DropFilesCommand))
             {
                 ui.Icon(Look.Open, key: 1, size: 26, textColor: iconColor, role: Role.Decoration);
                 if (over)
@@ -733,23 +647,15 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             "BeginDragOut hands a held drag to the system, which carries files or text to another app: a file " +
             "manager, an editor, a mail. Drag one out, or onto the box above, which takes it as any app's drop."))
         {
-            using (ui.Row(key: 1, gap: 10, wrap: true))
+            using (ui.Row(key: 1).Gap(10).Wrap())
             {
                 for (int chip = 0; chip < OutNames.Length; chip++)
                 {
                     VectorPath icon = chip == 0 ? Look.Doc : Look.TextIcon;
-                    using (ui.Row(
-                        key: 10 + chip,
-                        role: Role.Group,
-                        label: OutNames[chip],
-                        height: 32,
-                        padding: (12, 0),
-                        gap: 6,
-                        alignItems: Align.Center,
-                        radius: 16,
-                        fill: theme.RaisedSurface,
-                        border: (1, theme.Border),
-                        cursor: PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
+                    using (ui.Row(key: 10 + chip, role: Role.Group, label: OutNames[chip])
+                        .Height(32).Padding(12, 0).Gap(6).AlignItems(Align.Center)
+                        .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Border)
+                        .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
                         ui.Icon(icon, key: 1, size: 14, textColor: theme.MutedText, role: Role.Decoration);
                         ui.Text(OutNames[chip], key: 2, fontSize: Look.Small);
@@ -785,15 +691,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             // Lifted: a solid card, a little larger, on a soft shadow, with the grip in the accent.
             int id = (int)(payload - TaskPayload);
             using (ui.DragPreview(key: 900))
-            using (ui.Row(
-                key: 1,
-                width: drag.SourceSize.X,
-                height: drag.SourceSize.Y,
-                padding: (10, 0),
-                gap: 10,
-                alignItems: Align.Center,
-                radius: 10,
-                fill: theme.RaisedSurface).Lifted().Morph(9000 + id))
+            using (ui.Row(key: 1)
+                .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Padding(10, 0).Gap(10).AlignItems(Align.Center)
+                .Fill(theme.RaisedSurface).Radius(10).Lifted().Morph(9000 + id))
             {
                 Grip(ui, 1, theme.Accent);
                 ui.Text(TaskNames[id], key: 2, grow: true, ellipsis: true, bold: true);
@@ -804,16 +704,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             int file = (int)(payload - FilePayload);
             var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.45f : 0.18f);
             using (ui.DragPreview(key: 901))
-            using (ui.Row(
-                key: 1,
-                height: 32,
-                padding: (10, 0),
-                gap: 6,
-                alignItems: Align.Center,
-                radius: 16,
-                fill: theme.RaisedSurface,
-                border: (1, theme.Accent),
-                shadow: new BoxShadow(0, 8, 18, shadow)))
+            using (ui.Row(key: 1)
+                .Height(32).Padding(10, 0).Gap(6).AlignItems(Align.Center)
+                .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Accent).Shadow(new BoxShadow(0, 8, 18, shadow)))
             {
                 ui.Icon(BucketIcons[SortKinds[file]], key: 1, size: 14, textColor: theme.AccentText);
                 ui.Text(SortFiles[file], key: 2, fontSize: Look.Small);
@@ -832,13 +725,10 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             }
 
             using (ui.DragPreview(key: 902))
-            using (ui.Column(
-                key: 1,
-                size: StickerSize,
-                center: true,
-                radius: StickerSize / 2,
-                fill: StickerColors[kind],
-                shadow: new BoxShadow(0, 10, 20, new ColorF(0, 0, 0, 0.3f))).Scale(1.08f))
+            using (ui.Column(key: 1)
+                .Size(StickerSize).Center()
+                .Fill(StickerColors[kind]).Radius(StickerSize / 2)
+                .Shadow(new BoxShadow(0, 10, 20, new ColorF(0, 0, 0, 0.3f))).Scale(1.08f))
             {
                 ui.Icon(StickerIcons[kind], key: 1, size: 24, textColor: ColorF.White);
             }
