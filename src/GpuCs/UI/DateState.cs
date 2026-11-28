@@ -28,15 +28,26 @@ public sealed class DateState : IFieldPopup
     /// <param name="culture">Month and day names, and the first day of the week (default: the current culture).</param>
     public DateState(DateOnly value, DateOnly? min = null, DateOnly? max = null, CultureInfo? culture = null)
     {
-        Min = min ?? DateOnly.MinValue;
-        Max = max ?? DateOnly.MaxValue;
-        if (Max < Min)
+        if (max < min)
         {
             throw new ArgumentException("max must not be before min.", nameof(max));
         }
 
         Culture = culture ?? CultureInfo.CurrentCulture;
         DateTimeFormatInfo format = Culture.DateTimeFormat;
+        _calendar = format.Calendar;
+
+        // The culture's calendar may hold fewer days than a DateOnly (Um Al-Qura's run from 1900 to 2077): the range
+        // is cut to them, as a day past them can't be named or shown in it.
+        DateOnly first = DateOnly.FromDateTime(_calendar.MinSupportedDateTime);
+        DateOnly last = DateOnly.FromDateTime(_calendar.MaxSupportedDateTime);
+        Min = Within(min ?? first, first, last);
+        Max = Within(max ?? last, first, last);
+        if (Max < Min)
+        {
+            throw new ArgumentException("min and max are outside the culture's calendar.", nameof(culture));
+        }
+
         FirstDayOfWeek = format.FirstDayOfWeek;
         DayNames = new string[7];
         DayFullNames = new string[7];
@@ -51,6 +62,9 @@ public sealed class DateState : IFieldPopup
         Shown = FirstOfMonth(_value);
         Focus = _value;
     }
+
+    // The culture's calendar, whose months the picker shows: a Gregorian month is not a Hijri one.
+    private readonly Calendar _calendar;
 
     public DateOnly Min { get; }
     public DateOnly Max { get; }
@@ -111,7 +125,60 @@ public sealed class DateState : IFieldPopup
         return day > Max ? Max : day;
     }
 
-    internal static DateOnly FirstOfMonth(DateOnly day) => new(day.Year, day.Month, 1);
+    private static DateOnly Within(DateOnly day, DateOnly first, DateOnly last)
+    {
+        if (day < first)
+        {
+            return first;
+        }
+
+        return day > last ? last : day;
+    }
+
+    // The earliest and latest days the calendar holds.
+    internal DateOnly CalendarFirst => DateOnly.FromDateTime(_calendar.MinSupportedDateTime);
+    internal DateOnly CalendarLast => DateOnly.FromDateTime(_calendar.MaxSupportedDateTime);
+
+    // Whether the calendar holds the day: only those it holds can be put in a cell.
+    internal bool InCalendar(DateOnly day) => day >= CalendarFirst && day <= CalendarLast;
+
+    // The day's number in its month, in the culture's calendar.
+    internal int DayOfMonth(DateOnly day) => _calendar.GetDayOfMonth(day.ToDateTime(TimeOnly.MinValue));
+
+    internal int DaysInMonth(DateOnly day)
+    {
+        DateTime time = day.ToDateTime(TimeOnly.MinValue);
+        return _calendar.GetDaysInMonth(_calendar.GetYear(time), _calendar.GetMonth(time));
+    }
+
+    internal bool SameMonth(DateOnly day, DateOnly other)
+    {
+        DateTime time = day.ToDateTime(TimeOnly.MinValue);
+        DateTime otherTime = other.ToDateTime(TimeOnly.MinValue);
+        return _calendar.GetYear(time) == _calendar.GetYear(otherTime)
+            && _calendar.GetMonth(time) == _calendar.GetMonth(otherTime);
+    }
+
+    // The first day of the day's month in the culture's calendar, or the calendar's first day.
+    internal DateOnly FirstOfMonth(DateOnly day)
+    {
+        DateOnly first = day.AddDays(1 - DayOfMonth(day));
+        return first < CalendarFirst ? CalendarFirst : first;
+    }
+
+    // Months added in the culture's calendar, the day kept where the month has it, held at the calendar's first and
+    // last days.
+    internal DateOnly AddMonths(DateOnly day, int months)
+    {
+        try
+        {
+            return DateOnly.FromDateTime(_calendar.AddMonths(day.ToDateTime(TimeOnly.MinValue), months));
+        }
+        catch (ArgumentException)
+        {
+            return months < 0 ? CalendarFirst : CalendarLast;
+        }
+    }
 
     // The first cell of the grid: the week day the month starts on, going back to the culture's first day.
     internal DateOnly GridStart
@@ -119,7 +186,7 @@ public sealed class DateState : IFieldPopup
         get
         {
             int back = ((int)Shown.DayOfWeek - (int)FirstDayOfWeek + 7) % 7;
-            return Shown.DayNumber - back < DateOnly.MinValue.DayNumber ? DateOnly.MinValue : Shown.AddDays(-back);
+            return Shown.DayNumber - back < CalendarFirst.DayNumber ? CalendarFirst : Shown.AddDays(-back);
         }
     }
 

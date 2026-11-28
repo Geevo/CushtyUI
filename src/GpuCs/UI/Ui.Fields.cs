@@ -203,8 +203,9 @@ public sealed partial class Ui<TMsg>
         {
             using (RowCore().Key(1).AlignItems(Align.Center).Gap(4).Begin())
             {
-                bool hasPrev = shown > DateState.FirstOfMonth(state.Min);
-                bool hasNext = !(shown.Year == 9999 && shown.Month == 12) && shown.AddMonths(1) <= state.Max;
+                bool hasPrev = shown > state.FirstOfMonth(state.Min);
+                DateOnly next = state.FirstOfMonth(state.AddMonths(shown, 1));
+                bool hasNext = next > shown && next <= state.Max;
                 MonthButton(ControlPart.CalPrev, ChevronLeftIcon, state, changed, "Previous month", hasPrev).Key(1);
                 Span<char> title = stackalloc char[64];
                 int length = shown.TryFormat(title, out int written, "MMMM yyyy", state.Culture) ? written : 0;
@@ -228,10 +229,12 @@ public sealed partial class Ui<TMsg>
 
                 DateOnly today = state.TodayOrNow, value = state.Value;
                 int start = state.GridStart.DayNumber;
-                for (int dayOffset = 0; dayOffset < 42 && start + dayOffset <= DateOnly.MaxValue.DayNumber; dayOffset++)
+                int end = Math.Min(start + 42, state.CalendarLast.DayNumber + 1);
+                for (int dayOffset = 0; start + dayOffset < end; dayOffset++)
                 {
                     var day = DateOnly.FromDayNumber(start + dayOffset);
-                    bool selected = day == value, inMonth = day.Month == shown.Month && day.Year == shown.Year;
+                    bool selected = day == value;
+                    bool inMonth = state.SameMonth(day, shown);
                     Element<TMsg> cell = BoxCore().Key(100 + dayOffset).Height(30).MinWidth(32).Center()
                         .Radius(Theme.Radius).Fill(selected ? Theme.AccentFill : ColorF.Transparent)
                         .HoverFill(selected ? Theme.AccentFill : Theme.Hover)
@@ -259,7 +262,7 @@ public sealed partial class Ui<TMsg>
                             (false, true) => Theme.Text,
                             _ => Theme.MutedText,
                         };
-                        Text(DateState.Numbers[day.Day]).Key(1).TextColor(numberColor);
+                        Text(DateState.Numbers[state.DayOfMonth(day)]).Key(1).TextColor(numberColor);
                     }
                 }
             }

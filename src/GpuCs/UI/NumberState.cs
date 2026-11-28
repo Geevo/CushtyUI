@@ -112,7 +112,24 @@ public sealed class NumberState : ICommitField
         }
 
         value = Math.Round(value, Decimals, MidpointRounding.AwayFromZero);
-        return Math.Clamp(value, Min, Max);
+
+        // Held within the values of Decimals digits between Min and Max, which the field can show: a Max of 1.25 with
+        // one decimal is 1.2, as 1.25 would show as a number it isn't and change when the field is left.
+        double unit = Math.Pow(10, -Decimals);
+        double least = Math.Round(Min, Decimals, MidpointRounding.AwayFromZero);
+        if (least < Min)
+        {
+            least = Math.Round(least + unit, Decimals);
+        }
+
+        double most = Math.Round(Max, Decimals, MidpointRounding.AwayFromZero);
+        if (most > Max)
+        {
+            most = Math.Round(most - unit, Decimals);
+        }
+
+        // A range too narrow to hold one such value keeps its own ends.
+        return least <= most ? Math.Clamp(value, least, most) : Math.Clamp(value, Min, Max);
     }
 
     private void Show()

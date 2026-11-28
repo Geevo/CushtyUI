@@ -93,12 +93,12 @@ public sealed class ColorState : IFieldPopup, ICommitField
                 hue += 360;
             }
 
-            HueSlider.Value = hue;
+            HueSlider.Place(hue);
         }
 
         Saturation = max > 0 ? chroma / max : 0;
         Brightness = max;
-        AlphaSlider.Value = HasAlpha ? color.A : 1;
+        AlphaSlider.Place(HasAlpha ? color.A : 1);
         ShowHex();
         return Color != before;
     }

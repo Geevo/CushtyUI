@@ -101,6 +101,10 @@ public sealed class SliderState
         return true;
     }
 
+    // Puts the value where it's given, within the range but off the steps: a colour set exactly keeps its hue and
+    // alpha, which the slider's steps would move.
+    internal void Place(float value) => _value = float.IsNaN(value) ? Min : Math.Clamp(value, Min, Max);
+
     private float Snap(float value)
     {
         if (float.IsNaN(value))

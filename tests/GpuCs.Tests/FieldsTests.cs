@@ -26,6 +26,7 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
     };
     public readonly ColorState Accent = new(new ColorF(0.2f, 0.45f, 0.9f), alpha: true);
     public bool Revealed;
+    public bool Asking;
     public readonly int[] Counts = new int[8];
 
     // Globalization is invariant (no culture data ships): weeks there start on Sunday, so set Monday by hand.
@@ -64,6 +65,14 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
             using (Field(ui, 5, "Accent"))
             {
                 ui.ColorField(Accent, new FieldsMsg(5)).Key(2).Width(160).Label("Accent");
+            }
+        }
+
+        if (Asking)
+        {
+            using (ui.Dialog(key: 2, label: "Saving").Begin())
+            {
+                ui.Button(new FieldsMsg(6), "Done").Key(1);
             }
         }
     }
@@ -213,6 +222,115 @@ public class FieldsTests
         await Assert.That(shown.State.HasFlag(SemanticState.Focused)).IsTrue();
         host.Key(Keys.Tab);
         await Assert.That(host.Find("Start date", Role.ComboBox).State.HasFlag(SemanticState.Focused)).IsTrue();
+    }
+
+    // A held stepper went on stepping under a dialog opened while it was held, from 4 to 10 in 0.8 s.
+    [Test]
+    public async Task AHeldStepperStopsWhenADialogOpens()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        RectF box = host.Find("Quantity", Role.SpinButton).Bounds;
+        float x = box.Right + 11 + 1, up = box.Y + box.Height / 4;
+        host.PointerDown(x, up);
+        host.Advance(0.1);
+        await Assert.That(app.Quantity.Value).IsEqualTo(4);
+        app.Asking = true;
+        app.Invalidate();
+        host.Advance(0.8);
+        await Assert.That(app.Quantity.Value).IsEqualTo(4);
+        host.PointerUp(x, up);
+        host.Settle();
+        await Assert.That(app.Counts[1]).IsEqualTo(1);
+    }
+
+    // A number field whose Max had more places than it shows kept the Max, shown rounded, and Tab through the field
+    // read the shown number back: the value changed with no edit.
+    [Test]
+    public async Task ANumberFieldsValueIsTheNumberItShows()
+    {
+        var number = new NumberState(1.25, 0, 1.25, 0.1, decimals: 1);
+        await Assert.That(number.Value).IsEqualTo(1.2);
+        await Assert.That(number.Editor.Text.ToString()).IsEqualTo("1.2");
+        await Assert.That(number.Commit()).IsFalse();
+        await Assert.That(number.StepBy(1)).IsFalse();
+        var low = new NumberState(0, 0.05, 1, 0.1, decimals: 1);
+        await Assert.That(low.Value).IsEqualTo(0.1);
+    }
+
+    // The picker put the hue and alpha of a colour set exactly on the sliders' steps: #FF000001 came out #FF000000,
+    // and #6366F1 as #6365F1.
+    [Test]
+    public async Task AColourSetExactlyKeepsItsHex()
+    {
+        var accent = new ColorState(new ColorF(0x63 / 255f, 0x66 / 255f, 0xF1 / 255f));
+        await Assert.That(Hex(accent.Color, false)).IsEqualTo("#6366F1");
+        var faint = new ColorState(ColorF.White, alpha: true);
+        faint.Hex.SetText("#FF000001");
+        await Assert.That(faint.Commit()).IsTrue();
+        await Assert.That(Hex(faint.Color, true)).IsEqualTo("#FF000001");
+        for (int level = 0; level < 256; level++)
+        {
+            var color = new ColorF(level / 255f, (255 - level) / 255f, (level * 7 % 256) / 255f, level / 255f);
+            await Assert.That(Hex(new ColorState(color, alpha: true).Color, true)).IsEqualTo(Hex(color, true));
+        }
+    }
+
+    private static string Hex(ColorF color, bool alpha)
+    {
+        char[] hex = new char[9];
+        return new string(hex, 0, ColorState.WriteHex(color, alpha, hex));
+    }
+
+    // A culture whose calendar is Um Al-Qura. Globalization is invariant here, and its culture takes only the
+    // Gregorian calendar through the setter, so the calendar is put in its field.
+    private static CultureInfo UmAlQura()
+    {
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        typeof(DateTimeFormatInfo)
+            .GetField("calendar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(culture.DateTimeFormat, new UmAlQuraCalendar());
+        return culture;
+    }
+
+    // The calendar's month was the culture's (Rajab 1447, named as invariant names its seventh month) and its days
+    // the Gregorian January's, from 28 December, which has no 1 Rajab (21 December) in it.
+    [Test]
+    public async Task ACalendarShowsTheMonthOfItsCulturesCalendar()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CalendarApp(new DateState(new DateOnly(2026, 1, 1), culture: UmAlQura()));
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 480, Fonts = fonts });
+        host.Settle();
+        host.Focus("Day", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(host.Find("July 1447")).IsNotNull();
+        await Assert.That(host.Find("Sunday, 1 July 1447", Role.TableCell)).IsNotNull();
+        await Assert.That(host.Find("Thursday, 12 July 1447", Role.TableCell).State.HasFlag(SemanticState.Focused))
+            .IsTrue();
+        host.Click(host.Find("Next month", Role.Button).Bounds.Center.X, host.Find("Next month").Bounds.Center.Y);
+        host.Settle();
+        await Assert.That(host.Find("August 1447")).IsNotNull();
+        await Assert.That(host.Find("Tuesday, 1 August 1447", Role.TableCell)).IsNotNull();
+    }
+
+    // A date past the culture's calendar threw as the field drew it; it's held at the calendar's last day.
+    [Test]
+    public async Task ADatePastTheCulturesCalendarIsHeldAtItsEnd()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CalendarApp(new DateState(new DateOnly(2090, 1, 1), culture: UmAlQura()));
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 480, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Date.Value).IsEqualTo(new DateOnly(2077, 11, 16));
+        host.Focus("Day", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Date.IsOpen).IsTrue();
+        await Assert.That(host.Find("Next month", Role.Button).State.HasFlag(SemanticState.Disabled)).IsTrue();
     }
 
     [Test]
@@ -585,6 +703,22 @@ public class FieldsTests
 }
 
 // A password field that appears in an open dialog and is focused by its key, with a change message on each edit.
+// A date field alone, in a culture of the app's choosing.
+internal sealed class CalendarApp(DateState date) : UiApp<FieldsMsg>
+{
+    public readonly DateState Date = date;
+
+    protected override void Render(Ui<FieldsMsg> ui)
+    {
+        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.DateField(Date, new FieldsMsg(4)).Key(1).Width(180).Label("Day");
+    }
+
+    protected override void Update(UiContext ui, FieldsMsg message)
+    {
+    }
+}
+
 internal sealed class AskPasswordApp : UiApp<FieldsMsg>
 {
     public readonly TextEditor Password = new();

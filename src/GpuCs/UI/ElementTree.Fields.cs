@@ -287,9 +287,12 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
+        int modal = TopModal();
+        bool underModal = modal >= 0 && !IsInside(stepping, modal);
         if (!_nodes[stepping].Alive
             || _pressed != stepping
             || _nodes[stepping].Disabled
+            || underModal
             || _controls[stepping] is not NumberState number)
         {
             FieldPointerUp();
@@ -476,15 +479,15 @@ public sealed partial class ElementTree<TMsg>
             case ControlPart.CalPrev or ControlPart.CalNext when _controls[node] is DateState date:
                 {
                     int by = _nodes[node].Part == ControlPart.CalNext ? 1 : -1;
-                    DateOnly shown = AddMonths(date.Shown, by);
+                    DateOnly shown = date.FirstOfMonth(date.AddMonths(date.Shown, by));
                     if (shown == date.Shown)
                     {
                         return false;
                     }
 
                     date.Shown = shown;
-                    int day = Math.Min(date.Focus.Day, DateTime.DaysInMonth(shown.Year, shown.Month));
-                    date.Focus = date.Clamp(new DateOnly(shown.Year, shown.Month, day));
+                    int day = Math.Min(date.DayOfMonth(date.Focus), date.DaysInMonth(shown));
+                    date.Focus = date.Clamp(shown.AddDays(day - 1));
                     _renderRequested = true;
                     return false;
                 }
@@ -507,23 +510,6 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return changed;
-    }
-
-    // Months added, held at the first and last months a DateOnly has.
-    private static DateOnly AddMonths(DateOnly day, int months)
-    {
-        int index = (day.Year * 12) + day.Month - 1 + months;
-        if (index < 12)
-        {
-            return new DateOnly(1, 1, Math.Min(day.Day, 31));
-        }
-
-        if (index > (9999 * 12) + 11)
-        {
-            return new DateOnly(9999, 12, Math.Min(day.Day, 31));
-        }
-
-        return day.AddMonths(months);
     }
 
     private static DateOnly AddDays(DateOnly day, int days)
@@ -718,10 +704,10 @@ public sealed partial class ElementTree<TMsg>
                             to = AddDays(day, 6 - week);
                             break;
                         case Keys.PageUp:
-                            to = AddMonths(day, -months);
+                            to = date.AddMonths(day, -months);
                             break;
                         case Keys.PageDown:
-                            to = AddMonths(day, months);
+                            to = date.AddMonths(day, months);
                             break;
                         default:
                             return false;
