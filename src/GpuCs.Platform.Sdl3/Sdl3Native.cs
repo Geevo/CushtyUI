@@ -199,6 +199,7 @@ internal static class SdlEventType
     public const uint WindowIccProfChanged = 0x212;
     public const uint WindowDisplayChanged = 0x213;
     public const uint WindowDisplayScaleChanged = 0x214;
+    public const uint WindowEnterFullscreen = 0x217;
     public const uint KeyDown = 0x300;
     public const uint KeyUp = 0x301;
     public const uint TextEditing = 0x302;
@@ -329,6 +330,9 @@ internal static unsafe partial class Sdl
 
     [LibraryImport(Lib)]
     public static partial byte SDL_GetWindowPosition(nint window, int* x, int* y);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowPosition(nint window, int x, int y);
 
     [LibraryImport(Lib)]
     public static partial byte SDL_GetWindowSizeInPixels(nint window, int* width, int* height);

@@ -200,6 +200,9 @@ public static class HeadlessScript
             Frame = options.Frame,
             Icon = options.Icon,
             IconSize = options.IconSize,
+            Maximized = options.Maximized,
+            X = options.X,
+            Y = options.Y,
         });
         string prompt = interactive ? " | type help" : "";
         Console.WriteLine(

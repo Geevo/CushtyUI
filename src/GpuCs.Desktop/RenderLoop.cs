@@ -78,6 +78,10 @@ internal sealed class RenderLoop
     /// window's, inset included). On Wayland the commit that carries the frame says where the window is in it and
     /// shows it at the size it was drawn (<c>Sdl3Window.BeforePresent</c>).</summary>
     public Action<int, int>? BeforePresent { get; set; }
+    /// <summary>
+    /// Called on the render thread once each frame has been presented (<c>Sdl3Window.AfterPresent</c>).
+    /// </summary>
+    public Action? AfterPresent { get; set; }
     private int _presentationChangedPending;
     private int _lastScrollVersion;
 
@@ -400,6 +404,7 @@ internal sealed class RenderLoop
             // Width in the high half, height in the low, so one write publishes both.
             long presentedSize = ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight;
             Volatile.Write(ref _presentedSize, presentedSize);
+            AfterPresent?.Invoke();
             _pacer?.AfterPresent(Stopwatch.GetTimestamp());
             _continuing = _compositor.IsAnimating || _compositor.IsLooping;
             long allocAfterEnd = GC.GetAllocatedBytesForCurrentThread();

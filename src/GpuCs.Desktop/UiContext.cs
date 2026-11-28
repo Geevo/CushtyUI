@@ -214,6 +214,14 @@ public sealed class UiContext : ICompositorSink
     /// <summary>The window is maximized.</summary>
     public bool IsMaximized => WindowControls?.IsMaximized ?? false;
 
+    /// <summary>
+    /// Where the window goes back to when restored, to save as the app closes and give to
+    /// <see cref="DesktopOptions.X"/>, <see cref="DesktopOptions.Width"/> and the rest next time, with
+    /// <see cref="IsMaximized"/> as <see cref="DesktopOptions.Maximized"/>: while it is maximized, the bounds it had
+    /// before; otherwise the bounds it has. Its position is null on Wayland.
+    /// </summary>
+    public WindowBounds RestoredBounds => WindowControls?.RestoredBounds ?? default;
+
     /// <summary>The window is the active one (true where the host can't tell).</summary>
     public bool IsActive => Window?.IsActive ?? true;
 

@@ -68,6 +68,16 @@ public sealed record HeadlessOptions
     public WindowFrame Frame { get; init; }
 
     /// <summary>
+    /// Opens the main window maximized, as <see cref="DesktopOptions.Maximized"/>: <c>ui.IsMaximized</c> is true and
+    /// <see cref="Width"/> and <see cref="Height"/> are the size it restores to. The viewport stays that size.
+    /// </summary>
+    public bool Maximized { get; init; }
+
+    /// <summary>Where the main window's top-left is, as <see cref="DesktopOptions.X"/>; null for unknown.</summary>
+    public int? X { get; init; }
+    public int? Y { get; init; }
+
+    /// <summary>
     /// The desktop's frame to draw a custom frame as (<see cref="FrameStyle.Adwaita"/>,
     /// <see cref="FrameStyle.Breeze"/>); null for this desktop's own.
     /// </summary>
@@ -97,8 +107,14 @@ public sealed class HeadlessWindowControls : IWindowControls
 {
     internal Action? StateChanged;
 
-    public bool IsMaximized { get; private set; }
+    public bool IsMaximized { get; internal set; }
     public int Minimized { get; private set; }
+
+    /// <summary>
+    /// The bounds the window was opened with, its size following <see cref="HeadlessHost.Resize"/> while it isn't
+    /// maximized.
+    /// </summary>
+    public WindowBounds RestoredBounds { get; internal set; }
 
     /// <summary>Times the app handed the pointer to the system to move the window.</summary>
     public int Moves { get; private set; }
@@ -412,8 +428,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             Width = options.Width,
             Height = options.Height,
             Frame = options.Frame,
+            Maximized = options.Maximized,
+            X = options.X,
+            Y = options.Y,
         };
         handle ??= new AppWindow(app, mainOptions, null, this) { IsOpen = true };
+        WindowOptions opened = handle.Options;
+        WindowControls.IsMaximized = opened.Maximized;
+        WindowControls.RestoredBounds = new WindowBounds(opened.X, opened.Y, opened.Width, opened.Height);
         Ui = new UiContext(_queue, Snapshot, Clock)
         {
             TextInput = TextInput,
@@ -828,6 +850,15 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         int pixelWidth = (int)MathF.Round(width * Ui.Scale);
         int pixelHeight = (int)MathF.Round(height * Ui.Scale);
         DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, Ui.Scale);
+        if (!WindowControls.IsMaximized)
+        {
+            WindowControls.RestoredBounds = WindowControls.RestoredBounds with
+            {
+                Width = (int)MathF.Round(width),
+                Height = (int)MathF.Round(height),
+            };
+        }
+
         _app.OnResize(Ui);
         Pump();
     }

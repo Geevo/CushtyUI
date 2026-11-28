@@ -14,11 +14,25 @@ public enum WindowFrame : byte
 }
 
 /// <summary>
+/// Where a window is and how big, in the units a window is opened with: its size in logical px, without a frame the
+/// system draws, and its top-left in screen coordinates, null where the platform doesn't say where windows are
+/// (Wayland). What an app saves to open the window there again next time.
+/// </summary>
+public readonly record struct WindowBounds(int? X, int? Y, int Width, int Height);
+
+/// <summary>
 /// What a window can be asked to do by the controls an app draws in place of the system's frame (main thread).
 /// </summary>
 public interface IWindowControls
 {
     bool IsMaximized { get; }
+
+    /// <summary>
+    /// Where the window goes back to when it is restored: while it is maximized, minimized or full screen, the bounds
+    /// it had before; otherwise the bounds it has.
+    /// </summary>
+    WindowBounds RestoredBounds => default;
+
     void Minimize();
     /// <summary>Maximises the window, or restores it when it is maximised.</summary>
     void ToggleMaximize();

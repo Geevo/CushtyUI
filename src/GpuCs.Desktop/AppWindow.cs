@@ -18,6 +18,16 @@ public sealed record WindowOptions
     public int MinWidth { get; init; }
     public int MinHeight { get; init; }
     /// <summary>
+    /// Opens the window maximized; <see cref="Width"/> and <see cref="Height"/> are then the size it restores to.
+    /// </summary>
+    public bool Maximized { get; init; }
+    /// <summary>
+    /// Where the window's top-left goes, in screen coordinates (<see cref="UiContext.RestoredBounds"/> gives them to
+    /// save); null for where the system puts it. Ignored on Wayland, where the compositor places every window.
+    /// </summary>
+    public int? X { get; init; }
+    public int? Y { get; init; }
+    /// <summary>
     /// A dialog: the window that opened it takes no input (pointer, keys, drops, assistive actions) until it
     /// closes, and a click there raises the dialog instead. The platform is asked to keep it on top.
     /// </summary>

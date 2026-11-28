@@ -125,6 +125,9 @@ public static class DesktopHost
             MinWidth = options.MinWidth,
             MinHeight = options.MinHeight,
             Frame = options.Frame,
+            Maximized = options.Maximized,
+            X = options.X,
+            Y = options.Y,
         };
         var mainHandle = new AppWindow(app, mainOptions, null, windows) { IsOpen = true };
         DesktopWindow main = windows.Create(mainHandle, show: false);

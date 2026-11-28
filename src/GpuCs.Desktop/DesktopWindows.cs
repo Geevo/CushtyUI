@@ -178,7 +178,9 @@ internal sealed class DesktopWindows(
     public DesktopWindow Create(AppWindow handle, bool show)
     {
         WindowOptions options = handle.Options;
-        var window = new Sdl3Window(options.Title, options.Width, options.Height, options.Resizable, options.Frame);
+        var placement = new WindowBounds(options.X, options.Y, options.Width, options.Height);
+        var window = new Sdl3Window(
+            options.Title, placement, options.Resizable, options.Frame, maximized: options.Maximized);
         LaunchTimeline.Mark("sdl window");
         SetIcon(window);
         if (options.MinWidth > 0 || options.MinHeight > 0)
@@ -230,6 +232,7 @@ internal sealed class DesktopWindows(
         var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer);
         render.PresentationChanged = window.Wake; // one delegate, created once
         render.BeforePresent = window.BeforePresent;
+        render.AfterPresent = window.AfterPresent;
         (int pixelWidth, int pixelHeight) = window.PixelSize;
         LaunchTimeline.Mark("rasterizer");
         // The GPU device is made on the render thread, most of the time to a first frame: the app starts meanwhile.

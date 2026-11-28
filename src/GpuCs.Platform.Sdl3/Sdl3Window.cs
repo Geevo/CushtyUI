@@ -40,7 +40,23 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
     public Sdl3Window(
         string title, int width, int height, bool resizable = true, WindowFrame frame = WindowFrame.System)
+        : this(title, new WindowBounds(null, null, width, height), resizable, frame)
     {
+    }
+
+    /// <summary>
+    /// Opens a window hidden, its size and position <paramref name="placement"/> (a position is ignored on Wayland),
+    /// maximized if asked, when it is then the bounds it restores to.
+    /// </summary>
+    public Sdl3Window(
+        string title,
+        WindowBounds placement,
+        bool resizable = true,
+        WindowFrame frame = WindowFrame.System,
+        bool maximized = false)
+    {
+        int width = placement.Width;
+        int height = placement.Height;
         Frame = frame;
         _resizable = resizable;
         Sdl.EnsureResolver();
@@ -66,6 +82,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         if (frame == WindowFrame.Custom)
         {
             flags |= Sdl.WindowBorderless;
+        }
+
+        // On Wayland a window maximized before its first frame is committed takes that frame, drawn at the size it
+        // was opened with, as the size it wants: KWin kept it maximized at 500 by 300. So there it is maximized once
+        // the first frame is on screen (AfterPresent).
+        bool afterFirstFrame = maximized && VideoDriver == "wayland";
+        _maximizeAfterPresent = afterFirstFrame ? MaximizeWanted : 0;
+        if (maximized && !afterFirstFrame)
+        {
+            flags |= Sdl.WindowMaximized;
         }
 
         // Wayland: a frame of our own has a margin round it for its shadow, transparent, and part of the surface.
@@ -104,6 +130,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         {
             Sdl.SDL_SetWindowSize(Handle, (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
         }
+
+        bool placed = VideoDriver != "wayland" && placement.X is int left && placement.Y is int top
+            && Sdl.SDL_SetWindowPosition(Handle, left, top) != 0;
+        WindowBounds opened = placed ? placement : placement with { X = null, Y = null };
+        _bounds = new RestoredBoundsTracker(opened);
 
         if (VideoDriver == "wayland")
         {
@@ -570,6 +601,79 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     public bool IsMaximized => _hwnd != 0 && OperatingSystem.IsWindows()
         ? WindowsFrame.IsMaximized(_hwnd)
         : (Sdl.SDL_GetWindowFlags(Handle) & Sdl.WindowMaximized) != 0;
+
+    public WindowBounds RestoredBounds => IsRestored ? CurrentBounds() : _bounds.Restored;
+
+    private readonly RestoredBoundsTracker _bounds;
+
+    // A window opened maximized on Wayland: wanted until its first frame is presented, then asked of the main thread.
+    private const int MaximizeWanted = 1;
+    private const int MaximizeAsked = 2;
+    private int _maximizeAfterPresent;
+
+    /// <summary>
+    /// Called on the render thread once a frame has been presented: a Wayland window opened maximized is maximized
+    /// now, on the main thread, as its first frame is on screen.
+    /// </summary>
+    public void AfterPresent()
+    {
+        if (Volatile.Read(ref _maximizeAfterPresent) != MaximizeWanted)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _maximizeAfterPresent, MaximizeAsked);
+        WakePlain(); // SDL_PushEvent is thread-safe
+    }
+
+    private bool IsRestored => !IsMaximized
+        && (Sdl.SDL_GetWindowFlags(Handle) & (Sdl.WindowMinimized | Sdl.WindowFullscreen)) == 0;
+
+    // The bounds a window is opened with: its size in logical px without the margin of a frame of our own, and its
+    // position where the platform says.
+    private WindowBounds CurrentBounds()
+    {
+        int width, height;
+        Sdl.SDL_GetWindowSize(Handle, &width, &height);
+        int margin = (int)_margin;
+        width -= 2 * margin;
+        height -= 2 * margin;
+        float scale = Scale;
+        if (scale != 1 && MathF.Abs(Sdl.SDL_GetWindowPixelDensity(Handle) - 1) < 0.01f)
+        {
+            width = (int)MathF.Round(width / scale);
+            height = (int)MathF.Round(height / scale);
+        }
+
+        if (VideoDriver == "wayland")
+        {
+            return new WindowBounds(null, null, width, height);
+        }
+
+        (int x, int y) = Position;
+        return new WindowBounds(x, y, width, height);
+    }
+
+    // Keeps the bounds the window restores to from its moves and resizes (RestoredBoundsTracker).
+    private void TrackBounds(in SdlEvent sdlEvent)
+    {
+        switch (sdlEvent.Type)
+        {
+            case SdlEventType.WindowMoved:
+            case SdlEventType.WindowResized:
+                if (IsRestored)
+                {
+                    _bounds.Record(CurrentBounds(), sdlEvent.Timestamp);
+                }
+
+                break;
+            case SdlEventType.WindowMaximized:
+            case SdlEventType.WindowMinimized:
+            case SdlEventType.WindowEnterFullscreen:
+                _bounds.LeftRestored(sdlEvent.Timestamp);
+                break;
+        }
+    }
 
     public void Minimize()
     {
@@ -1513,10 +1617,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
         if (sdlEvent.Type == _wakeType + 1 && _wakeType != 0)
         {
+            if (Interlocked.CompareExchange(ref _maximizeAfterPresent, 0, MaximizeAsked) == MaximizeAsked)
+            {
+                Sdl.SDL_MaximizeWindow(Handle);
+            }
+
             platformEvent.Kind = PlatformEventKind.Wake;
             return platformEvent;
         }
 
+        TrackBounds(sdlEvent);
         if (Diagnostics.ResizeTrace.Enabled && sdlEvent.Type >= 0x200 && sdlEvent.Type < 0x300)
         {
             (int pixelWidth, int pixelHeight) = PixelSize;
