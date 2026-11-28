@@ -55,6 +55,31 @@ public class TabGroupTests
         await Assert.That(string.Join(", ", order)).IsEqualTo("Late, Panel one, Panel two, Panel plain, Start");
     }
 
+    // Focusable(false) keeps a box that takes a click out of the focus: Tab passes it, and a click on it runs its
+    // command without focusing it, as a click handler on a web page's nav (a crumb bar's room between its crumbs).
+    [Test]
+    public async Task AClickableBoxMadeUnfocusableIsNoTabStop()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var page = new UnfocusableClickPage();
+        using var host = new HeadlessHost(page, new HeadlessOptions { Width = 480, Height = 200, Fonts = fonts });
+        host.Settle();
+        var order = new List<string?>();
+        for (int i = 0; i < 3; i++)
+        {
+            host.Key(Keys.Tab);
+            order.Add(FocusedName(host));
+        }
+
+        await Assert.That(string.Join(", ", order)).IsEqualTo("First, Last, First");
+        await Assert.That(host.Find("Location").Is(SemanticState.Focusable)).IsFalse();
+
+        host.Click("Location");
+        host.Settle();
+        await Assert.That(page.Clicks).IsEqualTo(1);
+        await Assert.That(host.Find("Location").Is(SemanticState.Focused)).IsFalse();
+    }
+
     private static string? FocusedName(HeadlessHost host)
     {
         foreach (SemanticNode node in host.Semantics())
@@ -89,4 +114,25 @@ internal sealed class TabGroupPage : UiApp
 
     private static Element<Command> Stop(Ui<Command> ui, string name) =>
         ui.Box().Key(name).Size(80, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
+}
+
+internal sealed class UnfocusableClickPage : UiApp<int>
+{
+    public int Clicks;
+
+    protected override void Render(Ui<int> ui)
+    {
+        ui.Root.Padding(10).Gap(10).Direction(Axis.Row);
+        ui.Text("First").Key(1).Padding(8).OnClick(0);
+        ui.Box().Key(2).Size(120, 32).Fill(ui.Theme.Surface).Label("Location").OnClick(1).Focusable(false);
+        ui.Text("Last").Key(3).Padding(8).OnClick(0);
+    }
+
+    protected override void Update(UiContext ctx, int msg)
+    {
+        if (msg == 1)
+        {
+            Clicks++;
+        }
+    }
 }

@@ -716,6 +716,28 @@ public class TableTests
         await Assert.That(selected).IsEqualTo("0 2 3 4");
     }
 
+    // With SpaceToggles, Space flips the focused row's selection, as in a list of files to tick; without, it selects
+    // the row alone.
+    [Test]
+    public async Task SpaceTogglesTheFocusedRowWhenAsked()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TypeAheadTableApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
+        host.Settle();
+        host.Click(TypeAheadTableApp.Name(0), Role.TableCell);
+        host.Key(Keys.Space);
+        await Assert.That(app.Table.IsSelected(0)).IsTrue().Because("plain Space selects the row");
+
+        app.Table.SpaceToggles = true;
+        host.Key(Keys.Space);
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(0);
+        host.Key(Keys.Space);
+        await Assert.That(app.Table.IsSelected(0) && app.Table.SelectedCount == 1).IsTrue();
+    }
+
     // A first letter looks from the row after the focused one, selected or not, so the row the table is on isn't
     // the match for its own initial.
     [Test]

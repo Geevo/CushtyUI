@@ -3961,10 +3961,13 @@ public readonly struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>
     /// Makes the element a Tab stop that a press focuses, with the focus ring shown for the keyboard. <c>OnStep</c>
     /// does this too; <c>OnKey</c> doesn't (a container can take the keys of what is focused inside it).
+    /// <c>Focusable(false)</c> keeps it out of the focus, a box with <c>OnClick</c> too: no Tab stop, and a press on it
+    /// focuses nothing of it, as a click handler on a web page's nav (a crumb bar's room between its crumbs).
     /// </summary>
     public Element<TMsg> Focusable(bool focusable = true)
     {
         In.Focusable = focusable;
+        In.Unfocusable = !focusable;
         return this;
     }
 

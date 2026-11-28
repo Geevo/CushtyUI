@@ -247,6 +247,7 @@ public class WheelState
 internal struct InputDesc<TMsg> where TMsg : struct
 {
     public bool Focusable;
+    public bool Unfocusable;         // Focusable(false): no Tab stop and no press focuses it, a click or not
     public bool KeepsFocus;          // a press here leaves the focus where it is
     public int TabIndex;
     public bool TabGroup;            // the tab indices inside count among themselves
@@ -280,5 +281,5 @@ internal struct InputDesc<TMsg> where TMsg : struct
     /// <summary>
     /// Tab reaches it, or a press focuses it. OnKey alone doesn't: a container can take its children's keys.
     /// </summary>
-    public readonly bool TakesFocus => Focusable || Step != null;
+    public readonly bool TakesFocus => !Unfocusable && (Focusable || Step != null);
 }

@@ -506,7 +506,7 @@ public sealed partial class ElementTree<TMsg>
                 send = true;
                 return true;
             case Keys.Space when (uint)row < (uint)table.Count && !table.TypingAhead(_now):
-                if (ctrl)
+                if (ctrl || table.SpaceToggles)
                 {
                     table.Select(row, !table.IsSelected(row));
                 }

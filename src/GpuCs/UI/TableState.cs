@@ -61,6 +61,12 @@ public sealed class TableState
 
     public TableColumn[] Columns { get; }
 
+    /// <summary>
+    /// Space toggles the focused row's selection, as in a list of files to tick, rather than selecting it alone;
+    /// Ctrl+Space toggles either way.
+    /// </summary>
+    public bool SpaceToggles { get; set; }
+
     // Each header's tooltip, made once for the header it was made for rather than each render.
     private readonly string?[] _headerTips;
     private readonly string?[] _headerTipsFor;

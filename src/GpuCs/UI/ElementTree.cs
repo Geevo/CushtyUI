@@ -8071,6 +8071,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool FocusRingShown => _focused >= 0 && !_quietFocus && !_nodes[_focused].NoFocusRing;
 
     private bool IsFocusable(int node) => _nodes[node].Alive && !_nodes[node].Disabled
+        && !(_nodes[node].HasInput && _inputs[node].Unfocusable)
         && (_nodes[node].HasClick
             || _editors[node] != null
             || _nodes[node].Part is ControlPart.ColorPad or ControlPart.RichText
