@@ -27,14 +27,15 @@ public readonly record struct Toast(int Id, string Text, NoticeKind Kind, string
 /// <see cref="Target"/> and delivers the stack's message. Showing, closing and timing out allocate nothing once the
 /// toast list has grown (the strings are the app's).
 /// </summary>
-/// <param name="maxVisible">How many toasts show at once: the newest; older ones wait (their time doesn't run).</param>
+/// <param name="maxVisible">How many toasts show at once: the newest; older ones wait (their time doesn't run, and
+/// one put out of view by a newer one keeps the time it had left).</param>
 public sealed class ToastState(int maxVisible = 3)
 {
     internal struct Entry
     {
         public Toast Toast;
-        public double Deadline;  // when it times out: NaN until first shown, +inf while paused or without a timeout
-        public double Remaining; // seconds left while paused
+        public double Deadline;  // when it times out: NaN while not shown, +inf while paused or without a timeout
+        public double Remaining; // seconds left while paused, or while waiting after it was shown
         public double LeaveAt;   // a leaving toast is removed then (it shrinks and fades until then)
         public bool Entered;     // described once at its start (faded and lower), then at rest: it springs in
         public bool Leaving;
@@ -209,7 +210,14 @@ public sealed class ToastState(int maxVisible = 3)
 
             if (i < first)
             {
-                continue; // waiting: its time hasn't started
+                // Waiting: its time doesn't run. One put out of view by a newer toast keeps what it had left.
+                if (double.IsFinite(entry.Deadline))
+                {
+                    entry.Remaining = Math.Max(0, entry.Deadline - now);
+                }
+
+                entry.Deadline = double.NaN;
+                continue;
             }
 
             if (!entry.Entered)
@@ -223,26 +231,31 @@ public sealed class ToastState(int maxVisible = 3)
                 continue;
             }
 
+            // Its full time the first time it shows; back in view, what it had left, and a moment to read it.
+            double time = double.IsNaN(entry.Remaining) ? entry.Toast.Timeout : Math.Max(entry.Remaining, 1.0);
             if (entry.Toast.Timeout <= 0)
             {
                 entry.Deadline = double.PositiveInfinity;
+                entry.Remaining = double.NaN;
             }
             else if (paused)
             {
                 entry.Deadline = double.PositiveInfinity;
-                entry.Remaining = entry.Toast.Timeout;
+                entry.Remaining = time;
             }
             else
             {
-                entry.Deadline = now + entry.Toast.Timeout;
+                entry.Deadline = now + time;
+                entry.Remaining = double.NaN;
             }
         }
 
         return entered;
     }
 
-    // Toasts whose time ran out start leaving (the first sets the event); leaving ones that are done are removed.
-    // Returns true if one timed out (the app hears of it) and sets changed if the description changed.
+    // The first toast whose time ran out starts leaving and sets the event; leaving ones that are done are removed.
+    // Others due at the same time stay due, for the next call: each timeout is its own message, as the app reads
+    // one Event and Target a message. Returns true if one timed out and sets changed if the description changed.
     internal bool Expire(double now, out bool changed)
     {
         bool timedOut = false;
@@ -257,16 +270,12 @@ public sealed class ToastState(int maxVisible = 3)
                 continue; // removed
             }
 
-            if (!entry.Leaving && entry.Deadline <= now)
+            if (!timedOut && !entry.Leaving && entry.Deadline <= now)
             {
                 entry.Leaving = true;
                 entry.LeaveAt = now + LeaveSeconds;
-                if (!timedOut)
-                {
-                    Event = ToastEvent.TimedOut;
-                    Target = entry.Toast.Id;
-                }
-
+                Event = ToastEvent.TimedOut;
+                Target = entry.Toast.Id;
                 timedOut = true;
                 changed = true;
             }

@@ -13,14 +13,16 @@ public readonly record struct NoticeMsg(int Kind, int Arg = 0);
 internal sealed class NoticesApp : UiApp<NoticeMsg>
 {
     public const int Width = 640, Height = 600;
-    public const int Toggle = 1, Section = 2, BannerClosed = 3, Restart = 4, ShowToast = 5, ToastChanged = 6, Proxy = 7;
+    public const int Toggle = 1, Section = 2, BannerClosed = 3, Restart = 4, ShowToast = 5, ToastChanged = 6, Proxy = 7,
+        Done = 8;
     public bool Advanced;
+    public bool Asking;
     public bool UseProxy;
     public int OpenSection = 0;
     public bool BannerShown = true;
     public bool ErrorShown = true;
     public readonly TextEditor Host = new();
-    public readonly ToastState Toasts = new();
+    public ToastState Toasts { get; init; } = new();
     public readonly int[] Counts = new int[16];
     public readonly List<(ToastEvent, int)> ToastEvents = [];
 
@@ -73,6 +75,13 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
         }
 
         ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Key(9);
+        if (Asking)
+        {
+            using (ui.Dialog(key: 10, label: "Sending").Begin())
+            {
+                ui.Button(new NoticeMsg(Done), "Done").Key(1);
+            }
+        }
     }
 
     protected override void Update(UiContext ctx, NoticeMsg msg)
@@ -306,6 +315,89 @@ public class NoticesTests
         host.Advance(6);
         host.Settle();
         await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
+    }
+
+    // F6 took the focus from a dialog's Done to a toast's Undo under it, and Enter ran Undo with the dialog open.
+    [Test]
+    public async Task F6DoesntTakeTheFocusOutOfADialog()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp { Asking = true };
+        using HeadlessHost host = Open(app, fonts);
+        app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo", timeout: 0);
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Find("Done", Role.Button).Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.F6);
+        host.Settle();
+        await Assert.That(host.Find("Done", Role.Button).Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Counts[NoticesApp.Done]).IsEqualTo(1);
+        await Assert.That(app.ToastEvents.Count).IsEqualTo(0);
+
+        // With the dialog gone, F6 goes to the toast again.
+        app.Asking = false;
+        app.Rerender();
+        host.Settle();
+        host.Key(Keys.F6);
+        await Assert.That(host.Find("Undo", Role.Button).Is(SemanticState.Focused)).IsTrue();
+    }
+
+    // A toast put out of view by a newer one went on timing out where it waited, so it never came back.
+    [Test]
+    public async Task AToastPutOutOfViewKeepsTheTimeItHadLeft()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp { Toasts = new ToastState(maxVisible: 1) };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        int draft = app.Toasts.Show("Draft saved.", timeout: 6);
+        app.Rerender();
+        host.Settle();
+        host.Advance(2);
+        int upload = app.Toasts.Show("Uploading.", timeout: 0);
+        app.Rerender();
+        host.Settle();
+        await Assert.That(Has(host, "Draft saved.", Role.Notification)).IsFalse();
+        host.Advance(10);
+        host.Settle();
+        await Assert.That(app.Toasts.Contains(draft)).IsTrue();
+        await Assert.That(app.ToastEvents.Count).IsEqualTo(0);
+
+        // Back in view, it has the time it had left: its 6 s less the 2 s and the settling.
+        app.Toasts.Dismiss(upload);
+        app.Rerender();
+        host.Settle();
+        await Assert.That(Has(host, "Draft saved.", Role.Notification)).IsTrue();
+        host.Advance(2);
+        host.Settle();
+        await Assert.That(Has(host, "Draft saved.", Role.Notification)).IsTrue();
+        host.Advance(2.5);
+        host.Settle();
+        await Assert.That(Has(host, "Draft saved.", Role.Notification)).IsFalse();
+        await Assert.That(app.ToastEvents.Count).IsEqualTo(1);
+        await Assert.That(app.ToastEvents[0]).IsEqualTo((ToastEvent.TimedOut, draft));
+    }
+
+    // Two toasts timing out at once both left, but the app heard of the first only.
+    [Test]
+    public async Task ToastsTimingOutTogetherAreEachReported()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        int first = app.Toasts.Show("Draft saved.", timeout: 4);
+        int second = app.Toasts.Show("Message sent.", timeout: 4);
+        app.Rerender();
+        host.Settle();
+        host.Advance(4.5);
+        host.Settle();
+        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+        await Assert.That(app.ToastEvents.Count).IsEqualTo(2);
+        await Assert.That(app.ToastEvents[0]).IsEqualTo((ToastEvent.TimedOut, first));
+        await Assert.That(app.ToastEvents[1]).IsEqualTo((ToastEvent.TimedOut, second));
     }
 
     [Test]

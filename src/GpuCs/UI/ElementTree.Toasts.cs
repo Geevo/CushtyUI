@@ -63,11 +63,17 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// F6: the focus goes to the newest toast's first button, or, from inside the stack, back where it was.
-    /// False when there is no toast to go to.
+    /// False when there is no toast to go to, or a dialog is open over the stack: the focus stays in the dialog.
     /// </summary>
     public bool ToastKey(double now)
     {
         if (Toasts is null)
+        {
+            return false;
+        }
+
+        int modal = TopModal();
+        if (modal >= 0 && !IsInside(_toastStack, modal))
         {
             return false;
         }
