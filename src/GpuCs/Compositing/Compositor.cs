@@ -65,10 +65,11 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     }
 
     // Shadow and gradient channels live in a side table: only visuals that use them pay for the tracks.
-    private const int ExtraChannelCount = 17;
+    private const int ExtraChannelCount = 18;
     private const int ShadowX = 0, ShadowY = 1, ShadowBlur = 2, ShadowSpread = 3, ShadowRed = 4;
     private const int GradientRed = 8, GradientAngle = 12;
     private const int TrailX0 = 13; // trailing bounds, as edges x0, y0, x1, y1 (BoundsTrail)
+    private const int BarHover = 17; // 0 to 1 as the pointer comes over a scroll container's bar (ScrollbarHover)
 
     [InlineArray(ExtraChannelCount)]
     private struct ExtraChannels
@@ -88,6 +89,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public int LiquidGroup;     // visual id of the group this is a member of, 0 = none
         public Vector4 BorderSides; // each side's share of the border width; all 0 = whole
         public float BorderLine;    // GpuCs.UI.BorderLine
+        public float BarHoverThickness; // what a scrollbar's thumb grows to with the pointer over it; 0 = its own
     }
 
     private Extra[] _extras = new Extra[8];
@@ -117,7 +119,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         extra = default;
         for (int channel = 0; channel < ExtraChannelCount; channel++)
         {
-            bool geometry = channel is <= ShadowSpread or >= TrailX0;
+            bool geometry = channel is <= ShadowSpread or (>= TrailX0 and < BarHover);
             extra.Tracks[channel].RestDelta = geometry ? GeometryRestDelta : ColorRestDelta;
         }
 
@@ -417,6 +419,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     public ColorF SelectionColor { get; private set; } = new(0.30f, 0.50f, 0.95f, 0.45f);
     public ColorF ScrollbarColor { get; private set; } = new(1, 1, 1, 0.28f);
     public ColorF ScrollbarActiveColor { get; private set; } = new(1, 1, 1, 0.55f);
+    public ColorF ScrollbarHoverColor { get; private set; } = new(1, 1, 1, 0.28f);
     /// <summary>The wavy line under misspelled words.</summary>
     public ColorF SpellErrorColor { get; private set; } = new(1f, 0.33f, 0.33f);
     /// <summary>Find matches, behind the text.</summary>
@@ -426,7 +429,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
     // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
     // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
-    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 7];
+    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 8];
     private bool _windowColorsSet;
     private int _windowColorsActive;
 
@@ -450,6 +453,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             SeedWindowColor(1 + (int)ChromeColor.SpellError, SpellErrorColor);
             SeedWindowColor(1 + (int)ChromeColor.Match, MatchColor);
             SeedWindowColor(1 + (int)ChromeColor.WindowText, WindowTextColor);
+            SeedWindowColor(1 + (int)ChromeColor.ScrollbarHover, ScrollbarHoverColor);
         }
 
         int start = slot * 4;
@@ -503,6 +507,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         SpellErrorColor = WindowColor(1 + (int)ChromeColor.SpellError, time);
         MatchColor = WindowColor(1 + (int)ChromeColor.Match, time);
         WindowTextColor = WindowColor(1 + (int)ChromeColor.WindowText, time);
+        ScrollbarHoverColor = WindowColor(1 + (int)ChromeColor.ScrollbarHover, time);
     }
 
     // Advances the window colours; returns how many channels still move.
@@ -1638,8 +1643,14 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             VisualProperty.ShadowColor => (ShadowRed, 4),
             VisualProperty.GradientColor => (GradientRed, 4),
             VisualProperty.BoundsTrail => (TrailX0, 4),
+            VisualProperty.ScrollbarHover => (BarHover, 1),
             _ => (GradientAngle, 1),
         };
+        if (command.Property == VisualProperty.ScrollbarHover)
+        {
+            extra.BarHoverThickness = command.Value.Y;
+        }
+
         if (command.Property == VisualProperty.Gradient)
         {
             extra.Gradient = (UI.GradientKind)(int)command.Value.Y;
@@ -2950,6 +2961,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
     private void BuildSceneOnce(Scene.Scene scene, double time)
     {
+        _sceneTime = time;
         scene.Clear();
         for (int world = 1; world < _worldCount; world++)
         {
@@ -3325,12 +3337,27 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
     }
 
+    private double _sceneTime; // the time the scene being built is drawn at
+
     private void EmitBar(Scene.Scene scene, int container)
     {
         ref Visual visual = ref _visuals[container];
         ref Frame frame = ref _frame[container];
         scene.CurrentTransform = frame.World;
         scene.CurrentClipRadii = frame.ClipRadii;
+        // With the pointer over its bar the thumb widens towards the content and takes the hover colour.
+        float hover = 0;
+        float thickness = visual.ScrollbarSize;
+        if (visual.Extra != 0)
+        {
+            ref Extra extra = ref _extras[visual.Extra - 1];
+            hover = Math.Clamp((float)extra.Tracks[BarHover].Value(_sceneTime), 0, 1);
+            if (extra.BarHoverThickness > thickness)
+            {
+                thickness += (extra.BarHoverThickness - thickness) * hover;
+            }
+        }
+
         for (int axis = 0; axis < 2; axis++)
         {
             double offset = axis == 0 ? visual.BaseScrollX : visual.BaseScrollY;
@@ -3342,15 +3369,18 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 extent.Y = visual.ScrollDocument;
             }
 
-            if (!Scrollbars.Thumb(frame.Rect, extent, visual.ScrollbarSize, axis, offset, out RectF thumb))
+            if (!Scrollbars.Thumb(frame.Rect, extent, thickness, axis, offset, out RectF thumb))
             {
                 continue;
             }
 
+            ColorF color = visual.ScrollbarDragging
+                ? ScrollbarActiveColor
+                : ScrollbarColor.Mix(ScrollbarHoverColor, hover);
             ref QuadPrimitive quad = ref scene.AddQuad();
             quad.Bounds = new Vector4(thumb.X, thumb.Y, thumb.Width, thumb.Height);
-            quad.CornerRadii = new Vector4(visual.ScrollbarSize * 0.5f);
-            quad.Background = (visual.ScrollbarDragging ? ScrollbarActiveColor : ScrollbarColor).ToVector4();
+            quad.CornerRadii = new Vector4(thickness * 0.5f);
+            quad.Background = color.ToVector4();
             quad.BorderColor = default;
             quad.BorderWidth = 0;
             quad.GlyphScale = 0;

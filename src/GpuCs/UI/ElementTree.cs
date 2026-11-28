@@ -899,6 +899,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now, fade));
+        ColorF barHover = theme.ScrollbarHover.A > 0 ? theme.ScrollbarHover : theme.Scrollbar;
+        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarHover, barHover, _now, fade));
         ColorF spellError = theme.SpellError.A > 0 ? theme.SpellError : theme.Error;
         Send(CompositorCommand.Chrome(ChromeColor.SpellError, spellError, _now, fade));
         ColorF match = theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f };
@@ -5602,6 +5604,122 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
+        if (!FindBar(hitVisualId, x, y, snapshot, out BarHit bar))
+        {
+            return false;
+        }
+
+        int index = bar.Node;
+        int axis = bar.Axis;
+        RectF rect = bar.Rect;
+        bool vertical = axis == 1;
+        double scrolled = axis == 0 ? bar.Offset.X : _nodes[index].VOrigin + bar.Offset.Y;
+        Scrollbars.Thumb(rect, bar.Extent, _nodes[index].Layout.Scrollbar, axis, scrolled, out RectF thumb);
+        float pointer = vertical ? bar.At.Y : bar.At.X;
+        float start = vertical ? thumb.Y : thumb.X;
+        float length = vertical ? thumb.Height : thumb.Width;
+        if (pointer >= start && pointer < start + length)
+        {
+            _dragScroller = index;
+            _dragPending = false;
+            _dragSentOffset = scrolled;
+            _dragAxis = axis;
+            _dragGrab = pointer - start;
+            _dragRect = rect;
+            _dragToLocal = bar.ToLocal;
+            Send(CompositorCommand.ScrollTo(index + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
+        }
+        else
+        {
+            float page = (vertical ? rect.Height : rect.Width) * PageFraction;
+            float delta = pointer < start ? -page : page;
+            float byX = axis == 0 ? delta : float.NaN;
+            float byY = axis == 1 ? delta : float.NaN;
+            Send(CompositorCommand.ScrollTo(index + 1, byX, byY, ScrollToMode.AnimateBy, now));
+        }
+
+        return true;
+    }
+
+    /// <summary>How the thumb widens and lights with the pointer over its bar, when the theme asks it to.</summary>
+    public static readonly SpringSpec ScrollbarHoverSpring = new(0.18, 0);
+
+    private int _barHovered = -1; // the scroller whose bar the pointer is over, -1 for none
+
+    /// <summary>
+    /// The scroller whose bar the pointer is over (its node), or -1; followed only when the theme widens or lights one.
+    /// </summary>
+    public int ScrollbarHovered => _barHovered;
+
+    private bool BarHoverShows =>
+        _theme is { } theme && (theme.ScrollbarHoverThickness > 0 || theme.ScrollbarHover.A > 0);
+
+    /// <summary>
+    /// Pointer moved, no thumb held: widens and lights the bar it's over, and lets go of the one it left, when the
+    /// theme sets <see cref="Theme.ScrollbarHoverThickness"/> or <see cref="Theme.ScrollbarHover"/>. A held thumb
+    /// stays lit until it's let go and the pointer moves off it.
+    /// </summary>
+    public void ScrollbarHover(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)
+    {
+        if (!BarHoverShows || _dragScroller >= 0)
+        {
+            return;
+        }
+
+        int over = FindBar(hitVisualId, x, y, snapshot, out BarHit bar) ? bar.Node : -1;
+        SetBarHovered(over, now);
+    }
+
+    /// <summary>The pointer left the window: the bar it was over goes back to rest.</summary>
+    public void ScrollbarHoverLeave(double now)
+    {
+        if (_dragScroller < 0)
+        {
+            SetBarHovered(-1, now);
+        }
+    }
+
+    private void SetBarHovered(int node, double now)
+    {
+        if (node == _barHovered)
+        {
+            return;
+        }
+
+        _now = now;
+        float thickness = _theme?.ScrollbarHoverThickness ?? 0;
+        if (_barHovered >= 0 && _barHovered < _nodes.Length)
+        {
+            var rest = new Vector4(0, thickness, 0, 0);
+            int left = _barHovered + 1;
+            Send(CompositorCommand.Animate(left, VisualProperty.ScrollbarHover, rest, ScrollbarHoverSpring, now));
+        }
+
+        _barHovered = node;
+        if (node >= 0)
+        {
+            var over = new Vector4(1, thickness, 0, 0);
+            Send(CompositorCommand.Animate(node + 1, VisualProperty.ScrollbarHover, over, ScrollbarHoverSpring, now));
+        }
+    }
+
+    private struct BarHit
+    {
+        public int Node;
+        public int Axis;
+        public RectF Rect;
+        public Vector2 Extent;
+        public Vector2 At;
+        public Vector2 Offset;
+        public Matrix3x2 ToLocal;
+    }
+
+    // The bar under a window point: the innermost scroller showing one there, in its own coordinates. A bar takes the
+    // pointer ScrollbarHitSlop either side of it, and as far in as the theme widens it on hover.
+    private bool FindBar(int hitVisualId, float x, float y, PresentationSnapshot snapshot, out BarHit bar)
+    {
+        bar = default;
+        float hoverThickness = _theme?.ScrollbarHoverThickness ?? 0;
         for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
         {
             ref Node node = ref _nodes[index];
@@ -5629,44 +5747,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 bars = true;
-                const float HitSlop = 2 * ScrollbarHitSlop;
+                // Widened on hover, the bar reaches further into the content, and so does where it takes the pointer.
+                float grow = MathF.Max(0, hoverThickness - node.Layout.Scrollbar);
+                float reach = grow + ScrollbarHitSlop;
+                float across = reach + ScrollbarHitSlop;
                 RectF hit = axis == 1
-                    ? new RectF(track.X - ScrollbarHitSlop, track.Y, track.Width + HitSlop, track.Height)
-                    : new RectF(track.X, track.Y - ScrollbarHitSlop, track.Width, track.Height + HitSlop);
+                    ? new RectF(track.X - reach, track.Y, track.Width + across, track.Height)
+                    : new RectF(track.X, track.Y - reach, track.Width, track.Height + across);
                 if (!hit.Contains(at.X, at.Y))
                 {
                     continue;
                 }
 
-                bool vertical = axis == 1;
-                double scrolled = axis == 0 ? offset.X : node.VOrigin + offset.Y;
-                Scrollbars.Thumb(rect, extent, node.Layout.Scrollbar, axis, scrolled, out RectF thumb);
-                float pointer = vertical ? at.Y : at.X;
-                float start = vertical ? thumb.Y : thumb.X;
-                float length = vertical ? thumb.Height : thumb.Width;
-                if (pointer >= start && pointer < start + length)
+                bar = new BarHit
                 {
-                    _dragScroller = index;
-                    _dragPending = false;
-                    _dragSentOffset = scrolled;
-                    _dragAxis = axis;
-                    _dragGrab = pointer - start;
-                    _dragRect = rect;
-                    _dragToLocal = toLocal;
-                    Send(CompositorCommand.ScrollTo(
-                        index + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
-                }
-                else
-                {
-                    float page = (axis == 1 ? rect.Height : rect.Width) * PageFraction;
-                    float delta = pointer < start ? -page : page;
-                    float byX = axis == 0 ? delta : float.NaN;
-                    float byY = axis == 1 ? delta : float.NaN;
-                    Send(CompositorCommand.ScrollTo(index + 1, byX, byY, ScrollToMode.AnimateBy, now));
-                }
-
+                    Node = index,
+                    Axis = axis,
+                    Rect = rect,
+                    Extent = extent,
+                    At = at,
+                    Offset = offset,
+                    ToLocal = toLocal,
+                };
                 return true;
             }
+
             // The innermost container showing a bar owns the press; one with nothing to scroll shows none, and an
             // outer list's bar over it still takes the press.
             if (bars)

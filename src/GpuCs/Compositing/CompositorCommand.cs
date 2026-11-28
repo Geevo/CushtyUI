@@ -167,6 +167,8 @@ public enum ChromeColor : byte
     Selection, Scrollbar, ScrollbarActive, SpellError, Match,
     /// <summary>The theme's text: a frame of the window's own mixes its outline from it and the background.</summary>
     WindowText,
+    /// <summary>A scrollbar thumb with the pointer over its bar, when the theme widens or lights it.</summary>
+    ScrollbarHover,
 }
 
 public enum ScrollToMode : byte
@@ -216,6 +218,12 @@ public enum VisualProperty : byte
     /// on this one's: it stretches as it moves and catches up.
     /// </summary>
     BoundsTrail,
+    /// <summary>
+    /// A scroll container's bar with the pointer over it: x = 1 over it and 0 not (animated), y the thickness its
+    /// thumb grows to (logical px; 0 or less keeps its own). The thumb's colour moves to
+    /// <see cref="ChromeColor.ScrollbarHover"/> with it.
+    /// </summary>
+    ScrollbarHover,
     /// <summary>
     /// Drawn transform: translate x, y (logical px), scale x, y. With any transform the visual places what is under it.
     /// </summary>

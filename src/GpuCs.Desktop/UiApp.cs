@@ -1020,6 +1020,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 }
 
                 int over = ui.HitTest(platformEvent.X, platformEvent.Y);
+                tree.ScrollbarHover(over, platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now);
                 tree.PointerMove(over, ui.Now);
                 if (tree.WantsHover(over))
                 {
@@ -1270,6 +1271,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
                 if (tree.ScrollbarPointerUp(ui.Now))
                 {
+                    // Let go off the bar, the thumb goes back to rest; over it, it stays wide.
+                    int under = ui.HitTest(platformEvent.X, platformEvent.Y);
+                    tree.ScrollbarHover(under, platformEvent.X, platformEvent.Y, ui.Snapshot, ui.Now);
                     break;
                 }
 
@@ -1335,6 +1339,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 }
 
                 tree.PointerLeave(ui.Now);
+                tree.ScrollbarHoverLeave(ui.Now);
                 if (tree.WantsHover(-1))
                 {
                     _hoverPending = true;

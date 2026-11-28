@@ -102,6 +102,20 @@ public sealed record Theme
     /// <summary>Overlay scrollbar thumbs, at rest and while dragged.</summary>
     public ColorF Scrollbar { get; init; }
     public ColorF ScrollbarActive { get; init; }
+
+    /// <summary>
+    /// A thumb with the pointer over its bar; transparent (the default) keeps the colour it has at rest. The thumb
+    /// moves to it on <see cref="ElementTree.ScrollbarHoverSpring"/>, as it does to
+    /// <see cref="ScrollbarHoverThickness"/>.
+    /// </summary>
+    public ColorF ScrollbarHover { get; init; }
+
+    /// <summary>
+    /// What a thumb widens to, towards the content, with the pointer over its bar (logical px), and how far from its
+    /// edge the bar takes a press: a thin bar that's easy to grab. 0 (the default) keeps each bar as thick as
+    /// <c>Scrollbars()</c> made it.
+    /// </summary>
+    public float ScrollbarHoverThickness { get; init; }
     /// <summary>Laid over the window behind a <c>Dialog</c>.</summary>
     public ColorF Scrim { get; init; }
 
