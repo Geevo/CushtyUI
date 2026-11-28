@@ -75,6 +75,11 @@ public static class DesktopHost
         }
 
         long launchStart = Stopwatch.GetTimestamp();
+        if (options.AppId != null)
+        {
+            Sdl3Window.AppId = options.AppId; // read as each window opens
+        }
+
         var clock = new SystemAnimationClock();
         // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
         Sdl3Window? wakeOnPreferences = null;

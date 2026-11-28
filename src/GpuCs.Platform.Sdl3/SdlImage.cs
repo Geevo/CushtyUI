@@ -40,7 +40,16 @@ public sealed unsafe partial class SdlImage : IImageDecoder
         }
     }
 
-    public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
+    public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error) =>
+        TryDecode(data, drawnWidth: 0, drawnHeight: 0, out width, out height, out rgba, out error);
+
+    /// <summary>
+    /// Decodes <paramref name="data"/> as <see cref="TryDecode(ReadOnlySpan{byte}, out int, out int, out byte[], out
+    /// string?)"/> does, but an SVG is drawn <paramref name="drawnWidth"/> × <paramref name="drawnHeight"/> px rather
+    /// than at the size it states, as a window's icon is; other images come at their own size. 0 for the stated size.
+    /// </summary>
+    public bool TryDecode(ReadOnlySpan<byte> data, int drawnWidth, int drawnHeight, out int width, out int height,
+        out byte[] rgba, out string? error)
     {
         (width, height, rgba, error) = (0, 0, [], null);
         bool sized = ImageHeader.TryReadSize(data, out long statedWidth, out long statedHeight);
@@ -49,10 +58,21 @@ public sealed unsafe partial class SdlImage : IImageDecoder
             return false;
         }
 
-        // An SVG is drawn into the size its header states, so nanosvg can't be asked for more whatever it reads.
+        if (drawnWidth > 0 && drawnHeight > 0 && ImageHeader.TooLarge(drawnWidth, drawnHeight, out error))
+        {
+            return false;
+        }
+
+        // An SVG is drawn into the size its header states, or the size asked for, so nanosvg can't be asked for more
+        // whatever it reads.
         bool svg = ImageHeader.IsSvg(data);
         int svgWidth = sized ? (int)statedWidth : SvgDefaultWidth;
         int svgHeight = sized ? (int)statedHeight : SvgDefaultHeight;
+        if (drawnWidth > 0 && drawnHeight > 0)
+        {
+            (svgWidth, svgHeight) = (drawnWidth, drawnHeight);
+        }
+
         if (svg && SvgViewBox.Add(data) is { } boxed)
         {
             data = boxed;

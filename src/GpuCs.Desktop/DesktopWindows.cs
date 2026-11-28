@@ -47,6 +47,8 @@ internal sealed class DesktopWindows(
     private readonly ConcurrentQueue<(UiContext Ui, FileDialogResult Result)> _dialogs = new();
     private UiContext.QuitFlag? _quit;
     private bool _wake;
+    private WindowIcon? _icon;
+    private bool _iconRead;
 
     /// <summary>The OS's reduced motion and text size, given to each window as it's made.</summary>
     public SystemPreferences? Preferences { get; init; }
@@ -149,11 +151,31 @@ internal sealed class DesktopWindows(
         return (int)Math.Clamp(milliseconds, 0, int.MaxValue);
     }
 
+    // The app's icon on a window as it opens, decoded with the first. A bad image is said once and the window kept.
+    private void SetIcon(Sdl3Window window)
+    {
+        if (!_iconRead && _options.Icon != null)
+        {
+            _iconRead = true;
+            _icon = WindowIcon.Decode(_options.Icon, _options.IconSize, Imaging.ImageSource.Decoder, out string? error);
+            if (_icon == null)
+            {
+                Console.Error.WriteLine("[gpu-cs] warning: the app's icon can't be read: " + error);
+            }
+        }
+
+        if (_icon is { } icon)
+        {
+            window.SetIcon(icon.Width, icon.Height, icon.Rgba);
+        }
+    }
+
     public DesktopWindow Create(AppWindow handle, bool show)
     {
         WindowOptions options = handle.Options;
         var window = new Sdl3Window(options.Title, options.Width, options.Height, options.Resizable, options.Frame);
         LaunchTimeline.Mark("sdl window");
+        SetIcon(window);
         if (options.MinWidth > 0 || options.MinHeight > 0)
         {
             window.SetMinimumSize(options.MinWidth, options.MinHeight);

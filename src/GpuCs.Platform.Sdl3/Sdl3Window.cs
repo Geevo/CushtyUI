@@ -977,6 +977,74 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
     }
 
+    // SDL_PROP_APP_METADATA_IDENTIFIER_STRING, which SDL_APP_ID overrides.
+    private const string AppIdentifier = "SDL.app.metadata.identifier";
+    private const uint IconPixelFormat = 0x16762004; // SDL_PIXELFORMAT_ABGR8888: bytes R, G, B, A on little-endian
+
+    /// <summary>
+    /// The app's identifier for the desktop, as "org.example.Viewer": on Wayland each window's app_id and on X11
+    /// its WM_CLASS, which the desktop matches to the app's .desktop file for its name and icon in the task bar and
+    /// groups its windows by. Read as each window opens, so set it before the first; null for SDL's default, the
+    /// executable's name. An SDL_APP_ID in the environment wins.
+    /// </summary>
+    public static string? AppId
+    {
+        get
+        {
+            Sdl.EnsureResolver();
+            fixed (byte* name = Utf8(AppIdentifier))
+            {
+                return Marshal.PtrToStringUTF8((nint)Sdl.SDL_GetAppMetadataProperty(name));
+            }
+        }
+
+        set
+        {
+            Sdl.EnsureResolver();
+            fixed (byte* name = Utf8(AppIdentifier))
+            {
+                if (value == null)
+                {
+                    Sdl.SDL_SetAppMetadataProperty(name, null);
+                    return;
+                }
+
+                fixed (byte* id = Utf8(value))
+                {
+                    Sdl.SDL_SetAppMetadataProperty(name, id);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The window's icon, <paramref name="width"/> × <paramref name="height"/> straight-alpha RGBA, rows top to
+    /// bottom, which SDL copies: in the title bar, the task bar and the window switcher. One image, as SDL's X11 and
+    /// Windows backends take only the first and its Wayland backend adds only larger ones, which the desktop scales
+    /// down. On Wayland the compositor needs xdg-toplevel-icon (KWin has it; where it's missing the icon of the
+    /// .desktop file named by <see cref="AppId"/> is shown): false where it can't be set.
+    /// </summary>
+    public bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        if (width <= 0 || height <= 0 || rgba.Length < width * height * 4)
+        {
+            return false;
+        }
+
+        fixed (byte* pixels = rgba)
+        {
+            SdlSurface* surface = Sdl.SDL_CreateSurfaceFrom(width, height, IconPixelFormat, pixels, width * 4);
+            if (surface == null)
+            {
+                return false;
+            }
+
+            bool set = Sdl.SDL_SetWindowIcon(Handle, surface) != 0;
+            Sdl.SDL_DestroySurface(surface);
+            return set;
+        }
+    }
+
     /// <summary>The OS's light or dark preference (Unknown where it reports none).</summary>
     public static UI.SystemTheme SystemTheme => Sdl.SDL_GetSystemTheme() switch
     {

@@ -505,5 +505,18 @@ internal static unsafe partial class Sdl
     [LibraryImport(Lib)]
     public static partial void SDL_DestroySurface(SdlSurface* surface);
 
+    [LibraryImport(Lib)]
+    public static partial SdlSurface* SDL_CreateSurfaceFrom(
+        int width, int height, uint format, void* pixels, int pitch);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowIcon(nint window, SdlSurface* icon);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetAppMetadataProperty(byte* name, byte* value);
+
+    [LibraryImport(Lib)]
+    public static partial byte* SDL_GetAppMetadataProperty(byte* name);
+
     public static string GetError() => Marshal.PtrToStringUTF8((nint)SDL_GetError()) ?? "unknown SDL error";
 }

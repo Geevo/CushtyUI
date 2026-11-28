@@ -15,6 +15,21 @@ public sealed record DesktopOptions
     /// Who draws the main window's frame: the system, or the app (<see cref="WindowOptions.Frame"/>).
     /// </summary>
     public GpuCs.Platform.WindowFrame Frame { get; init; }
+    /// <summary>
+    /// The app's identifier for the desktop, reverse-DNS as "org.example.Viewer": on Wayland the windows' app_id and
+    /// on X11 their WM_CLASS, which the desktop matches to the app's .desktop file of that name for its name and icon
+    /// in the task bar, and groups its windows by. Null for SDL's default, the executable's name.
+    /// </summary>
+    public string? AppId { get; init; }
+    /// <summary>
+    /// The windows' icon, in the title bar, the task bar and the window switcher: an encoded image, PNG, SVG or any
+    /// other the image decoder reads. An SVG is drawn <see cref="IconSize"/> px square; other images come at their own
+    /// size, and the desktop scales them. Null for the system's default. On Wayland it needs a compositor with
+    /// xdg-toplevel-icon (KWin has it); elsewhere the icon of the .desktop file <see cref="AppId"/> names is shown.
+    /// </summary>
+    public byte[]? Icon { get; init; }
+    /// <summary>The px an SVG <see cref="Icon"/> is drawn at, square.</summary>
+    public int IconSize { get; init; } = 128;
     public PresentPacing Pacing { get; init; } = PacingFromEnvironment();
     /// <summary>Print a one-line frame report every second while frames are being produced.</summary>
     public bool LiveStats { get; init; } = true;
