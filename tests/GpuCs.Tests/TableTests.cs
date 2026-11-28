@@ -21,6 +21,7 @@ internal sealed class TableApp : UiApp<TableMsg>
     public int Sorts, Resizes, Activated = -1;
     public TableAction Last;
     public int FocusOnActivate = -1; // an Enter opens a folder: the app chooses this row of what it lists
+    public ElementTree<TableMsg> AppTree => Tree;
 
     protected override void Render(Ui<TableMsg> ui)
     {

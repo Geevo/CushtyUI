@@ -52,6 +52,35 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
+    // The cell of a row that the keyboard is on, in a table that selects cells, or -1.
+    private int ActiveCellOf(int row)
+    {
+        for (int child = _nodes[row].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Alive && _nodes[child].Part == ControlPart.ActiveCell)
+            {
+                return child;
+            }
+        }
+
+        return -1;
+    }
+
+    // The cell of a row shown for a column, by its place in the order the columns are shown, or -1.
+    private int CellOf(int row, TableState table, int column)
+    {
+        int place = table.ColumnOrder.IndexOf(column);
+        for (int child = _nodes[row].FirstChild; child >= 0 && place >= 0; child = _nodes[child].NextSibling)
+        {
+            if (place-- == 0)
+            {
+                return child;
+            }
+        }
+
+        return -1;
+    }
+
     private int ListOf(int node)
     {
         for (; node >= 0; node = _nodes[node].Parent)
@@ -105,6 +134,29 @@ public sealed partial class ElementTree<TMsg>
         SyncPaint(row, interaction: false);
     }
 
+    // The cell the ring went round last, in a table that selects cells.
+    private int _ringedCell = -1;
+
+    // After an update, in a table that selects cells: a key focuses a row before the render that chooses its cell, so
+    // the row took the ring meanwhile; once the row has its cell, the ring is repainted onto it.
+    private void RingChosenCell()
+    {
+        bool cells = _focused >= 0
+            && _nodes[_focused].Part == ControlPart.TableRow
+            && _controls[_focused] is TableState { CellSelection: true };
+        int cell = cells ? ActiveCellOf(_focused) : -1;
+        if (cell == _ringedCell)
+        {
+            return;
+        }
+
+        _ringedCell = cell;
+        if (cells)
+        {
+            SyncPaint(_focused, interaction: false);
+        }
+    }
+
     // Moves the keyboard to a row: focuses it if realised (revealing it), else reveals where it will be and lets the
     // list hold the focus until the row comes.
     // Centred: a row out of view is scrolled to the middle rather than to the nearer edge (type-ahead's).
@@ -142,7 +194,8 @@ public sealed partial class ElementTree<TMsg>
         message = default;
         int node = NodeOf(hitVisualId);
         int chevron = -1;
-        for (; node >= 0; node = _nodes[node].Parent)
+        int cell = -1;
+        for (; node >= 0; cell = node, node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
             {
@@ -172,12 +225,13 @@ public sealed partial class ElementTree<TMsg>
 
         _now = now;
         LastCommands = 0;
-        PressRow(node, chevron >= 0, modifiers, clicks, out message);
+        PressRow(node, chevron >= 0, modifiers, clicks, out message, cell);
         return true;
     }
 
-    // A press on a row (or its chevron): selects, toggles or activates, and focuses the row without a ring.
-    private void PressRow(int node, bool chevron, KeyModifiers modifiers, int clicks, out TMsg message)
+    // A press on a row (or its chevron, or one of its cells): selects, toggles or activates, and focuses the row
+    // without a ring.
+    private void PressRow(int node, bool chevron, KeyModifiers modifiers, int clicks, out TMsg message, int cell = -1)
     {
         int list = _nodes[node].Parent;
         int row = _nodes[node].OptionIndex;
@@ -203,6 +257,13 @@ public sealed partial class ElementTree<TMsg>
         }
         else if (_controls[node] is TableState table)
         {
+            if (table.CellSelection)
+            {
+                // One cell, so one row: Ctrl and Shift add none.
+                modifiers = KeyModifiers.None;
+                table.FocusColumn = cell >= 0 ? ColumnOfCell(node, table, cell) : table.FocusColumn;
+            }
+
             bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
             bool shift = (modifiers & KeyModifiers.Shift) != 0;
             bool second = clicks == 2; // its first click did the selecting; this one opens the row
@@ -235,6 +296,19 @@ public sealed partial class ElementTree<TMsg>
         }
 
         FocusRow(list, row, quiet: true);
+    }
+
+    // The column a row's cell is shown for: the cells are in the order the columns are shown.
+    private int ColumnOfCell(int row, TableState table, int cell)
+    {
+        int place = 0;
+        for (int child = _nodes[row].FirstChild; child >= 0 && child != cell; child = _nodes[child].NextSibling)
+        {
+            place++;
+        }
+
+        ReadOnlySpan<int> order = table.ColumnOrder;
+        return place < order.Length ? order[place] : table.FocusColumn;
     }
 
     /// <summary>
@@ -315,6 +389,12 @@ public sealed partial class ElementTree<TMsg>
         }
         else if (_controls[list] is TableState table)
         {
+            if (table.CellSelection)
+            {
+                modifiers = KeyModifiers.None;
+                table.FocusColumn = table.FocusColumn >= 0 ? table.FocusColumn : table.ColumnOrder[0];
+            }
+
             bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
             bool shift = (modifiers & KeyModifiers.Shift) != 0;
             if (shift)
@@ -521,6 +601,12 @@ public sealed partial class ElementTree<TMsg>
         int row = IsListRow(_focused) ? _nodes[_focused].OptionIndex : table.FocusRow;
         switch (key)
         {
+            case Keys.Left or Keys.Right when table.CellSelection && table.Columns.Length > 0 && table.Count > 0:
+                MoveCell(list, table, row, key == Keys.Left ? -1 : 1);
+                send = true;
+                return true;
+            case Keys.A when ctrl && table.CellSelection:
+                return true; // one cell is chosen at a time
             case Keys.A when ctrl:
                 table.SelectAll();
                 table.Ask(TableAction.Select, row);
@@ -548,6 +634,28 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return false;
+    }
+
+    // Left or Right in a table that selects cells: the cell beside, in the order the columns are shown, scrolled into
+    // view; its row is chosen if none was.
+    private void MoveCell(int list, TableState table, int row, int places)
+    {
+        row = Math.Clamp(row, 0, table.Count - 1);
+        table.FocusColumn = table.FocusColumn >= 0
+            ? table.ColumnBeside(table.FocusColumn, places)
+            : table.ColumnOrder[0];
+        table.ClearSelection();
+        table.Select(row);
+        table.Anchor = row;
+        table.FocusRow = row;
+        table.Ask(TableAction.Select, row);
+        FocusRow(list, row, quiet: false);
+        int node = RowNode(list, row);
+        int cell = node >= 0 ? CellOf(node, table, table.FocusColumn) : -1;
+        if (cell >= 0)
+        {
+            RevealInScroller(cell);
+        }
     }
 
     // A click on a sortable column title: sort by it, or the other way if it is the sorted one.

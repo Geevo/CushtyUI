@@ -209,7 +209,8 @@ means the dialog's element (`click "Refund" button`).
   Without FitRows it fills its parent and scrolls, for a long list in a pane. `MovableColumns = true` lets titles
   be dragged to move their columns (`table.ColumnOrder`); with `ScrollSideways = true`, `PinnedAtStart = 1` keeps
   the first column in place as the rest scroll sideways under it. `Striped = true` stripes the rows, and
-  `Density = TableDensity.Compact` (or `Large`) sets them closer or further apart.
+  `Density = TableDensity.Compact` (or `Large`) sets them closer or further apart. `CellSelection = true` chooses
+  cells rather than rows, the arrow keys moving across and down; read the cell from `FocusRow` and `FocusColumn`.
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Stripe Selection FocusRing
   Scrim`;

@@ -536,6 +536,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         DropDisabledInteraction();
         CheckHeld();
         RestoreListFocus();
+        RingChosenCell();
         SyncToasts();
         if (themeChanged)
         {
@@ -5176,6 +5177,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void SyncPaint(int index, bool interaction)
     {
+        // A table that selects cells rings the chosen cell for its row: the cell's paint goes with the row's focus.
+        if (_nodes[index].Part == ControlPart.TableRow && _controls[index] is TableState { CellSelection: true })
+        {
+            int cell = ActiveCellOf(index);
+            if (cell >= 0)
+            {
+                SyncPaint(cell, interaction);
+            }
+        }
+
         ref Node node = ref _nodes[index];
         ref PaintStyle paint = ref node.Paint;
         ColorF fill = paint.Fill;

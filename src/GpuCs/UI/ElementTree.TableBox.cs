@@ -92,7 +92,9 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        if (node < 0 || _controls[node] is not TableState { Selectable: true, SelectionBox: true } table)
+        // A table that chooses cells chooses one: no box.
+        if (node < 0
+            || _controls[node] is not TableState { Selectable: true, SelectionBox: true, CellSelection: false } table)
         {
             return false;
         }

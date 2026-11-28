@@ -138,6 +138,12 @@ public sealed partial class ElementTree<TMsg>
             return _nodes[field].Parent;
         }
 
+        if (_nodes[field].Part == ControlPart.TableRow && _controls[field] is TableState { CellSelection: true })
+        {
+            int cell = ActiveCellOf(field);
+            return cell >= 0 ? cell : field;
+        }
+
         if (_nodes[field].Part != ControlPart.FieldText)
         {
             return field;

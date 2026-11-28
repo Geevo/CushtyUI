@@ -353,8 +353,11 @@ public sealed partial class Ui<TMsg>
         }
 
         bool selected = state.Selectable && state.IsSelected(row);
+
+        // A table that selects cells fills the chosen cell, not its row.
+        bool filled = selected && !state.CellSelection;
         bool stripe = state.Striped && row % 2 == 1;
-        ColorF fill = (selected, stripe) switch
+        ColorF fill = (filled, stripe) switch
         {
             (true, _) => Theme.Selection,
             (_, true) => Theme.Stripe,
@@ -365,7 +368,7 @@ public sealed partial class Ui<TMsg>
             .Role(Role.TableRow, selected);
         if (state.Selectable)
         {
-            item.HoverFill(selected ? Theme.Selection : Theme.Hover).OnClick(body.Click);
+            item.HoverFill(filled ? Theme.Selection : Theme.Hover).OnClick(body.Click);
         }
 
         if (state.ScrollSideways)
@@ -374,7 +377,7 @@ public sealed partial class Ui<TMsg>
         }
 
         ref ElementDesc<TMsg> desc = ref Items[item.Index];
-        desc.KeepsSelection = selected;
+        desc.KeepsSelection = filled;
         desc.Part = ControlPart.TableRow;
         desc.Control = state;
         desc.OptionIndex = row;
@@ -398,6 +401,7 @@ public sealed partial class Ui<TMsg>
     private void SizeCells(int row)
     {
         var state = (TableState)Items[row].Control!;
+        bool focusRow = state.CellSelection && state.Selectable && Items[row].OptionIndex == state.FocusRow;
         int column = 0;
         for (int child = Items[row].FirstChild;
              child >= 0 && column < state.Widths.Length;
@@ -431,11 +435,29 @@ public sealed partial class Ui<TMsg>
             {
                 cell.Role = Role.TableCell;
             }
+
+            if (focusRow && column == state.FocusColumn)
+            {
+                ActiveCell(ref cell);
+            }
         }
 
         if (column == state.Widths.Length && !IsInOrder(state.ShownOrder))
         {
             ShowCellsInOrder(row, state.ShownOrder);
+        }
+    }
+
+    // The cell chosen in a table that selects cells: filled as a selected row is, heard as selected, and the one the
+    // focus ring goes round.
+    private void ActiveCell(ref ElementDesc<TMsg> cell)
+    {
+        cell.Paint.Fill = Theme.Selection;
+        cell.Paint.Radius = MathF.Max(0, Theme.Radius - 2);
+        cell.Checked = true;
+        if (cell.Part == ControlPart.None)
+        {
+            cell.Part = ControlPart.ActiveCell;
         }
     }
 

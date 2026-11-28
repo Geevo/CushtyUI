@@ -268,8 +268,8 @@ public sealed partial class ListsPage
         using (Card(ui, 3, "A table",
             "Orders. Click a title to sort by it, again for the other way. Drag a title to move its column, its " +
             "edge to resize it, or double-click the edge to fit what it shows. The first column stays put as the " +
-            "rest scroll sideways. Ctrl and Shift select more than one. Set the rows closer or further apart, and " +
-            "stripe them."))
+            "rest scroll sideways. Ctrl and Shift select more than one. Set the rows closer or further apart, " +
+            "stripe them, or choose cells as a spreadsheet does."))
         {
             using (ui.Row(key: 3).Gap(16).AlignItems(Align.Center))
             {
@@ -283,6 +283,7 @@ public sealed partial class ListsPage
                 }
 
                 ui.Switch(_orderTable.Striped, StripeOrdersCommand, "Striped rows", key: 2);
+                ui.Switch(_orderTable.CellSelection, ChooseCellsCommand, "Choose cells", key: 3);
             }
 
             using (ui.Column(key: 1).Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
@@ -554,6 +555,19 @@ public sealed partial class ListsPage
     private Element<Command> OrderStatus(Ui<Command> ui)
     {
         int count = _orderTable.SelectedCount;
+        if (_orderTable.CellSelection)
+        {
+            int row = _orderTable.FocusRow;
+            int column = _orderTable.FocusColumn;
+            if (count == 0 || column < 0)
+            {
+                return ui.Text("No cell chosen. The arrow keys move across and down.");
+            }
+
+            string title = _orderTable.Columns[column].Header;
+            return ui.Text($"{title} of order #{_orders[_orderRows[row]].Number}");
+        }
+
         if (count == 0)
         {
             return ui.Text("Nothing selected. Up and Down move; Shift extends; Ctrl+A selects all.");
@@ -588,6 +602,15 @@ public sealed partial class ListsPage
     private void PickDensity(int density)
     {
         _orderTable.Density = Densities[density];
+    }
+
+    // Cells or rows: what was chosen goes, as the two don't map onto each other.
+    [Command]
+    private void ChooseCells()
+    {
+        _orderTable.CellSelection = !_orderTable.CellSelection;
+        _orderTable.ClearSelection();
+        _orderTable.FocusColumn = -1;
     }
 
     [Command]

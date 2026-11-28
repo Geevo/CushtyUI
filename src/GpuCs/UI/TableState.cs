@@ -26,7 +26,8 @@ public enum TableAction : byte
 {
     None,
     /// <summary>
-    /// The selection changed (or the focus moved across rows), or a selection box was let go
+    /// The selection changed (or the focus moved across rows, or across cells with
+    /// <see cref="TableState.CellSelection"/>), or a selection box was let go
     /// (<see cref="TableState.Boxing"/> is false again).
     /// </summary>
     Select,
@@ -363,6 +364,29 @@ public sealed class TableState
 
     /// <summary>The row the keyboard is on: Up and Down move from it, Enter activates it. -1 for none.</summary>
     public int FocusRow { get; set; } = -1;
+
+    /// <summary>
+    /// Cells are chosen rather than rows, as in a spreadsheet: a click picks the cell under it, Left and Right move
+    /// across the columns in the order they're shown and Up and Down along the rows, and the chosen cell, at
+    /// <see cref="FocusRow"/> and <see cref="FocusColumn"/>, is filled with <see cref="Theme.Selection"/> and has the
+    /// focus ring round it. One row is selected, the cell's: Ctrl and Shift don't add rows, and there's no selection
+    /// box. Each move sends <see cref="TableAction.Select"/>, and Enter or a double click
+    /// <see cref="TableAction.Activate"/>, the app reading the column from <see cref="FocusColumn"/>. Off by default.
+    /// </summary>
+    public bool CellSelection { get; set; }
+
+    /// <summary>
+    /// The column of the cell chosen with <see cref="CellSelection"/>, an index into <see cref="Columns"/>, or -1
+    /// before one is.
+    /// </summary>
+    public int FocusColumn { get; set; } = -1;
+
+    // The column shown this many places from the given one's (in ColumnOrder), the last or first if past the end.
+    internal int ColumnBeside(int column, int places)
+    {
+        int place = Math.Max(0, _order.AsSpan().IndexOf(column));
+        return _order[Math.Clamp(place + places, 0, _order.Length - 1)];
+    }
 
     /// <summary>Where a Shift range starts.</summary>
     public int Anchor { get; set; } = -1;

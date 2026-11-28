@@ -136,6 +136,8 @@ internal enum ControlPart : byte
     Field,
     // A table's row of titles, which a title dragged to move its column is dropped in.
     ColumnTitles,
+    // The cell the keyboard is on in a table that selects cells: the focus ring goes round it, not its row.
+    ActiveCell,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
