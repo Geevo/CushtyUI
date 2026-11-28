@@ -577,6 +577,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _revealNew.Clear();
+        AskForMoreRows();
         TrackMenus();
         ApplyPendingDay();
         ApplyPendingEdge();
@@ -4175,6 +4176,29 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
     /// boundary, so steady scrolling re-renders once per page, not per frame.
     /// </summary>
+    // A table whose rows on screen, as laid out now, come near its last asks the app for more (TableState.MoreToLoad).
+    private void AskForMoreRows()
+    {
+        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+        {
+            int index = entry.Value;
+            ref Node node = ref _nodes[index];
+            if (node.Part != ControlPart.TableBody || !node.HasRect || _controls[index] is not TableState table)
+            {
+                continue;
+            }
+
+            float stride = node.VRowHeight + node.Layout.Gap;
+            float viewport = MathF.Max(stride, node.Rect.Height - node.Layout.Padding.Vertical);
+            float offset = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
+            int lastShown = (int)MathF.Ceiling((offset + viewport) / stride);
+            if (table.AsksForMore(lastShown))
+            {
+                QueueMessage(_clicks[index]);
+            }
+        }
+    }
+
     private VirtualWindow DesiredWindow(int index, int count, float stride)
     {
         ref Node node = ref _nodes[index];

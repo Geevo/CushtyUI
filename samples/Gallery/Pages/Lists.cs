@@ -10,6 +10,7 @@ using static Parts;
 
 public sealed partial class ListsPage
 {
+    private readonly GalleryApp _gallery;
     private const int PeopleCount = 100_000;
     private const int OrderCount = 100_000;
     private const float PersonRow = 52;
@@ -86,6 +87,25 @@ public sealed partial class ListsPage
     private int _letterCount;
     private readonly TextEditor _peopleSearch = new();
     private int _person = -1; // index into _people
+
+    // Events: read a page at a time, as from a server, while the table scrolls near the last one read.
+    private const int EventPage = 50, EventTotal = 500;
+    private static readonly string[] EventActions =
+    [
+        "signed in", "opened an order", "paid an invoice", "changed a password", "exported a report",
+        "invited a colleague", "left a comment", "closed a ticket",
+    ];
+
+    private readonly TableState _eventTable = new(
+        new TableColumn("Time", 100),
+        new TableColumn("Who", 200),
+        new TableColumn("What", 220))
+    { MoreToLoad = true, Striped = true, Density = TableDensity.Compact };
+
+    private int _eventCount = EventPage;
+
+    /// <summary>How long reading the next page of events takes, in milliseconds.</summary>
+    public int EventDelay { get; set; } = 700;
 
     // Orders: _orderRows maps a table row to an order, in the table's sort.
     private readonly Order[] _orders = MakeOrders();
@@ -239,8 +259,9 @@ public sealed partial class ListsPage
         return root;
     }
 
-    public ListsPage()
+    public ListsPage(GalleryApp gallery)
     {
+        _gallery = gallery;
         FilterPeople();
         SortOrders();
         FlattenTree();
@@ -302,6 +323,28 @@ public sealed partial class ListsPage
             }
 
             OrderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+        }
+
+        using (Card(ui, 6, "A table read as it scrolls",
+            "Events, fifty at a time. As the rows on screen come near the last one read, the table asks for the " +
+            "next fifty and shows a row saying so until they come."))
+        {
+            using (ui.Column(key: 1).Height(240).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
+            using (Element<Command> table = ui.Table(
+                _eventTable,
+                _eventCount,
+                EventsChangedCommand,
+                key: 1,
+                label: "Events"))
+            {
+                VirtualWindow rows = table.RowsOnScreen;
+                for (int row = rows.First; row < rows.End; row++)
+                {
+                    EventItem(ui, row);
+                }
+            }
+
+            EventStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
 
         using (ui.Grid(key: 4).Gap(16).Columns(Track.Fr(2), Track.Fr(3)))
@@ -596,6 +639,58 @@ public sealed partial class ListsPage
     // A person clicked again is let go.
     [Command]
     private void PickPerson(int person) => _person = _person == person ? -1 : person;
+
+    // One event, the latest first: a few minutes apart, back from midnight.
+    private void EventItem(Ui<Command> ui, int row)
+    {
+        const int MinutesApart = 3, MinutesInADay = 24 * 60;
+        int minutes = MinutesInADay - 1 - (row * MinutesApart % MinutesInADay);
+        using (ui.TableRow(_eventTable, row).Begin())
+        {
+            ui.Text($"{minutes / 60:00}:{minutes % 60:00}").Key(1);
+            ui.Text($"{FirstNames[row * 7 % FirstNames.Length]} {LastNames[row * 13 % LastNames.Length]}").Key(2);
+            ui.Text(EventActions[row % EventActions.Length]).Key(3);
+        }
+    }
+
+    private Element<Command> EventStatus(Ui<Command> ui)
+    {
+        if (_eventTable.Loading)
+        {
+            return ui.Text($"{_eventCount} of {EventTotal} events read, reading the next {EventPage}");
+        }
+
+        if (_eventTable.MoreToLoad)
+        {
+            return ui.Text($"{_eventCount} of {EventTotal} events read");
+        }
+
+        return ui.Text($"All {EventTotal} events read");
+    }
+
+    // The table asks for more events: read them on the pool, as a server would answer.
+    [Command]
+    private void EventsChanged()
+    {
+        if (_eventTable.Action != TableAction.LoadMore)
+        {
+            return;
+        }
+
+        int delay = EventDelay;
+        _gallery.Run(
+            async () => await System.Threading.Tasks.Task.Delay(delay).ConfigureAwait(false),
+            EventsReadCommand,
+            _ => EventsReadCommand);
+    }
+
+    [Command]
+    private void EventsRead()
+    {
+        _eventCount = Math.Min(_eventCount + EventPage, EventTotal);
+        _eventTable.MoreToLoad = _eventCount < EventTotal;
+        _eventTable.Loading = false;
+    }
 
     // The table selects and resizes by itself; a sort puts the orders in the new order.
     [Command]

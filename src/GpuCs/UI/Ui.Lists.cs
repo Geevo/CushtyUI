@@ -218,11 +218,13 @@ public sealed partial class Ui<TMsg>
         BoxCore().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(Role.Decoration);
 
         float rowHeight = MathF.Max(1, state.RowHeight);
+        // While more rows are fetched, one more after the last says so (LoadingRow); the app's rows stop before it.
+        int rows = state.Loading ? state.Count + 1 : state.Count;
         Element<TMsg> body = ColumnCore().Key("gpu-cs.table.body").FillWidth().Padding(4)
-            .Virtualize(state.Count, rowHeight).Scrollbars();
+            .Virtualize(rows, rowHeight).Scrollbars();
         if (state.FitRows)
         {
-            body.Height((state.Count * rowHeight) + 8);
+            body.Height((rows * rowHeight) + 8);
         }
         else
         {
@@ -246,6 +248,18 @@ public sealed partial class Ui<TMsg>
         bodyDesc.Role = Role.Group;
         bodyDesc.KeyTo = table.Index + 1;
         return body;
+    }
+
+    // The row after the last while more are fetched: a spinner and what it's waiting for, heard as a status.
+    private void LoadingRow(TableState state)
+    {
+        Element<TMsg> row = RowCore().Key("gpu-cs.table.loading").FillWidth().Height(MathF.Max(1, state.RowHeight))
+            .Padding(state.CellPadding, 0).Gap(8).AlignItems(Align.Center).Role(Role.Status).HitTest(false);
+        using (row.Begin())
+        {
+            SpinnerCore().Key(1).Size(16, 16).Label("Loading more rows");
+            TextCore("Loading more rows").Key(2).TextColor(Theme.MutedText).Role(Role.Decoration);
+        }
     }
 
     private void HeaderCell(TableState state, int column, TMsg changed)

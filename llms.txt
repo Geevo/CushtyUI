@@ -211,6 +211,8 @@ means the dialog's element (`click "Refund" button`).
   the first column in place as the rest scroll sideways under it. `Striped = true` stripes the rows, and
   `Density = TableDensity.Compact` (or `Large`) sets them closer or further apart. `CellSelection = true` chooses
   cells rather than rows, the arrow keys moving across and down; read the cell from `FocusRow` and `FocusColumn`.
+  A list read a page at a time: `MoreToLoad = true`, and on `TableAction.LoadMore` fetch the next rows (`Run`),
+  then raise the count and set `MoreToLoad` and `Loading = false`; a row with a spinner shows while they come.
 - Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Stripe Selection FocusRing
   Scrim`;

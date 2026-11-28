@@ -2589,7 +2589,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         bool open = _depth > 1 && _stack[_depth - 1] == index;
         if (open && desc.ChildCount > 0)
         {
-            return desc.Virtual ? new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd) : default;
+            return desc.Virtual ? AppRows(ref desc, new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd)) : default;
         }
 
         if (!open)
@@ -2632,7 +2632,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             ?? new VirtualWindow(0, Math.Min(desc.VirtualCount, (int)MathF.Ceiling(Height / stride) * 2));
         desc.VirtualFirst = window.First;
         desc.VirtualEnd = window.End;
-        return window;
+        return AppRows(ref desc, window);
+    }
+
+    // The rows the app describes: a loading table's last row is its own (LoadingRow), added as the body closes.
+    private static VirtualWindow AppRows(ref ElementDesc<TMsg> desc, VirtualWindow window)
+    {
+        if (desc.Part != ControlPart.TableBody || desc.Control is not TableState { Loading: true } loading)
+        {
+            return window;
+        }
+
+        int end = Math.Min(window.End, loading.Count);
+        return new VirtualWindow(Math.Min(window.First, end), end);
     }
 
     // The rows on screen of a virtual list that is the open element: worked out as Begin() does, with the key and the
@@ -2761,6 +2773,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         else if (part == ControlPart.Field)
         {
             CloseField(_stack[_depth - 1]);
+        }
+        else if (part == ControlPart.TableBody)
+        {
+            ref ElementDesc<TMsg> body = ref Items[_stack[_depth - 1]];
+            if (body.Control is TableState { Loading: true } loading && body.Virtual && body.VirtualEnd > loading.Count)
+            {
+                LoadingRow(loading); // after the app's rows, in the row the body keeps for it
+            }
         }
         else if (Items[_stack[_depth - 1]].MenuPart == MenuPart.Menu)
         {

@@ -106,6 +106,7 @@ public sealed partial class GalleryApp : UiApp
 
     // What the tests drive on the pages that have them.
     internal CustomPage Custom => _custom ??= new CustomPage(this);
+    internal ListsPage Lists => _lists ??= new ListsPage(this);
     internal MailPage Mail => _mail ??= new MailPage(this);
 
     protected override void Render(Ui<Command> ui)
@@ -225,7 +226,7 @@ public sealed partial class GalleryApp : UiApp
                 (_rich ??= new RichPage(this)).Render(ui);
                 break;
             case Page.Lists:
-                (_lists ??= new ListsPage()).Render(ui);
+                Lists.Render(ui);
                 break;
             case Page.Layout:
                 (_layout ??= new LayoutPage(this)).Render(ui);

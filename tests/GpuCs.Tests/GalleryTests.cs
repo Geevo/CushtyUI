@@ -490,6 +490,33 @@ public class GalleryTests
         await Assert.That(host.Semantics().Count(node => node.Role == Role.ListItem)).IsGreaterThan(0);
     }
 
+    [Test]
+    public async Task TheEventsTableReadsTheNextPageWhenScrolledNearItsEnd()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        GalleryApp app = App(Page.Lists);
+        app.Lists.EventDelay = 100;
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        Show(host, "Events", Role.Table);
+        await Assert.That(host.Find("50 of 500 events read")).IsNotNull();
+
+        SemanticNode table = host.Find("Events", Role.Table);
+        host.Wheel(Centre(table).X, Centre(table).Y, 0, 10_000);
+        host.Settle(); // the loading row may be gone already: TableLoadTests looks at it
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (host.Semantics().Any(node => node.Name == "Loading more rows") && clock.Elapsed.TotalSeconds < 10)
+        {
+            Thread.Sleep(1);
+            host.Clock.Set(host.Now + 1.0 / 60);
+            host.Pump();
+        }
+
+        host.Settle();
+        await Assert.That(host.Find("100 of 500 events read")).IsNotNull();
+        await Assert.That(host.Check()).IsEmpty();
+    }
+
     [Test, NotInParallel("atspi")]
     public async Task ScreenReadersTurnTheKnobAndPickAStar()
     {

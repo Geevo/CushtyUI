@@ -47,13 +47,14 @@ public enum TableAction : byte
     /// is the column, and <see cref="TableState.ColumnOrder"/> already says where each now is.
     /// </summary>
     MoveColumn,
+    /// <summary>
+    /// The rows on screen came near the last of <see cref="TableState.Count"/> while
+    /// <see cref="TableState.MoreToLoad"/>: <see cref="TableState.Target"/> is the count, and
+    /// <see cref="TableState.Loading"/> is already true. Fetch the next rows, then add them and set Loading false.
+    /// </summary>
+    LoadMore,
 }
 
-/// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.Table"/>: keep one instance per table and pass it on every render. It holds
-/// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
-/// sorts or filters, it decides what stays selected).
-/// </summary>
 /// <summary>
 /// How close a <see cref="TableState"/>'s rows sit: their height, and the header's and the cells' padding.
 /// </summary>
@@ -67,6 +68,11 @@ public enum TableDensity : byte
     Large,
 }
 
+/// <summary>
+/// App-owned state of a <see cref="Ui{TMsg}.Table"/>: keep one instance per table and pass it on every render. It holds
+/// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
+/// sorts or filters, it decides what stays selected).
+/// </summary>
 public sealed class TableState
 {
     private bool[] _selected = new bool[64];
@@ -545,6 +551,42 @@ public sealed class TableState
         {
             Anchor = count - 1;
         }
+    }
+
+    /// <summary>
+    /// Whether there are rows past <see cref="Count"/> still to fetch, as for a list read a page at a time: the
+    /// table then sends <see cref="TableAction.LoadMore"/> when the rows on screen come within
+    /// <see cref="LoadAhead"/> of the last, once for each count. Set it false when a fetch brings nothing more.
+    /// </summary>
+    public bool MoreToLoad { get; set; }
+
+    /// <summary>
+    /// Whether rows are being fetched: a row with a spinner shows after the last, and no more are asked for. The
+    /// table sets it as it sends <see cref="TableAction.LoadMore"/>; set it false when the rows have come (or the
+    /// fetch failed).
+    /// </summary>
+    public bool Loading { get; set; }
+
+    /// <summary>
+    /// How many rows before the last the rows on screen reach for more to be asked for. 20 by default.
+    /// </summary>
+    public int LoadAhead { get; set; } = 20;
+
+    // The count more rows were last asked for at: asked once for each.
+    private int _askedAt = -1;
+
+    // Whether the rows on screen, up to lastShown, are near enough the last to ask for more; if so, asked now.
+    internal bool AsksForMore(int lastShown)
+    {
+        if (!MoreToLoad || Loading || _askedAt == Count || lastShown < Count - LoadAhead)
+        {
+            return false;
+        }
+
+        _askedAt = Count;
+        Loading = true;
+        Ask(TableAction.LoadMore, Count);
+        return true;
     }
 
     internal void Ask(TableAction action, int target)
