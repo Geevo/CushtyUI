@@ -119,6 +119,38 @@ public class HoverFeedbackTests
         return seen;
     }
 
+    // A hover fade changes a colour and moves nothing, so the frames it takes don't place the window's visuals again:
+    // on a page of 25,000 spans that walk was 0.5 to 0.7 ms a frame of a fade that changed one fill. A fade of
+    // opacity, as an action shown on hover, still places every frame.
+    [Test]
+    public async Task AHoverFadePlacesNothingAgain()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using (var host = new HeadlessHost(
+            new SpacedApp(),
+            new HeadlessOptions { Width = 320, Height = 140, Fonts = fonts }))
+        {
+            host.Settle();
+            host.PointerMove(40, host.Find("Item 0", Role.Button).Bounds.Center.Y);
+            host.Advance(1.0 / 60);
+            int placed = host.Compositor.FramesPlaced;
+            host.Advance(0.1);
+            await Assert.That(host.Compositor.FramesPlaced - placed).IsLessThanOrEqualTo(1);
+        }
+
+        using (var host = new HeadlessHost(
+            new ListApp(),
+            new HeadlessOptions { Width = 320, Height = 140, Fonts = fonts }))
+        {
+            host.Settle();
+            host.PointerMove(40, host.Find("Action 0", Role.Button).Bounds.Center.Y);
+            host.Advance(1.0 / 60);
+            int placed = host.Compositor.FramesPlaced;
+            host.Advance(0.05);
+            await Assert.That(host.Compositor.FramesPlaced - placed).IsGreaterThanOrEqualTo(2);
+        }
+    }
+
     [Test]
     public async Task ItemsWithSpaceBetweenEaseOnAndOff()
     {

@@ -546,6 +546,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     public int CapacityGrowths { get; private set; }
 
     /// <summary>
+    /// Times every visual was placed again (where it is, what clips it, its opacity): a frame where only colours
+    /// changed, a hover fading, reuses the last frame's places.
+    /// </summary>
+    public int FramesPlaced { get; private set; }
+
+    /// <summary>
     /// Incremented whenever a sampled scroll offset changes or a transform moves (each frame it animates, the frame
     /// after, and when one is set). Content then moved under a stationary pointer, so the host re-runs hover hit
     /// testing.
@@ -584,7 +590,22 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     public int ActiveTrackCount { get; private set; }
 
     /// <summary>True when something changed that requires a redraw even if nothing is animating.</summary>
-    public bool NeedsRedraw { get; private set; } = true;
+    public bool NeedsRedraw
+    {
+        get => _needsRedraw;
+        private set
+        {
+            _needsRedraw = value;
+            _frameStale |= value;
+        }
+    }
+
+    private bool _needsRedraw = true;
+
+    // Whether ComputeFrame's placing of every visual may be out of date: anything that asks for a redraw makes it so,
+    // but a colour's command or spring, which changes nothing placed. A hover fading on a page of 25k spans otherwise
+    // placed all of them again each frame (about 0.5 ms), for a fill.
+    private bool _frameStale = true;
 
     /// <summary>Forces one redraw of the current state (after the GPU device was replaced, for example).</summary>
     public void Invalidate() => NeedsRedraw = true;
@@ -1019,6 +1040,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 break;
         }
 
+        bool colourOnly = command.Kind == CommandKind.SetProperty
+            && command.Property is VisualProperty.Fill
+                or VisualProperty.BorderColor
+                or VisualProperty.TextColor
+                or VisualProperty.ShadowColor
+                or VisualProperty.GradientColor;
         bool movesTracks = command.Kind is CommandKind.SetProperty
             or CommandKind.ScrollBy
             or CommandKind.SetScrollExtent
@@ -1031,7 +1058,14 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             _visuals[live].Live = true;
         }
 
-        NeedsRedraw = true;
+        if (colourOnly)
+        {
+            _needsRedraw = true;
+        }
+        else
+        {
+            NeedsRedraw = true;
+        }
     }
 
     private void CreateVisual(int id)
@@ -1209,6 +1243,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         if (_frame.Length > _visuals.Length)
         {
             _frame = new Frame[_visuals.Length];
+            _frameStale = true;
         }
 
         if (_orderKeys.Length > _visuals.Length)
@@ -1670,6 +1705,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
             if (visual.Overscrolled)
             {
+                _frameStale = true;
                 if (time - visual.LastScrollInput >= OverscrollRelease)
                 {
                     visual.Overscrolled = false;
@@ -1687,7 +1723,13 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             for (int channel = 0; channel < ChannelCount; channel++)
             {
                 ref SpringTrack track = ref tracks[channel];
-                if (track.IsActive && track.Update(time))
+                if (!track.IsActive)
+                {
+                    continue;
+                }
+
+                _frameStale |= PlacesVisual(channel);
+                if (track.Update(time))
                 {
                     active++;
                     any = true;
@@ -1700,7 +1742,13 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 for (int channel = 0; channel < ExtraChannelCount; channel++)
                 {
                     ref SpringTrack track = ref extra[channel];
-                    if (track.IsActive && track.Update(time))
+                    if (!track.IsActive)
+                    {
+                        continue;
+                    }
+
+                    _frameStale |= channel is >= TrailX0 and < TrailX0 + 4;
+                    if (track.Update(time))
                     {
                         active++;
                         any = true;
@@ -1714,7 +1762,13 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 for (int channel = 0; channel < XformChannelCount; channel++)
                 {
                     ref SpringTrack track = ref xformTracks[channel];
-                    if (track.IsActive && track.Update(time))
+                    if (!track.IsActive)
+                    {
+                        continue;
+                    }
+
+                    _frameStale = true;
+                    if (track.Update(time))
                     {
                         active++;
                         any = true;
@@ -1726,6 +1780,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             {
                 visual.Live = false;
                 visual.Resample = true;
+                _frameStale = true;
             }
         }
 
@@ -2382,6 +2437,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
 
         _clipsDirty = false;
+        _frameStale = true;
         for (int i = 0; i < _count; i++)
         {
             ref Visual visual = ref _visuals[i];
@@ -2448,11 +2504,29 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             return;
         }
 
+        if (!_frameStale && _frame.Length >= _count)
+        {
+            // Nothing placed has moved since the last frame: it stands, as a colour fades.
+            _frameTime = time;
+            if (_xformMoved || _xformMovedLastFrame)
+            {
+                ScrollVersion++;
+            }
+
+            _xformMovedLastFrame = false;
+            _xformMoved = false;
+            return;
+        }
+
         if (_frame.Length < _count)
         {
             _frame = new Frame[_visuals.Length];
             CapacityGrowths++;
         }
+
+        FramesPlaced++;
+        bool moving = false; // a spring that places something is still going: the next frame is placed again
+        bool looping = false; // a transform's loop moves with the clock
 
         _worldCount = 1;
         // Round a window drawing its own shadow, nothing of the app's reaches the margin: a glow or a popup past the
@@ -2473,6 +2547,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             if (visual.Live || visual.Resample)
             {
                 ref Channels tracks = ref _tracks[visual.TrackSlot];
+                moving |= visual.Live && PlacingActive(ref visual, ref tracks);
                 visual.Base = new Vector4(
                     (float)tracks[X].Value(time),
                     (float)tracks[Y].Value(time),
@@ -2547,6 +2622,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 }
             }
 
+            looping |= visual.Xf != 0 && _xforms[visual.Xf - 1].Loop != LoopKind.None;
             frame.World = world;
             frame.Clip = clip;
             frame.ClipRadii = clipRadii;
@@ -2603,6 +2679,42 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
         _xformMovedLastFrame = xformMoving;
         _xformMoved = false;
+        _frameStale = moving || xformMoving || looping;
+    }
+
+    // Whether a channel moves where a visual is, or what it clips or hides (ComputeFrame's inputs), not its look.
+    private static bool PlacesVisual(int channel) =>
+        channel is X or Y or Width or Height or Radius or Opacity or ScrollX or ScrollY;
+
+    // Whether any spring of the visual's that ComputeFrame samples is still going (or it is overscrolled, its trail
+    // moving, or its transform moving or looping).
+    private bool PlacingActive(ref Visual visual, ref Channels tracks)
+    {
+        if (visual.Overscrolled || visual.Xf != 0)
+        {
+            return true;
+        }
+
+        if (tracks[X].IsActive || tracks[Y].IsActive || tracks[Width].IsActive || tracks[Height].IsActive
+            || tracks[Radius].IsActive || tracks[Opacity].IsActive || tracks[ScrollX].IsActive
+            || tracks[ScrollY].IsActive)
+        {
+            return true;
+        }
+
+        if (visual.Extra != 0 && _extras[visual.Extra - 1].Trail)
+        {
+            ref ExtraChannels extra = ref _extras[visual.Extra - 1].Tracks;
+            for (int channel = TrailX0; channel < TrailX0 + 4; channel++)
+            {
+                if (extra[channel].IsActive)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
