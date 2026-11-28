@@ -419,6 +419,56 @@ public class LayoutChecksTests
         }
     }
 
+    // A text reader's line-number gutter: a filled column that scrolls itself, its numbers flush in their 20 px
+    // lines to stay level with the text and moved by Translate as the text scrolls. Where they rest is the app's.
+    internal sealed class GutterApp(bool scrollsItself, float scrolled) : UiApp<ScrollAndFocusTests.PanelMsg>
+    {
+        private static readonly string[] Numbers = [.. Enumerable.Range(1, 30).Select(line => $"{line}")];
+
+        protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
+        {
+            ScrollMode moves = scrollsItself ? ScrollMode.Vertical : ScrollMode.None;
+            using (ui.Row(key: 1, fillWidth: true))
+            {
+                using (ui.Column().Key(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves)
+                    .Begin())
+                {
+                    using (ui.Column().Key(3).Translate(0, -scrolled).Begin())
+                    {
+                        for (int line = 0; line < Numbers.Length; line++)
+                        {
+                            ui.Text(Numbers[line]).Key(line).Height(20).Width(56).Padding(0, 0, 8, 0)
+                                .TextAlign(TextAlign.End);
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, ScrollAndFocusTests.PanelMsg message)
+        {
+        }
+    }
+
+    [Test]
+    [Arguments(true, 0f, 0)]
+    [Arguments(true, 30f, 0)]
+    [Arguments(false, 0f, 1)]
+    public async Task AGutterThatScrollsItselfIsntABoxWithNoPadding(bool scrollsItself, float scrolled, int expected)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new GutterApp(scrollsItself, scrolled) { Theme = Theme.Light },
+            new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        List<string> problems =
+        [
+            .. host.Check().Where(problem => problem.Code == "no-padding").Select(problem => problem.ToString()),
+        ];
+        Console.WriteLine(string.Join("\n", problems));
+        await Assert.That(problems.Count).IsEqualTo(expected);
+    }
+
     [Test]
     public async Task ALineScrolledPastTheViewsEdgeIsntTextAtItsEdge()
     {

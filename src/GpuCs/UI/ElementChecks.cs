@@ -1015,13 +1015,24 @@ public static class ElementChecks
             }
 
             // A box that scrolls moves its content under its edges by design (a dialog opened on its default button
-            // starts scrolled down to it): its own padding says whether text has room when it rests.
+            // starts scrolled down to it): its own padding says whether text has room when it rests. One that scrolls
+            // itself (a line-number gutter kept level with its text) moves its content by Translate, so where that
+            // content rests is the app's: the edges along the axes it moves on aren't judged.
             bool scrolls = (element.Flags & ElementFlags.Scrolls) != 0;
+            ScrollMode moves = element.Layout.ScrollsItself;
+            var judged = new InsetEdges(
+                Top: (moves & ScrollMode.Vertical) == 0 && !Band(element),
+                Sides: (moves & ScrollMode.Horizontal) == 0);
+            if (!judged.Top && !judged.Sides)
+            {
+                return;
+            }
+
             Edges padding = element.Layout.Padding;
             float least = MathF.Min(MathF.Min(padding.Left, padding.Right), MathF.Min(padding.Top, padding.Bottom));
             bool padded = least >= 2;
             int text = -1;
-            float inset = TextInset(element.Id, element.Bounds, depth: 0, Band(element), ref text);
+            float inset = TextInset(element.Id, element.Bounds, depth: 0, judged, ref text);
             if (inset < 2 && !(scrolls && padded) && tree.TryInspect(text, out ElementInfo near))
             {
                 problems.Add(Problem(tree, element, "no-padding",
@@ -1067,10 +1078,10 @@ public static class ElementChecks
                 && MathF.Abs(element.Bounds.Right - (column.Bounds.Right - pad.Right)) < 1;
         }
 
-        // How close any text drawn inside comes to the box's left, top or right edge (a band's left or right): where
-        // its glyphs start, past its own padding. Stops at boxes drawn on their own (a nested card judges its own
+        // How close any text drawn inside comes to the box's judged edges (left and right, top): where its glyphs
+        // start, past its own padding. Stops at boxes drawn on their own (a nested card judges its own
         // text).
-        private float TextInset(int id, RectF box, int depth, bool band, ref int text)
+        private float TextInset(int id, RectF box, int depth, InsetEdges judged, ref int text)
         {
             float least = float.MaxValue;
             if (depth > 6)
@@ -1103,13 +1114,14 @@ public static class ElementChecks
                         TextAlign.Center => MathF.Max(0, room / 2),
                         _ => 0,
                     };
-                    float left = kid.Bounds.X + padding.Left + shift - box.X;
-                    float inset = band ? left : MathF.Min(left, kid.Bounds.Y + padding.Top - box.Y);
+                    float left = judged.Sides ? kid.Bounds.X + padding.Left + shift - box.X : float.MaxValue;
+                    float top = judged.Top ? kid.Bounds.Y + padding.Top - box.Y : float.MaxValue;
+                    float inset = MathF.Min(left, top);
                     // Right-aligned text ends at its box's right. Text ending past it, a long line in a view scrolling
                     // sideways, is cut off or spills, which other checks judge, not text at the edge.
                     float end = kid.Bounds.Right - padding.Right;
                     bool atRight = end >= box.Right - 0.5f && end <= box.Right + 0.5f;
-                    if (atRight && kid.TextWidth >= kid.Bounds.Width - padding.Left - padding.Right - 1)
+                    if (judged.Sides && atRight && kid.TextWidth >= kid.Bounds.Width - padding.Left - padding.Right - 1)
                     {
                         inset = MathF.Min(inset, box.Right - (kid.Bounds.Right - padding.Right));
                     }
@@ -1123,7 +1135,7 @@ public static class ElementChecks
                 else
                 {
                     int innerText = -1;
-                    float inset = TextInset(kid.Id, box, depth + 1, band, ref innerText);
+                    float inset = TextInset(kid.Id, box, depth + 1, judged, ref innerText);
                     if (inset < least)
                     {
                         least = inset;
@@ -1135,6 +1147,9 @@ public static class ElementChecks
             return least;
         }
     }
+
+    // Which of a box's edges the no-padding check judges: its top, and its left and right.
+    private readonly record struct InsetEdges(bool Top, bool Sides);
 
     private static readonly RectF Infinite = new(-1e9f, -1e9f, 2e9f, 2e9f);
 
