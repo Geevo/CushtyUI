@@ -74,6 +74,13 @@ public sealed record HeadlessOptions
     public FrameStyle? FrameStyle { get; init; }
 
     /// <summary>
+    /// The app's icon, as <see cref="DesktopOptions.Icon"/>: what a custom frame's title bar shows. An SVG is drawn
+    /// <see cref="IconSize"/> px square.
+    /// </summary>
+    public byte[]? Icon { get; init; }
+    public int IconSize { get; init; } = 128;
+
+    /// <summary>
     /// Runs the rest of awaiting commands in an order this seed picks rather than the order their tasks finished:
     /// those queued together are run shuffled, once each piece of the app's work has its own waiting, so a stale load
     /// that lands after a newer one shows up. Null reads <c>GPUCS_HEADLESS_SHUFFLE</c> (a seed, or <c>random</c> for
@@ -366,6 +373,26 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return int.Parse(setting, CultureInfo.InvariantCulture);
     }
 
+    // The app's icon decoded as the desktop host decodes it; a bad image is said and left out.
+    private static GpuCs.Imaging.ImageSource? AppIconOf(HeadlessOptions options)
+    {
+        if (options.Icon == null)
+        {
+            return null;
+        }
+
+        GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
+        WindowIcon? icon = WindowIcon.Decode(
+            options.Icon, options.IconSize, GpuCs.Imaging.ImageSource.Decoder, out string? error);
+        if (icon == null)
+        {
+            Console.Error.WriteLine("[gpu-cs] warning: the app's icon can't be read: " + error);
+            return null;
+        }
+
+        return GpuCs.Imaging.ImageSource.FromPixels(icon.Width, icon.Height, icon.Rgba);
+    }
+
     public HeadlessHost(DesktopApp app, HeadlessOptions? options = null)
         : this(app, options ?? new HeadlessOptions(), null, null)
     {
@@ -402,6 +429,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             WindowControls = WindowControls,
             Frame = handle.Options.Frame,
             FrameStyle = (root?._options ?? options).FrameStyle ?? FrameStyle.Current,
+            AppIcon = root?.Ui.AppIcon ?? AppIconOf(options),
             DeliverFileDialog = static (ui, result) =>
                 ((HeadlessHost)ui.Windows!)._dialogResults.Enqueue((ui, result)),
         };

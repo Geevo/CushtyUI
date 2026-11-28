@@ -205,6 +205,12 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public FrameStyle FrameStyle { get; internal set; } = FrameStyle.Current;
 
+    /// <summary>
+    /// The app's icon (<see cref="DesktopOptions.Icon"/>) as an image, which a custom frame's title bar shows where the
+    /// desktop's does; null when the app gave none or it couldn't be read.
+    /// </summary>
+    public Imaging.ImageSource? AppIcon { get; internal set; }
+
     /// <summary>The window is maximized.</summary>
     public bool IsMaximized => WindowControls?.IsMaximized ?? false;
 

@@ -247,7 +247,9 @@ public sealed class FrameStyle
         return (Parts(start), Parts(end));
     }
 
-    /// <summary>KWin's ButtonsOnLeft and ButtonsOnRight, a letter a button: I minimise, A maximise, X close.</summary>
+    /// <summary>
+    /// KWin's ButtonsOnLeft and ButtonsOnRight, a letter a button: M the app's icon, I minimise, A maximise, X close.
+    /// </summary>
     internal static (WindowPart[] Start, WindowPart[] End) ParseKWinButtons(string left, string right)
     {
         static WindowPart[] Parts(string side)
@@ -257,6 +259,7 @@ public sealed class FrameStyle
             {
                 WindowPart part = letter switch
                 {
+                    'M' => WindowPart.Menu,
                     'I' => WindowPart.Minimize,
                     'A' => WindowPart.Maximize,
                     'X' => WindowPart.Close,

@@ -48,6 +48,7 @@ internal sealed class DesktopWindows(
     private UiContext.QuitFlag? _quit;
     private bool _wake;
     private WindowIcon? _icon;
+    private Imaging.ImageSource? _iconImage;
     private bool _iconRead;
 
     /// <summary>The OS's reduced motion and text size, given to each window as it's made.</summary>
@@ -162,6 +163,10 @@ internal sealed class DesktopWindows(
             {
                 Console.Error.WriteLine("[gpu-cs] warning: the app's icon can't be read: " + error);
             }
+            else
+            {
+                _iconImage = Imaging.ImageSource.FromPixels(_icon.Width, _icon.Height, _icon.Rgba);
+            }
         }
 
         if (_icon is { } icon)
@@ -194,6 +199,7 @@ internal sealed class DesktopWindows(
             ThreadWake = window.WakePlain, // SDL_PushEvent is thread-safe
             WindowControls = window,
             Frame = options.Frame,
+            AppIcon = _iconImage,
         };
         ui.DeliverFileDialog = (target, result) =>
         {

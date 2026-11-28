@@ -19,4 +19,9 @@ public enum WindowPart : byte
     /// A click closes the window, as the system's close button does (the app's <c>OnCloseRequested</c> decides).
     /// </summary>
     Close,
+    /// <summary>
+    /// The app's icon at the start of the title bar, as Breeze puts it (KWin's ButtonsOnLeft M): a click opens the
+    /// window menu below it.
+    /// </summary>
+    Menu,
 }

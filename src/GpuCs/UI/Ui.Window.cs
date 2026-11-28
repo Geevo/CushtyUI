@@ -17,6 +17,12 @@ public sealed partial class Ui<TMsg>
     /// </summary>
     public bool CustomFrame { get; internal set; }
 
+    /// <summary>
+    /// The app's icon (<c>DesktopOptions.Icon</c>), which <see cref="WindowButtons"/> shows where the desktop's title
+    /// bars show it; null when the app gave none. Set by the host.
+    /// </summary>
+    public ImageSource? AppIcon { get; internal set; }
+
     /// <summary>The window is maximized (its caption button shows restore). Set by the host before each pass.</summary>
     public bool WindowMaximized { get; internal set; }
 
@@ -141,7 +147,7 @@ public sealed partial class Ui<TMsg>
         int shown = 0;
         foreach (WindowPart part in parts)
         {
-            if (Wanted(part, minimize, maximize))
+            if (Wanted(part, minimize, maximize, AppIcon != null))
             {
                 shown++;
             }
@@ -165,12 +171,16 @@ public sealed partial class Ui<TMsg>
         {
             foreach (WindowPart part in parts)
             {
-                if (!Wanted(part, minimize, maximize))
+                if (!Wanted(part, minimize, maximize, AppIcon != null))
                 {
                     continue;
                 }
 
-                if (style.Name == "breeze")
+                if (part == WindowPart.Menu)
+                {
+                    MenuButton(style);
+                }
+                else if (style.Name == "breeze")
                 {
                     BreezeButton(part, style);
                 }
@@ -186,8 +196,14 @@ public sealed partial class Ui<TMsg>
         }
     }
 
-    private static bool Wanted(WindowPart part, bool minimize, bool maximize) =>
-        part == WindowPart.Close || part == WindowPart.Minimize && minimize || part == WindowPart.Maximize && maximize;
+    private static bool Wanted(WindowPart part, bool minimize, bool maximize, bool icon) => part switch
+    {
+        WindowPart.Close => true,
+        WindowPart.Minimize => minimize,
+        WindowPart.Maximize => maximize,
+        WindowPart.Menu => icon,
+        _ => false,
+    };
 
     // Windows 11's caption glyphs (Segoe Fluent Icons' ChromeMinimize, ChromeMaximize, ChromeRestore, ChromeClose) as
     // plain shapes of our own in their 10 px box, 1 px lines.
@@ -248,12 +264,23 @@ public sealed partial class Ui<TMsg>
             WindowPart.Minimize => ("Minimize", "gpu-cs.window.minimize"),
             WindowPart.Maximize => WindowMaximized ? (
                 "Restore", "gpu-cs.window.maximize") : ("Maximize", "gpu-cs.window.maximize"),
+            WindowPart.Menu => ("Window menu", "gpu-cs.window.menu"),
             _ => ("Close", "gpu-cs.window.close"),
         };
         Element<TMsg> button = BoxCore().Key(key).Size(width, size)
             .OnClick(default).TabIndex(-1).KeepsFocus().Role(Role.Button).Label(label).Tooltip(label);
         Items[button.Index].WindowPart = part;
         return button;
+    }
+
+    // Breeze's menu button (breezebutton.cpp): the app's icon filling the button, with no circle under the pointer.
+    private void MenuButton(FrameStyle style)
+    {
+        float size = style.ButtonSize;
+        using (CaptionButton(WindowPart.Menu, size).InstantFeedback().Begin())
+        {
+            Image(AppIcon!).Key(1).Size(size, size).Absolute(0, 0).Role(Role.Decoration);
+        }
     }
 
     // Breeze (breezebutton.cpp): the mark in the title's colour; under the pointer a circle 18/20 of the button in that

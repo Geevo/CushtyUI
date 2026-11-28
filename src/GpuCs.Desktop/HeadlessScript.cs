@@ -198,6 +198,8 @@ public static class HeadlessScript
             MinWidth = options.MinWidth,
             MinHeight = options.MinHeight,
             Frame = options.Frame,
+            Icon = options.Icon,
+            IconSize = options.IconSize,
         });
         string prompt = interactive ? " | type help" : "";
         Console.WriteLine(

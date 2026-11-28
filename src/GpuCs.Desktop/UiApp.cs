@@ -669,6 +669,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             case WindowPart.Maximize:
                 ui.ToggleMaximize();
                 return;
+            case WindowPart.Menu:
+                // Below the icon, as the desktop opens it from its own.
+                RectF icon = Tree.TryGetWindowPartRect(WindowPart.Menu, out RectF rect) ? rect : default;
+                ui.ShowWindowMenu(icon.X, icon.Y + icon.Height);
+                return;
             case WindowPart.Close:
                 if (OnCloseRequested(ui))
                 {
@@ -2785,6 +2790,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         _ui.CanDragOut = ui.CanDragOut;
         _ui.WindowCapabilities = ui.WindowCapabilities;
         _ui.FrameStyle = ui.FrameStyle;
+        _ui.AppIcon = ui.AppIcon;
         // A pass can leave a virtualised list needing other rows (first layout, a resize), or a container asked
         // Below laid out across the width it answered for: describe again. Twice is enough: the second pass is laid
         // out at the sizes the first one settled.

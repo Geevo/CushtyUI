@@ -234,7 +234,7 @@ public class FrameStyleTests
         await Assert.That(end.Length).IsEqualTo(0);
         // KWin's defaults: menu, all desktops; help, min, max, close
         (start, end) = FrameStyle.ParseKWinButtons("MS", "HIAX");
-        await Assert.That(start.Length).IsEqualTo(0);
+        await Assert.That(string.Join(",", start)).IsEqualTo("Menu");
         await Assert.That(string.Join(",", end)).IsEqualTo("Minimize,Maximize,Close");
     }
 }

@@ -376,6 +376,44 @@ public class WindowFrameTests
         await Assert.That(host.WindowControls.Menus.Count).IsEqualTo(2);
     }
 
+    // Breeze puts the app's icon at the start of its title bar (KWin's ButtonsOnLeft, M by default), a click on it
+    // opening the window menu below it; a custom frame left it out. With no icon given there's none, as before.
+    [Test]
+    public async Task BreezeShowsTheAppsIconAtTheStartAndItOpensTheWindowMenu()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        byte[] disc = System.Text.Encoding.UTF8.GetBytes(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">"
+            + "<circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#2060c0\"/></svg>");
+        var app = new FramedApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 600,
+            Height = 300,
+            Fonts = fonts,
+            Frame = WindowFrame.Custom,
+            FrameStyle = Breeze,
+            Icon = disc,
+        });
+        host.Settle();
+        RectF icon = host.Find("Window menu", Role.Button).Bounds;
+        await Assert.That(icon).IsEqualTo(new RectF(4, 4, 20, 20));
+        // Drawn: the disc's blue in the middle of the button.
+        GpuCs.Diagnostics.RgbaImage shot = host.Capture();
+        byte[] middle = shot.Pixel(14, 14).ToArray();
+        await Assert.That(middle[2]).IsGreaterThan((byte)150);
+        await Assert.That(middle[0]).IsLessThan((byte)80);
+
+        host.Click(icon.Center.X, icon.Center.Y);
+        host.Pump();
+        await Assert.That(host.WindowControls.Menus.Count).IsEqualTo(1);
+        await Assert.That(host.WindowControls.Menus[0]).IsEqualTo(new System.Numerics.Vector2(4, 24));
+        await Assert.That(app.Acted).IsEqualTo(0);
+
+        using HeadlessHost none = Open(new FramedApp(), fonts);
+        await Assert.That(none.Dump().Contains("Window menu")).IsFalse();
+    }
+
     [Test]
     public async Task CaptionButtonsMinimizeAndAskTheAppBeforeClosing()
     {
