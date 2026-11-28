@@ -5671,6 +5671,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.ScrollTo(node + 1, offsetX, offsetY, ScrollToMode.Snap, now, dragging: true));
     }
 
+    /// <summary>
+    /// Stops the scroll containers at and above <paramref name="hitVisualId"/> where they're drawn now, their
+    /// springs and any overscroll let go: a touch on a list still moving from a fling holds it there.
+    /// </summary>
+    public void HoldScroll(int hitVisualId, double now)
+    {
+        _now = now;
+        LastCommands = 0;
+        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].Layout.Scroll != ScrollMode.None)
+            {
+                Send(CompositorCommand.ScrollTo(node + 1, 0, 0, ScrollToMode.Hold, now));
+            }
+        }
+    }
+
     /// <summary>Ends a thumb drag. Returns true if one was in progress.</summary>
     public bool ScrollbarPointerUp(double now)
     {

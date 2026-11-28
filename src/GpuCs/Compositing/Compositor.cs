@@ -2283,14 +2283,21 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         visual.ScrollbarDragging = value.W != 0;
         for (int axis = 0; axis < 2; axis++)
         {
+            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+            double max = MaxScroll(ref visual, axis);
+            if (mode == ScrollToMode.Hold)
+            {
+                track.Snap(Math.Clamp(track.Value(time), 0, max));
+                visual.Overscrolled = false;
+                continue;
+            }
+
             double amount = axis == 0 ? value.X : value.Y;
             if (double.IsNaN(amount))
             {
                 continue;
             }
 
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
-            double max = MaxScroll(ref visual, axis);
             double wanted = mode == ScrollToMode.AnimateBy ? Math.Clamp(track.Target, 0, max) + amount : amount;
             double target = Math.Clamp(wanted, 0, max);
             visual.Overscrolled = false;

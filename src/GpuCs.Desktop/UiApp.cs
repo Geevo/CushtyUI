@@ -786,6 +786,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             return;
         }
 
+        if (platformEvent.Kind is >= PlatformEventKind.TouchDown and <= PlatformEventKind.TouchCancel)
+        {
+            // A tap comes as a click and a pan as a scroll; a touch on a fling holds the list where it is.
+            if (platformEvent.Kind == PlatformEventKind.TouchDown && _touch.Flinging)
+            {
+                tree.HoldScroll(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
+            }
+
+            int made = _touch.Touch(in platformEvent, ui.Now, _touchMade);
+            for (int i = 0; i < made; i++)
+            {
+                OnEvent(ui, in _touchMade[i]);
+            }
+
+            return;
+        }
+
         if (ui.DragOutBegun)
         {
             HandOffPress(ui);
@@ -2066,6 +2083,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     public sealed override double NextTimer(UiContext ui)
     {
         double due = Math.Min(NextTick(ui), _tooltipDue);
+        due = Math.Min(due, _touch.NextStep);
         due = Math.Min(due, _autoScrollAt);
         due = Math.Min(due, _menuHoverDue);
         due = Math.Min(due, Math.Min(Tree.FieldTimerDue, Tree.TypeAheadTimerDue));
@@ -2090,6 +2108,15 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     public sealed override void OnTimer(UiContext ui)
     {
+        if (ui.Now >= _touch.NextStep)
+        {
+            int made = _touch.Step(ui.Now, _touchMade);
+            for (int i = 0; i < made; i++)
+            {
+                OnEvent(ui, in _touchMade[i]);
+            }
+        }
+
         if (ui.Now >= _tooltipDue)
         {
             _tooltipDue = double.PositiveInfinity;
@@ -2605,6 +2632,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
 
     /// <summary>This window's context once started (for windows of the app that work with it).</summary>
     internal UiContext? Context => _context;
+    private readonly TouchGestures _touch = new();
+    private readonly PlatformEvent[] _touchMade = new PlatformEvent[4];
     private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
 
     /// <summary>

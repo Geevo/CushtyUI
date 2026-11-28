@@ -1150,13 +1150,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             or >= SdlEventType.MouseMotion and <= SdlEventType.MouseWheel or >= 0x1000 and <= 0x1004
         || (s_wakeType != 0 && type - s_wakeType < 2);
 
+    private static bool IsFinger(uint type) => type is >= SdlEventType.FingerDown and <= SdlEventType.FingerCanceled;
+
     private static PlatformEvent Route(in SdlEvent sdlEvent)
     {
         Sdl3Window? window = null;
-        if (HasWindowId(sdlEvent.Type))
+        bool finger = IsFinger(sdlEvent.Type);
+        bool hasWindowId = HasWindowId(sdlEvent.Type) || (finger && sdlEvent.Finger.WindowId != 0);
+        uint windowId = finger ? sdlEvent.Finger.WindowId : sdlEvent.WindowId;
+        if (hasWindowId)
         {
             // An event for a window already closed is dropped.
-            if (!OpenWindows.TryGetValue(sdlEvent.WindowId, out window))
+            if (!OpenWindows.TryGetValue(windowId, out window))
             {
                 return default;
             }
@@ -1178,7 +1183,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
 
         PlatformEvent platformEvent = window.Translate(in sdlEvent);
-        platformEvent.WindowId = HasWindowId(sdlEvent.Type) ? window.Id : 0;
+        platformEvent.WindowId = hasWindowId ? window.Id : 0;
         if (window._pendingLength > 0)
         {
             s_pending = window;
@@ -1398,6 +1403,34 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         return modifiers;
     }
 
+    // The first finger down while none is, until it lifts; others are left out.
+    private bool _touching;
+    private ulong _touchFinger;
+
+    private unsafe void TranslateFinger(
+        in SdlTouchFingerEvent finger, ref PlatformEvent platformEvent, float toLogical, float offset)
+    {
+        bool first = finger.Type == SdlEventType.FingerDown && !_touching;
+        if (!first && !(_touching && finger.FingerId == _touchFinger))
+        {
+            return;
+        }
+
+        platformEvent.Kind = finger.Type switch
+        {
+            SdlEventType.FingerDown => PlatformEventKind.TouchDown,
+            SdlEventType.FingerMotion => PlatformEventKind.TouchMove,
+            SdlEventType.FingerUp => PlatformEventKind.TouchUp,
+            _ => PlatformEventKind.TouchCancel,
+        };
+        _touching = platformEvent.Kind is PlatformEventKind.TouchDown or PlatformEventKind.TouchMove;
+        _touchFinger = finger.FingerId;
+        int width, height;
+        Sdl.SDL_GetWindowSize(Handle, &width, &height);
+        platformEvent.X = (finger.X * width * toLogical) - offset;
+        platformEvent.Y = (finger.Y * height * toLogical) - offset;
+    }
+
     private PlatformEvent Translate(in SdlEvent sdlEvent)
     {
         var platformEvent = new PlatformEvent { Timestamp = ToStopwatch(sdlEvent.Timestamp) };
@@ -1497,6 +1530,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 break;
             case SdlEventType.WindowMouseLeave:
                 platformEvent.Kind = PlatformEventKind.PointerLeave;
+                break;
+            case SdlEventType.MouseMotion when sdlEvent.Motion.Which == SdlEventType.TouchMouse:
+            case SdlEventType.MouseButtonDown when sdlEvent.Button.Which == SdlEventType.TouchMouse:
+            case SdlEventType.MouseButtonUp when sdlEvent.Button.Which == SdlEventType.TouchMouse:
+                break; // made by SDL from a touch, which comes as touch events
+            case SdlEventType.FingerDown:
+            case SdlEventType.FingerMotion:
+            case SdlEventType.FingerUp:
+            case SdlEventType.FingerCanceled:
+                TranslateFinger(in sdlEvent.Finger, ref platformEvent, toLogical, offset);
                 break;
             case SdlEventType.MouseMotion:
                 platformEvent.Kind = PlatformEventKind.PointerMove;

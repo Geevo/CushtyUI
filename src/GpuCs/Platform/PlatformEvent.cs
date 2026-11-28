@@ -92,6 +92,18 @@ public enum PlatformEventKind : byte
     /// runs): text is laid out again. Sent as a window is activated, or as it comes to rest, when it happened.
     /// </summary>
     FontsChanged,
+    /// <summary>
+    /// A finger touched the screen at (X, Y), the first while none was down; others are left out. The host turns
+    /// touches into taps (clicks) and pans (scrolls) with <c>TouchGestures</c>; platforms send no pointer events for
+    /// the touch.
+    /// </summary>
+    TouchDown,
+    /// <summary>The finger moved to (X, Y).</summary>
+    TouchMove,
+    /// <summary>The finger was lifted at (X, Y).</summary>
+    TouchUp,
+    /// <summary>The touch was taken away (by the system, for a gesture of its own): nothing it began happens.</summary>
+    TouchCancel,
 }
 
 [Flags]

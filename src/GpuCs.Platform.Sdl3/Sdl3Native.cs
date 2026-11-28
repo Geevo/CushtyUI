@@ -23,6 +23,21 @@ internal struct SdlEvent
     [FieldOffset(0)] public SdlTextEditingEvent Edit;
     [FieldOffset(0)] public SdlTextInputEvent TextInput;
     [FieldOffset(0)] public SdlDropEvent Drop;
+    [FieldOffset(0)] public SdlTouchFingerEvent Finger;
+}
+
+/// <summary>SDL_TouchFingerEvent: down, up, motion, canceled. Its window id is at its end, not at 16.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct SdlTouchFingerEvent
+{
+    public uint Type, Reserved;
+    public ulong Timestamp;
+    public ulong TouchId;
+    public ulong FingerId;
+    public float X, Y;      // 0 to 1 across the window
+    public float DeltaX, DeltaY;
+    public float Pressure;
+    public uint WindowId;   // the window under the finger, if any
 }
 
 /// <summary>SDL_DropEvent: begin, position, file, text, complete.</summary>
@@ -192,6 +207,13 @@ internal static class SdlEventType
     public const uint MouseButtonDown = 0x401;
     public const uint MouseWheel = 0x403;
     public const uint MouseButtonUp = 0x402;
+    public const uint FingerDown = 0x700;
+    public const uint FingerUp = 0x701;
+    public const uint FingerMotion = 0x702;
+    public const uint FingerCanceled = 0x703;
+
+    /// <summary>The <c>Which</c> of a mouse event SDL made from a touch (SDL_TOUCH_MOUSEID).</summary>
+    public const uint TouchMouse = 0xFFFFFFFF;
     public const uint DropFile = 0x1000;
     public const uint DropText = 0x1001;
     public const uint DropBegin = 0x1002;

@@ -1224,6 +1224,50 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Pump();
     }
 
+    /// <summary>A finger touches at (x, y), and pumps.</summary>
+    public void TouchDown(float x, float y) => Touch(PlatformEventKind.TouchDown, x, y);
+
+    /// <summary>The finger moves to (x, y), and pumps.</summary>
+    public void TouchMove(float x, float y) => Touch(PlatformEventKind.TouchMove, x, y);
+
+    /// <summary>The finger lifts at (x, y), and pumps.</summary>
+    public void TouchUp(float x, float y) => Touch(PlatformEventKind.TouchUp, x, y);
+
+    /// <summary>A tap at (x, y): a finger touches and lifts there, and pumps.</summary>
+    public void Tap(float x, float y)
+    {
+        TouchDown(x, y);
+        TouchUp(x, y);
+    }
+
+    /// <summary>
+    /// A finger touches at (fromX, fromY) and moves to (toX, toY) in <paramref name="steps"/> moves over
+    /// <paramref name="seconds"/>, the clock moving with it, then lifts there unless <paramref name="release"/> is
+    /// false. It lifts moving, so a fast pan flings.
+    /// </summary>
+    public void Pan(
+        float fromX, float fromY, float toX, float toY, double seconds = 0.2, int steps = 12, bool release = true)
+    {
+        TouchDown(fromX, fromY);
+        for (int step = 1; step <= steps; step++)
+        {
+            Advance(seconds / steps);
+            float along = (float)step / steps;
+            TouchMove(fromX + ((toX - fromX) * along), fromY + ((toY - fromY) * along));
+        }
+
+        if (release)
+        {
+            TouchUp(toX, toY);
+        }
+    }
+
+    private void Touch(PlatformEventKind kind, float x, float y)
+    {
+        Post(new PlatformEvent { Kind = kind, X = x, Y = y });
+        Pump();
+    }
+
     /// <summary>Moves to (x, y) and presses and releases the right button (a context menu), and pumps.</summary>
     public void ContextClick(float x, float y)
     {

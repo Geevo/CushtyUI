@@ -172,6 +172,8 @@ public enum ScrollToMode : byte
     Animate,
     /// <summary>Animate by (x, y) from the current target (PageUp/PageDown, arrow keys).</summary>
     AnimateBy,
+    /// <summary>Stop where it is drawn now, both axes, the amounts unused (a touch on a fling).</summary>
+    Hold,
 }
 
 /// <summary>Animatable property groups of a visual. Each maps to 1–4 scalar spring channels.</summary>
