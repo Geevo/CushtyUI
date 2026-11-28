@@ -286,9 +286,9 @@ public enum TextAlign : byte { Start, Center, End }
 public enum EllipsisAt : byte { End, Start, Middle }
 
 /// <summary>
-/// Which way a paragraph runs, as CSS's <c>direction</c>: from its first strong character (<see cref="Auto"/>, the
-/// default, so a line of Arabic runs and aligns right to left) or set, as code does, whose lines read left to right
-/// whatever their strings hold.
+/// Which way a paragraph runs, as CSS's <c>direction</c>: set, or from its first strong character
+/// (<see cref="Auto"/>, as HTML's <c>dir="auto"</c>, so a line of Arabic runs and aligns right to left). A page's text
+/// takes the theme's, left to right unless set; a <see cref="TextStyle"/> made by hand is Auto.
 /// </summary>
 public enum TextDirection : byte { Auto, LeftToRight, RightToLeft }
 
@@ -322,8 +322,8 @@ public record struct TextStyle
     /// </summary>
     public byte TabSize;
     /// <summary>
-    /// Which way each paragraph runs: from its first strong character unless set, as CSS's <c>direction</c>. Code
-    /// sets <see cref="TextDirection.LeftToRight"/>, so a line holding an Arabic string still starts at the left.
+    /// Which way each paragraph runs, as CSS's <c>direction</c>: from its first strong character unless set. A
+    /// page's text starts from the theme's (<c>Theme.TextDirection</c>), left to right unless set.
     /// </summary>
     public TextDirection Direction;
 }

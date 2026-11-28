@@ -132,12 +132,13 @@ public sealed record Theme
     public float FontSize { get; init; } = 14;
 
     /// <summary>
-    /// Which way text that doesn't set <c>TextDirection</c> runs: <see cref="GpuCs.Text.TextDirection.Auto"/>, the
-    /// default, takes each paragraph's way from its first strong letter; an app whose names and paths should read
-    /// left to right wherever they're shown, as a browser's page does by default, sets
-    /// <see cref="GpuCs.Text.TextDirection.LeftToRight"/> once here.
+    /// Which way text that doesn't set <c>TextDirection</c> runs: left to right unless set, as a browser's page is, so
+    /// a Hebrew file name or an Arabic string in code reads in place. An app in a right-to-left language sets
+    /// <see cref="GpuCs.Text.TextDirection.RightToLeft"/> here, and text that may be in any language, a message's
+    /// body or a list of scripts, sets <see cref="GpuCs.Text.TextDirection.Auto"/> on itself to take its way from its
+    /// first strong letter.
     /// </summary>
-    public GpuCs.Text.TextDirection TextDirection { get; init; }
+    public GpuCs.Text.TextDirection TextDirection { get; init; } = GpuCs.Text.TextDirection.LeftToRight;
 
     /// <summary>Opacity multiplier of <c>Disabled()</c> elements.</summary>
     public float DisabledOpacity { get; init; } = 0.45f;

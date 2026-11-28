@@ -3947,9 +3947,10 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
-    /// Which way the text's paragraphs run, as CSS's <c>direction</c>: from each one's first strong character
-    /// unless set. A code block sets <see cref="GpuCs.Text.TextDirection.LeftToRight"/>, so a line holding an Arabic
-    /// string still starts at the left.
+    /// Which way the text's paragraphs run, as CSS's <c>direction</c>: the theme's (<c>Theme.TextDirection</c>, left
+    /// to right unless set) unless set here. Text that may be in any language, a message's body, sets
+    /// <see cref="GpuCs.Text.TextDirection.Auto"/> to take each paragraph's way from its first strong letter, as
+    /// HTML's <c>dir="auto"</c>.
     /// </summary>
     public Element<TMsg> TextDirection(TextDirection direction)
     {

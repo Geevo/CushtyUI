@@ -210,16 +210,16 @@ public class InternationalTextTests
     }
 
     // An app port showing archive names had to set each text's direction, or a Hebrew name aligned right and showed
-    // as "txt.שלום"; a theme sets it once for every text that doesn't set its own.
+    // as "txt.שלום": a page's text is left to right unless its theme or the text says otherwise, as a browser's is.
     [Test]
-    public async Task AThemeSetsTheDirectionOfTextThatSetsNone()
+    public async Task TextIsLeftToRightUnlessTheThemeSaysOtherwise()
     {
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "שלום", "Hebrew font");
         float byDefault = NameStart(fonts, Theme.Dark);
-        float leftToRight = NameStart(fonts, Theme.Dark with { TextDirection = TextDirection.LeftToRight });
-        await Assert.That(byDefault).IsGreaterThan(200f);
-        await Assert.That(leftToRight).IsLessThan(4f);
+        float auto = NameStart(fonts, Theme.Dark with { TextDirection = TextDirection.Auto });
+        await Assert.That(byDefault).IsLessThan(4f);
+        await Assert.That(auto).IsGreaterThan(200f);
     }
 
     [Test]

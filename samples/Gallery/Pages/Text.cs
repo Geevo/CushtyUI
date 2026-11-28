@@ -185,6 +185,7 @@ public sealed partial class TextPage
             for (int i = 0; i < Scripts.Length; i++)
             {
                 ui.Text(Scripts[i], key: i + 1)
+                    .TextDirection(TextDirection.Auto)
                     .Padding(12, 10)
                     .Fill(theme.Hover).Radius(Look.ControlRadius).FontSize(Look.Lead).Ellipsis();
             }
