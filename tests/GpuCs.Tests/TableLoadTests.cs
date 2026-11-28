@@ -191,4 +191,42 @@ public class TableLoadTests
         await Assert.That(app.Count).IsGreaterThan(20);
         await Assert.That(app.DeepestRebuild).IsLessThanOrEqualTo(6);
     }
+
+    // All forty rows are described at once in a tall window, so scrolling to the end shows no new rows and lays
+    // nothing out: the ask, made after a layout, never came until something else rendered.
+    [Test]
+    public async Task ScrollingToTheEndOfRowsAllDescribedAsksForMore()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PagedApp { Count = 40 };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 500, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Asks.Count).IsEqualTo(0);
+
+        ToTheEnd(host);
+        await Assert.That(string.Join(",", app.Asks)).IsEqualTo("40");
+    }
+
+    // The table remembered the count it last asked at, and rows of something else as many as that, after the
+    // table was emptied for them, asked for nothing.
+    [Test]
+    public async Task ATableEmptiedForOtherRowsAsksForMoreOfThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PagedApp { Count = 4 };
+        using HeadlessHost host = Open(fonts, app);
+        host.Settle();
+        await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4");
+
+        app.Count = 0;
+        app.Table.Loading = false;
+        app.Table.MoreToLoad = false;
+        app.Invalidate();
+        host.Settle();
+        app.Count = 4;
+        app.Table.MoreToLoad = true;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4,4");
+    }
 }

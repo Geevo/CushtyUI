@@ -613,7 +613,9 @@ public sealed partial class ElementTree<TMsg>
                 send = true;
                 return true;
             case Keys.Space when (uint)row < (uint)table.Count && !table.TypingAhead(_now):
-                if (ctrl || table.SpaceToggles)
+                // One cell is chosen at a time, and its row with it: Space chooses it again rather than taking it off.
+                bool toggles = !table.CellSelection && (ctrl || table.SpaceToggles);
+                if (toggles)
                 {
                     table.Select(row, !table.IsSelected(row));
                 }

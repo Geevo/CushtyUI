@@ -225,6 +225,7 @@ public class PaletteTests
     {
         public readonly PaletteState Palette = new();
         public readonly List<PaletteCommand<int>> Commands = [new("Open file", 0), new("Save", 1), new("Save all", 2)];
+        public readonly List<int> Ran = [];
 
         protected override void Render(Ui<int> ui)
         {
@@ -234,6 +235,10 @@ public class PaletteTests
 
         protected override void Update(UiContext ui, int message)
         {
+            if (message >= 0)
+            {
+                Ran.Add(message);
+            }
         }
     }
 
@@ -255,5 +260,29 @@ public class PaletteTests
         host.Settle();
         await Assert.That(app.Palette.Matches.Length).IsEqualTo(2);
         await Assert.That(Semantics.FindAll(host.Semantics(), "Save all", Role.Option)).IsEmpty();
+    }
+
+    // The matches were kept while the list was the same one, as long, and the query the same: a command put in
+    // another's place took its place in them, found or not, and Enter ran it.
+    [Test]
+    public async Task ACommandPutInAnothersPlaceIsFoundByItsOwnName()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ShrinkingPaletteApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        host.Type("open");
+        host.Settle();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(1);
+
+        app.Commands[0] = new PaletteCommand<int>("Rename file", 7);
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(0);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Ran.Count).IsEqualTo(0);
     }
 }

@@ -43,7 +43,7 @@ public sealed partial class Ui<TMsg>
             return nothing;
         }
 
-        if (state.NeedsFilter(commands, commands.Count))
+        if (state.NeedsFilter(commands))
         {
             FilterPalette(state, commands);
             state.AnyIcon = false;

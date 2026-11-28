@@ -106,7 +106,7 @@ public sealed class TableState
 
     /// <summary>
     /// Space toggles the focused row's selection, as in a list of files to tick, rather than selecting it alone;
-    /// Ctrl+Space toggles either way.
+    /// Ctrl+Space toggles either way. Not with <see cref="CellSelection"/>, where Space keeps the chosen cell's row.
     /// </summary>
     public bool SpaceToggles { get; set; }
 
@@ -601,6 +601,12 @@ public sealed class TableState
     // Whether the rows on screen, up to lastShown, are near enough the last to ask for more; if so, asked now.
     internal bool AsksForMore(int lastShown)
     {
+        // Fewer rows than when last asked: emptied for other rows (a new search, another folder), asked afresh.
+        if (Count < _askedAt)
+        {
+            _askedAt = -1;
+        }
+
         if (!MoreToLoad || Loading || _askedAt == Count || lastShown < Count - LoadAhead)
         {
             return false;

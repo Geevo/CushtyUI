@@ -892,6 +892,9 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     _invalid = true;
                     RenderStats.WindowShifts++;
                 }
+
+                // A table scrolled near its end asked for more rows.
+                TakeTreeMessages(ui);
                 // Content scrolled under a drag (autoscroll): its target is tracked again at the next flush.
                 if (tree.DragActive)
                 {

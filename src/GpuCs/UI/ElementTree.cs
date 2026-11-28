@@ -4373,6 +4373,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Anchor(index);
             }
         }
+
+        // A table scrolled near its end within the rows it has (no new window, so no layout) asks for more here.
+        AskForMoreRows();
     }
 
     /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>

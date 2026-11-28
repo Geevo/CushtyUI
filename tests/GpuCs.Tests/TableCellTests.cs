@@ -150,6 +150,28 @@ public class TableCellTests
             .IsNotEqualTo(Pixel(moved, last.Bounds.X + 6, thirdMiddle));
     }
 
+    // Ctrl+Space took the cell's row off while the cell stayed chosen and heard as selected: none selected, one
+    // shown.
+    [Test]
+    [Arguments(KeyModifiers.Ctrl)]
+    [Arguments(KeyModifiers.None)]
+    public async Task SpaceLeavesTheChosenCellsRowSelected(KeyModifiers modifiers)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        app.Table.CellSelection = true;
+        app.Table.SpaceToggles = true;
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click(TableApp.Size(0));
+        host.Settle();
+        host.Key(Keys.Space, modifiers);
+        host.Settle();
+        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.Table.IsSelected(0)).IsTrue();
+        await Assert.That(host.Find(TableApp.Size(0), Role.TableCell).Is(SemanticState.Selected)).IsTrue();
+    }
+
     // A table made with no columns, its rows still there.
     private sealed class NoColumnsApp : UiApp<int>
     {

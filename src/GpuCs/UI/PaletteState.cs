@@ -88,18 +88,24 @@ public sealed class PaletteState
     private char[] _filteredFor = new char[32];
     private int _filteredLength;
     private int _filteredCount;
+
+    // The words each command was found by when the matches were found: its name, other words and group.
+    private string?[] _filteredWords = [];
     internal readonly string?[] Recent = new string?[RecentCount];
 
-    // Whether the matches are for these commands, as many as before, and this query; if not, they're to be found
-    // again (and the query kept). The app's list may have grown or shrunk in place: a match past its end is gone.
-    internal bool NeedsFilter(object commands, int count)
+    // Whether the matches are for these commands, as many as before and found by the same words, and this query; if
+    // not, they're to be found again (and the query kept). The app's list may have changed in place: a match past its
+    // end is gone, and a command put in another's place is found, or not, by its own words.
+    internal bool NeedsFilter<TMsg>(IReadOnlyList<PaletteCommand<TMsg>> commands)
     {
+        int count = commands.Count;
         ReadOnlySpan<char> query = Combo.Editor.Text;
         bool same = !Stale
             && ReferenceEquals(commands, Commands)
             && count == _filteredCount
             && Shown.Length >= count
-            && query.SequenceEqual(_filteredFor.AsSpan(0, _filteredLength));
+            && query.SequenceEqual(_filteredFor.AsSpan(0, _filteredLength))
+            && SameWords(commands);
         if (same)
         {
             return false;
@@ -108,6 +114,19 @@ public sealed class PaletteState
         Commands = commands;
         _filteredCount = count;
         Stale = false;
+        if (_filteredWords.Length < count * 3)
+        {
+            _filteredWords = new string?[Math.Max(count * 3, 48)];
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            PaletteCommand<TMsg> command = commands[i];
+            _filteredWords[i * 3] = command.Name;
+            _filteredWords[(i * 3) + 1] = command.Keywords;
+            _filteredWords[(i * 3) + 2] = command.Group;
+        }
+
         if (_filteredFor.Length < query.Length)
         {
             _filteredFor = new char[Math.Max(query.Length, _filteredFor.Length * 2)];
@@ -119,6 +138,24 @@ public sealed class PaletteState
         {
             Shown = new int[Math.Max(count, 16)];
             Ranks = new int[Shown.Length];
+        }
+
+        return true;
+    }
+
+    // Whether each command has the words it was found by, the same strings or equal ones.
+    private bool SameWords<TMsg>(IReadOnlyList<PaletteCommand<TMsg>> commands)
+    {
+        for (int i = 0; i < commands.Count; i++)
+        {
+            PaletteCommand<TMsg> command = commands[i];
+            bool same = command.Name == _filteredWords[i * 3]
+                && command.Keywords == _filteredWords[(i * 3) + 1]
+                && command.Group == _filteredWords[(i * 3) + 2];
+            if (!same)
+            {
+                return false;
+            }
         }
 
         return true;
