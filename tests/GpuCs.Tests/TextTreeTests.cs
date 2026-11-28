@@ -271,7 +271,46 @@ public class TextTreeTests
         ui.Reset(400, 300);
         ReadOnlySpan<SpanLook> looks = [new(first), new(ui.Theme.Accent, Bold: true)];
         ui.Paragraph(text, looks, key: 1).FontSize(fontSize);
+        ui.FlushStyledSpans();
         return ui.Count;
+    }
+
+    // A styled paragraph made its spans inside the call, from its settings then, so a font, size or colour chained
+    // after it reached the paragraph and none of its spans: an app port's preview drew in the proportional font.
+    [Test]
+    public async Task AStyledParagraphsSpansTakeTheSettingsChainedAfterIt()
+    {
+        var (_, ui, _) = Make();
+        ColorF red = new(0.8f, 0.1f, 0.1f, 1);
+        ColorF grey = new(0.5f, 0.5f, 0.5f, 1);
+        ui.Reset(400, 300);
+        ReadOnlySpan<SpanLook> looks = [new(red), new(Bold: true)];
+        ui.Paragraph(Greeting, looks, key: 1)
+            .Font(FontId.Monospace)
+            .FontSize(20)
+            .LineHeight(1.45f)
+            .TextColor(grey);
+        ui.Text("After", key: 2);
+        var fonts = new List<FontId>();
+        var sizes = new List<float>();
+        var colors = new List<ColorF?>();
+        for (int index = 0; index < ui.Count; index++)
+        {
+            if (ui.Items[index].IsSpan)
+            {
+                ref ElementDesc<Msg> desc = ref ui.Items[index];
+                fonts.Add(desc.Text.Font);
+                sizes.Add(desc.Text.Size);
+                colors.Add(desc.Paint.TextColor);
+            }
+        }
+
+        FontId mono = FontId.Monospace;
+        await Assert.That(string.Join(" ", fonts)).IsEqualTo(string.Join(" ", mono, mono, mono.WithBold()));
+        await Assert.That(string.Join(" ", sizes)).IsEqualTo("20 20 20");
+        await Assert.That(colors[0]).IsEqualTo(red);
+        await Assert.That(colors[1]).IsEqualTo(grey);
+        await Assert.That(colors[2]).IsEqualTo(grey);
     }
 
     // A run is a span with its look and the text between runs a span of the paragraph's own look, in order.

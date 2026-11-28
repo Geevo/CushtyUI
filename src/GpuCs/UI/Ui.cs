@@ -443,6 +443,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         WindowTitleText = null;
         InputCount = 0;
         _depth = 0;
+        _pendingParagraph = -1;
+        _pendingText = null;
         int root = Add();
         ref ElementDesc<TMsg> rootDesc = ref Items[root];
         rootDesc.Layout.Width = Length.Px(width);
@@ -466,6 +468,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal void Finish()
     {
+        FlushStyledSpans();
         if (_depth != 1)
         {
             throw new InvalidOperationException($"Unbalanced Begin()/Dispose(): {_depth - 1} element(s) left open.");
@@ -2236,9 +2239,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return element;
     }
 
-    // After the paragraph's own settings, which its spans start from: its spans, or none where it keeps them.
+    // A styled paragraph's spans start from its settings, including those chained after the call
+    // (.Font(FontId.Monospace)), so they're made once the chain is done: when the next element comes, a container
+    // closes or the render ends (FlushStyledSpans). None are made where the paragraph keeps the ones it has.
     private Element<TMsg> StyledSpans(Element<TMsg> paragraph, StyledText text, ReadOnlySpan<SpanLook> looks)
     {
+        FlushStyledSpans();
         long version = StyledVersion(text, looks);
         bool kept = ReferenceEquals(Theme, KeptSpansTheme) && KeptSpanVersions.Contains(version);
         Items[paragraph.Index].SpansVersion = version;
@@ -2248,7 +2254,37 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             return paragraph;
         }
 
-        Push(paragraph.Index);
+        if (_pendingLooks.Length < looks.Length)
+        {
+            _pendingLooks = new SpanLook[Math.Max(looks.Length, _pendingLooks.Length * 2)];
+        }
+
+        looks.CopyTo(_pendingLooks);
+        _pendingLookCount = looks.Length;
+        _pendingText = text;
+        _pendingParagraph = paragraph.Index;
+        return paragraph;
+    }
+
+    private int _pendingParagraph = -1;
+    private StyledText? _pendingText;
+    private SpanLook[] _pendingLooks = new SpanLook[8];
+    private int _pendingLookCount;
+
+    // Makes the spans of the styled paragraph described last, now its settings are all chained.
+    internal void FlushStyledSpans()
+    {
+        if (_pendingParagraph < 0)
+        {
+            return;
+        }
+
+        int paragraph = _pendingParagraph;
+        StyledText text = _pendingText!;
+        ReadOnlySpan<SpanLook> looks = _pendingLooks.AsSpan(0, _pendingLookCount);
+        _pendingParagraph = -1;
+        _pendingText = null;
+        Push(paragraph);
         ReadOnlySpan<char> chars = text.Text;
         int at = 0;
         int key = 0;
@@ -2274,7 +2310,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         Pop();
-        return paragraph;
     }
 
     private Element<TMsg> PlainSpan(ReadOnlySpan<char> text, int key)
@@ -2425,6 +2460,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     private int AddChild()
     {
+        FlushStyledSpans();
         int parent = _stack[_depth - 1];
         int index = Add();
         ref ElementDesc<TMsg> parentDesc = ref Items[parent];
@@ -2519,6 +2555,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal VirtualWindow Push(int index)
     {
+        FlushStyledSpans();
         ref ElementDesc<TMsg> desc = ref Items[index];
         // A container opens as it's made (Open); Begin() on it after its settings were chained takes the key and the
         // virtual rows set since, as long as nothing was added to it yet.
@@ -2638,6 +2675,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal void Pop()
     {
+        FlushStyledSpans();
         if (_depth <= 1)
         {
             throw new InvalidOperationException("Scope disposed more times than opened.");
