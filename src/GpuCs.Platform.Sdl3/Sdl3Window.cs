@@ -1369,8 +1369,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
     }
 
-    /// <summary>Logical pixels scrolled per wheel notch.</summary>
-    public const float WheelLineHeight = 48;
+    /// <summary>The lines a wheel notch scrolls down and across, Windows' settings, read again on activation.</summary>
+    private static uint s_wheelLines = WindowsSettings.WheelLines(), s_wheelChars = WindowsSettings.WheelChars();
 
     private static KeyModifiers TranslateMods(ushort sdlModifiers)
     {
@@ -1484,6 +1484,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 platformEvent.Kind = PlatformEventKind.WindowStateChanged; // the host compares and tells the app
                 break;
             case SdlEventType.WindowFocusGained:
+                s_wheelLines = WindowsSettings.WheelLines(); // no message says the setting changed
+                s_wheelChars = WindowsSettings.WheelChars();
                 platformEvent.Kind = PlatformEventKind.Activated;
                 break;
             case SdlEventType.WindowFocusLost:
@@ -1567,13 +1569,16 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 break;
             case SdlEventType.MouseWheel:
                 {
-                    // One notch = WheelLineHeight logical px; trackpads deliver fractional notches.
+                    // A notch is the OS's lines (WheelStep); trackpads deliver fractional notches.
                     float flip = sdlEvent.Wheel.Direction == 1 ? -1 : 1;
+                    (int pixelWidth, int pixelHeight) = PixelSize;
+                    float across = WheelStep.NotchPixels(s_wheelChars, pixelWidth / Scale);
+                    float down = WheelStep.NotchPixels(s_wheelLines, pixelHeight / Scale);
                     platformEvent.Kind = PlatformEventKind.Wheel;
                     platformEvent.X = (sdlEvent.Wheel.MouseX * toLogical) - offset;
                     platformEvent.Y = (sdlEvent.Wheel.MouseY * toLogical) - offset;
-                    platformEvent.DeltaX = sdlEvent.Wheel.X * flip * WheelLineHeight;
-                    platformEvent.DeltaY = -sdlEvent.Wheel.Y * flip * WheelLineHeight;
+                    platformEvent.DeltaX = sdlEvent.Wheel.X * flip * across;
+                    platformEvent.DeltaY = -sdlEvent.Wheel.Y * flip * down;
                     platformEvent.Modifiers = TranslateMods(Sdl.SDL_GetModState());
                     break;
                 }

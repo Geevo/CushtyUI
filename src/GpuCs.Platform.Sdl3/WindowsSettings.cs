@@ -9,6 +9,8 @@ namespace GpuCs.Platform.Sdl3;
 public static unsafe partial class WindowsSettings
 {
     private const uint GetClientAreaAnimation = 0x1042; // SPI_GETCLIENTAREAANIMATION
+    private const uint GetWheelScrollLines = 0x0068; // SPI_GETWHEELSCROLLLINES
+    private const uint GetWheelScrollChars = 0x006C; // SPI_GETWHEELSCROLLCHARS
     private const int CurrentUser = unchecked((int)0x80000001); // HKEY_CURRENT_USER, sign-extended as a handle
     private const uint DwordOnly = 0x10; // RRF_RT_REG_DWORD
 
@@ -37,6 +39,27 @@ public static unsafe partial class WindowsSettings
         int status = RegGetValueW(
             CurrentUser, "Software\\Microsoft\\Accessibility", "TextScaleFactor", DwordOnly, null, &percent, &size);
         return status == 0 && percent is >= 100 and <= 225 ? percent / 100f : 1;
+    }
+
+    /// <summary>
+    /// Settings, Mouse, "Lines to scroll at a time": the lines a wheel notch scrolls, or
+    /// <see cref="WheelStep.PageScroll"/> for "a screen at a time"; 3, Windows' default, off Windows or when it can't
+    /// be read.
+    /// </summary>
+    public static uint WheelLines() => ReadWheel(GetWheelScrollLines);
+
+    /// <summary>The characters a sideways tilt of the wheel scrolls; 3 off Windows or when it can't be read.</summary>
+    public static uint WheelChars() => ReadWheel(GetWheelScrollChars);
+
+    private static uint ReadWheel(uint action)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return WheelStep.DefaultLines;
+        }
+
+        uint lines = WheelStep.DefaultLines;
+        return SystemParametersInfoW(action, 0, &lines, 0) != 0 ? lines : WheelStep.DefaultLines;
     }
 
     [LibraryImport("user32.dll")]
