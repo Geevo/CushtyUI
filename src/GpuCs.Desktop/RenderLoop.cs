@@ -170,7 +170,7 @@ internal sealed class RenderLoop
             string pacing = WaylandPresentationFeedback.PacingDisabled
                 ? ", pacing off (GPUCS_PACING=fifo)"
                 : ", frames paced to it";
-            Console.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{pacing}");
+            TraceWriter.Standard.WriteLine($"[gpu-cs] presentation feedback: wp_presentation{pacing}");
         }
 
         try
@@ -440,7 +440,7 @@ internal sealed class RenderLoop
                 if (allocated > 0 && TraceAllocations)
                 {
                     string growth = grew ? " (capacity growth)" : "";
-                    Console.WriteLine(
+                    TraceWriter.Standard.WriteLine(
                         $"[alloc] frame {Stats.FramesRendered}: {allocated} B{growth} | "
                             + $"begin {allocAtBegin - allocBefore} drain {allocAfterDrain - allocAtBegin} "
                             + $"tick {allocAfterTick - allocAfterDrain} build {allocAfterBuild - allocAfterTick} "
@@ -466,7 +466,7 @@ internal sealed class RenderLoop
                     string drained = beforeLateDrain != pendingInput
                         ? "drained after the acquire"
                         : "drained before it";
-                    Console.WriteLine(
+                    TraceWriter.Standard.WriteLine(
                         $"[latency] {(frameEnd - pendingInput) * tickMs:F2} ms: "
                             + $"acquire began {(acquireStart - pendingInput) * tickMs:F2} ms after the input "
                             + $"and waited {(frameStart - acquireStart) * tickMs:F2} ms; "
@@ -496,7 +496,7 @@ internal sealed class RenderLoop
                 _recoveryStart = 0;
                 if (_options.LiveStats)
                 {
-                    Console.WriteLine(
+                    TraceWriter.Standard.WriteLine(
                         $"[gpu-cs] renderer recreated; first present {milliseconds:F1} ms after the loss was seen");
                 }
             }
@@ -584,8 +584,6 @@ internal sealed class RenderLoop
     // Reporting allocates (string formatting); it runs outside the measured frame body.
     private static readonly bool DebugActive = Environment.GetEnvironmentVariable("GPUCS_DEBUG_ACTIVE") == "1";
     private readonly System.Text.StringBuilder _line = new(512);
-    private byte[] _lineBytes = new byte[2048];
-    private Stream? _stdout;
 
     // The live-stats line is built in a reused buffer and written straight to stdout: it runs on the
     // render thread, outside the per-frame allocation window, and used to allocate about 1 KB a line.
@@ -630,10 +628,10 @@ internal sealed class RenderLoop
             }
 
             text.Append('\n');
-            WriteLine(text);
+            TraceWriter.Standard.Write(text);
             if (DebugActive)
             {
-                Console.WriteLine("  active: " + _compositor.DescribeActive(_clock.Now));
+                TraceWriter.Standard.WriteLine("  active: " + _compositor.DescribeActive(_clock.Now));
             }
         }
 
@@ -641,23 +639,5 @@ internal sealed class RenderLoop
         frames = 0;
         _commandsSinceReport = 0;
         gen0 = GC.CollectionCount(0);
-    }
-
-    private void WriteLine(System.Text.StringBuilder text)
-    {
-        _stdout ??= Console.OpenStandardOutput();
-        int max = System.Text.Encoding.UTF8.GetMaxByteCount(text.Length);
-        if (_lineBytes.Length < max)
-        {
-            _lineBytes = new byte[max];
-        }
-
-        int count = 0;
-        foreach (ReadOnlyMemory<char> chunk in text.GetChunks())
-        {
-            count += System.Text.Encoding.UTF8.GetBytes(chunk.Span, _lineBytes.AsSpan(count));
-        }
-
-        _stdout.Write(_lineBytes, 0, count);
     }
 }
