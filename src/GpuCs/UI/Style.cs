@@ -174,6 +174,13 @@ public record struct LayoutStyle
     /// Overlay scrollbar thickness on overflowing scroll axes (0 = none). Drawn and moved by the compositor.
     /// </summary>
     public float Scrollbar;
+    /// <summary>
+    /// The content keeps out of the bar's way: a strip as wide as the bar, widened on hover, and the gap either side of
+    /// it is added to the padding on the bar's side of each scroll axis, whether or not it overflows (as CSS's
+    /// <c>scrollbar-gutter: stable</c>), so content doesn't move when a bar comes, and the content is clipped short
+    /// of it. Set by <c>Scrollbars(gutter: true)</c>.
+    /// </summary>
+    public bool ScrollbarGutter;
     /// <summary>Scrolled to the bottom, a scroll container stays there as its content grows (a chat, a log).</summary>
     public bool StickToEnd;
     /// <summary>A grid: children are placed in cells of its column and row tracks instead of in a line.</summary>

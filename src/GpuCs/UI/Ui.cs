@@ -3634,10 +3634,14 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>
     /// Shows overlay scrollbars on the axes whose content overflows. The compositor draws the thumb
     /// from the presented offset every frame; dragging it, or clicking the track to page, needs no re-render.
+    /// The bars lie over the content; with <paramref name="gutter"/> the content keeps out from under them (code, a
+    /// document), with a strip as wide as a bar, widened on hover (<see cref="Theme.ScrollbarHoverThickness"/>), and
+    /// the gap either side of it added to the padding on the bars' sides.
     /// </summary>
-    public Element<TMsg> Scrollbars(float thickness = 6)
+    public Element<TMsg> Scrollbars(float thickness = 6, bool gutter = false)
     {
         Desc.Layout.Scrollbar = MathF.Max(0, thickness);
+        Desc.Layout.ScrollbarGutter = gutter;
         return this;
     }
 

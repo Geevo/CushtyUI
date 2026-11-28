@@ -144,6 +144,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool HasSentExtent;
         public Vector2 SentExtent;
         public float SentScrollbar;
+        public Vector2 Gutter;          // Scrollbars(gutter: true): the strip kept for the bars, right and bottom
+        public Vector2 SentGutter;
         public long Path;               // identity path, as the builder computes it
         public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
         public int VCount;
@@ -956,6 +958,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool spansLeftOut = desc.SpansKept && desc.FirstChild < 0;
         {
             ref Node node = ref _nodes[index];
+            if (desc.Layout.ScrollbarGutter)
+            {
+                // Taken into the padding once: a description met again keeps the padding it was given.
+                node.Gutter = AddScrollbarGutter(ref desc.Layout);
+                desc.Layout.ScrollbarGutter = false;
+            }
+            else if (node.Layout.Padding != desc.Layout.Padding || node.Layout.Scroll != desc.Layout.Scroll)
+            {
+                node.Gutter = default;
+            }
+
             if (node.IsNew || !node.Layout.Equals(desc.Layout))
             {
                 node.Layout = desc.Layout;
@@ -4737,6 +4750,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         var extent = new Vector2(snapped.Width, snapped.Height);
         float bar = node.Layout.Scrollbar;
         bool stick = node.Layout.StickToEnd;
+        if (node.Gutter != node.SentGutter)
+        {
+            // The content is clipped short of the strip kept for the bars, so a long line stops before them.
+            node.SentGutter = node.Gutter;
+            var strip = new Vector4(node.Gutter.X, node.Gutter.Y, 0, 0);
+            Send(CompositorCommand.Set(index + 1, VisualProperty.ScrollGutter, strip, _now));
+        }
+
         if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick)
         {
             return;
@@ -5639,6 +5660,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         return true;
+    }
+
+    // A scroller with Scrollbars(gutter: true) keeps its content out from under its bars: the widest a bar is drawn,
+    // and the gap either side of it, goes on the padding of each scroll axis's bar side.
+    private Vector2 AddScrollbarGutter(ref LayoutStyle layout)
+    {
+        if (layout.Scrollbar <= 0)
+        {
+            return default;
+        }
+
+        float widest = MathF.Max(layout.Scrollbar, _theme?.ScrollbarHoverThickness ?? 0);
+        float gutter = widest + (2 * Scrollbars.Inset);
+        float right = (layout.Scroll & ScrollMode.Vertical) != 0 ? gutter : 0;
+        float bottom = (layout.Scroll & ScrollMode.Horizontal) != 0 ? gutter : 0;
+        Edges padding = layout.Padding;
+        layout.Padding = padding with { Right = padding.Right + right, Bottom = padding.Bottom + bottom };
+        return new Vector2(right, bottom);
     }
 
     /// <summary>How the thumb widens and lights with the pointer over its bar, when the theme asks it to.</summary>

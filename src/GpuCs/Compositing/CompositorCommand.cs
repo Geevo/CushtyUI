@@ -225,6 +225,11 @@ public enum VisualProperty : byte
     /// </summary>
     ScrollbarHover,
     /// <summary>
+    /// The strip a scroll container keeps for its bars, right in x and bottom in y (logical px): its content is clipped
+    /// short of it. Set at once.
+    /// </summary>
+    ScrollGutter,
+    /// <summary>
     /// Drawn transform: translate x, y (logical px), scale x, y. With any transform the visual places what is under it.
     /// </summary>
     Transform,

@@ -105,6 +105,98 @@ public class ScrollbarHoverTests
         await Assert.That(host.Find("Row 0").Bounds.Y).IsLessThan(firstY - 100);
     }
 
+    internal sealed class GutterApp(bool gutter) : UiApp<int>
+    {
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(Black).Padding(20);
+            using (ui.Column(key: 1, role: Role.List, label: "Code")
+                .Size(200, 300)
+                .Padding(8)
+                .Scroll(ScrollMode.Vertical)
+                .Scrollbars(gutter: gutter))
+            {
+                for (int i = 0; i < 40; i++)
+                {
+                    string? label = i == 0 ? "Line" : null;
+                    ui.Box(key: i, role: Role.Group, label: label).Height(20).FillWidth().Fill(Black);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AGutterKeepsTheContentOutFromUnderTheBar()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach ((Theme theme, float bar) in new[] { (Theme.Dark, 6f), (Widening, 14f) })
+        {
+            using var host = new HeadlessHost(
+                new GutterApp(gutter: true) { Theme = theme },
+                new HeadlessOptions { Width = 300, Height = 400, Fonts = fonts });
+            host.Settle();
+            RectF list = host.Find("Code").Bounds;
+            RectF line = host.Find("Line").Bounds;
+            // The bar and the gap either side of it, then the list's own padding.
+            float gutter = bar + (2 * Compositing.Scrollbars.Inset);
+            await Assert.That(line.Right).IsEqualTo(list.Right - 8 - gutter).Within(0.5f);
+            await Assert.That(line.X).IsEqualTo(list.X + 8).Within(0.5f);
+        }
+
+        using var plain = new HeadlessHost(
+            new GutterApp(gutter: false),
+            new HeadlessOptions { Width = 300, Height = 400, Fonts = fonts });
+        plain.Settle();
+        float plainRight = plain.Find("Code").Bounds.Right - 8;
+        await Assert.That(plain.Find("Line").Bounds.Right).IsEqualTo(plainRight).Within(0.5f);
+    }
+
+    internal sealed class WideApp : UiApp<int>
+    {
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(Black).Padding(20);
+            using (ui.Column(key: 1, role: Role.List, label: "Code")
+                .Size(200, 300)
+                .Scroll(ScrollMode.Both)
+                .Fill(Black)
+                .Scrollbars(gutter: true))
+            {
+                for (int i = 0; i < 40; i++)
+                {
+                    ui.Box(key: i).Size(1000, 20).Fill(new ColorF(1, 0, 0, 1));
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ALongLineStopsShortOfTheGutter()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new WideApp(),
+            new HeadlessOptions { Width = 300, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF list = host.Find("Code").Bounds;
+        RgbaImage image = host.Capture();
+        // Down the middle of the right gutter, below the thumb, and along the bottom one left of it: no red.
+        int gutterX = (int)list.Right - 3;
+        int gutterY = (int)list.Bottom - 3;
+        await Assert.That((int)image.Pixel(gutterX, (int)list.Y + 200)[0]).IsLessThan(100);
+        await Assert.That((int)image.Pixel((int)list.Center.X, gutterY)[0]).IsLessThan(100);
+        // Short of it, the content shows.
+        await Assert.That((int)image.Pixel((int)list.Right - 20, (int)list.Y + 200)[0]).IsGreaterThan(200);
+    }
+
     [Test]
     public async Task ByDefaultABarStaysAsItIs()
     {

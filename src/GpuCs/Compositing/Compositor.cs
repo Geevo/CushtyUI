@@ -90,6 +90,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public Vector4 BorderSides; // each side's share of the border width; all 0 = whole
         public float BorderLine;    // GpuCs.UI.BorderLine
         public float BarHoverThickness; // what a scrollbar's thumb grows to with the pointer over it; 0 = its own
+        public Vector2 Gutter;      // ScrollGutter: the strip right and bottom its content is clipped short of
     }
 
     private Extra[] _extras = new Extra[8];
@@ -1637,6 +1638,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
 
         ref Extra extra = ref _extras[visual.Extra - 1];
+        if (command.Property == VisualProperty.ScrollGutter)
+        {
+            extra.Gutter = new Vector2(MathF.Max(0, command.Value.X), MathF.Max(0, command.Value.Y));
+            return;
+        }
+
         (int first, int count) = command.Property switch
         {
             VisualProperty.Shadow => (ShadowX, 4),
@@ -2661,7 +2668,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             }
             else
             {
-                frame.ChildClip = visual.PassThrough ? clip : clip.Intersect(frame.Rect);
+                frame.ChildClip = visual.PassThrough ? clip : clip.Intersect(ContentBox(ref visual, frame.Rect));
             }
 
             frame.ChildClipRadii = clipRadii;
@@ -2671,7 +2678,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 float cornerRadius = radius.IsActive ? (float)radius.Value(time) : (float)radius.Target;
                 if (cornerRadius > 0 || clipRadii != default)
                 {
-                    frame.ChildClipRadii = ClipCorners(clip, clipRadii, frame.Rect, cornerRadius, frame.ChildClip);
+                    RectF box = ContentBox(ref visual, frame.Rect);
+                    frame.ChildClipRadii = ClipCorners(clip, clipRadii, box, cornerRadius, frame.ChildClip);
                 }
             }
         }
@@ -3338,6 +3346,23 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     }
 
     private double _sceneTime; // the time the scene being built is drawn at
+
+    // What a container's content is clipped to: all of it, or short of the strip a scroller keeps for its bars.
+    private RectF ContentBox(ref Visual visual, RectF rect)
+    {
+        if (visual.Extra == 0)
+        {
+            return rect;
+        }
+
+        Vector2 gutter = _extras[visual.Extra - 1].Gutter;
+        if (gutter == Vector2.Zero)
+        {
+            return rect;
+        }
+
+        return new RectF(rect.X, rect.Y, MathF.Max(0, rect.Width - gutter.X), MathF.Max(0, rect.Height - gutter.Y));
+    }
 
     private void EmitBar(Scene.Scene scene, int container)
     {

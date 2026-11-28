@@ -196,8 +196,12 @@ public sealed partial class GalleryApp : UiApp
                 ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary, key: 3).Default();
             }
 
-            // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code.
-            ui.CodeBlock(_codeText, "cs", style, key: 2).MaxHeight(560).Scroll(ScrollMode.Both);
+            // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code,
+            // and its code keeps out from under the bars.
+            ui.CodeBlock(_codeText, "cs", style, key: 2)
+                .MaxHeight(560)
+                .Scroll(ScrollMode.Both)
+                .Scrollbars(gutter: true);
         }
     }
 
