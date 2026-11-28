@@ -219,4 +219,41 @@ public class PaletteTests
         host.Settle();
         await Assert.That(host.AppRenderAllocatedBytes - before).IsEqualTo(0L);
     }
+
+    // The app's own list, which it changes in place.
+    private sealed class ShrinkingPaletteApp : UiApp<int>
+    {
+        public readonly PaletteState Palette = new();
+        public readonly List<PaletteCommand<int>> Commands = [new("Open file", 0), new("Save", 1), new("Save all", 2)];
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Padding(20).Fill(ui.Theme.Background);
+            ui.CommandPalette(Palette, Commands, -1, key: 1);
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // The matches were kept while the list was the same one and the query the same, and a command taken out of the
+    // list kept its place in them: the next render showed a row past the list's end and threw.
+    [Test]
+    public async Task ACommandTakenOutOfTheListGoesFromThePalette()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ShrinkingPaletteApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(3);
+
+        app.Commands.RemoveAt(2);
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(2);
+        await Assert.That(Semantics.FindAll(host.Semantics(), "Save all", Role.Option)).IsEmpty();
+    }
 }

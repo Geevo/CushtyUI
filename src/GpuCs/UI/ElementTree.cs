@@ -6106,9 +6106,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         int node = _dragScroller;
-        if (!_nodes[node].Alive)
+        if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert)
         {
-            _dragScroller = -1;
+            // Gone, or turned off while held: it takes no more of the drag, as it would take no press.
+            LetGoOfThumb(node);
             return false;
         }
 
@@ -6139,6 +6140,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         return true;
+    }
+
+    // The held thumb lets go where it is, its pane (if still there) left at the offset last sent.
+    private void LetGoOfThumb(int node)
+    {
+        _dragScroller = -1;
+        _dragPending = false;
+        if (_nodes[node].Alive)
+        {
+            Send(CompositorCommand.ScrollTo(node + 1, float.NaN, float.NaN, ScrollToMode.Snap, _now));
+        }
     }
 
     /// <summary>True if a thumb drag has moved since it was last flushed.</summary>

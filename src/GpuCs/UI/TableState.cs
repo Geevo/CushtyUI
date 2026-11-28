@@ -405,9 +405,17 @@ public sealed class TableState
     // The column shown this many places from the given one's (in ColumnOrder), the last or first if past the end.
     internal int ColumnBeside(int column, int places)
     {
+        if (_order.Length == 0)
+        {
+            return -1;
+        }
+
         int place = Math.Max(0, _order.AsSpan().IndexOf(column));
         return _order[Math.Clamp(place + places, 0, _order.Length - 1)];
     }
+
+    // The column shown first, where a cell is first chosen; -1 in a table of no columns, which has no cells.
+    internal int FirstShownColumn => _order.Length > 0 ? _order[0] : -1;
 
     /// <summary>Where a Shift range starts.</summary>
     public int Anchor { get; set; } = -1;

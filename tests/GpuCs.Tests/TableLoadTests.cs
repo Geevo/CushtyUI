@@ -135,4 +135,60 @@ public class TableLoadTests
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4");
         await Assert.That(LoadingRow(host)).IsNotNull();
     }
+
+    // A table whose rows the app has at hand: each ask is answered at once with one row more.
+    private sealed class RowAtATimeApp : UiApp<int>
+    {
+        public readonly TableState Table = new(new TableColumn("Order", 160)) { MoreToLoad = true };
+        public int Count = 1;
+        public int DeepestRebuild;
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Key(1).Label("Orders").Begin())
+            {
+                for (int row = rows.First; row < rows.End; row++)
+                {
+                    using (ui.TableRow(Table, row).Begin())
+                    {
+                        ui.Text("Order").Key(1);
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+            if (Table.Action != TableAction.LoadMore)
+            {
+                return;
+            }
+
+            string stack = Environment.StackTrace;
+            int rebuilds = 0;
+            for (int at = stack.IndexOf(".Rebuild(", StringComparison.Ordinal); at >= 0;
+                at = stack.IndexOf(".Rebuild(", at + 1, StringComparison.Ordinal))
+            {
+                rebuilds++;
+            }
+
+            DeepestRebuild = Math.Max(DeepestRebuild, rebuilds);
+            Count++;
+            Table.Loading = false;
+        }
+    }
+
+    // Each row given at once was described at once, and its render asked for the next: one render inside another,
+    // as deep as the rows it took to fill the table, until a long enough chain ran the stack out.
+    [Test]
+    public async Task RowsGivenAtOnceForEachAskAreDescribedAFewRendersDeepAtMost()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RowAtATimeApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Count).IsGreaterThan(20);
+        await Assert.That(app.DeepestRebuild).IsLessThanOrEqualTo(6);
+    }
 }

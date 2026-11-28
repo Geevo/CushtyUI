@@ -149,4 +149,47 @@ public class TableCellTests
         await Assert.That(Pixel(moved, last.Bounds.X + 0.5f, thirdMiddle))
             .IsNotEqualTo(Pixel(moved, last.Bounds.X + 6, thirdMiddle));
     }
+
+    // A table made with no columns, its rows still there.
+    private sealed class NoColumnsApp : UiApp<int>
+    {
+        public readonly TableState Table = new() { CellSelection = true };
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background);
+            using (ChildScope<int> rows = ui.Table(Table, 5, 1).Key(1).Label("Nothing").Begin())
+            {
+                for (int row = rows.First; row < rows.End; row++)
+                {
+                    using (ui.TableRow(Table, row).Begin())
+                    {
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // A cell was chosen in the first column shown, which a table of none hasn't: Down threw.
+    [Test]
+    public async Task ATableOfNoColumnsMovesAlongItsRowsWithNoCellChosen()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoColumnsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(100, 40);
+        host.PointerDown(100, 40);
+        host.PointerUp(100, 40);
+        host.Key(Keys.Down);
+        host.Key(Keys.Right);
+        host.Key(Keys.Left);
+        host.Settle();
+        await Assert.That(app.Table.FocusColumn).IsEqualTo(-1);
+        await Assert.That(app.Table.FocusRow).IsGreaterThan(0);
+    }
 }

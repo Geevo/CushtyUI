@@ -392,7 +392,7 @@ public sealed partial class ElementTree<TMsg>
             if (table.CellSelection)
             {
                 modifiers = KeyModifiers.None;
-                table.FocusColumn = table.FocusColumn >= 0 ? table.FocusColumn : table.ColumnOrder[0];
+                table.FocusColumn = table.FocusColumn >= 0 ? table.FocusColumn : table.FirstShownColumn;
             }
 
             bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
@@ -643,7 +643,7 @@ public sealed partial class ElementTree<TMsg>
         row = Math.Clamp(row, 0, table.Count - 1);
         table.FocusColumn = table.FocusColumn >= 0
             ? table.ColumnBeside(table.FocusColumn, places)
-            : table.ColumnOrder[0];
+            : table.FirstShownColumn;
         table.ClearSelection();
         table.Select(row);
         table.Anchor = row;

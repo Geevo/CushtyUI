@@ -87,15 +87,17 @@ public sealed class PaletteState
     internal bool AnyIcon;
     private char[] _filteredFor = new char[32];
     private int _filteredLength;
+    private int _filteredCount;
     internal readonly string?[] Recent = new string?[RecentCount];
 
-    // Whether the matches are for these commands and this query; if not, they're to be found again (and the query
-    // kept).
+    // Whether the matches are for these commands, as many as before, and this query; if not, they're to be found
+    // again (and the query kept). The app's list may have grown or shrunk in place: a match past its end is gone.
     internal bool NeedsFilter(object commands, int count)
     {
         ReadOnlySpan<char> query = Combo.Editor.Text;
         bool same = !Stale
             && ReferenceEquals(commands, Commands)
+            && count == _filteredCount
             && Shown.Length >= count
             && query.SequenceEqual(_filteredFor.AsSpan(0, _filteredLength));
         if (same)
@@ -104,6 +106,7 @@ public sealed class PaletteState
         }
 
         Commands = commands;
+        _filteredCount = count;
         Stale = false;
         if (_filteredFor.Length < query.Length)
         {

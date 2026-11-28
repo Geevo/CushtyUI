@@ -2782,6 +2782,28 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     private const int MaxRebuildsAsked = 4;
     private int _rebuildsAsked;
 
+    // Described again at once for what the last description led to (a message it sent, a request of the tree's), a
+    // few times over at most: a chain that kept coming (a table asking for a row more each time) would run the stack
+    // out, so past that the rest waits for a frame.
+    private void RebuildAgain(UiContext ui, bool animate)
+    {
+        if (_rebuildsAsked >= MaxRebuildsAsked)
+        {
+            _invalid = true;
+            return;
+        }
+
+        _rebuildsAsked++;
+        try
+        {
+            Rebuild(ui, animate);
+        }
+        finally
+        {
+            _rebuildsAsked--;
+        }
+    }
+
     private void Rebuild(UiContext ui, bool animate)
     {
         long start = Stopwatch.GetTimestamp();
@@ -2912,24 +2934,13 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         {
             Dispatch(ui, owed);
             TakeTreeMessages(ui);
-            Rebuild(ui, animate);
+            RebuildAgain(ui, animate);
             return;
         }
-        // The tree's own state changed with the update (a toast came in and is described again at rest). A few times
-        // over here at most: a request that kept coming would run the stack out, so past that it waits for a frame.
+        // The tree's own state changed with the update (a toast came in and is described again at rest).
         if (Tree.TakeRenderRequest())
         {
-            if (_rebuildsAsked < MaxRebuildsAsked)
-            {
-                _rebuildsAsked++;
-                Rebuild(ui, animate);
-                _rebuildsAsked--;
-            }
-            else
-            {
-                _invalid = true;
-            }
-
+            RebuildAgain(ui, animate);
             return;
         }
 

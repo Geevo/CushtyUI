@@ -265,4 +265,28 @@ public class DisabledTests
         host.Settle();
         await Assert.That(ScrolledY(host, "Pane")).IsGreaterThan(0f);
     }
+
+    // The drag went on checking only that its pane was still there: a pane turned off with its thumb held scrolled on.
+    [Test]
+    public async Task APaneDisabledWhileItsThumbIsHeldScrollsNoFurther()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DisabledPaneApp { PaneOff = false };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(196, 10);
+        host.PointerDown(196, 10);
+        host.PointerMove(196, 40);
+        host.Settle();
+        float held = ScrolledY(host, "Pane");
+        await Assert.That(held).IsGreaterThan(0f);
+
+        app.PaneOff = true;
+        app.Invalidate();
+        host.Settle();
+        host.PointerMove(196, 200);
+        host.PointerUp(196, 200);
+        host.Settle();
+        await Assert.That(ScrolledY(host, "Pane")).IsEqualTo(held);
+    }
 }
