@@ -534,12 +534,13 @@ public class MarkdownTests
     {
         public readonly List<string?> Opened = [];
         public readonly List<string> Loaded = [];
-        public readonly MarkdownDocument Document = MarkdownDocument.Parse(
-            "[![build](badge.png)](https://ci.example) ![logo](logo.png)\n\n![wide](wide.png)\n\n"
-            + "Text with ![inline](logo.png) in it.\n\n![missing](nope.png)");
+        public readonly MarkdownDocument Document;
 
-        public ImageApp()
+        public ImageApp(string? markdown = null)
         {
+            Document = MarkdownDocument.Parse(markdown
+                ?? "[![build](badge.png)](https://ci.example) ![logo](logo.png)\n\n![wide](wide.png)\n\n"
+                + "Text with ![inline](logo.png) in it.\n\n![missing](nope.png)");
             Document.LoadImage = address =>
             {
                 Loaded.Add(address);
@@ -553,7 +554,7 @@ public class MarkdownTests
             };
         }
 
-        private static ImageSource Solid(int width, int height, byte red, byte green, byte blue)
+        internal static ImageSource Solid(int width, int height, byte red, byte green, byte blue)
         {
             byte[] rgba = new byte[width * height * 4];
             for (int i = 0; i < rgba.Length; i += 4)
@@ -607,5 +608,40 @@ public class MarkdownTests
         host.Settle();
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
         await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png wide.png nope.png");
+    }
+
+    // A README's HTML header was drawn as its tags: <p align="center">, <img src=...>, <details>.
+    [Test]
+    public async Task AMarkdownDocumentReadsItsInlineHtml()
+    {
+        string html = RichTextState.FromMarkdown(
+            "<details><summary>Build</summary>Run <kbd>make</kbd> and <sub>wait</sub>.</details>\n\n"
+            + "See <a href=\"https://docs.example\">the docs</a> or <a href='x'>here</a>.\n\n"
+            + "So a < b > c, <3 and <!-- a note --> stay.\n\n"
+            + "Before <script>alert(1)</script>after.").ToHtml();
+        await Assert.That(html).Contains("Build<br>Run <code>make</code> and wait.");
+        await Assert.That(html).Contains(
+            "See <a href=\"https://docs.example\">the docs</a> or <a href=\"x\">here</a>.");
+        await Assert.That(html).Contains("So a &lt; b &gt; c, &lt;3 and");
+        await Assert.That(html).Contains("Before after.");
+        await Assert.That(html).DoesNotContain("alert");
+        await Assert.That(html).DoesNotContain("details");
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ImageApp(
+            "<p align=\"center\">\n  <a href=\"https://ci.example\"><img src=\"badge.png\" alt=\"build\"></a>\n"
+            + "  <img src=\"docs/logo.png\" width=\"300\">\n</p>\n\nText.");
+        app.Document.LoadImage = address =>
+        {
+            app.Loaded.Add(address);
+            return ImageApp.Solid(address == "badge.png" ? 90 : 300, address == "badge.png" ? 20 : 80, 255, 0, 0);
+        };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("logo.png", Role.Image).Bounds.Width).IsEqualTo(300);
+        host.Click("build", Role.Link);
+        host.Settle();
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
+        await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png docs/logo.png");
     }
 }

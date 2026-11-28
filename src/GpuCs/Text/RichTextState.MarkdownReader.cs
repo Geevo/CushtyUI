@@ -522,6 +522,7 @@ public sealed partial class RichTextState
         private readonly List<(int From, int To, uint Mark)> _markSpans = [];
         private readonly List<(int From, int To, uint Link)> _linkSpans = [];
         private readonly List<(int From, int To, uint Link)> _images = []; // the images inside a link closing
+        private readonly List<(int From, string? Href)> _htmlLinks = []; // the <a> tags open
         private Dictionary<int, Queue<int>>? _ticks;
         private int _angleSearchFrom = -1, _angleClose = -1;
         private int _bareRunEnd = -1, _bareTries;
@@ -1050,29 +1051,7 @@ public sealed partial class RichTextState
                 _dead[bracket.Pos - 1] = true;
             }
 
-            int linkId = _document.InternLink(address!);
-            uint link = (uint)linkId << LinkShift | (bracket.Image ? ImageBit : 0);
-            // The links inside this one (images) give way to it; an image keeps its own, and this is the link it is in.
-            int inner = _linkSpans.Count;
-            while (inner > 0 && _linkSpans[inner - 1].From > bracket.Pos)
-            {
-                inner--;
-            }
-
-            _images.Clear();
-            for (int index = inner; index < _linkSpans.Count; index++)
-            {
-                uint innerLink = _linkSpans[index].Link;
-                if ((innerLink & ImageBit) != 0 && !bracket.Image)
-                {
-                    _images.Add(_linkSpans[index]);
-                    _document.SetImageTarget((int)(innerLink >> LinkShift), linkId);
-                }
-            }
-
-            _linkSpans.RemoveRange(inner, _linkSpans.Count - inner);
-            _linkSpans.Add((bracket.Pos + 1, _chars.Count, link));
-            _linkSpans.AddRange(_images); // after, so their text keeps them
+            AddLinkSpan(bracket.Pos + 1, _document.InternLink(address!), bracket.Image);
             // No link in a link. The brackets still active are those opened since the last link, at the top.
             if (!bracket.Image)
             {
@@ -1288,10 +1267,19 @@ public sealed partial class RichTextState
 
             bool closing = inner.StartsWith("/");
             ReadOnlySpan<char> name = inner[(closing ? 1 : 0)..].TrimEnd('/').Trim();
-            int space = name.IndexOf(' ');
+            int space = name.IndexOfAny(' ', '\t', '\n');
             if (space > 0)
             {
                 name = name[..space];
+            }
+
+            // A tag starts with its name, a letter right after the "<" or "</": "a < b > c" is text.
+            int nameAt = closing ? 1 : 0;
+            bool tag = inner.Length > nameAt && char.IsAsciiLetter(inner[nameAt]) && IsTagName(name);
+            if (!tag)
+            {
+                Emit('<');
+                return position + 1;
             }
 
             int step = closing ? -1 : 1;
@@ -1319,13 +1307,121 @@ public sealed partial class RichTextState
             {
                 Break();
             }
-            else
+            else if (Is(name, "a"))
             {
-                Emit('<');
-                return position + 1;
+                if (!closing)
+                {
+                    _htmlLinks.Add((_chars.Count, Attribute(inner, "href")));
+                }
+                else if (_htmlLinks.Count > 0)
+                {
+                    (int from, string? href) = _htmlLinks[^1];
+                    _htmlLinks.RemoveAt(_htmlLinks.Count - 1);
+                    if (!string.IsNullOrEmpty(href))
+                    {
+                        AddLinkSpan(from, _document.InternLink(href), image: false);
+                    }
+                }
             }
+            else if (Is(name, "img") && !closing && Attribute(inner, "src") is { Length: > 0 } source)
+            {
+                // Its text, or with none the file's name, as an image of its own.
+                string? alt = Attribute(inner, "alt");
+                ReadOnlySpan<char> shown = string.IsNullOrWhiteSpace(alt)
+                    ? source.AsSpan(source.LastIndexOf('/') + 1)
+                    : alt;
+                int from = _chars.Count;
+                foreach (char character in shown)
+                {
+                    Emit(character);
+                }
+
+                AddLinkSpan(from, _document.InternLink(source), image: true);
+            }
+            else if (!closing && (Is(name, "script") || Is(name, "style") || Is(name, "textarea")))
+            {
+                // What these hold isn't text to read: up to their end goes.
+                int end = text.IndexOf("</" + name.ToString(), angleClose, StringComparison.OrdinalIgnoreCase);
+                int endClose = end < 0 ? -1 : text.IndexOf('>', end);
+                return endClose < 0 ? text.Length : endClose + 1;
+            }
+            else if (closing && (Is(name, "summary") || Is(name, "p") || Is(name, "div")))
+            {
+                Break(); // what follows a summary or a paragraph goes on the next line
+            }
+            // Any other tag goes, leaving its text, as a forge's renderer does.
 
             return angleClose + 1;
+        }
+
+        // An HTML tag's name: a letter, then letters, digits and "-".
+        private static bool IsTagName(ReadOnlySpan<char> name)
+        {
+            if (name.IsEmpty || name.Length > 32 || !char.IsAsciiLetter(name[0]))
+            {
+                return false;
+            }
+
+            foreach (char character in name)
+            {
+                if (!char.IsAsciiLetterOrDigit(character) && character != '-')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // An attribute's value in a tag's text (name="value", name='value' or name=value), decoded, or null.
+        private static string? Attribute(ReadOnlySpan<char> tag, string name)
+        {
+            int at = 0;
+            while (at < tag.Length)
+            {
+                int found = tag[at..].IndexOf(name, StringComparison.OrdinalIgnoreCase);
+                if (found < 0)
+                {
+                    return null;
+                }
+
+                int start = at + found, after = start + name.Length;
+                at = after;
+                bool startsAName = start > 0 && char.IsWhiteSpace(tag[start - 1]);
+                if (!startsAName)
+                {
+                    continue;
+                }
+
+                ReadOnlySpan<char> rest = tag[after..].TrimStart();
+                if (rest.IsEmpty || rest[0] != '=')
+                {
+                    continue;
+                }
+
+                rest = rest[1..].TrimStart();
+                if (rest.IsEmpty)
+                {
+                    return "";
+                }
+
+                char quote = rest[0];
+                ReadOnlySpan<char> value;
+                if (quote is '"' or '\'')
+                {
+                    int close = rest[1..].IndexOf(quote);
+                    value = close < 0 ? rest[1..] : rest[1..(close + 1)];
+                }
+                else
+                {
+                    int end = rest.IndexOfAny(' ', '\t', '/');
+                    value = end < 0 ? rest : rest[..end];
+                }
+
+                return HtmlDecode(value.ToString());
+            }
+
+            return null;
         }
 
         private static bool Is(ReadOnlySpan<char> name, string tag) =>
@@ -1347,6 +1443,33 @@ public sealed partial class RichTextState
             }
 
             return true;
+        }
+
+        // A link (or an image) over what was read since from. The links inside it give way to it; an image inside
+        // keeps its own, and this is the link it is in.
+        private void AddLinkSpan(int from, int linkId, bool image)
+        {
+            uint link = (uint)linkId << LinkShift | (image ? ImageBit : 0);
+            int inner = _linkSpans.Count;
+            while (inner > 0 && _linkSpans[inner - 1].From >= from)
+            {
+                inner--;
+            }
+
+            _images.Clear();
+            for (int index = inner; index < _linkSpans.Count; index++)
+            {
+                uint innerLink = _linkSpans[index].Link;
+                if ((innerLink & ImageBit) != 0 && !image)
+                {
+                    _images.Add(_linkSpans[index]);
+                    _document.SetImageTarget((int)(innerLink >> LinkShift), linkId);
+                }
+            }
+
+            _linkSpans.RemoveRange(inner, _linkSpans.Count - inner);
+            _linkSpans.Add((from, _chars.Count, link));
+            _linkSpans.AddRange(_images); // after, so their text keeps them
         }
 
         private void Linked(string address, ReadOnlySpan<char> text)
