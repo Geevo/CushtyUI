@@ -274,6 +274,68 @@ public class SelectionTests
         await Assert.That(plain.Tree.FocusedVisualId).IsEqualTo(-1);
     }
 
+    private static bool s_menuShown;
+
+    // A press on a button, or anywhere in a menu, cleared the selection before the click ran, so a menu's Copy read
+    // nothing: the selection stays through it, as a browser keeps the page's. A press on nothing that takes a click,
+    // and a link in the text, still clear it.
+    [Test]
+    public async Task APressOnAButtonOrInAMenuKeepsTheSelection()
+    {
+        s_menuShown = false;
+        using var fixture = new Fixture(ui =>
+        {
+            ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+            using (ui.Column().Key(1).Selectable().OnContextMenu(Msg.Remove).Begin())
+            {
+                ui.Text(First).Key(10);
+                if (s_menuShown)
+                {
+                    using (ui.ContextMenu().Key("menu").Begin())
+                    {
+                        ui.Text("Copy").Key(1).Padding(8, 4).OnClick(Msg.Inner);
+                        ui.Text("Not an item").Key(2).Padding(8, 4);
+                    }
+                }
+            }
+
+            ui.Text("Not selectable").Key(2);
+            ui.Text("Copy all").Key(3).Padding(8, 4).OnClick(Msg.Toggle);
+        });
+        Vector2 start = fixture.At(fixture.Label, 0), end = fixture.At(fixture.Label, 5);
+        fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
+
+        // A button outside the text: its click runs and the selection is still there.
+        RectF button = fixture.Bounds(fixture.Tree.FindChild(ElementTree<Msg>.RootVisualId, 3));
+        fixture.Host.Click(button.X + 4, button.Y + 4);
+        await Assert.That(fixture.Got).Contains(Msg.Toggle);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
+
+        // The menu's item and its other parts.
+        fixture.Host.ContextClick(end.X, end.Y);
+        await Assert.That(fixture.Got).Contains(Msg.Remove);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
+        s_menuShown = true;
+        fixture.App.Rerender();
+        fixture.Host.Settle();
+        RectF other = fixture.Host.Find("Not an item").Bounds;
+        fixture.Host.Click(other.X + 4, other.Y + 4);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
+        RectF item = fixture.Host.Find("Copy").Bounds;
+        fixture.Host.Click(item.X + 4, item.Y + 4);
+        await Assert.That(fixture.Got).Contains(Msg.Inner);
+        await Assert.That(fixture.Selected()).IsEqualTo("Alpha");
+
+        // Plain text outside clears it, as before.
+        s_menuShown = false;
+        fixture.App.Rerender();
+        fixture.Host.Settle();
+        RectF outside = fixture.Bounds(fixture.Outside);
+        fixture.Host.Click(outside.X + 4, outside.Y + 4);
+        await Assert.That(fixture.Tree.HasTextSelection).IsFalse();
+    }
+
     [Test]
     public async Task AClickOnALinkActivatesItAndAClickOutsideClears()
     {

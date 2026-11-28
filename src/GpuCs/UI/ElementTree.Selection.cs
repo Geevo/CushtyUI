@@ -260,6 +260,12 @@ public sealed partial class ElementTree<TMsg>
             {
                 return node;
             }
+
+            // A popup isn't part of the text it's described in (a menu inside a Selectable() view).
+            if (_nodes[node].Overlay)
+            {
+                return -1;
+            }
         }
 
         return -1;
@@ -508,6 +514,20 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return IsSelectableText(node) ? node : -1;
+    }
+
+    // Inside a popup that isn't modal: a menu, a context menu, a dropdown's list.
+    private bool InNonModalOverlay(int node)
+    {
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay)
+            {
+                return !_nodes[ancestor].Modal;
+            }
+        }
+
+        return false;
     }
 
     private void ClearTextSelection()
@@ -855,7 +875,14 @@ public sealed partial class ElementTree<TMsg>
     {
         int hit = NodeOf(hitVisualId);
         int root = hit >= 0 ? SelectableRoot(hit) : -1;
-        // A press on a link or button goes to it; anywhere else outside selectable text clears the selection.
+        // A press on anything that takes a click outside the text, or anywhere in a menu, leaves the selection as it
+        // is, as a browser's does, so a menu's Copy or a toolbar's button can read it; anywhere else outside the text
+        // clears it, and so does a link in the text.
+        if (root < 0 && hit >= 0 && (FindUp(hit, pressable: true) >= 0 || InNonModalOverlay(hit)))
+        {
+            return false;
+        }
+
         if (root < 0 || FindUp(hit, pressable: true) >= 0 || _nodes[root].Disabled)
         {
             ClearTextSelection();
