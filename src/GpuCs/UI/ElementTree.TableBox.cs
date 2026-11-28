@@ -198,7 +198,8 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// The button was released over a press <see cref="TableBoxPress"/> took: the box goes, its rows staying selected.
-    /// True if there was one; <paramref name="deliver"/> when the last of the scrolling changed the selection.
+    /// True if there was one; <paramref name="deliver"/> when a box was drawn, its <see cref="TableAction.Select"/>
+    /// with <see cref="TableState.Boxing"/> false.
     /// </summary>
     public bool TableBoxRelease(out bool deliver, out TMsg message)
     {
@@ -211,7 +212,13 @@ public sealed partial class ElementTree<TMsg>
 
         if (_boxing && _nodes[_boxBody].Alive)
         {
-            deliver = BoxSelect(out message);
+            BoxSelect(out _);
+            if (_controls[_boxBody] is TableState held)
+            {
+                held.Ask(TableAction.Select, held.FocusRow); // the box let go, its last change with it
+                message = _clicks[_boxBody];
+                deliver = true;
+            }
         }
 
         if (_controls[_boxBody] is TableState table && table.BoxShown)

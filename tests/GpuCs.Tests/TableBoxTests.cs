@@ -20,6 +20,7 @@ public class TableBoxTests
         public bool NameDrags;
         public int Drags;
         public int Opened = -1;
+        public readonly List<string> Actions = [];
 
         protected override void Render(Ui<TableMsg> ui)
         {
@@ -43,6 +44,7 @@ public class TableBoxTests
 
         protected override void Update(UiContext ui, TableMsg message)
         {
+            Actions.Add(Table.Boxing ? $"{Table.Action} held" : Table.Action.ToString());
             if (message.Kind == 2)
             {
                 Drags++;
@@ -94,6 +96,31 @@ public class TableBoxTests
         host.Settle();
         await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
         await Assert.That(BoxShown(app)).IsFalse();
+    }
+
+    // An app that starts work on the focused row (a preview) couldn't tell a box was held, so started it for each row
+    // the box crossed, and nothing came when the box was let go without changing the selection.
+    [Test]
+    public async Task AnAppCanTellABoxIsHeldAndWhenItIsLetGo()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BoxApp();
+        using HeadlessHost host = Host(app, fonts);
+        host.Settle();
+        (float x0, float y0) = SizeCell(host, 1);
+        (float x1, float y1) = SizeCell(host, 3);
+        host.DragTo(x0, y0, x1, y1, release: false);
+        host.Settle();
+        await Assert.That(app.Table.Boxing).IsTrue();
+        await Assert.That(app.Actions).Contains("Select held"); // each row the box crosses
+        app.Actions.Clear();
+        host.PointerMove(x1 - 10, y1); // within the same rows: nothing changes
+        host.Settle();
+        host.PointerUp(x1 - 10, y1);
+        host.Settle();
+        await Assert.That(app.Table.Boxing).IsFalse();
+        await Assert.That(string.Join(", ", app.Actions)).IsEqualTo("Select");
+        await Assert.That(app.Table.FocusRow).IsEqualTo(3);
     }
 
     // The keyboard goes on from the row at the box's end, down or up, as it does from a row clicked.

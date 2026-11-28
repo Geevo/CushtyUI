@@ -25,7 +25,10 @@ public readonly record struct TableColumn(
 public enum TableAction : byte
 {
     None,
-    /// <summary>The selection changed (or the focus moved across rows).</summary>
+    /// <summary>
+    /// The selection changed (or the focus moved across rows), or a selection box was let go
+    /// (<see cref="TableState.Boxing"/> is false again).
+    /// </summary>
     Select,
     /// <summary>
     /// Sort by <see cref="TableState.SortColumn"/>, <see cref="TableState.SortDescending"/> (already set).
@@ -118,6 +121,12 @@ public sealed class TableState
     /// drag out from its name cell to have both. Off: a press and move does nothing more than the press.
     /// </summary>
     public bool SelectionBox { get; set; } = true;
+
+    /// <summary>
+    /// A selection box is held: each row it spans sends <see cref="TableAction.Select"/>, and letting it go sends one
+    /// more with this false, so an app can wait for that to do what a row's focus starts (a preview).
+    /// </summary>
+    public bool Boxing => BoxShown;
 
     // The selection box while it is drawn: where, in the table's own place, and what was selected before it.
     internal bool BoxShown;
