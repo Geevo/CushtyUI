@@ -55,6 +55,15 @@ public enum TableAction : byte
     LoadMore,
 }
 
+/// <summary>What a double click on a column's edge does to the column's width.</summary>
+public enum EdgeDoubleClick : byte
+{
+    /// <summary>Fits it to its title and the cells of the rows built, up to 1000 px.</summary>
+    Fit,
+    /// <summary>Puts back the width it was made with, <see cref="TableColumn.Width"/>.</summary>
+    Reset,
+}
+
 /// <summary>
 /// How close a <see cref="TableState"/>'s rows sit: their height, and the header's and the cells' padding.
 /// </summary>
@@ -284,6 +293,12 @@ public sealed class TableState
     /// to, each in proportion to its width and down to its <see cref="TableColumn.MinWidth"/>.
     /// </summary>
     public bool ScrollSideways { get; set; }
+
+    /// <summary>
+    /// What a double click on a column's edge does: fits the column to what it shows (the default), or puts back the
+    /// width it was made with. Either sends <see cref="TableAction.Resize"/> if the width changes.
+    /// </summary>
+    public EdgeDoubleClick EdgeDoubleClick { get; set; }
 
     /// <summary>
     /// A title dragged sideways moves its column, the rows' cells with it, and the table's message says so

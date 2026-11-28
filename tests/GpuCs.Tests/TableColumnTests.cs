@@ -102,6 +102,35 @@ public class TableColumnTests
         await Assert.That(app.Tree.TooltipText).IsEqualTo("Drag to resize; double-click to fit");
     }
 
+    [Test]
+    public async Task WithResetADoubleClickOnATitlesEdgePutsBackTheWidthItWasMadeWith()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        app.Table.EdgeDoubleClick = EdgeDoubleClick.Reset;
+        app.Table.Widths[0] = 250;
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        SemanticNode name = host.Find("Name", Role.ColumnHeader);
+        float edge = name.Bounds.X + name.Bounds.Width - 3;
+        float y = name.Bounds.Y + (name.Bounds.Height / 2);
+        host.Click(edge, y);
+        host.Click(edge, y, clicks: 2);
+        host.Settle();
+        await Assert.That(app.Table.Widths[0]).IsEqualTo(180f);
+        await Assert.That(app.Last).IsEqualTo(TableAction.Resize);
+        await Assert.That(app.Sorts).IsEqualTo(0);
+
+        SemanticNode reset = host.Find("Name", Role.ColumnHeader);
+        float resetEdge = reset.Bounds.X + reset.Bounds.Width - 3;
+        host.PointerMove(resetEdge, y + 100);
+        host.Advance(1);
+        host.PointerMove(resetEdge, y);
+        host.Advance(2);
+        host.Settle();
+        await Assert.That(app.Tree.TooltipText).IsEqualTo("Drag to resize; double-click to reset");
+    }
+
     // Name pinned at the start and Kind at the end of a 400 px table in a 360 px window: Size scrolls between them,
     // clipped where they are, and what is under the pointer over Name is Name's cell, not Size's scrolled under it.
     [Test]

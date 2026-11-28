@@ -683,7 +683,8 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// The second press of a double click on a table's column edge: the column fits what it shows, its title and its
-    /// cells in the rows on screen, as <see cref="TableAction.Resize"/>. True if the press was on an edge;
+    /// cells in the rows on screen, or with <see cref="EdgeDoubleClick.Reset"/> takes back the width it was made with,
+    /// as <see cref="TableAction.Resize"/>. True if the press was on an edge;
     /// <paramref name="changed"/> and its message if the width was another.
     /// </summary>
     public bool ColumnEdgeDoubleClick(int hitVisualId, out bool changed, out TMsg message)
@@ -702,7 +703,10 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        float width = MathF.Max(table.Columns[column].MinWidth, FitColumn(node, table, column));
+        float wanted = table.EdgeDoubleClick == EdgeDoubleClick.Reset
+            ? table.Columns[column].Width
+            : FitColumn(node, table, column);
+        float width = MathF.Max(table.Columns[column].MinWidth, wanted);
         if (width != table.Widths[column])
         {
             table.Widths[column] = width;

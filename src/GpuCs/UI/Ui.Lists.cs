@@ -15,6 +15,7 @@ public sealed partial class Ui<TMsg>
     private const float TreeIndent = 16;
 
     private const string ColumnEdgeTip = "Drag to resize; double-click to fit";
+    private const string ColumnEdgeResetTip = "Drag to resize; double-click to reset";
 
     private static readonly VectorPath ChevronRightIcon =
         VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
@@ -317,9 +318,10 @@ public sealed partial class Ui<TMsg>
             }
 
             // Past the title's padding to the column's end: 6 px wide, its line 1 px in from the column's edge.
+            string edgeTip = state.EdgeDoubleClick == EdgeDoubleClick.Reset ? ColumnEdgeResetTip : ColumnEdgeTip;
             Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, state.CellPadding, 0)
                 .Size(6, state.HeaderHeight)
-                .Role(Role.Decoration).Tooltip(ColumnEdgeTip);
+                .Role(Role.Decoration).Tooltip(edgeTip);
             ref ElementDesc<TMsg> edgeDesc = ref Items[edge.Index];
             edgeDesc.Part = ControlPart.ColumnEdge;
             edgeDesc.Control = state;
