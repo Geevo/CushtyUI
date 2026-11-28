@@ -218,6 +218,32 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
+    private static readonly long DialogTitleKeyed = ElementKeys.Of("gpu-cs.dialog.title");
+
+    // The DialogTitle in a dialog, not in another popup opened inside it: -1 for none.
+    private int DialogTitleIn(int node)
+    {
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Overlay)
+            {
+                continue;
+            }
+
+            if (_nodes[child].Key == DialogTitleKeyed)
+            {
+                return child;
+            }
+
+            if (DialogTitleIn(child) is >= 0 and var inside)
+            {
+                return inside;
+            }
+        }
+
+        return -1;
+    }
+
     private int CardTitle(int index)
     {
         ref Node node = ref _nodes[index];
@@ -681,6 +707,12 @@ public sealed partial class ElementTree<TMsg>
             name.Clear();
             AppendText(title, name);
             label = name.ToString(); // a card is named by its title
+        }
+        else if (role is Role.Dialog or Role.Alert && node.Overlay && DialogTitleIn(index) is >= 0 and var dialogTitle)
+        {
+            name.Clear();
+            AppendText(dialogTitle, name);
+            label = name.ToString(); // a dialog is named by its DialogTitle
         }
         else if (node.Part == ControlPart.Banner && BannerWords(index) is >= 0 and var bannerWords)
         {

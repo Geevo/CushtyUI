@@ -905,4 +905,53 @@ public class DialogFileDropTests
         host.Settle();
         await Assert.That(app.Drops).IsEqualTo(2);
     }
+
+    // A dialog with no label of its own, its title a DialogTitle, and one over it that has no title.
+    private sealed class TitledDialogApp : UiApp<SubMsg>
+    {
+        public bool Second;
+
+        protected override void Render(Ui<SubMsg> ui)
+        {
+            using (ui.Dialog(key: 1, onDismiss: new SubMsg(0)))
+            {
+                ui.DialogTitle("Extract files");
+                ui.Text("To the folder beside the archive.", key: 2);
+                ui.Button(new SubMsg(1), "Extract", ButtonKind.Primary, key: 3).Default();
+            }
+
+            if (Second)
+            {
+                using (ui.Dialog(key: 2, onDismiss: new SubMsg(0)))
+                {
+                    ui.Text("Working…", key: 1);
+                    ui.Button(new SubMsg(0), "Stop", key: 2);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ADialogWithNoLabelIsNamedByItsTitle()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TitledDialogApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        SemanticNode[] dialogs = [.. host.Semantics().Where(node => node.Role == Role.Dialog)];
+        await Assert.That(dialogs.Length).IsEqualTo(1);
+        await Assert.That(dialogs[0].Name).IsEqualTo("Extract files");
+
+        // One over it, untitled, doesn't take the title of the one under it.
+        app.Second = true;
+        app.Invalidate();
+        host.Settle();
+        dialogs = [.. host.Semantics().Where(node => node.Role == Role.Dialog)];
+        await Assert.That(dialogs.Length).IsEqualTo(2);
+        await Assert.That(dialogs.Count(node => node.Name == "Extract files")).IsEqualTo(1);
+    }
 }
