@@ -300,7 +300,7 @@ public class ScrollAndFocusTests
             {
                 for (int i = 0; i < 40; i++)
                 {
-                    ui.Text($"Line {i}", key: i, height: 20);
+                    ui.Text($"Line {i}", key: i).Height(20);
                 }
             }
         }

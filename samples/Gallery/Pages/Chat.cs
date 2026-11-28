@@ -613,35 +613,27 @@ public sealed partial class ChatPage
                     .Size(30).Center()
                     .Radius(9).LinearGradient(logoFrom, logoTo, 135))
                 {
-                    ui.Text("L", key: 1, bold: true, textColor: ColorF.White);
+                    ui.Text("L", key: 1).Bold().TextColor(ColorF.White);
                 }
 
                 using (ui.Column(key: 2).Gap(1))
                 {
-                    ui.Text("Lanternfish Studio", key: 1, bold: true);
-                    ui.Text("7 people", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                    ui.Text("Lanternfish Studio", key: 1).Bold();
+                    ui.Text("7 people", key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
 
-            ui.Text(
-                "CHANNELS",
-                key: 2,
-                padding: new Edges(8, 8, 8, 4),
-                fontSize: Look.Caption - 1,
-                bold: true,
-                textColor: theme.MutedText);
+            ui.Text("CHANNELS", key: 2)
+                .Padding(new Edges(8, 8, 8, 4))
+                .FontSize(Look.Caption - 1).Bold().TextColor(theme.MutedText);
             for (int i = 0; i < 4; i++)
             {
                 Entry(ui, 10 + i, theme, i);
             }
 
-            ui.Text(
-                "DIRECT MESSAGES",
-                key: 3,
-                padding: new Edges(8, 16, 8, 4),
-                fontSize: Look.Caption - 1,
-                bold: true,
-                textColor: theme.MutedText);
+            ui.Text("DIRECT MESSAGES", key: 3)
+                .Padding(new Edges(8, 16, 8, 4))
+                .FontSize(Look.Caption - 1).Bold().TextColor(theme.MutedText);
             for (int i = 4; i < _channels.Length; i++)
             {
                 Entry(ui, 10 + i, theme, i);
@@ -673,23 +665,16 @@ public sealed partial class ChatPage
             }
             else
             {
-                ui.Icon(Look.Hash, key: 1, size: 16, textColor: ink, role: Role.Decoration);
+                ui.Icon(Look.Hash, key: 1, role: Role.Decoration).Size(16).TextColor(ink);
             }
 
-            ui.Text(channel.Name, key: 2, grow: true, ellipsis: true, textColor: ink).Bold(unread);
+            ui.Text(channel.Name, key: 2).Grow().TextColor(ink).Ellipsis().Bold(unread);
             if (unread)
             {
-                ui.Text(
-                    $"{channel.Unread}",
-                    key: 3,
-                    label: "unread",
-                    padding: (7, 1),
-                    radius: 9,
-                    fill: theme.Accent,
-                    textColor: theme.OnAccent,
-                    fontSize: Look.Caption,
-                    bold: true,
-                    transition: Transition.Zoom());
+                ui.Text($"{channel.Unread}", key: 3, label: "unread")
+                    .Padding(7, 1)
+                    .Fill(theme.Accent).Radius(9).Transition(Transition.Zoom()).FontSize(Look.Caption).Bold()
+                    .TextColor(theme.OnAccent);
             }
         }
     }
@@ -700,7 +685,7 @@ public sealed partial class ChatPage
             .Size(size).Center()
             .Fill(Colours[who].ReadableOn(ColorF.White)).Radius(size / 2))
         {
-            ui.Text(Initials[who], key: 1, fontSize: size * 0.36f, bold: true, textColor: ColorF.White);
+            ui.Text(Initials[who], key: 1).FontSize(size * 0.36f).Bold().TextColor(ColorF.White);
             return face;
         }
     }
@@ -736,8 +721,8 @@ public sealed partial class ChatPage
                         .Fill(theme.Surface).Radius(16).Border(1, theme.Border).Shadow(new BoxShadow(0, 2, 8, shadow))
                         .Transition(Transition.Fade()).Pin(Align.Center, Align.Start, 0, 12))
                     {
-                        ui.Spinner(key: 1, size: 14, label: "Loading");
-                        ui.Text("Loading earlier messages", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                        ui.Spinner(key: 1, label: "Loading").Size(14);
+                        ui.Text("Loading earlier messages", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
                     }
                 }
 
@@ -762,20 +747,20 @@ public sealed partial class ChatPage
             }
             else
             {
-                ui.Icon(Look.Hash, key: 1, size: 20, textColor: theme.MutedText, role: Role.Decoration);
+                ui.Icon(Look.Hash, key: 1, role: Role.Decoration).Size(20).TextColor(theme.MutedText);
             }
 
             using (ui.Column(key: 2).Grow().Gap(2))
             {
-                ui.Text(channel.Name, key: 1, fontSize: Look.Lead, bold: true);
+                ui.Text(channel.Name, key: 1).FontSize(Look.Lead).Bold();
                 if (channel.Direct)
                 {
                     string presence = channel.With == Away ? "Away · back at four" : "Active now";
-                    ui.Text(presence, key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                    ui.Text(presence, key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
                 else
                 {
-                    ui.Text(channel.Topic, key: 2, fontSize: Look.Caption, textColor: theme.MutedText, ellipsis: true);
+                    ui.Text(channel.Topic, key: 2).FontSize(Look.Caption).TextColor(theme.MutedText).Ellipsis();
                 }
             }
 
@@ -810,19 +795,15 @@ public sealed partial class ChatPage
             .Transition(Transition.Slide(TransitionEdge.Bottom))
             .OnClick(GoToLatestCommand).Pin(Align.Center, Align.End, 0, -14))
         {
-            ui.Icon(Look.Arrow, key: 1, size: 14, textColor: ink, role: Role.Decoration).Rotate(90);
+            ui.Icon(Look.Arrow, key: 1, role: Role.Decoration).Size(14).TextColor(ink).Rotate(90);
             if (hasNew)
             {
-                ui.Text(
-                    $"{channel.NewBelow} new {(channel.NewBelow == 1 ? "message" : "messages")}",
-                    key: 2,
-                    fontSize: Look.Small,
-                    bold: true,
-                    textColor: ink);
+                ui.Text($"{channel.NewBelow} new {(channel.NewBelow == 1 ? "message" : "messages")}", key: 2)
+                    .FontSize(Look.Small).Bold().TextColor(ink);
             }
             else
             {
-                ui.Text("Jump to latest", key: 2, fontSize: Look.Small, bold: true, textColor: ink);
+                ui.Text("Jump to latest", key: 2).FontSize(Look.Small).Bold().TextColor(ink);
             }
         }
     }
@@ -851,12 +832,7 @@ public sealed partial class ChatPage
                     .FillWidth().Padding(20, 14).Gap(12).AlignItems(Align.Center))
                 {
                     ui.Box(key: 1).Height(1).Grow().Fill(theme.Border);
-                    ui.Text(
-                        Day(buffer, day),
-                        key: 2,
-                        fontSize: Look.Caption,
-                        bold: true,
-                        textColor: theme.MutedText);
+                    ui.Text(Day(buffer, day), key: 2).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     ui.Box(key: 3).Height(1).Grow().Fill(theme.Border);
                 }
             }
@@ -872,14 +848,9 @@ public sealed partial class ChatPage
             {
                 if (follows)
                 {
-                    ui.Text(
-                        Time(buffer, message.At),
-                        key: 1,
-                        width: 36,
-                        padding: new Edges(0, 2, 0, 0),
-                        fontSize: Look.Caption - 1,
-                        textColor: theme.MutedText,
-                        textAlign: TextAlign.End).ShowOnHover();
+                    ui.Text(Time(buffer, message.At), key: 1)
+                        .Width(36).Padding(new Edges(0, 2, 0, 0))
+                        .FontSize(Look.Caption - 1).TextColor(theme.MutedText).TextAlign(TextAlign.End).ShowOnHover();
                 }
                 else
                 {
@@ -914,8 +885,8 @@ public sealed partial class ChatPage
             {
                 using (ui.Row(key: 1).Gap(8).AlignItems(Align.End))
                 {
-                    ui.Text(People[message.Who], key: 1, bold: true);
-                    ui.Text(Time(buffer, message.At), key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                    ui.Text(People[message.Who], key: 1).Bold();
+                    ui.Text(Time(buffer, message.At), key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
 
@@ -929,13 +900,13 @@ public sealed partial class ChatPage
                     ui.Box(key: 1, role: Role.Decoration).Width(3).Height(32).Fill(Colours[quoted.Who]).Radius(2);
                     using (ui.Column(key: 2).Grow().Gap(1))
                     {
-                        ui.Text(People[quoted.Who], key: 1, fontSize: Look.Caption, bold: true);
-                        ui.Text(quoted.Text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, ellipsis: true);
+                        ui.Text(People[quoted.Who], key: 1).FontSize(Look.Caption).Bold();
+                        ui.Text(quoted.Text, key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
             }
 
-            ui.Text(message.Text, key: 3, wrap: true, lineHeight: 1.4f, maxWidth: 620).Selectable();
+            ui.Text(message.Text, key: 3).MaxWidth(620).Wrap().LineHeight(1.4f).Selectable();
             int hearts = message.Hearts + (message.MyHeart ? 1 : 0);
             int checks = message.Checks + (message.MyCheck ? 1 : 0);
             if (hearts + checks > 0)
@@ -972,7 +943,7 @@ public sealed partial class ChatPage
                     status = "Seen";
                 }
 
-                ui.Text(status, key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text(status, key: 5).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
         }
     }
@@ -989,7 +960,7 @@ public sealed partial class ChatPage
             {
                 using (ui.Column(key: 1, role: Role.Decoration).Size(52).Center().Fill(theme.Track).Radius(14))
                 {
-                    ui.Icon(Look.Hash, key: 1, size: 26, textColor: theme.MutedText);
+                    ui.Icon(Look.Hash, key: 1).Size(26).TextColor(theme.MutedText);
                 }
             }
 
@@ -1025,8 +996,8 @@ public sealed partial class ChatPage
             .Fill(fill).HoverFill(hover).Radius(12).Border(1, border).Transition(Transition.Zoom())
             .OnClick(click).Selected(mine))
         {
-            ui.Icon(icon, key: 1, size: 12, textColor: ink, role: Role.Decoration);
-            ui.Text($"{count}", key: 2, fontSize: Look.Caption, bold: true, textColor: ink);
+            ui.Icon(icon, key: 1, role: Role.Decoration).Size(12).TextColor(ink);
+            ui.Text($"{count}", key: 2).FontSize(Look.Caption).Bold().TextColor(ink);
         }
     }
 
@@ -1043,7 +1014,7 @@ public sealed partial class ChatPage
             .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(6)
             .Tooltip(tip).OnClick(click))
         {
-            ui.Icon(icon, key: 1, size: 15, textColor: theme.MutedText, role: Role.Decoration);
+            ui.Icon(icon, key: 1, role: Role.Decoration).Size(15).TextColor(theme.MutedText);
         }
     }
 
@@ -1066,7 +1037,7 @@ public sealed partial class ChatPage
                                 .Fill(theme.MutedText).Radius(3).Bounce(1.1f, 0.8f, dot * 0.15f);
                         }
 
-                        ui.Text(Typing[_typingWho], key: 9, fontSize: Look.Caption, textColor: theme.MutedText);
+                        ui.Text(Typing[_typingWho], key: 9).FontSize(Look.Caption).TextColor(theme.MutedText);
                     }
                 }
             }
@@ -1079,36 +1050,20 @@ public sealed partial class ChatPage
                         .FillWidth().Padding(new Edges(12, 8, 6, 0)).Gap(8).AlignItems(Align.Center)
                         .Transition(Transition.Fade()))
                     {
-                        ui.Icon(Look.Undo, key: 1, size: 14, textColor: theme.AccentText, role: Role.Decoration);
-                        ui.Text(
-                            Replying[quoted.Who],
-                            key: 2,
-                            fontSize: Look.Caption,
-                            bold: true,
-                            textColor: theme.AccentText);
-                        ui.Text(
-                            quoted.Text,
-                            key: 3,
-                            fontSize: Look.Caption,
-                            textColor: theme.MutedText,
-                            ellipsis: true,
-                            grow: true);
+                        ui.Icon(Look.Undo, key: 1, role: Role.Decoration).Size(14).TextColor(theme.AccentText);
+                        ui.Text(Replying[quoted.Who], key: 2).FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
+                        ui.Text(quoted.Text, key: 3)
+                            .Grow()
+                            .FontSize(Look.Caption).TextColor(theme.MutedText).Ellipsis();
                         Tool(ui, 4, theme, Look.Plus, "Cancel reply", CancelReplyCommand);
                     }
                 }
 
                 using (ui.Row(key: 2).FillWidth().Padding(6).Gap(6).AlignItems(Align.End))
                 {
-                    ui.TextField(
-                        channel.Draft,
-                        channel.Placeholder,
-                        key: "chat-box",
-                        label: "Message",
-                        grow: true,
-                        maxHeight: 140,
-                        padding: (8, 7),
-                        fill: ColorF.Transparent,
-                        border: (0, ColorF.Transparent)).OnKey(channel.Keys, ComposerKeyCommand);
+                    ui.TextField(channel.Draft, channel.Placeholder, key: "chat-box", label: "Message")
+                        .MaxHeight(140).Grow().Padding(8, 7)
+                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(channel.Keys, ComposerKeyCommand);
                     bool empty = IsBlank(channel.Draft);
                     ColorF fill = empty ? theme.Track : theme.Accent;
                     ColorF hover = empty ? theme.Track : ColorF.Over(theme.Accent, theme.Hover);
@@ -1118,7 +1073,7 @@ public sealed partial class ChatPage
                         .Fill(fill).HoverFill(hover).Radius(9).Animate(theme.Spring)
                         .Tooltip("Send (Enter)").OnClick(SendCommand).Disabled(empty))
                     {
-                        ui.Icon(Look.Arrow, key: 1, size: 16, textColor: ink, role: Role.Decoration);
+                        ui.Icon(Look.Arrow, key: 1, role: Role.Decoration).Size(16).TextColor(ink);
                     }
                 }
             }

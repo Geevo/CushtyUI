@@ -66,8 +66,8 @@ internal sealed class QuietFieldApp : UiApp
         ShownItemsPerPage = ItemsPerPage.Value;
         ShownVolume = Volume.Value;
         ui.Root.Padding(16).Gap(8);
-        ui.NumberField(ItemsPerPage, label: "Items per page", width: 130);
-        ui.Slider(Volume, label: "Volume", width: 200);
+        ui.NumberField(ItemsPerPage, label: "Items per page").Width(130);
+        ui.Slider(Volume, label: "Volume").Width(200);
     }
 }
 
@@ -82,7 +82,7 @@ internal sealed class QuietTableApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         ShownSelected = Checksums.SelectedCount;
-        using (Element<Command> table = ui.Table(Checksums, 20, key: "checksums", label: "Checksums", grow: true))
+        using (Element<Command> table = ui.Table(Checksums, 20, key: "checksums", label: "Checksums").Grow())
         {
             VirtualWindow rows = table.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)

@@ -177,13 +177,9 @@ public sealed partial class GalleryApp : UiApp
         Theme theme = ui.Theme;
         CodeBehind.Spot spot = CodeBehind.SpotFor(_code);
         RichTextStyle style = GalleryFonts.Code is FontId mono ? new RichTextStyle { Code = mono } : default;
-        using (ui.Dialog(
-            key: 950,
-            label: spot.Label,
-            onDismiss: CloseCodeCommand,
-            width: ui.ByWidth(Wide, 760, 920),
-            maxWidth: 920,
-            gap: 14))
+        using (ui.Dialog(key: 950, label: spot.Label)
+            .Width(ui.ByWidth(Wide, 760, 920)).MaxWidth(920).Gap(14)
+            .OnDismiss(CloseCodeCommand))
         {
             using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
             {
@@ -193,7 +189,7 @@ public sealed partial class GalleryApp : UiApp
                     ReadOnlySpan<char> where = spot.Line > 0
                         ? ui.Format($"Pages/{spot.File}, from line {spot.Line}")
                         : ui.Format($"Pages/{spot.File}, the whole page");
-                    ui.Text(where, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text(where, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
 
                 ui.Button(CopyCodeCommand, "Copy", key: 2);
@@ -201,7 +197,7 @@ public sealed partial class GalleryApp : UiApp
             }
 
             // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code.
-            ui.CodeBlock(_codeText, "cs", style, key: 2, maxHeight: 560, scroll: ScrollMode.Both);
+            ui.CodeBlock(_codeText, "cs", style, key: 2).MaxHeight(560).Scroll(ScrollMode.Both);
         }
     }
 
@@ -322,10 +318,10 @@ public sealed partial class GalleryApp : UiApp
     private static void TitleBar(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.TitleBar(key: 9, padding: new Edges(16, 0, 0, 0)))
+        using (ui.TitleBar(key: 9).Padding(new Edges(16, 0, 0, 0)))
         {
             ui.WindowButtons(TitleBarSide.Start);
-            ui.Text("gpu-cs · Gallery", key: 1, grow: true, fontSize: Look.Small, textColor: theme.Text);
+            ui.Text("gpu-cs · Gallery", key: 1).Grow().FontSize(Look.Small).TextColor(theme.Text);
             ui.WindowButtons();
         }
     }
@@ -345,13 +341,13 @@ public sealed partial class GalleryApp : UiApp
                     .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                 {
-                    ui.Icon(Look.Sparkle, key: 1, size: 20, textColor: theme.OnAccent);
+                    ui.Icon(Look.Sparkle, key: 1).Size(20).TextColor(theme.OnAccent);
                 }
 
                 using (ui.Column(key: 2).Gap(1))
                 {
-                    ui.Text("gpu-cs", key: 1, fontSize: Look.Lead, bold: true);
-                    ui.Text("Gallery", key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                    ui.Text("gpu-cs", key: 1).FontSize(Look.Lead).Bold();
+                    ui.Text("Gallery", key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
 
@@ -362,27 +358,15 @@ public sealed partial class GalleryApp : UiApp
                 .Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
                 .Fill(searchFill).Radius(Look.ControlRadius).Border(1, theme.Border).RingsFocus())
             {
-                ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
-                ui.TextField(
-                    _search,
-                    "Search pages",
-                    key: "search",
-                    label: "Search pages",
-                    grow: true,
-                    padding: (0, 6),
-                    fill: ColorF.Transparent,
-                    border: (0, ColorF.Transparent)).OnKey(_searchKey, SearchKeyCommand);
+                ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                ui.TextField(_search, "Search pages", key: "search", label: "Search pages")
+                    .Grow().Padding(0, 6)
+                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
-                    ui.Text(
-                        "Ctrl K",
-                        key: 3,
-                        role: Role.Decoration,
-                        padding: (6, 2),
-                        fontSize: Look.Caption - 1,
-                        textColor: theme.MutedText,
-                        radius: 6,
-                        border: (1, theme.Border));
+                    ui.Text("Ctrl K", key: 3, role: Role.Decoration)
+                        .Padding(6, 2)
+                        .Radius(6).Border(1, theme.Border).FontSize(Look.Caption - 1).TextColor(theme.MutedText);
                 }
             }
 
@@ -403,14 +387,9 @@ public sealed partial class GalleryApp : UiApp
                     if (entry.Group != group)
                     {
                         group = entry.Group;
-                        ui.Text(
-                            group,
-                            key: 500 + i,
-                            role: Role.Decoration,
-                            padding: new Edges(10, 14, 10, 6),
-                            fontSize: Look.Caption,
-                            bold: true,
-                            textColor: theme.MutedText);
+                        ui.Text(group, key: 500 + i, role: Role.Decoration)
+                            .Padding(new Edges(10, 14, 10, 6))
+                            .FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     }
 
                     NavItem(ui, i, entry);
@@ -419,12 +398,9 @@ public sealed partial class GalleryApp : UiApp
 
                 if (shown == 0)
                 {
-                    ui.Text(
-                        "No page matches.",
-                        key: 999,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        padding: (10, 8));
+                    ui.Text("No page matches.", key: 999)
+                        .Padding(10, 8)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
@@ -437,7 +413,7 @@ public sealed partial class GalleryApp : UiApp
                 {
                     for (int i = 0; i < Modes.Length; i++)
                     {
-                        ui.Segment(_mode == i, PickModeCommand(i), Modes[i], key: i + 1, grow: true);
+                        ui.Segment(_mode == i, PickModeCommand(i), Modes[i], key: i + 1).Grow();
                     }
                 }
 
@@ -445,7 +421,7 @@ public sealed partial class GalleryApp : UiApp
                 {
                     for (int i = 0; i < Motions.Length; i++)
                     {
-                        ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], key: i + 1, grow: true);
+                        ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], key: i + 1).Grow();
                     }
                 }
 
@@ -482,13 +458,9 @@ public sealed partial class GalleryApp : UiApp
             .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
             .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
         {
-            ui.Icon(entry.Icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
-            ui.Text(
-                entry.Name,
-                key: 2,
-                role: Role.Decoration,
-                fontSize: Look.Small + 0.5f,
-                textColor: theme.Text).Bold(selected);
+            ui.Icon(entry.Icon, key: 1, role: Role.Decoration).Size(18).TextColor(iconColor);
+            ui.Text(entry.Name, key: 2, role: Role.Decoration)
+                .FontSize(Look.Small + 0.5f).TextColor(theme.Text).Bold(selected);
         }
     }
 

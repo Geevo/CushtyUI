@@ -84,10 +84,9 @@ public partial class RandomTreeTests
             {
                 case NodeKind.Text:
                     {
-                        ui.Text(
-                            node.Text, key: node.Id,
-                            width: width, grow: node.Grow,
-                            wrap: node.Wrap, ellipsis: !node.Wrap && width != null);
+                        ui.Text(node.Text, key: node.Id)
+                            .Width(width ?? Length.Auto).Grow(node.Grow)
+                            .Wrap(node.Wrap).Ellipsis(!node.Wrap && width != null);
                         return;
                     }
 
@@ -121,9 +120,9 @@ public partial class RandomTreeTests
                     .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
                     .Gap(node.Gap).WrapItems()
                     .Fill(paint),
-                NodeKind.Card => ui.Card(
-                    key: node.Id,
-                    width: width, height: height, grow: node.Grow, gap: node.Gap, padding: node.Padding),
+                NodeKind.Card => ui.Card(key: node.Id)
+                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow)
+                    .Padding(node.Padding).Gap(node.Gap),
                 NodeKind.Scroller => ui.Column(key: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? 120).Grow(node.Grow).Padding(node.Padding)
                     .Gap(node.Gap)

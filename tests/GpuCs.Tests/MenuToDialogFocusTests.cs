@@ -22,7 +22,7 @@ public class MenuToDialogFocusTests
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu(key: "menu", onDismiss: Act.Toggle))
+                    using (ui.Menu(key: "menu").OnDismiss(Act.Toggle))
                     {
                         ui.MenuItem(Act.Rename, "Rename", key: 1);
                     }
@@ -31,7 +31,7 @@ public class MenuToDialogFocusTests
 
             if (DialogOpen)
             {
-                using (ui.Dialog(key: "dialog", label: "Rename", onDismiss: Act.Close, padding: 16, gap: 8))
+                using (ui.Dialog(key: "dialog", label: "Rename").Padding(16).Gap(8).OnDismiss(Act.Close))
                 {
                     ui.Text("A new name");
                     ui.Button(Act.Close, "Done", key: 1);

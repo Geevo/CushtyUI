@@ -167,8 +167,8 @@ public class ElementTreeTests
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
         SelectOption[] options = ["One", "Two"];
-        ui.Select(new SelectState(0), options, Msg.None, height: 22, key: 1, label: "Low");
-        ui.Select(new SelectState(0), options, Msg.None, height: 22, minHeight: 26, key: 2, label: "Held");
+        ui.Select(new SelectState(0), options, Msg.None, key: 1, label: "Low").Height(22);
+        ui.Select(new SelectState(0), options, Msg.None, key: 2, label: "Held").Height(22).MinHeight(26);
         tree.Update(ui, 0);
 
         await Assert.That(Rect(tree, 0).Height).IsEqualTo(22f);

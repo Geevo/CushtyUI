@@ -91,43 +91,25 @@ public sealed partial class RichPage
         PasteCard(ui);
 
         Theme theme = ui.Theme;
-        using (ui.Grid(key: 4, gap: 16, columns: 2))
+        using (ui.Grid(key: 4).Gap(16).Columns(2))
         {
             using (Card(ui, 1, "Empty",
                 "Its placeholder shows until the first letter. Four lines tall until it is given a height."))
             {
-                ui.RichTextEditor(
-                    _empty,
-                    ChangedCommand,
-                    Style(),
-                    "Write a note…",
-                    key: 1,
-                    label: "Note",
-                    fillWidth: true);
+                ui.RichTextEditor(_empty, ChangedCommand, Style(), "Write a note…", key: 1, label: "Note").FillWidth();
             }
 
             using (Card(ui, 2, "Keys", "Built in, with nothing for the app to do."))
-            using (ui.Grid(key: 1, gap: 8, columns: 2))
+            using (ui.Grid(key: 1).Gap(8).Columns(2))
             {
                 for (int i = 0; i < Shortcuts.Length; i++)
                 {
                     using (ui.Row(key: i + 1).Gap(10).AlignItems(Align.Center))
                     {
-                        ui.Text(
-                            Shortcuts[i].Keys,
-                            key: 1,
-                            fontSize: Look.Caption,
-                            bold: true,
-                            padding: (6, 2),
-                            radius: 6,
-                            fill: theme.Hover,
-                            border: (1, theme.Border));
-                        ui.Text(
-                            Shortcuts[i].Does,
-                            key: 2,
-                            fontSize: Look.Small,
-                            textColor: theme.MutedText,
-                            ellipsis: true);
+                        ui.Text(Shortcuts[i].Keys, key: 1)
+                            .Padding(6, 2)
+                            .Fill(theme.Hover).Radius(6).Border(1, theme.Border).FontSize(Look.Caption).Bold();
+                        ui.Text(Shortcuts[i].Does, key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
             }
@@ -168,15 +150,9 @@ public sealed partial class RichPage
             if (_view == 0)
             {
                 ui.RichTextEditor(
-                    _notes,
-                    ChangedCommand,
-                    _toolbar.LinkKeyCommand,
-                    Style(),
-                    "Release notes",
-                    key: 2,
-                    label: "Release notes",
-                    fillWidth: true,
-                    height: 360);
+                    _notes, ChangedCommand, _toolbar.LinkKeyCommand, Style(), "Release notes", key: 2,
+                    label: "Release notes")
+                    .Height(360).FillWidth();
             }
             else
             {
@@ -184,12 +160,7 @@ public sealed partial class RichPage
                     .Height(360).FillWidth().Padding(16, 12).Scroll(ScrollMode.Vertical).Scrollbars()
                     .Fill(theme.Field).Radius(theme.Radius).Border(1, theme.FieldBorder).Selectable())
                 {
-                    Element<Command> text = ui.Text(
-                        _written,
-                        key: 1,
-                        wrap: true,
-                        lineHeight: 1.5f,
-                        fontSize: Look.Small);
+                    Element<Command> text = ui.Text(_written, key: 1).FontSize(Look.Small).Wrap().LineHeight(1.5f);
                     if (GalleryFonts.Code is { } mono)
                     {
                         text.Font(mono);
@@ -211,7 +182,7 @@ public sealed partial class RichPage
             };
             using (ui.Row(key: 4).Gap(16).AlignItems(Align.Center))
             {
-                ui.Text(status, key: 1, grow: true, fontSize: Look.Small, textColor: theme.MutedText, ellipsis: true);
+                ui.Text(status, key: 1).Grow().FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                 ui.Button(StartAgainCommand, "Start again", key: 2);
             }
         }
@@ -234,22 +205,17 @@ public sealed partial class RichPage
                 }
             }
 
-            using (ui.Grid(key: 2, gap: 16, columns: 2))
+            using (ui.Grid(key: 2).Gap(16).Columns(2))
             {
                 using (ui.Column(key: 1).Gap(8))
                 {
-                    ui.Text("On the clipboard", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
+                    ui.Text("On the clipboard", key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     using (ui.Column(key: 2)
                         .Height(200).FillWidth().Padding(12, 10).Scroll(ScrollMode.Vertical).Scrollbars()
                         .Fill(theme.Hover).Radius(theme.Radius).Selectable())
                     {
-                        Element<Command> raw = ui.Text(
-                            Snippets[_snippet].Html,
-                            key: 1,
-                            wrap: true,
-                            fontSize: Look.Caption,
-                            lineHeight: 1.5f,
-                            textColor: theme.MutedText);
+                        Element<Command> raw = ui.Text(Snippets[_snippet].Html, key: 1)
+                            .FontSize(Look.Caption).TextColor(theme.MutedText).Wrap().LineHeight(1.5f);
                         if (GalleryFonts.Code is { } mono)
                         {
                             raw.Font(mono);
@@ -259,15 +225,9 @@ public sealed partial class RichPage
 
                 using (ui.Column(key: 2).Gap(8))
                 {
-                    ui.Text("In the editor", key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
-                    ui.RichTextEditor(
-                        _pasted,
-                        ChangedCommand,
-                        Style(),
-                        key: 2,
-                        label: "Pasted",
-                        fillWidth: true,
-                        height: 200);
+                    ui.Text("In the editor", key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                    ui.RichTextEditor(_pasted, ChangedCommand, Style(), key: 2, label: "Pasted")
+                        .Height(200).FillWidth();
                 }
             }
         }

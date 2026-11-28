@@ -169,7 +169,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 {
                     if (shown == gap)
                     {
-                        ui.DropGap(key: 99, radius: 10);
+                        ui.DropGap(key: 99).Radius(10);
                         continue;
                     }
 
@@ -186,25 +186,18 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             using (ui.Column(key: 2).Width(320).Gap(10))
             {
                 ui.Text(
-                    "The list is the drop target. Drag.Slot says where the row would land, from the rows' own " +
-                    "sizes, and DropGap draws the gap there. The row and its Lifted preview share a Morph key, " +
-                    "so it lifts out of the list and settles back in.",
-                    key: 1,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText,
-                    wrap: true,
-                    lineHeight: 1.4f);
+                    "The list is the drop target. Drag.Slot says where the row would land, from the rows' own "
+                        + "sizes, and DropGap draws the gap there. The row and its Lifted preview share a Morph key, "
+                        + "so it lifts out of the list and settles back in.",
+                    key: 1)
+                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
                 if (_taskMoved >= 0)
                 {
                     int place = Array.IndexOf(_order, _taskMoved) + 1;
-                    ui.Text(
-                        $"Moved “{TaskNames[_taskMoved]}” to place {place}.",
-                        key: 2,
-                        fontSize: Look.Small,
-                        wrap: true);
+                    ui.Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.", key: 2).FontSize(Look.Small).Wrap();
                 }
 
-                ui.Button(ResetTasksCommand, "Put them back", key: 3, alignSelf: Align.Start);
+                ui.Button(ResetTasksCommand, "Put them back", key: 3).AlignSelf(Align.Start);
             }
         }
     }
@@ -222,8 +215,8 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             .Focusable())
         {
             Grip(ui, 1, theme.MutedText.WithAlpha(0.7f));
-            ui.Text(TaskNames[id], key: 2, grow: true, ellipsis: true);
-            ui.Text($"{shown + 1}", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Text(TaskNames[id], key: 2).Grow().Ellipsis();
+            ui.Text($"{shown + 1}", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
         }
     }
 
@@ -272,7 +265,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             {
                 if (placed == SortFiles.Length)
                 {
-                    ui.Text("Nothing left to sort.", key: 99, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text("Nothing left to sort.", key: 99).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
 
                 for (int i = 0; i < SortFiles.Length; i++)
@@ -296,16 +289,13 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             {
                 if (placed == 0)
                 {
-                    ui.Text("Seven files to sort.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text("Seven files to sort.", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
                     ColorF scoreColor = right == placed ? theme.Success : theme.MutedText;
-                    ui.Text(
-                        $"{right} of {placed} in the right group.",
-                        key: 1,
-                        fontSize: Look.Small,
-                        textColor: scoreColor);
+                    ui.Text($"{right} of {placed} in the right group.", key: 1)
+                        .FontSize(Look.Small).TextColor(scoreColor);
                 }
 
                 ui.Button(ResetFilesCommand, "Start again", key: 2);
@@ -329,11 +319,11 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
         {
             using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
             {
-                ui.Icon(BucketIcons[bucket], key: 1, role: Role.Decoration, size: 16, textColor: iconColor);
-                ui.Text(BucketNames[bucket], key: 2, bold: true, grow: true);
+                ui.Icon(BucketIcons[bucket], key: 1, role: Role.Decoration).Size(16).TextColor(iconColor);
+                ui.Text(BucketNames[bucket], key: 2).Grow().Bold();
                 if (closed)
                 {
-                    ui.Text("Closed", key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+                    ui.Text("Closed", key: 3).FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
 
@@ -360,11 +350,11 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Border).Opacity(opacity).Morph(8100 + file)
             .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
-            ui.Icon(BucketIcons[SortKinds[file]], key: 1, size: 14, textColor: theme.MutedText, role: Role.Decoration);
-            ui.Text(SortFiles[file], key: 2, fontSize: Look.Small);
+            ui.Icon(BucketIcons[SortKinds[file]], key: 1, role: Role.Decoration).Size(14).TextColor(theme.MutedText);
+            ui.Text(SortFiles[file], key: 2).FontSize(Look.Small);
             if (locked)
             {
-                ui.Text("locked", key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text("locked", key: 3).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
         }
     }
@@ -390,14 +380,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             {
                 if (_stickers == 0)
                 {
-                    ui.Text(
-                        "Drop stickers here.",
-                        key: 99,
-                        fillWidth: true,
-                        textAlign: TextAlign.Center,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        absolute: (0, BoardHeight / 2 - 10));
+                    ui.Text("Drop stickers here.", key: 99)
+                        .FillWidth().Absolute(0, BoardHeight / 2 - 10)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).TextAlign(TextAlign.Center);
                 }
 
                 for (int sticker = 0; sticker < _stickers; sticker++)
@@ -422,22 +407,16 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 Bin(ui, theme);
                 if (_stickers == MaxStickers)
                 {
-                    ui.Text(
-                        "The board is full: it holds twelve.",
-                        key: 3,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text("The board is full: it holds twelve.", key: 3)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
-                    ui.Text(
-                        $"{_stickers} of {MaxStickers} on the board.",
-                        key: 3,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text($"{_stickers} of {MaxStickers} on the board.", key: 3)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
 
-                ui.Button(ClearBoardCommand, "Clear the board", key: 4, alignSelf: Align.Start);
+                ui.Button(ClearBoardCommand, "Clear the board", key: 4).AlignSelf(Align.Start);
             }
         }
     }
@@ -453,8 +432,8 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             .Width(4 * StickerSize + 30).Height(96).Gap(6).Center()
             .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnDrop(DropInBinCommand))
         {
-            ui.Icon(Look.Trash, key: 1, role: Role.Decoration, size: 22, textColor: iconColor);
-            ui.Text("Bin", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Icon(Look.Trash, key: 1, role: Role.Decoration).Size(22).TextColor(iconColor);
+            ui.Text("Bin", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
     }
 
@@ -476,7 +455,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 sticker.Tooltip(StickerNames[kind]);
             }
 
-            ui.Icon(StickerIcons[kind], key: 1, size: 24, textColor: ColorF.White, role: Role.Decoration);
+            ui.Icon(StickerIcons[kind], key: 1, role: Role.Decoration).Size(24).TextColor(ColorF.White);
         }
     }
 
@@ -507,11 +486,11 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             {
                 if (left == 0)
                 {
-                    ui.Text("All clear.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text("All clear.", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
-                    ui.Text($"{left} left.", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text($"{left} left.", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
 
                 ui.Button(ResetSwipesCommand, "Bring them back", key: 2);
@@ -547,13 +526,8 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 ui.Box(key: 1, role: Role.Decoration).Size(36).Fill(NoticeColors[notice]).Radius(18);
                 using (ui.Column(key: 2).Grow().Gap(2))
                 {
-                    ui.Text(SwipeTitles[notice], key: 1, bold: true, ellipsis: true);
-                    ui.Text(
-                        SwipeTexts[notice],
-                        key: 2,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        ellipsis: true);
+                    ui.Text(SwipeTitles[notice], key: 1).Bold().Ellipsis();
+                    ui.Text(SwipeTexts[notice], key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                 }
             }
         }
@@ -577,64 +551,52 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 .MinHeight(150).FillWidth().Padding(18).Gap(8).Center()
                 .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnFileDrop(DropFilesCommand))
             {
-                ui.Icon(Look.Open, key: 1, size: 26, textColor: iconColor, role: Role.Decoration);
+                ui.Icon(Look.Open, key: 1, role: Role.Decoration).Size(26).TextColor(iconColor);
                 if (over)
                 {
-                    ui.Text("Let go to drop it here.", key: 2, bold: true);
+                    ui.Text("Let go to drop it here.", key: 2).Bold();
                 }
                 else if (_droppedFiles.Count == 0 && _droppedText is null)
                 {
-                    ui.Text("Drop files or text here.", key: 2, bold: true);
+                    ui.Text("Drop files or text here.", key: 2).Bold();
                 }
                 else if (_droppedText is not null)
                 {
-                    ui.Text("Text dropped:", key: 2, bold: true);
+                    ui.Text("Text dropped:", key: 2).Bold();
                 }
                 else if (_droppedFiles.Count == 1)
                 {
-                    ui.Text("One file dropped:", key: 2, bold: true);
+                    ui.Text("One file dropped:", key: 2).Bold();
                 }
                 else
                 {
-                    ui.Text($"{_droppedFiles.Count} files dropped:", key: 2, bold: true);
+                    ui.Text($"{_droppedFiles.Count} files dropped:", key: 2).Bold();
                 }
 
                 if (_droppedText is not null)
                 {
-                    ui.Text(
-                        _droppedText,
-                        key: 3,
-                        maxWidth: 560,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        textAlign: TextAlign.Center,
-                        wrap: true);
+                    ui.Text(_droppedText, key: 3)
+                        .MaxWidth(560)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().TextAlign(TextAlign.Center);
                 }
 
                 for (int i = 0; i < _droppedFiles.Count && i < MaxFilesShown; i++)
                 {
-                    ui.Text(
-                        _droppedFiles[i],
-                        key: 10 + i,
-                        maxWidth: 560,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        ellipsis: true);
+                    ui.Text(_droppedFiles[i], key: 10 + i)
+                        .MaxWidth(560)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                 }
 
                 if (_droppedFiles.Count > MaxFilesShown)
                 {
-                    ui.Text(
-                        $"and {_droppedFiles.Count - MaxFilesShown} more.",
-                        key: 20,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text($"and {_droppedFiles.Count - MaxFilesShown} more.", key: 20)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
             if (_droppedFiles.Count > 0 || _droppedText is not null)
             {
-                ui.Button(ClearFilesCommand, "Clear", key: 2, alignSelf: Align.Start);
+                ui.Button(ClearFilesCommand, "Clear", key: 2).AlignSelf(Align.Start);
             }
         }
     }
@@ -657,8 +619,8 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                         .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Border)
                         .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
-                        ui.Icon(icon, key: 1, size: 14, textColor: theme.MutedText, role: Role.Decoration);
-                        ui.Text(OutNames[chip], key: 2, fontSize: Look.Small);
+                        ui.Icon(icon, key: 1, role: Role.Decoration).Size(14).TextColor(theme.MutedText);
+                        ui.Text(OutNames[chip], key: 2).FontSize(Look.Small);
                     }
                 }
             }
@@ -666,12 +628,12 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             if (!ui.CanDragOut)
             {
                 // Asked before the drag, so a file manager needn't prepare files the system can't take.
-                ui.Text("This system can't drag out to other apps yet.", key: 3, fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text("This system can't drag out to other apps yet.", key: 3)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
             else if (_outcome.Length > 0)
             {
-                ui.Text(_outcome, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text(_outcome, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -696,7 +658,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 .Fill(theme.RaisedSurface).Radius(10).Lifted().Morph(9000 + id))
             {
                 Grip(ui, 1, theme.Accent);
-                ui.Text(TaskNames[id], key: 2, grow: true, ellipsis: true, bold: true);
+                ui.Text(TaskNames[id], key: 2).Grow().Bold().Ellipsis();
             }
         }
         else if (PayloadIn(payload, FilePayload, SortFiles.Length))
@@ -708,8 +670,8 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 .Height(32).Padding(10, 0).Gap(6).AlignItems(Align.Center)
                 .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Accent).Shadow(new BoxShadow(0, 8, 18, shadow)))
             {
-                ui.Icon(BucketIcons[SortKinds[file]], key: 1, size: 14, textColor: theme.AccentText);
-                ui.Text(SortFiles[file], key: 2, fontSize: Look.Small);
+                ui.Icon(BucketIcons[SortKinds[file]], key: 1).Size(14).TextColor(theme.AccentText);
+                ui.Text(SortFiles[file], key: 2).FontSize(Look.Small);
             }
         }
         else if (PayloadIn(payload, NewStickerPayload, 4) || PayloadIn(payload, StickerPayload, MaxStickers))
@@ -730,7 +692,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 .Fill(StickerColors[kind]).Radius(StickerSize / 2)
                 .Shadow(new BoxShadow(0, 10, 20, new ColorF(0, 0, 0, 0.3f))).Scale(1.08f))
             {
-                ui.Icon(StickerIcons[kind], key: 1, size: 24, textColor: ColorF.White);
+                ui.Icon(StickerIcons[kind], key: 1).Size(24).TextColor(ColorF.White);
             }
         }
     }

@@ -206,12 +206,7 @@ public sealed partial class EditorPage
             {
                 if (_outline)
                 {
-                    using (ui.Split(
-                        _split,
-                        key: 6,
-                        label: "Outline and document",
-                        fillWidth: true,
-                        grow: true))
+                    using (ui.Split(_split, key: 6, label: "Outline and document").FillWidth().Grow())
                     {
                         OutlinePane(ui, theme, doc);
                         Paper(ui, theme, doc);
@@ -243,9 +238,9 @@ public sealed partial class EditorPage
                     .FillWidth().FillHeight().Gap(10).Center().Absolute(0, 0)
                     .Fill(veil))
                 {
-                    ui.Icon(Look.Open, key: 1, size: 32, textColor: theme.AccentText);
-                    ui.Text("Drop to open it in a new tab", key: 2, fontSize: Look.Lead, bold: true);
-                    ui.Text("Markdown, HTML or plain text", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Icon(Look.Open, key: 1).Size(32).TextColor(theme.AccentText);
+                    ui.Text("Drop to open it in a new tab", key: 2).FontSize(Look.Lead).Bold();
+                    ui.Text("Markdown, HTML or plain text", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
@@ -304,7 +299,7 @@ public sealed partial class EditorPage
 
     private void MenuBar(Ui<Command> ui)
     {
-        using (ui.MenuBar(key: 1, fillWidth: true, fill: ColorF.Transparent, padding: (8, 4)))
+        using (ui.MenuBar(key: 1).FillWidth().Padding(8, 4).Fill(ColorF.Transparent))
         {
             for (int menu = 0; menu < Menus.Length; menu++)
             {
@@ -325,7 +320,7 @@ public sealed partial class EditorPage
     {
         RichTextState state = CurrentState;
         bool open = Current != null;
-        using (ui.Menu(key: 50, onDismiss: CloseMenuCommand))
+        using (ui.Menu(key: 50).OnDismiss(CloseMenuCommand))
         {
             switch (menu)
             {
@@ -355,15 +350,15 @@ public sealed partial class EditorPage
         ui.MenuItem(NewCommand, "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), Look.Plus, key: 1);
         ui.MenuItem(OpenFilesCommand, "Open…", new KeyChord(Keys.O, KeyModifiers.Ctrl), Look.Open, key: 2);
         ui.MenuSeparator(key: 3);
-        ui.MenuItem(SaveCommand, "Save", new KeyChord(Keys.S, KeyModifiers.Ctrl), key: 4, disabled: !open);
-        ui.MenuItem(SaveAsCommand, "Save as…", saveAsChord, key: 5, disabled: !open);
+        ui.MenuItem(SaveCommand, "Save", new KeyChord(Keys.S, KeyModifiers.Ctrl), key: 4).Disabled(!open);
+        ui.MenuItem(SaveAsCommand, "Save as…", saveAsChord, key: 5).Disabled(!open);
         bool exportOpen = _subMenu == 0;
         Command exportClick = exportOpen ? CloseSubMenuCommand : OpenSubMenuCommand(0);
-        using (ui.SubMenu(exportOpen, exportClick, "Export", key: 6, disabled: !open))
+        using (ui.SubMenu(exportOpen, exportClick, "Export", key: 6).Disabled(!open))
         {
             if (exportOpen)
             {
-                using (ui.Menu(PopupPlacement.Right, key: 1, onDismiss: CloseSubMenuCommand))
+                using (ui.Menu(PopupPlacement.Right, key: 1).OnDismiss(CloseSubMenuCommand))
                 {
                     ui.MenuItem(ExportCommand(Markdown), "Markdown…", key: 1);
                     ui.MenuItem(ExportCommand(Html), "HTML…", key: 2);
@@ -373,72 +368,27 @@ public sealed partial class EditorPage
         }
 
         ui.MenuSeparator(key: 7);
-        ui.MenuItem(
-            CloseCommand(-1),
-            "Close",
-            new KeyChord(Keys.W, KeyModifiers.Ctrl),
-            key: 8,
-            disabled: !open);
+        ui.MenuItem(CloseCommand(-1), "Close", new KeyChord(Keys.W, KeyModifiers.Ctrl), key: 8).Disabled(!open);
     }
 
     private void EditMenu(Ui<Command> ui, RichTextState state, bool open)
     {
         bool noMatches = state.MatchCount == 0;
-        ui.MenuItem(
-            UndoCommand,
-            "Undo",
-            new KeyChord(Keys.Z, KeyModifiers.Ctrl),
-            Look.Undo,
-            key: 1,
-            disabled: !state.CanUndo);
-        ui.MenuItem(
-            RedoCommand,
-            "Redo",
-            new KeyChord(Keys.Y, KeyModifiers.Ctrl),
-            Look.Redo,
-            key: 2,
-            disabled: !state.CanRedo);
+        ui.MenuItem(UndoCommand, "Undo", new KeyChord(Keys.Z, KeyModifiers.Ctrl), Look.Undo, key: 1)
+            .Disabled(!state.CanUndo);
+        ui.MenuItem(RedoCommand, "Redo", new KeyChord(Keys.Y, KeyModifiers.Ctrl), Look.Redo, key: 2)
+            .Disabled(!state.CanRedo);
         ui.MenuSeparator(key: 3);
-        ui.MenuItem(
-            CutCommand,
-            "Cut",
-            new KeyChord(Keys.X, KeyModifiers.Ctrl),
-            key: 4,
-            disabled: !state.HasSelection);
-        ui.MenuItem(
-            CopyCommand,
-            "Copy",
-            new KeyChord(Keys.C, KeyModifiers.Ctrl),
-            Look.Copy,
-            key: 5,
-            disabled: !state.HasSelection);
-        ui.MenuItem(
-            PasteCommand,
-            "Paste",
-            new KeyChord(Keys.V, KeyModifiers.Ctrl),
-            key: 6,
-            disabled: !open);
-        ui.MenuItem(
-            SelectAllCommand,
-            "Select all",
-            new KeyChord(Keys.A, KeyModifiers.Ctrl),
-            key: 7,
-            disabled: !open);
+        ui.MenuItem(CutCommand, "Cut", new KeyChord(Keys.X, KeyModifiers.Ctrl), key: 4).Disabled(!state.HasSelection);
+        ui.MenuItem(CopyCommand, "Copy", new KeyChord(Keys.C, KeyModifiers.Ctrl), Look.Copy, key: 5)
+            .Disabled(!state.HasSelection);
+        ui.MenuItem(PasteCommand, "Paste", new KeyChord(Keys.V, KeyModifiers.Ctrl), key: 6).Disabled(!open);
+        ui.MenuItem(SelectAllCommand, "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl), key: 7).Disabled(!open);
         ui.MenuSeparator(key: 8);
-        ui.MenuItem(
-            FindCommand,
-            "Find…",
-            new KeyChord(Keys.F, KeyModifiers.Ctrl),
-            Look.Search,
-            key: 9,
-            disabled: !open);
-        ui.MenuItem(FindNextCommand, "Find next", new KeyChord(Keys.F3), key: 10, disabled: noMatches);
-        ui.MenuItem(
-            FindPreviousCommand,
-            "Find previous",
-            new KeyChord(Keys.F3, KeyModifiers.Shift),
-            key: 11,
-            disabled: noMatches);
+        ui.MenuItem(FindCommand, "Find…", new KeyChord(Keys.F, KeyModifiers.Ctrl), Look.Search, key: 9).Disabled(!open);
+        ui.MenuItem(FindNextCommand, "Find next", new KeyChord(Keys.F3), key: 10).Disabled(noMatches);
+        ui.MenuItem(FindPreviousCommand, "Find previous", new KeyChord(Keys.F3, KeyModifiers.Shift), key: 11)
+            .Disabled(noMatches);
     }
 
     private void FormatMenu(Ui<Command> ui, RichTextState state, bool open)
@@ -451,11 +401,11 @@ public sealed partial class EditorPage
         ui.MenuSeparator(key: 6);
         bool stylesOpen = _subMenu == 1;
         Command stylesClick = stylesOpen ? CloseSubMenuCommand : OpenSubMenuCommand(1);
-        using (ui.SubMenu(stylesOpen, stylesClick, "Paragraph style", key: 7, disabled: !open))
+        using (ui.SubMenu(stylesOpen, stylesClick, "Paragraph style", key: 7).Disabled(!open))
         {
             if (stylesOpen)
             {
-                using (ui.Menu(PopupPlacement.Right, key: 1, onDismiss: CloseSubMenuCommand))
+                using (ui.Menu(PopupPlacement.Right, key: 1).OnDismiss(CloseSubMenuCommand))
                 {
                     int style = StyleOf(state);
                     for (int i = 0; i < Styles.Length; i++)
@@ -468,14 +418,9 @@ public sealed partial class EditorPage
 
         ui.MenuSeparator(key: 8);
         string linkLabel = state.LinkAt(state.Caret) != null ? "Edit link…" : "Link…";
-        ui.MenuItem(
-            OpenLinkCommand,
-            linkLabel,
-            new KeyChord(Keys.K, KeyModifiers.Ctrl),
-            Look.Link,
-            key: 9,
-            disabled: !open);
-        ui.MenuItem(ClearFormattingCommand, "Clear formatting", default, Look.Eraser, key: 10, disabled: !open);
+        ui.MenuItem(OpenLinkCommand, linkLabel, new KeyChord(Keys.K, KeyModifiers.Ctrl), Look.Link, key: 9)
+            .Disabled(!open);
+        ui.MenuItem(ClearFormattingCommand, "Clear formatting", default, Look.Eraser, key: 10).Disabled(!open);
     }
 
     private void ViewMenu(Ui<Command> ui)
@@ -489,20 +434,12 @@ public sealed partial class EditorPage
         {
             if (zoomOpen)
             {
-                using (ui.Menu(PopupPlacement.Right, key: 1, onDismiss: CloseSubMenuCommand))
+                using (ui.Menu(PopupPlacement.Right, key: 1).OnDismiss(CloseSubMenuCommand))
                 {
-                    ui.MenuItem(
-                        ZoomCommand(1),
-                        "Zoom in",
-                        new KeyChord('=', KeyModifiers.Ctrl),
-                        key: 1,
-                        disabled: _zoom == Zooms.Length - 1);
-                    ui.MenuItem(
-                        ZoomCommand(-1),
-                        "Zoom out",
-                        new KeyChord('-', KeyModifiers.Ctrl),
-                        key: 2,
-                        disabled: _zoom == 0);
+                    ui.MenuItem(ZoomCommand(1), "Zoom in", new KeyChord('=', KeyModifiers.Ctrl), key: 1)
+                        .Disabled(_zoom == Zooms.Length - 1);
+                    ui.MenuItem(ZoomCommand(-1), "Zoom out", new KeyChord('-', KeyModifiers.Ctrl), key: 2)
+                        .Disabled(_zoom == 0);
                     ui.MenuItem(
                         ZoomCommand(0),
                         "Actual size",
@@ -523,7 +460,7 @@ public sealed partial class EditorPage
     private void MarkCheck(Ui<Command> ui, int key, RichMark mark, string label, KeyChord chord)
     {
         bool on = CurrentState.MarkState(mark) == RichMarkState.On;
-        ui.MenuCheck(on, ToggleMarkCommand(mark), label, chord, key: key, disabled: Current == null);
+        ui.MenuCheck(on, ToggleMarkCommand(mark), label, chord, key: key).Disabled(Current == null);
     }
 
     // A tab's drag payload is TabPayload + its document's id, and its morph id TabMorph + the same.
@@ -604,7 +541,7 @@ public sealed partial class EditorPage
                 .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
                 .Tooltip("New document (Ctrl+N)").OnClick(NewCommand))
             {
-                ui.Icon(Look.Plus, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
+                ui.Icon(Look.Plus, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
             }
         }
     }
@@ -613,8 +550,8 @@ public sealed partial class EditorPage
     {
         ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
         ColorF nameColor = selected ? theme.Text : theme.MutedText;
-        ui.Icon(Look.Doc, key: 1, size: 14, textColor: iconColor, role: Role.Decoration);
-        ui.Text(doc.Name, key: 2, fontSize: Look.Small, textColor: nameColor, ellipsis: true).Bold(selected);
+        ui.Icon(Look.Doc, key: 1, role: Role.Decoration).Size(14).TextColor(iconColor);
+        ui.Text(doc.Name, key: 2).FontSize(Look.Small).TextColor(nameColor).Ellipsis().Bold(selected);
         bool dirty = doc.Dirty;
         string closeLabel = dirty ? "Close (not saved)" : "Close";
         string closeTip = dirty ? "Not saved. Close" : "Close";
@@ -630,7 +567,7 @@ public sealed partial class EditorPage
             }
             else
             {
-                ui.Icon(Look.Plus, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration).Rotate(45);
+                ui.Icon(Look.Plus, key: 2, role: Role.Decoration).Size(14).TextColor(theme.MutedText).Rotate(45);
             }
         }
     }
@@ -666,14 +603,9 @@ public sealed partial class EditorPage
         {
             using (ui.Column(key: 1).Width(160))
             {
-                ui.Select(
-                    _style,
-                    Styles,
-                    SetStyleCommand(-1),
-                    key: 1,
-                    label: "Paragraph style",
-                    fillWidth: true,
-                    disabled: noDocument);
+                ui.Select(_style, Styles, SetStyleCommand(-1), key: 1, label: "Paragraph style")
+                    .FillWidth()
+                    .Disabled(noDocument);
             }
 
             using (ui.Row(key: 2).Grow())
@@ -706,41 +638,32 @@ public sealed partial class EditorPage
                 .Width(300).Height(32).Padding(10, 0).Gap(8).AlignItems(Align.Center)
                 .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, fieldBorder).RingsFocus())
             {
-                ui.Icon(Look.Search, key: 1, size: 15, textColor: theme.MutedText, role: Role.Decoration);
-                ui.TextField(
-                    _find,
-                    "Find in document",
-                    key: "ed-find",
-                    label: "Find in document",
-                    grow: true,
-                    padding: (0, 4),
-                    fill: ColorF.Transparent,
-                    border: (0, ColorF.Transparent),
-                    onChange: FindChangedCommand).OnKey(_findKey, FindKeyCommand);
+                ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(15).TextColor(theme.MutedText);
+                ui.TextField(_find, "Find in document", key: "ed-find", label: "Find in document")
+                    .Grow().Padding(0, 4)
+                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                    .OnChange(FindChangedCommand).OnKey(_findKey, FindKeyCommand);
             }
 
             int current = state.CurrentMatch;
             int matches = state.MatchCount;
             if (_find.Text.Length == 0)
             {
-                ui.Text("", key: 2, width: 110);
+                ui.Text("", key: 2).Width(110);
             }
             else if (matches == 0)
             {
-                ui.Text("No matches", key: 3, width: 110, fontSize: Look.Small, textColor: theme.Error);
+                ui.Text("No matches", key: 3).Width(110).FontSize(Look.Small).TextColor(theme.Error);
             }
             else if (current >= 0)
             {
-                ui.Text(
-                    $"{current + 1} of {matches}",
-                    key: 4,
-                    width: 110,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text($"{current + 1} of {matches}", key: 4)
+                    .Width(110)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
             else
             {
-                ui.Text($"{matches} matches", key: 5, width: 110, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text($"{matches} matches", key: 5).Width(110).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             bool none = matches == 0;
@@ -758,7 +681,7 @@ public sealed partial class EditorPage
                 .Fill(caseFill).HoverFill(caseHover).PressedFill(theme.Pressed).Radius(8)
                 .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
             {
-                ui.Text("Aa", key: 1, fontSize: Look.Small, bold: true, textColor: caseText, role: Role.Decoration);
+                ui.Text("Aa", key: 1, role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(caseText);
             }
 
             ui.Box(key: 9).Grow();
@@ -782,14 +705,9 @@ public sealed partial class EditorPage
         ColorF tint = theme.IsDark ? new ColorF(1, 1, 1, 0.02f) : new ColorF(0, 0, 0, 0.015f);
         using (ui.Column(key: 1).Fill(tint))
         {
-            ui.Text(
-                "OUTLINE",
-                key: 1,
-                role: Role.Decoration,
-                padding: new Edges(16, 14, 12, 8),
-                fontSize: Look.Caption - 1,
-                bold: true,
-                textColor: theme.MutedText);
+            ui.Text("OUTLINE", key: 1, role: Role.Decoration)
+                .Padding(new Edges(16, 14, 12, 8))
+                .FontSize(Look.Caption - 1).Bold().TextColor(theme.MutedText);
             using (ui.Column(key: 2, role: Role.Tree, label: "Outline")
                 .FillWidth().Grow().Padding(new Edges(8, 0, 8, 12)).Gap(1).Scroll(ScrollMode.Vertical))
             {
@@ -821,26 +739,17 @@ public sealed partial class EditorPage
                         .OnClick(GoToHeadingCommand(id)).Role(Role.TreeItem, selected))
                     {
                         ui.Box(key: 1, role: Role.Decoration).Width(3).Height(barHeight).Fill(bar).Radius(2);
-                        ui.Text(
-                            text.IsEmpty ? "Untitled section" : text,
-                            key: 2,
-                            grow: true,
-                            ellipsis: true,
-                            fontSize: textSize,
-                            textColor: textColor).Bold(top || selected);
+                        ui.Text(text.IsEmpty ? "Untitled section" : text, key: 2)
+                            .Grow()
+                            .FontSize(textSize).TextColor(textColor).Ellipsis().Bold(top || selected);
                     }
                 }
 
                 if (_headCount == 0)
                 {
-                    ui.Text(
-                        "Headings show here. Start a line with # and a space to add one.",
-                        key: -1,
-                        padding: (8, 6),
-                        wrap: true,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        lineHeight: 1.4f);
+                    ui.Text("Headings show here. Start a line with # and a space to add one.", key: -1)
+                        .Padding(8, 6)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
                 }
             }
         }
@@ -856,19 +765,11 @@ public sealed partial class EditorPage
         using (ui.Column(key: doc.Id).FillWidth().FillHeight().Grow().Morph("ed-page").Transition(Transition.Fade()))
         {
             ui.RichTextEditor(
-                doc.State,
-                ChangedCommand,
-                _toolbar.LinkKeyCommand,
-                style,
-                "Start writing…",
-                key: doc.Key,
-                fillWidth: true,
-                grow: true,
-                padding: new Edges(48, 28, 48, 64),
-                fill: ColorF.Transparent,
-                border: (0, ColorF.Transparent),
-                radius: 0,
-                label: doc.Name).Spellcheck().OnContextMenu(OpenContextMenuCommand);
+                doc.State, ChangedCommand, _toolbar.LinkKeyCommand, style, "Start writing…", key: doc.Key,
+                label: doc.Name)
+                .FillWidth().Grow().Padding(new Edges(48, 28, 48, 64))
+                .Fill(ColorF.Transparent).Radius(0).Border(0, ColorF.Transparent).Spellcheck()
+                .OnContextMenu(OpenContextMenuCommand);
         }
     }
 
@@ -876,13 +777,10 @@ public sealed partial class EditorPage
     {
         using (ui.Column(key: 7).FillWidth().Grow().Gap(14).Center().Fill(theme.Background))
         {
-            ui.Icon(Look.Doc, key: 1, size: 40, textColor: theme.MutedText.WithAlpha(0.6f), role: Role.Decoration);
-            ui.Text("No document open", key: 2, fontSize: Look.Lead, bold: true);
-            ui.Text(
-                "Start a new one, open a file, or drop one here.",
-                key: 3,
-                fontSize: Look.Small,
-                textColor: theme.MutedText);
+            ui.Icon(Look.Doc, key: 1, role: Role.Decoration).Size(40).TextColor(theme.MutedText.WithAlpha(0.6f));
+            ui.Text("No document open", key: 2).FontSize(Look.Lead).Bold();
+            ui.Text("Start a new one, open a file, or drop one here.", key: 3)
+                .FontSize(Look.Small).TextColor(theme.MutedText);
             using (ui.Row(key: 4).Gap(8))
             {
                 ui.Button(NewCommand, "New document", ButtonKind.Primary, key: 1);
@@ -897,7 +795,7 @@ public sealed partial class EditorPage
         {
             if (Current is not { } doc)
             {
-                ui.Text("Ready", key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text("Ready", key: 1).FontSize(Look.Caption).TextColor(theme.MutedText);
                 return;
             }
 
@@ -911,36 +809,28 @@ public sealed partial class EditorPage
             string kind = RichToolbar.BlockNames[(int)block.Kind];
             if (block.IsList)
             {
-                ui.Text($"{kind}, level {block.Level + 1}", key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text($"{kind}, level {block.Level + 1}", key: 1).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
             else
             {
-                ui.Text(kind, key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text(kind, key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
 
             if (doc.Words == 1)
             {
-                ui.Text("1 word", key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text("1 word", key: 3).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
             else
             {
-                ui.Text($"{doc.Words:N0} words", key: 4, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text($"{doc.Words:N0} words", key: 4).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
 
-            ui.Text($"{doc.Chars:N0} characters", key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
+            ui.Text($"{doc.Chars:N0} characters", key: 5).FontSize(Look.Caption).TextColor(theme.MutedText);
             ui.Box(key: 6).Grow();
-            ui.Text(
-                $"{Zooms[_zoom]}%",
-                key: 7,
-                role: Role.Button,
-                label: "Actual size",
-                tooltip: "Actual size (Ctrl+0)",
-                padding: (6, 2),
-                fontSize: Look.Caption,
-                textColor: theme.MutedText,
-                radius: 5,
-                hoverFill: theme.Hover,
-                onClick: ZoomCommand(0));
+            ui.Text($"{Zooms[_zoom]}%", key: 7, role: Role.Button, label: "Actual size")
+                .Padding(6, 2)
+                .HoverFill(theme.Hover).Radius(5).FontSize(Look.Caption).TextColor(theme.MutedText)
+                .Tooltip("Actual size (Ctrl+0)").OnClick(ZoomCommand(0));
 
             // A dot and a word for where the document stands: edited, saved to its file, or never saved.
             bool onDisk = doc.Path != null;
@@ -953,15 +843,11 @@ public sealed partial class EditorPage
             using (ui.Row(key: 8).MaxWidth(420).Gap(6).AlignItems(Align.Center))
             {
                 ui.Box(key: 1, role: Role.Decoration).Size(7).Fill(dot).Radius(4);
-                ui.Text(status, key: 2, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text(status, key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
                 if (onDisk)
                 {
-                    ui.Text(
-                        doc.Shown!,
-                        key: 3,
-                        fontSize: Look.Caption,
-                        textColor: theme.MutedText.WithAlpha(0.75f),
-                        ellipsis: true);
+                    ui.Text(doc.Shown!, key: 3)
+                        .FontSize(Look.Caption).TextColor(theme.MutedText.WithAlpha(0.75f)).Ellipsis();
                 }
             }
         }
@@ -972,18 +858,18 @@ public sealed partial class EditorPage
     {
         const int MaxSuggestions = 6;
         RichTextState state = CurrentState;
-        using (ui.ContextMenu(key: 906, label: "Edit", onDismiss: CloseContextMenuCommand))
+        using (ui.ContextMenu(key: 906, label: "Edit").OnDismiss(CloseContextMenuCommand))
         {
             if (_misspelling is { } misspelling)
             {
                 for (int i = 0; i < misspelling.Suggestions.Length && i < MaxSuggestions; i++)
                 {
-                    ui.MenuItem(SuggestCommand(i), misspelling.Suggestions[i], key: 20 + i, bold: true);
+                    ui.MenuItem(SuggestCommand(i), misspelling.Suggestions[i], key: 20 + i).Bold();
                 }
 
                 if (misspelling.Suggestions.Length == 0)
                 {
-                    ui.MenuItem(CloseContextMenuCommand, "No suggestions", key: 19, disabled: true);
+                    ui.MenuItem(CloseContextMenuCommand, "No suggestions", key: 19).Disabled();
                 }
 
                 ui.MenuItem(
@@ -994,19 +880,10 @@ public sealed partial class EditorPage
                 ui.MenuSeparator(key: 32);
             }
 
-            ui.MenuItem(
-                CutCommand,
-                "Cut",
-                new KeyChord(Keys.X, KeyModifiers.Ctrl),
-                key: 1,
-                disabled: !state.HasSelection);
-            ui.MenuItem(
-                CopyCommand,
-                "Copy",
-                new KeyChord(Keys.C, KeyModifiers.Ctrl),
-                Look.Copy,
-                key: 2,
-                disabled: !state.HasSelection);
+            ui.MenuItem(CutCommand, "Cut", new KeyChord(Keys.X, KeyModifiers.Ctrl), key: 1)
+                .Disabled(!state.HasSelection);
+            ui.MenuItem(CopyCommand, "Copy", new KeyChord(Keys.C, KeyModifiers.Ctrl), Look.Copy, key: 2)
+                .Disabled(!state.HasSelection);
             ui.MenuItem(PasteCommand, "Paste", new KeyChord(Keys.V, KeyModifiers.Ctrl), key: 3);
             ui.MenuSeparator(key: 4);
             MarkCheck(ui, 5, RichMark.Bold, "Bold", new KeyChord(Keys.B, KeyModifiers.Ctrl));
@@ -1025,49 +902,35 @@ public sealed partial class EditorPage
     private void SaveChangesDialog(Ui<Command> ui, Theme theme)
     {
         Document doc = _documents[_closing];
-        using (ui.Dialog(key: 903, onDismiss: CancelCloseCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (ui.Dialog(key: 903).OnDismiss(CancelCloseCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(ui.Format($"Save changes to {doc.Name}?"));
-            ui.Text("Your changes are lost if you don't save them.", key: 2, wrap: true, textColor: theme.MutedText);
+            ui.Text("Your changes are lost if you don't save them.", key: 2).TextColor(theme.MutedText).Wrap();
             using (ui.Row(key: 3).Gap(8))
             {
-                ui.Button(DiscardAndCloseCommand, "Don't save", key: 1, minWidth: 96);
+                ui.Button(DiscardAndCloseCommand, "Don't save", key: 1).MinWidth(96);
                 ui.Box(key: 2).Grow();
-                ui.Button(CancelCloseCommand, "Cancel", key: 3, minWidth: 80);
-                ui.Button(SaveAndCloseCommand, "Save", ButtonKind.Primary, key: 4, minWidth: 80).Default();
+                ui.Button(CancelCloseCommand, "Cancel", key: 3).MinWidth(80);
+                ui.Button(SaveAndCloseCommand, "Save", ButtonKind.Primary, key: 4).MinWidth(80).Default();
             }
         }
     }
 
     private void KeysDialog(Ui<Command> ui, Theme theme)
     {
-        using (ui.Dialog(
-            key: 904,
-            minWidth: 560,
-            onDismiss: CloseDialogsCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (ui.Dialog(key: 904).MinWidth(560).OnDismiss(CloseDialogsCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle("Keyboard shortcuts");
-            using (ui.Grid(key: 2, gap: 10, columns: 2))
+            using (ui.Grid(key: 2).Gap(10).Columns(2))
             {
                 for (int i = 0; i < Shortcuts.Length; i++)
                 {
                     using (ui.Row(key: i + 1).Gap(10).AlignItems(Align.Center))
                     {
-                        ui.Text(
-                            Shortcuts[i].Keys,
-                            key: 1,
-                            padding: (6, 2),
-                            fontSize: Look.Caption,
-                            bold: true,
-                            radius: 6,
-                            fill: theme.Hover,
-                            border: (1, theme.Border));
-                        ui.Text(
-                            Shortcuts[i].Does,
-                            key: 2,
-                            fontSize: Look.Small,
-                            textColor: theme.MutedText,
-                            ellipsis: true);
+                        ui.Text(Shortcuts[i].Keys, key: 1)
+                            .Padding(6, 2)
+                            .Fill(theme.Hover).Radius(6).Border(1, theme.Border).FontSize(Look.Caption).Bold();
+                        ui.Text(Shortcuts[i].Does, key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
             }
@@ -1075,7 +938,7 @@ public sealed partial class EditorPage
             using (ui.Row(key: 3))
             {
                 ui.Box(key: 1).Grow();
-                ui.Button(CloseDialogsCommand, "Done", ButtonKind.Primary, key: 2, minWidth: 80).Default();
+                ui.Button(CloseDialogsCommand, "Done", ButtonKind.Primary, key: 2).MinWidth(80).Default();
             }
         }
     }

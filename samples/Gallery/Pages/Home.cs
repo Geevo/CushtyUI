@@ -58,16 +58,13 @@ public sealed partial class HomePage(GalleryApp app)
             {
                 using (ui.Column(key: 1).Grow().Gap(4))
                 {
-                    ui.Text("What it does well", key: 1, fontSize: Look.Heading + 4, bold: true);
-                    ui.Text(
-                        "Each card opens a page that shows it working.",
-                        key: 2,
-                        fontSize: Look.Body,
-                        textColor: ui.Theme.MutedText);
+                    ui.Text("What it does well", key: 1).FontSize(Look.Heading + 4).Bold();
+                    ui.Text("Each card opens a page that shows it working.", key: 2)
+                        .FontSize(Look.Body).TextColor(ui.Theme.MutedText);
                 }
             }
 
-            using (ui.Grid(key: 2, gap: 16, columns: 3))
+            using (ui.Grid(key: 2).Gap(16).Columns(3))
             {
                 for (int i = 0; i < Features.Length; i++)
                 {
@@ -111,26 +108,18 @@ public sealed partial class HomePage(GalleryApp app)
                     .Padding(10, 5).Gap(6).AlignItems(Align.Center).AlignSelf(Align.Start)
                     .Fill(white.WithAlpha(0.18f)).Radius(99).Border(1, white.WithAlpha(0.25f)))
                 {
-                    ui.Icon(Look.Sparkle, key: 1, role: Role.Decoration, size: 13, textColor: white);
-                    ui.Text("The gpu-cs gallery", key: 2, fontSize: Look.Caption, bold: true, textColor: white);
+                    ui.Icon(Look.Sparkle, key: 1, role: Role.Decoration).Size(13).TextColor(white);
+                    ui.Text("The gpu-cs gallery", key: 2).FontSize(Look.Caption).Bold().TextColor(white);
                 }
 
+                ui.Text("Every pixel,\non the GPU.", key: 2)
+                    .FontSize(Look.Display).Bold().TextColor(white).LineHeight(1.04f);
                 ui.Text(
-                    "Every pixel,\non the GPU.",
-                    key: 2,
-                    fontSize: Look.Display,
-                    bold: true,
-                    lineHeight: 1.04f,
-                    textColor: white);
-                ui.Text(
-                    "A C# UI toolkit with springs on the render thread, glass that bends what is behind it, " +
-                    "and lists that scroll 100,000 rows without allocating a byte.",
-                    key: 3,
-                    maxWidth: 500,
-                    fontSize: Look.Lead + 1,
-                    textColor: white.WithAlpha(0.88f),
-                    wrap: true,
-                    lineHeight: 1.5f);
+                    "A C# UI toolkit with springs on the render thread, glass that bends what is behind it, "
+                        + "and lists that scroll 100,000 rows without allocating a byte.",
+                    key: 3)
+                    .MaxWidth(500)
+                    .FontSize(Look.Lead + 1).TextColor(white.WithAlpha(0.88f)).Wrap().LineHeight(1.5f);
                 using (ui.Row(key: 4).Padding(new Edges(0, 8, 0, 0)).Gap(12))
                 {
                     ColorF darkAccent = theme.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
@@ -162,14 +151,14 @@ public sealed partial class HomePage(GalleryApp app)
                         .Size(40).Center()
                         .Fill(white.WithAlpha(0.22f)).Radius(12))
                     {
-                        ui.Icon(Look.Bolt, key: 1, size: 20, textColor: white);
+                        ui.Icon(Look.Bolt, key: 1).Size(20).TextColor(white);
                     }
 
                     using (ui.Column(key: 2).Grow().Gap(2))
                     {
-                        ui.Text("Boost", key: 1, bold: true, textColor: white);
+                        ui.Text("Boost", key: 1).Bold().TextColor(white);
                         string state = _heroOn ? "On, at full speed" : "Off";
-                        ui.Text(state, key: 2, fontSize: Look.Caption, textColor: white.WithAlpha(0.9f));
+                        ui.Text(state, key: 2).FontSize(Look.Caption).TextColor(white.WithAlpha(0.9f));
                     }
 
                     ui.Switch(_heroOn, BoostCommand, key: 3, label: "Boost");
@@ -179,14 +168,14 @@ public sealed partial class HomePage(GalleryApp app)
                 {
                     using (ui.Row(key: 1))
                     {
-                        ui.Text("Level", key: 1, grow: true, fontSize: Look.Small, textColor: white.WithAlpha(0.92f));
-                        ui.Text($"{_heroLevel.Value:0}%", key: 2, fontSize: Look.Small, bold: true, textColor: white);
+                        ui.Text("Level", key: 1).Grow().FontSize(Look.Small).TextColor(white.WithAlpha(0.92f));
+                        ui.Text($"{_heroLevel.Value:0}%", key: 2).FontSize(Look.Small).Bold().TextColor(white);
                     }
 
-                    ui.Slider(_heroLevel, key: 2, fillWidth: true, label: "Level");
+                    ui.Slider(_heroLevel, key: 2, label: "Level").FillWidth();
                 }
 
-                ui.Progress((float)(_heroLevel.Value / 100), key: 3, fillWidth: true, label: "Level shown as progress");
+                ui.Progress((float)(_heroLevel.Value / 100), key: 3, label: "Level shown as progress").FillWidth();
             }
         }
     }
@@ -208,10 +197,10 @@ public sealed partial class HomePage(GalleryApp app)
             .Border(borderWidth, border)
             .OnClick(click))
         {
-            ui.Text(label, key: 1, role: Role.Decoration, bold: true, textColor: text);
+            ui.Text(label, key: 1, role: Role.Decoration).Bold().TextColor(text);
             if (icon != null)
             {
-                ui.Icon(icon, key: 2, role: Role.Decoration, size: 16, textColor: text);
+                ui.Icon(icon, key: 2, role: Role.Decoration).Size(16).TextColor(text);
             }
         }
     }
@@ -219,7 +208,7 @@ public sealed partial class HomePage(GalleryApp app)
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
     private void Numbers(Ui<Command> ui)
     {
-        using (ui.Grid(key: 3, gap: 16, columns: ui.ByWidth(GalleryApp.Wide, 2, 4)))
+        using (ui.Grid(key: 3).Gap(16).Columns(ui.ByWidth(GalleryApp.Wide, 2, 4)))
         {
             Number(ui, 1, GalleryApp.Pages.Length - 1, "pages to explore", Look.Layout);
             NumberRenders(ui);
@@ -237,7 +226,7 @@ public sealed partial class HomePage(GalleryApp app)
         ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
         using (ui.Column(key: 100, role: Role.Decoration).Size(32).Center().Fill(iconFill).Radius(9))
         {
-            ui.Icon(icon, key: 1, size: 17, textColor: theme.AccentText);
+            ui.Icon(icon, key: 1).Size(17).TextColor(theme.AccentText);
         }
 
         return tile;
@@ -247,8 +236,8 @@ public sealed partial class HomePage(GalleryApp app)
     {
         using (Tile(ui, key, icon))
         {
-            ui.Text($"{value}", key: 1, fontSize: 28, bold: true, padding: new Edges(0, 8, 0, 0));
-            ui.Text(caption, key: 2, fontSize: Look.Small, textColor: ui.Theme.MutedText);
+            ui.Text($"{value}", key: 1).Padding(new Edges(0, 8, 0, 0)).FontSize(28).Bold();
+            ui.Text(caption, key: 2).FontSize(Look.Small).TextColor(ui.Theme.MutedText);
         }
     }
 
@@ -256,18 +245,8 @@ public sealed partial class HomePage(GalleryApp app)
     {
         using (Tile(ui, 2, Look.Wave))
         {
-            ui.Text(
-                $"{_app.RenderStats.RenderCount + 1}",
-                key: 1,
-                fontSize: 28,
-                bold: true,
-                padding: new Edges(0, 8, 0, 0));
-            ui.Text(
-                "renders so far, this one too",
-                key: 2,
-                fontSize: Look.Small,
-                wrap: true,
-                textColor: ui.Theme.MutedText);
+            ui.Text($"{_app.RenderStats.RenderCount + 1}", key: 1).Padding(new Edges(0, 8, 0, 0)).FontSize(28).Bold();
+            ui.Text("renders so far, this one too", key: 2).FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap();
         }
     }
 
@@ -275,18 +254,11 @@ public sealed partial class HomePage(GalleryApp app)
     {
         using (Tile(ui, 3, Look.Bolt))
         {
-            ui.Text(
-                $"{_app.RenderStats.LastUpdateMs:0.00} ms",
-                key: 1,
-                fontSize: 28,
-                bold: true,
-                padding: new Edges(0, 8, 0, 0));
-            ui.Text(
-                "to build and lay out the last one",
-                key: 2,
-                wrap: true,
-                fontSize: Look.Small,
-                textColor: ui.Theme.MutedText);
+            ui.Text($"{_app.RenderStats.LastUpdateMs:0.00} ms", key: 1)
+                .Padding(new Edges(0, 8, 0, 0))
+                .FontSize(28).Bold();
+            ui.Text("to build and lay out the last one", key: 2)
+                .FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap();
         }
     }
 
@@ -294,18 +266,10 @@ public sealed partial class HomePage(GalleryApp app)
     {
         using (Tile(ui, 4, Look.Chip))
         {
-            ui.Text(
-                $"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B",
-                key: 1,
-                padding: new Edges(0, 8, 0, 0),
-                fontSize: 28,
-                bold: true);
-            ui.Text(
-                "allocated by the last one",
-                key: 2,
-                fontSize: Look.Small,
-                wrap: true,
-                textColor: ui.Theme.MutedText);
+            ui.Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B", key: 1)
+                .Padding(new Edges(0, 8, 0, 0))
+                .FontSize(28).Bold();
+            ui.Text("allocated by the last one", key: 2).FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap();
         }
     }
 
@@ -325,21 +289,15 @@ public sealed partial class HomePage(GalleryApp app)
                     .Size(40).Center()
                     .Radius(12).LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135))
                 {
-                    ui.Icon(feature.Icon, key: 1, size: 20, textColor: theme.OnAccent);
+                    ui.Icon(feature.Icon, key: 1).Size(20).TextColor(theme.OnAccent);
                 }
 
                 ui.Spacer(key: 2);
-                ui.Icon(Look.Arrow, key: 3, role: Role.Decoration, size: 16, textColor: theme.MutedText);
+                ui.Icon(Look.Arrow, key: 3, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
             }
 
-            ui.Text(feature.Title, key: 2, padding: new Edges(0, 6, 0, 0), fontSize: Look.Lead, bold: true);
-            ui.Text(
-                feature.Text,
-                key: 3,
-                wrap: true,
-                fontSize: Look.Small,
-                textColor: theme.MutedText,
-                lineHeight: 1.45f);
+            ui.Text(feature.Title, key: 2).Padding(new Edges(0, 6, 0, 0)).FontSize(Look.Lead).Bold();
+            ui.Text(feature.Text, key: 3).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
         }
     }
 

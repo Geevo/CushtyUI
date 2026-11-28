@@ -120,9 +120,9 @@ public class ToggleTests
             ColorF warning = ColorF.FromRgb(0xff0000);
             using (ui.Column(key: "column").Padding(20).Gap(8))
             {
-                ui.Checkbox(true, new SwitchMsg(1), key: "replace", label: "Replace the file", textColor: warning);
-                ui.Radio(true, new SwitchMsg(2), key: "radio", label: "Replace the file", textColor: warning);
-                ui.Switch(true, new SwitchMsg(3), "Replace the file", key: "switch", textColor: warning);
+                ui.Checkbox(true, new SwitchMsg(1), key: "replace", label: "Replace the file").TextColor(warning);
+                ui.Radio(true, new SwitchMsg(2), key: "radio", label: "Replace the file").TextColor(warning);
+                ui.Switch(true, new SwitchMsg(3), "Replace the file", key: "switch").TextColor(warning);
             }
         }
 

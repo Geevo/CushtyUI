@@ -24,7 +24,7 @@ public class KeyboardHoverTests
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu(key: "menu", onDismiss: Act.Toggle))
+                    using (ui.Menu(key: "menu").OnDismiss(Act.Toggle))
                     {
                         ui.MenuItem(Act.Pick, "Sans", key: 1);
                         ui.MenuItem(Act.Pick, "Serif", key: 2);

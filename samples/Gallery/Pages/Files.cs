@@ -441,12 +441,7 @@ public sealed partial class FilesPage
         {
             Toolbar(ui, theme);
             ui.Box(key: 2, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
-            using (ui.Split(
-                _split,
-                key: 3,
-                label: "Folders and files",
-                fillWidth: true,
-                grow: true))
+            using (ui.Split(_split, key: 3, label: "Folders and files").FillWidth().Grow())
             {
                 using (ui.Column(key: 1).Padding(6))
                 {
@@ -506,13 +501,7 @@ public sealed partial class FilesPage
         if (_count == 0)
         {
             string empty = _filter.Text.Length > 0 ? "Nothing here matches." : "This folder is empty.";
-            ui.Text(
-                empty,
-                key: 2,
-                fillWidth: true,
-                textAlign: TextAlign.Center,
-                textColor: theme.MutedText,
-                absolute: (0, 60));
+            ui.Text(empty, key: 2).FillWidth().Absolute(0, 60).TextColor(theme.MutedText).TextAlign(TextAlign.Center);
         }
     }
 
@@ -531,16 +520,10 @@ public sealed partial class FilesPage
                 .Width(220).Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
                 .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
             {
-                ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
-                ui.TextField(
-                    _filter,
-                    "Filter this folder",
-                    key: "fb-filter",
-                    label: "Filter this folder",
-                    grow: true,
-                    padding: (0, 6),
-                    fill: ColorF.Transparent,
-                    border: (0, ColorF.Transparent));
+                ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                ui.TextField(_filter, "Filter this folder", key: "fb-filter", label: "Filter this folder")
+                    .Grow().Padding(0, 6)
+                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
             }
 
             IconButton(ui, 6, Look.FolderPlus, "New folder", theme.Text, NewFolderCommand);
@@ -570,25 +553,15 @@ public sealed partial class FilesPage
                 DiskFolder folder = path[level]!;
                 bool last = level == 0;
                 ColorF color = last ? theme.Text : theme.MutedText;
-                ui.Text(
-                    folder.Name,
-                    key: 10 + (level * 2),
-                    role: Role.Button,
-                    label: folder.Name,
-                    padding: (6, 4),
-                    radius: 6,
-                    fontSize: Look.Small,
-                    textColor: color,
-                    hoverFill: theme.Hover,
-                    onClick: OpenCrumbCommand(level)).Bold(last);
+                ui.Text(folder.Name, key: 10 + (level * 2), role: Role.Button, label: folder.Name)
+                    .Padding(6, 4)
+                    .HoverFill(theme.Hover).Radius(6).FontSize(Look.Small).TextColor(color)
+                    .OnClick(OpenCrumbCommand(level)).Bold(last);
                 if (!last)
                 {
-                    ui.Icon(
-                        Look.Chevron,
-                        key: 11 + (level * 2),
-                        role: Role.Decoration,
-                        size: 12,
-                        textColor: theme.MutedText);
+                    ui.Icon(Look.Chevron, key: 11 + (level * 2), role: Role.Decoration)
+                        .Size(12)
+                        .TextColor(theme.MutedText);
                 }
             }
         }
@@ -606,13 +579,13 @@ public sealed partial class FilesPage
                 DiskFolder child = folder.Children[entry];
                 using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
                 {
-                    ui.Icon(Look.Folder, key: 1, size: 16, textColor: theme.AccentText, role: Role.Decoration);
-                    ui.Text(child.Name, key: 2, ellipsis: true, grow: true);
+                    ui.Icon(Look.Folder, key: 1, role: Role.Decoration).Size(16).TextColor(theme.AccentText);
+                    ui.Text(child.Name, key: 2).Grow().Ellipsis();
                 }
 
                 ItemCount(ui, theme, child.Children.Count + child.Files);
                 When(ui, theme, child.MinutesAgo);
-                ui.Text("Folder", key: 4, textColor: theme.MutedText);
+                ui.Text("Folder", key: 4).TextColor(theme.MutedText);
                 return;
             }
 
@@ -620,17 +593,13 @@ public sealed partial class FilesPage
             int extension = Extension(folder, file);
             using (ui.Row(key: 1).Gap(8).AlignItems(Align.Center))
             {
-                ui.Icon(Look.FileIcon, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
-                ui.Text(
-                    $"{folder.Prefix}-{file + 1:D5}.{Extensions[extension]}",
-                    key: 2,
-                    ellipsis: true,
-                    grow: true);
+                ui.Icon(Look.FileIcon, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                ui.Text($"{folder.Prefix}-{file + 1:D5}.{Extensions[extension]}", key: 2).Grow().Ellipsis();
             }
 
             SizeText(ui, Bytes(folder, file), 2);
             When(ui, theme, FileMinutesAgo(folder, file));
-            ui.Text(Kinds[extension], key: 4, textColor: theme.MutedText);
+            ui.Text(Kinds[extension], key: 4).TextColor(theme.MutedText);
         }
     }
 
@@ -659,18 +628,18 @@ public sealed partial class FilesPage
     {
         if (items == 1)
         {
-            ui.Text("1 item", key: 2, textColor: theme.MutedText);
+            ui.Text("1 item", key: 2).TextColor(theme.MutedText);
         }
         else
         {
-            ui.Text($"{items:N0} items", key: 2, textColor: theme.MutedText);
+            ui.Text($"{items:N0} items", key: 2).TextColor(theme.MutedText);
         }
     }
 
     private static void When(Ui<Command> ui, Theme theme, int minutesAgo)
     {
         DateTime when = Now.AddMinutes(-minutesAgo);
-        ui.Text($"{when:d MMM yyyy, HH:mm}", key: 3, textColor: theme.MutedText);
+        ui.Text($"{when:d MMM yyyy, HH:mm}", key: 3).TextColor(theme.MutedText);
     }
 
     private void StatusBar(Ui<Command> ui, Theme theme)
@@ -681,11 +650,8 @@ public sealed partial class FilesPage
             int files = _shown.Files;
             if (_table.SelectedCount > 0)
             {
-                ui.Text(
-                    $"{_table.SelectedCount:N0} of {_count:N0} selected",
-                    key: 1,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text($"{_table.SelectedCount:N0} of {_count:N0} selected", key: 1)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
                 if (_selectedBytes > 0)
                 {
                     SizeText(ui, _selectedBytes, 2).FontSize(Look.Small).TextColor(theme.MutedText);
@@ -693,19 +659,12 @@ public sealed partial class FilesPage
             }
             else if (_count < folders + files)
             {
-                ui.Text(
-                    $"{_count:N0} of {folders + files:N0} match",
-                    key: 3,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text($"{_count:N0} of {folders + files:N0} match", key: 3)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
             else
             {
-                ui.Text(
-                    $"{folders} folders, {files:N0} files",
-                    key: 4,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text($"{folders} folders, {files:N0} files", key: 4).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -720,18 +679,9 @@ public sealed partial class FilesPage
 
         int entry = _rows[_menuRow];
         bool folder = entry < _shown.Children.Count && _table.SelectedCount == 1;
-        using (ui.Menu(
-            key: 3,
-            label: "Actions",
-            onDismiss: CloseMenuCommand).At(ui.ContextPoint.X, ui.ContextPoint.Y))
+        using (ui.Menu(key: 3, label: "Actions").OnDismiss(CloseMenuCommand).At(ui.ContextPoint.X, ui.ContextPoint.Y))
         {
-            ui.MenuItem(
-                OpenRowCommand(_menuRow),
-                "Open",
-                default,
-                Look.Open,
-                key: 1,
-                disabled: !folder);
+            ui.MenuItem(OpenRowCommand(_menuRow), "Open", default, Look.Open, key: 1).Disabled(!folder);
             ui.MenuItem(SelectAllCommand, "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl), key: 2);
             ui.MenuSeparator(key: 3);
             ui.MenuItem(DeleteCommand, "Delete", new KeyChord(Keys.Delete), Look.Trash, key: 4);

@@ -109,84 +109,50 @@ public sealed partial class MailPage(GalleryApp app)
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
             .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip())
         {
-            ui.Text("New message", key: 1, fontSize: Look.Heading, bold: true);
+            ui.Text("New message", key: 1).FontSize(Look.Heading).Bold();
             if (_outside.Length > 0)
             {
-                ui.Banner(NoticeKind.Warning, _outside, key: 2, transition: Transition.Fade());
+                ui.Banner(NoticeKind.Warning, _outside, key: 2).Transition(Transition.Fade());
             }
 
             using (Field(ui, 3, "To"))
             {
-                ui.ChipField(
-                    _to,
-                    _toMatches,
-                    ChangedCommand,
-                    "Name or address",
-                    key: 2,
-                    share: true,
-                    label: "To");
+                ui.ChipField(_to, _toMatches, ChangedCommand, "Name or address", key: 2, label: "To").Share();
             }
 
             using (ui.Expander(_copies, ToggleCopiesCommand, "Cc and Bcc", key: 4))
             {
                 using (Field(ui, 1, "Cc"))
                 {
-                    ui.ChipField(
-                        _copyTo,
-                        _copyToMatches,
-                        ChangedCommand,
-                        key: 2,
-                        share: true,
-                        label: "Cc");
+                    ui.ChipField(_copyTo, _copyToMatches, ChangedCommand, key: 2, label: "Cc").Share();
                 }
 
                 using (Field(ui, 2, "Bcc"))
                 {
-                    ui.ChipField(
-                        _blindCopyTo,
-                        _blindCopyToMatches,
-                        ChangedCommand,
-                        key: 2,
-                        share: true,
-                        label: "Bcc");
+                    ui.ChipField(_blindCopyTo, _blindCopyToMatches, ChangedCommand, key: 2, label: "Bcc").Share();
                 }
             }
 
             using (Field(ui, 5, "Subject"))
             {
-                ui.TextField(
-                    _subject,
-                    key: 2,
-                    label: "Subject",
-                    share: true).Spellcheck(_checkSpelling).OnContextMenu(SubjectContextMenuCommand);
+                ui.TextField(_subject, key: 2, label: "Subject")
+                    .Share().Spellcheck(_checkSpelling).OnContextMenu(SubjectContextMenuCommand);
             }
 
             using (ui.Column(key: 6).FillWidth().Grow().Gap(6))
             {
                 Toolbar(ui);
                 ui.RichTextEditor(
-                    _body,
-                    ChangedCommand,
-                    LinkKeyCommand,
-                    Style(theme),
-                    "Message",
-                    key: 2,
-                    label: "Message",
-                    grow: true,
-                    fillWidth: true).Spellcheck(_checkSpelling).OnContextMenu(BodyContextMenuCommand);
+                    _body, ChangedCommand, LinkKeyCommand, Style(theme), "Message", key: 2, label: "Message")
+                    .FillWidth().Grow().Spellcheck(_checkSpelling).OnContextMenu(BodyContextMenuCommand);
             }
 
             using (ui.Row(key: 7).FillWidth().Gap(12).AlignItems(Align.Center))
             {
-                ui.Text(_status, key: 1, grow: true, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text(_status, key: 1).Grow().FontSize(Look.Small).TextColor(theme.MutedText);
                 SpellingDrop(ui);
                 ui.Button(DiscardCommand, "Discard", key: 2);
-                ui.Button(
-                    SendCommand,
-                    "Send",
-                    ButtonKind.Primary,
-                    key: 3,
-                    disabled: _to.Chips.Count == 0);
+                ui.Button(SendCommand, "Send", ButtonKind.Primary, key: 3).Disabled(_to.Chips.Count == 0);
             }
         }
 
@@ -265,7 +231,7 @@ public sealed partial class MailPage(GalleryApp app)
                 return;
             }
 
-            using (ui.Menu(onDismiss: CloseMenuCommand))
+            using (ui.Menu().OnDismiss(CloseMenuCommand))
             {
                 for (int i = 0; i < Families.Length; i++)
                 {
@@ -298,7 +264,7 @@ public sealed partial class MailPage(GalleryApp app)
                 return;
             }
 
-            using (ui.Menu(onDismiss: CloseMenuCommand))
+            using (ui.Menu().OnDismiss(CloseMenuCommand))
             {
                 for (int i = 0; i < Sizes.Length; i++)
                 {
@@ -317,7 +283,7 @@ public sealed partial class MailPage(GalleryApp app)
                 return;
             }
 
-            using (ui.Menu(onDismiss: CloseMenuCommand))
+            using (ui.Menu().OnDismiss(CloseMenuCommand))
             {
                 for (int i = 0; i < Colours.Length; i++)
                 {
@@ -337,7 +303,7 @@ public sealed partial class MailPage(GalleryApp app)
                 return;
             }
 
-            using (ui.Menu(onDismiss: CloseMenuCommand))
+            using (ui.Menu().OnDismiss(CloseMenuCommand))
             {
                 ui.MenuCheck(_checkSpelling, ToggleSpellingCommand, "Check spelling", key: 1);
                 ui.MenuSeparator(key: 2);
@@ -352,7 +318,7 @@ public sealed partial class MailPage(GalleryApp app)
                 {
                     string language = _languages[i];
                     bool on = Array.IndexOf(checker.Languages, language) >= 0;
-                    ui.MenuCheck(on, ToggleLanguageCommand(i), language, key: 3 + i, disabled: !_checkSpelling);
+                    ui.MenuCheck(on, ToggleLanguageCommand(i), language, key: 3 + i).Disabled(!_checkSpelling);
                 }
             }
         }
@@ -372,7 +338,7 @@ public sealed partial class MailPage(GalleryApp app)
             .Tooltip(name).OnClick(click).Expanded(open);
         if (value != null)
         {
-            ui.Text(value, key: 1, fontSize: Look.Small, role: Role.Decoration);
+            ui.Text(value, key: 1, role: Role.Decoration).FontSize(Look.Small);
         }
         else
         {
@@ -381,7 +347,7 @@ public sealed partial class MailPage(GalleryApp app)
             ui.Box(key: 1, role: Role.Decoration).Size(14).Fill(swatch).Radius(7);
         }
 
-        ui.Icon(Chevron, key: 2, size: 14, textColor: theme.MutedText, role: Role.Decoration);
+        ui.Icon(Chevron, key: 2, role: Role.Decoration).Size(14).TextColor(theme.MutedText);
         return drop;
     }
 
@@ -408,20 +374,11 @@ public sealed partial class MailPage(GalleryApp app)
         Theme theme = ui.Theme;
         ColorF fill = on ? theme.Pressed : ColorF.Transparent;
         ColorF hoverFill = on ? theme.Pressed : theme.Hover;
-        using (Element<Command> tool = ui.Paragraph(
-            key: key,
-            role: Role.Button,
-            label: name,
-            tooltip: name,
-            minWidth: 32,
-            minHeight: 32,
-            padding: (8, 4),
-            radius: Look.ControlRadius,
-            textAlign: TextAlign.Center,
-            fontSize: Look.Small,
-            fill: fill,
-            hoverFill: hoverFill,
-            onClick: click).Checked(on))
+        using (Element<Command> tool = ui.Paragraph(key: key, role: Role.Button, label: name)
+            .MinWidth(32).MinHeight(32).Padding(8, 4)
+            .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).FontSize(Look.Small)
+            .TextAlign(TextAlign.Center)
+            .Tooltip(name).OnClick(click).Checked(on))
         {
             Element<Command> span = ui.Span(glyph);
             if (look == RichMark.Bold)
@@ -456,13 +413,13 @@ public sealed partial class MailPage(GalleryApp app)
     private static Element<Command> Field(Ui<Command> ui, int key, string label)
     {
         Element<Command> row = ui.Row(key: key).FillWidth().Gap(12).AlignItems(Align.Center);
-        ui.Text(label, key: 1, width: 64, textColor: ui.Theme.MutedText, role: Role.Decoration);
+        ui.Text(label, key: 1, role: Role.Decoration).Width(64).TextColor(ui.Theme.MutedText);
         return row;
     }
 
     private void ContextMenu(Ui<Command> ui)
     {
-        using (ui.ContextMenu(key: 950, label: "Edit", onDismiss: CloseContextMenuCommand))
+        using (ui.ContextMenu(key: 950, label: "Edit").OnDismiss(CloseContextMenuCommand))
         {
             if (_misspelling is { } misspelling)
             {
@@ -470,12 +427,12 @@ public sealed partial class MailPage(GalleryApp app)
                 string[] suggestions = misspelling.Suggestions;
                 for (int i = 0; i < suggestions.Length; i++)
                 {
-                    ui.MenuItem(SuggestCommand(i), suggestions[i], key: 20 + i, bold: true);
+                    ui.MenuItem(SuggestCommand(i), suggestions[i], key: 20 + i).Bold();
                 }
 
                 if (suggestions.Length == 0)
                 {
-                    ui.MenuItem(CloseContextMenuCommand, "No suggestions", key: 19, disabled: true);
+                    ui.MenuItem(CloseContextMenuCommand, "No suggestions", key: 19).Disabled();
                 }
 
                 ui.MenuItem(LearnCommand, ui.Format($"Add “{misspelling.Word}” to dictionary"), key: 30);
@@ -484,18 +441,8 @@ public sealed partial class MailPage(GalleryApp app)
             }
 
             bool selected = _contextOnSubject ? _subject.HasSelection : _body.HasSelection;
-            ui.MenuItem(
-                CutCommand,
-                "Cut",
-                new KeyChord('x', KeyModifiers.Ctrl),
-                key: 1,
-                disabled: !selected);
-            ui.MenuItem(
-                CopyCommand,
-                "Copy",
-                new KeyChord('c', KeyModifiers.Ctrl),
-                key: 2,
-                disabled: !selected);
+            ui.MenuItem(CutCommand, "Cut", new KeyChord('x', KeyModifiers.Ctrl), key: 1).Disabled(!selected);
+            ui.MenuItem(CopyCommand, "Copy", new KeyChord('c', KeyModifiers.Ctrl), key: 2).Disabled(!selected);
             ui.MenuItem(PasteCommand, "Paste", new KeyChord('v', KeyModifiers.Ctrl), key: 3);
             if (_contextOnSubject)
             {
@@ -523,11 +470,11 @@ public sealed partial class MailPage(GalleryApp app)
         string help = _body.HasSelection
             ? "The selected text links to this address."
             : "The address goes in at the caret, as a link.";
-        using (ui.Dialog(key: 951, label: title, onDismiss: CancelLinkCommand))
+        using (ui.Dialog(key: 951, label: title).OnDismiss(CancelLinkCommand))
         {
             ui.DialogTitle(title);
-            ui.Text(help, key: 2, wrap: true, textColor: ui.Theme.MutedText);
-            ui.TextField(_address, "https://", key: 3, fillWidth: true, label: "Address");
+            ui.Text(help, key: 2).TextColor(ui.Theme.MutedText).Wrap();
+            ui.TextField(_address, "https://", key: 3, label: "Address").FillWidth();
             using (ui.Row(key: 4).Gap(8).Justify(Justify.End))
             {
                 if (editing)
@@ -536,7 +483,7 @@ public sealed partial class MailPage(GalleryApp app)
                 }
 
                 ui.Button(CancelLinkCommand, "Cancel", key: 2);
-                ui.Button(SaveLinkCommand, "OK", ButtonKind.Primary, key: 3, minWidth: 80).Default();
+                ui.Button(SaveLinkCommand, "OK", ButtonKind.Primary, key: 3).MinWidth(80).Default();
             }
         }
     }
@@ -544,29 +491,21 @@ public sealed partial class MailPage(GalleryApp app)
     private void SentDialog(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Dialog(key: 952, label: "Message sent", maxWidth: 620, onDismiss: CloseSentCommand))
+        using (ui.Dialog(key: 952, label: "Message sent").MaxWidth(620).OnDismiss(CloseSentCommand))
         {
             ui.DialogTitle("Message sent");
-            ui.Text("HTML", key: 2, bold: true);
-            ui.Text(
-                _sentHtml!,
-                key: 3,
-                padding: 8,
-                radius: 4,
-                fill: theme.Hover,
-                fontSize: Look.Small).Font(GalleryFonts.Code ?? FontId.Regular).Wrap().Selectable();
-            ui.Text("Plain text", key: 4, bold: true);
-            ui.Text(
-                _sentPlain!,
-                key: 5,
-                padding: 8,
-                radius: 4,
-                fill: theme.Hover,
-                fontSize: Look.Small,
-                wrap: true).Selectable();
+            ui.Text("HTML", key: 2).Bold();
+            ui.Text(_sentHtml!, key: 3)
+                .Padding(8)
+                .Fill(theme.Hover).Radius(4).FontSize(Look.Small).Font(GalleryFonts.Code ?? FontId.Regular).Wrap()
+                .Selectable();
+            ui.Text("Plain text", key: 4).Bold();
+            ui.Text(_sentPlain!, key: 5)
+                .Padding(8)
+                .Fill(theme.Hover).Radius(4).FontSize(Look.Small).Wrap().Selectable();
             using (ui.Row(key: 6).Gap(8).Justify(Justify.End))
             {
-                ui.Button(CloseSentCommand, "Close", ButtonKind.Primary, key: 1, minWidth: 80).Default();
+                ui.Button(CloseSentCommand, "Close", ButtonKind.Primary, key: 1).MinWidth(80).Default();
             }
         }
     }

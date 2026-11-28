@@ -25,15 +25,15 @@ internal sealed partial class ClickCursorApp : UiApp
         using (ui.Column(key: 1).Padding(16).Gap(8))
         {
             ui.Button(SaveCommand, "Save", key: 2);
-            ui.Button(SaveCommand, "Sent", key: 3, disabled: true);
+            ui.Button(SaveCommand, "Sent", key: 3).Disabled();
             using (ui.Row(key: 4, role: Role.Button, label: "Thread").Padding(8).OnClick(SaveCommand))
             {
                 ui.Text("Plan the invoice export", key: 5);
             }
 
             ui.Text("Just words", key: 6);
-            ui.TextField(_name, "Name", key: 7, label: "Name", width: 200);
-            ui.Button(SaveCommand, "Drag me", key: 8, cursor: PointerCursor.Grab);
+            ui.TextField(_name, "Name", key: 7, label: "Name").Width(200);
+            ui.Button(SaveCommand, "Drag me", key: 8).Cursor(PointerCursor.Grab);
         }
     }
 }

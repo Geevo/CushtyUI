@@ -602,7 +602,7 @@ public class TextFieldTests
         {
             using (ui.Column(key: 1).Padding(20).Gap(8))
             {
-                ui.TextField(Prompt, "Message", key: 1, width: 300).OnKey(Pressed, new PickMsg(0));
+                ui.TextField(Prompt, "Message", key: 1).Width(300).OnKey(Pressed, new PickMsg(0));
                 ui.Button(new PickMsg(1), "After", key: 2);
             }
         }
@@ -637,8 +637,8 @@ public class TextFieldTests
         {
             using (ui.Column(key: 1).Padding(20).Gap(20))
             {
-                ui.TextField(Ringed, "Ringed", key: 1, width: 300);
-                ui.TextField(Plain, "Message", key: 2, width: 300, focusRing: false);
+                ui.TextField(Ringed, "Ringed", key: 1).Width(300);
+                ui.TextField(Plain, "Message", key: 2).Width(300).FocusRing(false);
             }
         }
 
@@ -668,7 +668,7 @@ public class TextFieldTests
             using (ui.Row(key: 1).Width(400).Gap(0))
             {
                 ui.Box(key: 1).Width(60).Height(30).Fill(new ColorF(0, 0, 1, 1));
-                ui.TextField(editor, key: 2, label: "Search", grow: true, opacity: 0.95f);
+                ui.TextField(editor, key: 2, label: "Search").Grow().Opacity(0.95f);
                 ui.Box(key: 3, role: Role.Button, label: "Add").Width(80).Height(30);
             }
         }

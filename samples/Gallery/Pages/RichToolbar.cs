@@ -102,7 +102,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             .Fill(fill).HoverFill(on ? fill : theme.Hover).PressedFill(theme.Pressed).Radius(8)
             .Tooltip(name).OnClick(click).Checked(on))
         {
-            ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: iconColor);
+            ui.Icon(icon, key: 1, role: Role.Decoration).Size(18).TextColor(iconColor);
             return button;
         }
     }
@@ -135,28 +135,24 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             explanation = "The address goes in at the caret, as a link.";
         }
 
-        using (ui.Dialog(key: 901, onDismiss: CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (ui.Dialog(key: 901).OnDismiss(CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(explanation, key: 2, wrap: true, textColor: theme.MutedText);
-            ui.TextField(_address, "https://", key: "address", label: "Address", fillWidth: true);
+            ui.Text(explanation, key: 2).TextColor(theme.MutedText).Wrap();
+            ui.TextField(_address, "https://", key: "address", label: "Address").FillWidth();
             bool empty = _address.Text.Trim().Length == 0;
             using (ui.Row(key: 5).Gap(8))
             {
                 if (editing)
                 {
-                    ui.Button(RemoveLinkCommand, "Remove", key: 1, minWidth: 80);
+                    ui.Button(RemoveLinkCommand, "Remove", key: 1).MinWidth(80);
                 }
 
                 ui.Box(key: 2).Grow();
-                ui.Button(CancelLinkCommand, "Cancel", key: 3, minWidth: 80);
-                ui.Button(
-                    SaveLinkCommand,
-                    editing ? "Save" : "Add",
-                    ButtonKind.Primary,
-                    key: 4,
-                    minWidth: 80,
-                    disabled: empty).Default();
+                ui.Button(CancelLinkCommand, "Cancel", key: 3).MinWidth(80);
+                ui.Button(SaveLinkCommand, editing ? "Save" : "Add", ButtonKind.Primary, key: 4)
+                    .MinWidth(80)
+                    .Disabled(empty).Default();
             }
         }
     }

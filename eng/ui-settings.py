@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Writes src/GpuCs/UI/Ui.Settings.g.cs: each element call with its settings as named arguments.
+"""Writes src/GpuCs/UI/Ui.Settings.g.cs: each element call with what the element is as named arguments.
 
-`ui.Row(gap: 10, fill: theme.Surface)` is the same as `ui.Row().Gap(10).Fill(theme.Surface)`. The calls are written
-once here, the settings once, and every call gets every setting, so they can't drift apart. A container (a Row, a
-Card) opens as it's made and `using` closes it. Run it after changing a list below:
+A call takes what the element is: its own content (a Text's text, a Button's command and label), and its key, role
+and name, `ui.Button(SaveCommand, "Save", key: 2)`. How it's laid out, how it looks and what it does are chained after
+it, `ui.Row(key: id).Gap(10).Fill(theme.Surface)`. The calls are written once here, so their identity settings can't
+drift apart. A container (a Row, a Card) opens as it's made and `using` closes it. Run it after changing a list below:
 
     python3 eng/ui-settings.py
 """
@@ -11,91 +12,18 @@ Card) opens as it's made and `using` closes it. Run it after changing a list bel
 import re
 import pathlib
 
-# A setting: its name, its type, and what it does to the element `element` when given.
-# A bool is given when true; anything else when it has a value.
+# What every element call takes besides its own parameters: its name, its type, and what it does to the element
+# `element` when given.
 SETTINGS = [
     ("key", "ElementKey?", "element.SetKey(key.Value.Value)"),
     ("role", "Role?", "element.Role(role.Value)"),
     ("label", "string?", "element.Label(label)"),
-    ("tooltip", "string?", "element.Tooltip(tooltip)"),
-    ("width", "Length?", "element.Width(width.Value)"),
-    ("height", "Length?", "element.Height(height.Value)"),
-    ("size", "Length?", "element.Size(size.Value, size.Value)"),
-    ("minWidth", "float?", "element.MinWidth(minWidth.Value)"),
-    ("maxWidth", "float?", "element.MaxWidth(maxWidth.Value)"),
-    ("minHeight", "float?", "element.MinHeight(minHeight.Value)"),
-    ("maxHeight", "float?", "element.MaxHeight(maxHeight.Value)"),
-    ("maxWidthOfParent", "float?", "element.MaxWidthOfParent(maxWidthOfParent.Value)"),
-    ("maxHeightOfParent", "float?", "element.MaxHeightOfParent(maxHeightOfParent.Value)"),
-    ("fillWidth", "bool", "element.FillWidth()"),
-    ("fillHeight", "bool", "element.FillHeight()"),
-    ("grow", "bool", "element.Grow()"),
-    ("share", "bool", "element.Share()"),
-    ("shrink", "bool?", "element.Shrink(shrink.Value)"),
-    ("padding", "Edges?", "element.Padding(padding.Value)"),
-    ("margin", "Edges?", "element.Margin(margin.Value)"),
-    ("gap", "float?", "element.Gap(gap.Value)"),
-    ("alignItems", "Align?", "element.AlignItems(alignItems.Value)"),
-    ("justify", "Justify?", "element.Justify(justify.Value)"),
-    ("alignSelf", "Align?", "element.AlignSelf(alignSelf.Value)"),
-    ("center", "bool", "element.Center()"),
-    ("wrapItems", "bool", "element.WrapItems()"),
-    ("columns", "int?", "element.Columns(columns.Value)"),
-    ("absolute", "(float X, float Y)?", "element.Absolute(absolute.Value.X, absolute.Value.Y)"),
-    ("pin", "PinPosition?", "element.Pin(pin.Value.X, pin.Value.Y, pin.Value.Dx, pin.Value.Dy)"),
-    ("fill", "ColorF?", "element.Fill(fill.Value)"),
-    ("gradient", "GradientFill?", "element.Gradient(gradient.Value)"),
-    ("hoverFill", "ColorF?", "element.HoverFill(hoverFill.Value)"),
-    ("pressedFill", "ColorF?", "element.PressedFill(pressedFill.Value)"),
-    ("radius", "float?", "element.Radius(radius.Value)"),
-    ("border", "Outline?", "element.Border(border.Value.Widths, border.Value.Color)"),
-    ("shadow", "BoxShadow?", "element.Shadow(shadow.Value)"),
-    ("clip", "bool", "element.Clip()"),
-    ("opacity", "float?", "element.Opacity(opacity.Value)"),
-    ("showOnHover", "bool", "element.ShowOnHover()"),
-    ("hideOnHover", "bool", "element.HideOnHover()"),
-    ("focusRing", "bool?", "element.FocusRing(focusRing.Value)"),
-    ("morph", "ElementKey?", "element.SetMorph(morph.Value.Value)"),
-    ("scroll", "ScrollMode?", "element.Scroll(scroll.Value)"),
-    ("scrollsItself", "ScrollMode?", "element.ScrollsItself(scrollsItself.Value)"),
-    ("scrollbars", "bool", "element.Scrollbars()"),
-    ("stickToEnd", "bool", "element.StickToEnd()"),
-    ("transition", "Transition?", "element.Transition(transition.Value)"),
-    ("animate", "SpringSpec?", "element.Animate(animate.Value)"),
-    ("fontSize", "float?", "element.FontSize(fontSize.Value)"),
-    ("font", "FontId?", "element.Font(font.Value)"),
-    ("bold", "bool", "element.Bold()"),
-    ("textColor", "ColorF?", "element.TextColor(textColor.Value)"),
-    ("wrap", "bool", "element.Wrap()"),
-    ("ellipsis", "bool", "element.Ellipsis()"),
-    ("ellipsisAt", "EllipsisAt?", "element.Ellipsis(ellipsisAt.Value)"),
-    ("tabSize", "int?", "element.TabSize(tabSize.Value)"),
-    ("lineHeight", "float?", "element.LineHeight(lineHeight.Value)"),
-    ("letterSpacing", "float?", "element.LetterSpacing(letterSpacing.Value)"),
-    ("textAlign", "TextAlign?", "element.TextAlign(textAlign.Value)"),
-    ("onClick", "TMsg?", "element.OnClick(onClick.Value)"),
-    ("onChange", "TMsg?", "element.OnChange(onChange.Value)"),
-    ("onDismiss", "TMsg?", "element.OnDismiss(onDismiss.Value)"),
-    ("onDoubleClick", "TMsg?", "element.OnDoubleClick(onDoubleClick.Value)"),
-    ("onFocusChange", "TMsg?", "element.OnFocusChange(onFocusChange.Value)"),
-    ("onFileDrop", "TMsg?", "element.OnFileDrop(onFileDrop.Value)"),
-    ("onDrag", "(PointerDrag Drag, TMsg Moved)?", "element.OnDrag(onDrag.Value.Drag, onDrag.Value.Moved)"),
-    ("cursor", "PointerCursor?", "element.Cursor(cursor.Value)"),
-    ("hitTest", "bool?", "element.HitTest(hitTest.Value)"),
-    ("windowDrag", "bool", "element.WindowDrag()"),
-    ("error", "string?", "element.Error(error)"),
-    ("disabled", "bool", "element.Disabled()"),
-    ("busy", "bool", "element.Busy()"),
 ]
 
 # An element call: its name, its own parameters (declaration, then how they're passed on), whether it opens, and
 # the attributes its first parameter carries. Each one's body is the method named <Name>Core.
 # Calls that key their element themselves, so GPUCS004 doesn't ask for a key in a loop.
 KEYED = {"TableRow"}
-# Calls that take only what the element is (its key, role and name): how it's laid out and looks is chained after
-# it, `ui.Row(key: id).Gap(8).Fill(theme.Surface)`.
-SLIM = {"Row", "Column", "Box"}
-IDENTITY = ("key", "role", "label")
 
 CALLS = [
     ("Box", "", "", False),
@@ -312,15 +240,10 @@ def main():
     for name, declaration, forward, opens, *finish in CALLS:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
-        if name in SLIM:
-            settings = [s for s in settings if s[0] in IDENTITY]
         parameters = split_parameters(declaration)
         parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}" for setting, type_, _ in settings]
         parameters += caller
         core_args = (forward + ", " if forward else "") + "callerFile, callerLine, callerMember"
-        apply_args = ["element"] + [
-            setting if setting not in own else ("false" if type_ == "bool" else "null")
-            for setting, type_, _ in SETTINGS]
         # Kept to 120 columns: the file's own usings name VectorPath, and a call made once needs no parameter types.
         cref = core_cref(name, declaration)
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>'):
@@ -341,37 +264,20 @@ def main():
             write(packed(split_parameters(core_args), "            ", ");"))
         else:
             write(core_call)
-        if name in SLIM:
-            for index, (setting, type_, action) in enumerate(settings):
-                test = f"{setting} != null" if type_ == "string?" else f"{setting}.HasValue"
-                write("")
-                write(f"        if ({test})")
-                write("        {")
-                write(f"            {action};")
-                write("        }")
+        for setting, type_, action in settings:
+            test = f"{setting} != null" if type_ == "string?" else f"{setting}.HasValue"
             write("")
-        else:
-            write("        Apply(")
-            write(packed(apply_args, "            ", ");"))
+            write(f"        if ({test})")
+            write("        {")
+            write(f"            {action};")
+            write("        }")
+        write("")
         if finish:
             write(f"        return {finish[0]};")
         else:
             write("        return Open(element);" if opens else "        return element;")
         write("    }")
         write("")
-    write("    private static void Apply(")
-    write("        Element<TMsg> element,")
-    write("        " + ",\n        ".join(f"{type_} {setting}" for setting, type_, _ in SETTINGS) + ")")
-    write("    {")
-    for index, (setting, type_, action) in enumerate(SETTINGS):
-        test = setting if type_ == "bool" else (f"{setting} != null" if type_ in ("string?",) else f"{setting}.HasValue")
-        if index > 0:
-            write("")
-        write(f"        if ({test})")
-        write("        {")
-        write(f"            {action};")
-        write("        }")
-    write("    }")
     write("}")
     (root / "src/GpuCs/UI/Ui.Settings.g.cs").write_text("\n".join(out) + "\n")
     write_quiet(root)

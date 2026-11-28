@@ -19,7 +19,7 @@ public class SkeletonTests
             ui.Root.Fill(ui.Theme.Background);
             using (ui.Column(key: 1, label: "Profile").Padding(100, 60).Busy())
             {
-                ui.Skeleton(key: 1, size: 60, radius: 30);
+                ui.Skeleton(key: 1).Size(60).Radius(30);
             }
         }
 

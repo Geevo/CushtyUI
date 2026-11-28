@@ -66,7 +66,7 @@ public sealed partial class SettingsPage
             "An account's settings. Change anything and a bar comes up to save or discard; change it back and the " +
             "bar goes. The passwords must match to save, and the colour recolours the avatar as you drag.");
 
-        using (ui.Card(Axis.Row, fillWidth: true, height: 580))
+        using (ui.Card(Axis.Row).Height(580).FillWidth())
         {
             SectionTabs(ui);
             using (ui.Column().FillHeight().Grow())
@@ -85,13 +85,7 @@ public sealed partial class SettingsPage
     {
         float width = ui.Below(GalleryApp.Wide) ? 196 : 228;
         Outline rightEdge = (new Edges(0, 0, 1, 0), ui.Theme.Border);
-        using (ui.Tabs(
-            TabLook.Sidebar,
-            label: "Sections",
-            width: width,
-            fillHeight: true,
-            padding: 12,
-            border: rightEdge))
+        using (ui.Tabs(TabLook.Sidebar, label: "Sections").Width(width).FillHeight().Padding(12).Border(rightEdge))
         {
             Avatar(ui);
             for (int i = 0; i < SectionNames.Length; i++)
@@ -105,16 +99,9 @@ public sealed partial class SettingsPage
     // The section picked; keyed by it, so one fades out as the next fades in.
     private void SelectedSection(Ui<Command> ui)
     {
-        using (ui.TabPanel(
-            key: (int)_section,
-            label: SectionNames[(int)_section],
-            grow: true,
-            fillWidth: true,
-            scroll: ScrollMode.Vertical,
-            scrollbars: true,
-            padding: (32, 28),
-            gap: 22,
-            transition: Transition.Fade()))
+        using (ui.TabPanel(key: (int)_section, label: SectionNames[(int)_section])
+            .FillWidth().Grow().Padding(32, 28).Gap(22).Scroll(ScrollMode.Vertical).Scrollbars()
+            .Transition(Transition.Fade()))
         {
             switch (_section)
             {
@@ -144,9 +131,9 @@ public sealed partial class SettingsPage
         using (ui.ActionBar(label: "Unsaved changes"))
         {
             StatusDot(ui, dotColor);
-            ui.Text(message, grow: true, wrap: true, fontSize: Look.Small, textColor: messageColor);
+            ui.Text(message).Grow().FontSize(Look.Small).TextColor(messageColor).Wrap();
             ui.Button(DiscardCommand, "Discard");
-            ui.Button(SaveCommand, "Save changes", ButtonKind.Primary, disabled: passwordsDiffer);
+            ui.Button(SaveCommand, "Save changes", ButtonKind.Primary).Disabled(passwordsDiffer);
         }
     }
 
@@ -158,22 +145,22 @@ public sealed partial class SettingsPage
         {
             using (LabelledField(ui, "Name"))
             {
-                ui.TextField(_fullName, label: "Name", maxWidth: 420, fillWidth: true);
+                ui.TextField(_fullName, label: "Name").MaxWidth(420).FillWidth();
             }
 
             using (LabelledField(ui, "Email", "Sign-in and the weekly digest go here."))
             {
-                ui.TextField(_email, label: "Email", maxWidth: 420, fillWidth: true);
+                ui.TextField(_email, label: "Email").MaxWidth(420).FillWidth();
             }
 
             using (LabelledField(ui, "Role"))
             {
-                ui.TextField(_jobRole, label: "Role", maxWidth: 420, fillWidth: true);
+                ui.TextField(_jobRole, label: "Role").MaxWidth(420).FillWidth();
             }
 
             using (LabelledField(ui, "Colour", "Your avatar's, and your cursor's in shared files."))
             {
-                ui.ColorField(_avatarColour, label: "Colour", width: 170);
+                ui.ColorField(_avatarColour, label: "Colour").Width(170);
             }
         }
     }
@@ -185,23 +172,15 @@ public sealed partial class SettingsPage
             using (LabelledField(ui, "New password"))
             {
                 ui.PasswordField(
-                    _newPassword,
-                    "At least 12 characters",
-                    _passwordShown,
-                    TogglePasswordShownCommand,
-                    label: "New password",
-                    maxWidth: 420,
-                    fillWidth: true);
+                    _newPassword, "At least 12 characters", _passwordShown, TogglePasswordShownCommand,
+                    label: "New password")
+                    .MaxWidth(420).FillWidth();
             }
 
             using (LabelledField(ui, "Confirm"))
             {
-                ui.PasswordField(
-                    _confirmPassword,
-                    "Type it again",
-                    label: "Confirm password",
-                    maxWidth: 420,
-                    fillWidth: true);
+                ui.PasswordField(_confirmPassword, "Type it again", label: "Confirm password")
+                    .MaxWidth(420).FillWidth();
             }
 
             PasswordStatus(ui);
@@ -222,7 +201,7 @@ public sealed partial class SettingsPage
         using (ui.Row().Gap(8).AlignItems(Align.Center))
         {
             StatusDot(ui, dotColor);
-            ui.Text(status, fontSize: Look.Small, textColor: statusColor);
+            ui.Text(status).FontSize(Look.Small).TextColor(statusColor);
         }
     }
 
@@ -237,18 +216,18 @@ public sealed partial class SettingsPage
             {
                 using (LabelledField(ui, "Items per page"))
                 {
-                    ui.NumberField(_itemsPerPage, label: "Items per page", width: 130);
+                    ui.NumberField(_itemsPerPage, label: "Items per page").Width(130);
                 }
 
                 using (LabelledField(ui, "Text size"))
                 {
-                    ui.NumberField(_textSize, label: "Text size", width: 130);
+                    ui.NumberField(_textSize, label: "Text size").Width(130);
                 }
             }
 
             using (LabelledField(ui, "Holiday from", HolidayHint))
             {
-                ui.DateField(_holidayFrom, label: "Holiday from", width: 190);
+                ui.DateField(_holidayFrom, label: "Holiday from").Width(190);
             }
         }
     }
@@ -267,12 +246,8 @@ public sealed partial class SettingsPage
                 {
                     using (ui.Column().Grow().Gap(2))
                     {
-                        ui.Text(NotificationNames[i], role: Role.Decoration, fontSize: Look.Body);
-                        ui.Text(
-                            NotificationDescriptions[i],
-                            wrap: true,
-                            fontSize: Look.Caption,
-                            textColor: theme.MutedText);
+                        ui.Text(NotificationNames[i], role: Role.Decoration).FontSize(Look.Body);
+                        ui.Text(NotificationDescriptions[i]).FontSize(Look.Caption).TextColor(theme.MutedText).Wrap();
                     }
 
                     ui.Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
@@ -282,7 +257,7 @@ public sealed partial class SettingsPage
 
         using (SettingsGroup(ui, "Email digest", "A summary of what you missed."))
         {
-            using (ui.Segmented(label: "Email digest", alignSelf: Align.Start))
+            using (ui.Segmented(label: "Email digest").AlignSelf(Align.Start))
             {
                 for (int i = 0; i < DigestFrequencies.Length; i++)
                 {
@@ -300,8 +275,8 @@ public sealed partial class SettingsPage
         Element<Command> group = ui.Column(key: heading).FillWidth().Gap(14);
         using (ui.Column().Gap(3))
         {
-            ui.Text(heading, fontSize: Look.Heading, bold: true);
-            ui.Text(description, fontSize: Look.Small, textColor: ui.Theme.MutedText, wrap: true, lineHeight: 1.4f);
+            ui.Text(heading).FontSize(Look.Heading).Bold();
+            ui.Text(description).FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap().LineHeight(1.4f);
         }
 
         return group;
@@ -311,10 +286,10 @@ public sealed partial class SettingsPage
     private static Element<Command> LabelledField(Ui<Command> ui, string label, string hint = "")
     {
         Element<Command> field = ui.Column(key: label).FillWidth().Gap(6);
-        ui.Text(label, fontSize: Look.Small, bold: true, role: Role.Decoration);
+        ui.Text(label, role: Role.Decoration).FontSize(Look.Small).Bold();
         if (hint.Length > 0)
         {
-            ui.Text(hint, fontSize: Look.Caption, textColor: ui.Theme.MutedText, wrap: true);
+            ui.Text(hint).FontSize(Look.Caption).TextColor(ui.Theme.MutedText).Wrap();
         }
 
         return field;
@@ -335,13 +310,13 @@ public sealed partial class SettingsPage
         {
             using (ui.Column(role: Role.Decoration).Size(Size).Center().Fill(fill).Radius(Size / 2))
             {
-                ui.Text(initials, fontSize: Size * 0.36f, bold: true, textColor: Avatars.TextColorOn(fill));
+                ui.Text(initials).FontSize(Size * 0.36f).Bold().TextColor(Avatars.TextColorOn(fill));
             }
 
             using (ui.Column().Grow().Gap(1))
             {
-                ui.Text(name, fontSize: Look.Small, bold: true, ellipsis: true);
-                ui.Text(_jobRole.Text, fontSize: Look.Caption, textColor: ui.Theme.MutedText, ellipsis: true);
+                ui.Text(name).FontSize(Look.Small).Bold().Ellipsis();
+                ui.Text(_jobRole.Text).FontSize(Look.Caption).TextColor(ui.Theme.MutedText).Ellipsis();
             }
         }
     }

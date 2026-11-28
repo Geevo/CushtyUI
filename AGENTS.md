@@ -68,15 +68,16 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
 - `Render(ui)` describes the window from state. A click runs a command: a method marked `[Command]` on a
   `partial` page makes `SaveCommand`, or `RemoveCommand(id)` for one taking a value. The window renders after any
   command; a field that keeps its own value needs none.
-- A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`, what an
-  element is first and how it looks as named arguments, `using (ui.Card(Axis.Row, gap: 12, padding: 16)) { ... }`.
+- A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
+  element is goes in the call (its content, key, role and label), how it's laid out and looks chains after it,
+  `using (ui.Card(Axis.Row, key: 1).Gap(12).Padding(16)) { ... }`.
   A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`.
 - Key anything that can appear, disappear or move: list rows, popups, conditional parts (`key: i`).
 - Colours from `ui.Theme` (`t.Accent`, `t.AccentText`, `t.Readable(text, fill, under)`), not literals.
 - Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `ui.Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
-- Equal columns: `share: true`. Content-sized growth: `grow: true`. A fixed width that may give way: `shrink: true`.
+- Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
 - A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.
@@ -96,9 +97,10 @@ warnings (the Gallery, src and tests), and `CodeStyleTests` keeps lines to 120 c
   plain counter is `i` or `j`, a coordinate `x` or `y`, and a vector's or colour's parts `X Y Z W`, `R G B A`; an
   `int` that picks a mail, a tab or a lane is `mail`, `tab`, `lane`. No two-letter prefixes for a page's names (`IbStar`, `_edZoom`): its word (`InboxStar`,
   `_editorZoom`). `NamingTests` checks the rewritten folders.
-- Settings go as named arguments in the element's call, not chained after it. A call too long for a line breaks
-  with each line one kind of setting: the element and its key, role and name; then layout; then look. Work out
-  conditional values in a local before the call (`bool stacked = ui.Below(900);` then `fillWidth: stacked`).
+- What an element is goes in its call: its content, then `key:`, `role:` and `label:`. Everything else chains
+  after it, layout first, then look, then input. A chain too long for a line breaks with each line one kind of
+  setting. Work out conditional values in a local before the call (`bool stacked = ui.Below(900);` then
+  `.FillWidth(stacked)`).
 - `dotnet format whitespace <project>` fixes the layout, and the build names the rest.
 
 ## Changing the framework

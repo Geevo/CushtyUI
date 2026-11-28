@@ -186,15 +186,15 @@ public class TextLayoutTests
         {
             using (ui.Column(key: 1).Padding(20).Gap(8).AlignItems(Align.Start))
             {
-                ui.Text("What should we build", key: 2, fontSize: 30);
-                ui.Text("What should we build?", key: 3, fontSize: 30, letterSpacing: -0.75f);
-                ui.Text("Medium weight", key: 4, label: "Regular face", fontSize: 14);
-                ui.Text("Medium weight", key: 5, label: "Bold face", fontSize: 14, font: FontId.Bold);
+                ui.Text("What should we build", key: 2).FontSize(30);
+                ui.Text("What should we build?", key: 3).FontSize(30).LetterSpacing(-0.75f);
+                ui.Text("Medium weight", key: 4, label: "Regular face").FontSize(14);
+                ui.Text("Medium weight", key: 5, label: "Bold face").FontSize(14).Font(FontId.Bold);
                 using (ui.ListBox(key: 6, label: "Threads"))
                 {
                     for (int i = 0; i < 3; i++)
                     {
-                        using (ui.ListItem(i == Selected, new PickMsg(i), key: i, height: 40))
+                        using (ui.ListItem(i == Selected, new PickMsg(i), key: i).Height(40))
                         {
                             ui.Text($"Thread {i}");
                         }

@@ -506,7 +506,7 @@ internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
         {
             using (ui.Paragraph(key: 1).Begin())
             {
-                ui.Span("Couldn't open notes.zip.", key: 1, bold: true);
+                ui.Span("Couldn't open notes.zip.", key: 1).Bold();
                 ui.Span(" It could not be read as an archive.", key: 2);
             }
 

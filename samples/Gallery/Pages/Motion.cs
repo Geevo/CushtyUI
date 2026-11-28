@@ -99,13 +99,13 @@ public sealed partial class MotionPage(GalleryApp app)
                 }
             }
 
-            ui.Button(SendAllPillsCommand, "Send them all", key: 2, alignSelf: Align.Start);
+            ui.Button(SendAllPillsCommand, "Send them all", key: 2).AlignSelf(Align.Start);
             using (ui.Row(key: 3).Padding(new Edges(12, 0, 0, 0)).Gap(32).AlignItems(Align.Center).WrapItems())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
                 using (ui.Column(key: 1).Gap(12))
                 {
-                    ui.Text("Your own spring", key: 1, bold: true);
+                    ui.Text("Your own spring", key: 1).Bold();
                     // The ball, 48 px, 8 px in from either end of the 420 px track.
                     float ballX = _ballRight ? 420 - 56 : 8;
                     using (ui.Column(key: 2).Width(420).Height(64).Fill(theme.Hover).Radius(32))
@@ -115,7 +115,7 @@ public sealed partial class MotionPage(GalleryApp app)
                             .Animate(spec);
                     }
 
-                    ui.Button(SendBallCommand, "Send it", ButtonKind.Primary, key: 3, alignSelf: Align.Start);
+                    ui.Button(SendBallCommand, "Send it", ButtonKind.Primary, key: 3).AlignSelf(Align.Start);
                 }
 
                 using (ui.Column(key: 2).Gap(10))
@@ -123,11 +123,10 @@ public sealed partial class MotionPage(GalleryApp app)
                     SpringSlider(ui, 1, "Duration", _springDuration);
                     SpringSlider(ui, 2, "Bounce", _springBounce);
                     ui.Text(
-                        $"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): " +
-                        $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.",
-                        key: 3,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                        $"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): "
+                            + $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.",
+                        key: 3)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
@@ -152,11 +151,8 @@ public sealed partial class MotionPage(GalleryApp app)
                 }
 
                 ui.Text(
-                    "A button becomes its own spinner while it works, then a check. It goes back by itself.",
-                    key: 2,
-                    wrap: true,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                    "A button becomes its own spinner while it works, then a check. It goes back by itself.", key: 2)
+                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
 
             using (ui.Column(key: 2).Gap(14))
@@ -164,21 +160,16 @@ public sealed partial class MotionPage(GalleryApp app)
             {
                 if (!_panel)
                 {
-                    ui.Text(
-                        "A round button opens into a panel and closes back into it.",
-                        key: 3,
-                        width: 260,
-                        wrap: true,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        absolute: (0, 72));
+                    ui.Text("A round button opens into a panel and closes back into it.", key: 3)
+                        .Width(260).Absolute(0, 72)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
                     using (ui.Column(key: 1, role: Role.Button, label: "Open the note")
                         .Size(56).Center().Absolute(0, 0)
                         .Fill(theme.Accent).Radius(28).Shadow(new BoxShadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                         .Morph(7002)
                         .Tooltip("Open the note").OnClick(TogglePanelCommand))
                     {
-                        ui.Icon(Look.Plus, key: 1, size: 24, textColor: theme.OnAccent);
+                        ui.Icon(Look.Plus, key: 1).Size(24).TextColor(theme.OnAccent);
                     }
                 }
                 else
@@ -191,18 +182,15 @@ public sealed partial class MotionPage(GalleryApp app)
                     {
                         using (ui.Row(key: 1).AlignItems(Align.Center))
                         {
-                            ui.Text("A quick note", key: 1, grow: true, fontSize: Look.Lead, bold: true);
+                            ui.Text("A quick note", key: 1).Grow().FontSize(Look.Lead).Bold();
                             ui.Button(TogglePanelCommand, "Close", key: 2);
                         }
 
                         ui.Text(
-                            "The round button opened into this panel. Close it and the panel shrinks back into " +
-                            "the button, its text fading as it goes.",
-                            key: 2,
-                            fontSize: Look.Small,
-                            textColor: theme.MutedText,
-                            wrap: true,
-                            lineHeight: 1.4f);
+                            "The round button opened into this panel. Close it and the panel shrinks back into "
+                                + "the button, its text fading as it goes.",
+                            key: 2)
+                            .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
                     }
                 }
             }
@@ -217,7 +205,7 @@ public sealed partial class MotionPage(GalleryApp app)
         {
             using (ui.Column(key: 2).Size(44).Center().Fill(theme.Accent).Radius(22).Morph(7001))
             {
-                ui.Spinner(key: 1, label: "Saving", textColor: theme.OnAccent);
+                ui.Spinner(key: 1, label: "Saving").TextColor(theme.OnAccent);
             }
         }
         else if (_save == Saved)
@@ -227,13 +215,13 @@ public sealed partial class MotionPage(GalleryApp app)
                 .Fill(theme.Success).Radius(22).Morph(7001)
                 .OnClick(ResetSaveCommand))
             {
-                ui.Icon(Look.Check, key: 1, size: 18, textColor: new ColorF(1, 1, 1));
-                ui.Text("Saved", key: 2, bold: true, textColor: new ColorF(1, 1, 1));
+                ui.Icon(Look.Check, key: 1).Size(18).TextColor(new ColorF(1, 1, 1));
+                ui.Text("Saved", key: 2).Bold().TextColor(new ColorF(1, 1, 1));
             }
         }
         else
         {
-            ui.Button(SaveCommand, "Save changes", ButtonKind.Primary, key: 1, morph: 7001);
+            ui.Button(SaveCommand, "Save changes", ButtonKind.Primary, key: 1).Morph(7001);
         }
     }
 
@@ -274,20 +262,11 @@ public sealed partial class MotionPage(GalleryApp app)
                     .Absolute(rect.X, rect.Y)
                     .Radius(circle ? 75 : 20).LinearGradient(from, to, 135).Morph(7003).Transition(SlideTransition()))
                 {
-                    ui.Text(
-                        SlideTitles[_slide],
-                        key: 1,
-                        fontSize: Look.Lead,
-                        bold: true,
-                        textColor: new ColorF(1, 1, 1));
+                    ui.Text(SlideTitles[_slide], key: 1).FontSize(Look.Lead).Bold().TextColor(new ColorF(1, 1, 1));
                     if (!circle)
                     {
-                        ui.Text(
-                            SlideTexts[_slide],
-                            key: 2,
-                            wrap: true,
-                            fontSize: Look.Small,
-                            textColor: new ColorF(1, 1, 1, 0.92f));
+                        ui.Text(SlideTexts[_slide], key: 2)
+                            .FontSize(Look.Small).TextColor(new ColorF(1, 1, 1, 0.92f)).Wrap();
                     }
                 }
             }
@@ -329,19 +308,13 @@ public sealed partial class MotionPage(GalleryApp app)
 
                 if (_clusterPicked < 0)
                 {
-                    ui.Text(
-                        "Press + and the actions run out of it.",
-                        key: 2,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text("Press + and the actions run out of it.", key: 2)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
-                    ui.Text(
-                        $"You picked {ClusterNames[_clusterPicked]}.",
-                        key: 2,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text($"You picked {ClusterNames[_clusterPicked]}.", key: 2)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
         }
@@ -379,13 +352,9 @@ public sealed partial class MotionPage(GalleryApp app)
 
                 float iconOpacity = _cluster ? 1 : 0;
                 float iconScale = _cluster ? 1 : 0.4f;
-                ui.Icon(
-                    ClusterIcons[i],
-                    key: 1,
-                    size: 20,
-                    textColor: theme.OnAccent,
-                    opacity: iconOpacity,
-                    animate: theme.Spring).Scale(iconScale);
+                ui.Icon(ClusterIcons[i], key: 1)
+                    .Size(20)
+                    .Opacity(iconOpacity).Animate(theme.Spring).TextColor(theme.OnAccent).Scale(iconScale);
             }
         }
 
@@ -395,12 +364,9 @@ public sealed partial class MotionPage(GalleryApp app)
             .Fill(theme.Accent).Radius(32)
             .OnClick(ToggleClusterCommand))
         {
-            ui.Icon(
-                Look.Plus,
-                key: 1,
-                size: 26,
-                textColor: theme.OnAccent,
-                animate: theme.Spring).Rotate(_cluster ? 45 : 0);
+            ui.Icon(Look.Plus, key: 1)
+                .Size(26)
+                .Animate(theme.Spring).TextColor(theme.OnAccent).Rotate(_cluster ? 45 : 0);
         }
     }
 
@@ -430,16 +396,13 @@ public sealed partial class MotionPage(GalleryApp app)
                     .Width(320).Height(108).Padding(20).Gap(6).Justify(Justify.Center).Absolute(162, 46)
                     .Radius(26).Glass())
                 {
-                    ui.Text("Glass", key: 1, fontSize: Look.Lead, bold: true);
-                    ui.Text(
-                        "Its tint, blur and lens come from the theme.",
-                        key: 2,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text("Glass", key: 1).FontSize(Look.Lead).Bold();
+                    ui.Text("Its tint, blur and lens come from the theme.", key: 2)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
-            ui.Button(MoveShapesCommand, "Move the shapes", key: 2, alignSelf: Align.Start);
+            ui.Button(MoveShapesCommand, "Move the shapes", key: 2).AlignSelf(Align.Start);
         }
     }
 
@@ -471,7 +434,7 @@ public sealed partial class MotionPage(GalleryApp app)
                 {
                     using (ui.Row(key: i + 1).Gap(16).AlignItems(Align.Center))
                     {
-                        ui.Text(MoveNames[i], key: 1, width: 130, fontSize: Look.Small);
+                        ui.Text(MoveNames[i], key: 1).Width(130).FontSize(Look.Small);
                         using (ui.Column(key: 2).Width(420).Height(40).Fill(theme.Hover).Radius(20))
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
@@ -493,7 +456,7 @@ public sealed partial class MotionPage(GalleryApp app)
                 }
             }
 
-            ui.Text(LessMotionNote(), key: 3, wrap: true, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Text(LessMotionNote(), key: 3).FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
         }
     }
 
@@ -513,8 +476,8 @@ public sealed partial class MotionPage(GalleryApp app)
             {
             }
 
-            ui.Text(LaneNames[lane], key: 2, fontSize: Look.Small, bold: true);
-            ui.Text(LaneNotes[lane], key: 3, fontSize: Look.Caption, textColor: theme.MutedText);
+            ui.Text(LaneNames[lane], key: 2).FontSize(Look.Small).Bold();
+            ui.Text(LaneNotes[lane], key: 3).FontSize(Look.Caption).TextColor(theme.MutedText);
         }
     }
 
@@ -522,8 +485,8 @@ public sealed partial class MotionPage(GalleryApp app)
     {
         using (ui.Row(key: key).Gap(12).AlignItems(Align.Center))
         {
-            ui.Text(label, key: 1, fontSize: Look.Small, width: 64);
-            ui.Slider(state, key: 2, width: 240, label: label);
+            ui.Text(label, key: 1).Width(64).FontSize(Look.Small);
+            ui.Slider(state, key: 2, label: label).Width(240);
         }
     }
 

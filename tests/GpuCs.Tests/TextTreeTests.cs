@@ -270,7 +270,7 @@ public class TextTreeTests
     {
         ui.Reset(400, 300);
         ReadOnlySpan<SpanLook> looks = [new(first), new(ui.Theme.Accent, Bold: true)];
-        ui.Paragraph(text, looks, key: 1, fontSize: fontSize);
+        ui.Paragraph(text, looks, key: 1).FontSize(fontSize);
         return ui.Count;
     }
 
@@ -410,7 +410,7 @@ public class TextTreeTests
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             ui.Reset(400, 300);
             ReadOnlySpan<SpanLook> looks = [new(ui.Theme.Text), new(ui.Theme.Accent, Bold: true), new(Italic: true)];
-            ui.Paragraph(text, looks, key: 1, wrap: true);
+            ui.Paragraph(text, looks, key: 1).Wrap();
             tree.Update(ui, frame);
             if (frame > 0)
             {
@@ -450,7 +450,7 @@ public class TextTreeTests
                 for (int day = 0; day < JournalDays.Length; day++)
                 {
                     ColorF color = day % 2 == 0 ? Scenes.Accent : Scenes.Panel;
-                    ui.Span(JournalDays[day], key: day, textColor: color);
+                    ui.Span(JournalDays[day], key: day).TextColor(color);
                 }
             }
         }

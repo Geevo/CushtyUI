@@ -455,7 +455,7 @@ internal sealed class RowsOnScreenApp : UiApp
                 Nested = rows;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    ui.Text("Nested row", key: row, height: RowHeight);
+                    ui.Text("Nested row", key: row).Height(RowHeight);
                 }
             }
 
@@ -465,7 +465,7 @@ internal sealed class RowsOnScreenApp : UiApp
                 Begun = new VirtualWindow(rows.First, rows.End);
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    ui.Text("Begun row", key: row, height: RowHeight);
+                    ui.Text("Begun row", key: row).Height(RowHeight);
                 }
             }
 

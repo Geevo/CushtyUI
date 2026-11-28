@@ -256,7 +256,7 @@ public sealed partial class ListsPage
             PeopleList(ui, theme);
             if (_shownCount == 0)
             {
-                ui.Text("No one by that name.", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text("No one by that name.", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
 
@@ -282,7 +282,7 @@ public sealed partial class ListsPage
             OrderStatus(ui).Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
 
-        using (ui.Grid(key: 4, gap: 16).Columns(Track.Fr(2), Track.Fr(3)))
+        using (ui.Grid(key: 4).Gap(16).Columns(Track.Fr(2), Track.Fr(3)))
         {
             using (Card(ui, 1, "A tree",
                 "A project's folders. The arrow keys move and open them; typing finds one by its name."))
@@ -299,7 +299,7 @@ public sealed partial class ListsPage
 
             using (Card(ui, 2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
             {
-                using (ui.Grid(key: 1, gap: 12, columns: 3))
+                using (ui.Grid(key: 1).Gap(12).Columns(3))
                 {
                     for (int i = 0; i < _tiles.Length; i++)
                     {
@@ -321,29 +321,20 @@ public sealed partial class ListsPage
                 .Width(320).Height(38).Padding(12, 0).Gap(8).AlignItems(Align.Center)
                 .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
             {
-                ui.Icon(Look.Search, key: 1, size: 16, textColor: theme.MutedText, role: Role.Decoration);
-                ui.TextField(
-                    _peopleSearch,
-                    "Search people",
-                    key: 2,
-                    label: "Search people",
-                    grow: true,
-                    padding: 0,
-                    border: (0, ColorF.Transparent),
-                    fill: ColorF.Transparent,
-                    onChange: FilterPeopleCommand);
+                ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                ui.TextField(_peopleSearch, "Search people", key: 2, label: "Search people")
+                    .Grow().Padding(0)
+                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                    .OnChange(FilterPeopleCommand);
             }
 
-            ui.Text($"{_shownCount:N0} of {PeopleCount:N0}", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Text($"{_shownCount:N0} of {PeopleCount:N0}", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
             ui.Spacer(key: 3);
             if (_person >= 0)
             {
                 ref Person person = ref _people[_person];
-                ui.Text(
-                    $"Selected: {FirstNames[person.First]} {LastNames[person.Last]}",
-                    key: 4,
-                    fontSize: Look.Small,
-                    textColor: theme.AccentText);
+                ui.Text($"Selected: {FirstNames[person.First]} {LastNames[person.Last]}", key: 4)
+                    .FontSize(Look.Small).TextColor(theme.AccentText);
             }
         }
     }
@@ -390,7 +381,7 @@ public sealed partial class ListsPage
             {
                 using (ui.Row(key: 1).Height(LetterHeading).Padding(12, 0).AlignItems(Align.End))
                 {
-                    ui.Text(last.AsSpan(0, 1), key: 1, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
+                    ui.Text(last.AsSpan(0, 1), key: 1).FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
                 }
             }
 
@@ -409,32 +400,20 @@ public sealed partial class ListsPage
                     .Fill(tint).Radius(17))
                 {
                     Span<char> initials = [first[0], last[0]];
-                    ui.Text(
-                        initials,
-                        key: 1,
-                        fontSize: Look.Caption,
-                        bold: true,
-                        textColor: theme.Readable(tone, tint));
+                    ui.Text(initials, key: 1).FontSize(Look.Caption).Bold().TextColor(theme.Readable(tone, tint));
                 }
 
                 using (ui.Column(key: 2).Grow().Gap(2))
                 {
                     char initial = (char)('A' + person.Initial);
-                    ui.Text($"{first} {initial}. {last}", key: 1, bold: true, ellipsis: true);
-                    ui.Text(
-                        $"{Roles[person.Role]} · {SampleData.Cities[person.City]}",
-                        key: 2,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText,
-                        ellipsis: true);
+                    ui.Text($"{first} {initial}. {last}", key: 1).Bold().Ellipsis();
+                    ui.Text($"{Roles[person.Role]} · {SampleData.Cities[person.City]}", key: 2)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                 }
 
                 int joinedYear = 2015 + (person.Joined / 12);
-                ui.Text(
-                    $"Joined {Months[person.Joined % 12]} {joinedYear}",
-                    key: 3,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text($"Joined {Months[person.Joined % 12]} {joinedYear}", key: 3)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -446,7 +425,7 @@ public sealed partial class ListsPage
         ref Person customer = ref _people[order.Customer];
         using (ui.TableRow(_orderTable, row))
         {
-            ui.Text($"#{order.Number}", key: 1, textColor: theme.MutedText);
+            ui.Text($"#{order.Number}", key: 1).TextColor(theme.MutedText);
             ui.Text($"{FirstNames[customer.First]} {LastNames[customer.Last]}", key: 2);
             ColorF tone = order.Status switch
             {
@@ -465,7 +444,7 @@ public sealed partial class ListsPage
             int month = order.Day / 28;
             int day = (order.Day % 28) + 1;
             int year = 2016 + (month / 12);
-            ui.Text($"{day} {Months[month % 12]} {year}", key: 4, textColor: theme.MutedText);
+            ui.Text($"{day} {Months[month % 12]} {year}", key: 4).TextColor(theme.MutedText);
             ui.Text($"£{order.Pence / 100}.{order.Pence % 100:D2}", key: 5);
         }
     }
@@ -494,17 +473,17 @@ public sealed partial class ListsPage
         {
             using (ui.Row(key: 1))
             {
-                ui.Icon(TileIcons[tile % TileIcons.Length], key: 1, size: 22, textColor: tone, role: Role.Decoration);
+                ui.Icon(TileIcons[tile % TileIcons.Length], key: 1, role: Role.Decoration).Size(22).TextColor(tone);
                 ui.Spacer(key: 2);
                 if (picked)
                 {
-                    ui.Icon(Look.Check, key: 3, size: 18, textColor: tone, role: Role.Decoration);
+                    ui.Icon(Look.Check, key: 3, role: Role.Decoration).Size(18).TextColor(tone);
                 }
             }
 
             ui.Spacer(key: 2);
-            ui.Text(TileNames[tile], key: 3, bold: true, ellipsis: true);
-            ui.Text($"{items} items", key: 4, fontSize: Look.Caption, textColor: theme.MutedText);
+            ui.Text(TileNames[tile], key: 3).Bold().Ellipsis();
+            ui.Text($"{items} items", key: 4).FontSize(Look.Caption).TextColor(theme.MutedText);
         }
     }
 

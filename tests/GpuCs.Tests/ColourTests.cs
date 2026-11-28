@@ -175,7 +175,7 @@ public class ColourTests
                 ui.Box(key: 3).FillWidth().Grow().Fill(ui.Theme.Background);
                 using (ui.Row(key: 4).Height(40).FillWidth().Padding(12, 0).AlignItems(Align.Center).Absolute(0, 0))
                 {
-                    ui.Text("Northwind Code", textColor: new ColorF(1, 1, 1, 1));
+                    ui.Text("Northwind Code").TextColor(new ColorF(1, 1, 1, 1));
                 }
             }
         }

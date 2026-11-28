@@ -596,10 +596,9 @@ internal sealed class AskPasswordApp : UiApp<FieldsMsg>
         ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(12);
         ui.Button(new FieldsMsg(1), "Ask", key: "ask");
         string? error = Wrong ? "Wrong password" : null;
-        ui.PasswordField(
-            Password, key: "password", label: "Password",
-            width: 220,
-            error: error, onChange: new FieldsMsg(2));
+        ui.PasswordField(Password, key: "password", label: "Password")
+            .Width(220)
+            .OnChange(new FieldsMsg(2)).Error(error);
     }
 
     protected override void Update(UiContext ui, FieldsMsg message)

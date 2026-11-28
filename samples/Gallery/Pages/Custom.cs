@@ -244,14 +244,11 @@ public sealed partial class CustomPage(GalleryApp gallery)
             }
 
             ui.Text(
-                "Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and " +
-                "takes nothing.",
-                key: 10,
-                width: 220,
-                fontSize: Look.Small,
-                textColor: theme.MutedText,
-                wrap: true,
-                lineHeight: 1.4f);
+                "Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and "
+                    + "takes nothing.",
+                key: 10)
+                .Width(220)
+                .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
         }
     }
 
@@ -318,8 +315,8 @@ public sealed partial class CustomPage(GalleryApp gallery)
 
             using (ui.Column(key: 2, role: Role.Decoration).Gap(1).AlignItems(Align.Center))
             {
-                ui.Text(Percents[knob.Value], key: 1, bold: true);
-                ui.Text(KnobNames[index], key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text(Percents[knob.Value], key: 1).Bold();
+                ui.Text(KnobNames[index], key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -338,42 +335,34 @@ public sealed partial class CustomPage(GalleryApp gallery)
         {
             using (ui.Column(key: 1).Gap(8))
             {
-                ui.Text("Your rating", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
+                ui.Text("Your rating", key: 1).FontSize(Look.Small).Bold().TextColor(theme.MutedText);
                 StarRow(ui, theme, 2, _rating, "Your rating", false);
                 int shown = _rating.Hovered > 0 ? _rating.Hovered : _rating.Value;
-                ui.Text(
-                    StarWords[shown],
-                    key: 3,
-                    role: Role.Decoration,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text(StarWords[shown], key: 3, role: Role.Decoration)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (ui.Column(key: 2).Gap(8))
             {
-                ui.Text("Disabled", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
+                ui.Text("Disabled", key: 1).FontSize(Look.Small).Bold().TextColor(theme.MutedText);
                 StarRow(ui, theme, 2, _ratingOff, "Rating, disabled", true);
-                ui.Text(
-                    StarWords[_ratingOff.Value],
-                    key: 3,
-                    role: Role.Decoration,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text(StarWords[_ratingOff.Value], key: 3, role: Role.Decoration)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (ui.Column(key: 3).Gap(8))
             {
-                ui.Text("Shown only", key: 1, fontSize: Look.Small, bold: true, textColor: theme.MutedText);
+                ui.Text("Shown only", key: 1).FontSize(Look.Small).Bold().TextColor(theme.MutedText);
                 using (ui.Row(key: 2, role: Role.Image, label: "4 out of 5 stars").Gap(2).AlignItems(Align.Center))
                 {
                     for (int i = 1; i <= 5; i++)
                     {
                         ColorF color = i <= 4 ? theme.Warning : theme.Track;
-                        ui.Icon(Look.StarFill, key: i, role: Role.Decoration, size: 18, textColor: color);
+                        ui.Icon(Look.StarFill, key: i, role: Role.Decoration).Size(18).TextColor(color);
                     }
                 }
 
-                ui.Text("An image with a name", key: 3, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text("An image with a name", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -397,16 +386,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 // An empty star still reads 3:1, as check asks of an icon.
                 ColorF color = i <= lit ? theme.Warning : theme.MutedText;
                 float scale = rating.Hovered == i ? 1.15f : 1;
-                ui.Icon(
-                    Look.StarFill,
-                    key: i,
-                    role: Role.RadioButton,
-                    label: StarWords[i],
-                    size: RatingState.StarSize,
-                    textColor: color,
-                    animate: theme.Spring,
-                    onClick: RateCommand(i),
-                    cursor: cursor).Checked(i == rating.Value).Scale(scale).TabIndex(-1);
+                ui.Icon(Look.StarFill, key: i, role: Role.RadioButton, label: StarWords[i])
+                    .Size(RatingState.StarSize)
+                    .Animate(theme.Spring).TextColor(color)
+                    .OnClick(RateCommand(i)).Cursor(cursor).Checked(i == rating.Value).Scale(scale).TabIndex(-1);
             }
         }
     }
@@ -475,13 +458,10 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 PadSlider(ui, theme, 1, "Warmth", _padX);
                 PadSlider(ui, theme, 2, "Brightness", _padY);
                 ui.Text(
-                    "Warmth runs left to right and brightness bottom to top. The dot springs when a key or a " +
-                    "slider moves it, and follows the pointer exactly while it's held.",
-                    key: 3,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText,
-                    wrap: true,
-                    lineHeight: 1.4f);
+                    "Warmth runs left to right and brightness bottom to top. The dot springs when a key or a "
+                        + "slider moves it, and follows the pointer exactly while it's held.",
+                    key: 3)
+                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
             }
         }
     }
@@ -492,11 +472,11 @@ public sealed partial class CustomPage(GalleryApp gallery)
         {
             using (ui.Row(key: 1, role: Role.Decoration).FillWidth())
             {
-                ui.Text(name, key: 1, fontSize: Look.Small, bold: true, grow: true);
-                ui.Text(Percents[(int)state.Value], key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text(name, key: 1).Grow().FontSize(Look.Small).Bold();
+                ui.Text(Percents[(int)state.Value], key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
-            ui.Slider(state, key: 2, fillWidth: true, label: name);
+            ui.Slider(state, key: 2, label: name).FillWidth();
         }
     }
 
@@ -515,14 +495,11 @@ public sealed partial class CustomPage(GalleryApp gallery)
             SkySwitch(ui, theme);
             AlarmSwitch(ui, theme);
             ui.Text(
-                "Both are read as switches, on or off, with their names. The built-in Switch is these same " +
-                "few lines.",
-                key: 3,
-                width: 240,
-                fontSize: Look.Small,
-                textColor: theme.MutedText,
-                wrap: true,
-                lineHeight: 1.4f);
+                "Both are read as switches, on or off, with their names. The built-in Switch is these same "
+                    + "few lines.",
+                key: 3)
+                .Width(240)
+                .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
         }
     }
 
@@ -562,7 +539,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 }
             }
 
-            ui.Text(_night ? "Night" : "Day", key: 2, bold: true, role: Role.Decoration);
+            ui.Text(_night ? "Night" : "Day", key: 2, role: Role.Decoration).Bold();
         }
     }
 
@@ -580,13 +557,9 @@ public sealed partial class CustomPage(GalleryApp gallery)
                 .Fill(fill).Radius(14).Animate(theme.Spring)
                 .OnClick(ToggleAlarmCommand).Cursor(PointerCursor.Pointer).Checked(_alarm).Focusable())
             {
-                ui.Icon(
-                    Look.Bell,
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 24,
-                    textColor: bell,
-                    animate: theme.Spring).Rotate(tilt);
+                ui.Icon(Look.Bell, key: 1, role: Role.Decoration)
+                    .Size(24)
+                    .Animate(theme.Spring).TextColor(bell).Rotate(tilt);
                 ui.Box(key: 2, role: Role.Decoration)
                     .Width(strike).Height(2.5f).Absolute(10, 23)
                     .Fill(theme.MutedText).Radius(1.25f).Animate(theme.Spring).Rotate(45).TransformOrigin(0.5f, 0.5f);
@@ -594,8 +567,8 @@ public sealed partial class CustomPage(GalleryApp gallery)
 
             using (ui.Column(key: 2, role: Role.Decoration).Gap(2))
             {
-                ui.Text("Alarm", key: 1, bold: true);
-                ui.Text(_alarm ? "7:30 tomorrow" : "Off", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text("Alarm", key: 1).Bold();
+                ui.Text(_alarm ? "7:30 tomorrow" : "Off", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -615,8 +588,8 @@ public sealed partial class CustomPage(GalleryApp gallery)
         {
             using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center).WrapItems())
             {
-                ui.Button(LoadCommand(false), "Load tasks", key: 1, disabled: loading);
-                ui.Button(LoadCommand(true), "Load, and fail", key: 2, disabled: loading);
+                ui.Button(LoadCommand(false), "Load tasks", key: 1).Disabled(loading);
+                ui.Button(LoadCommand(true), "Load, and fail", key: 2).Disabled(loading);
                 if (_loadState is 2 or 3)
                 {
                     ui.Button(ClearLoadCommand, "Clear", key: 3);
@@ -635,7 +608,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                     _ => "Nothing loaded yet.",
                 };
                 ColorF statusColor = _loadState == 3 ? theme.Error : theme.MutedText;
-                ui.Text(status, key: 5, fontSize: Look.Small, textColor: statusColor);
+                ui.Text(status, key: 5).FontSize(Look.Small).TextColor(statusColor);
             }
 
             if (_loadState == 2 && _fetched != null)
@@ -648,7 +621,7 @@ public sealed partial class CustomPage(GalleryApp gallery)
                             .Height(36).FillWidth().Padding(10, 0).Gap(10).AlignItems(Align.Center)
                             .HoverFill(theme.Hover).Radius(8).Transition(Transition.Slide(TransitionEdge.Bottom)))
                         {
-                            ui.Icon(Look.Check, key: 1, role: Role.Decoration, size: 16, textColor: theme.Success);
+                            ui.Icon(Look.Check, key: 1, role: Role.Decoration).Size(16).TextColor(theme.Success);
                             ui.Text(_fetched[i], key: 2, role: Role.Decoration);
                         }
                     }

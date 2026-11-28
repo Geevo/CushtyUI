@@ -559,7 +559,7 @@ public class ComboDescriptionTests
             }
 
             ui.Box(key: 2).Width(400).Height(300).Fill(ui.Theme.Surface); // the page under the dialog
-            using (ui.Dialog(key: 3, label: "New archive", width: 320, onDismiss: new SubMsg(0)))
+            using (ui.Dialog(key: 3, label: "New archive").Width(320).OnDismiss(new SubMsg(0)))
             {
                 ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
             }

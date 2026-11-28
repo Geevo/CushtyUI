@@ -234,13 +234,7 @@ public sealed partial class InboxPage(GalleryApp app)
         {
             if (!narrow)
             {
-                ui.Text(
-                    "Folders",
-                    key: 1,
-                    padding: (10, 6),
-                    fontSize: Look.Caption,
-                    bold: true,
-                    textColor: theme.MutedText);
+                ui.Text("Folders", key: 1).Padding(10, 6).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
             }
 
             for (int folder = 0; folder < MailFolders.Length; folder++)
@@ -259,23 +253,17 @@ public sealed partial class InboxPage(GalleryApp app)
                         1 => Look.Star,
                         _ => Look.Archive,
                     };
-                    ui.Icon(
-                        icon,
-                        key: 1,
-                        role: Role.Decoration,
-                        size: 17,
-                        textColor: on ? theme.AccentText : theme.MutedText);
+                    ui.Icon(icon, key: 1, role: Role.Decoration)
+                        .Size(17)
+                        .TextColor(on ? theme.AccentText : theme.MutedText);
                     if (narrow)
                     {
                         continue;
                     }
 
-                    ui.Text(
-                        MailFolders[folder],
-                        key: 2,
-                        role: Role.Decoration,
-                        grow: true,
-                        fontSize: Look.Small + 0.5f).Bold(on);
+                    ui.Text(MailFolders[folder], key: 2, role: Role.Decoration)
+                        .Grow()
+                        .FontSize(Look.Small + 0.5f).Bold(on);
                     int count = folder switch
                     {
                         0 => _unreadInInbox,
@@ -288,12 +276,8 @@ public sealed partial class InboxPage(GalleryApp app)
                         ColorF countText = folder == 0 ? theme.Accent : theme.MutedText;
                         ColorF countFill = on ? theme.Selection : default;
                         ColorF countColor = theme.Readable(countText, countFill, StageFill(theme));
-                        ui.Text(
-                            $"{count:N0}",
-                            key: 3,
-                            role: Role.Decoration,
-                            fontSize: Look.Caption,
-                            textColor: countColor).Bold(folder == 0);
+                        ui.Text($"{count:N0}", key: 3, role: Role.Decoration)
+                            .FontSize(Look.Caption).TextColor(countColor).Bold(folder == 0);
                     }
                 }
             }
@@ -310,16 +294,10 @@ public sealed partial class InboxPage(GalleryApp app)
                     .Height(36).Grow().Padding(10, 0).Gap(8).AlignItems(Align.Center)
                     .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
                 {
-                    ui.Icon(Look.Search, key: 1, role: Role.Decoration, size: 16, textColor: theme.MutedText);
-                    ui.TextField(
-                        _search,
-                        "Search mail",
-                        key: "mail-search",
-                        label: "Search mail",
-                        grow: true,
-                        padding: (0, 6),
-                        fill: ColorF.Transparent,
-                        border: (0, ColorF.Transparent));
+                    ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                    ui.TextField(_search, "Search mail", key: "mail-search", label: "Search mail")
+                        .Grow().Padding(0, 6)
+                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
                 }
 
                 using (ui.Segmented(key: 2, label: "Show"))
@@ -329,12 +307,7 @@ public sealed partial class InboxPage(GalleryApp app)
                 }
             }
 
-            ui.Text(
-                $"{_shown:N0} shown",
-                key: 2,
-                padding: (18, 0),
-                fontSize: Look.Caption,
-                textColor: theme.MutedText);
+            ui.Text($"{_shown:N0} shown", key: 2).Padding(18, 0).FontSize(Look.Caption).TextColor(theme.MutedText);
             using (Element<Command> list = ui.Column(key: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Padding(new Edges(8, 6, 8, 8)).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
@@ -362,7 +335,7 @@ public sealed partial class InboxPage(GalleryApp app)
                     empty = "Nothing here.";
                 }
 
-                ui.Text(empty, key: 4, padding: (18, 0), fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text(empty, key: 4).Padding(18, 0).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -395,35 +368,23 @@ public sealed partial class InboxPage(GalleryApp app)
             using (ui.Column(key: 2, role: Role.Decoration).Size(36).Center().Fill(avatar).Radius(18))
             {
                 Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                ui.Text(
-                    initials,
-                    key: 1,
-                    fontSize: Look.Caption,
-                    bold: true,
-                    textColor: theme.Readable(tone, avatar, under));
+                ui.Text(initials, key: 1).FontSize(Look.Caption).Bold().TextColor(theme.Readable(tone, avatar, under));
             }
 
             using (ui.Column(key: 3, role: Role.Decoration).Grow().Gap(3))
             {
                 using (ui.Row(key: 1).FillWidth().Gap(8).AlignItems(Align.Center))
                 {
-                    ui.Text(
-                        $"{MailFirst[first]} {MailLast[last]}",
-                        key: 1,
-                        grow: true,
-                        fontSize: Look.Small + 0.5f,
-                        ellipsis: true).Bold(unread);
+                    ui.Text($"{MailFirst[first]} {MailLast[last]}", key: 1)
+                        .Grow()
+                        .FontSize(Look.Small + 0.5f).Ellipsis().Bold(unread);
                     ColorF whenColor = theme.Readable(unread ? theme.Accent : theme.MutedText, under);
                     When(ui, mail, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
                 }
 
-                ui.Text(MailTopics[MailTopicOf(mail)], key: 2, fontSize: Look.Small, ellipsis: true).Bold(unread);
-                ui.Text(
-                    MailLines[MailLineOf(mail, 0)],
-                    key: 3,
-                    fontSize: Look.Small,
-                    textColor: theme.Readable(theme.MutedText, under),
-                    ellipsis: true);
+                ui.Text(MailTopics[MailTopicOf(mail)], key: 2).FontSize(Look.Small).Ellipsis().Bold(unread);
+                ui.Text(MailLines[MailLineOf(mail, 0)], key: 3)
+                    .FontSize(Look.Small).TextColor(theme.Readable(theme.MutedText, under)).Ellipsis();
             }
 
             using (ui.Column(key: 4, label: "Star")
@@ -431,12 +392,9 @@ public sealed partial class InboxPage(GalleryApp app)
                 .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
                 .Tooltip(starred ? "Unstar" : "Star").OnClick(ToggleStarCommand(mail)).Role(Role.Checkbox, starred))
             {
-                ui.Icon(
-                    starred ? Look.StarFill : Look.Star,
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 16,
-                    textColor: starred ? theme.Warning : theme.MutedText);
+                ui.Icon(starred ? Look.StarFill : Look.Star, key: 1, role: Role.Decoration)
+                    .Size(16)
+                    .TextColor(starred ? theme.Warning : theme.MutedText);
             }
         }
     }
@@ -480,13 +438,10 @@ public sealed partial class InboxPage(GalleryApp app)
             {
                 using (ui.Column(key: 1).FillWidth().Grow().Gap(10).Center())
                 {
-                    ui.Icon(
-                        Look.Mail,
-                        key: 1,
-                        role: Role.Decoration,
-                        size: 40,
-                        textColor: theme.MutedText.WithAlpha(0.6f));
-                    ui.Text("Pick a message to read it.", key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Icon(Look.Mail, key: 1, role: Role.Decoration)
+                        .Size(40)
+                        .TextColor(theme.MutedText.WithAlpha(0.6f));
+                    ui.Text("Pick a message to read it.", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
 
                 return;
@@ -509,7 +464,7 @@ public sealed partial class InboxPage(GalleryApp app)
                 IconButton(ui, 2, star, starred ? "Unstar" : "Star", starColor, ToggleStarCommand(mail));
                 IconButton(ui, 3, Look.Mail, "Mark as unread", theme.MutedText, MarkUnreadCommand(mail));
                 ui.Spacer(key: 4);
-                ui.Text($"{mail + 1:N0} of {MailCount:N0}", key: 5, fontSize: Look.Caption, textColor: theme.MutedText);
+                ui.Text($"{mail + 1:N0} of {MailCount:N0}", key: 5).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
 
             ui.Box(key: 3, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
@@ -518,53 +473,37 @@ public sealed partial class InboxPage(GalleryApp app)
                 .Scrollbars())
             {
                 string topic = MailTopics[MailTopicOf(mail)];
-                ui.Text(
-                    topic,
-                    key: 1,
-                    role: Role.Heading,
-                    label: topic,
-                    fontSize: Look.Heading + 2,
-                    bold: true,
-                    wrap: true,
-                    lineHeight: 1.25f);
+                ui.Text(topic, key: 1, role: Role.Heading, label: topic)
+                    .FontSize(Look.Heading + 2).Bold().Wrap().LineHeight(1.25f);
                 using (ui.Row(key: 2).FillWidth().Gap(12).AlignItems(Align.Center))
                 {
                     ColorF avatar = tone.WithAlpha(theme.IsDark ? 0.28f : 0.16f);
                     using (ui.Column(key: 1, role: Role.Decoration).Size(40).Center().Fill(avatar).Radius(20))
                     {
                         Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                        ui.Text(
-                            initials,
-                            key: 1,
-                            fontSize: Look.Small,
-                            bold: true,
-                            textColor: theme.Readable(tone, avatar));
+                        ui.Text(initials, key: 1).FontSize(Look.Small).Bold().TextColor(theme.Readable(tone, avatar));
                     }
 
                     using (ui.Column(key: 2).Share().Gap(2))
                     {
-                        ui.Text($"{MailFirst[first]} {MailLast[last]}", key: 1, bold: true, ellipsis: true);
-                        ui.Text(
-                            $"{MailFirstLow[first]}@{MailLastLow[last]}.example, to me",
-                            key: 2,
-                            fontSize: Look.Small,
-                            textColor: theme.MutedText,
-                            ellipsis: true);
+                        ui.Text($"{MailFirst[first]} {MailLast[last]}", key: 1).Bold().Ellipsis();
+                        ui.Text($"{MailFirstLow[first]}@{MailLastLow[last]}.example, to me", key: 2)
+                            .FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                         FullDate(ui, mail, 3).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
 
                 using (ui.Column(key: 3).FillWidth().Gap(12))
                 {
-                    ui.Text("Hi,", key: 1, lineHeight: 1.5f);
+                    ui.Text("Hi,", key: 1).LineHeight(1.5f);
                     // Two to four lines, made from the message's number.
                     int lines = 2 + (int)(SampleData.Hash(mail + 3) % 3);
                     for (int line = 0; line < lines; line++)
                     {
-                        ui.Text(MailLines[MailLineOf(mail, line)], key: line + 2, wrap: true, lineHeight: 1.5f);
+                        ui.Text(MailLines[MailLineOf(mail, line)], key: line + 2).Wrap().LineHeight(1.5f);
                     }
 
-                    ui.Text($"Thanks,\n{MailFirst[first]}", key: 9, wrap: true, lineHeight: 1.5f);
+                    ui.Text($"Thanks,\n{MailFirst[first]}", key: 9).Wrap().LineHeight(1.5f);
                 }
             }
         }

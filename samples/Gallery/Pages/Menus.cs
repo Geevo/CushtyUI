@@ -114,7 +114,7 @@ public sealed partial class MenusPage
 
         MenuBarCard(ui, 2);
         ContextCard(ui, 3);
-        using (ui.Grid(key: 4, gap: 16, columns: 2))
+        using (ui.Grid(key: 4).Gap(16).Columns(2))
         {
             PopupCard(ui, 1);
             TooltipCard(ui, 2);
@@ -134,7 +134,7 @@ public sealed partial class MenusPage
                 using (ui.Row(key: 1)
                     .FillWidth().Padding(6, 4)
                     .Fill(StageFill(theme)).Border(new Edges(0, 0, 0, 1), theme.Border))
-                using (ui.MenuBar(key: 1, label: "Note", padding: 0, fill: ColorF.Transparent))
+                using (ui.MenuBar(key: 1, label: "Note").Padding(0).Fill(ColorF.Transparent))
                 {
                     for (int menu = 0; menu < MenuNames.Length; menu++)
                     {
@@ -157,18 +157,15 @@ public sealed partial class MenusPage
             {
                 bool picked = _lastCommand.Length > 0;
                 ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(picked ? theme.Success : theme.Track).Radius(4);
-                ui.Text(
-                    picked ? _lastCommand : "Nothing picked yet.",
-                    key: 2,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text(picked ? _lastCommand : "Nothing picked yet.", key: 2)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
 
     private void NoteMenu(Ui<Command> ui, int menu)
     {
-        using (ui.Menu(onDismiss: CloseMenuCommand))
+        using (ui.Menu().OnDismiss(CloseMenuCommand))
         {
             switch (menu)
             {
@@ -188,15 +185,9 @@ public sealed partial class MenusPage
     private void FileMenuItems(Ui<Command> ui)
     {
         ui.MenuItem(NewNoteCommand, "New note", NewChord, Look.Plus, key: 1);
-        ui.MenuItem(RevertCommand, "Revert to the sample", icon: Look.Revert, key: 2, disabled: !_note.Blank);
+        ui.MenuItem(RevertCommand, "Revert to the sample", icon: Look.Revert, key: 2).Disabled(!_note.Blank);
         ui.MenuSeparator(key: 3);
-        ui.MenuItem(
-            UndoCommand,
-            "Undo the last change",
-            UndoChord,
-            Look.Undo,
-            key: 4,
-            disabled: _noteUndo == 0);
+        ui.MenuItem(UndoCommand, "Undo the last change", UndoChord, Look.Undo, key: 4).Disabled(_noteUndo == 0);
     }
 
     private void FormatMenuItems(Ui<Command> ui)
@@ -208,7 +199,7 @@ public sealed partial class MenusPage
         {
             if (_subOpen == 0)
             {
-                using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
+                using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
                     {
@@ -222,7 +213,7 @@ public sealed partial class MenusPage
         {
             if (_subOpen == 1)
             {
-                using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
+                using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
                     {
@@ -239,7 +230,7 @@ public sealed partial class MenusPage
         {
             if (_subOpen == 2)
             {
-                using (ui.Menu(PopupPlacement.Right, onDismiss: CloseSubMenuCommand))
+                using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < Papers.Length; i++)
                     {
@@ -276,33 +267,16 @@ public sealed partial class MenusPage
         {
             if (_note.Blank)
             {
-                ui.Text(
-                    "An empty note. Revert brings the sample back.",
-                    key: 1,
-                    fillWidth: true,
-                    textAlign: align,
-                    textColor: muted,
-                    fontSize: size).Italic();
+                ui.Text("An empty note. Revert brings the sample back.", key: 1)
+                    .FillWidth()
+                    .FontSize(size).TextColor(muted).TextAlign(align).Italic();
             }
             else
             {
-                ui.Text(
-                    NoteTitle,
-                    key: 2,
-                    fillWidth: true,
-                    textAlign: align,
-                    textColor: ink,
-                    fontSize: size + 6,
-                    bold: true);
-                Element<Command> body = ui.Text(
-                    NoteText,
-                    key: 3,
-                    fillWidth: true,
-                    textAlign: align,
-                    textColor: ink,
-                    fontSize: size,
-                    wrap: true,
-                    lineHeight: 1.5f);
+                ui.Text(NoteTitle, key: 2).FillWidth().FontSize(size + 6).Bold().TextColor(ink).TextAlign(align);
+                Element<Command> body = ui.Text(NoteText, key: 3)
+                    .FillWidth()
+                    .FontSize(size).TextColor(ink).Wrap().LineHeight(1.5f).TextAlign(align);
                 if (_note.Bold)
                 {
                     body.Bold();
@@ -317,13 +291,9 @@ public sealed partial class MenusPage
             ui.Spacer(key: 4);
             if (_wordCount)
             {
-                ui.Text(
-                    _note.Blank ? "0 words" : NoteWords,
-                    key: 5,
-                    fillWidth: true,
-                    textAlign: TextAlign.End,
-                    fontSize: Look.Caption,
-                    textColor: muted);
+                ui.Text(_note.Blank ? "0 words" : NoteWords, key: 5)
+                    .FillWidth()
+                    .FontSize(Look.Caption).TextColor(muted).TextAlign(TextAlign.End);
             }
         }
     }
@@ -369,11 +339,8 @@ public sealed partial class MenusPage
             using (ui.Row(key: 2).Gap(12).AlignItems(Align.Center))
             {
                 ui.Button(ResetFilesCommand, "Put them back", key: 1);
-                ui.Text(
-                    _fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus,
-                    key: 2,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus, key: 2)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -394,22 +361,15 @@ public sealed partial class MenusPage
         {
             using (ui.Row(key: 1).FillWidth().AlignItems(Align.Center))
             {
-                ui.Icon(Look.Folder, key: 1, role: Role.Decoration, size: 28, textColor: tint);
+                ui.Icon(Look.Folder, key: 1, role: Role.Decoration).Size(28).TextColor(tint);
                 ui.Spacer(key: 2);
                 if (_fileStar[file])
                 {
-                    ui.Icon(Look.Star, key: 3, role: Role.Decoration, size: 16, textColor: theme.AccentText);
+                    ui.Icon(Look.Star, key: 3, role: Role.Decoration).Size(16).TextColor(theme.AccentText);
                 }
             }
 
-            ui.Text(
-                _files[file],
-                key: 2,
-                role: Role.Decoration,
-                fillWidth: true,
-                fontSize: Look.Small,
-                bold: true,
-                ellipsis: true);
+            ui.Text(_files[file], key: 2, role: Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
             if (_fileMenu == file)
             {
                 FileMenu(ui, file);
@@ -421,10 +381,8 @@ public sealed partial class MenusPage
     // menu.
     private void FileMenu(Ui<Command> ui, int file)
     {
-        using (ui.Menu(
-            key: 3,
-            label: _files[file],
-            onDismiss: CloseFileMenuCommand).At(ui.ContextPoint.X, ui.ContextPoint.Y))
+        using (ui.Menu(key: 3, label: _files[file])
+            .OnDismiss(CloseFileMenuCommand).At(ui.ContextPoint.X, ui.ContextPoint.Y))
         {
             ui.MenuItem(OpenFileCommand(file), "Open", OpenChord, Look.Open, key: 1);
             ui.MenuCheck(_fileStar[file], ToggleStarCommand(file), "Starred", StarChord, Look.Star, key: 2);
@@ -434,7 +392,7 @@ public sealed partial class MenusPage
             {
                 if (colourOpen)
                 {
-                    using (ui.Menu(PopupPlacement.Right, onDismiss: CloseFileSubMenuCommand))
+                    using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseFileSubMenuCommand))
                     {
                         for (int colour = 0; colour < ColourNames.Length; colour++)
                         {
@@ -449,13 +407,8 @@ public sealed partial class MenusPage
                 }
             }
 
-            ui.MenuItem(
-                DuplicateFileCommand(file),
-                "Duplicate",
-                DuplicateChord,
-                Look.Copy,
-                key: 4,
-                disabled: _fileCount == _files.Length);
+            ui.MenuItem(DuplicateFileCommand(file), "Duplicate", DuplicateChord, Look.Copy, key: 4)
+                .Disabled(_fileCount == _files.Length);
             ui.MenuSeparator(key: 5);
             ui.MenuItem(DeleteFileCommand(file), "Delete", DeleteChord, Look.Trash, key: 6);
         }
@@ -469,7 +422,7 @@ public sealed partial class MenusPage
             "A popup opens beside what opened it, over everything, and flips or shifts to stay in the window. "
             + "A press outside it or Escape closes it."))
         {
-            using (ui.Grid(key: 1, gap: 8, columns: 3).Rows(Track.Px(40), Track.Px(40), Track.Px(40)))
+            using (ui.Grid(key: 1).Gap(8).Columns(3).Rows(Track.Px(40), Track.Px(40), Track.Px(40)))
             {
                 for (int i = 0; i < Sides.Length; i++)
                 {
@@ -487,22 +440,14 @@ public sealed partial class MenusPage
                     {
                         if (open)
                         {
-                            using (ui.Popup(
-                                SidePlacements[i],
-                                key: 10,
-                                padding: 14,
-                                gap: 6,
-                                minWidth: 200,
-                                onDismiss: CloseSideCommand))
+                            using (ui.Popup(SidePlacements[i], key: 10)
+                                .MinWidth(200).Padding(14).Gap(6)
+                                .OnDismiss(CloseSideCommand))
                             {
-                                ui.Text(Sides[i], key: 1, bold: true);
-                                ui.Text(
-                                    "Opened on this side of its button.",
-                                    key: 2,
-                                    wrap: true,
-                                    maxWidth: 200,
-                                    fontSize: Look.Small,
-                                    textColor: theme.MutedText);
+                                ui.Text(Sides[i], key: 1).Bold();
+                                ui.Text("Opened on this side of its button.", key: 2)
+                                    .MaxWidth(200)
+                                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
                             }
                         }
                     }
@@ -519,15 +464,11 @@ public sealed partial class MenusPage
                     .Border(1, theme.FieldBorder)
                     .OnClick(toggleReminders).Expanded(_reminderOpen))
                 {
-                    ui.Icon(Look.Bolt, key: 1, role: Role.Decoration, size: 16, textColor: theme.AccentText);
+                    ui.Icon(Look.Bolt, key: 1, role: Role.Decoration).Size(16).TextColor(theme.AccentText);
                     ui.Text(reminder, key: 2, role: Role.Decoration);
                     if (_reminderOpen)
                     {
-                        using (ui.Menu(
-                            key: 3,
-                            label: "Remind me",
-                            minWidth: 220,
-                            onDismiss: CloseRemindersCommand))
+                        using (ui.Menu(key: 3, label: "Remind me").MinWidth(220).OnDismiss(CloseRemindersCommand))
                         {
                             for (int i = 0; i < Reminders.Length; i++)
                             {
@@ -573,7 +514,7 @@ public sealed partial class MenusPage
             string watching = _watching ? "Watching." : "Not watching.";
             ReadOnlySpan<char> counts = Format(buffer,
                 $"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}");
-            ui.Text(counts, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Text(counts, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
     }
 

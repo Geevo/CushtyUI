@@ -119,7 +119,7 @@ public class WindowFrameTests
             {
                 using (ui.Row(key: 1).Height(40).FillWidth().AlignItems(Align.Center).WindowDrag())
                 {
-                    ui.Text("Notes", key: 1, grow: true);
+                    ui.Text("Notes", key: 1).Grow();
                     ui.WindowButtons();
                 }
 

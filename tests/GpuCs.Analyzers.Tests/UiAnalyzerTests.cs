@@ -171,7 +171,7 @@ public class UiAnalyzerTests
                 ui.Text(Names[i], key: i + 20);
                 using (ui.Column(key: i + 30))
                     ui.Text("a key as a named argument");
-                ui.Text(Names[i], bold: true); // GPUCS004
+                ui.Text(Names[i]).Bold(); // GPUCS004
             }
         ui.Text("not in a loop");
         var table = new TableState();
@@ -200,7 +200,7 @@ public class UiAnalyzerTests
         using (ui.Row(key: 8, label: "Settings").OnClick(default))
             ui.Icon(Gear).Key(1);
         ui.Button(default, "", key: 9); // GPUCS005
-        ui.Button(default, "", key: 10, tooltip: "Close");
+        ui.Button(default, "", key: 10).Tooltip("Close");
         """);
 
     // A lambda capturing a local makes its closure where the local's scope starts, every render, even when the line

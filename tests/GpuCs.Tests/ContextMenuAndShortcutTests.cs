@@ -566,9 +566,13 @@ internal sealed class TallMenuApp : UiApp<MMsg>
 
     private void Menu(Ui<MMsg> ui)
     {
-        ScrollMode? scroll = Scrolls ? ScrollMode.Vertical : null;
-        using (ui.ContextMenu(key: "menu", onDismiss: new MMsg(MAct.CloseMenu), scroll: scroll))
+        using (Element<MMsg> menu = ui.ContextMenu(key: "menu").OnDismiss(new MMsg(MAct.CloseMenu)))
         {
+            if (Scrolls)
+            {
+                menu.Scroll(ScrollMode.Vertical);
+            }
+
             for (int i = 0; i < Items.Length; i++)
             {
                 if (i == 6)

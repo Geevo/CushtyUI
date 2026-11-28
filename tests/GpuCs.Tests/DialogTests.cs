@@ -377,7 +377,7 @@ public class DialogTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Dialog(key: 1, label: "Replace notes.txt?", onDismiss: new SubMsg(0)))
+            using (ui.Dialog(key: 1, label: "Replace notes.txt?").OnDismiss(new SubMsg(0)))
             {
                 ui.Checkbox(ForAll, new SubMsg(1), "Do this for every other item").Key(1);
                 ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary).Key(2).Default();
@@ -427,11 +427,11 @@ public class DialogTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Dialog(key: 1, label: "Replace notes.txt?", width: 540, maxWidth: 540, onDismiss: new SubMsg(0)))
+            using (ui.Dialog(key: 1, label: "Replace notes.txt?").Width(540).MaxWidth(540).OnDismiss(new SubMsg(0)))
             {
                 ui.DialogTitle("Replace notes.txt?");
-                ui.Text("An item with this name is already in the folder.", key: 2, wrap: true);
-                using (ui.Grid(key: 3, columns: 2, gap: 10, fillWidth: true))
+                ui.Text("An item with this name is already in the folder.", key: 2).Wrap();
+                using (ui.Grid(key: 3).FillWidth().Gap(10).Columns(2))
                 {
                     ui.Box(key: 1).Height(160).Fill(ui.Theme.Field);
                     ui.Box(key: 2).Height(160).Fill(ui.Theme.Field);
@@ -523,7 +523,7 @@ public class DialogTests
                 ui.Button(new PaletteMsg(2), "B").Key(2).Size(16, 16).Padding(0);
             }
 
-            using (ui.Dialog(key: 2, label: "Palette", onDismiss: new PaletteMsg(0)).DialogTop(100))
+            using (ui.Dialog(key: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
             {
                 ui.Button(new PaletteMsg(3), "Close").Key(1);
             }
@@ -576,7 +576,7 @@ public class DialogTests
                 ui.Box(key: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
             }
 
-            using (ui.Dialog(key: 2, label: "Code", width: 360, height: 380, padding: 0).DialogTop(10))
+            using (ui.Dialog(key: 2, label: "Code").Width(360).Height(380).Padding(0).DialogTop(10))
             {
                 ui.Text("Over the list", key: 1);
             }
@@ -827,8 +827,7 @@ public class DialogTests
                 ui.Box(key: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
             }
 
-            Element<PaletteMsg> dialog = ui.Dialog(key: 2, label: "Palette",
-                width: 360, height: CardHeight, padding: 0);
+            Element<PaletteMsg> dialog = ui.Dialog(key: 2, label: "Palette").Width(360).Height(CardHeight).Padding(0);
             if (Top > 0)
             {
                 dialog.DialogTop(Top);
@@ -863,9 +862,13 @@ public class DialogFileDropTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            SubMsg? drop = TakesFiles ? new SubMsg(3) : null;
-            using (ui.Dialog(key: 1, label: "Add files", onDismiss: new SubMsg(0), onFileDrop: drop))
+            using (Element<SubMsg> dialog = ui.Dialog(key: 1, label: "Add files").OnDismiss(new SubMsg(0)))
             {
+                if (TakesFiles)
+                {
+                    dialog.OnFileDrop(new SubMsg(3));
+                }
+
                 ui.Text("Drop files here or choose them.").Key(1);
                 ui.Button(new SubMsg(2), "Add", ButtonKind.Primary).Key(2).Default();
             }
@@ -913,7 +916,7 @@ public class DialogFileDropTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Dialog(key: 1, onDismiss: new SubMsg(0)))
+            using (ui.Dialog(key: 1).OnDismiss(new SubMsg(0)))
             {
                 ui.DialogTitle("Extract files");
                 ui.Text("To the folder beside the archive.", key: 2);
@@ -922,7 +925,7 @@ public class DialogFileDropTests
 
             if (Second)
             {
-                using (ui.Dialog(key: 2, onDismiss: new SubMsg(0)))
+                using (ui.Dialog(key: 2).OnDismiss(new SubMsg(0)))
                 {
                     ui.Text("Working…", key: 1);
                     ui.Button(new SubMsg(0), "Stop", key: 2);

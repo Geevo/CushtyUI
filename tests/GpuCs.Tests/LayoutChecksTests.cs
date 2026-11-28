@@ -264,15 +264,15 @@ public class LayoutChecksTests
                 ColumnLine = LineAfter();
                 using (ui.Column(key: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
                 {
-                    ui.Text("Open an archive", key: 1, role: Role.Heading, fontSize: 20, bold: true);
+                    ui.Text("Open an archive", key: 1, role: Role.Heading).FontSize(20).Bold();
                     using (ui.Row(key: 2, role: Role.Alert, label: "The archive could not be opened")
                         .Padding(12, 10).Gap(10)
                         .Border(1, ui.Theme.Error))
                     {
                         using (ui.Column(key: 1).Gap(2))
                         {
-                            ui.Text("The archive could not be opened", key: 1, bold: true);
-                            ui.Text(Path, key: 2, textColor: ui.Theme.MutedText);
+                            ui.Text("The archive could not be opened", key: 1).Bold();
+                            ui.Text(Path, key: 2).TextColor(ui.Theme.MutedText);
                         }
                     }
                 }
@@ -324,7 +324,7 @@ public class LayoutChecksTests
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        ui.Text(Lines[line], key: line, height: 20, shrink: false);
+                        ui.Text(Lines[line], key: line).Height(20).Shrink(false);
                     }
                 }
             }
@@ -397,8 +397,8 @@ public class LayoutChecksTests
                     // A wrapped added line, two lines tall, its number and text at its top.
                     using (ui.Row(key: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
                     {
-                        ui.Text($"{i + 1}", key: 1, width: 40, padding: (12, 0));
-                        ui.Text("const total = clamp(12, 0, 999) + offset;", key: 2, width: 120, wrap: true);
+                        ui.Text($"{i + 1}", key: 1).Width(40).Padding(12, 0);
+                        ui.Text("const total = clamp(12, 0, 999) + offset;", key: 2).Width(120).Wrap();
                     }
                 }
             }
@@ -485,8 +485,8 @@ public class LayoutChecksTests
                 {
                     using (ui.Row(key: line).Height(20).FillWidth().AlignItems(Align.Center))
                     {
-                        ui.Text(ui.Format($"{line + 1}"), role: Role.Decoration, width: 32, textAlign: TextAlign.End);
-                        using (ui.Paragraph(key: "text", grow: true, wrap: false))
+                        ui.Text(ui.Format($"{line + 1}"), role: Role.Decoration).Width(32).TextAlign(TextAlign.End);
+                        using (ui.Paragraph(key: "text").Grow())
                         {
                             ui.Span(line == 0 ? "short line" : LongLine, key: 0);
                         }
@@ -535,11 +535,11 @@ internal sealed partial class MovedReaderApp : UiApp
                     {
                         using (ui.Row(key: line).Height(20).FillWidth())
                         {
-                            ui.Text(ui.Format($"{line + 1}"), key: 1, width: 40);
+                            ui.Text(ui.Format($"{line + 1}"), key: 1).Width(40);
                             using (ui.Row(key: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
                             {
-                                ui.Text(Lines[line], key: 1, height: 20, shrink: false,
-                                    pin: (Align.Start, Align.Start, -_left, 0));
+                                ui.Text(Lines[line], key: 1)
+                                    .Height(20).Shrink(false).Pin(Align.Start, Align.Start, -_left, 0);
                             }
                         }
                     }

@@ -29,7 +29,7 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
             {
                 for (int line = 0; line < Lines; line++)
                 {
-                    ui.Text($"Line {line}", key: line + 1, height: LineHeight);
+                    ui.Text($"Line {line}", key: line + 1).Height(LineHeight);
                 }
             }
 
@@ -45,7 +45,7 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
                 int last = Math.Min(Lines, Top + (int)(ViewHeight / LineHeight));
                 for (int line = Top; line < last; line++)
                 {
-                    ui.Text($"Line {line}", key: line + 1, height: LineHeight);
+                    ui.Text($"Line {line}", key: line + 1).Height(LineHeight);
                 }
             }
         }
@@ -79,8 +79,8 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
                 .Scroll(ScrollMode.Both)
                 .Selectable())
             {
-                ui.Text(Line, key: 1, width: LineWidth, height: 20);
-                ui.Text("Below", key: 2, width: LineWidth, height: 200);
+                ui.Text(Line, key: 1).Width(LineWidth).Height(20);
+                ui.Text("Below", key: 2).Width(LineWidth).Height(200);
             }
 
             return;
@@ -92,8 +92,8 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
         {
             using (ui.Column(key: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
             {
-                ui.Text(Line, key: 1, width: LineWidth, height: 20);
-                ui.Text("Below", key: 2, width: LineWidth, height: 200);
+                ui.Text(Line, key: 1).Width(LineWidth).Height(20);
+                ui.Text("Below", key: 2).Width(LineWidth).Height(200);
             }
         }
     }

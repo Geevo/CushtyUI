@@ -88,14 +88,8 @@ public class TerminalTests
 
         protected override void Render(Ui<TermMsg> ui) =>
             ui.Terminal(
-                Buffer,
-                TerminalColors.For(ui.Theme),
-                FontId.Regular,
-                FontId.Bold,
-                key: "term",
-                label: "Terminal",
-                fillWidth: true,
-                fillHeight: true);
+                Buffer, TerminalColors.For(ui.Theme), FontId.Regular, FontId.Bold, key: "term", label: "Terminal")
+                .FillWidth().FillHeight();
 
         protected override void Update(UiContext ui, TermMsg message)
         {

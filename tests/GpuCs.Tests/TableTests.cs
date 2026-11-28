@@ -172,7 +172,7 @@ internal sealed class StripedTableApp : UiApp<TableMsg>
             for (int row = rows.First; row < rows.End; row++)
             {
                 ColorF? stripe = row % 2 == 1 ? ui.Theme.Accent : null;
-                using (ui.TableRow(Table, row, fill: stripe))
+                using (ui.TableRow(Table, row).Fill(stripe))
                 {
                     ui.Text(TableApp.Name(row)).Key(1);
                     ui.Text(TableApp.Size(row)).Key(2);

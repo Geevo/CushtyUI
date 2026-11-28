@@ -19,19 +19,12 @@ internal static class Parts
         {
             using (ui.Row(key: 4).Gap(12).AlignItems(Align.Center))
             {
-                ui.Text(kind, key: 1, grow: true, fontSize: Look.Caption, bold: true, textColor: theme.AccentText);
+                ui.Text(kind, key: 1).Grow().FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
                 CodeButton(ui, 2, spot);
             }
 
-            ui.Text(title, key: 2, fontSize: Look.Title, bold: true, lineHeight: 1.1f);
-            ui.Text(
-                text,
-                key: 3,
-                fontSize: Look.Lead,
-                textColor: theme.MutedText,
-                wrap: true,
-                maxWidth: 680,
-                lineHeight: 1.45f);
+            ui.Text(title, key: 2).FontSize(Look.Title).Bold().LineHeight(1.1f);
+            ui.Text(text, key: 3).MaxWidth(680).FontSize(Look.Lead).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
         }
     }
 
@@ -56,8 +49,8 @@ internal static class Parts
         {
             using (ui.Column(key: 1).Grow().Gap(4))
             {
-                ui.Text(title, key: 1, fontSize: Look.Lead, bold: true);
-                ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText, wrap: true, lineHeight: 1.4f);
+                ui.Text(title, key: 1).FontSize(Look.Lead).Bold();
+                ui.Text(text, key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
             }
 
             CodeButton(ui, 2, spot);
@@ -97,7 +90,7 @@ internal static class Parts
             .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
             .Tooltip(tip).OnClick(click))
         {
-            ui.Icon(icon, key: 1, role: Role.Decoration, size: 18, textColor: colour);
+            ui.Icon(icon, key: 1, role: Role.Decoration).Size(18).TextColor(colour);
             return button;
         }
     }
@@ -108,7 +101,7 @@ internal static class Parts
         Element<Command> tile = ui.Column(key: key, role: Role.Group, label: title)
             .FillWidth().Padding(20, 18).Gap(6)
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border);
-        ui.Text(title, key: 1, fontSize: Look.Caption, bold: true, textColor: theme.MutedText);
+        ui.Text(title, key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
         return tile;
     }
 }

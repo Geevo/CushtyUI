@@ -335,7 +335,7 @@ public class HeadlessScriptTests
                 ui.Text("Top", key: 1);
                 using (ui.Column(key: 2, label: "Far down").Busy())
                 {
-                    ui.Skeleton(key: 1, width: 200);
+                    ui.Skeleton(key: 1).Width(200);
                 }
             }
         }

@@ -93,12 +93,12 @@ public sealed partial class SpringsPage(GalleryApp app)
                 .Width(narrow ? 270 : 320).FillHeight().Padding(22).Gap(16)
                 .Border(new Edges(0, 0, 1, 0), theme.Border))
             {
-                ui.Text("The spring", key: 1, fontSize: Look.Lead, bold: true);
-                using (ui.Segmented(key: 2, label: "Spring", fillWidth: true))
+                ui.Text("The spring", key: 1).FontSize(Look.Lead).Bold();
+                using (ui.Segmented(key: 2, label: "Spring").FillWidth())
                 {
                     for (int i = 0; i < Presets.Length; i++)
                     {
-                        ui.Segment(_preset == i, PickPresetCommand(i), Presets[i], key: i + 1, grow: true);
+                        ui.Segment(_preset == i, PickPresetCommand(i), Presets[i], key: i + 1).Grow();
                     }
                 }
 
@@ -117,15 +117,10 @@ public sealed partial class SpringsPage(GalleryApp app)
                         .Fill(theme.Border);
                     float fillAlpha = theme.IsDark ? 0.28f : 0.18f;
                     ui.Plot(
-                        _curve,
-                        2.25f,
-                        fillAlpha,
-                        key: 2,
-                        label: "The spring's path from start to target over 1.5 seconds",
-                        fillWidth: true,
-                        height: 130,
-                        textColor: theme.Accent,
-                        animate: theme.Spring);
+                        _curve, 2.25f, fillAlpha, key: 2,
+                        label: "The spring's path from start to target over 1.5 seconds")
+                        .Height(130).FillWidth()
+                        .Animate(theme.Spring).TextColor(theme.Accent);
                 }
 
                 using (ui.Row(key: 6).Gap(24))
@@ -134,14 +129,9 @@ public sealed partial class SpringsPage(GalleryApp app)
                     Fact(ui, 2, "Goes past by", ui.Format($"{_overshoot * 100:0}%"));
                 }
 
-                ui.Text(
-                    ui.Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"),
-                    key: 7,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText,
-                    padding: (10, 6),
-                    radius: 8,
-                    fill: theme.Hover);
+                ui.Text(ui.Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"), key: 7)
+                    .Padding(10, 6)
+                    .Fill(theme.Hover).Radius(8).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             // The stage.
@@ -183,12 +173,8 @@ public sealed partial class SpringsPage(GalleryApp app)
                         .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                         .Shadow(0, 6, 18, theme.Accent.WithAlpha(0.4f))
                         .Animate(spec);
-                    ui.Text(
-                        ui.Format($"{_sends} sent"),
-                        key: 3,
-                        role: Role.Decoration,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText).Pin(Align.Start, Align.Start, 16, 14);
+                    ui.Text(ui.Format($"{_sends} sent"), key: 3, role: Role.Decoration)
+                        .FontSize(Look.Small).TextColor(theme.MutedText).Pin(Align.Start, Align.Start, 16, 14);
                 }
 
                 // Hover colour on the same spring.
@@ -196,7 +182,7 @@ public sealed partial class SpringsPage(GalleryApp app)
                     .FillWidth().Padding(16).Gap(10).AlignItems(Align.Center)
                     .Border(new Edges(0, 1, 0, 0), theme.Border))
                 {
-                    ui.Text("Hover", key: 1, width: 52, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text("Hover", key: 1).Width(52).FontSize(Look.Small).TextColor(theme.MutedText);
                     for (int i = 0; i < Tiles; i++)
                     {
                         ui.Box(key: 10 + i, role: Role.Decoration)
@@ -216,14 +202,14 @@ public sealed partial class SpringsPage(GalleryApp app)
         {
             using (ui.Row(key: 1))
             {
-                ui.Text(label, key: 1, grow: true, fontSize: Look.Small, bold: true, role: Role.Decoration);
+                ui.Text(label, key: 1, role: Role.Decoration).Grow().FontSize(Look.Small).Bold();
                 ReadOnlySpan<char> value = seconds
                     ? ui.Format($"{state.Value:0.00} s")
                     : ui.Format($"{state.Value:0.00}");
-                ui.Text(value, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text(value, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
-            ui.Slider(state, TuneCommand, key: 2, fillWidth: true, label: label);
+            ui.Slider(state, TuneCommand, key: 2, label: label).FillWidth();
         }
     }
 
@@ -232,8 +218,8 @@ public sealed partial class SpringsPage(GalleryApp app)
         Theme theme = ui.Theme;
         using (ui.Column(key: key).Gap(2))
         {
-            ui.Text(name, key: 1, fontSize: Look.Caption, textColor: theme.MutedText);
-            ui.Text(value, key: 2, fontSize: Look.Heading, bold: true);
+            ui.Text(name, key: 1).FontSize(Look.Caption).TextColor(theme.MutedText);
+            ui.Text(value, key: 2).FontSize(Look.Heading).Bold();
         }
     }
 

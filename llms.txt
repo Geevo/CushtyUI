@@ -2,7 +2,7 @@
 
 > A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. SDL3 for windows and input, Dawn
 > (WebGPU) for drawing, springs on a render thread. Apps describe the window from state in `Render(ui)`, a
-> container's children nested in its `using` block and its settings as named arguments, and change state in
+> container's children nested in its `using` block and its settings chained after the call, and change state in
 > `[Command]` methods; steady frames allocate nothing.
 
 Every app runs headless from a script (`--headless -c "check; shot a.png"`), so an agent can find elements,
@@ -45,20 +45,20 @@ public sealed partial class NotesApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 1, padding: 24, gap: 12, grow: true, fill: theme.Background))
+        using (ui.Column(key: 1).Grow().Padding(24).Gap(12).Fill(theme.Background))
         {
-            ui.Text("Notes", key: 1, fontSize: 24, bold: true);
-            ui.Text($"{_notes.Count} to do", key: 2, textColor: theme.MutedText);
+            ui.Text("Notes", key: 1).FontSize(24).Bold();
+            ui.Text($"{_notes.Count} to do", key: 2).TextColor(theme.MutedText);
             foreach ((int id, string text) in _notes)
             {
-                using (ui.Row(key: 100 + id, gap: 8, padding: (12, 8), radius: 8, fill: theme.Surface))
+                using (ui.Row(key: 100 + id).Padding(12, 8).Gap(8).Fill(theme.Surface).Radius(8))
                 {
-                    ui.Text(text, key: 1, grow: true);
+                    ui.Text(text, key: 1).Grow();
                     ui.Button(RemoveCommand(id), "Remove", ButtonKind.Link, key: 2);
                 }
             }
 
-            ui.Button(AddCommand, "Add note", ButtonKind.Primary, key: 3, alignSelf: Align.Start); // not column-wide
+            ui.Button(AddCommand, "Add note", ButtonKind.Primary, key: 3).AlignSelf(Align.Start); // not column-wide
         }
     }
 
@@ -76,9 +76,9 @@ public sealed partial class NotesApp : UiApp
 
 A container (`Row Column Card Grid Table ListBox Field Dialog Menu Popup Tabs Split Expander` and the like) opens
 as it's made and closes at the end of its `using` (a closing tag, as in `using (Html.BeginForm())`, not memory
-management); every element call takes any setting as a named argument
-(`key: padding: gap: grow: share: fill: border: (1, colour) radius: fontSize: bold: textColor: onClick: label:`),
-and the chained form `ui.Row().Gap(8)` still works for anything without one. A `[Command]` method in a partial
+management). A call takes what the element is: its own content (a text, a command and a label) and its
+`key:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
+input: `ui.Row(key: id).Gap(8).Padding(12, 8).Fill(t.Surface).Border(1, t.Border).Radius(8).OnClick(OpenCommand)`. A `[Command]` method in a partial
 class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
 A field given no command (`ui.DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
 so does a table (`ui.Table(state, count, key: "files")`), which keeps its selection and sort.
@@ -95,33 +95,33 @@ means the dialog's element (`click "Refund" button`).
 
 - Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Padding(all | h, v | left, top, right, bottom) Margin Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
-  (`padding: (0, 8, 0, 0)` or `new Edges(Top: 8)` for one side; `margin: new Edges(Top: 16)` for room above one child
+  (`.Padding(0, 8, 0, 0)` or `.Padding(new Edges(Top: 8))` for one side; `.Margin(new Edges(Top: 16))` for room above one child
   of a column, on top of its gap);
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
-  `using (Element<Msg> panel = ui.Column(key: "panel", grow: true)) { bool stacked = panel.Below(600); ... }`.
+  `using (Element<Msg> panel = ui.Column(key: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
   Side by side when wide, stacked when narrow:
-  `ui.Row(gap: 16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `share: true` (stacked, each keeps
+  `ui.Row().Gap(16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then
-  `ui.Column(fillWidth: stacked, share: !stacked)`. What shrinks by default (an ellipsised or wrapping text, a growing
-  child) keeps its size with `shrink: false`. Over its parent, out of flow: `pin: (Align.End, Align.Start)`,
-  or moved from there, `pin: (Align.Center, Align.End, 0, -14)`. Both count from inside the parent's padding.
-  One drawn over a control that shouldn't take its clicks (a shade, a badge): `hitTest: false`.
-  A share of the parent: `maxHeightOfParent: 0.55f` (CSS's `max-height: 55%`). A `minWidth: 0` lets a child shrink
-  below its content, as in CSS. A fixed `height:` below a control's own minimum (a select's 30) wins. A split sizes
+  `ui.Column().FillWidth(stacked).Share(!stacked)`. What shrinks by default (an ellipsised or wrapping text, a growing
+  child) keeps its size with `.Shrink(false)`. Over its parent, out of flow: `.Pin(Align.End, Align.Start)`,
+  or moved from there, `.Pin(Align.Center, Align.End, 0, -14)`. Both count from inside the parent's padding.
+  One drawn over a control that shouldn't take its clicks (a shade, a badge): `.HitTest(false)`.
+  A share of the parent: `.MaxHeightOfParent(0.55f)` (CSS's `max-height: 55%`). A `.MinWidth(0)` lets a child shrink
+  below its content, as in CSS. A fixed `.Height()` below a control's own minimum (a select's 30) wins. A split sizes
   either pane with a max for each: `new SplitState(320, sized: SplitPane.Second, maxSecond: 400)`. A box whose
-  content the page moves itself (a reader by line): `scrollsItself: ScrollMode.Both`, clipped, not cut-off to check.
+  content the page moves itself (a reader by line): `.ScrollsItself(ScrollMode.Both)`, clipped, not cut-off to check.
   Its `OnWheel` hears a text selection dragged past its edge too, in pixels, faster the further past (10 px/s a
   px, 80 to 4,000), and a selection in keyed rows outlives them: rows that leave and come back are selected again.
-- Gradients: `gradient: GradientFill.Linear(from, to, 90)` (`Radial`, `Stripes`, and `Checker(colour,
+- Gradients: `.Gradient(GradientFill.Linear(from, to, 90))` (`Radial`, `Stripes`, and `Checker(colour,
   ColorF.Transparent, 8)` behind a transparent image).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another; the system's reduced motion and
   text size apply by themselves (`ui.TextScale`; headless `textscale 1.5`, `motion reduced`). A path keeps its end with
-  `ellipsisAt: EllipsisAt.Start` (or `Middle`). Code and checksums: `font: FontId.Monospace`, the system's, with
-  `bold: true` and `italic: true` staying monospace; tabs stop every 8 spaces, or `tabSize: 4`.
-  A checkbox's, radio button's or switch's `textColor:` is its label's.
+  `.Ellipsis(EllipsisAt.Start)` (or `Middle`). Code and checksums: `.Font(FontId.Monospace)`, the system's, with
+  `.Bold()` and `.Italic()` staying monospace; tabs stop every 8 spaces, or `.TabSize(4)`.
+  A checkbox's, radio button's or switch's `.TextColor()` is its label's.
   Highlighted code, a run a token: `_code = new StyledText(text, runs)` when highlighted, each
-  `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks, key: 1, wrap: true)` with
+  `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks, key: 1).Wrap()` with
   `ReadOnlySpan<SpanLook> looks = [new(t.Text), new(t.Accent, Bold: true), ...]` a kind each; the same text costs
   a render nothing.
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
@@ -136,8 +136,8 @@ means the dialog's element (`click "Refund" button`).
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
   `SubMenu` hold `MenuItem`, `MenuCheck`, `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a
   group, lined up with the items' labels; a
-  menu that may outgrow a short window takes `scroll: ScrollMode.Vertical` and is its items' height until it can't be.
-- Drags from other apps: `onFileDrop: DropCommand` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
+  menu that may outgrow a short window takes `.Scroll(ScrollMode.Vertical)` and is its items' height until it can't be.
+- Drags from other apps: `.OnFileDrop(DropCommand)` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
   in the command;
   `ui.OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and
   `ui.Now` for anything a render shows by time. Headless: `dragfile "name"` holds one, `dropfile`, `leavedrag`.
@@ -146,7 +146,7 @@ means the dialog's element (`click "Refund" button`).
   beforehand), and `DragOutAnswer` says Copied,
   Moved or Cancelled in that command. Headless: `dragout copied` ends the last one.
 - State and input: a control holds its state in an object you keep in a field. `ui.TextField(editor, "hint")` with
-  `editor = new TextEditor()`, `onChange: EditedCommand` after each edit, `editor.Value` to read or set; `ui.Select(new
+  `editor = new TextEditor()`, `.OnChange(EditedCommand)` after each edit, `editor.Value` to read or set; `ui.Select(new
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; `.OnKey(keyState, KeyCommand)` with `keyState =
   new KeyState()`, in that command `if (keyState.Is(Keys.Enter)) ... else keyState.Handled = false;` (on a one-line
   field it gets Up, Down, Enter and Escape: a search box moving through its results). Window-wide keys:
@@ -159,23 +159,23 @@ means the dialog's element (`click "Refund" button`).
   `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
   268 million, to the pixel), `ScrollOffsetOf("key")` and
   `ScrollTo("key", y)` (where a scroller or table is, put back on Back), `BoundsOf`, `PointerIsIn("key")` and
-  `FocusIsIn("key")` (a panel closing on a timer stays while used; `onFocusChange: Msg` on a box hears the focus
+  `FocusIsIn("key")` (a panel closing on a timer stays while used; `.OnFocusChange(Msg)` on a box hears the focus
   come into it or leave it); a key
   is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
   printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;
-  `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `error: "Wrong password"`
+  `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `.Error("Wrong password")`
   on a field turns its border, and its focus ring, red and marks it invalid.
 - Files and popups: `ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
   OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
-  answers it). `using (ui.Popup(PopupPlacement.AboveEnd, onDismiss: CloseCommand))` inside the button it opens from
+  answers it). `using (ui.Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Left Right BelowEnd AboveEnd`). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
-  `windowDrag: true`.
+  `.WindowDrag()`.
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight);
   `ui.NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
   `ui.ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
   that command (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
-  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless given `textColor:`;
+  each chip's button reads "Remove <chip>". `ui.Icon(Icons.Menu)` draws in `theme.Text` unless given `.TextColor()`;
   an SVG path of any scale filling its box: `VectorPath.ParseToFit(data)`; `<circle>` and `<rect>`:
   `VectorPath.Circle(cx, cy, r)`, `VectorPath.Rect(x, y, w, h, rx)`; shapes in their own colours, one element:
   `VectorPath.Layered(24, new IconLayer(path, colour), new IconLayer(path, Gradient: ...))`, made once; a layer's
@@ -187,7 +187,7 @@ means the dialog's element (`click "Refund" button`).
 - A list to pick from (an inbox, a master-detail list): `using (ui.ListBox(label: "Orders"))` and per row
   `using (ui.ListItem(i == selected, PickCommand(i), key: id)) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
-  `using (Element<Command> list = ui.ListBox(scrollbars: true).Virtualize(count, 48))`, then first thing in it
+  `using (Element<Command> list = ui.ListBox().Scrollbars().Virtualize(count, 48))`, then first thing in it
   `VirtualWindow rows = list.RowsOnScreen;` and rows `rows.First` to `rows.End - 1`.
 - A form field: `using (ui.Field("Email address", error, "hint", key: "email")) ui.TextField(...)`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.

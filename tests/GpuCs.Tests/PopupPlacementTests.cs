@@ -24,9 +24,9 @@ internal sealed partial class PopupEndApp(PopupPlacement placement) : UiApp
         {
             using (ui.Row(key: 2, role: Role.Button, label: "Full access").Width(80).Height(24))
             {
-                using (ui.Popup(_placement, key: 3, label: "Permissions", width: 240, height: 60))
+                using (ui.Popup(_placement, key: 3, label: "Permissions").Width(240).Height(60))
                 {
-                    ui.Text("Allow commands and edits without prompts.", key: 4, wrap: true);
+                    ui.Text("Allow commands and edits without prompts.", key: 4).Wrap();
                 }
             }
         }
@@ -45,13 +45,13 @@ internal sealed partial class CardMenuApp : UiApp
             {
                 using (ui.Row(key: 3).Gap(8))
                 {
-                    ui.Text("Ask anything", key: 4, grow: true);
+                    ui.Text("Ask anything", key: 4).Grow();
                     using (ui.Row(key: 5, role: Role.Button, label: "Dictate").Size(32))
                     {
-                        using (ui.Popup(PopupPlacement.AboveEnd, key: 6, role: Role.Dialog, label: "Set up voice input",
-                                   width: 300, padding: 14))
+                        using (ui.Popup(PopupPlacement.AboveEnd, key: 6, role: Role.Dialog, label: "Set up voice input")
+                            .Width(300).Padding(14))
                         {
-                            ui.Text("Voice input needs a speech model and a microphone.", key: 7, wrap: true);
+                            ui.Text("Voice input needs a speech model and a microphone.", key: 7).Wrap();
                         }
                     }
                 }

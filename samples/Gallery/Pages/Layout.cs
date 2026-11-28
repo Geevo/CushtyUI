@@ -91,7 +91,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             "Rows and columns that space, align, grow and wrap their children, the grid, splitters, scrolling, "
             + "absolute placement, tabs and expanders. Change a setting and the boxes spring to their new places.");
         FlexCard(ui, 2);
-        using (ui.Grid(key: 3, gap: 16, columns: 2))
+        using (ui.Grid(key: 3).Gap(16).Columns(2))
         {
             GrowCard(ui, 1);
             GridCard(ui, 2);
@@ -99,13 +99,13 @@ public sealed partial class LayoutPage(GalleryApp app)
 
         WrapCard(ui, 4);
         SplitCard(ui, 5);
-        using (ui.Grid(key: 6, gap: 16, columns: 2))
+        using (ui.Grid(key: 6).Gap(16).Columns(2))
         {
             ScrollCard(ui, 1);
             PlaceCard(ui, 2);
         }
 
-        using (ui.Grid(key: 7, gap: 16, columns: 2))
+        using (ui.Grid(key: 7).Gap(16).Columns(2))
         {
             TabsCard(ui, 1);
             DisclosureCard(ui, 2);
@@ -148,15 +148,12 @@ public sealed partial class LayoutPage(GalleryApp app)
 
                 using (ui.Row(key: 4).Gap(10).AlignItems(Align.Center))
                 {
-                    ui.Text("Gap", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
-                    ui.Slider(_gap, key: 2, label: "Gap", width: 140);
+                    ui.Text("Gap", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Slider(_gap, key: 2, label: "Gap").Width(140);
                     Span<char> buffer = stackalloc char[16];
-                    ui.Text(
-                        Format(buffer, $"{_gap.Value:0} px"),
-                        key: 3,
-                        width: 40,
-                        fontSize: Look.Small,
-                        textColor: theme.MutedText);
+                    ui.Text(Format(buffer, $"{_gap.Value:0} px"), key: 3)
+                        .Width(40)
+                        .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
@@ -195,7 +192,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                             box.Height(height);
                         }
 
-                        ui.Text(Digits.AsSpan(i, 1), key: 1, bold: true, textColor: theme.OnAccent);
+                        ui.Text(Digits.AsSpan(i, 1), key: 1).Bold().TextColor(theme.OnAccent);
                     }
                 }
             }
@@ -231,13 +228,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                         .PressedFill(theme.Accent.WithAlpha(0.40f)).Radius(10)
                         .OnClick(CycleWeightCommand(i)).Grow(weight))
                     {
-                        ui.Text(
-                            text,
-                            key: 1,
-                            role: Role.Decoration,
-                            fontSize: Look.Small,
-                            bold: true,
-                            textColor: theme.Text);
+                        ui.Text(text, key: 1, role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(theme.Text);
                     }
                 }
 
@@ -245,20 +236,16 @@ public sealed partial class LayoutPage(GalleryApp app)
                     .Width(72).FillHeight().Center()
                     .Radius(10).Border(1, theme.FieldBorder))
                 {
-                    ui.Text("72 px", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
+                    ui.Text("72 px", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
             using (ui.Row(key: 2).Gap(8).AlignItems(Align.Center))
             {
                 bool even = _grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1;
-                ui.Button(EvenWeightsCommand, "Even them out", key: 1, disabled: even);
-                ui.Text(
-                    "Weights go 1, 2, 3, then back to 1.",
-                    key: 2,
-                    wrap: true,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Button(EvenWeightsCommand, "Even them out", key: 1).Disabled(even);
+                ui.Text("Weights go 1, 2, 3, then back to 1.", key: 2)
+                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
         }
     }
@@ -271,7 +258,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             "Column and row tracks, and children that span cells. "
             + "Pick a layout and the tiles move to their new cells."))
         {
-            using (ui.Segmented(key: 1, label: "Grid layout", alignSelf: Align.Start))
+            using (ui.Segmented(key: 1, label: "Grid layout").AlignSelf(Align.Start))
             {
                 for (int i = 0; i < GridPresets.Length; i++)
                 {
@@ -281,12 +268,8 @@ public sealed partial class LayoutPage(GalleryApp app)
 
             (int Column, int Row, int ColumnSpan, int RowSpan)[] cells = GridCells[_gridPreset];
             ColorF firstFill = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.16f);
-            using (ui.Grid(
-                key: 2,
-                role: Role.Group,
-                label: "Tiles",
-                gap: 8,
-                columns: 4).Rows(Track.Px(64), Track.Px(64), Track.Px(64)))
+            using (ui.Grid(key: 2, role: Role.Group, label: "Tiles")
+                .Gap(8).Columns(4).Rows(Track.Px(64), Track.Px(64), Track.Px(64)))
             {
                 for (int i = 0; i < cells.Length; i++)
                 {
@@ -309,13 +292,10 @@ public sealed partial class LayoutPage(GalleryApp app)
                             tile.Cell(column, row, columnSpan, rowSpan);
                         }
 
-                        ui.Text(
-                            GridTileNames[i],
-                            key: 1,
-                            fontSize: Look.Caption,
-                            textColor: theme.Readable(theme.MutedText, fill));
+                        ui.Text(GridTileNames[i], key: 1)
+                            .FontSize(Look.Caption).TextColor(theme.Readable(theme.MutedText, fill));
                         float valueSize = big && !ui.Below(GalleryApp.Wide) ? Look.Heading : Look.Body;
-                        ui.Text(TileValues[i], key: 2, fontSize: valueSize, bold: true);
+                        ui.Text(TileValues[i], key: 2).FontSize(valueSize).Bold();
                     }
                 }
             }
@@ -336,13 +316,10 @@ public sealed partial class LayoutPage(GalleryApp app)
             using (ui.Row(key: "layout.wrap.room")
                 .FillWidth().Gap(16).AlignItems(Align.Center).OnResize(MeasureRoomCommand))
             {
-                ui.Slider(_wrapWidth, key: 1, label: "Width", width: 320);
+                ui.Slider(_wrapWidth, key: 1, label: "Width").Width(320);
                 Span<char> buffer = stackalloc char[24];
-                ui.Text(
-                    Format(buffer, $"{WrapShown:0} px wide"),
-                    key: 2,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text(Format(buffer, $"{WrapShown:0} px wide"), key: 2)
+                    .FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (ui.Row(key: 2, role: Role.Group, label: "Tags")
@@ -351,14 +328,9 @@ public sealed partial class LayoutPage(GalleryApp app)
             {
                 for (int i = 0; i < Tags.Length; i++)
                 {
-                    ui.Text(
-                        Tags[i],
-                        key: i + 1,
-                        padding: (12, 6),
-                        fontSize: Look.Small,
-                        radius: 99,
-                        fill: theme.Surface,
-                        border: (1, theme.Border));
+                    ui.Text(Tags[i], key: i + 1)
+                        .Padding(12, 6)
+                        .Fill(theme.Surface).Radius(99).Border(1, theme.Border).FontSize(Look.Small);
                 }
             }
         }
@@ -395,10 +367,10 @@ public sealed partial class LayoutPage(GalleryApp app)
         Theme theme = ui.Theme;
         using (ui.Column(key: key).FillWidth().FillHeight().Grow().Padding(16).Gap(4).Fill(fill))
         {
-            ui.Text(name, key: 1, bold: true);
+            ui.Text(name, key: 1).Bold();
             Span<char> buffer = stackalloc char[24];
             ReadOnlySpan<char> text = size < 0 ? "Takes the rest" : Format(buffer, $"{size:0} px {unit}");
-            ui.Text(text, key: 2, fontSize: Look.Small, textColor: theme.MutedText);
+            ui.Text(text, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
         }
     }
 
@@ -421,7 +393,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                     {
                         // The bullet moved down 7 px to sit on the first line's middle.
                         ui.Box(key: 1, role: Role.Decoration).Size(6).Fill(theme.Accent).Radius(3).Translate(0, 7);
-                        ui.Text(Notes[i], key: 2, grow: true, fontSize: Look.Small, wrap: true, lineHeight: 1.4f);
+                        ui.Text(Notes[i], key: 2).Grow().FontSize(Look.Small).Wrap().LineHeight(1.4f);
                     }
                 }
             }
@@ -440,11 +412,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                         .Width(132).Height(96).Padding(12).Justify(Justify.End)
                         .Radius(12).LinearGradient(from, to, angle))
                     {
-                        ui.Text(
-                            Look.AccentNames[i % Look.AccentNames.Length],
-                            key: 1,
-                            bold: true,
-                            textColor: ColorF.White);
+                        ui.Text(Look.AccentNames[i % Look.AccentNames.Length], key: 1).Bold().TextColor(ColorF.White);
                     }
                 }
             }
@@ -491,7 +459,7 @@ public sealed partial class LayoutPage(GalleryApp app)
                     .LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                 {
-                    ui.Icon(Look.Move, key: 1, size: 22, textColor: theme.OnAccent);
+                    ui.Icon(Look.Move, key: 1).Size(22).TextColor(theme.OnAccent);
                 }
 
                 // An avatar with its badge pinned over the corner.
@@ -502,29 +470,27 @@ public sealed partial class LayoutPage(GalleryApp app)
                         .Size(56).Center()
                         .Fill(theme.RaisedSurface).Radius(28).Border(1, theme.Border))
                     {
-                        ui.Text("AL", key: 1, bold: true, textColor: theme.MutedText);
+                        ui.Text("AL", key: 1).Bold().TextColor(theme.MutedText);
                     }
 
                     using (ui.Column(key: 2)
                         .Size(22).Center().Absolute(38, -4)
                         .Fill(theme.ErrorFill).Radius(11).Border(2, theme.Surface))
                     {
-                        ui.Text("3", key: 1, fontSize: Look.Caption, bold: true, textColor: ColorF.White);
+                        ui.Text("3", key: 1).FontSize(Look.Caption).Bold().TextColor(ColorF.White);
                     }
                 }
             }
 
-            using (ui.Grid(
-                key: 2,
-                alignItems: Align.Center).Columns(Track.Px(20), Track.Fr(1), Track.Px(56)).Gap(10, 8))
+            using (ui.Grid(key: 2).AlignItems(Align.Center).Columns(Track.Px(20), Track.Fr(1), Track.Px(56)).Gap(10, 8))
             {
                 Span<char> buffer = stackalloc char[16];
-                ui.Text("x", key: 1, fontSize: Look.Small, textColor: theme.MutedText);
-                ui.Slider(_placeX, key: 2, label: "x", fillWidth: true);
-                ui.Text(Format(buffer, $"{PlaceX:0} px"), key: 3, fontSize: Look.Small, textColor: theme.MutedText);
-                ui.Text("y", key: 4, fontSize: Look.Small, textColor: theme.MutedText);
-                ui.Slider(_placeY, key: 5, label: "y", fillWidth: true);
-                ui.Text(Format(buffer, $"{PlaceY:0} px"), key: 6, fontSize: Look.Small, textColor: theme.MutedText);
+                ui.Text("x", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Slider(_placeX, key: 2, label: "x").FillWidth();
+                ui.Text(Format(buffer, $"{PlaceX:0} px"), key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text("y", key: 4).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Slider(_placeY, key: 5, label: "y").FillWidth();
+                ui.Text(Format(buffer, $"{PlaceY:0} px"), key: 6).FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
@@ -550,16 +516,11 @@ public sealed partial class LayoutPage(GalleryApp app)
             }
 
             // Keyed by the tab, so each tab's panel is an element of its own.
-            using (ui.TabPanel(key: 10 + _tab, label: SectionTabs[_tab], gap: 10, minHeight: 120))
+            using (ui.TabPanel(key: 10 + _tab, label: SectionTabs[_tab]).MinHeight(120).Gap(10))
             {
-                ui.Text(SectionTabs[_tab], key: 1, fontSize: Look.Heading, bold: true);
-                ui.Text(
-                    TabTexts[_tab],
-                    key: 2,
-                    wrap: true,
-                    lineHeight: 1.45f,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
+                ui.Text(SectionTabs[_tab], key: 1).FontSize(Look.Heading).Bold();
+                ui.Text(TabTexts[_tab], key: 2)
+                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
             }
         }
     }
@@ -585,13 +546,8 @@ public sealed partial class LayoutPage(GalleryApp app)
                 {
                     using (ui.Expander(_openQuestion == i, OpenQuestionCommand(i), Questions[i], key: i + 1))
                     {
-                        ui.Text(
-                            Answers[i],
-                            key: 1,
-                            wrap: true,
-                            lineHeight: 1.45f,
-                            fontSize: Look.Small,
-                            textColor: theme.MutedText);
+                        ui.Text(Answers[i], key: 1)
+                            .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
                     }
                 }
             }
@@ -606,7 +562,7 @@ public sealed partial class LayoutPage(GalleryApp app)
             .Padding(12, 8).AlignSelf(Align.Start)
             .Fill(StageFill(theme)).Radius(8).Border(1, theme.Border))
         {
-            ui.Text(code, key: 1, fontSize: Look.Small, textColor: theme.AccentText).Selectable();
+            ui.Text(code, key: 1).FontSize(Look.Small).TextColor(theme.AccentText).Selectable();
         }
     }
 

@@ -75,9 +75,9 @@ public sealed partial class GlassPage(GalleryApp app)
                     .Height(56).FillWidth().Padding(20, 0).Gap(16).AlignItems(Align.Center)
                     .Radius(28).Glass(look))
                 {
-                    ui.Text("Halcyon", key: 1, bold: true, fontSize: Look.Heading + 2);
+                    ui.Text("Halcyon", key: 1).FontSize(Look.Heading + 2).Bold();
                     TabLook tabLook = _droplet ? TabLook.Droplet : TabLook.Underline;
-                    using (ui.Tabs(tabLook, key: 2, label: "Sections", grow: true))
+                    using (ui.Tabs(tabLook, key: 2, label: "Sections").Grow())
                     {
                         for (int i = 0; i < Tabs.Length; i++)
                         {
@@ -107,35 +107,29 @@ public sealed partial class GlassPage(GalleryApp app)
         float width = ui.ByWidth(GalleryApp.Wide, 270, 300);
         using (ui.Column(key: 1).Width(width).Padding(18).Gap(10).Radius(22).Glass(look))
         {
-            ui.Text("Glass", key: 1, bold: true, fontSize: Look.Lead + 1);
+            ui.Text("Glass", key: 1).FontSize(Look.Lead + 1).Bold();
             ui.Switch(_solid, ToggleSolidCommand, "Reduce transparency", key: 2);
             // On glass a segmented control's selection is a droplet.
-            using (ui.Segmented(key: 3, label: "Look", fillWidth: true))
+            using (ui.Segmented(key: 3, label: "Look").FillWidth())
             {
                 for (int i = 0; i < Looks.Length; i++)
                 {
-                    ui.Segment(i == _look, PickLookCommand(i), Looks[i], key: i + 1, share: true);
+                    ui.Segment(i == _look, PickLookCommand(i), Looks[i], key: i + 1).Share();
                 }
             }
 
-            using (ui.Segmented(key: 7, label: "Tabs", fillWidth: true))
+            using (ui.Segmented(key: 7, label: "Tabs").FillWidth())
             {
                 for (int i = 0; i < TabLooks.Length; i++)
                 {
                     bool selected = _droplet == (i == 1);
-                    ui.Segment(selected, PickTabLookCommand(i), TabLooks[i], key: i + 1, share: true);
+                    ui.Segment(selected, PickTabLookCommand(i), TabLooks[i], key: i + 1).Share();
                 }
             }
 
             LookSlider(ui, 4, "Blur", _blur);
             LookSlider(ui, 5, "Bend", _bend);
-            ui.Button(
-                NotifyCommand(0),
-                "Notify",
-                ButtonKind.Primary,
-                key: 6,
-                alignSelf: Align.Start,
-                radius: 16);
+            ui.Button(NotifyCommand(0), "Notify", ButtonKind.Primary, key: 6).AlignSelf(Align.Start).Radius(16);
         }
     }
 
@@ -161,13 +155,9 @@ public sealed partial class GlassPage(GalleryApp app)
                     .HoverFill(theme.Hover)
                     .OnClick(DismissCommand(id)))
                 {
-                    ui.Text(note, key: 1, role: Role.Decoration, wrap: true, bold: true);
-                    ui.Text(
-                        "Just now",
-                        key: 2,
-                        role: Role.Decoration,
-                        fontSize: Look.Caption,
-                        textColor: theme.MutedText);
+                    ui.Text(note, key: 1, role: Role.Decoration).Bold().Wrap();
+                    ui.Text("Just now", key: 2, role: Role.Decoration)
+                        .FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
         }
@@ -188,12 +178,7 @@ public sealed partial class GlassPage(GalleryApp app)
                 .Morph("gallery-player")
                 .OnClick(TogglePlayerCommand))
             {
-                ui.Icon(
-                    _playing ? PauseIcon : PlayIcon,
-                    key: 1,
-                    role: Role.Decoration,
-                    size: 24,
-                    textColor: theme.Text);
+                ui.Icon(_playing ? PauseIcon : PlayIcon, key: 1, role: Role.Decoration).Size(24).TextColor(theme.Text);
             }
 
             return;
@@ -205,34 +190,21 @@ public sealed partial class GlassPage(GalleryApp app)
         {
             using (ui.Row(key: 1).Gap(10).AlignItems(Align.Center))
             {
-                ui.Text(
-                    "Now playing",
-                    key: 1,
-                    grow: true,
-                    bold: true,
-                    fontSize: Look.Small,
-                    textColor: theme.MutedText);
-                ui.Text(
-                    "×",
-                    key: 2,
-                    role: Role.Button,
-                    label: "Close player",
-                    padding: (9, 0),
-                    fontSize: 20,
-                    radius: 14,
-                    hoverFill: theme.Hover,
-                    pressedFill: theme.Pressed,
-                    onClick: TogglePlayerCommand);
+                ui.Text("Now playing", key: 1).Grow().FontSize(Look.Small).Bold().TextColor(theme.MutedText);
+                ui.Text("×", key: 2, role: Role.Button, label: "Close player")
+                    .Padding(9, 0)
+                    .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(14).FontSize(20)
+                    .OnClick(TogglePlayerCommand);
             }
 
-            ui.Text("Glass Hours", key: 2, fontSize: Look.Heading + 6, bold: true);
-            ui.Text("The Refractions", key: 3, textColor: theme.MutedText);
+            ui.Text("Glass Hours", key: 2).FontSize(Look.Heading + 6).Bold();
+            ui.Text("The Refractions", key: 3).TextColor(theme.MutedText);
             ui.Progress(0.42f, key: 4, label: "Position");
             using (ui.Row(key: 5).Gap(12).AlignItems(Align.Center))
             {
                 string play = _playing ? "Pause" : "Play";
-                ui.Button(TogglePlayingCommand, play, ButtonKind.Primary, key: 1, padding: (18, 8), radius: 18);
-                ui.Slider(_volume, key: 2, label: "Volume", grow: true);
+                ui.Button(TogglePlayingCommand, play, ButtonKind.Primary, key: 1).Padding(18, 8).Radius(18);
+                ui.Slider(_volume, key: 2, label: "Volume").Grow();
             }
         }
     }
@@ -268,7 +240,7 @@ public sealed partial class GlassPage(GalleryApp app)
                     .Fill(buttonFill).Radius(24).Animate(spring)
                     .Tooltip(ClusterNames[i]).OnClick(NotifyCommand(ClusterNote[i] + 1)).Disabled(!_cluster))
                 {
-                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration, size: 20, textColor: theme.Text);
+                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration).Size(20).TextColor(theme.Text);
                 }
             }
 
@@ -280,7 +252,7 @@ public sealed partial class GlassPage(GalleryApp app)
                 .Fill(mainFill).Radius(32)
                 .Tooltip(name).OnClick(ToggleClusterCommand))
             {
-                ui.Text(_cluster ? "×" : "+", key: 1, role: Role.Decoration, fontSize: 26, textColor: mainText);
+                ui.Text(_cluster ? "×" : "+", key: 1, role: Role.Decoration).FontSize(26).TextColor(mainText);
             }
         }
     }
@@ -289,9 +261,9 @@ public sealed partial class GlassPage(GalleryApp app)
     {
         using (ui.Row(key: key).Gap(10).AlignItems(Align.Center))
         {
-            ui.Text(label, key: "label", width: 44, fontSize: Look.Small);
-            ui.Slider(state, key: 1, grow: true).LabelledBy("label");
-            ui.Text($"{state.Value:F0}", key: 2, width: 26, fontSize: Look.Small, textAlign: TextAlign.End);
+            ui.Text(label, key: "label").Width(44).FontSize(Look.Small);
+            ui.Slider(state, key: 1).Grow().LabelledBy("label");
+            ui.Text($"{state.Value:F0}", key: 2).Width(26).FontSize(Look.Small).TextAlign(TextAlign.End);
         }
     }
 
@@ -314,8 +286,8 @@ public sealed partial class GlassPage(GalleryApp app)
             bool dark = ui.Theme.IsDark;
             ColorF refraction = dark ? new ColorF(1f, 1f, 1f, 0.75f) : new ColorF(0.10f, 0.09f, 0.30f, 0.85f);
             ColorF liquid = dark ? new ColorF(1f, 0.92f, 0.3f, 0.8f) : new ColorF(0.45f, 0.05f, 0.30f, 0.85f);
-            ui.Text("refraction", key: 1, fontSize: 88, bold: true, textColor: refraction, absolute: (380, 480));
-            ui.Text("liquid", key: 2, fontSize: 120, bold: true, textColor: liquid, absolute: (600, 700));
+            ui.Text("refraction", key: 1).Absolute(380, 480).FontSize(88).Bold().TextColor(refraction);
+            ui.Text("liquid", key: 2).Absolute(600, 700).FontSize(120).Bold().TextColor(liquid);
             ui.Box(key: 3).Width(1300).Height(22).Absolute(0, 880).Fill(new ColorF(1f, 1f, 1f, 0.6f));
             ui.Box(key: 4).Width(1300).Height(8).Absolute(0, 930).Fill(new ColorF(0.05f, 0.05f, 0.05f, 0.8f));
         }

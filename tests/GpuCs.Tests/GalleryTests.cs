@@ -619,7 +619,7 @@ public class GalleryTests
         host.Settle();
         string code = host.TextInput.Clipboard;
         await Assert.That(code).StartsWith("using (Card(");
-        await Assert.That(code).Contains("onClick: PressLinkCommand");
+        await Assert.That(code).Contains(".OnClick(PressLinkCommand)");
         await Assert.That(code).Contains("private void PressLink() => _linkClicks++;");
         await Assert.That(code).Contains("private int _linkClicks;");
         await Assert.That(code).DoesNotContain("public void Render(");
