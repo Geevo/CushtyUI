@@ -723,6 +723,19 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png");
     }
 
+    // A fenced code block before the definitions stopped them all: the text drawn as "See [the guide][g]."
+    [Test]
+    public async Task ACodeBlockBeforeTheReferencesLeavesThemRead()
+    {
+        string html = Html("See [the guide][g] and [more][m].\n\n```\n[x]: no.md\n```\n[g]: docs/guide.md\n\n"
+            + "    [y]: indented.md\n[m]: more.md");
+        await Assert.That(html).Contains(
+            "See <a href=\"docs/guide.md\">the guide</a> and <a href=\"more.md\">more</a>.");
+        await Assert.That(html).Contains("[x]: no.md");
+        await Assert.That(html).Contains("[y]: indented.md");
+        await Assert.That(html).DoesNotContain("guide.md</p>");
+    }
+
     // A <script> or a <style> on its own line was dropped but left an empty paragraph, 22 px tall.
     [Test]
     public async Task HtmlThatGoesLeavesNoParagraph()

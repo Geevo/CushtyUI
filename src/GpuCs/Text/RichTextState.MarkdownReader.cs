@@ -55,7 +55,7 @@ public sealed partial class RichTextState
         }
 
         // The reference definitions, [label]: address "title", each on a line of its own outside code, after a blank
-        // line, a heading or another definition, as one can't go on a paragraph; the first of a label holds.
+        // line, a heading, a code block or another definition, as one can't go on a paragraph; the first holds.
         private void FindDefinitions(ReadOnlySpan<char> markdown)
         {
             int position = 0;
@@ -71,7 +71,8 @@ public sealed partial class RichTextState
                 if (indent < 4 && (rest.StartsWith("```") || rest.StartsWith("~~~")))
                 {
                     fence = fence == '\0' ? rest[0] : (rest[0] == fence ? '\0' : fence);
-                    canStart = false;
+                    // A closing fence ends its block, so a definition can follow it at once.
+                    canStart = fence == '\0';
                 }
                 else if (fence == '\0'
                     && canStart
@@ -83,7 +84,9 @@ public sealed partial class RichTextState
                 }
                 else
                 {
-                    canStart = fence == '\0' && (rest.IsEmpty || rest[0] == '#');
+                    // An indented line where a block could start is code, which a definition can follow too.
+                    bool indentedCode = indent >= 4 && canStart;
+                    canStart = fence == '\0' && (rest.IsEmpty || rest[0] == '#' || indentedCode);
                 }
 
                 if (newline < 0)
