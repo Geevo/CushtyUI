@@ -971,11 +971,14 @@ public sealed partial class ElementTree<TMsg>
     private const float SelectionScrollAt = 1;
 
     /// <summary>
-    /// While a selection is dragged above or below the box its text scrolls in, scrolls that box a step of
-    /// <paramref name="dt"/> seconds, faster the further past its edge the pointer is, and first extends the selection
-    /// to what the last step brought under the pointer. A <c>Scroll()</c> box moves itself; a box that scrolls itself
-    /// is sent its <c>OnWheel</c> message with the step as the wheel's delta, in <paramref name="message"/>. False when
-    /// the pointer is within the box or it can't go further that way: nothing to repeat.
+    /// While a selection is dragged past an edge of the box its text scrolls in, above or below it or to either side,
+    /// scrolls that box a step of <paramref name="dt"/> seconds, faster the further past its edge the pointer is, and
+    /// first extends the selection to what the last step brought under the pointer. Each way goes by the nearest box
+    /// around the text that scrolls that way, so text in a box scrolling sideways inside a page scrolling down
+    /// scrolls both. A <c>Scroll()</c> box moves itself; a box that scrolls itself is sent its <c>OnWheel</c> message
+    /// with the step as the wheel's delta, in <paramref name="message"/>, both ways in one when it scrolls both, and
+    /// only the one going up or down when two such boxes would each want one. False when the pointer is within the
+    /// box or it can't go further that way: nothing to repeat.
     /// </summary>
     public bool SelectionAutoScroll(float dt, double now, out bool deliver, out TMsg message)
     {
@@ -988,71 +991,143 @@ public sealed partial class ElementTree<TMsg>
 
         _now = now;
         SelectionPointerMove(_selPoint.X, _selPoint.Y, Snapshot);
-        int scroller = _selRoot;
-        while (scroller >= 0
-            && ((_nodes[scroller].Layout.Scroll | _nodes[scroller].Layout.ScrollsItself) & ScrollMode.Vertical) == 0)
+        int down = SelectionScroller(ScrollMode.Vertical);
+        int across = SelectionScroller(ScrollMode.Horizontal);
+        float stepY = SelectionScrollStep(down, ScrollMode.Vertical, dt);
+        float stepX = SelectionScrollStep(across, ScrollMode.Horizontal, dt);
+        bool moved = false;
+        int wheeled = -1;
+        Vector2 wheelDelta = Vector2.Zero;
+        bool oneBox = down == across;
+        if (stepY != 0)
         {
-            scroller = _nodes[scroller].Parent;
-        }
-
-        if (scroller < 0 || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds))
-        {
-            return false;
-        }
-
-        Snapshot.TryMapToLocal(scroller + 1, _selPoint.X, _selPoint.Y, out Vector2 point);
-        // How far past the edge the pointer is, from a px inside it, up (negative) or down.
-        float past = 0;
-        if (point.Y < bounds.Y + SelectionScrollAt)
-        {
-            past = -(bounds.Y + SelectionScrollAt - point.Y);
-        }
-        else if (point.Y > bounds.Bottom - SelectionScrollAt)
-        {
-            past = point.Y - (bounds.Bottom - SelectionScrollAt);
-        }
-
-        if (past == 0)
-        {
-            return false;
-        }
-
-        float counted = MathF.Max(MathF.Abs(past), SelectionScrollLeast);
-        float speed = MathF.Min(SelectionScrollRate * counted, SelectionScrollMax);
-        float step = MathF.CopySign(speed, past) * dt;
-        if ((_nodes[scroller].Layout.Scroll & ScrollMode.Vertical) != 0)
-        {
-            Snapshot.TryGetScrollOffset(scroller + 1, out Vector2 offset);
-            float max = _nodes[scroller].HasSentExtent
-                ? _nodes[scroller].SentExtent.Y - _nodes[scroller].Rect.Height
-                : 0;
-            if (step < 0 ? offset.Y <= 0.5f : offset.Y >= max - 0.5f)
+            // One box scrolling both ways the same way takes both steps at once.
+            bool sameKind = ScrollsNatively(down, ScrollMode.Vertical)
+                == ScrollsNatively(across, ScrollMode.Horizontal);
+            bool both = oneBox && sameKind;
+            float alongX = both ? stepX : 0;
+            if (both)
             {
-                return false;
+                stepX = 0;
             }
 
-            Send(CompositorCommand.ScrollWithin(scroller + 1, 0, step, now));
-            return true;
+            if (ScrollsNatively(down, ScrollMode.Vertical))
+            {
+                Send(CompositorCommand.ScrollWithin(down + 1, alongX, stepY, now));
+                moved = true;
+            }
+            else
+            {
+                wheeled = down;
+                wheelDelta = new Vector2(alongX, stepY);
+            }
         }
 
-        int handler = HandlerAbove(scroller, InputKind.Wheel);
+        if (stepX != 0)
+        {
+            if (ScrollsNatively(across, ScrollMode.Horizontal))
+            {
+                Send(CompositorCommand.ScrollWithin(across + 1, stepX, 0, now));
+                moved = true;
+            }
+            else if (wheeled < 0)
+            {
+                wheeled = across;
+                wheelDelta = new Vector2(stepX, 0);
+            }
+        }
+
+        if (wheeled < 0)
+        {
+            return moved;
+        }
+
+        int handler = HandlerAbove(wheeled, InputKind.Wheel);
         if (handler < 0)
         {
-            return false;
+            return moved;
         }
 
         WheelState wheel = _inputs[handler].Wheel!;
-        wheel.Delta = new Vector2(0, step);
+        wheel.Delta = wheelDelta;
         wheel.Point = LocalPoint(handler, PresentedRect(handler), _selPoint.X, _selPoint.Y);
         wheel.Modifiers = KeyModifiers.None;
         if (!wheel.Fire())
         {
-            return false;
+            return moved;
         }
 
         deliver = true;
         message = _inputs[handler].WheelMessage;
         return true;
+    }
+
+    // The nearest box around the selection's text, or the text's own, that scrolls along axis, natively or itself.
+    private int SelectionScroller(ScrollMode axis)
+    {
+        int scroller = _selRoot;
+        while (scroller >= 0 && ((_nodes[scroller].Layout.Scroll | _nodes[scroller].Layout.ScrollsItself) & axis) == 0)
+        {
+            scroller = _nodes[scroller].Parent;
+        }
+
+        return scroller;
+    }
+
+    // Whether scroller is a Scroll() box along axis, which the compositor moves, rather than one that scrolls itself.
+    private bool ScrollsNatively(int scroller, ScrollMode axis) =>
+        scroller >= 0 && (_nodes[scroller].Layout.Scroll & axis) != 0;
+
+    // The px scroller goes along axis this step with the pointer where it is: back (negative), on, or none when the
+    // pointer is within it that way or a Scroll() box is at its end.
+    private float SelectionScrollStep(int scroller, ScrollMode axis, float dt)
+    {
+        if (scroller < 0 || !Snapshot!.TryGetBounds(scroller + 1, out RectF bounds))
+        {
+            return 0;
+        }
+
+        Snapshot.TryMapToLocal(scroller + 1, _selPoint.X, _selPoint.Y, out Vector2 point);
+        bool vertical = axis == ScrollMode.Vertical;
+        float at = vertical ? point.Y : point.X;
+        float start = (vertical ? bounds.Y : bounds.X) + SelectionScrollAt;
+        float end = (vertical ? bounds.Bottom : bounds.Right) - SelectionScrollAt;
+        // How far past the edge the pointer is, from a px inside it, back (negative) or on.
+        float past = 0;
+        if (at < start)
+        {
+            past = -(start - at);
+        }
+        else if (at > end)
+        {
+            past = at - end;
+        }
+
+        if (past == 0)
+        {
+            return 0;
+        }
+
+        float counted = MathF.Max(MathF.Abs(past), SelectionScrollLeast);
+        float speed = MathF.Min(SelectionScrollRate * counted, SelectionScrollMax);
+        float step = MathF.CopySign(speed, past) * dt;
+        if (!ScrollsNatively(scroller, axis))
+        {
+            return step;
+        }
+
+        Snapshot.TryGetScrollOffset(scroller + 1, out Vector2 offset);
+        float scrolled = vertical ? offset.Y : offset.X;
+        float max = 0;
+        if (_nodes[scroller].HasSentExtent)
+        {
+            max = vertical
+                ? _nodes[scroller].SentExtent.Y - _nodes[scroller].Rect.Height
+                : _nodes[scroller].SentExtent.X - _nodes[scroller].Rect.Width;
+        }
+
+        bool atEnd = step < 0 ? scrolled <= 0.5f : scrolled >= max - 0.5f;
+        return atEnd ? 0 : step;
     }
 
     private bool SelectionPointerUp()

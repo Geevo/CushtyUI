@@ -60,6 +60,51 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
     }
 }
 
+// One line 1,200 px wide in a box 200 px wide: a Scroll(Both) box, or one that scrolls itself both ways by its OnWheel.
+internal sealed class WideLineApp : UiApp<ReaderMsg>
+{
+    public const float ViewWidth = 200;
+    public const float LineWidth = 1200;
+    public static readonly string Line = string.Join(' ', Enumerable.Range(0, 20).Select(word => $"Word{word}"));
+    public bool SelfScrolls;
+    public float Left, Down;
+    private readonly WheelState _wheel = new();
+
+    protected override void Render(Ui<ReaderMsg> ui)
+    {
+        ui.Root.Padding(0);
+        if (!SelfScrolls)
+        {
+            using (ui.Column(key: "view", role: Role.Group, label: "Text", width: ViewWidth, height: 100)
+                .Scroll(ScrollMode.Both)
+                .Selectable())
+            {
+                ui.Text(Line, key: 1, width: LineWidth, height: 20);
+                ui.Text("Below", key: 2, width: LineWidth, height: 200);
+            }
+
+            return;
+        }
+
+        using (ui.Column(key: "view", role: Role.Group, label: "Text", width: ViewWidth, height: 100)
+            .ScrollsItself(ScrollMode.Both)
+            .OnWheel(_wheel, new ReaderMsg(1)))
+        {
+            using (ui.Column(key: "line", width: LineWidth).Translate(-Left, -Down).Selectable())
+            {
+                ui.Text(Line, key: 1, width: LineWidth, height: 20);
+                ui.Text("Below", key: 2, width: LineWidth, height: 200);
+            }
+        }
+    }
+
+    protected override void Update(UiContext ui, ReaderMsg message)
+    {
+        Left = Math.Clamp(Left + _wheel.Delta.X, 0, LineWidth - ViewWidth);
+        Down = Math.Clamp(Down + _wheel.Delta.Y, 0, 120);
+    }
+}
+
 public class SelectionAutoScrollTests
 {
     private static string Selected(LinesApp app)
@@ -177,5 +222,37 @@ public class SelectionAutoScrollTests
         host.Settle();
         await Assert.That(app.Top).IsEqualTo(0);
         await Assert.That(Selected(app)).IsEqualTo(before);
+    }
+
+    // A selection dragged past the right of a box that scrolls sideways scrolls it that way, a Scroll() box by
+    // itself and one that scrolls itself by its wheel message, and not down, as the pointer is within it that way.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ASelectionDraggedPastABoxsSideScrollsItSideways(bool selfScrolls)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WideLineApp { SelfScrolls = selfScrolls };
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        using (host)
+        {
+            host.Settle();
+            float right = WideLineApp.ViewWidth + 50;
+            host.PointerDown(1, 10);
+            host.PointerMove(right, 10);
+            host.Advance(1);
+            host.PointerUp(right, 10);
+            host.Snapshot.TryGetScrollOffset(host.Find("Text").VisualId, out System.Numerics.Vector2 offset);
+            float across = selfScrolls ? app.Left : offset.X;
+            float down = selfScrolls ? app.Down : offset.Y;
+            char[] buffer = new char[256];
+            int length = app.Tree.GetSelectedText(ref buffer);
+            string selected = new(buffer, 0, length);
+            // 50 px past for a second, about 500 px.
+            await Assert.That(across).IsBetween(300f, 700f);
+            await Assert.That(down).IsEqualTo(0f);
+            await Assert.That(selected).StartsWith("Word0 ");
+            await Assert.That(selected).Contains("Word9").Because(selected);
+        }
     }
 }
