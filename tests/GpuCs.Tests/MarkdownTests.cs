@@ -694,4 +694,32 @@ public class MarkdownTests
 
         protected override void Update(UiContext ui, PickMsg message) { }
     }
+
+    // A README's badges by reference, ![build][b] with [b]: <badge.svg> further down, were drawn as their text, and
+    // the definitions as lines of text.
+    [Test]
+    public async Task AMarkdownDocumentResolvesReferences()
+    {
+        string html = Html(
+            "See [the docs][d], [Docs][], [DOCS] and [missing][x].\n\n"
+            + "[d]: https://docs.example \"The docs\"\n[docs]: <https://docs.example/>\n\n"
+            + "```\n[code]: kept\n```\n\nAfter.");
+        await Assert.That(html).Contains(
+            "See <a href=\"https://docs.example\">the docs</a>, <a href=\"https://docs.example/\">Docs</a>, "
+            + "<a href=\"https://docs.example/\">DOCS</a> and [missing][x].");
+        await Assert.That(html).DoesNotContain("]: https");
+        await Assert.That(html).Contains("[code]: kept");
+        await Assert.That(html).Contains("<p>After.</p>");
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ImageApp("[![build][b]](https://ci.example) ![by reference][logo]\n\n[b]: badge.png\n"
+            + "[LOGO]: <logo.png>");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("by reference", Role.Image).Bounds.Width).IsEqualTo(300);
+        host.Click("build", Role.Link);
+        host.Settle();
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
+        await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png");
+    }
 }

@@ -18,14 +18,30 @@ public sealed partial class RichTextState
         private bool _indented; // the open code block is indented, not fenced
         private int _pendingBlanks; // blank lines inside an indented code block, not yet known to be in it
 
+        private Dictionary<string, string>? _references; // a reference definition's label, normalised: its address
+        private HashSet<int>? _definitionLines; // the lines that are definitions, read and not shown
+
         public void Read(ReadOnlySpan<char> markdown)
         {
+            if (markdown.Contains("]:", StringComparison.Ordinal))
+            {
+                FindDefinitions(markdown);
+            }
+
             int position = 0;
-            while (position <= markdown.Length)
+            for (int lineIndex = 0; position <= markdown.Length; lineIndex++)
             {
                 int newline = markdown[position..].IndexOfAny('\n', '\r');
                 int end = newline < 0 ? markdown.Length : position + newline;
-                Line(markdown[position..end]);
+                if (_definitionLines != null && _definitionLines.Contains(lineIndex))
+                {
+                    Flush();
+                }
+                else
+                {
+                    Line(markdown[position..end]);
+                }
+
                 if (newline < 0)
                 {
                     break;
@@ -36,6 +52,122 @@ public sealed partial class RichTextState
             }
 
             Flush();
+        }
+
+        // The reference definitions, [label]: address "title", each on a line of its own outside code, after a blank
+        // line, a heading or another definition, as one can't go on a paragraph; the first of a label holds.
+        private void FindDefinitions(ReadOnlySpan<char> markdown)
+        {
+            int position = 0;
+            bool canStart = true;
+            char fence = '\0';
+            for (int lineIndex = 0; position <= markdown.Length; lineIndex++)
+            {
+                int newline = markdown[position..].IndexOfAny('\n', '\r');
+                int end = newline < 0 ? markdown.Length : position + newline;
+                ReadOnlySpan<char> line = markdown[position..end];
+                int indent = Indent(line, out int at);
+                ReadOnlySpan<char> rest = line[at..];
+                if (indent < 4 && (rest.StartsWith("```") || rest.StartsWith("~~~")))
+                {
+                    fence = fence == '\0' ? rest[0] : (rest[0] == fence ? '\0' : fence);
+                    canStart = false;
+                }
+                else if (fence == '\0'
+                    && canStart
+                    && indent < 4
+                    && Definition(rest, out string? label, out string? address))
+                {
+                    (_definitionLines ??= []).Add(lineIndex);
+                    (_references ??= new Dictionary<string, string>(StringComparer.Ordinal)).TryAdd(label!, address!);
+                }
+                else
+                {
+                    canStart = fence == '\0' && (rest.IsEmpty || rest[0] == '#');
+                }
+
+                if (newline < 0)
+                {
+                    break;
+                }
+
+                position = end
+                    + (markdown[end] == '\r' && end + 1 < markdown.Length && markdown[end + 1] == '\n' ? 2 : 1);
+            }
+        }
+
+        // [label]: address, or <address>, with an optional title after it, and nothing else on the line.
+        private static bool Definition(ReadOnlySpan<char> line, out string? label, out string? address)
+        {
+            label = address = null;
+            int close = line.IndexOf("]:", StringComparison.Ordinal);
+            if (line.IsEmpty || line[0] != '[' || close < 2 || line[1..close].ContainsAny('[', ']'))
+            {
+                return false;
+            }
+
+            label = Label(line[1..close]);
+            ReadOnlySpan<char> rest = line[(close + 2)..].Trim();
+            ReadOnlySpan<char> destination;
+            ReadOnlySpan<char> after;
+            if (rest.StartsWith("<"))
+            {
+                int end = rest.IndexOf('>');
+                if (end < 0)
+                {
+                    return false;
+                }
+
+                destination = rest[1..end];
+                after = rest[(end + 1)..].Trim();
+            }
+            else
+            {
+                int end = rest.IndexOfAny(' ', '\t');
+                destination = end < 0 ? rest : rest[..end];
+                after = end < 0 ? [] : rest[end..].Trim();
+            }
+
+            char titleClose = !after.IsEmpty && after[0] == '(' ? ')' : '"';
+            if (!after.IsEmpty && after[0] == '\'')
+            {
+                titleClose = '\'';
+            }
+
+            bool titled = after.IsEmpty
+                || (after.Length >= 2 && after[0] is '"' or '\'' or '(' && after[^1] == titleClose);
+            if (destination.IsEmpty || label.Length == 0 || !titled)
+            {
+                return false;
+            }
+
+            address = MarkdownInline.HtmlDecode(destination.ToString());
+            return true;
+        }
+
+        // A label as references match it: trimmed, its spaces one, case folded.
+        internal static string Label(ReadOnlySpan<char> label)
+        {
+            var normal = new System.Text.StringBuilder(label.Length);
+            bool space = false;
+            foreach (char character in label.Trim())
+            {
+                if (char.IsWhiteSpace(character))
+                {
+                    space = true;
+                    continue;
+                }
+
+                if (space)
+                {
+                    normal.Append(' ');
+                    space = false;
+                }
+
+                normal.Append(char.ToUpperInvariant(char.ToLowerInvariant(character)));
+            }
+
+            return normal.ToString();
         }
 
         // Columns of leading space, a tab going on to the next multiple of 4, and where the text after it starts.
@@ -479,7 +611,7 @@ public sealed partial class RichTextState
             else
             {
                 string text = _raw.ToString().TrimEnd();
-                new MarkdownInline(_document, 0).Read(text);
+                new MarkdownInline(_document, 0) { References = _references }.Read(text);
             }
 
             _document.AppendRaw(BlockSeparator, _document.NewTerminator(_kind, _level));
@@ -500,7 +632,7 @@ public sealed partial class RichTextState
 
         private struct Bracket
         {
-            public int Pos, Delimiters;
+            public int Pos, Delimiters, Source; // Source: where its text starts in what is read
             public bool Active, Image;
         }
 
@@ -511,6 +643,9 @@ public sealed partial class RichTextState
         private readonly List<bool> _dead = [];
         private readonly List<Delimiter> _delims = [];
         private readonly List<Bracket> _brackets = [];
+
+        // The document's reference definitions, by label (MarkdownReader.Label), or null for none.
+        public Dictionary<string, string>? References { get; init; }
         private int _underline, _bold, _italic, _struck, _code; // HTML tags open
 
         // What keeps a block's reading in proportion to its length, each once a walk over the rest of the line per
@@ -560,7 +695,13 @@ public sealed partial class RichTextState
                         position = Run(text, position);
                         continue;
                     case '[':
-                        _brackets.Add(new Bracket { Pos = _chars.Count, Delimiters = _delims.Count, Active = true });
+                        _brackets.Add(new Bracket
+                        {
+                            Pos = _chars.Count,
+                            Delimiters = _delims.Count,
+                            Source = position + 1,
+                            Active = true,
+                        });
                         Emit('[');
                         position++;
                         continue;
@@ -571,6 +712,7 @@ public sealed partial class RichTextState
                         {
                             Pos = _chars.Count,
                             Delimiters = _delims.Count,
+                            Source = position + 2,
                             Active = true,
                             Image = true
                         });
@@ -1038,7 +1180,12 @@ public sealed partial class RichTextState
 
             Bracket bracket = _brackets[^1];
             _brackets.RemoveAt(_brackets.Count - 1);
-            if (!bracket.Active || !Destination(text, position + 1, out string? address, out int after))
+            string? address = null;
+            int after = position + 1;
+            bool linked = bracket.Active
+                && (Destination(text, position + 1, out address, out after)
+                    || Reference(text, bracket.Source, position, out address, out after));
+            if (!linked)
             {
                 Emit(']');
                 return position + 1;
@@ -1065,6 +1212,39 @@ public sealed partial class RichTextState
             }
 
             return after;
+        }
+
+        // After the "]" at close, "[label]", "[]" (the text is the label) or nothing (the same), a reference defined.
+        private bool Reference(string text, int textStart, int close, out string? address, out int after)
+        {
+            address = null;
+            after = close + 1;
+            if (References == null)
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> label = text.AsSpan(textStart, close - textStart);
+            if (after < text.Length && text[after] == '[')
+            {
+                // A label is 999 characters at most, so "[a][" over and over searches no further than that each.
+                ReadOnlySpan<char> within = text.AsSpan(after + 1, Math.Min(1000, text.Length - after - 1));
+                int length = within.IndexOf(']');
+                if (length < 0 || within[..length].Contains('['))
+                {
+                    return false;
+                }
+
+                int end = after + 1 + length;
+                if (end > after + 1)
+                {
+                    label = text.AsSpan(after + 1, end - after - 1);
+                }
+
+                after = end + 1;
+            }
+
+            return label.Length <= 999 && References.TryGetValue(MarkdownReader.Label(label), out address);
         }
 
         // "(" address, an optional title, ")".
@@ -1196,7 +1376,7 @@ public sealed partial class RichTextState
             return address.Length > 0;
         }
 
-        private static string HtmlDecode(string text)
+        internal static string HtmlDecode(string text)
         {
             if (!text.Contains('&'))
             {

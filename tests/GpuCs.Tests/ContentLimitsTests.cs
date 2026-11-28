@@ -118,6 +118,8 @@ public class ContentLimitsTests
         ("angles with text, 4.4 s", size => Repeat("<x ", 5 * size) + ">"),
         ("bare address parentheses, 6.7 s", size => "http://a.b" + new string(')', 10 * size)),
         ("bare addresses in one run, 6.2 s", size => Repeat("(http://a", size)),
+        ("references left open", size => Repeat("[a][", size) + "\n\n[a]: u"),
+        ("scripts left open", size => Repeat("<script>", size)),
     ];
 
     [Test]
