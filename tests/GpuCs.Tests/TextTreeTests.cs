@@ -314,7 +314,8 @@ public class TextTreeTests
     }
 
     // The spans were made, characters and all, as the next element was added: by then that element had started its
-    // own text, so the label after the paragraph read "Afteralpha beta gamma", and the first span took its line.
+    // own text, so the label after the paragraph read "Afteralpha beta gamma", and the first span took its line; with
+    // the characters written in the call, the paragraph's length ran to the arena's end and took the label's text.
     [Test]
     public async Task TheElementAfterAStyledParagraphKeepsItsTextAndLine()
     {
@@ -329,18 +330,23 @@ public class TextTreeTests
         ui.FlushStyledSpans();
         var spans = new List<string>();
         var labels = new List<string>();
+        var paragraphs = new List<string>();
         var spanFiles = new List<string?>();
         var labelLines = new List<int>();
         for (int index = 0; index < ui.Count; index++)
         {
             ref ElementDesc<Msg> desc = ref ui.Items[index];
-            if (!desc.HasText || desc.IsParagraph)
+            if (!desc.HasText)
             {
                 continue;
             }
 
             string text = new(ui.Chars.AsSpan(desc.TextStart, desc.TextLength));
-            if (desc.IsSpan)
+            if (desc.IsParagraph)
+            {
+                paragraphs.Add(text);
+            }
+            else if (desc.IsSpan)
             {
                 spans.Add(text);
                 spanFiles.Add(desc.SourceFile);
@@ -353,6 +359,7 @@ public class TextTreeTests
         }
 
         await Assert.That(string.Join("|", labels)).IsEqualTo("After|3 more");
+        await Assert.That(string.Join("|", paragraphs)).IsEqualTo("alpha beta gamma|alpha beta gamma");
         await Assert.That(string.Join("|", spans)).IsEqualTo("alpha| beta |gamma|alpha| beta |gamma");
         await Assert.That(labelLines.All(line => line > 0)).IsTrue();
         await Assert.That(spanFiles.All(file => file == null)).IsTrue();
@@ -445,6 +452,48 @@ public class TextTreeTests
         await Assert.That(restyledAsked).IsTrue();
         await Assert.That(asked).IsEqualTo(taken);
         await Assert.That(ParagraphText(tree)).IsEqualTo("alpha beta gamma");
+    }
+
+    // The spans take the paragraph's colour and decoration where their look gives none: a paragraph whose colour or
+    // underline changed, with the same text and looks, kept spans of the old colour and asked for no render.
+    [Test]
+    public async Task AParagraphRecolouredTakesItsSpansAgain()
+    {
+        var (tree, ui, _) = Make();
+        ColorF red = new(0.8f, 0.1f, 0.1f, 1);
+        ColorF grey = new(0.5f, 0.5f, 0.5f, 1);
+        ColorF green = new(0.1f, 0.6f, 0.1f, 1);
+        ReadOnlySpan<SpanLook> looks = [new(red), new(Bold: true)];
+        ui.Reset(400, 300);
+        ui.Paragraph(Greeting, looks, key: 1).TextColor(grey);
+        ui.FlushStyledSpans();
+        tree.Update(ui, 0);
+        tree.TakeRenderRequest();
+        ui.Reset(400, 300);
+        ui.Paragraph(Greeting, looks, key: 1).TextColor(green);
+        ui.FlushStyledSpans();
+        tree.Update(ui, 1);
+        bool recolouredAsked = tree.TakeRenderRequest();
+        // The render it asked for gives the spans, which are kept again from the next.
+        ui.Reset(400, 300);
+        ui.Paragraph(Greeting, looks, key: 1).TextColor(green);
+        ui.FlushStyledSpans();
+        tree.Update(ui, 2);
+        bool givenAsked = tree.TakeRenderRequest();
+        ui.Reset(400, 300);
+        ui.Paragraph(Greeting, looks, key: 1).TextColor(green);
+        ui.FlushStyledSpans();
+        tree.Update(ui, 3);
+        bool keptAsked = tree.TakeRenderRequest();
+        ui.Reset(400, 300);
+        ui.Paragraph(Greeting, looks, key: 1).TextColor(green).Underline();
+        ui.FlushStyledSpans();
+        tree.Update(ui, 4);
+        bool underlinedAsked = tree.TakeRenderRequest();
+        await Assert.That(recolouredAsked).IsTrue();
+        await Assert.That(givenAsked).IsFalse();
+        await Assert.That(keptAsked).IsFalse();
+        await Assert.That(underlinedAsked).IsTrue();
     }
 
     // The 7-Zip port's preview of a 250 KB file, about 25,000 spans, cost about 49 ms of the tree's time every render,

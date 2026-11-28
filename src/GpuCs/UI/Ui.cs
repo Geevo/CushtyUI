@@ -2758,16 +2758,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Items[_stack[_depth]];
         if (desc.IsParagraph)
         {
-            // Its text is the spans' text, which they appended one after another.
+            // Its text is the spans' text, which they appended one after another: up to the last span's end, not the
+            // arena's, which may hold the next element's text already (a styled paragraph's spans are made late).
+            int end = desc.TextStart;
             for (int span = desc.FirstChild; span >= 0; span = Items[span].NextSibling)
             {
                 if (!Items[span].IsSpan)
                 {
                     throw new InvalidOperationException("A Paragraph() holds only Span()s.");
                 }
+
+                end = Items[span].TextStart + Items[span].TextLength;
             }
 
-            desc.TextLength = CharCount - desc.TextStart;
+            desc.TextLength = end - desc.TextStart;
         }
     }
 }

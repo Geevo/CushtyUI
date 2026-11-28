@@ -322,8 +322,23 @@ public class UiAnalyzerTests
             row.Fill(NextTint.Value);
         }
 
+        // A field reached through a call: the if calls it twice and the chain once.
+        if (NextPalette().Tint.HasValue)
+        {
+            row.Fill(NextPalette().Tint.Value);
+        }
+
+        // A field reached through fields only reads the same either way.
+        if (_palette.Tint.HasValue) // GPUCS010
+        {
+            row.Fill(_palette.Tint.Value);
+        }
+
         ui.Box(key: 2).Center(_busy).Fill(tint);
         """, helpers: """
         private static ColorF? NextTint => null;
+        private sealed class Palette { public ColorF? Tint; }
+        private readonly Palette _palette = new();
+        private static Palette NextPalette() => new();
         """);
 }

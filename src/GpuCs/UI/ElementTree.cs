@@ -955,6 +955,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // A paragraph whose spans are the same StyledText and looks it had, in the same place in the tree,
         // keeps them as they are: a highlighted file is thousands of spans, each costing every render.
         bool keepsSpans = KeepsSpans(index, ref desc, animated, own, spring, disabled, inert, clipAncestor);
+        if (desc.IsParagraph)
+        {
+            _nodes[index].Decoration = desc.Decoration;
+        }
+
         bool spansLeftOut = desc.SpansKept && desc.FirstChild < 0;
         {
             ref Node node = ref _nodes[index];
@@ -1533,7 +1538,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // Whether a paragraph of a StyledText keeps the spans it has: the version is the one its spans were taken at,
-    // and nothing they take from it or the update has changed, its text style, the theme, what it inherits.
+    // and nothing they take from it or the update has changed, its text style, colour and decoration, the theme, what
+    // it inherits. (A paragraph's node keeps its decoration, as a span's does, for this.)
     private bool KeepsSpans(
         int index,
         ref ElementDesc<TMsg> desc,
@@ -1554,6 +1560,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && !_themeChanged
             && _texts[index] is { } layout
             && layout.Style == desc.Text
+            && node.Paint.TextColor == desc.Paint.TextColor
+            && node.Decoration == desc.Decoration
             && node.Animated == animated
             && node.OwnSpring == own
             && node.Spring == spring

@@ -652,11 +652,38 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             Diagnostic.Create(SetterInAnIf, statement.IfKeyword.GetLocation(), name + "(...)", given, "null"));
     }
 
-    // Whether reading the nullable once in place of twice changes nothing: a local, a parameter or a field. A property
-    // or a call may do something each time it's read, so the chain would do less than the if.
-    private static bool ReadsFreely(SyntaxNodeAnalysisContext context, ExpressionSyntax nullable) =>
-        context.SemanticModel.GetSymbolInfo(nullable, context.CancellationToken).Symbol
-            is ILocalSymbol or IParameterSymbol or IFieldSymbol;
+    // Whether reading the nullable once in place of twice changes nothing: a local, a parameter, or a field reached
+    // through only fields, locals, parameters, this or a type (`_palette.Tint`, `Defaults.Tint`). A property or a call
+    // anywhere on the way may do something each time it's read, so the chain would do less than the if.
+    private static bool ReadsFreely(SyntaxNodeAnalysisContext context, ExpressionSyntax nullable)
+    {
+        ExpressionSyntax expression = nullable;
+        while (true)
+        {
+            switch (expression)
+            {
+                case ParenthesizedExpressionSyntax parenthesized:
+                    expression = parenthesized.Expression;
+                    continue;
+                case ThisExpressionSyntax or BaseExpressionSyntax:
+                    return true;
+                case IdentifierNameSyntax:
+                    return context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol
+                        is ILocalSymbol or IParameterSymbol or IFieldSymbol or INamedTypeSymbol;
+                case MemberAccessExpressionSyntax member:
+                    ISymbol? read = context.SemanticModel.GetSymbolInfo(member, context.CancellationToken).Symbol;
+                    if (read is not IFieldSymbol)
+                    {
+                        return false;
+                    }
+
+                    expression = member.Expression;
+                    continue;
+                default:
+                    return false;
+            }
+        }
+    }
 
     // Whether the element has an overload of the setter taking one parameter of the kind asked for, marked
     // [SetsNothingForNone]: Wrap(false) on a paragraph says something of its own, so isn't one.
