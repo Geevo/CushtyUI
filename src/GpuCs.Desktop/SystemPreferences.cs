@@ -8,12 +8,15 @@ namespace GpuCs.Desktop;
 /// The OS's reduced motion and text size, read off the app's thread and followed as they change: on Linux from the
 /// settings portal (<c>org.freedesktop.appearance reduced-motion</c>, GNOME's <c>enable-animations</c> and
 /// <c>text-scaling-factor</c>, which KDE's portal gives from its own settings too), on Windows from its settings as a
-/// window is activated. The host applies them to every window's <see cref="UiContext"/>.
+/// window is activated. The host applies them to every window's <see cref="UiContext"/>. GNOME's window button layout
+/// (<c>org.gnome.desktop.wm.preferences button-layout</c>) is read with them, so the first window doesn't wait on a
+/// portal call of its own for it.
 /// </summary>
 internal sealed class SystemPreferences : IDisposable
 {
     private const string Appearance = "org.freedesktop.appearance";
     private const string GnomeInterface = "org.gnome.desktop.interface";
+    private const string GnomeWindowManager = "org.gnome.desktop.wm.preferences";
 
     /// <summary>The text scales gpu-cs takes; GNOME's own setting goes from 0.5 to 3.</summary>
     private const float MinTextScale = 0.5f, MaxTextScale = 3f;
@@ -29,6 +32,7 @@ internal sealed class SystemPreferences : IDisposable
     private readonly Lock _gate = new();
     private bool _portalReducedMotion, _animationsOff;
     private float _textScale = 1;
+    private string? _buttonLayout;
     private int _version;
     private int _applied;
 
@@ -43,6 +47,7 @@ internal sealed class SystemPreferences : IDisposable
                 (Appearance, "reduced-motion"),
                 (GnomeInterface, "enable-animations"),
                 (GnomeInterface, "text-scaling-factor"),
+                (GnomeWindowManager, "button-layout"),
             ];
             _watch = PortalSettings.Watch(keys, Changed, busAddress);
         }
@@ -83,6 +88,21 @@ internal sealed class SystemPreferences : IDisposable
             lock (_gate)
             {
                 return _textScale;
+            }
+        }
+    }
+
+    /// <summary>
+    /// GNOME's window button layout in GTK's form (<c>appmenu:minimize,maximize,close</c>), as the portal gave it
+    /// by the first read; null if it didn't.
+    /// </summary>
+    public string? ButtonLayout
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _buttonLayout;
             }
         }
     }
@@ -131,6 +151,9 @@ internal sealed class SystemPreferences : IDisposable
                         ? Math.Clamp((float)factor, MinTextScale, MaxTextScale)
                         : 1;
                     break;
+                case "button-layout" when settingsNamespace == GnomeWindowManager:
+                    _buttonLayout = value is string { Length: > 0 } layout ? layout : null;
+                    return; // windows take it as they're made; a change doesn't move an open window's buttons
                 default:
                     return;
             }

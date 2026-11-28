@@ -115,6 +115,26 @@ public class SystemPreferencesTests
         await Assert.That(host.Ui.ReducedMotion).IsTrue();
     }
 
+    // GNOME's button layout comes with the other values off the app's thread, so the first window doesn't make a
+    // portal call of its own for it, which waited up to 250 ms for an answer on the way to the window.
+    [Test]
+    public async Task TheButtonLayoutIsReadWithTheOtherValues()
+    {
+        using FakePortal? portal = FakePortal.Start();
+        if (portal == null)
+        {
+            Skip.Test("needs dbus-daemon and libdbus");
+            return;
+        }
+
+        portal.Set(GnomeInterface, "text-scaling-factor", 1.5);
+        portal.Set("org.gnome.desktop.wm.preferences", "button-layout", "close,minimize:appmenu");
+        using var preferences = new SystemPreferences(null, portal.Address);
+        preferences.WaitForFirstRead();
+        await Assert.That(preferences.TextScale).IsEqualTo(1.5f);
+        await Assert.That(preferences.ButtonLayout).IsEqualTo("close,minimize:appmenu");
+    }
+
     /// <summary>Whether <paramref name="condition"/> comes true within 5 s, as the watcher's thread hears a change.
     /// </summary>
     private static bool Until(Func<bool> condition)

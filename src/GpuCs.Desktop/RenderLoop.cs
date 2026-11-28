@@ -113,12 +113,20 @@ internal sealed class RenderLoop
         };
     }
 
-    /// <summary>Starts the thread and waits until the GPU device and surface are created.</summary>
-    public void Start(int pixelWidth, int pixelHeight)
+    /// <summary>
+    /// Starts the thread, which makes the GPU device and surface; <see cref="WaitUntilReady"/> waits for them, so the
+    /// app's thread can do its own first work meanwhile.
+    /// </summary>
+    public void Begin(int pixelWidth, int pixelHeight)
     {
         _initialWidth = pixelWidth;
         _initialHeight = pixelHeight;
         _thread.Start();
+    }
+
+    /// <summary>Waits until the GPU device and surface are created; throws if they couldn't be.</summary>
+    public void WaitUntilReady()
+    {
         _ready.Wait();
         if (Error != null)
         {
@@ -139,6 +147,7 @@ internal sealed class RenderLoop
         try
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight);
+            LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via Dawn/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
         }

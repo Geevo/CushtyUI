@@ -74,11 +74,13 @@ public static class DesktopHost
             return 2;
         }
 
+        long launchStart = Stopwatch.GetTimestamp();
         var clock = new SystemAnimationClock();
         // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
         Sdl3Window? wakeOnPreferences = null;
         using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakePlain());
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
+        LaunchTimeline.Mark("preferences");
 
         using var fonts = FontLibrary.CreateDefault(options.Fonts);
         if (fonts != null)
@@ -86,25 +88,29 @@ public static class DesktopHost
             options.AddFonts?.Invoke(fonts);
         }
 
+        LaunchTimeline.Mark("fonts");
         using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         if (fonts == null)
         {
             Console.Error.WriteLine("[gpu-cs] warning: no font found (set GPUCS_FONT); text will not render.");
         }
 
+        LaunchTimeline.Mark("shaper");
         GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+        LaunchTimeline.Mark("images");
 
-        // libadwaita's buttons go where the desktop's button layout says, which GNOME keeps in GSettings: read it from
-        // the settings portal, as GTK does in a sandbox, before the first frame is drawn.
+        preferences.WaitForFirstRead();
+        LaunchTimeline.Mark("portal");
+        // libadwaita's buttons go where the desktop's button layout says, which GNOME keeps in GSettings: the settings
+        // portal gave it with the other preferences, as GTK reads it in a sandbox, before the first frame is drawn.
         if (options.Frame == WindowFrame.Custom
             && FrameStyle.GtkButtonLayout == null
-            && FrameStyle.Current.Name == "adwaita"
-            && PortalSettings.ReadString("org.gnome.desktop.wm.preferences", "button-layout") is { Length: > 0 } layout)
+            && preferences.ButtonLayout is { } layout
+            && FrameStyle.Current.Name == "adwaita")
         {
             FrameStyle.GtkButtonLayout = layout;
         }
 
-        preferences.WaitForFirstRead();
         using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
         var mainOptions = new WindowOptions
         {
@@ -117,6 +123,7 @@ public static class DesktopHost
         };
         var mainHandle = new AppWindow(app, mainOptions, null, windows) { IsOpen = true };
         DesktopWindow main = windows.Create(mainHandle, show: false);
+        LaunchTimeline.Mark("window");
         UiContext ui = main.Ui;
         Sdl3Window window = main.Window;
         Volatile.Write(ref wakeOnPreferences, window);
@@ -170,6 +177,8 @@ public static class DesktopHost
 
         windows.ApplyPending(); // windows opened from OnStart
         window.Show();
+        LaunchTimeline.Mark("shown");
+        LaunchTimeline.Close();
 
         LiveScript? live = DevTools.IsEnabled ? LiveScript.FromCommandLine()?.Bind(app, render) : null;
 
@@ -434,7 +443,7 @@ public static class DesktopHost
         long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
         windows.CloseAll(except: main);
         bool joined = render.Stop(TimeSpan.FromSeconds(2));
-        PrintSummary(render, processAge, joined);
+        PrintSummary(render, processAge, joined, launchStart);
         if (mainBase >= 0)
         {
             Console.WriteLine(
@@ -615,7 +624,7 @@ public static class DesktopHost
 
     private const double LoopWarmUpSeconds = 5;
 
-    private static void PrintSummary(RenderLoop render, double processAgeAtMain, bool joined)
+    private static void PrintSummary(RenderLoop render, double processAgeAtMain, bool joined, long launchStart)
     {
         FrameStats stats = render.Stats;
         Console.WriteLine("[gpu-cs] ---- session summary ----");
@@ -623,6 +632,7 @@ public static class DesktopHost
         double processMs = (processAgeAtMain * 1000) + mainMs;
         Console.WriteLine(
             $"  time to first present : {processMs:F0} ms after process start ({mainMs:F0} ms after Main)");
+        Console.WriteLine($"  launch steps ms       : {LaunchTimeline.Describe(launchStart, render)}");
         if (!double.IsNaN(render.FirstTextPresentTime))
         {
             double textMs = (processAgeAtMain * 1000) + (render.FirstTextPresentTime * 1000);

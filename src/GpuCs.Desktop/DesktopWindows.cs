@@ -152,6 +152,7 @@ internal sealed class DesktopWindows(
     {
         WindowOptions options = handle.Options;
         var window = new Sdl3Window(options.Title, options.Width, options.Height, options.Resizable, options.Frame);
+        LaunchTimeline.Mark("sdl window");
         if (options.MinWidth > 0 || options.MinHeight > 0)
         {
             window.SetMinimumSize(options.MinWidth, options.MinHeight);
@@ -201,13 +202,24 @@ internal sealed class DesktopWindows(
         render.PresentationChanged = window.Wake; // one delegate, created once
         render.BeforePresent = window.BeforePresent;
         (int pixelWidth, int pixelHeight) = window.PixelSize;
-        render.Start(pixelWidth + (2 * window.Inset), pixelHeight + (2 * window.Inset));
+        LaunchTimeline.Mark("rasterizer");
+        // The GPU device is made on the render thread, most of the time to a first frame: the app starts meanwhile.
+        render.Begin(pixelWidth + (2 * window.Inset), pixelHeight + (2 * window.Inset));
 
         if (handle.Parent != null && Find(handle.Parent) is { } parent)
         {
             window.SetParent(parent.Window, options.Modal);
         }
 
+        DesktopHost.ApplySize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
+        ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
+        ui.SystemTheme = Sdl3Window.SystemTheme;
+        Preferences?.ApplyTo(ui);
+        LaunchTimeline.Mark("ui");
+        handle.App.OnStart(ui);
+        LaunchTimeline.Mark("app start");
+        ui.Commit();
+        render.WaitUntilReady();
         var made = new DesktopWindow
         {
             Handle = handle,
@@ -221,13 +233,6 @@ internal sealed class DesktopWindows(
         };
         Open.Add(made);
         Semantics.Add(handle);
-
-        DesktopHost.ApplySize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
-        ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
-        ui.SystemTheme = Sdl3Window.SystemTheme;
-        Preferences?.ApplyTo(ui);
-        handle.App.OnStart(ui);
-        ui.Commit();
         if (show)
         {
             window.Show();
