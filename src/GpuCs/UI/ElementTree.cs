@@ -5633,9 +5633,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_dragAxis == 1 && _nodes[node].Virtual)
         {
             _nodes[node].ScrollY = (float)(offset - _nodes[node].VOrigin);
-            if (_nodes[node].SentDocExtent > 0)
+            if (_nodes[node].VRows != null)
             {
-                // Possibly out of the part laid out: the row there is where the next layout puts the part.
+                // Rows of their own heights are laid out around the row at the top: the row there now, which may be
+                // out of the part laid out, or past the rows realised, is where the next layout puts them.
                 Anchor(node);
             }
         }
