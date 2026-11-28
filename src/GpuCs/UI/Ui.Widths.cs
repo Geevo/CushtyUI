@@ -25,8 +25,8 @@ public sealed partial class Ui<TMsg>
         }
 
         ref ElementDesc<TMsg> desc = ref Items[index];
-        // Its key may have been chained since it opened: its path as the tree will know it.
-        desc.Path = ElementPath.Mix(Items[_stack[_depth - 2]].Path, desc.HasKey ? desc.Key : desc.Position);
+        // Its key, or a parent's, may have been chained since it opened: its path as the tree will know it.
+        desc.Path = OpenPath();
         if (desc.WidthAskCount == 0)
         {
             float laidOut = Windows?.LaidOutWidth(desc.Path) ?? float.NaN;

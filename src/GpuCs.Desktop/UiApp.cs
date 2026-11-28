@@ -898,7 +898,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     _dragPending = true;
                     break;
                 }
-                // Content scrolled under a still pointer: hover follows what is now under it.
+                // Content scrolled or rendered under a still pointer: hover follows what is now under it.
                 if (!_pointerInside)
                 {
                     break;
@@ -912,6 +912,8 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                     RenderStats.HoverChangesFromScroll++;
                 }
 
+                // And the cursor, for content scrolled under it and an element a render put there (Rebuild).
+                SyncCursor(ui, _pointerX, _pointerY);
                 break;
             case PlatformEventKind.PointerMove:
                 if (tree.DragExternal)
@@ -2804,6 +2806,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         // out at the sizes the first one settled.
         // One more drops a tooltip whose element this render removed.
         int windowPasses = 0;
+        long elementsBefore = Tree.ElementsMadeOrRemoved;
         for (int pass = 0; pass < 3; pass++)
         {
             _ui.Reset(ui.Width, ui.Height);
@@ -2905,10 +2908,18 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         }
 
         // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
-        // event's own sync ran before it, so another move would be needed to show it.
+        // event's own sync ran before it, so another move would be needed to show it. An element it put under the
+        // pointer in another's place is hit tested only once it's shown: the presentation event after the next
+        // present takes hover and the cursor again. Only when it made or removed elements, as a render that changes
+        // nothing does no more each time it's woken, and not in a drag, which tracks its target on each present
+        // itself and renders as it does: woken after each, either would never stop.
         if (_pointerInside)
         {
             SyncCursor(ui, _pointerX, _pointerY);
+            if (!Tree.DragActive && Tree.ElementsMadeOrRemoved != elementsBefore)
+            {
+                ui.WakeAfterNextPresent();
+            }
         }
 
         RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;

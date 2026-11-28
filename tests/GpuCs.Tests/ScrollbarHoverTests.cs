@@ -197,6 +197,50 @@ public class ScrollbarHoverTests
         await Assert.That((int)image.Pixel((int)list.Right - 20, (int)list.Y + 200)[0]).IsGreaterThan(200);
     }
 
+    // The gutter given up for padding of the same size, which a page that keeps its own room for the bars does.
+    internal sealed class GutterGivenUpApp : UiApp<int>
+    {
+        public bool Gutter = true;
+
+        protected override void Render(Ui<int> ui)
+        {
+            float room = 6 + (2 * Compositing.Scrollbars.Inset);
+            Edges padding = Gutter ? default : new Edges(0, 0, room, room);
+            ui.Root.Fill(Black).Padding(20);
+            using (ui.Column(key: 1, role: Role.List, label: "Code")
+                .Size(200, 300)
+                .Padding(padding)
+                .Scroll(ScrollMode.Both)
+                .Fill(Black)
+                .Scrollbars(gutter: Gutter))
+            {
+                for (int i = 0; i < 40; i++)
+                {
+                    ui.Box(key: i).Size(1000, 20).Fill(new ColorF(1, 0, 0, 1));
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, int message) => Gutter = false;
+    }
+
+    [Test]
+    public async Task AGutterGivenUpForPaddingOfItsSizeNoLongerClips()
+    {
+        // The strip was cleared only when the padding changed, so the same padding given by hand kept the clip.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GutterGivenUpApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF list = host.Find("Code").Bounds;
+        int gutterX = (int)list.Right - 3;
+        await Assert.That((int)host.Capture().Pixel(gutterX, (int)list.Y + 200)[0]).IsLessThan(100);
+        app.Post(1);
+        host.Settle();
+        await Assert.That(app.Gutter).IsFalse();
+        await Assert.That((int)host.Capture().Pixel(gutterX, (int)list.Y + 200)[0]).IsGreaterThan(200);
+    }
+
     [Test]
     public async Task ByDefaultABarStaysAsItIs()
     {

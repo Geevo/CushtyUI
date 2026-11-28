@@ -413,16 +413,27 @@ public record struct PaintStyle
     /// </summary>
     public ColorF HoverBorderColor;
     public float HoverBorderWidth;
+    /// <summary>
+    /// Each side's share of <see cref="HoverBorderWidth"/>, as <see cref="BorderSides"/>, when
+    /// <see cref="HasHoverBorderSides"/>: an <see cref="Outline"/> with a width of its own on each side.
+    /// </summary>
+    public Vector4 HoverBorderSides;
     /// <summary>The fill while a drag inside the app is over this drop target.</summary>
     public ColorF DragOverFill;
     /// <summary>The border's colour while a drag is over this drop target, and its width unless negative.</summary>
     public ColorF DragOverBorderColor;
     public float DragOverBorderWidth;
+    /// <summary>
+    /// Each side's share of <see cref="DragOverBorderWidth"/> when <see cref="HasDragOverBorderSides"/>.
+    /// </summary>
+    public Vector4 DragOverBorderSides;
     public bool HasHoverTextColor;
     public bool HasPressedTextColor;
     public bool HasHoverBorder;
     public bool HasDragOverFill;
     public bool HasDragOverBorder;
+    public bool HasHoverBorderSides;
+    public bool HasDragOverBorderSides;
 
     /// <summary>Whether anything about it changes while hovered: it lights up as a button does.</summary>
     public readonly bool HasHoverPaint => HasHoverFill || HasHoverTextColor || HasHoverBorder;

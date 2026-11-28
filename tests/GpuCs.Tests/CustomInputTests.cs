@@ -274,6 +274,53 @@ public class CustomInputTests
         await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Grab);
     }
 
+    // A click swaps the element under the pointer for another with a cursor of its own, in the same place.
+    internal sealed class SwapApp : UiApp<int>
+    {
+        public bool Swapped;
+
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(ui.Theme.Background).Padding(40);
+            if (Swapped)
+            {
+                ui.Box(key: 2, role: Role.Button, label: "After")
+                    .Size(80)
+                    .Fill(ui.Theme.Accent)
+                    .Cursor(PointerCursor.Text);
+            }
+            else
+            {
+                ui.Box(key: 1, role: Role.Button, label: "Before")
+                    .Size(80)
+                    .Fill(ui.Theme.Accent)
+                    .OnClick(1)
+                    .Cursor(PointerCursor.Pointer);
+            }
+        }
+
+        protected override void Update(UiContext ui, int message) => Swapped = true;
+    }
+
+    [Test]
+    public async Task AnElementPutUnderAStillPointerShowsItsCursor()
+    {
+        // The render after the click hit tested the frame still shown, where the old element was; the new one's
+        // cursor showed only when the pointer moved.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SwapApp();
+        using HeadlessHost host = Open(app, 200, 200, fonts);
+        host.Settle();
+        Vector2 at = Centre(host.Find("Before"));
+        host.PointerMove(at.X, at.Y);
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Pointer);
+        host.PointerDown(at.X, at.Y);
+        host.PointerUp(at.X, at.Y);
+        host.Settle();
+        await Assert.That(app.Swapped).IsTrue();
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Text);
+    }
+
     [Test]
     public async Task StepsComeFromKeysAndFromScreenReaders()
     {

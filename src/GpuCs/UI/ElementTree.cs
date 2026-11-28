@@ -297,8 +297,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // An element the app made without a Key() is known by the line that made it, and among elements from that line by
     // which one it is: one shown or hidden above it (an error, a bar) doesn't move it to another's place. A control's
-    // own parts, which have no line, go by position. A key from a line has bit 61 set and the top two clear, so it
-    // meets neither a position nor a Key().
+    // own parts, which have no line, go by position. Ui.IdentityOf works out the same key for a query.
     private void CallSiteKeys(ElementDesc<TMsg>[] items, int first)
     {
         if (_callSiteKeys.Length < items.Length)
@@ -314,7 +313,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
-            long site = ((long)RuntimeHelpers.GetHashCode(file) << 24) ^ items[item].SourceLine;
+            long site = ElementPath.Site(file, items[item].SourceLine);
             int seen = 0;
             while (seen < sites && _sites[seen] != site)
             {
@@ -333,11 +332,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _siteCounts[sites++] = 0;
             }
 
-            long mixed = ElementPath.Mix(site, _siteCounts[seen]++);
-            _callSiteKeys[item] = (1L << 61) | (mixed & ((1L << 61) - 1));
+            _callSiteKeys[item] = ElementPath.FromSite(site, _siteCounts[seen]++);
         }
     }
     private long[] _callSiteKeys = new long[256];
+
+    /// <summary>
+    /// How many elements the tree has made and removed, counted up: an update that changes it may have put another
+    /// element under the pointer, which a hit test finds only once that frame is shown.
+    /// </summary>
+    public long ElementsMadeOrRemoved { get; private set; }
     private long[] _sites = new long[16];
     private int[] _siteCounts = new int[16];
 
@@ -963,14 +967,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool spansLeftOut = desc.SpansKept && desc.FirstChild < 0;
         {
             ref Node node = ref _nodes[index];
-            if (desc.Layout.ScrollbarGutter)
+            if (desc.Layout.ScrollbarGutter && !desc.GutterTaken)
             {
                 // Taken into the padding once: a description met again keeps the padding it was given.
                 node.Gutter = AddScrollbarGutter(ref desc.Layout);
-                desc.Layout.ScrollbarGutter = false;
+                desc.GutterTaken = true;
             }
-            else if (node.Layout.Padding != desc.Layout.Padding || node.Layout.Scroll != desc.Layout.Scroll)
+            else if (!desc.Layout.ScrollbarGutter)
             {
+                // Given up, though the padding may be what it was with the strip in it: the clip goes too.
                 node.Gutter = default;
             }
 
@@ -1705,6 +1710,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
+        ElementsMadeOrRemoved++;
         ref Node node = ref _nodes[index];
         node = default;
         node.Key = key;
@@ -2094,6 +2100,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _free[_freeCount++] = index;
         NodeCount--;
+        ElementsMadeOrRemoved++;
         Send(CompositorCommand.Remove(index + 1, _now));
     }
 
@@ -5021,18 +5028,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ColorF borderColor = paint.BorderColor;
         float borderWidth = paint.BorderWidth;
+        Vector4 sides = paint.BorderSides;
         if (dragOver && paint.HasDragOverBorder)
         {
             borderColor = paint.DragOverBorderColor;
             borderWidth = paint.DragOverBorderWidth >= 0 ? paint.DragOverBorderWidth : borderWidth;
+            sides = paint.HasDragOverBorderSides ? paint.DragOverBorderSides : sides;
         }
         else if (hovered && paint.HasHoverBorder)
         {
             borderColor = paint.HoverBorderColor;
             borderWidth = paint.HoverBorderWidth >= 0 ? paint.HoverBorderWidth : borderWidth;
+            sides = paint.HasHoverBorderSides ? paint.HoverBorderSides : sides;
         }
 
-        Vector4 sides = paint.BorderSides;
         BorderLine line = paint.BorderLine;
         if (index == RingOwner(_focused) && !_quietFocus && !IsListContainer(index) && !node.NoFocusRing)
         {

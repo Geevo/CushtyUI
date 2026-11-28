@@ -29,6 +29,39 @@ public class ContainerQueryTests
         }
     }
 
+    // The same panel, 300 px wide in an 800 px window, under a column keyed by a chained Key() and one with no key,
+    // and itself with none: the builder took their paths before the key and by position where the tree goes by line,
+    // so it never found the width it was laid out at and answered from the window's.
+    private static void UnderChainedKeys(Ui<Msg> ui)
+    {
+        using (ui.Column().Key(11).FillWidth())
+        {
+            using (ui.Column())
+            {
+                using (Element<Msg> panel = ui.Column().Width(300))
+                {
+                    bool stacked = panel.Below(600);
+                    using (stacked ? ui.Column(key: 1).Gap(8) : ui.Row(key: 2).Gap(8))
+                    {
+                        ui.Text("One").Key(1);
+                        ui.Text("Two").Key(2);
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
+    public async Task APanelUnderAChainedKeyAndUnkeyedColumnsAnswersByItsOwnWidth()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(UnderChainedKeys);
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 800, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(Stacked(host)).IsTrue();
+    }
+
     private static bool Stacked(HeadlessHost host) =>
         host.Find("Two").Bounds.Y > host.Find("One").Bounds.Y;
 

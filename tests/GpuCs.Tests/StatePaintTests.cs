@@ -36,6 +36,15 @@ public class StatePaintTests
                 ui.Box(key: 3, role: Role.Group, label: "Other")
                     .Size(120, 60).Fill(Black).DragOverFill(Green).OnDrop(4);
             }
+
+            // An outline with a width of its own on each side: a line along the bottom on hover, down the left
+            // while a drag is over it.
+            ui.Box(key: 4, role: Role.Group, label: "Underline")
+                .Size(120, 60)
+                .Fill(Black)
+                .HoverBorder((new Edges(0, 0, 0, 6), Green))
+                .DragOverBorder((new Edges(6, 0, 0, 0), Green))
+                .OnDrop(5);
         }
 
         protected override void Update(UiContext ui, int message)
@@ -101,6 +110,36 @@ public class StatePaintTests
         host.PointerUp(target.Center.X, target.Center.Y);
         host.Settle();
         await Assert.That(LitGreen(host.Capture(), target)).IsFalse();
+    }
+
+    [Test]
+    public async Task AnOutlineOnHoverOrDragOverKeepsEachSidesWidth()
+    {
+        // HoverBorder(Outline) and DragOverBorder(Outline) took the widest side for all four.
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new StatesApp(),
+            new HeadlessOptions { Width = 500, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF box = host.Find("Underline").Bounds;
+        var left = ((int)box.X + 2, (int)box.Center.Y);
+        var bottom = ((int)box.Center.X, (int)box.Bottom - 2);
+        host.PointerMove(box.Center.X, box.Center.Y);
+        host.Settle();
+        RgbaImage hovered = host.Capture();
+        await Assert.That(IsGreenAt(hovered, bottom)).IsTrue();
+        await Assert.That(IsGreenAt(hovered, left)).IsFalse();
+
+        host.Drag("Source", "Underline", release: false);
+        RgbaImage over = host.Capture();
+        await Assert.That(IsGreenAt(over, left)).IsTrue();
+        await Assert.That(IsGreenAt(over, bottom)).IsFalse();
+    }
+
+    private static bool IsGreenAt(RgbaImage shot, (int X, int Y) at)
+    {
+        Span<byte> pixel = shot.Pixel(at.X, at.Y);
+        return pixel[1] > 200 && pixel[0] < 60;
     }
 
     private static bool LitGreen(RgbaImage shot, RectF box)

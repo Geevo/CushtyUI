@@ -42,12 +42,37 @@ public class VirtualListTests
         }
     }
 
+    // The list under a column keyed by a chained Key() in a using, with no Begin() to take the key again, and a
+    // column with no key at all, known by its line.
+    private static void DescribeUnderChainedKeys(Ui<Msg> ui, int count)
+    {
+        ui.Reset(400, 600);
+        using (ui.Column().Key(7).Grow().Padding(0))
+        {
+            using (ui.Column().Grow())
+            {
+                ui.Text("Header");
+                using (var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(count, Row).Begin())
+                {
+                    for (int i = rows.First; i < rows.End; i++)
+                    {
+                        ui.Text($"Row {i}").Key(i);
+                    }
+                }
+            }
+        }
+    }
+
     // What UiApp.Rebuild does: describe again if the pass left a window stale.
-    private static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, double time)
+    private static void Pass(ElementTree<Msg> tree, Ui<Msg> ui, int count, double time) =>
+        Pass(tree, ui, count, time, Describe);
+
+    private static void Pass(
+        ElementTree<Msg> tree, Ui<Msg> ui, int count, double time, Action<Ui<Msg>, int> describe)
     {
         for (int pass = 0; pass < 2; pass++)
         {
-            Describe(ui, count);
+            describe(ui, count);
             tree.Update(ui, time);
             if (!tree.VirtualWindowsStale)
             {
@@ -94,6 +119,22 @@ public class VirtualListTests
         await Assert.That(sink.Count(CommandKind.SetScrollExtent) > 0).IsTrue();
         RectF listRect = tree.LayoutRect(list);
         await Assert.That(tree.LayoutRect(tree.FindChild(list, 29)).Y).IsEqualTo(listRect.Y + 29 * Row);
+    }
+
+    [Test]
+    public async Task AListUnderAChainedKeyAndAnUnkeyedColumnGetsTheRowsScrolledTo()
+    {
+        // The builder took a column's path as it opened, before .Key(7), and an unkeyed one's by its position where
+        // the tree goes by its line, so it asked for the window of a list the tree doesn't have and got the top rows.
+        var (tree, ui, sink) = Make();
+        Pass(tree, ui, 100_000, 0, DescribeUnderChainedKeys);
+        int column = tree.FindChild(ElementTree<Msg>.RootVisualId, 7);
+        int list = tree.FindChild(tree.ChildAt(column, 0), 1);
+        double time = 0;
+        await Assert.That(ScrollTo(tree, sink, list, 5 * ListHeight, ref time)).IsTrue();
+        Pass(tree, ui, 100_000, time, DescribeUnderChainedKeys);
+        await Assert.That(tree.RealisedRows(list)).IsEqualTo(new VirtualWindow(4 * Page, 8 * Page));
+        await Assert.That(tree.VirtualWindowsStale).IsFalse();
     }
 
     [Test]

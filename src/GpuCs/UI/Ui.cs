@@ -37,7 +37,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TextStyle Text;
     public int Position;            // index among siblings (identity of unkeyed elements)
     public int ChildCount;
-    public long Path;               // identity path (set when the element is opened)
+    public long Path;               // identity path (set when a query asks, OpenPath)
     public Vector4 WidthAsks;       // the widths Below asked about on this element this pass, up to four
     public int WidthAskCount;
     public float WidthAnswered;     // the width those answers were given from
@@ -127,6 +127,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
     public long SpansVersion;       // Paragraph(StyledText, looks): the same text and looks as last render, which
     public bool SpansKept;          // the paragraph keeps the spans of, so none were given
+    public bool GutterTaken;        // Scrollbars(gutter: true) is in the padding: met again, it isn't added twice
     public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
     public TextDecoration Decoration;
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
@@ -191,6 +192,16 @@ internal static class ElementPath
         hash *= 0xBF58476D1CE4E5B9UL;
         hash ^= hash >> 27;
         return (long)hash;
+    }
+
+    // The line an unkeyed element came from, which with how many earlier siblings came from it is its key.
+    public static long Site(string file, int line) => ((long)RuntimeHelpers.GetHashCode(file) << 24) ^ line;
+
+    // A key from a line has bit 61 set and the top two clear, so it meets neither a position nor a Key().
+    public static long FromSite(long site, int earlier)
+    {
+        long mixed = Mix(site, earlier);
+        return (1L << 61) | (mixed & ((1L << 61) - 1));
     }
 }
 
@@ -2577,12 +2588,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             return desc.Virtual ? new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd) : default;
         }
 
-        int parent = open ? _stack[_depth - 2] : _stack[_depth - 1];
-        if (index != 0)
-        {
-            desc.Path = ElementPath.Mix(Items[parent].Path, desc.HasKey ? desc.Key : desc.Position);
-        }
-
         if (!open)
         {
             if (_depth == _stack.Length)
@@ -2613,6 +2618,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         VirtualWindow? found = null;
         if (Windows != null)
         {
+            desc.Path = OpenPath();
             found = desc.Control != null
                 ? Windows.WindowFor(desc.Control, desc.VirtualCount, stride, Height)
                 : Windows.WindowFor(desc.Path, desc.VirtualCount, stride, Height);
@@ -2637,6 +2643,48 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         return Push(index);
+    }
+
+    // The path the tree will know the open element by, worked out now from the open elements down from the root, as
+    // the tree works it out: a key chained on one after it opened counts, and an unkeyed one goes by its line.
+    internal long OpenPath()
+    {
+        long path = ElementPath.Root;
+        for (int level = 1; level < _depth; level++)
+        {
+            path = ElementPath.Mix(path, IdentityOf(_stack[level], _stack[level - 1]));
+        }
+
+        return path;
+    }
+
+    // An element's key among its siblings as the tree takes it (ElementTree.CallSiteKeys).
+    private long IdentityOf(int index, int parent)
+    {
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        if (desc.HasKey)
+        {
+            return desc.Key;
+        }
+
+        if (desc.SourceFile is not { } file)
+        {
+            return desc.Position;
+        }
+
+        long site = ElementPath.Site(file, desc.SourceLine);
+        int earlier = 0;
+        for (int sibling = Items[parent].FirstChild; sibling != index; sibling = Items[sibling].NextSibling)
+        {
+            ref ElementDesc<TMsg> before = ref Items[sibling];
+            if (!before.HasKey && before.SourceFile is { } beforeFile
+                && ElementPath.Site(beforeFile, before.SourceLine) == site)
+            {
+                earlier++;
+            }
+        }
+
+        return ElementPath.FromSite(site, earlier);
     }
 
     // A container: open as it's made, so what follows goes in it until its using ends.
@@ -3240,23 +3288,32 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Border(Edges widths, ColorF color)
     {
-        float max = MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom));
         ref PaintStyle paint = ref Desc.Paint;
-        paint.BorderWidth = MathF.Max(0, max);
+        paint.BorderWidth = Widest(widths);
         paint.BorderColor = color;
-        paint.BorderSides = max <= 0
-            ? default
-            : new Vector4(
-                MathF.Max(0, widths.Top) / max,
-                MathF.Max(0, widths.Right) / max,
-                MathF.Max(0, widths.Bottom) / max,
-                MathF.Max(0, widths.Left) / max);
-        if (paint.BorderSides == Vector4.One)
+        paint.BorderSides = SidesOf(widths);
+        return this;
+    }
+
+    // The widest side, which the border's width is, and each side's share of it (top, right, bottom, left); all
+    // zero when every side is the same.
+    private static float Widest(Edges widths) =>
+        MathF.Max(0, MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom)));
+
+    private static Vector4 SidesOf(Edges widths)
+    {
+        float max = Widest(widths);
+        if (max <= 0)
         {
-            paint.BorderSides = default;
+            return default;
         }
 
-        return this;
+        var sides = new Vector4(
+            MathF.Max(0, widths.Top) / max,
+            MathF.Max(0, widths.Right) / max,
+            MathF.Max(0, widths.Bottom) / max,
+            MathF.Max(0, widths.Left) / max);
+        return sides == Vector4.One ? default : sides;
     }
 
     /// <summary>The border an <see cref="Outline"/> holds, its widths and colour.</summary>
@@ -3451,6 +3508,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
         Desc.Paint.HoverBorderColor = color;
         Desc.Paint.HoverBorderWidth = width;
         Desc.Paint.HasHoverBorder = true;
+        Desc.Paint.HasHoverBorderSides = false;
         return this;
     }
 
@@ -3472,13 +3530,25 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>
     /// The border while a drag is over this drop target, as an <see cref="Outline"/>: <c>(2, t.Accent)</c>.
     /// </summary>
-    public Element<TMsg> DragOverBorder(Outline outline) => DragOverBorder(Widest(outline.Widths), outline.Color);
+    public Element<TMsg> DragOverBorder(Outline outline)
+    {
+        DragOverBorder(Widest(outline.Widths), outline.Color);
+        Desc.Paint.DragOverBorderSides = SidesOf(outline.Widths);
+        Desc.Paint.HasDragOverBorderSides = true;
+        return this;
+    }
 
-    /// <summary>The border while the pointer is over the element, as an <see cref="Outline"/>.</summary>
-    public Element<TMsg> HoverBorder(Outline outline) => HoverBorder(Widest(outline.Widths), outline.Color);
-
-    private static float Widest(Edges widths) =>
-        MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom));
+    /// <summary>
+    /// The border while the pointer is over the element, as an <see cref="Outline"/>: each side at its own width,
+    /// <c>(new Edges(0, 0, 0, 2), t.Accent)</c> a line along the bottom.
+    /// </summary>
+    public Element<TMsg> HoverBorder(Outline outline)
+    {
+        HoverBorder(Widest(outline.Widths), outline.Color);
+        Desc.Paint.HoverBorderSides = SidesOf(outline.Widths);
+        Desc.Paint.HasHoverBorderSides = true;
+        return this;
+    }
 
     /// <summary>The border while a drag is over this drop target, its width and colour.</summary>
     public Element<TMsg> DragOverBorder(float width, ColorF color)
@@ -3486,6 +3556,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
         Desc.Paint.DragOverBorderColor = color;
         Desc.Paint.DragOverBorderWidth = width;
         Desc.Paint.HasDragOverBorder = true;
+        Desc.Paint.HasDragOverBorderSides = false;
         return this;
     }
 
