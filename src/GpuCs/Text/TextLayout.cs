@@ -400,9 +400,14 @@ public sealed class TextLayout
         {
             count = 0;
         }
-        else if (_runCount == 0)
+        else if (_runCount == 0 && Style.Direction == TextDirection.Auto)
         {
             count = shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch);
+        }
+        else if (_runCount == 0)
+        {
+            var one = new TextRun(end - start, Style.Font, Style.Size);
+            count = shaper.Shape(all[start..end], new ReadOnlySpan<TextRun>(ref one), Style.Direction, ref scratch);
         }
         else
         {
@@ -423,7 +428,8 @@ public sealed class TextLayout
             }
 
             _paraRuns[runCount - 1] = _paraRuns[runCount - 1] with { End = end - start };
-            count = shaper.Shape(all[start..end], _paraRuns.AsSpan(0, runCount), ref scratch);
+            ReadOnlySpan<TextRun> runs = _paraRuns.AsSpan(0, runCount);
+            count = shaper.Shape(all[start..end], runs, Style.Direction, ref scratch);
         }
 
         bool rtl = count > 0 && shaper.LastParagraphRtl;

@@ -3907,6 +3907,17 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Which way the text's paragraphs run, as CSS's <c>direction</c>: from each one's first strong character
+    /// unless set. A code block sets <see cref="GpuCs.Text.TextDirection.LeftToRight"/>, so a line holding an Arabic
+    /// string still starts at the left.
+    /// </summary>
+    public Element<TMsg> TextDirection(TextDirection direction)
+    {
+        Desc.Text.Direction = direction;
+        return this;
+    }
+
     /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>
     public Element<TMsg> LineHeight(float multiple)
     {

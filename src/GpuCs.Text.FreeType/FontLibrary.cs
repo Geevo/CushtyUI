@@ -904,7 +904,11 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             fontStrikeout ? strikeoutSize / 64f : metrics.StrikeThickness);
     }
 
-    public int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, ref ShapedGlyph[] glyphs)
+    public int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, ref ShapedGlyph[] glyphs) =>
+        Shape(text, runs, TextDirection.Auto, ref glyphs);
+
+    public int Shape(
+        ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
     {
         LastParagraphRtl = false;
         if (text.IsEmpty || runs.IsEmpty)
@@ -944,9 +948,9 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         // none). SheenBidi ends a paragraph at a paragraph separator (bidi class B: line feed, U+2029); the
         // paragraphs after one keep the first one's direction.
         LastParagraphRtl = false;
-        if (maybeRtl && SupportsBidi)
+        if ((maybeRtl || direction == TextDirection.RightToLeft) && SupportsBidi)
         {
-            BidiLevels(count);
+            BidiLevels(count, direction);
         }
         else
         {
@@ -1106,7 +1110,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         return total;
     }
 
-    private void BidiLevels(int count)
+    private void BidiLevels(int count, TextDirection direction)
     {
         fixed (uint* codePoints = _codePoints)
         fixed (sbyte* levels = _levels)
@@ -1124,7 +1128,12 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
                 return;
             }
 
-            byte baseLevel = SheenBidi.LevelDefaultLtr;
+            byte baseLevel = direction switch
+            {
+                TextDirection.LeftToRight => 0,
+                TextDirection.RightToLeft => 1,
+                _ => SheenBidi.LevelDefaultLtr,
+            };
             int at = 0;
             while (at < count)
             {

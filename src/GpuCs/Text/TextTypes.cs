@@ -190,6 +190,13 @@ public interface ITextShaper
         return total;
     }
 
+    /// <summary>
+    /// Shapes as <see cref="Shape(ReadOnlySpan{char}, ReadOnlySpan{TextRun}, ref ShapedGlyph[])"/>, the paragraph
+    /// running <paramref name="direction"/> rather than its first strong character's way. The default ignores it.
+    /// </summary>
+    int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs) =>
+        Shape(text, runs, ref glyphs);
+
     /// <summary>Underline and strikethrough metrics of <paramref name="font"/> at <paramref name="size"/>.</summary>
     DecorationMetrics GetDecorationMetrics(FontId font, float size) => DecorationMetrics.Approximate(size);
 
@@ -278,6 +285,13 @@ public enum TextAlign : byte { Start, Center, End }
 /// </summary>
 public enum EllipsisAt : byte { End, Start, Middle }
 
+/// <summary>
+/// Which way a paragraph runs, as CSS's <c>direction</c>: from its first strong character (<see cref="Auto"/>, the
+/// default, so a line of Arabic runs and aligns right to left) or set, as code does, whose lines read left to right
+/// whatever their strings hold.
+/// </summary>
+public enum TextDirection : byte { Auto, LeftToRight, RightToLeft }
+
 /// <summary>Layout-affecting text properties (colour lives in <see cref="UI.PaintStyle"/>).</summary>
 public record struct TextStyle
 {
@@ -307,4 +321,9 @@ public record struct TextStyle
     /// paragraph's start. 0 is 8, CSS's default; code and a text viewer often want 4.
     /// </summary>
     public byte TabSize;
+    /// <summary>
+    /// Which way each paragraph runs: from its first strong character unless set, as CSS's <c>direction</c>. Code
+    /// sets <see cref="TextDirection.LeftToRight"/>, so a line holding an Arabic string still starts at the left.
+    /// </summary>
+    public TextDirection Direction;
 }

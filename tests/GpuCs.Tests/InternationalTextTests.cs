@@ -1,5 +1,8 @@
+using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
+using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
@@ -98,6 +101,73 @@ public class InternationalTextTests
         shaper.Shape("ب", FontId.Regular, 16, ref isolated);
         shaper.Shape("ببب", FontId.Regular, 16, ref joined);
         await Assert.That(joined[1].Glyph).IsNotEqualTo(isolated[0].Glyph);
+    }
+
+    // A line of code that starts with a Hebrew string ran right to left: it aligned right and its quote marks moved.
+    [Test]
+    public async Task ASetDirectionOverridesTheFirstStrongCharacter()
+    {
+        using FontLibrary fonts = Headless.SystemFonts();
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        var layout = new TextLayout();
+        TextStyle leftToRight = Style() with { Direction = TextDirection.LeftToRight };
+        layout.Layout(shaper, "שנה = year;", leftToRight, 0);
+        await Assert.That(layout.Lines[0].Rtl).IsFalse();
+        await Assert.That(layout.AlignOffset(0, 500)).IsEqualTo(0f);
+        // The Hebrew word, reversed, comes first on the left.
+        await Assert.That(Join(VisualClusters(layout, 0)[..3])).IsEqualTo("2,1,0");
+
+        TextStyle rightToLeft = Style() with { Direction = TextDirection.RightToLeft };
+        layout.Layout(shaper, "year = 2026", rightToLeft, 0);
+        await Assert.That(layout.Lines[0].Rtl).IsTrue();
+        await Assert.That(layout.AlignOffset(0, 500)).IsEqualTo(500 - layout.Lines[0].Width);
+
+        layout.Layout(shaper, "שנה = year;", Style(), 0);
+        await Assert.That(layout.Lines[0].Rtl).IsTrue();
+    }
+
+    internal sealed class CodeApp : UiApp<int>
+    {
+        protected override void Render(Ui<int> ui)
+        {
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(20);
+            using (ui.Column(key: 1, role: Role.Group, label: "Code").Width(400))
+            {
+                var style = new RichTextStyle { CodeFill = new ColorF(0, 0, 0, 1) };
+                ui.CodeBlock("\"שלום\" + name;\nnext();", style: style);
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ACodeLineStartingWithAHebrewStringStartsAtTheLeft()
+    {
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, "שלום", "Hebrew font");
+        using var host = new HeadlessHost(
+            new CodeApp(), new HeadlessOptions { Width = 500, Height = 200, Fonts = fonts });
+        host.Settle();
+        RectF code = host.Find("Code").Bounds;
+        RgbaImage image = host.Capture();
+        // The leftmost lit pixel of the first line: just inside the block's 12 px padding, not 300 px along.
+        int leftmost = int.MaxValue;
+        for (int y = (int)code.Y + 10; y < (int)code.Y + 26; y++)
+        {
+            for (int x = (int)code.X; x < (int)code.Right; x++)
+            {
+                if (image.Pixel(x, y)[0] > 80)
+                {
+                    leftmost = Math.Min(leftmost, x);
+                    break;
+                }
+            }
+        }
+
+        await Assert.That(leftmost - code.X).IsLessThan(20f);
     }
 
     [Test]

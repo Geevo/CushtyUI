@@ -120,7 +120,8 @@ means the dialog's element (`click "Refund" button`).
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another; the system's reduced motion and
   text size apply by themselves (`ui.TextScale`; headless `textscale 1.5`, `motion reduced`). A path keeps its end with
   `.Ellipsis(EllipsisAt.Start)` (or `Middle`). Code and checksums: `.Font(FontId.Monospace)`, the system's, with
-  `.Bold()` and `.Italic()` staying monospace; tabs stop every 8 spaces, or `.TabSize(4)`.
+  `.Bold()` and `.Italic()` staying monospace; tabs stop every 8 spaces, or `.TabSize(4)`. A paragraph runs the
+  way its first strong letter does; `.TextDirection(TextDirection.LeftToRight)` keeps code's lines left to right.
   A checkbox's, radio button's or switch's `.TextColor()` is its label's.
   Highlighted code, a run a token: `_code = new StyledText(text, runs)` when highlighted, each
   `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks, key: 1).Wrap()` with

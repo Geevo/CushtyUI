@@ -187,6 +187,7 @@ public sealed partial class Ui<TMsg>
                 .Font(style.Code ?? style.Regular)
                 .FontSize(size)
                 .LineHeight(CodeLineHeight)
+                .TextDirection(TextDirection.LeftToRight)
                 .TextColor(colors.Plain);
             using (lines.Begin())
             {
