@@ -29,6 +29,26 @@ public class UiaBridgeTests
         return -1;
     }
 
+    private static int IdOf(UiaBridge bridge, string name, Role role)
+    {
+        SemanticNode[] nodes = bridge.Current.Nodes;
+        int found = Array.FindIndex(nodes, node => node.Name == name && node.Role == role);
+        return nodes[found].VisualId;
+    }
+
+    // The row a cell is in, as the bridge gives it.
+    private static int RowOf(UiaBridge bridge, string cell)
+    {
+        SemanticNode[] nodes = bridge.Current.Nodes;
+        int index = Array.FindIndex(nodes, node => node.Name == cell && node.Role == Role.TableCell);
+        while (nodes[index].Role != Role.TableRow)
+        {
+            index = nodes[index].Parent;
+        }
+
+        return nodes[index].VisualId;
+    }
+
     // The bridge kept a provider for each element a client read until it was disposed, and each replacement of a
     // button is an element of its own: after 300 the cache held 300 for a tree of two. A gone element's provider is
     // let go as the tree is read again.
@@ -132,5 +152,110 @@ public class UiaBridgeTests
         using UiaBridge bridge = Bridge(host);
         var range = (IRangeValueProvider)bridge.Element(IdOf(bridge, Role.SpinButton));
         await Assert.That(range.GetValue()).IsEqualTo(17);
+    }
+
+    // AddToSelection on a table's row ran a plain click, so with row 0 selected, adding row 1 left only row 1, and
+    // RemoveFromSelection did nothing. A row joins or leaves the selection, the rest kept, as Ctrl+click does.
+    [Test]
+    public async Task ATableRowJoinsAndLeavesTheSelection()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts, Render = false });
+        host.Settle();
+        app.Table.Select(0);
+        app.Invalidate();
+        host.Settle();
+        using UiaBridge bridge = Bridge(host);
+        var second = (ISelectionItemProvider)bridge.Element(RowOf(bridge, TableApp.Name(1)));
+        second.AddToSelection();
+        bridge.Pump();
+        host.Settle();
+        await Assert.That(app.Table.IsSelected(0)).IsTrue();
+        await Assert.That(app.Table.IsSelected(1)).IsTrue();
+        second.RemoveFromSelection();
+        bridge.Pump();
+        host.Settle();
+        await Assert.That(app.Table.IsSelected(0)).IsTrue();
+        await Assert.That(app.Table.IsSelected(1)).IsFalse();
+    }
+
+    private static readonly SelectOption[] Sizes = ["Small", "Medium", "Large"];
+    private static readonly string[] Fruits = ["Apple", "Banana", "Cherry"];
+
+    // A select and a combo box said they expand and collapse, but Expand left both closed and Collapse left an open
+    // select open, and closed they read as leaves though they have options.
+    [Test]
+    public async Task ADropdownExpandsAndCollapses()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var size = new SelectState(0);
+        var fruit = new ComboState();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Key(1).Gap(8).Begin())
+            {
+                ui.Select(size, Sizes, Msg.Inner, key: 1, label: "Size").Width(200);
+                ui.ComboBox(fruit, Fruits, Msg.Inner, "Fruit", key: 2, label: "Fruit").Width(200);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        using UiaBridge bridge = Bridge(host);
+        var select = (IExpandCollapseProvider)bridge.Element(IdOf(bridge, "Size", Role.ComboBox));
+        var combo = (IExpandCollapseProvider)bridge.Element(IdOf(bridge, "Fruit", Role.ComboBox));
+        const int Collapsed = 0;
+        const int Expanded = 1;
+        await Assert.That(select.GetExpandCollapseState()).IsEqualTo(Collapsed);
+        await Assert.That(combo.GetExpandCollapseState()).IsEqualTo(Collapsed);
+        select.Expand();
+        bridge.Pump();
+        host.Settle();
+        bridge.Refresh(force: true);
+        await Assert.That(size.IsOpen).IsTrue();
+        await Assert.That(select.GetExpandCollapseState()).IsEqualTo(Expanded);
+        select.Collapse();
+        bridge.Pump();
+        host.Settle();
+        await Assert.That(size.IsOpen).IsFalse();
+        combo.Expand();
+        bridge.Pump();
+        host.Settle();
+        bridge.Refresh(force: true);
+        await Assert.That(fruit.IsOpen).IsTrue();
+        await Assert.That(combo.GetExpandCollapseState()).IsEqualTo(Expanded);
+        combo.Collapse();
+        bridge.Pump();
+        host.Settle();
+        await Assert.That(fruit.IsOpen).IsFalse();
+    }
+
+    // An expander's header is a button the tree says is expandable, but ExpandCollapse was for combo boxes, tree
+    // items and menu items only, so a client couldn't read whether it was open.
+    [Test]
+    public async Task AnExpandersHeaderSaysWhetherItsOpen()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool open = false;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Expander(open, Msg.Toggle, "More").Key(1).Begin())
+            {
+                ui.Text("Inside").Key(1);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        using UiaBridge bridge = Bridge(host);
+        UiaElement header = bridge.Element(IdOf(bridge, "More", Role.Button));
+        var expander = header.GetPatternProvider(UiaNative.PatternExpandCollapse) as IExpandCollapseProvider;
+        await Assert.That(expander).IsNotNull();
+        await Assert.That(expander!.GetExpandCollapseState()).IsEqualTo(0);
+        open = true;
+        app.Invalidate();
+        host.Settle();
+        bridge.Refresh(force: true);
+        await Assert.That(expander.GetExpandCollapseState()).IsEqualTo(1);
     }
 }

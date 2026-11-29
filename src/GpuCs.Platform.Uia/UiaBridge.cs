@@ -344,9 +344,13 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
 
     public object? GetPatternProvider(int patternId)
     {
-        Role role = Node().Role;
-        return Supports(role, patternId) ? this : null;
+        SemanticNode node = Node();
+        return Supports(node.Role, patternId) || Expands(node, patternId) ? this : null;
     }
+
+    // Anything the tree says expands (an expander's header, a button the app marks Expanded) can say whether it is.
+    private static bool Expands(SemanticNode node, int pattern)
+        => pattern == UiaNative.PatternExpandCollapse && node.Is(SemanticState.Expandable);
 
     private static bool Supports(Role role, int pattern) => pattern switch
     {
@@ -634,10 +638,25 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         }
     }
 
-    public void AddToSelection() => Select();
+    // A table's row joins the rows selected, the rest kept; an item whose list selects one only is selected alone.
+    public void AddToSelection()
+    {
+        int id = Id;
+        bool selected = GetIsSelected();
+        Bridge.Post(() =>
+        {
+            if (!Bridge.Actions.SelectItem(id, true) && !selected)
+            {
+                Bridge.Actions.Activate(id);
+            }
+        });
+    }
 
+    // A table's row leaves the selection; a list that selects one item keeps it.
     public void RemoveFromSelection()
     {
+        int id = Id;
+        Bridge.Post(() => Bridge.Actions.SelectItem(id, false));
     }
 
     public bool GetIsSelected()

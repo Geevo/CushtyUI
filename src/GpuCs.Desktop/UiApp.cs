@@ -2379,6 +2379,23 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         return true;
     }
 
+    bool ISemanticActions.SelectItem(int visualId, bool selected)
+    {
+        if (ActsOn(visualId) is not { } ui
+            || !Tree.TrySelectItem(visualId, selected, out bool deliver, out TMsg message))
+        {
+            return false;
+        }
+
+        if (deliver)
+        {
+            Dispatch(ui, message);
+        }
+
+        AfterAction(ui);
+        return true;
+    }
+
     // Behind a dialog, nothing moves: the page under it scrolls no more for a screen reader than for a wheel.
     bool ISemanticActions.ScrollIntoView(int visualId) =>
         ActsOn(visualId) is not null && ((IInspected)this).Reveal(visualId, 8);

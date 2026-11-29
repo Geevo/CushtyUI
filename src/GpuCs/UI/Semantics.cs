@@ -360,6 +360,12 @@ public interface ISemanticActions
     bool Expand(int visualId, bool expand) => false;
 
     /// <summary>
+    /// Adds a list's item to its selection (true) or takes it out (false), the rest kept, as Ctrl+click does on a
+    /// table's row (UIA's AddToSelection and RemoveFromSelection). False if its list selects one item only.
+    /// </summary>
+    bool SelectItem(int visualId, bool selected) => false;
+
+    /// <summary>
     /// Scrolls each scroller the element is in so it shows (AT-SPI's ScrollTo, UIA's ScrollIntoView).
     /// </summary>
     bool ScrollIntoView(int visualId) => false;

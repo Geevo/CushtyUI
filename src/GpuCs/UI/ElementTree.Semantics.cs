@@ -611,6 +611,7 @@ public sealed partial class ElementTree<TMsg>
         {
             Span<char> text = stackalloc char[64];
             value = text[..date.FormatValue(text)].ToString();
+            state |= SemanticState.Expandable;
             if (date.IsOpen)
             {
                 state |= SemanticState.Expanded;
@@ -619,6 +620,7 @@ public sealed partial class ElementTree<TMsg>
         else if (node.Part is ControlPart.Combo or ControlPart.ChipField && _controls[index] is ComboState combo)
         {
             value = combo.Editor.Text.ToString();
+            state |= SemanticState.Expandable;
             if (combo.IsOpen && combo.Count > 0)
             {
                 state |= SemanticState.Expanded;
@@ -627,6 +629,7 @@ public sealed partial class ElementTree<TMsg>
         else if (node.Part == ControlPart.ColorField && _controls[index] is ColorState color)
         {
             value = color.Hex.Text.ToString();
+            state |= SemanticState.Expandable;
             if (color.IsOpen)
             {
                 state |= SemanticState.Expanded;
@@ -647,6 +650,7 @@ public sealed partial class ElementTree<TMsg>
         else if (_selects[index] is { } select && node.SelectPart == SelectPart.Button)
         {
             value = (uint)select.Selected < (uint)select.Options.Length ? select.Options[select.Selected].Label : "";
+            state |= SemanticState.Expandable;
             if (select.IsOpen)
             {
                 state |= SemanticState.Expanded;
