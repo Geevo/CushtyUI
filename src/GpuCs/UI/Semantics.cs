@@ -261,7 +261,10 @@ public sealed record SemanticNode(
     /// <summary>A tree item's level, 1 at the top, or a heading's, 1 to 6; 0 for anything else.</summary>
     public int Level { get; init; }
 
-    /// <summary>The value as a number when <see cref="Value"/> is words (<c>ValueText</c>); NaN otherwise.</summary>
+    /// <summary>
+    /// The value as a number when <see cref="Value"/> may not read as one: words (<c>ValueText</c>), or a number
+    /// field's text being typed, which holds its last value meanwhile; NaN otherwise.
+    /// </summary>
     public double Number { get; init; } = double.NaN;
 
     /// <summary>The keyboard shortcut that does what activating it does (<c>Shortcut()</c>), or none.</summary>

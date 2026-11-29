@@ -92,4 +92,45 @@ public class UiaBridgeTests
         await Assert.That(range.GetMinimum()).IsEqualTo(1_000_000.01);
         await Assert.That(range.GetMaximum()).IsEqualTo(1_000_000.03);
     }
+
+    // A window's root first asked for through another element (a focus query reaching a child window's button,
+    // which asks for its fragment root) before its window had said it was its root was given a plain provider,
+    // kept, with no fragment-root interface. A node with no parent is a root however it's first asked for.
+    [Test]
+    public async Task AWindowsRootIsAFragmentRootHoweverItsFirstAskedFor()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new OneButtonMainApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Click("Open Preview", Role.Button);
+        host.Settle();
+        using UiaBridge bridge = Bridge(host);
+        SemanticNode[] nodes = bridge.Current.Nodes;
+        int button = Array.FindIndex(nodes, node => node.Name == "Preview" && node.Role == Role.Button);
+        int frame = Array.FindIndex(nodes, node => node.Name == "Preview" && node.Parent < 0);
+        IRawElementProviderFragmentRoot? root = bridge.Element(nodes[button].VisualId).GetFragmentRoot();
+        await Assert.That(root).IsNotNull();
+        await Assert.That(ReferenceEquals(root, bridge.Element(nodes[frame].VisualId))).IsTrue();
+    }
+
+    // A number field's text being typed, "-", isn't a number yet, and RangeValue read it as 0, outside the field's
+    // 10 to 100, while the field held 17. The tree gives the value it holds.
+    [Test]
+    public async Task ANumberFieldsDraftReadsAsTheValueItHolds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var amount = new NumberState(17, 10, 100, 1);
+        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Key(1).Width(200).Label("Amount"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        amount.Editor.SetText("-");
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(amount.Value).IsEqualTo(17);
+        using UiaBridge bridge = Bridge(host);
+        var range = (IRangeValueProvider)bridge.Element(IdOf(bridge, Role.SpinButton));
+        await Assert.That(range.GetValue()).IsEqualTo(17);
+    }
 }

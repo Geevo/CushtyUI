@@ -604,6 +604,7 @@ public sealed partial class ElementTree<TMsg>
                 min = number.Min;
                 max = number.Max;
                 step = number.Step;
+                numeric = number.Value; // the text may be a draft, "-", not yet a number
             }
         }
         else if (node.Part == ControlPart.DateField && _controls[index] is DateState date)

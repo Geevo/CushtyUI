@@ -100,20 +100,29 @@ public sealed partial class UiaBridge : IDisposable
         return true;
     }
 
-    // The provider of an element: one object for each, kept so that UI Automation sees the same one again.
+    // The provider of an element: one object for each, kept so that UI Automation sees the same one again. A window's
+    // root (a node with no parent, or one a window has said is its own) is a fragment root, even when it was first
+    // asked for through another element, a focus query, say, before its window had said so.
     private UiaElement ElementFor(int visualId, nint window = 0)
     {
         lock (_elements)
         {
-            if (!_elements.TryGetValue(visualId, out UiaElement? element))
+            bool root = window != 0 || _windowOfRoot.ContainsKey(visualId) || IsRoot(visualId);
+            bool found = _elements.TryGetValue(visualId, out UiaElement? element);
+            if (!found || (root && element is not UiaRootElement))
             {
-                bool root = window != 0 || _windowOfRoot.ContainsKey(visualId);
                 element = root ? new UiaRootElement(this, visualId) : new UiaElement(this, visualId);
                 _elements[visualId] = element;
             }
 
-            return element;
+            return element!;
         }
+    }
+
+    private bool IsRoot(int visualId)
+    {
+        Snapshot snapshot = Current;
+        return snapshot.TryGet(visualId, out int index) && snapshot.Nodes[index].Parent < 0;
     }
 
     /// <summary>Runs what clients asked for, on the app thread.</summary>

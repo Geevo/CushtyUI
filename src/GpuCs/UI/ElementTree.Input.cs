@@ -973,6 +973,28 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
+        // A tree's row with children opens and closes as Right and Left do on it.
+        if (_nodes[node].Part == ControlPart.TreeRow
+            && _controls[node] is TreeState tree
+            && (uint)_nodes[node].OptionIndex < (uint)tree.Count
+            && _nodes[node].Parent >= 0)
+        {
+            int row = _nodes[node].OptionIndex;
+            if (!tree.Rows[row].HasChildren)
+            {
+                return false;
+            }
+
+            if (tree.Rows[row].Expanded != expand)
+            {
+                tree.Ask(expand ? TreeAction.Expand : TreeAction.Collapse, row);
+                message = _clicks[_nodes[node].Parent];
+                deliver = true;
+            }
+
+            return true;
+        }
+
         bool expanded;
         if (_nodes[node].HasInput && _inputs[node].Expanded != 0)
         {

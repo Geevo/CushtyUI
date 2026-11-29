@@ -86,6 +86,27 @@ internal sealed class TreeApp : UiApp<TreeViewMsg>
 
 public class TreeViewTests
 {
+    // A screen reader's expand and collapse on a tree's folder did nothing (TryExpand knew menus and expanders, not
+    // tree rows), though Right and Left open and close it. They ask the tree as those keys do.
+    [Test]
+    public async Task AScreenReaderOpensAndClosesAFolder()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TreeApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = TreeApp.Width, Height = TreeApp.Height, Fonts = fonts, Render = false });
+        host.Settle();
+        var actions = (ISemanticActions)app;
+        await Assert.That(actions.Expand(host.Find("Alpha", Role.TreeItem).VisualId, true)).IsTrue();
+        host.Settle();
+        await Assert.That(app.Open[0]).IsTrue();
+        await Assert.That(host.Find("Alpha", Role.TreeItem).Is(SemanticState.Expanded)).IsTrue();
+        await Assert.That(actions.Expand(host.Find("Alpha", Role.TreeItem).VisualId, false)).IsTrue();
+        host.Settle();
+        await Assert.That(app.Open[0]).IsFalse();
+        await Assert.That(actions.Expand(host.Find("Gamma", Role.TreeItem).VisualId, true)).IsFalse(); // no children
+    }
+
     private static HeadlessHost Open(TreeApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = TreeApp.Width, Height = TreeApp.Height, Fonts = fonts });
 
