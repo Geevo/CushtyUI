@@ -31,7 +31,7 @@ public sealed partial class UiaBridge : IDisposable
     private int _focused = -1;
     private bool _active;
 
-    private UiaBridge(ISemanticTree tree, ISemanticActions actions, Func<nint, int> frameOf, Action wake)
+    internal UiaBridge(ISemanticTree tree, ISemanticActions actions, Func<nint, int> frameOf, Action wake)
     {
         (_tree, Actions, _frameOf, _wake) = (tree, actions, frameOf, wake);
     }
@@ -144,7 +144,7 @@ public sealed partial class UiaBridge : IDisposable
     private static readonly long MaxAge = System.Diagnostics.Stopwatch.Frequency / 10; // 100 ms
     private long _built;
 
-    private bool Refresh(bool force)
+    internal bool Refresh(bool force)
     {
         long version = _tree.SemanticVersion;
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -156,7 +156,9 @@ public sealed partial class UiaBridge : IDisposable
         _version = version;
         _built = now;
         IReadOnlyList<SemanticNode> nodes = _tree.GetSemantics();
-        Volatile.Write(ref _snapshot, new Snapshot(nodes));
+        var snapshot = new Snapshot(nodes);
+        Volatile.Write(ref _snapshot, snapshot);
+        ForgetGone(snapshot);
         int focused = _tree.FocusedVisualId;
         if (focused != _focused)
         {
@@ -172,6 +174,43 @@ public sealed partial class UiaBridge : IDisposable
         }
 
         return nodes.Count > 0;
+    }
+
+    // The providers of elements no longer in the tree are let go: an element's id isn't given to another, so one
+    // gone stays gone, and a client still holding its provider is told so (Gone) as it reads it.
+    private readonly List<int> _gone = [];
+
+    private void ForgetGone(Snapshot snapshot)
+    {
+        lock (_elements)
+        {
+            _gone.Clear();
+            foreach (int visualId in _elements.Keys)
+            {
+                if (!snapshot.TryGet(visualId, out _))
+                {
+                    _gone.Add(visualId);
+                }
+            }
+
+            foreach (int visualId in _gone)
+            {
+                _elements.Remove(visualId);
+                _windowOfRoot.Remove(visualId);
+            }
+        }
+    }
+
+    /// <summary>How many elements' providers the bridge holds.</summary>
+    internal int ProviderCount
+    {
+        get
+        {
+            lock (_elements)
+            {
+                return _elements.Count;
+            }
+        }
     }
 
     // Queues work for the app thread.
@@ -556,9 +595,15 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         Bridge.Post(() => Bridge.Actions.SetValue(id, value));
     }
 
+    // The value as a number when the tree gives one (a slider's text may be "62 %"), else its text read as one.
     double IRangeValueProvider.GetValue()
     {
         SemanticNode node = Node();
+        if (!double.IsNaN(node.Number))
+        {
+            return node.Number;
+        }
+
         bool parsed = double.TryParse(node.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
         return parsed ? number : 0;
     }

@@ -548,9 +548,9 @@ public sealed partial class ElementTree<TMsg>
         }
 
         string? value = null;
-        float min = 0;
-        float max = 0;
-        float step = 0;
+        double min = 0;
+        double max = 0;
+        double step = 0;
         double numeric = double.NaN; // a value given as a number, read as words (ValueText)
         int caret = -1;
         int anchor = -1;
@@ -559,9 +559,9 @@ public sealed partial class ElementTree<TMsg>
         {
             ref InputDesc<TMsg> input = ref _inputs[index];
             value = input.ValueText ?? Math.Round(input.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
-            min = (float)input.Min;
-            max = (float)input.Max;
-            step = (float)input.ValueStep;
+            min = input.Min;
+            max = input.Max;
+            step = input.ValueStep;
             numeric = input.Value;
         }
         else if (node.Part == ControlPart.Divider && _controls[index] is SplitState split)
@@ -601,9 +601,9 @@ public sealed partial class ElementTree<TMsg>
 
             if (_controls[index] is NumberState number && node.Part == ControlPart.FieldText)
             {
-                min = (float)number.Min;
-                max = (float)number.Max;
-                step = (float)number.Step;
+                min = number.Min;
+                max = number.Max;
+                step = number.Step;
             }
         }
         else if (node.Part == ControlPart.DateField && _controls[index] is DateState date)

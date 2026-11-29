@@ -218,9 +218,9 @@ public sealed record SemanticNode(
     RectF Bounds,
     float Opacity,
     int? Key,
-    float Min = 0,
-    float Max = 0,
-    float Step = 0,
+    double Min = 0,
+    double Max = 0,
+    double Step = 0,
     int Caret = -1,
     int Anchor = -1)
 {
@@ -723,6 +723,8 @@ public static class Semantics
     }
 
     private static string Num(float value) => MathF.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Num(double value) => Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
 
     private static string Quote(string text)
     {
