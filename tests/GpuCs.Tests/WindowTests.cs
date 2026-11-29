@@ -194,6 +194,37 @@ internal sealed class OneButtonApp(OneButtonMainApp main, string name) : UiApp<S
         main.Presses[name] = main.Presses.GetValueOrDefault(name) + 1;
 }
 
+// One button in its window, Preview or Discard keyed differently, or none; it counts the presses of each.
+internal sealed class SwapButtonApp : UiApp<SetMsg>
+{
+    public readonly Dictionary<string, int> Presses = [];
+    public string? Shown = "Preview";
+
+    public void Show(string? name)
+    {
+        Shown = name;
+        Invalidate();
+    }
+
+    protected override void Render(Ui<SetMsg> ui)
+    {
+        ui.Text("Buttons").Key(10);
+        int key = Shown == "Preview" ? 1 : 2;
+        if (Shown != null)
+        {
+            ui.Button(new SetMsg(SetAct.Apply), Shown).Key(key);
+        }
+    }
+
+    protected override void Update(UiContext ui, SetMsg message)
+    {
+        if (Shown != null)
+        {
+            Presses[Shown] = Presses.GetValueOrDefault(Shown) + 1;
+        }
+    }
+}
+
 public class WindowTests
 {
     internal static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
@@ -290,6 +321,35 @@ public class WindowTests
         host.Settle();
         int last = host.WindowSemantics().First(node => node.Name == "Discard" && node.Role == Role.Button).VisualId;
         await Assert.That(host.WindowActions.Activate(last)).IsTrue();
+        host.Settle();
+        await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(1);
+    }
+
+    // A screen reader's id for an element was its visual id, which the tree gives another element once it's gone, so
+    // an id kept for Preview, gone in one render, was Discard's when it came in a later one, keyed differently, and
+    // activating it pressed Discard. An id is given to one element, and turned down once it's gone.
+    [Test]
+    public async Task AScreenReadersIdForAGoneElementReachesNoOther()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SwapButtonApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Title = "Main", Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        int previewHere = host.Find("Preview", Role.Button).VisualId;
+        int preview = host.WindowSemantics().First(node => node.Name == "Preview" && node.Role == Role.Button).VisualId;
+        app.Show(null);
+        host.Settle();
+        host.WindowSemantics();
+        app.Show("Discard");
+        host.Settle();
+        await Assert.That(host.Find("Discard", Role.Button).VisualId).IsEqualTo(previewHere); // the tree used it again
+        int discard = host.WindowSemantics().First(node => node.Name == "Discard" && node.Role == Role.Button).VisualId;
+        await Assert.That(discard).IsNotEqualTo(preview);
+        await Assert.That(host.WindowActions.Activate(preview)).IsFalse();
+        host.Settle();
+        await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(0);
+        await Assert.That(host.WindowActions.Activate(discard)).IsTrue();
         host.Settle();
         await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(1);
     }

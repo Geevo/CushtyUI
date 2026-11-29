@@ -94,9 +94,9 @@ public sealed class AppWindow
     /// <summary>Has keyboard focus (as the platform last said).</summary>
     public bool IsActive { get; internal set; }
 
-    // Accessibility: for a window past the main one, the id in the app's combined tree of each of its elements, by
-    // its id in this window's tree (WindowSemantics); FrameId is its root's id there.
-    internal Dictionary<int, int>? SharedIds;
+    // Accessibility: the id in the app's combined tree of each of this window's elements, by its visual id here and
+    // which element at that id it is (WindowSemantics); FrameId is its root's id there.
+    internal readonly Dictionary<(int Local, uint Made), int> AccessibleIds = [];
     internal int FrameId = -1;
     internal (int X, int Y) Origin;
 

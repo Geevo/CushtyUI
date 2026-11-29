@@ -297,6 +297,12 @@ public interface ISemanticTree
     /// selection move. Presented bounds can move (scrolling, motion) without it changing.
     /// </summary>
     long SemanticVersion { get; }
+
+    /// <summary>
+    /// Which element a visual id is now, 0 if none (or if the tree doesn't say): a visual id is used again once its
+    /// element is gone, so two elements at one id, one after the other, have different numbers.
+    /// </summary>
+    uint Identity(int visualId) => 0;
 }
 
 /// <summary>
