@@ -342,7 +342,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
     // UIA's HeadingLevel_None; HeadingLevel1 to 9 follow it.
     private const int HeadingLevelNone = 80050;
 
-    // An element's key when it has one, else the low bits of its visual id.
+    // An element's key when it has one, else its visual id.
     private static string AutomationId(SemanticNode node)
     {
         if (node.Key is int key)
@@ -350,7 +350,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
             return "key-" + key.ToString(CultureInfo.InvariantCulture);
         }
 
-        return "id-" + (node.VisualId & 0xFFFFFF).ToString(CultureInfo.InvariantCulture);
+        return "id-" + node.VisualId.ToString(CultureInfo.InvariantCulture);
     }
 
     // A table row is named from its cells, as Windows' own lists and grids name their rows; a menu bar with no name is

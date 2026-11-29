@@ -248,9 +248,9 @@ public class WindowTests
         }
     }
 
-    // A window's elements reach a screen reader with ids holding its slot, and a closed window's slot went to the next
-    // one opened: an id kept for Preview in a window since closed was Discard's in the new one, and activating it
-    // pressed Discard. A slot is used again only once every other one has been.
+    // A window's elements reached a screen reader with ids holding its slot, one of 128, and a closed window's slot
+    // went to a window opened later, at once or, going round, at the 128th: an id kept for Preview in a window since
+    // closed was Discard's there, and activating it pressed Discard. An id is given once and never again.
     [Test]
     public async Task AScreenReadersIdFromAClosedWindowReachesNoOther()
     {
@@ -264,14 +264,32 @@ public class WindowTests
         int preview = host.WindowSemantics().First(node => node.Name == "Preview" && node.Role == Role.Button).VisualId;
         host.Activate("Preview").RequestClose();
         host.Settle();
+
+        // However many windows open and close after it, one at a time, its id reaches none of them.
+        const int Windows = 300;
+        int reached = 0;
+        for (int window = 0; window < Windows; window++)
+        {
+            host.Click("Open Discard", Role.Button);
+            host.Settle();
+            int discard = host.WindowSemantics()
+                .First(node => node.Name == "Discard" && node.Role == Role.Button).VisualId;
+            if (discard == preview || host.WindowActions.Activate(preview))
+            {
+                reached++;
+            }
+
+            host.Settle();
+            host.Activate("Discard").RequestClose();
+            host.Settle();
+        }
+
+        await Assert.That(reached).IsEqualTo(0);
+        await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(0);
         host.Click("Open Discard", Role.Button);
         host.Settle();
-        int discard = host.WindowSemantics().First(node => node.Name == "Discard" && node.Role == Role.Button).VisualId;
-        await Assert.That(discard).IsNotEqualTo(preview);
-        await Assert.That(host.WindowActions.Activate(preview)).IsFalse();
-        host.Settle();
-        await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(0);
-        await Assert.That(host.WindowActions.Activate(discard)).IsTrue();
+        int last = host.WindowSemantics().First(node => node.Name == "Discard" && node.Role == Role.Button).VisualId;
+        await Assert.That(host.WindowActions.Activate(last)).IsTrue();
         host.Settle();
         await Assert.That(app.Presses.GetValueOrDefault("Discard")).IsEqualTo(1);
     }
