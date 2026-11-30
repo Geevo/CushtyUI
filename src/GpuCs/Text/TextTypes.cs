@@ -127,6 +127,13 @@ public static class LineBreak
     public const byte Must = 0, Allow = 1, No = 2, InsideChar = 3;
 }
 
+// The glyphs of one run, kept between calls of the default run-by-run Shape so it allocates nothing once warm.
+internal static class DefaultRunScratch
+{
+    [ThreadStatic]
+    internal static ShapedGlyph[]? Part;
+}
+
 /// <summary>
 /// Turns text into positioned glyphs (application thread). Implementations keep their own scratch
 /// buffers so shaping allocates nothing once warmed up.
@@ -155,7 +162,9 @@ public interface ITextShaper
     /// </summary>
     int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, ref ShapedGlyph[] glyphs)
     {
-        ShapedGlyph[] part = new ShapedGlyph[16];
+        ref ShapedGlyph[]? scratch = ref DefaultRunScratch.Part;
+        scratch ??= new ShapedGlyph[64];
+        ShapedGlyph[] part = scratch;
         int total = 0, start = 0;
         float pen = 0;
         bool rtl = false;
@@ -187,6 +196,7 @@ public interface ITextShaper
             start = end;
         }
 
+        scratch = part;
         return total;
     }
 

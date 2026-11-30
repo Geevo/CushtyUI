@@ -176,9 +176,9 @@ public sealed class TraceWriter(Stream output, int capacity)
 
                     _output.Flush();
                 }
-                catch (IOException)
+                catch (Exception e) when (e is IOException or ObjectDisposedException)
                 {
-                    // The output closed (a pipe whose reader left): what's held is let go.
+                    // The output closed (a pipe whose reader left, or a stream its owner disposed): drop what is held.
                 }
 
                 lock (_gate)

@@ -62,6 +62,20 @@ public class TraceWriterTests
         await Assert.That(output.Text).EndsWith("dropped\nafter\n");
     }
 
+    // An output its owner disposed, as a test's stream is at its end with lines waiting, is let go as a closed pipe
+    // is: the writing thread's ObjectDisposedException was unhandled and ended the process.
+    [Test]
+    public async Task AnOutputDisposedUnderTheWriterEndsNeitherItNorTheProcess()
+    {
+        var output = new MemoryStream();
+        var writer = new TraceWriter(output, 64 * 1024);
+        output.Dispose();
+        writer.WriteLine("lost");
+        await Assert.That(writer.Flush(TimeSpan.FromSeconds(5))).IsTrue();
+        writer.WriteLine("also lost");
+        await Assert.That(writer.Flush(TimeSpan.FromSeconds(5))).IsTrue();
+    }
+
     [Test]
     public async Task CopyingTheStatsLineInAllocatesNothing()
     {
