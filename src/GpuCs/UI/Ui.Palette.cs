@@ -77,7 +77,7 @@ public sealed partial class Ui<TMsg>
             using (box.Begin())
             {
                 Icon(Icons.Search).Key(1).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
-                FieldText(state.Query, placeholder ?? "Type a command", false, combo, default!).Key(2);
+                FieldText(state.Query, placeholder ?? "Type a command", false, combo, default).Key(2);
             }
 
             PaletteList(state, commands);

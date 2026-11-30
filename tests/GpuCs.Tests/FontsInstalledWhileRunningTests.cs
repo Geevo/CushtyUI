@@ -21,6 +21,12 @@ public class FontsInstalledWhileRunningTests
     [Test]
     public async Task AFontInstalledIsFoundWhenTheWindowIsActivated()
     {
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("fontconfig is Linux only");
+            return;
+        }
+
         using var folder = new FontFolder();
         using FontLibrary fonts = folder.Library();
         RgbaImage expected = Reference();
@@ -40,6 +46,12 @@ public class FontsInstalledWhileRunningTests
     [Test]
     public async Task AFontInstalledIsFoundAtRest()
     {
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("fontconfig is Linux only");
+            return;
+        }
+
         using var folder = new FontFolder();
         using FontLibrary fonts = folder.Library();
         RgbaImage expected = Reference();

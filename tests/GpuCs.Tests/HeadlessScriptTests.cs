@@ -122,7 +122,7 @@ public class HeadlessScriptTests
         HeadlessScript.Execute(host, new StringReader("click \"Sned\"\nclick \"Save\"\n"), output,
             interactive: true, echo: true);
         string log = output.ToString();
-        await Assert.That(log).Contains("> click \"Sned\"\nerror: ");
+        await Assert.That(log).Contains("> click \"Sned\"\nerror: ".ReplaceLineEndings());
         await Assert.That(log).EndsWith("> click \"Save\"\nok\n".ReplaceLineEndings());
     }
 
@@ -362,7 +362,7 @@ public class HeadlessScriptTests
         string ok = Run("scroll \"Orders\" listbox 400\nexpect \"Order 0\" selected\nexpect \"Order 1\" unselected\n"
             + "expect \"Order 0\" hidden\nexpect \"Order 400\" gone\n");
         // A row the list hasn't realised has no element.
-        await Assert.That(ok).Contains("> expect \"Order 400\" gone\nok");
+        await Assert.That(ok).Contains("> expect \"Order 400\" gone\nok".ReplaceLineEndings());
         await Assert.That(ok).DoesNotContain("error");
         string bad = Run("scroll \"Orders\" listbox lots\n");
         await Assert.That(bad).Contains("error: line 1: expected a number, not \"lots\"");

@@ -68,8 +68,9 @@ public class LargeTreeTests
         {
             smallWide = PerElement(new Maker(21).Page(Elements / 4, 760), options, out string smallSeen);
             largeWide = PerElement(new Maker(21).Page(Elements, 760), options, out string largeSeen);
-            smallDeep = PerElement(Chain(500), options, out string shallowSeen);
-            largeDeep = PerElement(Chain(2000), options, out string deepSeen);
+            string shallowSeen = "", deepSeen = "";
+            smallDeep = OnBigStack(() => PerElement(Chain(500), options, out shallowSeen));
+            largeDeep = OnBigStack(() => PerElement(Chain(2000), options, out deepSeen));
             seen = $"{smallSeen}\n{largeSeen}\n{shallowSeen}\n{deepSeen}";
             TestContext.Current?.OutputWriter.WriteLine(seen);
             if (largeWide / smallWide < 2.5 && largeDeep / smallDeep < 2.5)
@@ -82,6 +83,35 @@ public class LargeTreeTests
         // four times the size. The cache takes some: 10,000 elements are about 25 MB of nodes and descriptions.
         await Assert.That(largeWide / smallWide).IsLessThan(2.5).Because(seen);
         await Assert.That(largeDeep / smallDeep).IsLessThan(2.5).Because(seen);
+    }
+
+    // A thread's stack is 8 MB on Linux and 1 MB on Windows, which 2,000 levels of Reconcile overflow: the chains run
+    // on a thread of their own, as the desktop host runs a Windows app's loop on one with 16 MB.
+    private static T OnBigStack<T>(Func<T> work)
+    {
+        T result = default!;
+        Exception? failed = null;
+        var thread = new Thread(
+            () =>
+            {
+                try
+                {
+                    result = work();
+                }
+                catch (Exception e)
+                {
+                    failed = e;
+                }
+            },
+            64 * 1024 * 1024);
+        thread.Start();
+        thread.Join();
+        if (failed != null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
+        }
+
+        return result;
     }
 
     // Columns and rows each inside the one before, down to a word: an app's own Render recurses as deep, and a

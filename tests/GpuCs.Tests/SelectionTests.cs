@@ -132,7 +132,8 @@ public class SelectionTests
         using var fixture = new Fixture();
         Vector2 wordPoint = fixture.At(fixture.Label, 8);
         fixture.Host.Click(wordPoint.X, wordPoint.Y, clicks: 2);
-        await Assert.That(fixture.Selected()).IsEqualTo("beta");
+        string word = WordBoundaries.PlatformStyle == WordStyle.Windows ? "beta " : "beta"; // Windows: and the space
+        await Assert.That(fixture.Selected()).IsEqualTo(word);
         fixture.Host.Click(wordPoint.X, wordPoint.Y, clicks: 3);
         await Assert.That(fixture.Selected()).IsEqualTo(First);
         Vector2 paragraphPoint = fixture.At(fixture.Paragraph, 2);

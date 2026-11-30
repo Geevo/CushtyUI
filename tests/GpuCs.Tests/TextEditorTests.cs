@@ -322,7 +322,8 @@ public class TextEditorTests
     {
         var ed = new TextEditor("foo, bar_baz qux");
         ed.SelectWord(7);
-        await Assert.That(ed.SelectedText.ToString()).IsEqualTo("bar_baz");
+        string word = WordBoundaries.PlatformStyle == WordStyle.Windows ? "bar_baz " : "bar_baz"; // + the space
+        await Assert.That(ed.SelectedText.ToString()).IsEqualTo(word);
         ed.SelectWord(3);
         await Assert.That(ed.SelectedText.ToString()).IsEqualTo(",");
     }

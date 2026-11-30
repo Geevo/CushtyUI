@@ -97,7 +97,7 @@ public class DragOutTests
         await Assert.That(host.WindowControls.DragsOut).Count().IsEqualTo(1);
         HeadlessDragOut drag = host.WindowControls.DragsOut[0];
         await Assert.That(string.Join('|', drag.Data.Files)).IsEqualTo("/home/me/Report 1.txt");
-        await Assert.That(drag.Data.UriList()).IsEqualTo("file:///home/me/Report%201.txt\r\n");
+        await Assert.That(drag.Data.UriList()).IsEqualTo($"file://{DriveForUri}/home/me/Report%201.txt\r\n");
 
         // The press ended there: the drag heard its release as given up, and what the system sends after is not
         // the app's, nor its release a click.
@@ -172,11 +172,16 @@ public class DragOutTests
         await Assert.That(host.WindowControls.DragsOut).Count().IsEqualTo(1);
     }
 
+    // A path with no drive is on the current one on Windows, and its address says which: file:///C:/tmp/x.
+    private static string DriveForUri => OperatingSystem.IsWindows() ? "/" + Path.GetFullPath("/")[..2] : "";
+
     [Test]
     public async Task UriListEscapesWhatAnAddressCantHold()
     {
         DragOutData data = DragOutData.FromFiles("/tmp/a b/ü#%.txt", "/tmp/x");
-        await Assert.That(data.UriList()).IsEqualTo("file:///tmp/a%20b/%C3%BC%23%25.txt\r\nfile:///tmp/x\r\n");
+        string drive = DriveForUri;
+        await Assert.That(data.UriList())
+            .IsEqualTo($"file://{drive}/tmp/a%20b/%C3%BC%23%25.txt\r\nfile://{drive}/tmp/x\r\n");
         await Assert.That(data.PlainText()).IsEqualTo(data.UriList());
         await Assert.That(DragOutData.FromText("hi").PlainText()).IsEqualTo("hi");
     }
