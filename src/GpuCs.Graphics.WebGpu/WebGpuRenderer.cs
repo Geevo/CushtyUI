@@ -1397,7 +1397,8 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
 
     /// <summary>Encodes the scene into the acquired drawable, submits and presents. Allocation-free.</summary>
     public void EndFrame(
-        Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs = null, ImageCache? images = null)
+        Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs = null, ImageCache? images = null,
+        Action? beforePresent = null)
     {
         if ((nuint)_frameTexture == 0)
         {
@@ -1563,6 +1564,8 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             RenderPassEncoderHandle pass = WebGPU_FFI.CommandEncoderBeginRenderPass(encoder, &passDesc);
             if (planned.Target > 0)
             {
+                // A layer's texture may be bigger than the window: drawn as on the window's own.
+                WebGPU_FFI.RenderPassEncoderSetViewport(pass, 0, 0, _width, _height, 0, 1);
                 // Only the layer's own area: cleared to nothing, then drawn into.
                 LayerScissor(
                     quads[planned.Area],
@@ -1634,6 +1637,7 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
             return;
         }
 
+        beforePresent?.Invoke(); // the frame's work is with the GPU: a wait here costs it nothing
         _surface.Present();
         _frameTexture.Release();
         _frameTexture = default;

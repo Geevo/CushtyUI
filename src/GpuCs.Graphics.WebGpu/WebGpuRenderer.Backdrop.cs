@@ -22,7 +22,7 @@ public sealed unsafe partial class WebGpuRenderer
     [StructLayout(LayoutKind.Sequential)]
     private struct BlurPass
     {
-        public float InverseSourceWidth, InverseSourceHeight, DirX, DirY, Sigma, Radius, Pad0, Pad1;
+        public float InverseSourceWidth, InverseSourceHeight, DirX, DirY, Sigma, Radius, MaxU, MaxV;
     }
 
     private struct Segment
@@ -300,27 +300,49 @@ public sealed unsafe partial class WebGpuRenderer
     // gave 4 px blocks along the glass's edge.
     private static uint Half(uint size) => (size + 1) / 2;
 
+    // A texture as big as the window is made a little bigger and kept while the window still fits it with less than
+    // RoomKept to spare: dragging a window's edge made every one of them again at each step, 5 ms of a frame.
+    private const uint RoomStep = 128, RoomKept = 256;
+
+    /// <summary>
+    /// The side to give a texture that must hold <paramref name="needed"/> pixels and has
+    /// <paramref name="allocated"/>: what it has while that fits without too much to spare, otherwise the next
+    /// multiple of 128 (no more than <paramref name="limit"/>, the device's largest side).
+    /// </summary>
+    internal static uint Room(uint allocated, uint needed, uint limit)
+    {
+        if (needed <= allocated && allocated - needed < RoomKept)
+        {
+            return allocated;
+        }
+
+        uint roomy = (needed + RoomStep - 1) / RoomStep * RoomStep;
+        return Math.Max(needed, Math.Min(roomy, limit));
+    }
+
     /// <summary>Makes the backdrop textures for the current size (first glass frame, then after a resize).</summary>
     private void EnsureBackdropTextures()
     {
-        if (_backdropWidth == _width && _backdropHeight == _height && (nuint)_captureTexture != 0)
+        uint width = Room(_backdropWidth, _width, _maxTextureSide);
+        uint height = Room(_backdropHeight, _height, _maxTextureSide);
+        if (_backdropWidth == width && _backdropHeight == height && (nuint)_captureTexture != 0)
         {
             return;
         }
 
         ReleaseBackdropTextures();
-        _backdropWidth = _width;
-        _backdropHeight = _height;
+        _backdropWidth = width;
+        _backdropHeight = height;
         _captureTexture = CreateTexture2D(
-            _width, _height, 1, _format, TextureUsage.TextureBinding | TextureUsage.CopyDst);
+            width, height, 1, _format, TextureUsage.TextureBinding | TextureUsage.CopyDst);
         _captureView = WebGPU_FFI.TextureCreateView(_captureTexture, null);
         const TextureUsage ScratchUsage = TextureUsage.TextureBinding | TextureUsage.RenderAttachment;
-        _halfTexture = CreateTexture2D(Half(_width), Half(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
+        _halfTexture = CreateTexture2D(Half(width), Half(height), 1, TextureFormat.RGBA16Float, ScratchUsage);
         _halfView = WebGPU_FFI.TextureCreateView(_halfTexture, null);
         _blurredXTexture = CreateTexture2D(
-            Half(_width), Half(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
+            Half(width), Half(height), 1, TextureFormat.RGBA16Float, ScratchUsage);
         _blurredXView = WebGPU_FFI.TextureCreateView(_blurredXTexture, null);
-        CreateBackdropArray(Half(_width), Half(_height));
+        CreateBackdropArray(Half(width), Half(height));
         _downsampleHalfBindGroup = BlurBindGroup(_captureView);
         _blurXBindGroup = BlurBindGroup(_halfView);
         _blurYBindGroup = BlurBindGroup(_blurredXView);
@@ -747,12 +769,17 @@ public sealed unsafe partial class WebGpuRenderer
 
     // ---- Encoding ---------------------------------------------------------------------------
 
+    // The source texture has sourceWidth by sourceHeight texels, of which the window's are usedWidth by usedHeight:
+    // a read past those stops at the last of them, as it did at the edge of a texture of the window's own size.
     private void SetBlurPass(
-        int index, uint sourceWidth, uint sourceHeight, float dirX, float dirY, float sigma, int radius)
+        int index, uint sourceWidth, uint sourceHeight, uint usedWidth, uint usedHeight, float dirX, float dirY,
+        float sigma, int radius)
     {
         ref BlurPass pass = ref _blurPasses[index];
         pass.InverseSourceWidth = 1f / sourceWidth;
         pass.InverseSourceHeight = 1f / sourceHeight;
+        pass.MaxU = (usedWidth - 0.5f) / sourceWidth;
+        pass.MaxV = (usedHeight - 0.5f) / sourceHeight;
         pass.DirX = dirX;
         pass.DirY = dirY;
         pass.Sigma = sigma;
@@ -765,9 +792,13 @@ public sealed unsafe partial class WebGpuRenderer
     private void PrepareBlur(int segmentIndex, in Regions regions)
     {
         int firstPass = segmentIndex * PassesPerSegment;
-        SetBlurPass(firstPass + 0, _width, _height, 0, 0, 0, 0);
-        SetBlurPass(firstPass + 1, Half(_width), Half(_height), 1, 0, regions.BlurSigma, regions.Radius);
-        SetBlurPass(firstPass + 2, Half(_width), Half(_height), 0, 1, regions.BlurSigma, regions.Radius);
+        uint halfWidth = Half(_backdropWidth), halfHeight = Half(_backdropHeight);
+        uint usedWidth = Half(_width), usedHeight = Half(_height);
+        SetBlurPass(firstPass + 0, _backdropWidth, _backdropHeight, _width, _height, 0, 0, 0, 0);
+        SetBlurPass(
+            firstPass + 1, halfWidth, halfHeight, usedWidth, usedHeight, 1, 0, regions.BlurSigma, regions.Radius);
+        SetBlurPass(
+            firstPass + 2, halfWidth, halfHeight, usedWidth, usedHeight, 0, 1, regions.BlurSigma, regions.Radius);
     }
 
     private void BlurPassDraw(

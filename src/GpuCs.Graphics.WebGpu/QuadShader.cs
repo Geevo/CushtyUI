@@ -230,8 +230,12 @@ fn luminance(linear: vec3f) -> f32 {
 }
 
 fn sample_backdrop(window_px: vec2f, layer: i32) -> vec4f {
-    let inv = 1.0 / (2.0 * vec2f(textureDimensions(backdrop)));
-    return textureSampleLevel(backdrop, backdrop_sampler, (window_px + globals.origin) * inv, layer, 0.0);
+    // The texture may be bigger than half the window (it is kept while an edge is dragged): a read past the
+    // window's last texel stops at it.
+    let size = vec2f(textureDimensions(backdrop));
+    let last = (ceil(globals.viewport * 0.5) - 0.5) / size;
+    let uv = min((window_px + globals.origin) / (2.0 * size), last);
+    return textureSampleLevel(backdrop, backdrop_sampler, uv, layer, 0.0);
 }
 
 // Glass: the backdrop under a shape, bent near the edge (read further out along the distance function's gradient),

@@ -11,7 +11,7 @@ struct Pass {
     dir: vec2f,     // blur direction (one texel along x or y); unused when halving
     sigma: f32,     // Gaussian sigma in texels; 0 = halve the size
     radius: f32,    // taps each side
-    _pad: vec2f,
+    max_uv: vec2f,  // the middle of the last texel that is the window's: the texture may be bigger
 };
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -36,13 +36,13 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
 fn fs_main(in: VsOut) -> @location(0) vec4f {
     let p = passes[in.pass_index];
     if (p.sigma <= 0.0) {
-        return textureSampleLevel(src, samp, in.position.xy * 2.0 * p.inv_src, 0.0);
+        return textureSampleLevel(src, samp, min(in.position.xy * 2.0 * p.inv_src, p.max_uv), 0.0);
     }
 
     let uv = in.position.xy * p.inv_src;
     let step = p.dir * p.inv_src;
     let k = -0.5 / (p.sigma * p.sigma);
-    var sum = textureSampleLevel(src, samp, uv, 0.0);
+    var sum = textureSampleLevel(src, samp, min(uv, p.max_uv), 0.0);
     var total = 1.0;
     // Pairs of taps in one bilinear read each, at the weighted point between them.
     for (var i = 1.0; i <= p.radius; i += 2.0) {
@@ -50,8 +50,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
         let w1 = exp((i + 1.0) * (i + 1.0) * k);
         let w = w0 + w1;
         let o = (i * w0 + (i + 1.0) * w1) / w;
-        sum += (textureSampleLevel(src, samp, uv + step * o, 0.0)
-            + textureSampleLevel(src, samp, uv - step * o, 0.0)) * w;
+        sum += (textureSampleLevel(src, samp, min(uv + step * o, p.max_uv), 0.0)
+            + textureSampleLevel(src, samp, min(uv - step * o, p.max_uv), 0.0)) * w;
         total += 2.0 * w;
     }
 

@@ -45,6 +45,7 @@ internal sealed class RenderLoop
     /// <summary>Windows: pacing from DWM's composition timing, which also measures what it paces.</summary>
     public DwmFramePacing? Dwm { get; private set; }
     private IFramePacer? _pacer;
+    private Action? _waitForComposition;
 
     private volatile bool _resetStats;
     private long _presentedSize;
@@ -174,6 +175,7 @@ internal sealed class RenderLoop
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
         Dwm = OperatingSystem.IsWindows() ? DwmFramePacing.TryCreate(_surface) : null;
         _pacer = (IFramePacer?)Feedback ?? Dwm;
+        _waitForComposition = Dwm == null ? null : Dwm.WaitForComposition;
         bool waylandPaces = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
         bool dwmPaces = Dwm != null && !DwmFramePacing.PacingDisabled;
         _snapshot.PaceAtFrameStart = waylandPaces || dwmPaces;
@@ -418,12 +420,16 @@ internal sealed class RenderLoop
             // A frame of a new size is handed over just after DWM composes, so the window's resize, which follows it
             // from the size loop, is taken up in the same composition: otherwise one often fell each side of a
             // composition, and the frame was shown in the window of the size before.
-            if (IsResize(Volatile.Read(ref _presentedSize), surfaceWidth, surfaceHeight))
-            {
-                Dwm?.WaitForComposition();
-            }
-
-            renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
+            // The wait is taken with the frame's work already submitted, so the present and the resize have the
+            // whole of the time to the next composition between them: 4 ms at 240 Hz.
+            bool resize = IsResize(Volatile.Read(ref _presentedSize), surfaceWidth, surfaceHeight);
+            renderer.EndFrame(
+                _scene,
+                _compositor.ClearColor,
+                _compositor.Scale,
+                _glyphs,
+                _compositor.Images,
+                resize ? _waitForComposition : null);
             // Width in the high half, height in the low, so one write publishes both.
             long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
             Volatile.Write(ref _presentedSize, presentedSize);

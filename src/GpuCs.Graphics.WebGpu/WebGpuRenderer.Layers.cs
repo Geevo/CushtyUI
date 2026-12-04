@@ -120,7 +120,10 @@ fn fs_main() -> @location(0) vec4f {
     /// <summary>Makes layer textures down to <paramref name="depths"/> for the current size.</summary>
     private void EnsureLayerTextures(int depths)
     {
-        if (_layerWidth != _width || _layerHeight != _height)
+        // Kept with room to spare while the window fits (Room): a pass into one sets its viewport to the window's.
+        uint width = Room(_layerWidth, _width, _maxTextureSide);
+        uint height = Room(_layerHeight, _height, _maxTextureSide);
+        if (_layerWidth != width || _layerHeight != height)
         {
             ReleaseLayerTextures();
         }
@@ -130,12 +133,12 @@ fn fs_main() -> @location(0) vec4f {
             return;
         }
 
-        _layerWidth = _width;
-        _layerHeight = _height;
+        _layerWidth = width;
+        _layerHeight = height;
         for (int layerDepth = _layerDepths + 1; layerDepth <= depths; layerDepth++)
         {
             _layerTextures[layerDepth] = CreateTexture2D(
-                _width, _height, 1, _format, TextureUsage.TextureBinding | TextureUsage.RenderAttachment);
+                width, height, 1, _format, TextureUsage.TextureBinding | TextureUsage.RenderAttachment);
             _layerViews[layerDepth] = WebGPU_FFI.TextureCreateView(_layerTextures[layerDepth], null);
         }
 
