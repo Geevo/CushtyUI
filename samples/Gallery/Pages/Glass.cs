@@ -13,7 +13,7 @@ using static Parts;
 public sealed partial class GlassPage(GalleryApp app)
 {
     private static readonly string[] Tabs = ["Listen now", "Browse", "Radio", "Library"];
-    private static readonly string[] Looks = ["Liquid", "Frosted", "Pebbled", "Clear"];
+    private static readonly string[] Looks = ["Liquid", "Frosted", "Clear"];
     private static readonly string[] TabLooks = ["Underline", "Droplet"];
     private static readonly string[] Notes =
         ["Added to your queue", "Lyrics follow along", "Synced 12 songs", "Back online", "Added to Loved songs"];
@@ -44,8 +44,7 @@ public sealed partial class GlassPage(GalleryApp app)
     private static GlassStyle LookOf(in GlassStyle theme, int look) => look switch
     {
         1 => theme.Frosted(),
-        2 => theme.Pebbled(),
-        3 => theme.Clear(),
+        2 => theme.Clear(),
         _ => theme,
     };
 
@@ -228,6 +227,10 @@ public sealed partial class GlassPage(GalleryApp app)
             }
 
             ColorF buttonFill = _solid ? theme.RaisedSurface : look.Tint;
+            // The tint is the glass's whole fill, dark on dark glass: under the pointer it turns towards white, and
+            // more so pressed.
+            ColorF buttonHover = _solid ? theme.Hover : new ColorF(1, 1, 1, theme.IsDark ? 0.20f : 0.50f);
+            ColorF buttonPressed = _solid ? theme.Pressed : new ColorF(1, 1, 1, theme.IsDark ? 0.30f : 0.65f);
             for (int i = 0; i < ClusterNames.Length; i++)
             {
                 double angle = Math.PI * (0.5 + (0.25 * i)); // up, up-left, left
@@ -238,7 +241,7 @@ public sealed partial class GlassPage(GalleryApp app)
                 SpringSpec spring = new(0.5 + (0.08 * i), 0.15);
                 using (ui.Column(key: i + 1, role: Role.Button, label: ClusterNames[i])
                     .Size(48).Center().Absolute(x, y)
-                    .Fill(buttonFill).Radius(24).Animate(spring)
+                    .Fill(buttonFill).HoverFill(buttonHover).PressedFill(buttonPressed).Radius(24).Animate(spring)
                     .Tooltip(ClusterNames[i]).OnClick(NotifyCommand(ClusterNote[i] + 1)).Disabled(!_cluster))
                 {
                     // Folded into the round button the icons would show through its glass, so they fade with the run.
@@ -249,10 +252,12 @@ public sealed partial class GlassPage(GalleryApp app)
 
             string name = _cluster ? "Close" : "More";
             ColorF mainFill = _solid ? theme.Accent : look.Tint;
+            ColorF mainHover = _solid ? theme.Accent : buttonHover;
+            ColorF mainPressed = _solid ? theme.Accent : buttonPressed;
             ColorF mainText = _solid ? theme.OnAccent : theme.Text;
             using (ui.Column(key: 4, role: Role.Button, label: name)
                 .Size(64).Center().Absolute(CentreX - 32, CentreY - 32)
-                .Fill(mainFill).Radius(32)
+                .Fill(mainFill).HoverFill(mainHover).PressedFill(mainPressed).Radius(32)
                 .Tooltip(name).OnClick(ToggleClusterCommand))
             {
                 ui.Text(_cluster ? "×" : "+", key: 1, role: Role.Decoration).FontSize(26).TextColor(mainText);

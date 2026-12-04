@@ -321,25 +321,6 @@ public readonly record struct GlassStyle
         Texture = 0,
     };
 
-    /// <summary>
-    /// Pebbled: rolled, patterned glass. Little blur, so the picture behind shows, broken up by a field of small
-    /// bumps that each bend it and catch the light.
-    /// </summary>
-    public GlassStyle Pebbled() => this with
-    {
-        Tint = Tint with { A = Tint.A * 0.8f },
-        Blur = 1.5f,
-        Depth = 6,
-        LensWidth = 10,
-        Chroma = 0.1f,
-        Magnify = 0,
-        Saturation = 1.1f,
-        Haze = 0.08f,
-        Grain = 0.02f,
-        Texture = 14,
-        TextureScale = 7,
-    };
-
     /// <summary>Clear: no blur, a faint tint and a deeper lens with a wider colour split.</summary>
     public GlassStyle Clear() => this with
     {
