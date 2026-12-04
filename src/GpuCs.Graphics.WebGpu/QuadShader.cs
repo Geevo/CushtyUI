@@ -54,6 +54,7 @@ struct Glass {
     look: vec4f,  // saturation, minimum contrast, backdrop layer (-1: none), unused
     text: vec4f,  // colour of text on it (straight rgba)
     rim: vec4f,   // rim light colour (straight rgb, strength)
+    surface: vec4f, // haze, texture strength (logical px), texture scale (logical px), grain
 };
 @group(0) @binding(6) var backdrop: texture_2d_array<f32>;
 @group(0) @binding(7) var backdrop_sampler: sampler;
@@ -237,6 +238,25 @@ fn sample_backdrop(window_px: vec2f, layer: i32) -> vec4f {
 // saturated and tinted, kept at a minimum contrast with the text on it, with a rim light along the edge. dist is the
 // shape's distance at this pixel and n its outward normal (physical px); tint is premultiplied. Returns the
 // premultiplied colour before border, dither and coverage.
+fn bump_hash(p: vec2f) -> f32 {
+    var q = fract(p * vec2f(123.34, 456.21));
+    q += dot(q, q + 45.32);
+    return fract(q.x * q.y);
+}
+
+fn bump_noise(p: vec2f) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(bump_hash(i), bump_hash(i + vec2f(1.0, 0.0)), u.x),
+        mix(bump_hash(i + vec2f(0.0, 1.0)), bump_hash(i + vec2f(1.0, 1.0)), u.x), u.y);
+}
+
+// The height of a rough surface at a point (in bump units): two octaves of smooth noise.
+fn bump_height(p: vec2f) -> f32 {
+    return bump_noise(p) * 0.65 + bump_noise(p * 2.3 + vec2f(17.0, 9.0)) * 0.35;
+}
+
 fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, ti: u32) -> vec4f {
     let inside = max(-dist, 0.0);
     // The edge is rounded like a thick slab of glass: flat inside the lens band, then falling away ever faster to
@@ -251,6 +271,19 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
     if (ti != 0u) {
         let t = transforms[ti];
         off = off.x * t.linear.xy + off.y * t.linear.zw;
+    }
+
+    // A rough surface: the slope of a bumpy height field bends what is behind, and each bump facing the light catches it.
+    var facet = 0.0;
+    if (g.surface.y > 0.0) {
+        let bp = pixel / max(g.surface.z * s, 2.0);
+        let e = 0.3;
+        let slope2 = vec2f(
+            bump_height(bp + vec2f(e, 0.0)) - bump_height(bp - vec2f(e, 0.0)),
+            bump_height(bp + vec2f(0.0, e)) - bump_height(bp - vec2f(0.0, e))) / (2.0 * e);
+        off += slope2 * g.surface.y * s;
+        let bump_normal = normalize(vec3f(-slope2 * 1.2, 1.0));
+        facet = pow(max(dot(bump_normal, normalize(vec3f(-0.45, -0.45, 0.77))), 0.0), 16.0);
     }
 
     var b: vec4f;
@@ -269,9 +302,21 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
 
     let lum = dot(b.rgb, vec3f(0.2126, 0.7152, 0.0722));
     b = vec4f(clamp(mix(vec3f(lum), b.rgb, g.look.x), vec3f(0.0), vec3f(b.a)), b.a);
+    // Haze: etched glass scatters light, so the backdrop is veiled towards white and loses its contrast.
+    b = vec4f(mix(b.rgb, g.rim.rgb * b.a, g.surface.x), b.a);
     var color = tint + b * (1.0 - tint.a);
     if (layer < 0) {
         color = vec4f(tint.rgb / max(tint.a, 1e-4), 1.0); // no backdrop: the tint, opaque
+    }
+
+    if (g.surface.y > 0.0) {
+        color = vec4f(mix(color.rgb, g.rim.rgb * color.a, clamp(facet * 0.45 * g.rim.a, 0.0, 1.0)), color.a);
+    }
+
+    // Grain: fine static noise, a matt surface's, per physical pixel.
+    if (g.surface.w > 0.0) {
+        let grain = (bump_hash(pixel + vec2f(7.0, 3.0)) - 0.5) * g.surface.w;
+        color = vec4f(clamp(color.rgb + vec3f(grain) * color.a, vec3f(0.0), vec3f(color.a)), color.a);
     }
 
     // Light on the rounded rim, from the upper left: a specular glint where the rim faces it, a weaker one on the

@@ -263,6 +263,8 @@ public enum VisualProperty : byte
     GlassText,
     /// <summary>Glass: r, g, b of the rim light, its strength in a.</summary>
     GlassRim,
+    /// <summary>Glass: haze in x, texture strength in y, texture scale in z, grain in w.</summary>
+    GlassSurface,
     /// <summary>
     /// Liquid: x &gt; 0 makes the visual a liquid group with that blend distance (logical px); y is the group a member
     /// belongs to (its visual id, as the float's bits; 0 = none). Set at once. A group draws its members' boxes as one

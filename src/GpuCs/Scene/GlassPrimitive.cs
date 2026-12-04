@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace GpuCs.Scene;
 
 /// <summary>
-/// The look of a glass quad (<see cref="QuadPrimitive.KindGlass"/>), uploaded to the GPU as is (64 bytes). Its tint is
+/// The look of a glass quad (<see cref="QuadPrimitive.KindGlass"/>), uploaded to the GPU as is (80 bytes). Its tint is
 /// the quad's <see cref="QuadPrimitive.Background"/>; lengths are logical px.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
@@ -20,6 +20,10 @@ public struct GlassPrimitive
     public Vector4 Text;
     /// <summary>Rim light colour (straight RGBA; alpha is its strength).</summary>
     public Vector4 Rim;
+    /// <summary>x: haze (0..1, how far the backdrop is veiled towards the rim colour, as frosted glass is milky). y:
+    /// texture (how far, in logical px, a rough surface bends what is behind). z: texture scale (logical px between
+    /// its bumps). w: grain (0..1, the strength of the fine static noise of a matt surface).</summary>
+    public Vector4 Surface;
 
-    public const int SizeInBytes = 64;
+    public const int SizeInBytes = 80;
 }

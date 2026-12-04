@@ -13,7 +13,7 @@ using static Parts;
 public sealed partial class GlassPage(GalleryApp app)
 {
     private static readonly string[] Tabs = ["Listen now", "Browse", "Radio", "Library"];
-    private static readonly string[] Looks = ["Liquid", "Frosted", "Clear"];
+    private static readonly string[] Looks = ["Liquid", "Frosted", "Pebbled", "Clear"];
     private static readonly string[] TabLooks = ["Underline", "Droplet"];
     private static readonly string[] Notes =
         ["Added to your queue", "Lyrics follow along", "Synced 12 songs", "Back online", "Added to Loved songs"];
@@ -44,7 +44,8 @@ public sealed partial class GlassPage(GalleryApp app)
     private static GlassStyle LookOf(in GlassStyle theme, int look) => look switch
     {
         1 => theme.Frosted(),
-        2 => theme.Clear(),
+        2 => theme.Pebbled(),
+        3 => theme.Clear(),
         _ => theme,
     };
 
@@ -240,7 +241,9 @@ public sealed partial class GlassPage(GalleryApp app)
                     .Fill(buttonFill).Radius(24).Animate(spring)
                     .Tooltip(ClusterNames[i]).OnClick(NotifyCommand(ClusterNote[i] + 1)).Disabled(!_cluster))
                 {
-                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration).Size(20).TextColor(theme.Text);
+                    // Folded into the round button the icons would show through its glass, so they fade with the run.
+                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration)
+                        .Size(20).TextColor(theme.Text).Opacity(_cluster ? 1 : 0).Animate(spring);
                 }
             }
 
@@ -268,35 +271,56 @@ public sealed partial class GlassPage(GalleryApp app)
     }
 
     // Discs and words on two layers, turning while the music plays and still while it doesn't.
+    // The picture behind the glass: soft glows of colour that turn slowly, and over them fine rings and dots that
+    // turn the other way, so the glass has both broad colour to blur and sharp lines to bend.
     private void Picture(Ui<Command> ui)
     {
+        bool dark = ui.Theme.IsDark;
         using (ui.Column(key: 1, role: Role.Decoration)
             .Size(1400).Pin(Align.Center, Align.Center, 0, 120).Spin(Turn[0], _playing))
         {
-            Disc(ui, 1, 420, 460, 260, new ColorF(1f, 0.50f, 0.10f));
-            Disc(ui, 2, 980, 560, 300, new ColorF(0.10f, 0.75f, 0.95f));
-            Disc(ui, 3, 700, 1020, 280, new ColorF(0.40f, 0.90f, 0.35f));
-            Disc(ui, 4, 1100, 1060, 220, new ColorF(0.95f, 0.25f, 0.55f));
+            Glow(ui, 1, 420, 460, 760, dark ? new ColorF(0.95f, 0.45f, 0.20f) : new ColorF(1f, 0.62f, 0.35f));
+            Glow(ui, 2, 980, 560, 820, dark ? new ColorF(0.15f, 0.55f, 0.95f) : new ColorF(0.35f, 0.70f, 1f));
+            Glow(ui, 3, 700, 1020, 780, dark ? new ColorF(0.55f, 0.25f, 0.90f) : new ColorF(0.75f, 0.55f, 1f));
+            Glow(ui, 4, 1100, 1060, 640, dark ? new ColorF(0.95f, 0.25f, 0.55f) : new ColorF(1f, 0.55f, 0.70f));
         }
 
         using (ui.Column(key: 2, role: Role.Decoration)
             .Size(1300).Pin(Align.Center, Align.Center, 0, 120).Spin(Turn[1], _playing))
         {
-            // Light words on the night picture, deep ones on the day picture.
-            bool dark = ui.Theme.IsDark;
-            ColorF refraction = dark ? new ColorF(1f, 1f, 1f, 0.75f) : new ColorF(0.10f, 0.09f, 0.30f, 0.85f);
-            ColorF liquid = dark ? new ColorF(1f, 0.92f, 0.3f, 0.8f) : new ColorF(0.45f, 0.05f, 0.30f, 0.85f);
-            ui.Text("refraction", key: 1).Absolute(380, 480).FontSize(88).Bold().TextColor(refraction);
-            ui.Text("liquid", key: 2).Absolute(600, 700).FontSize(120).Bold().TextColor(liquid);
-            ui.Box(key: 3).Width(1300).Height(22).Absolute(0, 880).Fill(new ColorF(1f, 1f, 1f, 0.6f));
-            ui.Box(key: 4).Width(1300).Height(8).Absolute(0, 930).Fill(new ColorF(0.05f, 0.05f, 0.05f, 0.8f));
+            ColorF line = dark ? new ColorF(1f, 1f, 1f, 0.55f) : new ColorF(0.10f, 0.12f, 0.35f, 0.55f);
+            const float Middle = 650;
+            for (int ring = 0; ring < 7; ring++)
+            {
+                float diameter = 260 + (ring * 160);
+                float radius = diameter / 2;
+                ui.Box(key: ring + 1)
+                    .Size(diameter).Absolute(Middle - radius, Middle - radius).Radius(radius).Border(2, line);
+            }
+
+            const int DotsPerRing = 28;
+            for (int ring = 0; ring < 3; ring++)
+            {
+                float distance = 330 + (ring * 160);
+                for (int dot = 0; dot < DotsPerRing; dot++)
+                {
+                    float angle = (dot + (ring * 0.5f)) * MathF.Tau / DotsPerRing;
+                    float x = Middle + (MathF.Cos(angle) * distance);
+                    float y = Middle + (MathF.Sin(angle) * distance);
+                    float size = 10 + (ring * 3);
+                    ui.Box(key: 100 + (ring * DotsPerRing) + dot)
+                        .Size(size).Absolute(x - (size / 2), y - (size / 2)).Radius(size / 2).Fill(line);
+                }
+            }
         }
     }
 
-    private static void Disc(Ui<Command> ui, int key, float centreX, float centreY, float diameter, ColorF color)
+    private static void Glow(Ui<Command> ui, int key, float centreX, float centreY, float diameter, ColorF color)
     {
         float radius = diameter / 2;
-        ui.Box(key: key).Size(diameter).Absolute(centreX - radius, centreY - radius).Fill(color).Radius(radius);
+        ui.Box(key: key)
+            .Size(diameter).Absolute(centreX - radius, centreY - radius).Radius(radius)
+            .RadialGradient(color, color with { A = 0 });
     }
 
     [Command]

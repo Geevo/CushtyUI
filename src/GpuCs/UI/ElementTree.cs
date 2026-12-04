@@ -5551,6 +5551,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SendPaint(index, VisualProperty.GlassLook, look, false, spec);
             SendPaint(index, VisualProperty.GlassText, paint.GlassText.ToVector4(), false, spec);
             SendPaint(index, VisualProperty.GlassRim, glass.Rim.ToVector4(), false, spec);
+            var surface = new Vector4(glass.Haze, glass.Texture, glass.TextureScale, glass.Grain);
+            SendPaint(index, VisualProperty.GlassSurface, surface, false, spec);
             node.SentIsGlass = paint.IsGlass;
             node.SentGlass = paint.Glass;
             node.SentGlassText = paint.GlassText;

@@ -279,20 +279,58 @@ public readonly record struct GlassStyle
     public float MinContrast { get; init; }
     /// <summary>The shadow under glass that doesn't set its own.</summary>
     public BoxShadow Shadow { get; init; }
+    /// <summary>
+    /// How milky the glass is (0..1): the blurred backdrop is mixed towards the rim's colour by this much, flattening
+    /// its contrast the way etched glass does, so what is behind is a soft wash of colour and not a picture.
+    /// </summary>
+    public float Haze { get; init; }
+    /// <summary>
+    /// How far a rough surface bends what is behind (logical px; 0: smooth). Fixed to the window, so a pebbled pane
+    /// shows the same bumps wherever it moves over the picture. Use a small <see cref="Blur"/> with it.
+    /// </summary>
+    public float Texture { get; init; }
+    /// <summary>The distance between the bumps of <see cref="Texture"/> (logical px).</summary>
+    public float TextureScale { get; init; }
+    /// <summary>The strength of the fine static grain of a matt surface (0..1; 0.03 is visible, 0.1 is rough).</summary>
+    public float Grain { get; init; }
 
     // The theme's glass is the liquid look: little blur, a deep lens and a colour split. These derive the other common
     // looks from any glass, keeping its colours, rim, shadow and contrast minimum. Every field stays the caller's to
     // change after: theme.Glass.Frosted() with { Blur = 20 }.
 
-    /// <summary>Frosted: a heavy blur, a stronger tint and a shallow lens with no colour split.</summary>
+    /// <summary>
+    /// Frosted: acid-etched glass. A heavy blur and a milky haze so what is behind is a soft wash of colour, a fine
+    /// grain, no bend and no colour split, and only a thin bright line along the edge.
+    /// </summary>
     public GlassStyle Frosted() => this with
     {
-        Tint = Tint with { A = MathF.Min(1, Tint.A * 2.2f) },
-        Blur = 14,
-        Depth = 8,
-        LensWidth = 16,
+        Tint = Tint with { A = MathF.Min(1, Tint.A * 1.2f) },
+        Blur = 24,
+        Depth = 0,
+        LensWidth = 2,
         Chroma = 0,
-        Saturation = 1.3f,
+        Saturation = 1.1f,
+        Haze = 0.3f,
+        Grain = 0.05f,
+        Texture = 0,
+    };
+
+    /// <summary>
+    /// Pebbled: rolled, patterned glass. Little blur, so the picture behind shows, broken up by a field of small
+    /// bumps that each bend it and catch the light.
+    /// </summary>
+    public GlassStyle Pebbled() => this with
+    {
+        Tint = Tint with { A = Tint.A * 0.8f },
+        Blur = 1.5f,
+        Depth = 6,
+        LensWidth = 10,
+        Chroma = 0.1f,
+        Saturation = 1.1f,
+        Haze = 0.08f,
+        Grain = 0.02f,
+        Texture = 14,
+        TextureScale = 7,
     };
 
     /// <summary>Clear: no blur, a faint tint and a deeper lens with a wider colour split.</summary>

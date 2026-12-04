@@ -1627,6 +1627,9 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             case VisualProperty.GlassRim:
                 extra.GlassLook.Rim = command.Value;
                 break;
+            case VisualProperty.GlassSurface:
+                extra.GlassLook.Surface = command.Value;
+                break;
             case VisualProperty.BorderSides:
                 extra.BorderSides = command.Value;
                 break;

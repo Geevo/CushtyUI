@@ -547,6 +547,9 @@ public sealed unsafe partial class WebGpuRenderer
         return true;
     }
 
+    // How far outside its box glass reads: the lens and its colour split, and the surface's bumps.
+    private static float ReachOf(in GlassPrimitive glass) => (glass.Lens.Y * (1 + glass.Lens.W)) + glass.Surface.Y;
+
     /// <summary>
     /// Splits the frame at glass: fills <see cref="_segments"/> and each glass's backdrop layer in
     /// <see cref="_glassUpload"/>. Returns the number of segments.
@@ -606,7 +609,7 @@ public sealed unsafe partial class WebGpuRenderer
                 segment.Y1 = y1;
                 segment.Sigma = glasses[glassIndex].Lens.X;
                 // the colour split reads further out
-                segment.Depth = glasses[glassIndex].Lens.Y * (1 + glasses[glassIndex].Lens.W);
+                segment.Depth = ReachOf(glasses[glassIndex]);
                 segment.Layer = Math.Min(count, BackdropLayers - 1);
                 segment.Reused = false;
                 count++;
@@ -620,7 +623,7 @@ public sealed unsafe partial class WebGpuRenderer
                 segment.X1 = MathF.Max(segment.X1, x1);
                 segment.Y1 = MathF.Max(segment.Y1, y1);
                 segment.Sigma = MathF.Max(segment.Sigma, glasses[glassIndex].Lens.X);
-                segment.Depth = MathF.Max(segment.Depth, glasses[glassIndex].Lens.Y * (1 + glasses[glassIndex].Lens.W));
+                segment.Depth = MathF.Max(segment.Depth, ReachOf(glasses[glassIndex]));
             }
 
             _glassUpload[glassIndex].Look.Z = _segments[count - 1].Layer;
