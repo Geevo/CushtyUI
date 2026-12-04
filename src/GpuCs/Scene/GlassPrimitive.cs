@@ -14,7 +14,8 @@ public struct GlassPrimitive
     /// along the edge that bends), chroma (0..1, how far the colour channels split in the lens).</summary>
     public Vector4 Lens;
     /// <summary>x: saturation of the backdrop (1 = as is). y: minimum contrast ratio against <see cref="Text"/> (0 =
-    /// none). z: set by the renderer (the backdrop layer). w: unused.</summary>
+    /// none). z: set by the renderer (the backdrop layer). w: magnification (how far the middle of the glass reads
+    /// towards its own middle, as a fraction of the distance from it).</summary>
     public Vector4 Look;
     /// <summary>The colour of text drawn on the glass (straight RGBA), for the contrast minimum.</summary>
     public Vector4 Text;

@@ -1618,7 +1618,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 extra.GlassLook.Lens = command.Value;
                 break;
             case VisualProperty.GlassLook:
-                extra.GlassLook.Look = new Vector4(command.Value.X, command.Value.Y, 0, 0);
+                extra.GlassLook.Look = new Vector4(command.Value.X, command.Value.Y, 0, command.Value.W);
                 extra.Glass = command.Value.Z > 0;
                 break;
             case VisualProperty.GlassText:

@@ -280,6 +280,11 @@ public readonly record struct GlassStyle
     /// <summary>The shadow under glass that doesn't set its own.</summary>
     public BoxShadow Shadow { get; init; }
     /// <summary>
+    /// How much the glass magnifies what is behind it, as a lens does (0..0.5; 0.1 reads a point a tenth of the way
+    /// from the middle nearer it, so the picture grows by about a ninth). A liquid group has no one middle: none.
+    /// </summary>
+    public float Magnify { get; init; }
+    /// <summary>
     /// How milky the glass is (0..1): the blurred backdrop is mixed towards the rim's colour by this much, flattening
     /// its contrast the way etched glass does, so what is behind is a soft wash of colour and not a picture.
     /// </summary>
@@ -309,6 +314,7 @@ public readonly record struct GlassStyle
         Depth = 0,
         LensWidth = 2,
         Chroma = 0,
+        Magnify = 0,
         Saturation = 1.1f,
         Haze = 0.3f,
         Grain = 0.05f,
@@ -326,6 +332,7 @@ public readonly record struct GlassStyle
         Depth = 6,
         LensWidth = 10,
         Chroma = 0.1f,
+        Magnify = 0,
         Saturation = 1.1f,
         Haze = 0.08f,
         Grain = 0.02f,

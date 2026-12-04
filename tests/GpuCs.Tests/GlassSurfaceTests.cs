@@ -101,6 +101,14 @@ public class GlassSurfaceTests
     }
 
     [Test]
+    public async Task AMagnifyingPaneReadsNearerItsMiddle()
+    {
+        RgbaImage flat = Render(Plain());
+        RgbaImage lens = Render(Plain() with { Magnify = 0.25f });
+        await Assert.That(Changed(flat, lens)).IsGreaterThan(200);
+    }
+
+    [Test]
     public async Task APaneWithNoSurfaceDrawsAsBefore()
     {
         RgbaImage first = Render(Plain());

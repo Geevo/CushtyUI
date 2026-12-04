@@ -51,7 +51,7 @@ struct Transform {
 // Glass: what was drawn under it, blurred at half the window's size, one layer per backdrop.
 struct Glass {
     lens: vec4f,  // blur, lens depth, lens width (logical px), chroma split
-    look: vec4f,  // saturation, minimum contrast, backdrop layer (-1: none), unused
+    look: vec4f,  // saturation, minimum contrast, backdrop layer (-1: none), magnification
     text: vec4f,  // colour of text on it (straight rgba)
     rim: vec4f,   // rim light colour (straight rgb, strength)
     surface: vec4f, // haze, texture strength (logical px), texture scale (logical px), grain
@@ -257,7 +257,8 @@ fn bump_height(p: vec2f) -> f32 {
     return bump_noise(p) * 0.65 + bump_noise(p * 2.3 + vec2f(17.0, 9.0)) * 0.35;
 }
 
-fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, ti: u32) -> vec4f {
+fn glass_body(
+    g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, from_centre: vec2f, s: f32, ti: u32) -> vec4f {
     let inside = max(-dist, 0.0);
     // The edge is rounded like a thick slab of glass: flat inside the lens band, then falling away ever faster to
     // the edge (a quarter circle). Seen through it, what is behind is pushed outward by the slope, so what lies
@@ -267,7 +268,9 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
     // The rim's surface normal: tilted outward by the slope of that quarter circle.
     let slope = x / sqrt(max(1.0 - x * x, 0.04));
     let normal3 = normalize(vec3f(n * slope, 1.0));
-    var off = n * bend;
+    // A lens magnifies: what is seen at a point is what lies a little nearer the middle (a liquid group has no one
+    // middle, so none).
+    var off = n * bend - from_centre * g.look.w;
     if (ti != 0u) {
         let t = transforms[ti];
         off = off.x * t.linear.xy + off.y * t.linear.zw;
@@ -379,7 +382,7 @@ fn shade_glass(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> ve
         rounded_box_sdf(p + vec2f(0.0, e), half_size, r) - rounded_box_sdf(p - vec2f(0.0, e), half_size, r));
     let n = grad / max(length(grad), 1e-6); // outward
     let tint = vec4f(q.background.rgb * q.background.a, q.background.a);
-    var color = glass_body(g, tint, pixel, dist, n, s, ti);
+    var color = glass_body(g, tint, pixel, dist, n, p, s, ti);
 
     let border_width = q.params.x * s;
     if (border_width > 0.0) {
@@ -459,7 +462,7 @@ fn shade_liquid(q: Quad, pixel: vec2f, at: vec2f, aa: f32, s: f32, ti: u32) -> v
             liquid_sdf(q, at + vec2f(e, 0.0), s) - liquid_sdf(q, at - vec2f(e, 0.0), s),
             liquid_sdf(q, at + vec2f(0.0, e), s) - liquid_sdf(q, at - vec2f(0.0, e), s));
         let n = grad / max(length(grad), 1e-6);
-        color = glass_body(glasses[u32(q.extra.y)], fill, pixel, d, n, s, ti);
+        color = glass_body(glasses[u32(q.extra.y)], fill, pixel, d, n, vec2f(0.0), s, ti);
     }
 
     color = vec4f(clamp(color.rgb + vec3f(dither(pixel)) * color.a, vec3f(0.0), vec3f(color.a)), color.a);

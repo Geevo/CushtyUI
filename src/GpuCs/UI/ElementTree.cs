@@ -5547,7 +5547,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ref readonly GlassStyle glass = ref paint.Glass;
             var lens = new Vector4(glass.Blur, glass.Depth, glass.LensWidth, glass.Chroma);
             SendPaint(index, VisualProperty.Glass, lens, false, spec);
-            var look = new Vector4(glass.Saturation, glass.MinContrast, paint.IsGlass ? 1 : 0, 0);
+            var look = new Vector4(glass.Saturation, glass.MinContrast, paint.IsGlass ? 1 : 0, glass.Magnify);
             SendPaint(index, VisualProperty.GlassLook, look, false, spec);
             SendPaint(index, VisualProperty.GlassText, paint.GlassText.ToVector4(), false, spec);
             SendPaint(index, VisualProperty.GlassRim, glass.Rim.ToVector4(), false, spec);

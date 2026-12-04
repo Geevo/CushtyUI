@@ -257,7 +257,7 @@ public enum VisualProperty : byte
     /// Glass lens: blur, depth, lens width (logical px), chroma split. Set at once; the tint is the fill.
     /// </summary>
     Glass,
-    /// <summary>Glass: saturation in x, minimum contrast in y, z = 1 drawn as glass, 0 not.</summary>
+    /// <summary>Glass: saturation x, minimum contrast y, z = 1 drawn as glass (0 not), magnification w.</summary>
     GlassLook,
     /// <summary>Glass: r, g, b, a of the text on it (for the contrast minimum).</summary>
     GlassText,
