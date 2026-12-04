@@ -656,22 +656,4 @@ public class GalleryTests
         await Assert.That(host.Semantics().Any(node => node.Role == Role.Dialog)).IsFalse();
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
-
-    // The Glass page's bars and cards float over its albums. Laid out in one column the size of the picture, they
-    // took the wheel between them too and the page scrolled, the albums staying where they were under the glass.
-    [Test]
-    public async Task TheGlassPagesAlbumsScrollUnderItsGlass()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Glass);
-        using HeadlessHost host = Open(app, fonts);
-        host.Settle();
-        Vector2 cover = Centre(host.Find("Paper Planes", Role.Text));
-        float shelfBefore = host.Find("Made for you", Role.Text).Bounds.Y;
-        float pictureBefore = host.Find("Player", Role.Group).Bounds.Y;
-        host.Wheel(cover.X, cover.Y, 0, 100);
-        host.Settle();
-        await Assert.That(host.Find("Made for you", Role.Text).Bounds.Y).IsLessThan(shelfBefore - 50);
-        await Assert.That(host.Find("Player", Role.Group).Bounds.Y).IsEqualTo(pictureBefore);
-    }
 }

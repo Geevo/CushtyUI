@@ -1,8 +1,7 @@
-// Glass: a music player whose bars and cards are glass over its albums, which scroll under them. Three panes along
-// the left are the three looks side by side, each over the same picture, and pick the one the rest is made of; the
-// card under them changes its blur and bend and can turn it solid. The tab bar's underline stretches between tabs,
-// the round button opens into the player and closes back into it, the cluster's buttons run out of the round one as
-// one liquid shape, and notifications stack newest first and go when clicked.
+// Glass: a music player made of glass over a picture that turns while the music plays. The tab bar's underline
+// stretches between tabs; the settings card changes the glass (its look, blur and bend) and can turn it solid; the
+// round button opens into the player and closes back into it; the cluster's buttons run out of the round one as one
+// liquid shape; notifications stack newest first and go when clicked. Paused, nothing moves and nothing is drawn.
 
 using GpuCs;
 using GpuCs.Imaging;
@@ -15,12 +14,6 @@ public sealed partial class GlassPage(GalleryApp app)
 {
     private static readonly string[] Tabs = ["Listen now", "Browse", "Radio", "Library"];
     private static readonly string[] Looks = ["Liquid", "Frosted", "Clear"];
-    private static readonly string[] LookNotes =
-    [
-        "A thick drop: its rim bends and splits what is behind",
-        "Etched: what is behind is a soft wash of colour",
-        "A flat pane: what is behind, as it is",
-    ];
     private static readonly string[] TabLooks = ["Underline", "Droplet"];
     private static readonly string[] Notes =
         ["Added to your queue", "Lyrics follow along", "Synced 12 songs", "Back online", "Added to Loved songs"];
@@ -31,29 +24,8 @@ public sealed partial class GlassPage(GalleryApp app)
     private static readonly VectorPath PlayIcon =
         VectorPath.Parse("M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z");
     private static readonly VectorPath PauseIcon = VectorPath.Parse("M7 5h3.5v14H7zM13.5 5H17v14h-3.5z");
-    private static readonly (string Title, string Artist, int From, int To)[] Albums =
-    [
-        ("Glass Hours", "The Refractions", 0xAD1457, 0x4A148C),
-        ("Low Tide", "Marlowe", 0x1565C0, 0x0D2B6B),
-        ("Paper Planes", "Odd Numbers", 0xBF360C, 0x6A1B1B),
-        ("Night Bus", "Kiosk", 0x00796B, 0x004D40),
-        ("Sundial", "Ines Aray", 0x6A1B9A, 0x283593),
-        ("Small Hours", "Vellum", 0xAD1457, 0xBF360C),
-        ("Copper", "Field Day", 0x2E7D32, 0x1B5E20),
-        ("Driftwood", "Hale & Co", 0x283593, 0x006978),
-        ("Neon Orchard", "Pilot Light", 0x8E24AA, 0xAD1457),
-        ("Static Bloom", "Wren", 0x37474F, 0x102027),
-    ];
-    private static readonly string[] Shelves = ["Listen now", "Recently played", "Made for you"];
-    // What is drawn on an album's cover, over its own colours: its words, and the ring and disc of a record.
-    private static readonly ColorF CoverInk = new(1f, 1f, 1f);
-    private static readonly ColorF CoverInkSoft = new(1f, 1f, 1f, 0.9f);
-    private static readonly ColorF CoverLine = new(1f, 1f, 1f, 0.30f);
-
-    // The glass's distance from the picture's edge, the tab bar's height, and where what hangs under the bar starts.
-    private const float Edge = 20;
-    private const float BarHeight = 56;
-    private const float UnderBar = Edge + BarHeight + Edge;
+    // Seconds a turn for the two layers of the picture.
+    private static readonly float[] Turn = [60, 45];
 
     private readonly GalleryApp _app = app;
     private int _tab;
@@ -69,9 +41,6 @@ public sealed partial class GlassPage(GalleryApp app)
     private readonly SliderState _volume = new(0, 100, 60, step: 1);
     private readonly List<int> _notes = new(8);
 
-    // The Gallery's own glass is its sidebar's, thick and dark; the page shows the framework's.
-    private static GlassStyle Liquid(Theme theme) => theme.IsDark ? Theme.Dark.Glass : Theme.Light.Glass;
-
     private static GlassStyle LookOf(in GlassStyle theme, int look) => look switch
     {
         1 => theme.Frosted(),
@@ -86,10 +55,10 @@ public sealed partial class GlassPage(GalleryApp app)
             ui,
             "SHOWCASE",
             "Glass",
-            "A music player whose bars and cards are glass. Scroll the albums under them, pick a look from the " +
-            "three panes, open the player, run the cluster's buttons out of the round one, and send a notification.");
+            "A music player made of glass over a picture that turns while the music plays. Change the glass, " +
+            "open the player, run the cluster's buttons out of the round one, and send a notification.");
 
-        GlassStyle look = LookOf(Liquid(theme), _look) with { Blur = _blur.Value, Depth = _bend.Value };
+        GlassStyle look = LookOf(theme.Glass, _look) with { Blur = _blur.Value, Depth = _bend.Value };
         // A night sky in the dark theme, a morning one in the light.
         ColorF skyFrom = theme.IsDark ? new ColorF(0.07f, 0.08f, 0.20f) : new ColorF(0.60f, 0.78f, 1f);
         ColorF skyTo = theme.IsDark ? new ColorF(0.28f, 0.06f, 0.24f) : new ColorF(1f, 0.82f, 0.72f);
@@ -98,15 +67,13 @@ public sealed partial class GlassPage(GalleryApp app)
             .Radius(Look.CardRadius).Border(1, theme.Border).Clip().LinearGradient(skyFrom, skyTo, 135))
         {
             Picture(ui);
-            AlbumShelves(ui);
 
-            // Each piece of glass is pinned on its own, so the wheel between them reaches the albums.
-            using (ui.Row(key: 10).FillWidth().Padding(Edge).Pin(Align.Start, Align.Start))
+            using (ui.Column(key: 10).FillWidth().FillHeight().Padding(20).Gap(20).Absolute(0, 0))
             {
                 // Tabs on a glass bar along the top.
                 using (ui.Row(key: 1)
-                    .Height(BarHeight).Grow().Padding(20, 0).Gap(16).AlignItems(Align.Center)
-                    .Radius(BarHeight / 2).Glass(look))
+                    .Height(56).FillWidth().Padding(20, 0).Gap(16).AlignItems(Align.Center)
+                    .Radius(28).Glass(look))
                 {
                     ui.Text("Halcyon", key: 1).FontSize(Look.Heading + 2).Bold();
                     TabLook tabLook = _droplet ? TabLook.Droplet : TabLook.Underline;
@@ -118,16 +85,15 @@ public sealed partial class GlassPage(GalleryApp app)
                         }
                     }
                 }
-            }
 
-            // Notifications come in on the left, over the shelves' headings, and go; what stays is on the right.
-            Notifications(ui, look);
+                using (ui.Row(key: 2).FillWidth().Gap(20))
+                {
+                    Settings(ui, look);
 
-            float width = ui.ByWidth(GalleryApp.Wide, 270, 300);
-            using (ui.Column(key: 11).Width(width).Gap(12).Pin(Align.End, Align.Start, -Edge, UnderBar))
-            {
-                LookPanes(ui);
-                Settings(ui, look);
+                    ui.Box(key: 2, role: Role.Decoration).Grow();
+
+                    Notifications(ui, look);
+                }
             }
 
             PlayerPanel(ui, look);
@@ -135,81 +101,23 @@ public sealed partial class GlassPage(GalleryApp app)
         }
     }
 
-    // The albums, in shelves that scroll under the glass.
-    private static void AlbumShelves(Ui<Command> ui)
-    {
-        Theme theme = ui.Theme;
-        int perShelf = ui.ByWidth(GalleryApp.Wide, 4, 5);
-        // Room at the top for the tab bar and at the bottom for the player, so the first and last shelf can be read.
-        using (ui.Column(key: 3, role: Role.Group, label: "Albums")
-            .FillWidth().FillHeight().Absolute(0, 0)
-            .Padding(24, 96, 24, 110).Gap(14)
-            .Scroll())
-        {
-            for (int shelf = 0; shelf < Shelves.Length; shelf++)
-            {
-                ui.Text(Shelves[shelf], key: (shelf * 2) + 1).FontSize(Look.Heading).Bold().TextColor(theme.Text);
-                using (ui.Row(key: (shelf * 2) + 2).FillWidth().Gap(14))
-                {
-                    for (int place = 0; place < perShelf; place++)
-                    {
-                        // Each shelf starts three albums on from the last, so no two look alike.
-                        Cover(ui, place + 1, Albums[((shelf * 3) + place) % Albums.Length]);
-                    }
-                }
-            }
-        }
-    }
-
-    // An album's cover: its two colours, a record's ring and disc for the glass to bend, and its name.
-    private static void Cover(Ui<Command> ui, int key, (string Title, string Artist, int From, int To) album)
-    {
-        using (ui.Column(key: key)
-            .Share().Height(168).Padding(14).Justify(Justify.End)
-            .Radius(16).Clip().LinearGradient(Hex(album.From), Hex(album.To), 150))
-        {
-            ui.Box(key: 1, role: Role.Decoration).Size(150).Pin(Align.End, Align.Start, 60, -70).Radius(75)
-                .Border(14, CoverLine);
-            ui.Box(key: 2, role: Role.Decoration).Size(26).Pin(Align.End, Align.Start, -2, -8).Radius(13)
-                .Fill(CoverLine);
-            ui.Text(album.Title, key: 3).Bold().TextColor(CoverInk);
-            ui.Text(album.Artist, key: 4).FontSize(Look.Caption).TextColor(CoverInkSoft);
-        }
-    }
-
-    // 0xRRGGBB as a colour.
-    private static ColorF Hex(int rgb) =>
-        new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
-
-    // The three looks side by side, each a pane of its own glass over the same picture; a click makes the rest of it.
-    private void LookPanes(Ui<Command> ui)
-    {
-        Theme theme = ui.Theme;
-        using (ui.Row(key: 1, role: Role.Group, label: "Look").FillWidth().Gap(10))
-        {
-            for (int i = 0; i < Looks.Length; i++)
-            {
-                bool picked = i == _look;
-                using (ui.Column(key: i + 1, role: Role.Button, label: Looks[i])
-                    .Share().Height(76).Center()
-                    .Radius(20).Glass(LookOf(Liquid(theme), i)).Border(picked ? 2 : 0, theme.Accent)
-                    .Tooltip(LookNotes[i])
-                    .OnClick(PickLookCommand(i)))
-                {
-                    ui.Text(Looks[i], key: 1, role: Role.Decoration).Bold();
-                }
-            }
-        }
-    }
-
     // What the glass is made of.
     private void Settings(Ui<Command> ui, in GlassStyle look)
     {
-        using (ui.Column(key: 2).FillWidth().Padding(18).Gap(10).Radius(22).Glass(look))
+        float width = ui.ByWidth(GalleryApp.Wide, 270, 300);
+        using (ui.Column(key: 1).Width(width).Padding(18).Gap(10).Radius(22).Glass(look))
         {
-            ui.Text(Looks[_look], key: 1).FontSize(Look.Lead + 1).Bold();
+            ui.Text("Glass", key: 1).FontSize(Look.Lead + 1).Bold();
             ui.Switch(_solid, ToggleSolidCommand, "Reduce transparency", key: 2);
             // On glass a segmented control's selection is a droplet.
+            using (ui.Segmented(key: 3, label: "Look").FillWidth())
+            {
+                for (int i = 0; i < Looks.Length; i++)
+                {
+                    ui.Segment(i == _look, PickLookCommand(i), Looks[i], key: i + 1).Share();
+                }
+            }
+
             using (ui.Segmented(key: 7, label: "Tabs").FillWidth())
             {
                 for (int i = 0; i < TabLooks.Length; i++)
@@ -229,9 +137,8 @@ public sealed partial class GlassPage(GalleryApp app)
     private void Notifications(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 12, role: Role.List, label: "Notifications")
+        using (ui.Column(key: 3, role: Role.List, label: "Notifications")
             .Width(ui.ByWidth(GalleryApp.Wide, 240, 280)).Gap(10)
-            .Pin(Align.Start, Align.Start, Edge, UnderBar)
             .Animate(theme.Spring))
         {
             for (int i = _notes.Count - 1; i >= 0; i--)
@@ -244,7 +151,7 @@ public sealed partial class GlassPage(GalleryApp app)
                     .Tooltip("Click to dismiss")
                     .Glass(look)
                     .Animate(theme.Spring)
-                    .Transition(Transition.Slide(TransitionEdge.Left))
+                    .Transition(Transition.Slide(TransitionEdge.Right))
                     .HoverFill(theme.Hover)
                     .OnClick(DismissCommand(id)))
                 {
@@ -372,16 +279,48 @@ public sealed partial class GlassPage(GalleryApp app)
         }
     }
 
-    // The picture behind it all: soft glows of colour, broad for the glass to blur.
-    private static void Picture(Ui<Command> ui)
+    // Discs and words on two layers, turning while the music plays and still while it doesn't.
+    // The picture behind the glass: soft glows of colour that turn slowly, and over them fine rings and dots that
+    // turn the other way, so the glass has both broad colour to blur and sharp lines to bend.
+    private void Picture(Ui<Command> ui)
     {
         bool dark = ui.Theme.IsDark;
-        using (ui.Column(key: 1, role: Role.Decoration).Size(1400).Pin(Align.Center, Align.Center, 0, 120))
+        using (ui.Column(key: 1, role: Role.Decoration)
+            .Size(1400).Pin(Align.Center, Align.Center, 0, 120).Spin(Turn[0], _playing))
         {
             Glow(ui, 1, 420, 460, 760, dark ? new ColorF(0.95f, 0.45f, 0.20f) : new ColorF(1f, 0.62f, 0.35f));
             Glow(ui, 2, 980, 560, 820, dark ? new ColorF(0.15f, 0.55f, 0.95f) : new ColorF(0.35f, 0.70f, 1f));
             Glow(ui, 3, 700, 1020, 780, dark ? new ColorF(0.55f, 0.25f, 0.90f) : new ColorF(0.75f, 0.55f, 1f));
             Glow(ui, 4, 1100, 1060, 640, dark ? new ColorF(0.95f, 0.25f, 0.55f) : new ColorF(1f, 0.55f, 0.70f));
+        }
+
+        using (ui.Column(key: 2, role: Role.Decoration)
+            .Size(1300).Pin(Align.Center, Align.Center, 0, 120).Spin(Turn[1], _playing))
+        {
+            ColorF line = dark ? new ColorF(1f, 1f, 1f, 0.55f) : new ColorF(0.10f, 0.12f, 0.35f, 0.55f);
+            const float Middle = 650;
+            for (int ring = 0; ring < 7; ring++)
+            {
+                float diameter = 260 + (ring * 160);
+                float radius = diameter / 2;
+                ui.Box(key: ring + 1)
+                    .Size(diameter).Absolute(Middle - radius, Middle - radius).Radius(radius).Border(2, line);
+            }
+
+            const int DotsPerRing = 28;
+            for (int ring = 0; ring < 3; ring++)
+            {
+                float distance = 330 + (ring * 160);
+                for (int dot = 0; dot < DotsPerRing; dot++)
+                {
+                    float angle = (dot + (ring * 0.5f)) * MathF.Tau / DotsPerRing;
+                    float x = Middle + (MathF.Cos(angle) * distance);
+                    float y = Middle + (MathF.Sin(angle) * distance);
+                    float size = 10 + (ring * 3);
+                    ui.Box(key: 100 + (ring * DotsPerRing) + dot)
+                        .Size(size).Absolute(x - (size / 2), y - (size / 2)).Radius(size / 2).Fill(line);
+                }
+            }
         }
     }
 
@@ -403,7 +342,7 @@ public sealed partial class GlassPage(GalleryApp app)
     private void PickLook(int look)
     {
         _look = look;
-        GlassStyle preset = LookOf(Liquid(_app.Theme), _look);
+        GlassStyle preset = LookOf(_app.Theme.Glass, _look);
         _blur.Value = preset.Blur;
         _bend.Value = preset.Depth;
     }

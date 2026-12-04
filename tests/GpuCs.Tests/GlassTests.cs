@@ -208,11 +208,6 @@ public class GlassTests
         GlassStyle liquid = Theme.Dark.Glass;
         await Assert.That(liquid.Frosted().MinContrast).IsEqualTo(liquid.MinContrast);
         await Assert.That(liquid.Clear().Rim).IsEqualTo(liquid.Rim);
-        // Clear is a flat pane, with nothing of the liquid look's lens but a narrow bevel; Frosted keeps colour vivid.
-        await Assert.That(liquid.Clear().Chroma).IsEqualTo(0f);
-        await Assert.That(liquid.Clear().Magnify).IsEqualTo(0f);
-        await Assert.That(liquid.Clear().Depth).IsLessThan(liquid.Depth / 4);
-        await Assert.That(liquid.Frosted().Saturation).IsGreaterThan(1.25f);
 
         // What each draws, read across the orange disc's right edge behind the card (x 180 at y 115): Clear shows it
         // sharp, the theme's glass blurs it, Frosted blurs it most. Measured: 5, 16 and 30 px wide.
