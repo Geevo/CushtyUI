@@ -1259,6 +1259,12 @@ public sealed unsafe partial class WebGpuRenderer : IDisposable
 
     private uint _wantWidth, _wantHeight;
 
+    /// <summary>
+    /// A size has been asked for that the surface isn't configured at yet: the next frame is drawn at it, and a frame
+    /// already acquired when it came was drawn at the size before.
+    /// </summary>
+    public bool ResizePending => _needsReconfigure;
+
     /// <summary>WebGPU's default for a 2D texture's side, what every adapter gives.</summary>
     private const uint DefaultMaxTextureSide = 8192;
 

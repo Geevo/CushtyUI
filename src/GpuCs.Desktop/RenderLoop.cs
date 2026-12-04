@@ -303,7 +303,9 @@ internal sealed class RenderLoop
             // 2. Idle: block until the application commits something or a timed redraw (caret blink) is
             //    due. No polling: with no blinking caret the wait has no timeout at all.
             _compositor.CheckTimers(_clock.Now);
-            if (!_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw)
+            // A resize drained after the last frame's acquire was drawn at the size before it: draw it at its own.
+            if (!_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw
+                && !renderer.ResizePending)
             {
                 lastPresent = 0;
                 _continuing = false;
@@ -387,7 +389,9 @@ internal sealed class RenderLoop
             //    Committed batches only: this frame is already acquired and must not show half a batch.
             long allocAtBegin = GC.GetAllocatedBytesForCurrentThread();
             long beforeLateDrain = pendingInput;
-            pendingInput = Drain(renderer, pendingInput, committedOnly: true);
+            //    Not a resize: the drawable was acquired at the size before it, and a frame laid out for the new size
+            //    would be drawn into it cut off, and shown so if the window grows before the next.
+            pendingInput = Drain(renderer, pendingInput, committedOnly: true, holdResize: true);
             long allocAfterDrain = GC.GetAllocatedBytesForCurrentThread();
 
             // 5. Sample everything at one instant, after the wait, so motion is as fresh as possible.
@@ -398,11 +402,14 @@ internal sealed class RenderLoop
             _compositor.BuildScene(_scene, now);
             long allocAfterBuild = GC.GetAllocatedBytesForCurrentThread();
             _pacer?.BeforePresent(pendingInput, _continuing);
-            // the surface's, which a late resize doesn't move
-            BeforePresent?.Invoke(renderer.PixelWidth, renderer.PixelHeight);
+            // The surface's size, which a late resize doesn't move: a resize drained after the acquire is drawn into a
+            // surface of the size before it, and a window waiting for a frame of its new size must wait for the next.
+            int surfaceWidth = renderer.PixelWidth;
+            int surfaceHeight = renderer.PixelHeight;
+            BeforePresent?.Invoke(surfaceWidth, surfaceHeight);
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
             // Width in the high half, height in the low, so one write publishes both.
-            long presentedSize = ((long)_compositor.ViewportPixelWidth << 32) | (uint)_compositor.ViewportPixelHeight;
+            long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
             Volatile.Write(ref _presentedSize, presentedSize);
             AfterPresent?.Invoke();
             _pacer?.AfterPresent(Stopwatch.GetTimestamp());
@@ -552,10 +559,16 @@ internal sealed class RenderLoop
         }
     }
 
-    private long Drain(WebGpuRenderer renderer, long pendingInput, bool committedOnly = false)
+    private long Drain(
+        WebGpuRenderer renderer, long pendingInput, bool committedOnly = false, bool holdResize = false)
     {
         // Bounded: up to the commit point (or tail, under back-pressure) seen now, never chasing new commits.
         long limit = _queue.DrainLimit(committedOnly);
+        if (holdResize && _queue.Holds(CommandKind.SetViewport, limit))
+        {
+            return pendingInput;
+        }
+
         while (_queue.TryDequeue(limit, out CompositorCommand command))
         {
             _compositor.Apply(command);

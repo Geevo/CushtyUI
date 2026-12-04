@@ -10,6 +10,30 @@ namespace GpuCs.Tests;
 
 public class CommandQueueTests
 {
+    // The render loop drains once more after acquiring a drawable, and must leave a resize for the next frame: the
+    // drawable keeps the size it was acquired at, so a frame laid out for the new size was drawn into it cut off, and
+    // a fast drag of a window's top edge showed it so, black below, about one drag in seven (measured: 9 frames in
+    // 64 drags, 1 once it waits).
+    [Test]
+    public async Task HoldsSaysAResizeWaitsWithoutTakingIt()
+    {
+        using var queue = new CommandQueue(64);
+        queue.Enqueue(CompositorCommand.Create(1, 0));
+        queue.Commit();
+        await Assert.That(queue.Holds(CommandKind.SetViewport, queue.DrainLimit(committedOnly: true))).IsFalse();
+
+        queue.Enqueue(CompositorCommand.Viewport(800, 600, 1, 0, 0));
+        queue.Enqueue(CompositorCommand.Create(2, 0));
+        queue.Commit();
+        long limit = queue.DrainLimit(committedOnly: true);
+        await Assert.That(queue.Holds(CommandKind.SetViewport, limit)).IsTrue();
+        await Assert.That(queue.Count).IsEqualTo(3);
+
+        queue.TryDequeue(limit, out _);
+        queue.TryDequeue(limit, out _);
+        await Assert.That(queue.Holds(CommandKind.SetViewport, limit)).IsFalse();
+    }
+
     [Test]
     public async Task PreservesOrderAcrossThreadsUnderBackPressure()
     {

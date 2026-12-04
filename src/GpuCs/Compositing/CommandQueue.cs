@@ -140,6 +140,23 @@ public sealed class CommandQueue : IDisposable
     }
 
     /// <summary>
+    /// Consumer only. Whether a command of <paramref name="kind"/> waits before <paramref name="limit"/> (from
+    /// <see cref="DrainLimit"/>), without taking any.
+    /// </summary>
+    public bool Holds(CommandKind kind, long limit)
+    {
+        for (long position = _head; position < limit; position++)
+        {
+            if (_ring[position & _mask].Kind == kind)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Consumer only. True if the consumer stands on a commit point: safe to present. Unlike
     /// <see cref="InsideBatch"/>, any commit point counts, not only the latest; batches committed
     /// since the drain began wait for the next frame instead of holding this one back.
