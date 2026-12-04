@@ -814,6 +814,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     // A selection indicator of glass: a lens over the control that slides, stretching, to the selected part and
     // lands with a wobble. Placed by layout like the underline; with reduced transparency it is a raised pill.
+    // Room each end of a droplet tab list leaves for the droplet to overshoot (logical px).
+    private const float DropletRoom = 10;
+
     private Element<TMsg> DropletIndicator(float radius)
     {
         Element<TMsg> drop = BoxCore().Absolute(0, 0).Radius(radius)
@@ -1091,6 +1094,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.Role = Role.TabList;
         desc.Roving = Roving.Tabs;
         desc.Droplet = look == TabLook.Droplet;
+        if (look == TabLook.Droplet)
+        {
+            // The list clips what scrolls, and the droplet's spring and stretch carry it past the first and last tab.
+            list.Padding(DropletRoom, 0);
+        }
+
         return list;
     }
 
