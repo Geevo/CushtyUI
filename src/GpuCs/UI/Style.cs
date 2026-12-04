@@ -291,7 +291,7 @@ public readonly record struct GlassStyle
     public float Texture { get; init; }
     /// <summary>The distance between the bumps of <see cref="Texture"/> (logical px).</summary>
     public float TextureScale { get; init; }
-    /// <summary>The strength of the fine static grain of a matt surface (0..1; 0.03 is visible, 0.1 is rough).</summary>
+    /// <summary>The strength of the fine static grain of a matt surface (0..1; 0.03 shows, 0.1 is rough).</summary>
     public float Grain { get; init; }
 
     // The theme's glass is the liquid look: little blur, a deep lens and a colour split. These derive the other common

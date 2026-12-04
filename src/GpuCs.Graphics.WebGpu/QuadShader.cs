@@ -48,7 +48,7 @@ struct Transform {
 @group(0) @binding(4) var image_atlas: texture_2d<f32>;
 @group(0) @binding(5) var<storage, read> transforms: array<Transform>;
 
-// Glass: what was drawn under it, blurred at a quarter of the window's size, one layer per backdrop.
+// Glass: what was drawn under it, blurred at half the window's size, one layer per backdrop.
 struct Glass {
     lens: vec4f,  // blur, lens depth, lens width (logical px), chroma split
     look: vec4f,  // saturation, minimum contrast, backdrop layer (-1: none), unused
@@ -230,7 +230,7 @@ fn luminance(linear: vec3f) -> f32 {
 }
 
 fn sample_backdrop(window_px: vec2f, layer: i32) -> vec4f {
-    let inv = 1.0 / (4.0 * vec2f(textureDimensions(backdrop)));
+    let inv = 1.0 / (2.0 * vec2f(textureDimensions(backdrop)));
     return textureSampleLevel(backdrop, backdrop_sampler, (window_px + globals.origin) * inv, layer, 0.0);
 }
 
@@ -273,7 +273,8 @@ fn glass_body(g: Glass, tint: vec4f, pixel: vec2f, dist: f32, n: vec2f, s: f32, 
         off = off.x * t.linear.xy + off.y * t.linear.zw;
     }
 
-    // A rough surface: the slope of a bumpy height field bends what is behind, and each bump facing the light catches it.
+    // A rough surface: the slope of a bumpy height field bends what is behind, and each bump facing the light
+    // catches it.
     var facet = 0.0;
     if (g.surface.y > 0.0) {
         let bp = pixel / max(g.surface.z * s, 2.0);

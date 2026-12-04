@@ -7,7 +7,7 @@ using WebGpuSharp.FFI;
 namespace GpuCs.Graphics.WebGpu;
 
 // Glass backdrops. A frame with glass is drawn in several passes: everything before a glass quad, then the region
-// under it is copied out, halved twice and blurred (a separable Gaussian at a quarter of the size) into a layer of
+// under it is copied out, halved and blurred (a separable Gaussian at half the size) into a layer of
 // _backdrop, then drawing goes on with the glass quad sampling that layer. Glass quads share a backdrop (a
 // "segment") unless something drawn since it was captured lies under them, so a row of glass buttons is one
 // capture. A layer whose input is the same as last frame's is not captured or blurred again. A frame without
@@ -16,8 +16,8 @@ public sealed unsafe partial class WebGpuRenderer
 {
     private const int BackdropLayers = 4;
     private const int MaxSegments = 32;
-    private const int PassesPerSegment = 4;
-    private const int MaxBlurRadius = 48; // taps each side, in quarter-size texels
+    private const int PassesPerSegment = 3;
+    private const int MaxBlurRadius = 48; // taps each side, in half-size texels
 
     [StructLayout(LayoutKind.Sequential)]
     private struct BlurPass
@@ -49,10 +49,10 @@ public sealed unsafe partial class WebGpuRenderer
     private bool _surfaceCopySource;
 
     private uint _backdropWidth, _backdropHeight;
-    private TextureHandle _captureTexture, _halfTexture, _quarterATexture, _quarterBTexture, _backdropTexture;
-    private TextureViewHandle _captureView, _halfView, _quarterAView, _quarterBView, _backdropView;
+    private TextureHandle _captureTexture, _halfTexture, _blurredXTexture, _backdropTexture;
+    private TextureViewHandle _captureView, _halfView, _blurredXView, _backdropView;
     private readonly TextureViewHandle[] _backdropLayerViews = new TextureViewHandle[BackdropLayers];
-    private BindGroupHandle _downsampleHalfBindGroup, _downsampleQuarterBindGroup, _blurXBindGroup, _blurYBindGroup;
+    private BindGroupHandle _downsampleHalfBindGroup, _blurXBindGroup, _blurYBindGroup;
     private readonly ulong[] _layerHash = new ulong[BackdropLayers];
     private readonly bool[] _layerValid = new bool[BackdropLayers];
 
@@ -296,7 +296,8 @@ public sealed unsafe partial class WebGpuRenderer
         }
     }
 
-    private static uint Quarter(uint size) => (size + 3) / 4;
+    // The backdrop is kept at half the window's size: sharp enough that a lens bends a crisp picture, where a quarter
+    // gave 4 px blocks along the glass's edge.
     private static uint Half(uint size) => (size + 1) / 2;
 
     /// <summary>Makes the backdrop textures for the current size (first glass frame, then after a resize).</summary>
@@ -316,17 +317,13 @@ public sealed unsafe partial class WebGpuRenderer
         const TextureUsage ScratchUsage = TextureUsage.TextureBinding | TextureUsage.RenderAttachment;
         _halfTexture = CreateTexture2D(Half(_width), Half(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
         _halfView = WebGPU_FFI.TextureCreateView(_halfTexture, null);
-        _quarterATexture = CreateTexture2D(
-            Quarter(_width), Quarter(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
-        _quarterAView = WebGPU_FFI.TextureCreateView(_quarterATexture, null);
-        _quarterBTexture = CreateTexture2D(
-            Quarter(_width), Quarter(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
-        _quarterBView = WebGPU_FFI.TextureCreateView(_quarterBTexture, null);
-        CreateBackdropArray(Quarter(_width), Quarter(_height));
+        _blurredXTexture = CreateTexture2D(
+            Half(_width), Half(_height), 1, TextureFormat.RGBA16Float, ScratchUsage);
+        _blurredXView = WebGPU_FFI.TextureCreateView(_blurredXTexture, null);
+        CreateBackdropArray(Half(_width), Half(_height));
         _downsampleHalfBindGroup = BlurBindGroup(_captureView);
-        _downsampleQuarterBindGroup = BlurBindGroup(_halfView);
-        _blurXBindGroup = BlurBindGroup(_quarterAView);
-        _blurYBindGroup = BlurBindGroup(_quarterBView);
+        _blurXBindGroup = BlurBindGroup(_halfView);
+        _blurYBindGroup = BlurBindGroup(_blurredXView);
         RebuildBindGroup();
     }
 
@@ -373,13 +370,11 @@ public sealed unsafe partial class WebGpuRenderer
     private void ReleaseBackdropTextures()
     {
         Release(ref _downsampleHalfBindGroup);
-        Release(ref _downsampleQuarterBindGroup);
         Release(ref _blurXBindGroup);
         Release(ref _blurYBindGroup);
         Release(ref _captureTexture, ref _captureView);
         Release(ref _halfTexture, ref _halfView);
-        Release(ref _quarterATexture, ref _quarterAView);
-        Release(ref _quarterBTexture, ref _quarterBView);
+        Release(ref _blurredXTexture, ref _blurredXView);
         _backdropWidth = _backdropHeight = 0;
     }
 
@@ -636,39 +631,39 @@ public sealed unsafe partial class WebGpuRenderer
 
     private struct Regions
     {
-        // Quarter texels written by the last blur (under the glass).
+        // Half-size texels written by the last blur (under the glass).
         public int WrittenX0, WrittenY0, WrittenX1, WrittenY1;
 
-        // Quarter texels the passes read (the blur's reach around it).
+        // Half-size texels the passes read (the blur's reach around it).
         public int ReadX0, ReadY0, ReadX1, ReadY1;
-        public float QuarterSigma;
+        public float BlurSigma;
         public int Radius;
     }
 
     private Regions RegionsOf(in Segment segment, float scale)
     {
-        int quarterWidth = (int)Quarter(_width), quarterHeight = (int)Quarter(_height);
+        int texelsWide = (int)Half(_width), texelsHigh = (int)Half(_height);
         Regions regions;
-        regions.QuarterSigma = MathF.Max(0.75f, segment.Sigma * scale / 4);
-        regions.Radius = Math.Min(MaxBlurRadius, (int)MathF.Ceiling(3 * regions.QuarterSigma));
+        regions.BlurSigma = MathF.Max(0.75f, segment.Sigma * scale / 2);
+        regions.Radius = Math.Min(MaxBlurRadius, (int)MathF.Ceiling(3 * regions.BlurSigma));
         if ((regions.Radius & 1) != 0)
         {
             regions.Radius++; // taps go in pairs
         }
 
         // The lens reads up to its depth outside the glass.
-        float pad = (MathF.Max(0, segment.Depth) * scale / 4) + 1;
-        regions.WrittenX0 = Math.Clamp((int)MathF.Floor((((segment.X0 * scale) + Origin) / 4) - pad), 0, quarterWidth);
-        regions.WrittenY0 = Math.Clamp((int)MathF.Floor((((segment.Y0 * scale) + Origin) / 4) - pad), 0, quarterHeight);
+        float pad = (MathF.Max(0, segment.Depth) * scale / 2) + 1;
+        regions.WrittenX0 = Math.Clamp((int)MathF.Floor((((segment.X0 * scale) + Origin) / 2) - pad), 0, texelsWide);
+        regions.WrittenY0 = Math.Clamp((int)MathF.Floor((((segment.Y0 * scale) + Origin) / 2) - pad), 0, texelsHigh);
         regions.WrittenX1 = Math.Clamp(
-            (int)MathF.Ceiling((((segment.X1 * scale) + Origin) / 4) + pad), 0, quarterWidth);
+            (int)MathF.Ceiling((((segment.X1 * scale) + Origin) / 2) + pad), 0, texelsWide);
         regions.WrittenY1 = Math.Clamp(
-            (int)MathF.Ceiling((((segment.Y1 * scale) + Origin) / 4) + pad), 0, quarterHeight);
+            (int)MathF.Ceiling((((segment.Y1 * scale) + Origin) / 2) + pad), 0, texelsHigh);
         int margin = regions.Radius + 1;
         regions.ReadX0 = Math.Max(0, regions.WrittenX0 - margin);
         regions.ReadY0 = Math.Max(0, regions.WrittenY0 - margin);
-        regions.ReadX1 = Math.Min(quarterWidth, regions.WrittenX1 + margin);
-        regions.ReadY1 = Math.Min(quarterHeight, regions.WrittenY1 + margin);
+        regions.ReadX1 = Math.Min(texelsWide, regions.WrittenX1 + margin);
+        regions.ReadY1 = Math.Min(texelsHigh, regions.WrittenY1 + margin);
         return regions;
     }
 
@@ -696,16 +691,16 @@ public sealed unsafe partial class WebGpuRenderer
         ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms,
         ReadOnlySpan<LiquidShape> liquids, in Segment segment, in Regions regions, float scale, ColorF clear)
     {
-        float x0 = ((regions.ReadX0 * 4) - Origin) / scale;
-        float y0 = ((regions.ReadY0 * 4) - Origin) / scale;
-        float x1 = ((regions.ReadX1 * 4) - Origin) / scale;
-        float y1 = ((regions.ReadY1 * 4) - Origin) / scale;
+        float x0 = ((regions.ReadX0 * 2) - Origin) / scale;
+        float y0 = ((regions.ReadY0 * 2) - Origin) / scale;
+        float x1 = ((regions.ReadX1 * 2) - Origin) / scale;
+        float y1 = ((regions.ReadY1 * 2) - Origin) / scale;
         ulong hash = Mix(0xCBF29CE484222325UL, ((ulong)(uint)regions.WrittenX0 << 32) | (uint)regions.WrittenY0);
         hash = Mix(hash, ((ulong)(uint)regions.WrittenX1 << 32) | (uint)regions.WrittenY1);
         ulong readRegion = ((ulong)(uint)regions.ReadX0 << 48) ^ ((ulong)(uint)regions.ReadY0 << 32)
             ^ ((ulong)(uint)regions.ReadX1 << 16) ^ (uint)regions.ReadY1;
         hash = Mix(hash, readRegion);
-        ulong sigmaBits = BitConverter.SingleToUInt32Bits(regions.QuarterSigma);
+        ulong sigmaBits = BitConverter.SingleToUInt32Bits(regions.BlurSigma);
         hash = Mix(hash, (sigmaBits << 32) | BitConverter.SingleToUInt32Bits(scale));
         hash = Mix(
             hash, ((ulong)BitConverter.SingleToUInt32Bits(clear.R) << 32) | BitConverter.SingleToUInt32Bits(clear.G));
@@ -765,15 +760,14 @@ public sealed unsafe partial class WebGpuRenderer
     }
 
     /// <summary>
-    /// Fills the blur parameters of segment <paramref name="segmentIndex"/> (four passes from index 4k).
+    /// Fills the blur parameters of segment <paramref name="segmentIndex"/> (three passes from index 4k).
     /// </summary>
     private void PrepareBlur(int segmentIndex, in Regions regions)
     {
         int firstPass = segmentIndex * PassesPerSegment;
         SetBlurPass(firstPass + 0, _width, _height, 0, 0, 0, 0);
-        SetBlurPass(firstPass + 1, Half(_width), Half(_height), 0, 0, 0, 0);
-        SetBlurPass(firstPass + 2, Quarter(_width), Quarter(_height), 1, 0, regions.QuarterSigma, regions.Radius);
-        SetBlurPass(firstPass + 3, Quarter(_width), Quarter(_height), 0, 1, regions.QuarterSigma, regions.Radius);
+        SetBlurPass(firstPass + 1, Half(_width), Half(_height), 1, 0, regions.BlurSigma, regions.Radius);
+        SetBlurPass(firstPass + 2, Half(_width), Half(_height), 0, 1, regions.BlurSigma, regions.Radius);
     }
 
     private void BlurPassDraw(
@@ -808,9 +802,9 @@ public sealed unsafe partial class WebGpuRenderer
     private void EncodeBackdrop(CommandEncoderHandle encoder, int segmentIndex, in Regions regions)
     {
         ref Segment segment = ref _segments[segmentIndex];
-        uint copyX0 = (uint)(regions.ReadX0 * 4), copyY0 = (uint)(regions.ReadY0 * 4);
-        uint copyX1 = Math.Min(_width, (uint)(regions.ReadX1 * 4)), copyY1 = Math.Min(
-            _height, (uint)(regions.ReadY1 * 4));
+        uint copyX0 = (uint)(regions.ReadX0 * 2), copyY0 = (uint)(regions.ReadY0 * 2);
+        uint copyX1 = Math.Min(_width, (uint)(regions.ReadX1 * 2)), copyY1 = Math.Min(
+            _height, (uint)(regions.ReadY1 * 2));
         if (copyX1 <= copyX0 || copyY1 <= copyY0)
         {
             return;
@@ -833,30 +827,20 @@ public sealed unsafe partial class WebGpuRenderer
         var extent = new Extent3D { Width = copyX1 - copyX0, Height = copyY1 - copyY0, DepthOrArrayLayers = 1 };
         WebGPU_FFI.CommandEncoderCopyTextureToTexture(encoder, &source, &destination, &extent);
         int firstPass = segmentIndex * PassesPerSegment;
-        int halfWidth = (int)Half(_width), halfHeight = (int)Half(_height);
         BlurPassDraw(
             encoder,
             _halfView,
             _downsampleHalfBindGroup,
             firstPass + 0,
-            regions.ReadX0 * 2,
-            regions.ReadY0 * 2,
-            Math.Min(halfWidth, regions.ReadX1 * 2),
-            Math.Min(halfHeight, regions.ReadY1 * 2));
-        BlurPassDraw(
-            encoder,
-            _quarterAView,
-            _downsampleQuarterBindGroup,
-            firstPass + 1,
             regions.ReadX0,
             regions.ReadY0,
             regions.ReadX1,
             regions.ReadY1);
         BlurPassDraw(
             encoder,
-            _quarterBView,
+            _blurredXView,
             _blurXBindGroup,
-            firstPass + 2,
+            firstPass + 1,
             regions.WrittenX0,
             regions.ReadY0,
             regions.WrittenX1,
@@ -865,7 +849,7 @@ public sealed unsafe partial class WebGpuRenderer
             encoder,
             _backdropLayerViews[segment.Layer],
             _blurYBindGroup,
-            firstPass + 3,
+            firstPass + 2,
             regions.WrittenX0,
             regions.WrittenY0,
             regions.WrittenX1,
