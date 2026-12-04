@@ -10,14 +10,14 @@ public class GlassSurfaceTests
 {
     private const int Size = 160;
 
-    // One glass pane over vertical black and white stripes 6 px wide.
-    private static RgbaImage Render(GlassStyle style)
+    // One glass pane over vertical black and white stripes 6 px wide, or over plain white.
+    private static RgbaImage Render(GlassStyle style, bool stripes = true)
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            ui.Root.Fill(new ColorF(0, 0, 0));
-            for (int stripe = 0; stripe < Size / 12; stripe++)
+            ui.Root.Fill(stripes ? new ColorF(0, 0, 0) : new ColorF(1, 1, 1));
+            for (int stripe = 0; stripes && stripe < Size / 12; stripe++)
             {
                 ui.Box().Key(stripe + 1).Absolute(stripe * 12, 0).Size(6, Size).Fill(new ColorF(1, 1, 1));
             }
@@ -106,6 +106,17 @@ public class GlassSurfaceTests
         RgbaImage flat = Render(Plain());
         RgbaImage lens = Render(Plain() with { Magnify = 0.25f });
         await Assert.That(Changed(flat, lens)).IsGreaterThan(200);
+    }
+
+    [Test]
+    public async Task AFlatPaneKeepsItsContrastMinimumToTheEdge()
+    {
+        // A pane with no lens over white, under the dark theme's light text: the minimum darkens it all, edge too,
+        // where it used to fade out in the outer 10 px and leave a pale ring.
+        RgbaImage image = Render(Plain() with { MinContrast = 4.5f }, stripes: false);
+        int edge = image.Pixel(23, 80)[0];
+        int inner = image.Pixel(60, 80)[0];
+        await Assert.That(Math.Abs(edge - inner)).IsLessThanOrEqualTo(6);
     }
 
     [Test]

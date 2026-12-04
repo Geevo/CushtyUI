@@ -336,8 +336,8 @@ fn glass_body(
 
     // Contrast minimum: darken (or lighten) towards the side the text contrasts with most. Text sits inside the
     // padding, not on the rim, so the outer few px keep the backdrop's own colours: the minimum fades out from
-    // 10 px inside the edge to 2 px.
-    let keep = smoothstep(2.0 * s, 10.0 * s, inside);
+    // 10 px inside the edge to 2 px. Glass with no lens has no rim colours to keep: there a pale edge would be a halo.
+    let keep = select(1.0, smoothstep(2.0 * s, 10.0 * s, inside), g.lens.y > 0.0);
     if (g.look.y > 0.0 && g.text.a > 0.0 && color.a > 0.0 && keep > 0.0) {
         let before = color;
         let tl = luminance(to_linear(g.text.rgb));

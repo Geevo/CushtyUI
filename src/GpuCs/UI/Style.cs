@@ -305,18 +305,20 @@ public readonly record struct GlassStyle
 
     /// <summary>
     /// Frosted: acid-etched glass. A heavy blur and a milky haze so what is behind is a soft wash of colour, a fine
-    /// grain, no bend and no colour split, and only a thin bright line along the edge.
+    /// grain, no bend and no colour split, and only a thin bright line along the edge. Etched glass scatters light, so
+    /// it is pale in either theme: its tint is the rim's light, not a dark theme's dark veil, and the contrast minimum
+    /// alone keeps light text readable on it.
     /// </summary>
     public GlassStyle Frosted() => this with
     {
-        Tint = Tint with { A = MathF.Min(1, Tint.A * 1.2f) },
+        Tint = Rim with { A = 0.25f },
         Blur = 24,
         Depth = 0,
         LensWidth = 2,
         Chroma = 0,
         Magnify = 0,
         Saturation = 1.1f,
-        Haze = 0.3f,
+        Haze = 0.4f,
         Grain = 0.05f,
         Texture = 0,
     };
