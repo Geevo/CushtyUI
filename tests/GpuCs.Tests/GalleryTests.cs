@@ -656,4 +656,28 @@ public class GalleryTests
         await Assert.That(host.Semantics().Any(node => node.Role == Role.Dialog)).IsFalse();
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
+
+    // The liquid cluster's box reaches up behind the notifications. Made after them it was on top of them, and a
+    // click on a notification's right, or the pointer over it, was the cluster's.
+    [Test]
+    public async Task AClickOnAGlassNotificationDismissesIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(App(Page.Glass), fonts);
+        host.Settle();
+        host.Click("Notify", Role.Button);
+        host.Settle();
+        SemanticNode list = host.Find("Notifications", Role.List);
+        SemanticNode note = host.Semantics().First(node => node.Role == Role.Button && Inside(node, list));
+        note = Show(host, note.Name, Role.Button);
+        const float FromItsRight = 30;
+        host.Click(note.Bounds.X + note.Bounds.Width - FromItsRight, Centre(note).Y);
+        host.Settle();
+        await Assert.That(host.Semantics().Any(node => node.Role == Role.Button && node.Name == note.Name)).IsFalse();
+    }
+
+    private static bool Inside(SemanticNode node, SemanticNode box) =>
+        node.Bounds.X >= box.Bounds.X && node.Bounds.Y >= box.Bounds.Y
+        && node.Bounds.X + node.Bounds.Width <= box.Bounds.X + box.Bounds.Width
+        && node.Bounds.Y + node.Bounds.Height <= box.Bounds.Y + box.Bounds.Height;
 }

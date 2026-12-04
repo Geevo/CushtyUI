@@ -304,34 +304,38 @@ public readonly record struct GlassStyle
     // change after: theme.Glass.Frosted() with { Blur = 20 }.
 
     /// <summary>
-    /// Frosted: acid-etched glass. A heavy blur and a milky haze so what is behind is a soft wash of colour, a fine
-    /// grain, no bend and no colour split, and only a thin bright line along the edge. Etched glass scatters light, so
-    /// it is pale in either theme: its tint is the rim's light, not a dark theme's dark veil, and the contrast minimum
-    /// alone keeps light text readable on it.
+    /// Frosted: etched glass. A heavy blur so what is behind is a soft wash of its own colours, kept vivid, with a
+    /// little milky haze and a fine grain, no bend and no colour split, and only a thin bright line along the edge.
+    /// Etched glass scatters light, so it is pale in either theme: its tint is the rim's light, thin, not a dark
+    /// theme's dark veil, and the contrast minimum alone keeps light text readable on it.
     /// </summary>
     public GlassStyle Frosted() => this with
     {
-        Tint = Rim with { A = 0.25f },
-        Blur = 24,
+        Tint = Rim with { A = 0.12f },
+        Blur = 28,
         Depth = 0,
         LensWidth = 2,
         Chroma = 0,
         Magnify = 0,
-        Saturation = 1.1f,
-        Haze = 0.4f,
-        Grain = 0.05f,
+        Saturation = 1.5f,
+        Haze = 0.12f,
+        Grain = 0.03f,
         Texture = 0,
     };
 
-    /// <summary>Clear: no blur, a faint tint and a deeper lens with a wider colour split.</summary>
+    /// <summary>
+    /// Clear: a flat pane of window glass. No blur, half the tint, no magnifying and no colour split, and only a
+    /// narrow bevel at the edge, so what is behind shows as it is and the pane is told by its rim and shadow.
+    /// </summary>
     public GlassStyle Clear() => this with
     {
-        Tint = Tint with { A = Tint.A * 0.4f },
+        Tint = Tint with { A = Tint.A * 0.5f },
         Blur = 0,
-        Depth = 36,
-        LensWidth = 28,
-        Chroma = 0.35f,
-        Saturation = 1.1f,
+        Depth = 6,
+        LensWidth = 6,
+        Chroma = 0,
+        Magnify = 0,
+        Saturation = 1,
     };
 }
 
