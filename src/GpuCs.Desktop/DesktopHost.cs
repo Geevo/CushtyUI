@@ -199,6 +199,7 @@ public static class DesktopHost
         // does a size loop of Windows' own (see ModalPump), which holds the thread while a window's edge is dragged.
         // poll false handles just the one event, leaving the queue, whose events may describe a size the window no
         // longer has.
+        bool sizeLoop = false; // inside Windows' size loop's pump (ModalPump)
         void Batch(bool got, PlatformEvent platformEvent, bool poll = true)
         {
             // Handle the whole batch of pending events (of every window) before publishing once.
@@ -256,7 +257,11 @@ public static class DesktopHost
                         target.WasMaximized = maximized;
                     }
 
-                    if (platformEvent.Kind != PlatformEventKind.WindowStateChanged)
+                    // In Windows' size loop the frame of a size is shown before the window has it (ModalSizing), so the
+                    // window's own word of that size has nothing left to do: laying the page out again and drawing
+                    // another frame held the next size's frame back by 3 ms of each step.
+                    bool shown = sizeLoop && ShownAlready(in platformEvent, target.Render.PresentedPixelSize);
+                    if (platformEvent.Kind != PlatformEventKind.WindowStateChanged && !shown)
                     {
                         Handle(target.App, target.Ui, in platformEvent);
                     }
@@ -370,7 +375,9 @@ public static class DesktopHost
                     return;
                 }
 
+                sizeLoop = true;
                 Batch(true, pending);
+                sizeLoop = false;
                 DesktopWindow target = windows.Find(id) ?? main;
                 (int width, int height) = target.Window.PixelSize;
                 int inset = target.Window.Inset;
@@ -634,6 +641,19 @@ public static class DesktopHost
     /// The window is <paramref name="pixelWidth"/> by <paramref name="pixelHeight"/>, its surface that and
     /// <paramref name="inset"/> round it.
     /// </summary>
+    /// <summary>Whether a resize or expose is of the size the window's last frame already has.</summary>
+    internal static bool ShownAlready(in PlatformEvent platformEvent, (int Width, int Height) presented)
+    {
+        if (platformEvent.Kind is not (PlatformEventKind.Resized or PlatformEventKind.Exposed))
+        {
+            return false;
+        }
+
+        int surfaceWidth = platformEvent.Width + (2 * platformEvent.Inset);
+        int surfaceHeight = platformEvent.Height + (2 * platformEvent.Inset);
+        return presented == (surfaceWidth, surfaceHeight);
+    }
+
     internal static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale, int inset = 0)
     {
         ui.Scale = scale;

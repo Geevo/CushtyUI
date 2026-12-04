@@ -77,6 +77,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     }
 
     [LibraryImport("dwmapi.dll")] private static partial int DwmGetCompositionTimingInfo(nint window, TimingInfo* info);
+    [LibraryImport("dwmapi.dll")] private static partial int DwmFlush();
     [LibraryImport("kernel32.dll", EntryPoint = "CreateWaitableTimerExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CreateWaitableTimerEx(nint attributes, string? name, uint flags, uint access);
     [LibraryImport("kernel32.dll")]
@@ -159,6 +160,9 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
+
+    /// <summary>Returns when DWM has next composed (<c>DwmFlush</c>): a refresh at most.</summary>
+    public void WaitForComposition() => _ = DwmFlush();
 
     public void Reset()
     {

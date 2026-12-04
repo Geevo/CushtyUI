@@ -78,6 +78,14 @@ internal sealed class RenderLoop
     /// window's, inset included). On Wayland the commit that carries the frame says where the window is in it and
     /// shows it at the size it was drawn (<c>Sdl3Window.BeforePresent</c>).</summary>
     public Action<int, int>? BeforePresent { get; set; }
+
+    /// <summary>
+    /// Whether a frame of this size follows one of another: not the first frame, which has no window on screen to
+    /// keep in step with.
+    /// </summary>
+    internal static bool IsResize(long presentedSize, int width, int height)
+        => presentedSize != 0 && presentedSize != (((long)width << 32) | (uint)height);
+
     /// <summary>
     /// Called on the render thread once each frame has been presented (<c>Sdl3Window.AfterPresent</c>).
     /// </summary>
@@ -407,6 +415,14 @@ internal sealed class RenderLoop
             int surfaceWidth = renderer.PixelWidth;
             int surfaceHeight = renderer.PixelHeight;
             BeforePresent?.Invoke(surfaceWidth, surfaceHeight);
+            // A frame of a new size is handed over just after DWM composes, so the window's resize, which follows it
+            // from the size loop, is taken up in the same composition: otherwise one often fell each side of a
+            // composition, and the frame was shown in the window of the size before.
+            if (IsResize(Volatile.Read(ref _presentedSize), surfaceWidth, surfaceHeight))
+            {
+                Dwm?.WaitForComposition();
+            }
+
             renderer.EndFrame(_scene, _compositor.ClearColor, _compositor.Scale, _glyphs, _compositor.Images);
             // Width in the high half, height in the low, so one write publishes both.
             long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
