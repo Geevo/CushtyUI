@@ -227,10 +227,12 @@ public sealed partial class GlassPage(GalleryApp app)
             }
 
             ColorF buttonFill = _solid ? theme.RaisedSurface : look.Tint;
-            // The tint is the glass's whole fill, dark on dark glass: under the pointer it turns towards white, and
-            // more so pressed.
-            ColorF buttonHover = _solid ? theme.Hover : new ColorF(1, 1, 1, theme.IsDark ? 0.20f : 0.50f);
-            ColorF buttonPressed = _solid ? theme.Pressed : new ColorF(1, 1, 1, theme.IsDark ? 0.30f : 0.65f);
+            // Under the pointer the glass lightens, more so pressed. The dark theme's tint is a dark veil, so thinning
+            // it lightens; the light theme's is a white one, so thickening it does.
+            float hoverAlpha = theme.IsDark ? look.Tint.A * 0.8f : MathF.Min(1, look.Tint.A + 0.30f);
+            float pressedAlpha = theme.IsDark ? look.Tint.A * 0.6f : MathF.Min(1, look.Tint.A + 0.45f);
+            ColorF buttonHover = _solid ? theme.Hover : look.Tint with { A = hoverAlpha };
+            ColorF buttonPressed = _solid ? theme.Pressed : look.Tint with { A = pressedAlpha };
             for (int i = 0; i < ClusterNames.Length; i++)
             {
                 double angle = Math.PI * (0.5 + (0.25 * i)); // up, up-left, left
@@ -241,12 +243,14 @@ public sealed partial class GlassPage(GalleryApp app)
                 SpringSpec spring = new(0.5 + (0.08 * i), 0.15);
                 using (ui.Column(key: i + 1, role: Role.Button, label: ClusterNames[i])
                     .Size(48).Center().Absolute(x, y)
-                    .Fill(buttonFill).HoverFill(buttonHover).PressedFill(buttonPressed).Radius(24).Animate(spring)
+                    // Folded into the round button they fade out: their icons would show through its glass, and a
+                    // liquid shape's fill is its members' fills mixed, so they would water down the round button's
+                    // hover. Gone, they are no part of the shape.
+                    .Fill(buttonFill).HoverFill(buttonHover).PressedFill(buttonPressed).Radius(24)
+                    .Opacity(_cluster ? 1 : 0).Animate(spring)
                     .Tooltip(ClusterNames[i]).OnClick(NotifyCommand(ClusterNote[i] + 1)).Disabled(!_cluster))
                 {
-                    // Folded into the round button the icons would show through its glass, so they fade with the run.
-                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration)
-                        .Size(20).TextColor(theme.Text).Opacity(_cluster ? 1 : 0).Animate(spring);
+                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration).Size(20).TextColor(theme.Text);
                 }
             }
 
