@@ -148,4 +148,28 @@ public partial class WindowsFrameTests
         // Its top row is the top edge's, to resize from.
         await Assert.That(HitTest(hwnd, 560, 0)).IsNotEqualTo(HitMaxButton);
     }
+
+    // Holding the top edge at the top of the screen, Windows sends a WM_SIZING with where a snap would put the window
+    // (the work area's whole height) before the drag's own (measured: 0-1392, then -5-1199, the window at -5-1199). A
+    // frame laid out for the first was shown in a window of the second: the title bar above the screen, the bottom cut.
+    [Test]
+    public async Task ASizingThatMovesAnEdgeNotHeldIsASnapAndNotTheDrag()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+            return;
+        }
+
+        const int Top = 3, BottomRight = 8;
+        var window = new WindowsFrame.Rect { Left = 753, Top = -5, Right = 2116, Bottom = 1199 };
+        WindowsFrame.Rect drag = window with { Top = -13 };
+        WindowsFrame.Rect snap = window with { Top = 0, Bottom = 1392 };
+        WindowsFrame.Rect corner = window with { Right = 2200, Bottom = 1250 };
+
+        await Assert.That(WindowsFrame.IsDrag(Top, window, drag)).IsTrue();
+        await Assert.That(WindowsFrame.IsDrag(Top, window, snap)).IsFalse();
+        await Assert.That(WindowsFrame.IsDrag(BottomRight, window, corner)).IsTrue();
+        await Assert.That(WindowsFrame.IsDrag(BottomRight, window, snap)).IsFalse();
+    }
 }

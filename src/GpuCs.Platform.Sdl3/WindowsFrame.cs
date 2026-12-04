@@ -71,7 +71,7 @@ internal static unsafe partial class WindowsFrame
     private const uint MouseEventMove = 1;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Rect
+    internal struct Rect
     {
         public int Left, Top, Right, Bottom;
     }
@@ -201,6 +201,33 @@ internal static unsafe partial class WindowsFrame
         return at.X >= button.Left && at.X < button.Right && at.Y >= Math.Max(button.Top, 1) && at.Y < button.Bottom;
     }
 
+    /// <summary>
+    /// Whether a <c>WM_SIZING</c> is the drag of <paramref name="edge"/> (a <c>WMSZ_</c> value): it moves only the
+    /// edges held. Holding an edge at the top of the screen, Windows also sends one with the rectangle a snap would
+    /// give, the screen's whole height, and then the drag's own; a frame laid out for the first would be shown in a
+    /// window of the second, the title bar above the screen and the bottom cut off.
+    /// </summary>
+    internal static bool IsDrag(int edge, Rect current, Rect proposed)
+    {
+        bool left = edge is SizeLeft or SizeTopLeft or SizeBottomLeft;
+        bool right = edge is SizeRight or SizeTopRight or SizeBottomRight;
+        bool top = edge is SizeTop or SizeTopLeft or SizeTopRight;
+        bool bottom = edge is SizeBottom or SizeBottomLeft or SizeBottomRight;
+        return (left || proposed.Left == current.Left)
+            && (right || proposed.Right == current.Right)
+            && (top || proposed.Top == current.Top)
+            && (bottom || proposed.Bottom == current.Bottom);
+    }
+
+    private const int SizeLeft = 1;
+    private const int SizeRight = 2;
+    private const int SizeTop = 3;
+    private const int SizeTopLeft = 4;
+    private const int SizeTopRight = 5;
+    private const int SizeBottom = 6;
+    private const int SizeBottomLeft = 7;
+    private const int SizeBottomRight = 8;
+
     [UnmanagedCallersOnly]
     private static nint WindowProc(nint window, uint message, nint wParam, nint lParam)
     {
@@ -319,13 +346,16 @@ internal static unsafe partial class WindowsFrame
             case MessageSizing when state.Sizing && !state.Pumping && !IsZoomed(window):
                 {
                     // lParam is the rectangle the window is about to be given. Windows resizes it as soon as this
-                    // returns and,
-                    // until a frame of the new size arrives, shows the last one stretched to it, which looks like the
-                    // whole
-                    // window slightly resizing: about 8 ms of every step, whatever the present mode. So the app lays
-                    // out and
-                    // presents at the new size now, ahead of the window.
+                    // returns and, until a frame of the new size arrives, shows the last one stretched to it, which
+                    // looks like the whole window slightly resizing: about 8 ms of every step, whatever the present
+                    // mode. So the app lays out and presents at the new size now, ahead of the window.
                     var proposed = (Rect*)lParam;
+                    GetWindowRect(window, out Rect current);
+                    if (!IsDrag((int)wParam, current, *proposed))
+                    {
+                        break; // Windows asking where a snap would put the window, which it isn't given
+                    }
+
                     state.Pumping = true;
                     try
                     {
@@ -417,6 +447,10 @@ internal static unsafe partial class WindowsFrame
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsZoomed(nint window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(nint window, out Rect rect);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
