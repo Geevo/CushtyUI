@@ -104,8 +104,8 @@ public class ColourTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
-            ui.Icon(GpuCs.UI.Icons.Menu).Key(1).Size(24, 24).Label("Drag to reorder");
-            Element<Msg> faint = ui.Icon(GpuCs.UI.Icons.Close).Key(2).Size(24, 24).Label("Close");
+            ui.Icon(GpuCs.UI.Icons.Menu).Id(1).Size(24, 24).Label("Drag to reorder");
+            Element<Msg> faint = ui.Icon(GpuCs.UI.Icons.Close).Id(2).Size(24, 24).Label("Close");
             if (set is { } colour)
             {
                 faint.TextColor(colour);
@@ -169,11 +169,11 @@ public class ColourTests
     {
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).Width(300).Height(80))
+            using (ui.Column(id: 1).Width(300).Height(80))
             {
-                ui.Box(key: 2).Height(50).FillWidth().Fill(banner);
-                ui.Box(key: 3).FillWidth().Grow().Fill(ui.Theme.Background);
-                using (ui.Row(key: 4).Height(40).FillWidth().Padding(12, 0).AlignItems(Align.Center).Absolute(0, 0))
+                ui.Box(id: 2).Height(50).FillWidth().Fill(banner);
+                ui.Box(id: 3).FillWidth().Grow().Fill(ui.Theme.Background);
+                using (ui.Row(id: 4).Height(40).FillWidth().Padding(12, 0).AlignItems(Align.Center).Absolute(0, 0))
                 {
                     ui.Text("Northwind Code").TextColor(new ColorF(1, 1, 1, 1));
                 }

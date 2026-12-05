@@ -114,7 +114,7 @@ internal sealed class RestTrimPage : UiApp
         {
             for (int i = 0; i < Rows; i++)
             {
-                ui.Text(ui.Format($"Row {i}"), key: i);
+                ui.Text(ui.Format($"Row {i}"), id: i);
             }
         }
     }
@@ -136,7 +136,7 @@ internal sealed class PostedRowsPage : UiApp<int>
         {
             for (int i = 0; i < _rows; i++)
             {
-                ui.Text(ui.Format($"Row {i}"), key: i);
+                ui.Text(ui.Format($"Row {i}"), id: i);
             }
         }
     }

@@ -23,14 +23,14 @@ public class DragOutTests
 
         protected override void Render(Ui<TableMsg> ui)
         {
-            using (ChildScope<TableMsg> rows = ui.Table(Table, 6, new TableMsg(1)).Key(1).Label("Files").Begin())
+            using (ChildScope<TableMsg> rows = ui.Table(Table, 6, new TableMsg(1)).Id(1).Label("Files").Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text(TableApp.Name(row)).Key(1).OnDrag(NameDrag, new TableMsg(2));
-                        ui.Text(TableApp.Size(row)).Key(2);
+                        ui.Text(TableApp.Name(row)).Id(1).OnDrag(NameDrag, new TableMsg(2));
+                        ui.Text(TableApp.Size(row)).Id(2);
                     }
                 }
             }
@@ -136,7 +136,7 @@ public class DragOutTests
         protected override void Render(Ui<TableMsg> ui)
         {
             RenderSaw = ui.CanDragOut;
-            ui.Text("Report 1.txt").Key(1).OnClick(new TableMsg(1));
+            ui.Text("Report 1.txt").Id(1).OnClick(new TableMsg(1));
         }
 
         protected override void Update(UiContext ui, TableMsg message)

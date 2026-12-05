@@ -22,19 +22,19 @@ public class ScrollChainAndHoverTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
         {
-            using (ui.Column().Key(1).Size(200, 100).Scroll().Begin())
+            using (ui.Column().Id(1).Size(200, 100).Scroll().Begin())
             {
                 for (int i = 0; i < 10; i++)
                 {
-                    ui.Box().Key(i).Height(20).Fill(ColorF.White);
+                    ui.Box().Id(i).Height(20).Fill(ColorF.White);
                 }
             }
 
             for (int i = 0; i < 20; i++)
             {
-                ui.Box().Key(100 + i).Height(20).Fill(ColorF.White);
+                ui.Box().Id(100 + i).Height(20).Fill(ColorF.White);
             }
         }
     }
@@ -81,11 +81,11 @@ public class ScrollChainAndHoverTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start).Padding(new Edges(left, 0, 0, 0));
-        using (ui.Column().Key(1).Width(width).Height(100).Padding(4).Scroll(ScrollMode.Both).Begin())
+        using (ui.Column().Id(1).Width(width).Height(100).Padding(4).Scroll(ScrollMode.Both).Begin())
         {
             for (int i = 0; i < 3; i++)
             {
-                ui.Box().Key(i).Height(20).FillWidth().Fill(ColorF.White);
+                ui.Box().Id(i).Height(20).FillWidth().Fill(ColorF.White);
             }
         }
 
@@ -130,17 +130,17 @@ public class ScrollChainAndHoverTests
         var ui = new Ui<Msg>();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
         {
             for (int i = 0; i < 20; i++)
             {
                 if (i == 15)
                 {
-                    ui.Text("ab").Key(i).Height(20).Fill(ColorF.White);
+                    ui.Text("ab").Id(i).Height(20).Fill(ColorF.White);
                 }
                 else
                 {
-                    ui.Box().Key(i).Height(20).Fill(ColorF.White);
+                    ui.Box().Id(i).Height(20).Fill(ColorF.White);
                 }
             }
         }
@@ -192,9 +192,9 @@ public class ScrollChainAndHoverTests
         // that threw on the render thread and closed the app.
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
-        using (ui.Box().Key(1).Absolute(100, 100).Size(40, 20).Radius(10).Clip().Fill(ColorF.White).Begin())
+        using (ui.Box().Id(1).Absolute(100, 100).Size(40, 20).Radius(10).Clip().Fill(ColorF.White).Begin())
         {
-            ui.Box().Key(1).Size(10, 10).Fill(ColorF.Black);
+            ui.Box().Id(1).Size(10, 10).Fill(ColorF.Black);
         }
 
         tree.Update(ui, 0);
@@ -222,7 +222,7 @@ public class ScrollChainAndHoverTests
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        ui.Box().Key(1).Size(100, 100).HoverFill(ColorF.White).OnClick(Msg.Toggle);
+        ui.Box().Id(1).Size(100, 100).HoverFill(ColorF.White).OnClick(Msg.Toggle);
         tree.Update(ui, 0);
         int box = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         using var noGc = NoGc.Region();
@@ -241,11 +241,11 @@ public class ScrollChainAndHoverTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
         {
             for (int i = 0; i < 100; i++)
             {
-                ui.Box().Key(i).Height(20).HoverFill(ColorF.White);
+                ui.Box().Id(i).Height(20).HoverFill(ColorF.White);
             }
         }
 

@@ -19,11 +19,11 @@ public class DialogTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).FillWidth().FillHeight().Scroll().Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Begin())
             {
-                ui.Box().Key(1).Size(100, 1500);
-                ui.Box().Key(2).Size(120, 40).Role(Role.Button).Label("Far down");
-                ui.Box().Key(3).Size(100, 400);
+                ui.Box().Id(1).Size(100, 1500);
+                ui.Box().Id(2).Size(120, 40).Role(Role.Button).Label("Far down");
+                ui.Box().Id(3).Size(100, 400);
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
@@ -42,18 +42,18 @@ public class DialogTests
         bool asking = true;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).FillWidth().FillHeight().Scroll().Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Begin())
             {
-                ui.Box().Key(1).Size(100, 1500);
-                ui.Box().Key(2).Size(120, 40).Role(Role.Button).Label("Far down");
-                ui.Box().Key(3).Size(100, 400);
+                ui.Box().Id(1).Size(100, 1500);
+                ui.Box().Id(2).Size(120, 40).Role(Role.Button).Label("Far down");
+                ui.Box().Id(3).Size(100, 400);
             }
 
             if (asking)
             {
-                using (ui.Dialog(key: 2, label: "Saving").Begin())
+                using (ui.Dialog(id: 2, label: "Saving").Begin())
                 {
-                    ui.Button(Msg.Inner, "Done").Key(1);
+                    ui.Button(Msg.Inner, "Done").Id(1);
                 }
             }
         });
@@ -287,13 +287,13 @@ public class DialogTests
         int refunded = 0;
         var app = new SceneApp(ui =>
         {
-            ui.Button(Msg.Toggle, "Refund").Key(1);
+            ui.Button(Msg.Toggle, "Refund").Id(1);
             if (open)
             {
-                using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
                 {
-                    ui.Text("Refund $40 to the card it came from?").Key(1);
-                    ui.Button(Msg.Remove, "Refund").Key(2);
+                    ui.Text("Refund $40 to the card it came from?").Id(1);
+                    ui.Button(Msg.Remove, "Refund").Id(2);
                 }
             }
         }, message =>
@@ -402,21 +402,21 @@ public class DialogTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
-            ui.TextField(_name).Key("name").Label("Name");
-            ui.TextField(_note).Key("note").Label("Note").Height(60);
-            using (ui.Button(new SubMsg(3), "Menu").Key(3).Begin())
+            ui.TextField(_name).Id("name").Label("Name");
+            ui.TextField(_note).Id("note").Label("Note").Height(60);
+            using (ui.Button(new SubMsg(3), "Menu").Id(3).Begin())
             {
                 if (MenuOpen)
                 {
                     using (ui.Menu().OnDismiss(new SubMsg(4)).Begin())
                     {
-                        ui.MenuItem(new SubMsg(4), "Close").Key(1);
+                        ui.MenuItem(new SubMsg(4), "Close").Id(1);
                     }
                 }
             }
 
-            ui.Button(new SubMsg(1), "Cancel").Key(4);
-            ui.Button(new SubMsg(2), "Export", ButtonKind.Primary).Key(5).Default();
+            ui.Button(new SubMsg(1), "Cancel").Id(4);
+            ui.Button(new SubMsg(2), "Export", ButtonKind.Primary).Id(5).Default();
         }
         protected override void Update(UiContext ui, SubMsg message)
         {
@@ -443,10 +443,10 @@ public class DialogTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Dialog(key: 1, label: "Replace notes.txt?").OnDismiss(new SubMsg(0)))
+            using (ui.Dialog(id: 1, label: "Replace notes.txt?").OnDismiss(new SubMsg(0)))
             {
-                ui.Checkbox(ForAll, new SubMsg(1), "Do this for every other item").Key(1);
-                ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary).Key(2).Default();
+                ui.Checkbox(ForAll, new SubMsg(1), "Do this for every other item").Id(1);
+                ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary).Id(2).Default();
             }
         }
 
@@ -493,23 +493,23 @@ public class DialogTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Dialog(key: 1, label: "Replace notes.txt?").Width(540).MaxWidth(540).OnDismiss(new SubMsg(0)))
+            using (ui.Dialog(id: 1, label: "Replace notes.txt?").Width(540).MaxWidth(540).OnDismiss(new SubMsg(0)))
             {
                 ui.DialogTitle("Replace notes.txt?");
-                ui.Text("An item with this name is already in the folder.", key: 2).Wrap();
-                using (ui.Grid(key: 3).FillWidth().Gap(10).Columns(2))
+                ui.Text("An item with this name is already in the folder.", id: 2).Wrap();
+                using (ui.Grid(id: 3).FillWidth().Gap(10).Columns(2))
                 {
-                    ui.Box(key: 1).Height(160).Fill(ui.Theme.Field);
-                    ui.Box(key: 2).Height(160).Fill(ui.Theme.Field);
+                    ui.Box(id: 1).Height(160).Fill(ui.Theme.Field);
+                    ui.Box(id: 2).Height(160).Fill(ui.Theme.Field);
                 }
 
-                ui.Text("Same size and date: these are probably the same file.", key: 4);
-                ui.Checkbox(false, new SubMsg(1), "Do this for every other item", key: 5);
-                using (ui.Row(key: 6).FillWidth().Gap(8))
+                ui.Text("Same size and date: these are probably the same file.", id: 4);
+                ui.Checkbox(false, new SubMsg(1), "Do this for every other item", id: 5);
+                using (ui.Row(id: 6).FillWidth().Gap(8))
                 {
-                    ui.Button(new SubMsg(0), "Cancel", key: 1);
-                    ui.Spacer(key: 2);
-                    ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary, key: 3).Default();
+                    ui.Button(new SubMsg(0), "Cancel", id: 1);
+                    ui.Spacer(id: 2);
+                    ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary, id: 3).Default();
                 }
             }
         }
@@ -583,15 +583,15 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // Two small buttons side by side, crowding each other: under a dialog, they can't be clicked.
-            using (ui.Row(key: 1).Padding(20).Gap(2))
+            using (ui.Row(id: 1).Padding(20).Gap(2))
             {
-                ui.Button(new PaletteMsg(1), "A").Key(1).Size(16, 16).Padding(0);
-                ui.Button(new PaletteMsg(2), "B").Key(2).Size(16, 16).Padding(0);
+                ui.Button(new PaletteMsg(1), "A").Id(1).Size(16, 16).Padding(0);
+                ui.Button(new PaletteMsg(2), "B").Id(2).Size(16, 16).Padding(0);
             }
 
-            using (ui.Dialog(key: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
+            using (ui.Dialog(id: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
             {
-                ui.Button(new PaletteMsg(3), "Close").Key(1);
+                ui.Button(new PaletteMsg(3), "Close").Id(1);
             }
         }
 
@@ -637,14 +637,14 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // A list with a bar, 300 px wide in a 400 px window, and a dialog over all of it but the window's edges.
-            using (ui.Column(key: 1).Width(300).Height(300).Scroll(ScrollMode.Vertical).Scrollbars())
+            using (ui.Column(id: 1).Width(300).Height(300).Scroll(ScrollMode.Vertical).Scrollbars())
             {
-                ui.Box(key: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
+                ui.Box(id: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
             }
 
-            using (ui.Dialog(key: 2, label: "Code").Width(360).Height(380).Padding(0).DialogTop(10))
+            using (ui.Dialog(id: 2, label: "Code").Width(360).Height(380).Padding(0).DialogTop(10))
             {
-                ui.Text("Over the list", key: 1);
+                ui.Text("Over the list", id: 1);
             }
         }
 
@@ -744,13 +744,13 @@ public class DialogTests
         app = new SceneApp(ui =>
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Dialog().Key(900).OnDismiss(Msg.None).Label("Rename").Begin())
+            using (ui.Dialog().Id(900).OnDismiss(Msg.None).Label("Rename").Begin())
             {
-                ui.Text("Rename the document").Key(1);
-                ui.Icon(Plus).Key(3).Size(20, 20);
+                ui.Text("Rename the document").Id(1);
+                ui.Icon(Plus).Id(3).Size(20, 20);
                 if (grow.Error)
                 {
-                    ui.Text("The name can't be empty.").Key(2);
+                    ui.Text("The name can't be empty.").Id(2);
                 }
             }
         });
@@ -832,30 +832,30 @@ public class DialogTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
-            ui.Button(new SubMsg(1, 1), "Rename").Key(1);
-            ui.Button(new SubMsg(1, 2), "Delete").Key(2);
-            ui.Button(new SubMsg(1, 3), "About").Key(3);
+            ui.Button(new SubMsg(1, 1), "Rename").Id(1);
+            ui.Button(new SubMsg(1, 2), "Delete").Id(2);
+            ui.Button(new SubMsg(1, 3), "About").Id(3);
             switch (Open)
             {
                 case 1:
-                    using (ui.Dialog().Key(900).OnDismiss(new SubMsg(0)).Label("Rename").Begin())
+                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Rename").Begin())
                     {
-                        ui.TextField(_name).Key("name").Label("Name");
-                        ui.Button(new SubMsg(0), "Save", ButtonKind.Primary).Key(2).Default();
+                        ui.TextField(_name).Id("name").Label("Name");
+                        ui.Button(new SubMsg(0), "Save", ButtonKind.Primary).Id(2).Default();
                     }
 
                     break;
                 case 2:
                     ui.Confirm("Delete it?", "It goes for good.", "Delete",
-                        new SubMsg(0), new SubMsg(0), ButtonKind.Destructive).Key(900);
+                        new SubMsg(0), new SubMsg(0), ButtonKind.Destructive).Id(900);
                     break;
                 case 3:
-                    ui.MessageBox("About", "A test.", new SubMsg(0)).Key(900);
+                    ui.MessageBox("About", "A test.", new SubMsg(0)).Id(900);
                     break;
                 case 4:
-                    using (ui.Dialog().Key(900).OnDismiss(new SubMsg(0)).Label("Reply").Begin())
+                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Reply").Begin())
                     {
-                        ui.RichTextEditor(_rich, new SubMsg(5)).Key("rich").Label("Message").Height(80);
+                        ui.RichTextEditor(_rich, new SubMsg(5)).Id("rich").Label("Message").Height(80);
                     }
 
                     break;
@@ -887,13 +887,13 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // Under the dialog: black on the left half, white on the right.
-            using (ui.Row(key: 1).FillWidth().FillHeight())
+            using (ui.Row(id: 1).FillWidth().FillHeight())
             {
-                ui.Box(key: 1).FillHeight().Grow().Fill(new ColorF(0, 0, 0));
-                ui.Box(key: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
+                ui.Box(id: 1).FillHeight().Grow().Fill(new ColorF(0, 0, 0));
+                ui.Box(id: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
             }
 
-            Element<PaletteMsg> dialog = ui.Dialog(key: 2, label: "Palette").Width(360).Height(CardHeight).Padding(0);
+            Element<PaletteMsg> dialog = ui.Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Padding(0);
             if (Top > 0)
             {
                 dialog.DialogTop(Top);
@@ -906,7 +906,7 @@ public class DialogTests
 
             using (dialog)
             {
-                ui.Text("Search", key: 1);
+                ui.Text("Search", id: 1);
             }
         }
 
@@ -925,12 +925,12 @@ public class DialogTests
         int archived = 0;
         var app = new SceneApp(ui =>
         {
-            ui.Button(Msg.Inner, "Archive").Key(1);
+            ui.Button(Msg.Inner, "Archive").Id(1);
             if (open)
             {
-                using (ui.Dialog().Key(2).OnDismiss(Msg.Toggle).Label("Loading").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Loading").Begin())
                 {
-                    ui.Text("Loading, please wait.").Key(1);
+                    ui.Text("Loading, please wait.").Id(1);
                 }
             }
         }, message =>
@@ -979,15 +979,15 @@ public class DialogFileDropTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (Element<SubMsg> dialog = ui.Dialog(key: 1, label: "Add files").OnDismiss(new SubMsg(0)))
+            using (Element<SubMsg> dialog = ui.Dialog(id: 1, label: "Add files").OnDismiss(new SubMsg(0)))
             {
                 if (TakesFiles)
                 {
                     dialog.OnFileDrop(new SubMsg(3));
                 }
 
-                ui.Text("Drop files here or choose them.").Key(1);
-                ui.Button(new SubMsg(2), "Add", ButtonKind.Primary).Key(2).Default();
+                ui.Text("Drop files here or choose them.").Id(1);
+                ui.Button(new SubMsg(2), "Add", ButtonKind.Primary).Id(2).Default();
             }
         }
 
@@ -1034,14 +1034,14 @@ public class DialogFileDropTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Column().Key(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments").Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments").Begin())
             {
-                ui.Text("Drop attachments here").Key(1);
+                ui.Text("Drop attachments here").Id(1);
                 if (Asking)
                 {
-                    using (ui.Dialog(key: 2, label: "Sending"))
+                    using (ui.Dialog(id: 2, label: "Sending"))
                     {
-                        ui.Button(new SubMsg(4), "Done").Key(1);
+                        ui.Button(new SubMsg(4), "Done").Id(1);
                     }
                 }
             }
@@ -1090,19 +1090,19 @@ public class DialogFileDropTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Dialog(key: 1).OnDismiss(new SubMsg(0)))
+            using (ui.Dialog(id: 1).OnDismiss(new SubMsg(0)))
             {
                 ui.DialogTitle("Extract files");
-                ui.Text("To the folder beside the archive.", key: 2);
-                ui.Button(new SubMsg(1), "Extract", ButtonKind.Primary, key: 3).Default();
+                ui.Text("To the folder beside the archive.", id: 2);
+                ui.Button(new SubMsg(1), "Extract", ButtonKind.Primary, id: 3).Default();
             }
 
             if (Second)
             {
-                using (ui.Dialog(key: 2).OnDismiss(new SubMsg(0)))
+                using (ui.Dialog(id: 2).OnDismiss(new SubMsg(0)))
                 {
-                    ui.Text("Working…", key: 1);
-                    ui.Button(new SubMsg(0), "Stop", key: 2);
+                    ui.Text("Working…", id: 1);
+                    ui.Button(new SubMsg(0), "Stop", id: 2);
                 }
             }
         }

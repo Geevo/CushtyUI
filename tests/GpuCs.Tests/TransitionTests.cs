@@ -24,17 +24,17 @@ public class TransitionTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Grow().FillWidth().Clip().Begin())
-            using (ui.Column().Key(10 + pages.Page).Morph("page").Transition(pages.By)
+            using (ui.Column().Id(1).Grow().FillWidth().Clip().Begin())
+            using (ui.Column().Id(10 + pages.Page).Morph("page").Transition(pages.By)
                 .Grow().FillWidth().Padding(20)
                 .Fill(new ColorF(0.1f, 0.1f, 0.12f)).Begin())
             {
                 if (pages.Card)
                 {
-                    ui.Box().Key(1).Size(100, 40).Fill(new ColorF(0.3f, 0.5f, 1f));
+                    ui.Box().Id(1).Size(100, 40).Fill(new ColorF(0.3f, 0.5f, 1f));
                 }
 
-                ui.Text(pages.Page == 0 ? "First" : "Second").Key(2);
+                ui.Text(pages.Page == 0 ? "First" : "Second").Id(2);
             }
         });
         var host = new HeadlessHost(app, new HeadlessOptions

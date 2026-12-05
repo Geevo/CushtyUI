@@ -20,13 +20,13 @@ internal sealed partial class PopupEndApp(PopupPlacement placement) : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column(key: 1).FillWidth().FillHeight().AlignItems(Align.Center).Justify(Justify.Center))
+        using (ui.Column(id: 1).FillWidth().FillHeight().AlignItems(Align.Center).Justify(Justify.Center))
         {
-            using (ui.Row(key: 2, role: Role.Button, label: "Full access").Width(80).Height(24))
+            using (ui.Row(id: 2, role: Role.Button, label: "Full access").Width(80).Height(24))
             {
-                using (ui.Popup(_placement, key: 3, label: "Permissions").Width(240).Height(60))
+                using (ui.Popup(_placement, id: 3, label: "Permissions").Width(240).Height(60))
                 {
-                    ui.Text("Allow commands and edits without prompts.", key: 4).Wrap();
+                    ui.Text("Allow commands and edits without prompts.", id: 4).Wrap();
                 }
             }
         }
@@ -39,19 +39,19 @@ internal sealed partial class CardMenuApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 1).FillWidth().FillHeight().Padding(40).Justify(Justify.End))
+        using (ui.Column(id: 1).FillWidth().FillHeight().Padding(40).Justify(Justify.End))
         {
-            using (ui.Column(key: 2).Width(220).Padding(12).Fill(theme.Surface).Border(1, theme.Border))
+            using (ui.Column(id: 2).Width(220).Padding(12).Fill(theme.Surface).Border(1, theme.Border))
             {
-                using (ui.Row(key: 3).Gap(8))
+                using (ui.Row(id: 3).Gap(8))
                 {
-                    ui.Text("Ask anything", key: 4).Grow();
-                    using (ui.Row(key: 5, role: Role.Button, label: "Dictate").Size(32))
+                    ui.Text("Ask anything", id: 4).Grow();
+                    using (ui.Row(id: 5, role: Role.Button, label: "Dictate").Size(32))
                     {
-                        using (ui.Popup(PopupPlacement.AboveEnd, key: 6, role: Role.Dialog, label: "Set up voice input")
+                        using (ui.Popup(PopupPlacement.AboveEnd, id: 6, role: Role.Dialog, label: "Set up voice input")
                             .Width(300).Padding(14))
                         {
-                            ui.Text("Voice input needs a speech model and a microphone.", key: 7).Wrap();
+                            ui.Text("Voice input needs a speech model and a microphone.", id: 7).Wrap();
                         }
                     }
                 }
@@ -153,8 +153,8 @@ public class PopupPlacementTests
         ui.Reset(400, 300);
         ui.Root.Padding(10).AlignItems(Align.End);
         ui.Spacer();
-        using (ui.Box().Key(2).Width(60).Height(30).Begin())
-        using (ui.Popup().Key(3).Width(200).Begin())
+        using (ui.Box().Id(2).Width(60).Height(30).Begin())
+        using (ui.Popup().Id(3).Width(200).Begin())
         {
             ui.Box().Height(80);
         }

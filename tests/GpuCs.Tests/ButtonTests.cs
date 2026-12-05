@@ -14,11 +14,11 @@ internal sealed class ButtonApp : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
-        using (ui.Row().Key(1).Gap(8).Begin())
+        using (ui.Row().Id(1).Gap(8).Begin())
         {
-            ui.Button(new Pick(0), "Cancel").Key(1);
-            ui.Button(new Pick(1), "Save", ButtonKind.Primary).Key(2);
-            ui.Button(new Pick(2), "Delete", ButtonKind.Destructive).Key(3);
+            ui.Button(new Pick(0), "Cancel").Id(1);
+            ui.Button(new Pick(1), "Save", ButtonKind.Primary).Id(2);
+            ui.Button(new Pick(2), "Delete", ButtonKind.Destructive).Id(3);
         }
     }
 
@@ -42,12 +42,12 @@ public class ButtonTests
         protected override void Render(Ui<Pick> ui)
         {
             ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
-            ui.Button(new Pick(0), Caption, key: 1)
+            ui.Button(new Pick(0), Caption, id: 1)
                 .Width(150)
                 .Ellipsis()
                 .TextDirection(TextDirection.RightToLeft)
                 .HoverTextColor(Green);
-            ui.Button(new Pick(1), Icons.Plus, IconCaption, key: 2)
+            ui.Button(new Pick(1), Icons.Plus, IconCaption, id: 2)
                 .Width(150)
                 .Ellipsis()
                 .TextDirection(TextDirection.RightToLeft)
@@ -224,11 +224,11 @@ public class ButtonTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Key(1).Padding(20).Gap(8).Begin())
+            using (ui.Row().Id(1).Padding(20).Gap(8).Begin())
             {
-                ui.Button(Msg.None, "Change plan", ButtonKind.Primary).Key(1);
-                ui.Button(Msg.None, "Cancel plan", ButtonKind.Destructive).Key(2);
-                ui.Button(Msg.None, "Manage billing", ButtonKind.Link).Key(3).Padding(6, 4, 6, 4);
+                ui.Button(Msg.None, "Change plan", ButtonKind.Primary).Id(1);
+                ui.Button(Msg.None, "Cancel plan", ButtonKind.Destructive).Id(2);
+                ui.Button(Msg.None, "Manage billing", ButtonKind.Link).Id(3).Padding(6, 4, 6, 4);
             }
         })
         { Theme = dark ? Theme.Dark : Theme.Light };

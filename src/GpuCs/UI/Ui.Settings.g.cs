@@ -13,7 +13,7 @@ public sealed partial class Ui<TMsg>
 {
     /// <inheritdoc cref="BoxCore(string, int, string)"/>
     public Element<TMsg> Box(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -22,9 +22,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = BoxCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -43,7 +43,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="RowCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Row(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -52,9 +52,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = RowCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -73,7 +73,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ColumnCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Column(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -82,9 +82,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ColumnCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -104,7 +104,7 @@ public sealed partial class Ui<TMsg>
     [Opens]
     public Element<TMsg> Card(
         Axis direction = Axis.Column,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -113,9 +113,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = CardCore(direction, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -135,7 +135,7 @@ public sealed partial class Ui<TMsg>
     [Opens]
     public Element<TMsg> Tabs(
         TabLook look = TabLook.Underline,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -144,9 +144,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TabsCore(look, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -165,7 +165,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="TabPanelCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> TabPanel(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -174,9 +174,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TabPanelCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -196,7 +196,7 @@ public sealed partial class Ui<TMsg>
     [Opens]
     public Element<TMsg> ActionBar(
         TransitionEdge edge = TransitionEdge.Bottom,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -205,9 +205,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ActionBarCore(edge, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -226,7 +226,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="SegmentedCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Segmented(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -235,9 +235,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SegmentedCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -256,7 +256,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="TextCore(string, string, int, string)"/>
     public Element<TMsg> Text(
         string text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -265,9 +265,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TextCore(text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -286,7 +286,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="TextCore(ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Text(
         ReadOnlySpan<char> text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -295,9 +295,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TextCore(text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -316,7 +316,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="TextCore(ref UiTextHandler{TMsg}, string, int, string)"/>
     public Element<TMsg> Text(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -325,9 +325,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TextCore(ref text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -347,7 +347,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Text(
         IFormatProvider? provider,
         [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -356,9 +356,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TextCore(provider, ref text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -377,7 +377,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="IconCore(GpuCs.Imaging.VectorPath, string, int, string)"/>
     public Element<TMsg> Icon(
         GpuCs.Imaging.VectorPath path,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -386,9 +386,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = IconCore(path, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -409,7 +409,7 @@ public sealed partial class Ui<TMsg>
         TMsg click,
         ReadOnlySpan<char> label,
         ButtonKind kind = ButtonKind.Standard,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -417,9 +417,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ButtonCore(click, label, kind, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -436,7 +436,7 @@ public sealed partial class Ui<TMsg>
         GpuCs.Imaging.VectorPath icon,
         ReadOnlySpan<char> label = default,
         ButtonKind kind = ButtonKind.Standard,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -444,9 +444,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ButtonCore(click, icon, label, kind, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -463,7 +463,7 @@ public sealed partial class Ui<TMsg>
         TMsg select,
         ReadOnlySpan<char> label,
         GpuCs.Imaging.VectorPath? icon = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -471,9 +471,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TabCore(selected, select, label, icon, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -489,7 +489,7 @@ public sealed partial class Ui<TMsg>
         bool selected,
         TMsg select,
         ReadOnlySpan<char> label,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -497,9 +497,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SegmentCore(selected, select, label, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -516,7 +516,7 @@ public sealed partial class Ui<TMsg>
         TMsg toggle,
         ReadOnlySpan<char> text = default,
         SwitchStyle? style = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -525,9 +525,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SwitchCore(on, toggle, text, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -547,7 +547,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> TextField(
         TextEditor editor,
         string? placeholder = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -556,9 +556,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TextFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -578,7 +578,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> PasswordField(
         TextEditor editor,
         string? placeholder = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -587,9 +587,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = PasswordFieldCore(editor, placeholder, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -611,7 +611,7 @@ public sealed partial class Ui<TMsg>
         string? placeholder,
         bool revealed,
         TMsg toggleReveal,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -621,9 +621,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = PasswordFieldCore(
             editor, placeholder, revealed, toggleReveal, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -643,7 +643,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> NumberField(
         NumberState state,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -652,9 +652,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = NumberFieldCore(state, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -674,7 +674,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> DateField(
         DateState state,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -683,9 +683,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = DateFieldCore(state, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -705,7 +705,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> ColorField(
         ColorState state,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -714,9 +714,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ColorFieldCore(state, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -735,7 +735,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="GridCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Grid(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -744,9 +744,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = GridCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -765,7 +765,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Paragraph(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -774,9 +774,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ParagraphCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -796,7 +796,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Paragraph(
         StyledText text,
         ReadOnlySpan<SpanLook> looks,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -805,9 +805,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ParagraphCore(text, looks, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -826,7 +826,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="SpanCore(string, string, int, string)"/>
     public Element<TMsg> Span(
         string text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -835,9 +835,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SpanCore(text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -856,7 +856,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="SpanCore(ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Span(
         ReadOnlySpan<char> text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -865,9 +865,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SpanCore(text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -886,7 +886,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="SpanCore(ref UiTextHandler{TMsg}, string, int, string)"/>
     public Element<TMsg> Span(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -895,9 +895,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SpanCore(ref text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -916,7 +916,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="SpacerCore(float, string, int, string)"/>
     public Element<TMsg> Spacer(
         float weight = 1,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -925,9 +925,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SpacerCore(weight, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -946,7 +946,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ImageCore(ImageSource, string, int, string)"/>
     public Element<TMsg> Image(
         ImageSource source,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -955,9 +955,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ImageCore(source, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -978,7 +978,7 @@ public sealed partial class Ui<TMsg>
         PlotSeries series,
         float lineWidth = 2,
         float area = 0,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -987,9 +987,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = PlotCore(series, lineWidth, area, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1008,7 +1008,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ProgressCore(float, string, int, string)"/>
     public Element<TMsg> Progress(
         float fraction,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1017,9 +1017,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ProgressCore(fraction, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1037,7 +1037,7 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="ProgressCore(string, int, string)"/>
     public Element<TMsg> Progress(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1046,9 +1046,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ProgressCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1071,7 +1071,7 @@ public sealed partial class Ui<TMsg>
         float thickness = 10,
         ColorF? from = null,
         ColorF? to = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1080,9 +1080,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ProgressRingCore(fraction, thickness, from, to, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1100,7 +1100,7 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="SpinnerCore(string, int, string)"/>
     public Element<TMsg> Spinner(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1109,9 +1109,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SpinnerCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1129,7 +1129,7 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="SkeletonCore(string, int, string)"/>
     public Element<TMsg> Skeleton(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1138,9 +1138,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SkeletonCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1160,7 +1160,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Badge(
         ReadOnlySpan<char> text,
         NoticeKind kind = NoticeKind.Info,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1169,9 +1169,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = BadgeCore(text, kind, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1191,7 +1191,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Banner(
         NoticeKind kind,
         ReadOnlySpan<char> text,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1200,9 +1200,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = BannerCore(kind, text, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1223,7 +1223,7 @@ public sealed partial class Ui<TMsg>
         NoticeKind kind,
         ReadOnlySpan<char> text,
         TMsg close,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1232,9 +1232,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = BannerCore(kind, text, close, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1253,7 +1253,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="BannerCore(NoticeKind, string, int, string)"/>
     public Element<TMsg> Banner(
         NoticeKind kind,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1262,9 +1262,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = BannerCore(kind, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1284,7 +1284,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Banner(
         NoticeKind kind,
         TMsg close,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1293,9 +1293,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = BannerCore(kind, close, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1316,7 +1316,7 @@ public sealed partial class Ui<TMsg>
         bool isChecked,
         TMsg toggle,
         ReadOnlySpan<char> label = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -1324,9 +1324,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = CheckboxCore(isChecked, toggle, label, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1340,7 +1340,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="RadioGroupCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> RadioGroup(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1349,9 +1349,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = RadioGroupCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1372,7 +1372,7 @@ public sealed partial class Ui<TMsg>
         bool selected,
         TMsg select,
         ReadOnlySpan<char> label = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -1380,9 +1380,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = RadioCore(selected, select, label, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1397,7 +1397,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Slider(
         SliderState state,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1406,9 +1406,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SliderCore(state, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1429,7 +1429,7 @@ public sealed partial class Ui<TMsg>
         SelectState state,
         SelectOption[] options,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1438,9 +1438,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SelectCore(state, options, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1463,7 +1463,7 @@ public sealed partial class Ui<TMsg>
         TMsg changed,
         string? placeholder = null,
         IReadOnlyList<string>? descriptions = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1473,9 +1473,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ComboBoxCore(
             state, suggestions, changed, placeholder, descriptions, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1497,7 +1497,7 @@ public sealed partial class Ui<TMsg>
         IReadOnlyList<PaletteCommand<TMsg>> commands,
         TMsg close,
         string? placeholder = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1507,9 +1507,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = CommandPaletteCore(
             state, commands, close, placeholder, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1528,7 +1528,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ChipCore(string, string, int, string)"/>
     public Element<TMsg> Chip(
         string label,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -1536,9 +1536,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ChipCore(label, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1553,7 +1553,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Chip(
         string label,
         TMsg remove,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -1561,9 +1561,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ChipCore(label, remove, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1580,7 +1580,7 @@ public sealed partial class Ui<TMsg>
         IReadOnlyList<string> suggestions,
         TMsg changed,
         string? placeholder = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1590,9 +1590,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ChipFieldCore(
             state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1614,7 +1614,7 @@ public sealed partial class Ui<TMsg>
         TMsg changed,
         RichTextStyle style = default,
         string? placeholder = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1624,9 +1624,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = RichTextEditorCore(
             state, changed, style, placeholder, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1649,7 +1649,7 @@ public sealed partial class Ui<TMsg>
         TMsg link,
         RichTextStyle style = default,
         string? placeholder = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1659,9 +1659,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = RichTextEditorCore(
             state, changed, link, style, placeholder, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1681,7 +1681,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> RichText(
         RichTextState state,
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1690,9 +1690,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = RichTextCore(state, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1713,7 +1713,7 @@ public sealed partial class Ui<TMsg>
         RichTextState state,
         TMsg link,
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1722,9 +1722,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = RichTextCore(state, link, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1744,7 +1744,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Markdown(
         MarkdownDocument document,
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1753,9 +1753,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MarkdownCore(document, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1776,7 +1776,7 @@ public sealed partial class Ui<TMsg>
         MarkdownDocument document,
         TMsg link,
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1785,9 +1785,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MarkdownCore(document, link, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1808,7 +1808,7 @@ public sealed partial class Ui<TMsg>
         string code,
         string language = "",
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1817,9 +1817,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = CodeBlockCore(code, language, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1839,7 +1839,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> MarkdownTable(
         MarkdownTable table,
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1848,9 +1848,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MarkdownTableCore(table, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1871,7 +1871,7 @@ public sealed partial class Ui<TMsg>
         MarkdownTable table,
         TMsg link,
         RichTextStyle style = default,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1880,9 +1880,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MarkdownTableCore(table, link, style, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1906,7 +1906,7 @@ public sealed partial class Ui<TMsg>
         FontId bold,
         float fontSize = 13,
         bool cursor = true,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1916,9 +1916,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = TerminalCore(
             buffer, colors, font, bold, fontSize, cursor, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1940,7 +1940,7 @@ public sealed partial class Ui<TMsg>
         TreeRow[] rows,
         int count,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1949,9 +1949,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TreeViewCore(state, rows, count, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -1973,7 +1973,7 @@ public sealed partial class Ui<TMsg>
         TableState state,
         int count,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -1982,9 +1982,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TableCore(state, count, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2001,12 +2001,12 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="TableRowCore(TableState, int, string, int, string)"/>
-    [Keyed]
+    [SetsId]
     [Opens]
     public Element<TMsg> TableRow(
         TableState state,
         int row,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2015,9 +2015,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TableRowCore(state, row, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2038,7 +2038,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Split(
         SplitState state,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2047,9 +2047,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SplitCore(state, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2071,7 +2071,7 @@ public sealed partial class Ui<TMsg>
         bool open,
         TMsg toggle,
         ReadOnlySpan<char> title,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2080,9 +2080,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ExpanderCore(open, toggle, title, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2101,7 +2101,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="AccordionCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Accordion(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2110,9 +2110,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = AccordionCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2132,7 +2132,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Toasts(
         ToastState state,
         TMsg changed,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2141,9 +2141,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ToastsCore(state, changed, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2163,7 +2163,7 @@ public sealed partial class Ui<TMsg>
     [Opens]
     public Element<TMsg> Popup(
         PopupPlacement placement = PopupPlacement.Below,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2172,9 +2172,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = PopupCore(placement, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2193,7 +2193,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ContextMenuCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> ContextMenu(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2202,9 +2202,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ContextMenuCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2223,7 +2223,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="DialogCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> Dialog(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2232,9 +2232,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = DialogCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2253,7 +2253,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="DialogTitleCore(ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> DialogTitle(
         ReadOnlySpan<char> title,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2262,9 +2262,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = DialogTitleCore(title, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2283,7 +2283,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="DragPreviewCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> DragPreview(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2292,9 +2292,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = DragPreviewCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2312,7 +2312,7 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="DropGapCore(string, int, string)"/>
     public Element<TMsg> DropGap(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2321,9 +2321,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = DropGapCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2342,7 +2342,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="MenuBarCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> MenuBar(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2351,9 +2351,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MenuBarCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2375,7 +2375,7 @@ public sealed partial class Ui<TMsg>
         bool open,
         TMsg toggle,
         ReadOnlySpan<char> label,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -2383,9 +2383,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MenuTitleCore(open, toggle, label, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2400,7 +2400,7 @@ public sealed partial class Ui<TMsg>
     [Opens]
     public Element<TMsg> Menu(
         PopupPlacement placement = PopupPlacement.Below,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2409,9 +2409,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MenuCore(placement, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2433,7 +2433,7 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<char> label,
         KeyChord shortcut = default,
         GpuCs.Imaging.VectorPath? icon = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -2441,9 +2441,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MenuItemCore(click, label, shortcut, icon, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2461,7 +2461,7 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<char> label,
         KeyChord shortcut = default,
         GpuCs.Imaging.VectorPath? icon = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -2470,9 +2470,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = MenuCheckCore(
             isChecked, toggle, label, shortcut, icon, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2486,7 +2486,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="MenuHeadingCore(ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> MenuHeading(
         ReadOnlySpan<char> heading,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2495,9 +2495,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MenuHeadingCore(heading, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2515,7 +2515,7 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="MenuSeparatorCore(string, int, string)"/>
     public Element<TMsg> MenuSeparator(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2524,9 +2524,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MenuSeparatorCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2549,7 +2549,7 @@ public sealed partial class Ui<TMsg>
         TMsg toggle,
         ReadOnlySpan<char> label,
         GpuCs.Imaging.VectorPath? icon = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -2557,9 +2557,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = SubMenuCore(open, toggle, label, icon, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2573,7 +2573,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="TitleBarCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> TitleBar(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2582,9 +2582,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = TitleBarCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2603,7 +2603,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ListBoxCore(string, int, string)"/>
     [Opens]
     public Element<TMsg> ListBox(
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2612,9 +2612,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ListBoxCore(callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2635,7 +2635,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> ListItem(
         bool selected,
         TMsg select,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2644,9 +2644,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = ListItemCore(selected, select, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2668,7 +2668,7 @@ public sealed partial class Ui<TMsg>
         string label,
         string? error = null,
         string? hint = null,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -2676,9 +2676,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = FieldCore(label, error, hint, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2694,7 +2694,7 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<char> title,
         ReadOnlySpan<char> text,
         TMsg ok,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2703,9 +2703,9 @@ public sealed partial class Ui<TMsg>
     {
         Element<TMsg> element = MessageBoxCore(title, text, ok, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)
@@ -2729,7 +2729,7 @@ public sealed partial class Ui<TMsg>
         TMsg confirm,
         TMsg cancel,
         ButtonKind kind = ButtonKind.Primary,
-        ElementKey? key = null,
+        ElementId? id = null,
         Role? role = null,
         string? label = null,
         [CallerFilePath] string callerFile = "",
@@ -2739,9 +2739,9 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> element = ConfirmCore(
             title, text, confirmLabel, confirm, cancel, kind, callerFile, callerLine, callerMember);
 
-        if (key.HasValue)
+        if (id.HasValue)
         {
-            element.SetKey(key.Value.Value);
+            element.SetId(id.Value.Value);
         }
 
         if (role.HasValue)

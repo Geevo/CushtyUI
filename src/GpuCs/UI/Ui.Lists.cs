@@ -79,7 +79,7 @@ public sealed partial class Ui<TMsg>
     private void TreeItem(TreeState state, in TreeRow row, int index, TMsg changed)
     {
         bool selected = index == state.Selected;
-        Element<TMsg> item = RowCore().Key(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4)
+        Element<TMsg> item = RowCore().Id(row.Id >= 0 ? row.Id : index).Padding(new Edges(0, 0, 8, 0)).Gap(4)
             .AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
             .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
             .OnClick(changed).Role(Role.TreeItem, selected);
@@ -91,7 +91,7 @@ public sealed partial class Ui<TMsg>
         using (item.Begin())
         {
             // The chevron's target is everything before it, the row's full height: the arrow alone is small.
-            Element<TMsg> chevron = RowCore().Key(1).Width(4 + (row.Depth * TreeIndent) + 16).FillHeight()
+            Element<TMsg> chevron = RowCore().Id(1).Width(4 + (row.Depth * TreeIndent) + 16).FillHeight()
                 .AlignItems(Align.Center).Justify(Justify.End).Role(Role.Decoration);
             ref ElementDesc<TMsg> chevronDesc = ref Items[chevron.Index];
             chevronDesc.Part = ControlPart.TreeChevron;
@@ -103,12 +103,12 @@ public sealed partial class Ui<TMsg>
                 {
                     if (row.Id >= 0)
                     {
-                        Icon(ChevronRightIcon).Key(1).Size(16, 16).TextColor(Theme.MutedText)
+                        Icon(ChevronRightIcon).Id(1).Size(16, 16).TextColor(Theme.MutedText)
                             .Rotate(row.Expanded ? 90 : 0); // it turns
                     }
                     else
                     {
-                        Icon(row.Expanded ? ChevronDownIcon : ChevronRightIcon).Key(1).Size(16, 16)
+                        Icon(row.Expanded ? ChevronDownIcon : ChevronRightIcon).Id(1).Size(16, 16)
                             .TextColor(Theme.MutedText);
                     }
                 }
@@ -116,17 +116,17 @@ public sealed partial class Ui<TMsg>
 
             if (row.Icon is { } icon)
             {
-                Icon(icon).Key(2).Size(16, 16).TextColor(row.IconColor ?? Theme.MutedText).Role(Role.Decoration);
+                Icon(icon).Id(2).Size(16, 16).TextColor(row.IconColor ?? Theme.MutedText).Role(Role.Decoration);
             }
 
             if (row.Detail is null)
             {
-                Text(row.Label).Key(3).Grow().Ellipsis();
+                Text(row.Label).Id(3).Grow().Ellipsis();
             }
             else
             {
-                Text(row.Label).Key(3).Ellipsis();
-                Text(row.Detail).Key(4).Grow().Ellipsis().TextColor(Theme.MutedText);
+                Text(row.Label).Id(3).Ellipsis();
+                Text(row.Detail).Id(4).Grow().Ellipsis().TextColor(Theme.MutedText);
             }
         }
     }
@@ -170,12 +170,12 @@ public sealed partial class Ui<TMsg>
 
         bool sideways = state.ScrollSideways;
         // The header clips; its titles sit in a row as wide as the columns, which moves sideways with the body.
-        Element<TMsg> header = RowCore().Key("gpu-cs.table.header").FillWidth().Height(state.HeaderHeight)
+        Element<TMsg> header = RowCore().Id("gpu-cs.table.header").FillWidth().Height(state.HeaderHeight)
             .Fill(Theme.Surface).Clip();
         Items[header.Index].Part = ControlPart.TableHeader;
         using (header.Begin())
         {
-            Element<TMsg> titles = RowCore().Key(1).FillWidth().FillHeight().Padding(4, 0).Role(Role.TableRow);
+            Element<TMsg> titles = RowCore().Id(1).FillWidth().FillHeight().Padding(4, 0).Role(Role.TableRow);
             if (sideways)
             {
                 titles.MinWidth(state.TotalWidth + 8);
@@ -200,7 +200,7 @@ public sealed partial class Ui<TMsg>
                     int column = order[place];
                     if (column == moving)
                     {
-                        Element<TMsg> gap = DropGapCore().Key("gpu-cs.table.gap").Width(state.Widths[column])
+                        Element<TMsg> gap = DropGapCore().Id("gpu-cs.table.gap").Width(state.Widths[column])
                             .FillHeight();
                         ShrinkToFit(state, column, ref Items[gap.Index].Layout);
                         continue;
@@ -216,12 +216,12 @@ public sealed partial class Ui<TMsg>
             }
         }
 
-        BoxCore().Key("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(Role.Decoration);
+        BoxCore().Id("gpu-cs.table.rule").Height(1).FillWidth().Fill(Theme.Border).Role(Role.Decoration);
 
         float rowHeight = MathF.Max(1, state.RowHeight);
         // While more rows are fetched, one more after the last says so (LoadingRow); the app's rows stop before it.
         int rows = state.Loading ? state.Count + 1 : state.Count;
-        Element<TMsg> body = ColumnCore().Key("gpu-cs.table.body").FillWidth().Padding(4)
+        Element<TMsg> body = ColumnCore().Id("gpu-cs.table.body").FillWidth().Padding(4)
             .Virtualize(rows, rowHeight).Scrollbars();
         if (state.FitRows)
         {
@@ -254,12 +254,12 @@ public sealed partial class Ui<TMsg>
     // The row after the last while more are fetched: a spinner and what it's waiting for, heard as a status.
     private void LoadingRow(TableState state)
     {
-        Element<TMsg> row = RowCore().Key("gpu-cs.table.loading").FillWidth().Height(MathF.Max(1, state.RowHeight))
+        Element<TMsg> row = RowCore().Id("gpu-cs.table.loading").FillWidth().Height(MathF.Max(1, state.RowHeight))
             .Padding(state.CellPadding, 0).Gap(8).AlignItems(Align.Center).Role(Role.Status).HitTest(false);
         using (row.Begin())
         {
-            SpinnerCore().Key(1).Size(16, 16).Label("Loading more rows");
-            TextCore("Loading more rows").Key(2).TextColor(Theme.MutedText).Role(Role.Decoration);
+            SpinnerCore().Id(1).Size(16, 16).Label("Loading more rows");
+            TextCore("Loading more rows").Id(2).TextColor(Theme.MutedText).Role(Role.Decoration);
         }
     }
 
@@ -270,7 +270,7 @@ public sealed partial class Ui<TMsg>
         bool sorted = state.SortColumn == column;
         // Pinned or scrolling under what is, a title's text goes with it only if it clips, as a row's cells do.
         bool pinned = state.PinsAtStart + state.PinsAtEnd > 0;
-        Element<TMsg> cell = RowCore().Key(column).Width(width).Padding(state.CellPadding, 0).Gap(4)
+        Element<TMsg> cell = RowCore().Id(column).Width(width).Padding(state.CellPadding, 0).Gap(4)
             .AlignItems(Align.Center)
             .Clip(pinned)
             .Role(Role.ColumnHeader);
@@ -306,20 +306,20 @@ public sealed partial class Ui<TMsg>
         {
             if (definition.Align == TextAlign.End)
             {
-                Spacer().Key(4);
+                Spacer().Id(4);
             }
 
-            Text(definition.Header).Key(1).Bold().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Ellipsis()
+            Text(definition.Header).Id(1).Bold().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Ellipsis()
                 .TextAlign(definition.Align).Grow(definition.Align == TextAlign.End ? 0 : 1);
             if (sorted)
             {
-                Icon(state.SortDescending ? ChevronDownIcon : ChevronUpIcon).Key(2).Size(14, 14)
+                Icon(state.SortDescending ? ChevronDownIcon : ChevronUpIcon).Id(2).Size(14, 14)
                     .TextColor(Theme.MutedText);
             }
 
             // Past the title's padding to the column's end: 6 px wide, its line 1 px in from the column's edge.
             string edgeTip = state.EdgeDoubleClick == EdgeDoubleClick.Reset ? ColumnEdgeResetTip : ColumnEdgeTip;
-            Element<TMsg> edge = BoxCore().Key(3).Pin(Align.End, Align.Start, state.CellPadding, 0)
+            Element<TMsg> edge = BoxCore().Id(3).Pin(Align.End, Align.Start, state.CellPadding, 0)
                 .Size(6, state.HeaderHeight)
                 .Role(Role.Decoration).Tooltip(edgeTip);
             ref ElementDesc<TMsg> edgeDesc = ref Items[edge.Index];
@@ -329,7 +329,7 @@ public sealed partial class Ui<TMsg>
             edgeDesc.Click = changed;
             using (edge.Begin())
             {
-                BoxCore().Key(1).Absolute(5, 6).Size(1, state.HeaderHeight - 12).Fill(Theme.Border);
+                BoxCore().Id(1).Absolute(5, 6).Size(1, state.HeaderHeight - 12).Fill(Theme.Border);
             }
         }
     }
@@ -337,13 +337,13 @@ public sealed partial class Ui<TMsg>
     // The title being dragged, lifted off the header under the pointer.
     private void MovingTitle(TableState state, int column)
     {
-        using (DragPreviewCore().Key("gpu-cs.table.moving").Begin())
+        using (DragPreviewCore().Id("gpu-cs.table.moving").Begin())
         {
-            Element<TMsg> title = RowCore().Key(1).Width(Drag.SourceSize.X).Height(Drag.SourceSize.Y).Padding(8, 0)
+            Element<TMsg> title = RowCore().Id(1).Width(Drag.SourceSize.X).Height(Drag.SourceSize.Y).Padding(8, 0)
                 .AlignItems(Align.Center).Fill(Theme.RaisedSurface).Radius(MathF.Max(0, Theme.Radius - 2)).Lifted();
             using (title.Begin())
             {
-                Text(state.Columns[column].Header).Key(1).Grow().Bold().FontSize(Theme.FontSize - 1).Ellipsis()
+                Text(state.Columns[column].Header).Id(1).Grow().Bold().FontSize(Theme.FontSize - 1).Ellipsis()
                     .TextAlign(state.Columns[column].Align);
             }
         }
@@ -355,7 +355,7 @@ public sealed partial class Ui<TMsg>
     /// <c>fill:</c> or <c>hoverFill:</c> given it is for when it isn't selected: a selected row keeps
     /// <see cref="Theme.Selection"/>. <see cref="TableState.Striped"/> stripes the rows.
     /// </summary>
-    [Keyed]
+    [SetsId]
     private Element<TMsg> TableRowCore(
         TableState state, int row, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -379,7 +379,7 @@ public sealed partial class Ui<TMsg>
             (_, true) => Theme.Stripe,
             _ => ColorF.Transparent,
         };
-        Element<TMsg> item = RowCore().Key(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center)
+        Element<TMsg> item = RowCore().Id(row).Height(MathF.Max(1, state.RowHeight)).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(fill)
             .Role(Role.TableRow, selected);
         if (state.Selectable)
@@ -428,7 +428,7 @@ public sealed partial class Ui<TMsg>
             {
                 // Known by its column, not its place, so moving the column (by a drag or by the app) doesn't swap
                 // what the cells keep: a focused field's text, a toggle's state.
-                cell.Key = ElementKeys.Of(CellKeyBase + column);
+                cell.Key = ElementIds.Of(CellKeyBase + column);
                 cell.HasKey = true;
             }
 

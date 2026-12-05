@@ -410,10 +410,10 @@ public class MarkdownTests
         protected override void Render(Ui<PickMsg> ui)
         {
             Renders++;
-            using (ui.Column(key: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Padding(20))
             {
-                ui.MarkdownTable(Table, key: 2);
-                ui.Button(new PickMsg(0), "Again", key: 3);
+                ui.MarkdownTable(Table, id: 2);
+                ui.Button(new PickMsg(0), "Again", id: 3);
             }
         }
 
@@ -433,10 +433,10 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Padding(20))
             {
-                ui.Button(new PickMsg(0), "Before", key: 1);
-                ui.Markdown(Document, new PickMsg(1), key: 2);
+                ui.Button(new PickMsg(0), "Before", id: 1);
+                ui.Markdown(Document, new PickMsg(1), id: 2);
             }
         }
 
@@ -477,9 +477,9 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Padding(20))
             {
-                ui.Markdown(_document, key: 2);
+                ui.Markdown(_document, id: 2);
             }
         }
 
@@ -630,9 +630,9 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Padding(20))
             {
-                ui.Markdown(Document, new PickMsg(1), key: 2);
+                ui.Markdown(Document, new PickMsg(1), id: 2);
             }
         }
 
@@ -746,9 +746,9 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).FillWidth().Padding(20).Selectable().Begin())
+            using (ui.Column(id: 1).FillWidth().Padding(20).Selectable().Begin())
             {
-                ui.Markdown(_document, key: 2);
+                ui.Markdown(_document, id: 2);
             }
         }
 

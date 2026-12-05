@@ -15,11 +15,11 @@ public class TextReuseTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20);
-            using var rows = ui.Column().Key("list").Role(Role.List).Label("Rows")
+            using var rows = ui.Column().Id("list").Role(Role.List).Label("Rows")
                 .Height(400).Virtualize(Rows, 30).Scrollbars().Begin();
             for (int i = rows.First; i < rows.End; i++)
             {
-                using var row = ui.Row().Key(1000 + i).Height(30).Gap(8).Begin();
+                using var row = ui.Row().Id(1000 + i).Height(30).Gap(8).Begin();
                 ui.Text($"f-{i:D5}");
                 for (int tag = 0; tag < i % 3; tag++)
                 {
@@ -137,7 +137,7 @@ public class TextReuseTests
                 // that follow in the same cells need more.
                 for (int row = 0; row < 4; row++)
                 {
-                    using (ui.Row().Key(row + 1).Begin())
+                    using (ui.Row().Id(row + 1).Begin())
                     {
                         ui.Text(Step == 3 ? "Copperline Logistics Ltd" : "Northgate Vets");
                         for (int cell = 0; cell < 10; cell++)

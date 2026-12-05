@@ -554,14 +554,14 @@ public class RichDocumentTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).Padding(20).Gap(8).AlignItems(Align.Start))
+            using (ui.Column(id: 1).Padding(20).Gap(8).AlignItems(Align.Start))
             {
-                ui.RichText(Tight, key: 2);
-                ui.RichText(Loose, new RichTextStyle { LineHeight = 2 }, key: 3);
-                using (ui.Column(key: 4).Width(200))
+                ui.RichText(Tight, id: 2);
+                ui.RichText(Loose, new RichTextStyle { LineHeight = 2 }, id: 3);
+                using (ui.Column(id: 4).Width(200))
                 {
-                    ui.RichText(Bare, key: 1);
-                    ui.RichText(Padded, new RichTextStyle { InlineCodePadding = (6, 2) }, key: 2);
+                    ui.RichText(Bare, id: 1);
+                    ui.RichText(Padded, new RichTextStyle { InlineCodePadding = (6, 2) }, id: 2);
                 }
             }
         }
@@ -581,7 +581,7 @@ public class RichDocumentTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(20);
-            ui.CodeBlock(Code, "cs", key: 1);
+            ui.CodeBlock(Code, "cs", id: 1);
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
         host.Settle();

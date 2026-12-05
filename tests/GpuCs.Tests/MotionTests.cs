@@ -122,11 +122,11 @@ public class MotionTests
         float height = 50;
         var app = new SceneApp(ui =>
         {
-            ui.Box().Key(1).Height(height).Role(Role.Group).Label("Above");
-            using (ui.Column().Key(2).Snap().Begin())
+            ui.Box().Id(1).Height(height).Role(Role.Group).Label("Above");
+            using (ui.Column().Id(2).Snap().Begin())
             {
-                ui.Box().Key(1).Height(10).Role(Role.Group).Label("Snapped");
-                ui.Box().Key(2).Height(10).Animate(SpringSpec.Snappy).Role(Role.Group).Label("Animated");
+                ui.Box().Id(1).Height(10).Role(Role.Group).Label("Snapped");
+                ui.Box().Id(2).Height(10).Animate(SpringSpec.Snappy).Role(Role.Group).Label("Animated");
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
@@ -166,7 +166,7 @@ public class MotionTests
         {
             ui.Reset(400, 400);
             ui.Theme = theme;
-            ui.Box().Key(1).Height(height).Fill(fill);
+            ui.Box().Id(1).Height(height).Fill(fill);
         }
 
         Render(ColorF.White, 10);
@@ -200,11 +200,11 @@ public class MotionTests
         void Describe()
         {
             ui.Reset(400, 600);
-            using (var rows = ui.Column().Key(1).Height(400).Virtualize(Count, RowHeight).Begin())
+            using (var rows = ui.Column().Id(1).Height(400).Virtualize(Count, RowHeight).Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text($"Row {i}").Fill(ColorF.White); // unkeyed: matched by slot
+                    ui.Text($"Row {i}").Fill(ColorF.White); // with no id: matched by slot
                 }
             }
         }
@@ -274,10 +274,10 @@ public class MotionTests
         public readonly TextEditor Notes = new(2048) { Multiline = true };
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Key(1).Width(320).Padding(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Width(320).Padding(16).Gap(12).Begin())
             {
-                ui.TextField(Notes, "Notes").Key(1);
-                ui.Text("Below").Key(2);
+                ui.TextField(Notes, "Notes").Id(1);
+                ui.Text("Below").Id(2);
             }
         }
         protected override void Update(UiContext ui, SMsg message) { }

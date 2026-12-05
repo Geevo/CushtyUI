@@ -120,18 +120,18 @@ public sealed partial class GalleryApp : UiApp
             TitleBar(ui);
         }
 
-        using (ui.Row(key: 10).FillWidth().Grow())
+        using (ui.Row().FillWidth().Grow())
         {
             Sidebar(ui);
             // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over
             // the last; the frame clips them, so neither moves over the sidebar.
             Edges pagePadding = ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
-            using (ui.Column(key: 11).FillHeight().Grow().Clip())
-            using (ui.Column(key: (int)_page + 1000)
+            using (ui.Column().FillHeight().Grow().Clip())
+            using (ui.Column(id: (int)_page + 1000)
                 .FillWidth().Grow().Padding(pagePadding).AlignItems(Align.Center).Scroll(ScrollMode.Vertical)
                 .Scrollbars()
                 .Morph(1).Transition(PageTransition()))
-            using (ui.Column(key: 1).MaxWidth(1060).FillWidth().Gap(28))
+            using (ui.Column().MaxWidth(1060).FillWidth().Gap(28))
             {
                 ShowPage(ui);
             }
@@ -178,28 +178,28 @@ public sealed partial class GalleryApp : UiApp
         Theme theme = ui.Theme;
         CodeBehind.Spot spot = CodeBehind.SpotFor(_code);
         RichTextStyle style = GalleryFonts.Code is FontId mono ? new RichTextStyle { Code = mono } : default;
-        using (ui.Dialog(key: 950, label: spot.Label)
+        using (ui.Dialog(label: spot.Label)
             .Width(ui.ByWidth(Wide, 760, 920)).MaxWidth(920).Gap(14)
             .OnDismiss(CloseCodeCommand))
         {
-            using (ui.Row(key: 1).Gap(12).AlignItems(Align.Center))
+            using (ui.Row().Gap(12).AlignItems(Align.Center))
             {
-                using (ui.Column(key: 1).Grow().Gap(2))
+                using (ui.Column().Grow().Gap(2))
                 {
                     ui.DialogTitle(spot.Title);
                     ReadOnlySpan<char> where = spot.Line > 0
                         ? ui.Format($"Pages/{spot.File}, from line {spot.Line}")
                         : ui.Format($"Pages/{spot.File}, the whole page");
-                    ui.Text(where, key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text(where).FontSize(Look.Small).TextColor(theme.MutedText);
                 }
 
-                ui.Button(CopyCodeCommand, "Copy", key: 2);
-                ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary, key: 3).Default();
+                ui.Button(CopyCodeCommand, "Copy");
+                ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary).Default();
             }
 
             // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code,
             // and its code keeps out from under the bars.
-            ui.CodeBlock(_codeText, "cs", style, key: 2)
+            ui.CodeBlock(_codeText, "cs", style)
                 .MaxHeight(560)
                 .Scroll(ScrollMode.Both)
                 .Scrollbars(gutter: true);
@@ -305,13 +305,13 @@ public sealed partial class GalleryApp : UiApp
         float alpha = theme.IsDark ? 0.30f : 0.22f;
         ColorF accent = theme.Accent;
         ColorF partner = Look.Partner(_accent);
-        ui.Box(key: 1, role: Role.Decoration)
+        ui.Box(role: Role.Decoration)
             .Size(900).Absolute(-260, -320)
             .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
-        ui.Box(key: 2, role: Role.Decoration)
+        ui.Box(role: Role.Decoration)
             .Size(720).Absolute(-200, 420)
             .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
-        ui.Box(key: 3, role: Role.Decoration).Size(900).Absolute(Width - 520, -360).Radius(450)
+        ui.Box(role: Role.Decoration).Size(900).Absolute(Width - 520, -360).Radius(450)
             .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
     }
 
@@ -323,10 +323,10 @@ public sealed partial class GalleryApp : UiApp
     private static void TitleBar(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.TitleBar(key: 9).Padding(new Edges(16, 0, 0, 0)))
+        using (ui.TitleBar().Padding(new Edges(16, 0, 0, 0)))
         {
             ui.WindowButtons(TitleBarSide.Start);
-            ui.Text("gpu-cs · Gallery", key: 1).Grow().FontSize(Look.Small).TextColor(theme.Text);
+            ui.Text("gpu-cs · Gallery").Grow().FontSize(Look.Small).TextColor(theme.Text);
             ui.WindowButtons();
         }
     }
@@ -336,47 +336,47 @@ public sealed partial class GalleryApp : UiApp
         Theme theme = ui.Theme;
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
-        using (ui.Column(key: 1).Width(248).FillHeight().Padding(14))
-        using (ui.Column(key: 1).Grow().Padding(new Edges(14, 18, 14, 14)).Gap(14).Radius(Look.PanelRadius).Glass())
+        using (ui.Column().Width(248).FillHeight().Padding(14))
+        using (ui.Column().Grow().Padding(new Edges(14, 18, 14, 14)).Gap(14).Radius(Look.PanelRadius).Glass())
         {
             // The mark and the name.
-            using (ui.Row(key: 1).Padding(6, 2).Gap(12).AlignItems(Align.Center))
+            using (ui.Row().Padding(6, 2).Gap(12).AlignItems(Align.Center))
             {
-                using (ui.Column(key: 1, role: Role.Decoration).Size(36).Center().Radius(11)
+                using (ui.Column(role: Role.Decoration).Size(36).Center().Radius(11)
                     .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
                     .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
                 {
-                    ui.Icon(Look.Sparkle, key: 1).Size(20).TextColor(theme.OnAccent);
+                    ui.Icon(Look.Sparkle).Size(20).TextColor(theme.OnAccent);
                 }
 
-                using (ui.Column(key: 2).Gap(1))
+                using (ui.Column().Gap(1))
                 {
-                    ui.Text("gpu-cs", key: 1).FontSize(Look.Lead).Bold();
-                    ui.Text("Gallery", key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
+                    ui.Text("gpu-cs").FontSize(Look.Lead).Bold();
+                    ui.Text("Gallery").FontSize(Look.Caption).TextColor(theme.MutedText);
                 }
             }
 
             // Search.
             // A faint wash over the glass: white in the dark theme, black in the light.
             ColorF searchFill = theme.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
-            using (ui.Row(key: 2)
+            using (ui.Row()
                 .Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
                 .Fill(searchFill).Radius(Look.ControlRadius).Border(1, theme.Border).RingsFocus())
             {
-                ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
-                ui.TextField(_search, "Search pages", key: "search", label: "Search pages")
+                ui.Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                ui.TextField(_search, "Search pages", id: "search", label: "Search pages")
                     .Grow().Padding(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
-                    ui.Text("Ctrl K", key: 3, role: Role.Decoration)
+                    ui.Text("Ctrl K", role: Role.Decoration)
                         .Padding(6, 2)
                         .Radius(6).Border(1, theme.Border).FontSize(Look.Caption - 1).TextColor(theme.MutedText);
                 }
             }
 
             // The pages, by group.
-            using (ui.Column(key: 3).Grow().Gap(2).Scroll(ScrollMode.Vertical))
+            using (ui.Column().Grow().Gap(2).Scroll(ScrollMode.Vertical))
             {
                 ReadOnlySpan<char> query = _search.Text.Trim();
                 string group = "";
@@ -392,7 +392,7 @@ public sealed partial class GalleryApp : UiApp
                     if (entry.Group != group)
                     {
                         group = entry.Group;
-                        ui.Text(group, key: 500 + i, role: Role.Decoration)
+                        ui.Text(group, id: 500 + i, role: Role.Decoration)
                             .Padding(new Edges(10, 14, 10, 6))
                             .FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     }
@@ -403,46 +403,46 @@ public sealed partial class GalleryApp : UiApp
 
                 if (shown == 0)
                 {
-                    ui.Text("No page matches.", key: 999)
+                    ui.Text("No page matches.")
                         .Padding(10, 8)
                         .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
             // Look: light, dark or system, and the accent.
-            using (ui.Column(key: 4)
+            using (ui.Column()
                 .Padding(new Edges(4, 12, 4, 4)).Gap(12)
                 .Border(new Edges(0, 1, 0, 0), theme.Border))
             {
-                using (ui.Segmented(key: 1, label: "Appearance"))
+                using (ui.Segmented(label: "Appearance"))
                 {
                     for (int i = 0; i < Modes.Length; i++)
                     {
-                        ui.Segment(_mode == i, PickModeCommand(i), Modes[i], key: i + 1).Grow();
+                        ui.Segment(_mode == i, PickModeCommand(i), Modes[i], id: i + 1).Grow();
                     }
                 }
 
-                using (ui.Segmented(key: 3, label: "Page transition"))
+                using (ui.Segmented(label: "Page transition"))
                 {
                     for (int i = 0; i < Motions.Length; i++)
                     {
-                        ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], key: i + 1).Grow();
+                        ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], id: i + 1).Grow();
                     }
                 }
 
-                using (ui.Row(key: 2, role: Role.RadioGroup, label: "Accent").Gap(8).AlignItems(Align.Center))
+                using (ui.Row(role: Role.RadioGroup, label: "Accent").Gap(8).AlignItems(Align.Center))
                 {
                     for (int accent = 0; accent < Look.Accents.Length; accent++)
                     {
                         bool on = accent == _accent;
                         ColorF ring = on ? theme.Text : ColorF.Transparent;
                         string name = Look.AccentNames[accent];
-                        using (ui.Column(key: accent + 1, label: name)
+                        using (ui.Column(id: accent + 1, label: name)
                             .Size(26).Center()
                             .Radius(13).Border(2, ring)
                             .Tooltip(name).OnClick(PickAccentCommand(accent)).Role(Role.RadioButton, on))
                         {
-                            ui.Box(key: 1, role: Role.Decoration).Size(18).Fill(Look.Accents[accent]).Radius(9);
+                            ui.Box(role: Role.Decoration).Size(18).Fill(Look.Accents[accent]).Radius(9);
                         }
                     }
                 }
@@ -458,13 +458,13 @@ public sealed partial class GalleryApp : UiApp
         ColorF fill = selected ? theme.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
         ColorF hoverFill = selected ? fill : theme.Hover;
         ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
-        using (ui.Row(key: key + 1, label: entry.Name)
+        using (ui.Row(id: key + 1, label: entry.Name)
             .Padding(10, 8).Gap(11).AlignItems(Align.Center)
             .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
             .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
         {
-            ui.Icon(entry.Icon, key: 1, role: Role.Decoration).Size(18).TextColor(iconColor);
-            ui.Text(entry.Name, key: 2, role: Role.Decoration)
+            ui.Icon(entry.Icon, role: Role.Decoration).Size(18).TextColor(iconColor);
+            ui.Text(entry.Name, role: Role.Decoration)
                 .FontSize(Look.Small + 0.5f).TextColor(theme.Text).Bold(selected);
         }
     }
@@ -575,7 +575,7 @@ public sealed partial class GalleryApp : UiApp
     private void ThemeWindows() => _dialogs?.ThemeWindows(Theme);
 
     [Command]
-    private void FocusSearch(UiContext ui) => Tree.FocusKeyed("search", ui.Now);
+    private void FocusSearch(UiContext ui) => Tree.FocusById("search", ui.Now);
 
     // A toast closed or its action was pressed: the pages whose toasts have an Undo, or count what closed, hear it.
     [Command]

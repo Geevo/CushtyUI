@@ -26,15 +26,15 @@ public class TableLoadTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, Count, Changed).Key(1).Label("Orders").Begin())
+            using (ChildScope<int> rows = ui.Table(Table, Count, Changed).Id(1).Label("Orders").Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     MostDescribed = Math.Max(MostDescribed, row);
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text("Order").Key(1);
-                        ui.Text("Customer").Key(2);
+                        ui.Text("Order").Id(1);
+                        ui.Text("Customer").Id(2);
                     }
                 }
             }
@@ -146,13 +146,13 @@ public class TableLoadTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Key(1).Label("Orders").Begin())
+            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Id(1).Label("Orders").Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text("Order").Key(1);
+                        ui.Text("Order").Id(1);
                     }
                 }
             }
@@ -248,14 +248,14 @@ public class TableLoadTests
             ui.Root.Fill(ui.Theme.Background);
             if (Moved is { } moved)
             {
-                using (ui.Column(key: 5).Width(400).Height(200).Clip().Label("Pane"))
+                using (ui.Column(id: 5).Width(400).Height(200).Clip().Label("Pane"))
                 {
                     if (moved < 0)
                     {
-                        ui.Box(key: 2).Height(-moved).Width(10).Shrink(false);
+                        ui.Box(id: 2).Height(-moved).Width(10).Shrink(false);
                     }
 
-                    using (ui.Column(key: 6).Translate(0, moved))
+                    using (ui.Column(id: 6).Translate(0, moved))
                     {
                         Orders(ui, 3);
                     }
@@ -266,32 +266,32 @@ public class TableLoadTests
 
             if (Sideways)
             {
-                using (ui.Row(key: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
+                using (ui.Row(id: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
                 {
-                    ui.Box(key: 2).Width(450).Height(10).Shrink(false);
+                    ui.Box(id: 2).Width(450).Height(10).Shrink(false);
                     Orders(ui, 3);
                 }
 
                 return;
             }
 
-            using (ui.Column(key: 1).Height(200).FillWidth().Scroll().Label("Page"))
+            using (ui.Column(id: 1).Height(200).FillWidth().Scroll().Label("Page"))
             {
-                ui.Box(key: 2).Height(450).FillWidth();
+                ui.Box(id: 2).Height(450).FillWidth();
                 Orders(ui, 3);
             }
         }
 
         private void Orders(Ui<int> ui, int key)
         {
-            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Key(key).Width(300).Shrink(false)
+            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Id(key).Width(300).Shrink(false)
                 .Label("Orders").Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text("Order").Key(1);
+                        ui.Text("Order").Id(1);
                     }
                 }
             }

@@ -84,7 +84,7 @@ public partial class RandomTreeTests
             {
                 case NodeKind.Text:
                     {
-                        ui.Text(node.Text, key: node.Id)
+                        ui.Text(node.Text, id: node.Id)
                             .Width(width ?? Length.Auto).Grow(node.Grow)
                             .Wrap(node.Wrap).Ellipsis(!node.Wrap && width != null);
                         return;
@@ -92,7 +92,7 @@ public partial class RandomTreeTests
 
                 case NodeKind.Box:
                     {
-                        ui.Box(key: node.Id)
+                        ui.Box(id: node.Id)
                             .Width(width ?? 24).Height(height ?? 16).Grow(node.Grow)
                             .Fill(paint ?? theme.Border).Radius(node.Paint * 2);
                         return;
@@ -112,23 +112,23 @@ public partial class RandomTreeTests
         {
             return node.Kind switch
             {
-                NodeKind.Row => ui.Row(key: node.Id)
+                NodeKind.Row => ui.Row(id: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
                     .Gap(node.Gap)
                     .Fill(paint),
-                NodeKind.WrapRow => ui.Row(key: node.Id)
+                NodeKind.WrapRow => ui.Row(id: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
                     .Gap(node.Gap).WrapItems()
                     .Fill(paint),
-                NodeKind.Card => ui.Card(key: node.Id)
+                NodeKind.Card => ui.Card(id: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow)
                     .Padding(node.Padding).Gap(node.Gap),
-                NodeKind.Scroller => ui.Column(key: node.Id)
+                NodeKind.Scroller => ui.Column(id: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? 120).Grow(node.Grow).Padding(node.Padding)
                     .Gap(node.Gap)
                     .Scroll(ScrollMode.Vertical)
                     .Fill(paint),
-                _ => ui.Column(key: node.Id)
+                _ => ui.Column(id: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
                     .Gap(node.Gap)
                     .Fill(paint),

@@ -17,7 +17,7 @@ public class AxisDragTests
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(40).Gap(8);
             using (ui.Row()
-                .Key(1)
+                .Id(1)
                 .Width(400)
                 .Height(40)
                 .Fill(new ColorF(0.1f, 0.1f, 0.1f, 1))
@@ -28,7 +28,7 @@ public class AxisDragTests
                 for (int i = 0; i < 3; i++)
                 {
                     ui.Box()
-                        .Key(10 + i)
+                        .Id(10 + i)
                         .Size(100, 40)
                         .Fill(new ColorF(0.2f, 0.2f, 0.2f, 1))
                         .Draggable(i, DragAxis.Horizontal)
@@ -39,10 +39,10 @@ public class AxisDragTests
 
             if (ui.Drag.Active)
             {
-                using (ui.DragPreview().Key(99).Begin())
+                using (ui.DragPreview().Id(99).Begin())
                 {
                     ui.Box()
-                        .Key(1)
+                        .Id(1)
                         .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
                         .Fill(new ColorF(1, 1, 1, 1))
                         .Scale(1.2f);
@@ -100,10 +100,10 @@ public class AxisDragTests
     {
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Column(key: 1).FillWidth().FillHeight().Padding(80).Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1).FillWidth().FillHeight().Padding(80).Scroll(ScrollMode.Vertical))
             {
-                using (ui.Column(key: 1, label: "List").Width(300).Height(200).Scroll(ScrollMode.Vertical))
-                using (ui.Column(key: 1).FillWidth().OnDrop(new SubMsg(1)))
+                using (ui.Column(id: 1, label: "List").Width(300).Height(200).Scroll(ScrollMode.Vertical))
+                using (ui.Column(id: 1).FillWidth().OnDrop(new SubMsg(1)))
                 {
                     for (int row = 0; row < 12; row++)
                     {
@@ -112,12 +112,12 @@ public class AxisDragTests
                             continue;
                         }
 
-                        ui.Box(key: 10 + row, label: RowNames[row]).Height(40).FillWidth()
+                        ui.Box(id: 10 + row, label: RowNames[row]).Height(40).FillWidth()
                             .Draggable(row, DragAxis.Vertical);
                     }
                 }
 
-                ui.Box(key: 2).Width(300).Height(1000);
+                ui.Box(id: 2).Width(300).Height(1000);
             }
         }
 

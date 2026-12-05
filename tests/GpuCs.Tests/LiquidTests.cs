@@ -26,9 +26,9 @@ internal static class LiquidScene
         Theme theme = ui.Theme;
         ui.Root.LinearGradient(theme.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
             theme.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
-        ui.Box().Key(1).Absolute(0, 180).Size(480, 16).Fill(new ColorF(1f, 1f, 1f, 0.85f));
-        ui.Box().Key(2).Absolute(150, 150).Size(120, 120).Radius(60).Fill(new ColorF(1f, 0.55f, 0.10f));
-        ui.Box().Key(3).Absolute(0, 300).Size(480, 8).Fill(new ColorF(0.05f, 0.05f, 0.05f));
+        ui.Box().Id(1).Absolute(0, 180).Size(480, 16).Fill(new ColorF(1f, 1f, 1f, 0.85f));
+        ui.Box().Id(2).Absolute(150, 150).Size(120, 120).Radius(60).Fill(new ColorF(1f, 0.55f, 0.10f));
+        ui.Box().Id(3).Absolute(0, 300).Size(480, 8).Fill(new ColorF(0.05f, 0.05f, 0.05f));
         if (!state.WithLiquid)
         {
             return;
@@ -41,7 +41,7 @@ internal static class LiquidScene
     private static void Group(Ui<Msg> ui, int key, float y, LiquidState state, bool glass)
     {
         Theme theme = ui.Theme;
-        Element<Msg> group = ui.Box().Key(key).Absolute(0, 0).Size(Width, Height).Liquid(Blend);
+        Element<Msg> group = ui.Box().Id(key).Absolute(0, 0).Size(Width, Height).Liquid(Blend);
         if (glass)
         {
             group = group.Glass();
@@ -49,15 +49,15 @@ internal static class LiquidScene
 
         using (group.Begin())
         {
-            ui.Box().Key(1)
+            ui.Box().Id(1)
                 .Absolute(40, y + 10).Size(90, 90)
                 .Radius(45).Fill(glass ? theme.Glass.Tint : theme.Accent).Animate(theme.Spring);
-            using (ui.Row().Key(2)
+            using (ui.Row().Id(2)
                 .Absolute(130 + state.Gap, y + 20).Size(140, 70)
                 .Radius(35).Fill(glass ? theme.Glass.Tint : new ColorF(0.95f, 0.30f, 0.45f)).Animate(theme.Spring)
                 .Center().Begin())
             {
-                ui.Text("Liquid").Key(1).FontSize(18).TextColor(glass ? theme.Text : new ColorF(1, 1, 1));
+                ui.Text("Liquid").Id(1).FontSize(18).TextColor(glass ? theme.Text : new ColorF(1, 1, 1));
             }
         }
     }

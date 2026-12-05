@@ -25,16 +25,16 @@ internal sealed class RichApp(RichTextState? body = null) : UiApp<RichMsg>
     protected override void Render(Ui<RichMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Column().Key(1).Gap(12).FillWidth().FillHeight().Begin())
+        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight().Begin())
         {
-            ui.TextField(Other, "Subject").Key(1).Width(300);
+            ui.TextField(Other, "Subject").Id(1).Width(300);
             ui.RichTextEditor(
                     Body,
                     new RichMsg(Changed),
                     new RichMsg(Link),
                     new RichTextStyle { Code = new FontId(4) },
                     "Message")
-                .Key(2)
+                .Id(2)
                 .FillWidth()
                 .Grow();
         }
@@ -620,10 +620,10 @@ public class RichEditorTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
-            ui.Button(new SubMsg(1), "Find").Key(1);
-            ui.Button(new SubMsg(2), "Top").Key(2);
-            ui.Button(new SubMsg(3), "Last").Key(3);
-            ui.RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Key("doc").Label("Doc").Height(200).FillWidth();
+            ui.Button(new SubMsg(1), "Find").Id(1);
+            ui.Button(new SubMsg(2), "Top").Id(2);
+            ui.Button(new SubMsg(3), "Last").Id(3);
+            ui.RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Id("doc").Label("Doc").Height(200).FillWidth();
         }
 
         protected override void Update(UiContext ui, SubMsg message)

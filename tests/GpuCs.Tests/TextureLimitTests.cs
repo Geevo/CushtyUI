@@ -11,8 +11,8 @@ public class TextureLimitTests
         return new SceneApp(ui =>
         {
             ui.Root.Fill(ui.Theme.Background).Direction(Axis.Row);
-            ui.Box().Key(1).Grow();
-            ui.Box().Key(2).Size(16, 16).Fill(ui.Theme.Accent).Label("Far edge");
+            ui.Box().Id(1).Grow();
+            ui.Box().Id(2).Size(16, 16).Fill(ui.Theme.Accent).Label("Far edge");
         })
         { Theme = Theme.Light };
     }

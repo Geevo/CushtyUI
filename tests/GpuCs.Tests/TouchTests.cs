@@ -22,20 +22,20 @@ internal sealed class TouchApp : UiApp<TouchMsg>
 
     protected override void Render(Ui<TouchMsg> ui)
     {
-        using (ui.Column().Key(1).Width(200).Height(ListHeight).Scroll().Gap(0).Fill(Scenes.Panel).Label("List")
+        using (ui.Column().Id(1).Width(200).Height(ListHeight).Scroll().Gap(0).Fill(Scenes.Panel).Label("List")
             .Begin())
         {
             for (int row = 0; row < Rows; row++)
             {
-                ui.Text(Names[row]).Key(row).Height(RowHeight).Padding(8, 6).OnClick(new TouchMsg(row));
+                ui.Text(Names[row]).Id(row).Height(RowHeight).Padding(8, 6).OnClick(new TouchMsg(row));
             }
         }
 
         if (Asking)
         {
-            using (ui.Dialog(key: 2, label: "Unsaved").Begin())
+            using (ui.Dialog(id: 2, label: "Unsaved").Begin())
             {
-                ui.Button(new TouchMsg(Discard), "Discard").Key(1);
+                ui.Button(new TouchMsg(Discard), "Discard").Id(1);
             }
         }
     }
@@ -67,7 +67,7 @@ internal sealed class SwapApp : UiApp<TouchMsg>
         string name = Shown == Preview ? "Preview" : "Discard";
         if (Shown != 0)
         {
-            ui.Button(new TouchMsg(Shown), name).Key(Shown).Absolute(40, 40).Size(120, 40);
+            ui.Button(new TouchMsg(Shown), name).Id(Shown).Absolute(40, 40).Size(120, 40);
         }
     }
 

@@ -19,10 +19,10 @@ public class RichTextAllocationTests
     private static void Paragraphs(Ui<Msg> ui)
     {
         ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
-        using (ui.Column().Key(1).Gap(6).Selectable().Begin())
+        using (ui.Column().Id(1).Gap(6).Selectable().Begin())
         {
-            ui.Text("Alpha beta gamma").Key(10);
-            using (ui.Paragraph().Key(11).Width(200).Wrap().Begin())
+            ui.Text("Alpha beta gamma").Id(10);
+            using (ui.Paragraph().Id(11).Width(200).Wrap().Begin())
             {
                 ui.Span("Read the ");
                 ui.Span("release notes").Underline().TextColor(Link).HoverFill(LinkHover).Radius(3).OnClick(Msg.Toggle);
@@ -31,7 +31,7 @@ public class RichTextAllocationTests
                 ui.Span(", then restart.");
             }
 
-            ui.Text("Last line").Key(12);
+            ui.Text("Last line").Id(12);
         }
     }
 
@@ -151,11 +151,11 @@ public class RichTextAllocationTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (var rows = ui.Column().Key(1).Grow().Virtualize(400, 64).Selectable().Begin())
+            using (var rows = ui.Column().Id(1).Grow().Virtualize(400, 64).Selectable().Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Paragraph().Key(i).Height(64).Wrap().Padding(4).Begin())
+                    using (ui.Paragraph().Id(i).Height(64).Wrap().Padding(4).Begin())
                     {
                         ui.Span($"Message {i} from ");
                         ui.Span("Ada").Bold();

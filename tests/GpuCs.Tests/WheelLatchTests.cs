@@ -20,33 +20,33 @@ public class WheelLatchTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start).Direction(Axis.Row);
-        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
         {
             for (int i = 0; i < 5; i++)
             {
-                ui.Box().Key(100 + i).Height(20).Fill(ColorF.White);
+                ui.Box().Id(100 + i).Height(20).Fill(ColorF.White);
             }
 
-            using (ui.Column().Key(1).Size(200, 100).Scroll().Begin())
+            using (ui.Column().Id(1).Size(200, 100).Scroll().Begin())
             {
                 for (int i = 0; i < 10; i++)
                 {
-                    ui.Box().Key(i).Height(20).Fill(ColorF.White);
+                    ui.Box().Id(i).Height(20).Fill(ColorF.White);
                 }
             }
 
-            ui.Box().Key(3).Height(60).Fill(ColorF.White).OnWheel(MapWheel, Msg.Inner); // a map: takes the wheel
+            ui.Box().Id(3).Height(60).Fill(ColorF.White).OnWheel(MapWheel, Msg.Inner); // a map: takes the wheel
             for (int i = 0; i < 20; i++)
             {
-                ui.Box().Key(200 + i).Height(20).Fill(ColorF.White);
+                ui.Box().Id(200 + i).Height(20).Fill(ColorF.White);
             }
         }
 
-        using (ui.Column().Key(2).Size(150, 100).Scroll().Begin())
+        using (ui.Column().Id(2).Size(150, 100).Scroll().Begin())
         {
             for (int i = 0; i < 10; i++)
             {
-                ui.Box().Key(i).Height(20).Fill(ColorF.White);
+                ui.Box().Id(i).Height(20).Fill(ColorF.White);
             }
         }
     }
@@ -130,7 +130,7 @@ public class WheelLatchTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        Element<Msg> page = ui.Column().Key(1).Size(200, 200).Scroll();
+        Element<Msg> page = ui.Column().Id(1).Size(200, 200).Scroll();
         if (pageTakesWheel)
         {
             page.OnWheel(PageWheel, Msg.Inner);
@@ -140,16 +140,16 @@ public class WheelLatchTests
         {
             for (int i = 0; i < 30; i++)
             {
-                ui.Box().Key(100 + i).Height(20).Fill(ColorF.White);
+                ui.Box().Id(100 + i).Height(20).Fill(ColorF.White);
             }
 
             if (popupOpen)
             {
-                using (ui.Column().Key(2).Size(100, 30).Absolute(20, 60).Begin())
+                using (ui.Column().Id(2).Size(100, 30).Absolute(20, 60).Begin())
                 {
-                    using (ui.Popup(key: 1).OnDismiss(Msg.Toggle).Begin())
+                    using (ui.Popup(id: 1).OnDismiss(Msg.Toggle).Begin())
                     {
-                        ui.Box().Key(1).Size(80, 20).Fill(ColorF.White);
+                        ui.Box().Id(1).Size(80, 20).Fill(ColorF.White);
                     }
                 }
             }
@@ -202,22 +202,22 @@ public class WheelLatchTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Key(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
         {
             for (int i = 0; i < 30; i++)
             {
-                ui.Box().Key(100 + i).Height(20).Fill(ColorF.White);
+                ui.Box().Id(100 + i).Height(20).Fill(ColorF.White);
             }
 
-            using (ui.Column().Key(2).Size(100, 30).Absolute(20, 60).Begin())
+            using (ui.Column().Id(2).Size(100, 30).Absolute(20, 60).Begin())
             {
-                using (ui.Popup(key: 1).OnDismiss(Msg.Toggle).Begin())
+                using (ui.Popup(id: 1).OnDismiss(Msg.Toggle).Begin())
                 {
-                    using (ui.Row().Key(1).Size(100, 20).Scroll(ScrollMode.Horizontal).Begin())
+                    using (ui.Row().Id(1).Size(100, 20).Scroll(ScrollMode.Horizontal).Begin())
                     {
                         for (int i = 0; i < 10; i++)
                         {
-                            ui.Box().Key(i).Size(40, 20).Shrink(false).Fill(ColorF.White);
+                            ui.Box().Id(i).Size(40, 20).Shrink(false).Fill(ColorF.White);
                         }
                     }
                 }

@@ -102,7 +102,7 @@ internal sealed class TabGroupPage : UiApp
     {
         ui.Root.Padding(10).Gap(10).Direction(Axis.Row);
         Stop(ui, "Start").Focusable();
-        using (ui.Column().Key("Panel").Gap(4).TabGroup(PanelIndex).Begin())
+        using (ui.Column().Id("Panel").Gap(4).TabGroup(PanelIndex).Begin())
         {
             Stop(ui, "Panel two").TabIndex(2);
             Stop(ui, "Panel plain").Focusable();
@@ -113,7 +113,7 @@ internal sealed class TabGroupPage : UiApp
     }
 
     private static Element<Command> Stop(Ui<Command> ui, string name) =>
-        ui.Box().Key(name).Size(80, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
+        ui.Box().Id(name).Size(80, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
 }
 
 internal sealed class UnfocusableClickPage : UiApp<int>
@@ -123,9 +123,9 @@ internal sealed class UnfocusableClickPage : UiApp<int>
     protected override void Render(Ui<int> ui)
     {
         ui.Root.Padding(10).Gap(10).Direction(Axis.Row);
-        ui.Text("First").Key(1).Padding(8).OnClick(0);
-        ui.Box().Key(2).Size(120, 32).Fill(ui.Theme.Surface).Label("Location").OnClick(1).Focusable(false);
-        ui.Text("Last").Key(3).Padding(8).OnClick(0);
+        ui.Text("First").Id(1).Padding(8).OnClick(0);
+        ui.Box().Id(2).Size(120, 32).Fill(ui.Theme.Surface).Label("Location").OnClick(1).Focusable(false);
+        ui.Text("Last").Id(3).Padding(8).OnClick(0);
     }
 
     protected override void Update(UiContext ctx, int msg)

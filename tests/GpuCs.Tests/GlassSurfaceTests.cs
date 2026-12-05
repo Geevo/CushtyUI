@@ -19,10 +19,10 @@ public class GlassSurfaceTests
             ui.Root.Fill(stripes ? new ColorF(0, 0, 0) : new ColorF(1, 1, 1));
             for (int stripe = 0; stripes && stripe < Size / 12; stripe++)
             {
-                ui.Box().Key(stripe + 1).Absolute(stripe * 12, 0).Size(6, Size).Fill(new ColorF(1, 1, 1));
+                ui.Box().Id(stripe + 1).Absolute(stripe * 12, 0).Size(6, Size).Fill(new ColorF(1, 1, 1));
             }
 
-            ui.Box().Key(100).Absolute(20, 20).Size(120, 120).Radius(12).Glass(style);
+            ui.Box().Id(100).Absolute(20, 20).Size(120, 120).Radius(12).Glass(style);
         })
         { Theme = Theme.Dark };
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = Size, Height = Size, Fonts = fonts });

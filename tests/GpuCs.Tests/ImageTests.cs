@@ -122,14 +122,14 @@ public class ImageTests
         using var host = Host(ui =>
         {
             ui.Root.Padding(10).Gap(10);
-            ui.Image(broken).Key(1).Width(100).Label("Broken");
-            ui.Image(TestImages.Badge).Key(2).Label("Badge");
+            ui.Image(broken).Id(1).Width(100).Label("Broken");
+            ui.Image(TestImages.Badge).Id(2).Label("Badge");
         }, gpu: false);
         host.Settle();
         await Assert.That(host.Compositor.LastImageCount).IsEqualTo(1);
         string dump = host.Dump();
-        await Assert.That(dump).Contains("image \"Broken\" failed hidden key=1");
-        await Assert.That(dump).Contains("image \"Badge\" key=2");
+        await Assert.That(dump).Contains("image \"Broken\" failed hidden id=1");
+        await Assert.That(dump).Contains("image \"Badge\" id=2");
     }
 
     [Test]
@@ -140,10 +140,10 @@ public class ImageTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(0).AlignItems(Align.Start);
-            ui.Image(photo).Key(1).Width(150).Label("Photo");     // height from the aspect ratio
-            ui.Image(photo).Key(2).Height(50).Label("Photo 2");   // width from the aspect ratio
-            ui.Image(photo).Key(3).MaxWidth(120).Label("Photo 3"); // natural size scaled down, aspect kept
-            ui.Image(photo).Key(4).Label("Photo 4");               // natural size
+            ui.Image(photo).Id(1).Width(150).Label("Photo");     // height from the aspect ratio
+            ui.Image(photo).Id(2).Height(50).Label("Photo 2");   // width from the aspect ratio
+            ui.Image(photo).Id(3).MaxWidth(120).Label("Photo 3"); // natural size scaled down, aspect kept
+            ui.Image(photo).Id(4).Label("Photo 4");               // natural size
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 900, Render = false });
         host.Settle();
@@ -161,7 +161,7 @@ public class ImageTests
     public async Task AnImageLoadingElsewhereDoesNotRenderThisWindowAgain()
     {
         TestImages.InstallDecoder();
-        var plain = new SceneApp(ui => ui.Text("No images here").Key(1));
+        var plain = new SceneApp(ui => ui.Text("No images here").Id(1));
         using var host = new HeadlessHost(plain, new HeadlessOptions { Width = 300, Height = 200, Render = false });
         host.Settle();
         int renders = plain.RenderStats.RenderCount;
@@ -176,7 +176,7 @@ public class ImageTests
         var shows = new SceneApp(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            ui.Image(badge).Key(1).Label("Badge");
+            ui.Image(badge).Id(1).Label("Badge");
         });
         using var other = new HeadlessHost(shows, new HeadlessOptions { Width = 300, Height = 200, Render = false });
         await Assert.That(badge.Wait(TimeSpan.FromSeconds(10))).IsTrue();
@@ -189,8 +189,8 @@ public class ImageTests
     {
         using var host = Host(ui =>
         {
-            ui.Image(TestImages.Badge).Key(1);
-            ui.Image(TestImages.Badge).Key(2).Role(Role.Decoration);
+            ui.Image(TestImages.Badge).Id(1);
+            ui.Image(TestImages.Badge).Id(2).Role(Role.Decoration);
         }, gpu: false);
         host.Settle();
         List<SemanticNode> unnamed = Semantics.FindUnnamed(host.Semantics());
@@ -297,11 +297,11 @@ public class ImageTests
     {
         using var host = Host(ui =>
         {
-            using (var rows = ui.Column().Key(1).Grow().Virtualize(200, 60).Gap(4).Begin())
+            using (var rows = ui.Column().Id(1).Grow().Virtualize(200, 60).Gap(4).Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Row().Key(i).Height(60).Gap(8).Begin())
+                    using (ui.Row().Id(i).Height(60).Gap(8).Begin())
                     {
                         ui.Image(i % 2 == 0 ? TestImages.Photo : TestImages.Badge)
                             .Size(90, 60)
@@ -351,10 +351,10 @@ public class ImageTests
     private static void Banner(Ui<Msg> ui, float width)
     {
         ui.Reset(400, 400);
-        using (ui.Column().Key(1).Width(width).Begin())
+        using (ui.Column().Id(1).Width(width).Begin())
         {
-            ui.Icon(Wide).Key(1).FillWidth().Role(Role.Decoration);
-            ui.Box().Key(2).Size(10, 10);
+            ui.Icon(Wide).Id(1).FillWidth().Role(Role.Decoration);
+            ui.Box().Id(2).Size(10, 10);
         }
     }
 

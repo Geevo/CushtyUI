@@ -20,15 +20,15 @@ public class KeyboardHoverTests
         protected override void Render(Ui<Act> ui)
         {
             ui.Root.Padding(16).Gap(8).AlignItems(Align.Start);
-            using (ui.Button(Act.Toggle, "Font", key: 1).Begin())
+            using (ui.Button(Act.Toggle, "Font", id: 1).Begin())
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu(key: "menu").OnDismiss(Act.Toggle))
+                    using (ui.Menu(id: "menu").OnDismiss(Act.Toggle))
                     {
-                        ui.MenuItem(Act.Pick, "Sans", key: 1);
-                        ui.MenuItem(Act.Pick, "Serif", key: 2);
-                        ui.MenuItem(Act.Pick, "Mono", key: 3);
+                        ui.MenuItem(Act.Pick, "Sans", id: 1);
+                        ui.MenuItem(Act.Pick, "Serif", id: 2);
+                        ui.MenuItem(Act.Pick, "Mono", id: 3);
                     }
                 }
             }
@@ -94,7 +94,7 @@ public class KeyboardHoverTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            ui.TreeView(Files, Rows, Rows.Length, 1, key: 1, label: "Files");
+            ui.TreeView(Files, Rows, Rows.Length, 1, id: 1, label: "Files");
         }
 
         protected override void Update(UiContext ui, int message)

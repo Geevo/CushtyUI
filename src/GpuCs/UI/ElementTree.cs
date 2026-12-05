@@ -296,7 +296,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Sibling elements seen with a key an earlier sibling already used, since the tree was created. They
     /// are kept (with a derived key) rather than failing the update; the first is reported once on stderr.
     /// </summary>
-    public int DuplicateKeys { get; private set; }
+    public int DuplicateIds { get; private set; }
 
     // An element the app made without a Key() is known by the line that made it, and among elements from that line by
     // which one it is: one shown or hidden above it (an error, a bar) doesn't move it to another's place. A control's
@@ -350,7 +350,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private long ResolveDuplicateKey(int parent, long key)
     {
-        if (DuplicateKeys++ == 0)
+        if (DuplicateIds++ == 0)
         {
             Console.Error.WriteLine(
                 $"gpu-cs: duplicate element key {key} among siblings (parent visual {parent + 1}); later ones get "

@@ -221,7 +221,7 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    private static readonly long DialogTitleKeyed = ElementKeys.Of("gpu-cs.dialog.title");
+    private static readonly long DialogTitleKeyed = ElementIds.Of("gpu-cs.dialog.title");
 
     // The DialogTitle in a dialog, not in another popup opened inside it: -1 for none.
     private int DialogTitleIn(int node)
@@ -856,7 +856,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// The element a relation names: the first alive element with that key inside <paramref name="node"/>'s
+    /// The element a relation names: the first alive element with that id inside <paramref name="node"/>'s
     /// parent (in document order), else inside its grandparent, and so on; never <paramref name="node"/> itself.
     /// </summary>
     // Nearest first: inside the element, then among its parent's other children, and so on up.

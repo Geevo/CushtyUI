@@ -37,7 +37,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int TextStart;
     public int TextLength;
     public TextStyle Text;
-    public int Position;            // index among siblings (identity of unkeyed elements)
+    public int Position;            // index among siblings (identity of elements with no id)
     public int ChildCount;
     public long Path;               // identity path (set when a query asks, OpenPath)
     public Vector4 WidthAsks;       // the widths Below asked about on this element this pass, up to four
@@ -196,7 +196,7 @@ internal static class ElementPath
         return (long)hash;
     }
 
-    // The line an unkeyed element came from, which with how many earlier siblings came from it is its key.
+    // The line an element with no id came from, which with how many earlier siblings came from it is its key.
     public static long Site(string file, int line) => ((long)RuntimeHelpers.GetHashCode(file) << 24) ^ line;
 
     // A key from a line has bit 61 set and the top two clear, so it meets neither a position nor a Key().
@@ -1061,7 +1061,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// One item of a <see cref="ListBox"/>: a row filled with <see cref="Theme.Selection"/> when
     /// <paramref name="selected"/>, its text kept readable on it; a fill given it is for when it isn't selected.
     /// Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>. Put its content inside:
-    /// <c>using (ui.ListItem(i == sel, new Pick(i), key: id))</c>; it is named by its text, or by <c>Label</c>.
+    /// <c>using (ui.ListItem(i == sel, new Pick(i), id: id))</c>; it is named by its text, or by <c>Label</c>.
     /// </summary>
     private Element<TMsg> ListItemCore(
         bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
@@ -1566,7 +1566,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return Text(title).Key(DialogTitleKey).FontSize(Theme.FontSize + 3).Bold().Wrap();
+        return Text(title).Id(DialogTitleKey).FontSize(Theme.FontSize + 3).Bold().Wrap();
     }
 
     /// <summary>
@@ -1583,10 +1583,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         using (dialog.Begin())
         {
             DialogTitle(title);
-            Text(text).Key(DialogTextKey).Wrap().TextColor(Theme.MutedText);
-            using (RowCore().Key("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
+            Text(text).Id(DialogTextKey).Wrap().TextColor(Theme.MutedText);
+            using (RowCore().Id("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
             {
-                Button(ok, "OK", ButtonKind.Primary).Key(1).Default().MinWidth(80);
+                Button(ok, "OK", ButtonKind.Primary).Id(1).Default().MinWidth(80);
             }
         }
 
@@ -1611,11 +1611,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         using (dialog.Begin())
         {
             DialogTitle(title);
-            Text(text).Key(DialogTextKey).Wrap().TextColor(Theme.MutedText);
-            using (RowCore().Key("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
+            Text(text).Id(DialogTextKey).Wrap().TextColor(Theme.MutedText);
+            using (RowCore().Id("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
             {
-                Button(cancel, "Cancel").Key(1).Default(destructive).MinWidth(80);
-                Button(confirm, confirmLabel, kind).Key(2).Default(!destructive).MinWidth(80);
+                Button(cancel, "Cancel").Id(1).Default(destructive).MinWidth(80);
+                Button(confirm, confirmLabel, kind).Id(2).Default(!destructive).MinWidth(80);
             }
         }
 
@@ -1647,8 +1647,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         using (track.Begin())
         {
             // Grow weights rather than a scale, so the rounded ends stay round at every value.
-            BoxCore().Key(1).Grow(clamped).Radius(3).Fill(Theme.Accent).Animate(Theme.Spring).Role(Role.Decoration);
-            BoxCore().Key(2).Grow(1 - clamped).Role(Role.Decoration);
+            BoxCore().Id(1).Grow(clamped).Radius(3).Fill(Theme.Accent).Animate(Theme.Spring).Role(Role.Decoration);
+            BoxCore().Id(2).Grow(1 - clamped).Role(Role.Decoration);
         }
 
         return track;
@@ -1667,7 +1667,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Element<TMsg> track = ProgressTrack(-1);
         using (track.Begin())
         {
-            Element<TMsg> slider = RowCore().Key(3).Absolute(0, 0).FillWidth().FillHeight().Role(Role.Decoration);
+            Element<TMsg> slider = RowCore().Id(3).Absolute(0, 0).FillWidth().FillHeight().Role(Role.Decoration);
             // From fully off the left (-0.4 of the width) to fully off the right (+1.0).
             Items[slider.Index].Loop = new Vector4((float)Compositing.LoopKind.Slide, 1.6f, -0.4f, 1.4f);
             using (slider.Begin())
@@ -1766,12 +1766,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ColorF none = light.WithAlpha(0);
         using (block.Begin())
         {
-            Element<TMsg> band = RowCore().Key(1).Absolute(0, 0).Width(SkeletonBand).FillHeight().Role(Role.Decoration);
+            Element<TMsg> band = RowCore().Id(1).Absolute(0, 0).Width(SkeletonBand).FillHeight().Role(Role.Decoration);
             Items[band.Index].Loop = new Vector4((float)Compositing.LoopKind.Sweep, SkeletonRest, 0, 0);
             using (band.Begin())
             {
-                BoxCore().Key(1).Grow().FillHeight().Gradient(GradientFill.Linear(none, light, 90));
-                BoxCore().Key(2).Grow().FillHeight().Gradient(GradientFill.Linear(light, none, 90));
+                BoxCore().Id(1).Grow().FillHeight().Gradient(GradientFill.Linear(none, light, 90));
+                BoxCore().Id(2).Grow().FillHeight().Gradient(GradientFill.Linear(light, none, 90));
             }
         }
 
@@ -1808,18 +1808,18 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.Role = Role.ComboBox;
         using (button.Begin())
         {
-            Text((uint)selected < (uint)options.Length ? options[selected].Label : "").Key(1).Grow().Ellipsis();
-            Icon(ChevronDownIcon).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
+            Text((uint)selected < (uint)options.Length ? options[selected].Label : "").Id(1).Grow().Ellipsis();
+            Icon(ChevronDownIcon).Id(2).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {
-                Element<TMsg> popup = PopupCore().Key(3).Padding(0);
+                Element<TMsg> popup = PopupCore().Id(3).Padding(0);
                 ref ElementDesc<TMsg> popupDesc = ref Items[popup.Index];
                 popupDesc.Select = state;
                 popupDesc.SelectPart = SelectPart.List;
                 popupDesc.HasDismiss = true;
                 popupDesc.Role = Role.ListBox;
                 using (popup.Begin())
-                using (ColumnCore().Key(1).Padding(4).Gap(1).MaxHeight(280).Scroll().Scrollbars().Begin())
+                using (ColumnCore().Id(1).Padding(4).Gap(1).MaxHeight(280).Scroll().Scrollbars().Begin())
                 {
                     for (int i = 0; i < options.Length; i++)
                     {
@@ -1834,7 +1834,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     private void SelectRow(SelectState state, in SelectOption option, int index, bool selected, TMsg changed)
     {
-        Element<TMsg> row = RowCore().Key(index + 1).Padding(8, 5).Gap(8).AlignItems(Align.Center)
+        Element<TMsg> row = RowCore().Id(index + 1).Padding(8, 5).Gap(8).AlignItems(Align.Center)
             .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Pressed : ColorF.Transparent)
             .HoverFill(selected ? Theme.Pressed : Theme.Hover).OnClick(changed).Role(Role.Option, selected);
         ref ElementDesc<TMsg> desc = ref Items[row.Index];
@@ -1850,12 +1850,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         {
             if (option.Icon is { } icon)
             {
-                Icon(icon).Key(1).Size(16, 16).Role(Role.Decoration);
+                Icon(icon).Id(1).Size(16, 16).Role(Role.Decoration);
             }
 
             if (option.Secondary is { } secondary)
             {
-                using (ColumnCore().Key(2).Begin())
+                using (ColumnCore().Id(2).Begin())
                 {
                     Text(option.Label);
                     Text(secondary).FontSize(Theme.FontSize - 2).TextColor(Theme.MutedText);
@@ -1863,7 +1863,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             }
             else
             {
-                Text(option.Label).Key(3);
+                Text(option.Label).Id(3);
             }
         }
 
@@ -1991,7 +1991,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         var state = (SplitState)splitDesc.Control!;
         state.Row = row;
         TMsg changed = splitDesc.Click;
-        Element<TMsg> divider = BoxCore().Key("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
+        Element<TMsg> divider = BoxCore().Id("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
             .Justify(Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
             .OnDrag(state.DividerDrag, changed).OnStep(state.DividerSteps, changed, row ? Axis.Row : Axis.Column)
             .Cursor(row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical).Role(Role.Separator);
@@ -2059,7 +2059,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     ///     ui.Text(choices[selected]);
     ///     if (open)
     ///         using (ui.Popup().OnDismiss(Msg.Close).Begin())
-    ///             for (int i = 0; i &lt; choices.Length; i++) ui.Text(choices[i]).Key(i).OnClick(new Msg(i));
+    ///             for (int i = 0; i &lt; choices.Length; i++) ui.Text(choices[i]).Id(i).OnClick(new Msg(i));
     /// }
     /// </code>
     /// </example>
@@ -2092,7 +2092,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer)
     {
-        Element<TMsg> element = PopupCore(PopupPlacement.Below).Key(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
+        Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
         desc.AnchorVisual = anchorVisualId;
@@ -2115,7 +2115,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     /// <example>
     /// <code>
-    /// using (ui.Row().Key(id).OnClick(new Msg(Act.Open, id)).OnContextMenu(new Msg(Act.Menu, id)).Begin())
+    /// using (ui.Row().Id(id).OnClick(new Msg(Act.Open, id)).OnContextMenu(new Msg(Act.Menu, id)).Begin())
     /// {
     ///     ui.Text(subject);
     ///     if (menuFor == id)
@@ -2349,7 +2349,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // A span of characters already in the arena.
     private Element<TMsg> SpanOver(int start, int length, int key)
     {
-        Element<TMsg> span = NewSpan(start).Key(key);
+        Element<TMsg> span = NewSpan(start).Id(key);
         Items[span.Index].TextLength = length;
         return span;
     }
@@ -2671,7 +2671,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     // The path the tree will know the open element by, worked out now from the open elements down from the root, as
-    // the tree works it out: a key chained on one after it opened counts, and an unkeyed one goes by its line.
+    // the tree works it out: an id chained on one after it opened counts, and one with none goes by its line.
     internal long OpenPath()
     {
         long path = ElementPath.Root;
@@ -2820,7 +2820,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             {
                 // The selection box, over the rows it spans, where the pointer is drawing it.
                 RectF box = boxed.Box;
-                BoxCore().Key("gpu-cs.table.box").Role(Role.Decoration).HitTest(false)
+                BoxCore().Id("gpu-cs.table.box").Role(Role.Decoration).HitTest(false)
                     .Absolute(box.X, box.Y).Size(box.Width, box.Height)
                     .Radius(2).Fill(Theme.Accent.WithAlpha(0.15f)).Border(1, Theme.Accent).Snap();
             }
@@ -2828,7 +2828,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             if (table.Control is TableState { TypedShown: true } typing)
             {
                 // What was typed for type-ahead, at the table's corner until a second after the last letter.
-                TextCore(typing.Typed).Key("gpu-cs.table.typed").Role(Role.Status)
+                TextCore(typing.Typed).Id("gpu-cs.table.typed").Role(Role.Status)
                     .Pin(Align.End, Align.End, -16, -12).Padding(10, 5).Radius(6)
                     .Fill(Theme.RaisedSurface).Border(1, Theme.Border).Shadow(Theme.CardShadow);
             }
@@ -2907,7 +2907,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// Whether this container, open as it was made, is narrower than <paramref name="width"/> logical px, for a part
     /// of a page that lays out by the room it's given rather than the window's (a container query):
     /// <code>
-    /// using (Element&lt;Msg&gt; detail = ui.Card(key: "detail", grow: true))
+    /// using (Element&lt;Msg&gt; detail = ui.Card(id: "detail", grow: true))
     /// {
     ///     bool stacked = detail.Below(480);
     ///     using (stacked ? ui.Column(gap: 12) : ui.Row(gap: 12)) { ... }
@@ -2957,17 +2957,21 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     // Identity -------------------------------------------------------------------------------
 
     /// <summary>
-    /// Stable identity among siblings. Without a key, identity is the position among siblings. On a control that hands
-    /// back its body to fill (<c>Expander</c>, <c>Table</c>), it keys the whole control.
+    /// Which one this element is among its siblings, kept from render to render: a list row's item, or a name to
+    /// find it by (<c>Focus</c>, <c>LabelledBy</c>). Ids are per parent, so <c>Id(1)</c> in each row doesn't clash.
+    /// Without one, an element is known by the line that made it, and among elements from that line (a loop) by
+    /// which one it is, so one shown or hidden above it doesn't move it. On a control that hands back its body to fill
+    /// (<c>Expander</c>, <c>Table</c>), it names the whole control.
     /// </summary>
-    public Element<TMsg> Key(int key) => SetKey(ElementKeys.Of(key));
+    public Element<TMsg> Id(int id) => SetId(ElementIds.Of(id));
 
-    public Element<TMsg> Key(string key) => SetKey(ElementKeys.Of(key));
+    /// <inheritdoc cref="Id(int)"/>
+    public Element<TMsg> Id(string id) => SetId(ElementIds.Of(id));
 
-    /// <summary>A key from a 62-bit id, such as a database row's: never the same as an int or a string key.</summary>
-    public Element<TMsg> Key(long key) => SetKey(ElementKeys.Of(key));
+    /// <summary>An id from a 62-bit number, a database row's: never the same as an int or a string id.</summary>
+    public Element<TMsg> Id(long id) => SetId(ElementIds.Of(id));
 
-    internal Element<TMsg> SetKey(long key)
+    internal Element<TMsg> SetId(long key)
     {
         int to = Desc.KeyTo;
         ref ElementDesc<TMsg> desc = ref to != 0 ? ref _ui.Items[to - 1] : ref Desc;
@@ -3675,14 +3679,14 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Morph(int key)
     {
-        Desc.Paint.Morph = ElementKeys.Of(key);
+        Desc.Paint.Morph = ElementIds.Of(key);
         return this;
     }
 
     /// <inheritdoc cref="Morph(int)"/>
     public Element<TMsg> Morph(string key)
     {
-        Desc.Paint.Morph = ElementKeys.Of(key);
+        Desc.Paint.Morph = ElementIds.Of(key);
         return this;
     }
 
@@ -3837,7 +3841,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <code>
     /// using (var rows = ui.Column().Grow().Virtualize(items.Length, 40).Begin())
     ///     for (int i = rows.First; i &lt; rows.End; i++)
-    ///         ui.Text(items[i]).Key(i);
+    ///         ui.Text(items[i]).Id(i);
     /// </code>
     /// </example>
     public Element<TMsg> Virtualize(int count, float rowHeight)
@@ -3864,7 +3868,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <code>
     /// using (var rows = ui.Column().Grow().Gap(4).Virtualize(_rows, new Msg(Act.Edges)).StickToEnd().Begin())
     ///     for (int i = rows.First; i &lt; rows.End; i++)
-    ///         Message(ui, _messages[i]).Key(_messages[i].Id);
+    ///         Message(ui, _messages[i]).Id(_messages[i].Id);
     /// </code>
     /// </example>
     public Element<TMsg> Virtualize(ListRows rows, TMsg edges)
@@ -4740,19 +4744,19 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>
     /// Named by another element's text (ARIA <c>aria-labelledby</c>): a setting's title for its slider or
-    /// switch. The nearest element with that key counts: the first inside this one's parent, else inside its
+    /// switch. The nearest element with that id counts: the first inside this one's parent, else inside its
     /// grandparent, and so on, so each copy of a component finds its own. <see cref="Label"/> wins.
     /// </summary>
-    public Element<TMsg> LabelledBy(int key)
+    public Element<TMsg> LabelledBy(int id)
     {
-        Desc.LabelledBy = ElementKeys.Of(key);
+        Desc.LabelledBy = ElementIds.Of(id);
         return this;
     }
 
     /// <inheritdoc cref="LabelledBy(int)"/>
-    public Element<TMsg> LabelledBy(string key)
+    public Element<TMsg> LabelledBy(string id)
     {
-        Desc.LabelledBy = ElementKeys.Of(key);
+        Desc.LabelledBy = ElementIds.Of(id);
         return this;
     }
 
@@ -4760,16 +4764,16 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// Described by another element's text (ARIA <c>aria-describedby</c>): the hint under a field, the
     /// explanation beside a switch. Found as <see cref="LabelledBy(int)"/> finds its element.
     /// </summary>
-    public Element<TMsg> DescribedBy(int key)
+    public Element<TMsg> DescribedBy(int id)
     {
-        Desc.DescribedBy = ElementKeys.Of(key);
+        Desc.DescribedBy = ElementIds.Of(id);
         return this;
     }
 
     /// <inheritdoc cref="DescribedBy(int)"/>
-    public Element<TMsg> DescribedBy(string key)
+    public Element<TMsg> DescribedBy(string id)
     {
-        Desc.DescribedBy = ElementKeys.Of(key);
+        Desc.DescribedBy = ElementIds.Of(id);
         return this;
     }
 
@@ -4785,18 +4789,18 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 }
 
 /// <summary>
-/// How element keys are stored: an int key and a string key never collide with each other or with positions.
+/// How element ids are stored: an int id and a string id never collide with each other or with positions.
 /// </summary>
-internal static class ElementKeys
+internal static class ElementIds
 {
-    public static long Of(int key) => (1L << 62) | (uint)key;
+    public static long Of(int id) => (1L << 62) | (uint)id;
 
-    public static long Of(long key) => (long)((3UL << 62) | ((ulong)key & 0x3FFF_FFFF_FFFF_FFFFUL));
+    public static long Of(long id) => (long)((3UL << 62) | ((ulong)id & 0x3FFF_FFFF_FFFF_FFFFUL));
 
-    public static long Of(string key)
+    public static long Of(string id)
     {
         ulong hash = 14695981039346656037UL; // FNV-1a 64
-        foreach (char character in key)
+        foreach (char character in id)
         { hash ^= character; hash *= 1099511628211UL; }
 
         return (long)((2UL << 62) | (hash & 0x3FFF_FFFF_FFFF_FFFFUL));

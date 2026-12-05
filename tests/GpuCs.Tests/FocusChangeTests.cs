@@ -22,18 +22,18 @@ public class FocusChangeTests
             ui.Root.AlignItems(Align.Start);
             if (Editing)
             {
-                using (ui.Row(key: "path").Gap(8).OnFocusChange(new SubMsg(1)))
+                using (ui.Row(id: "path").Gap(8).OnFocusChange(new SubMsg(1)))
                 {
-                    ui.TextField(_path).Key(1).Width(200).Label("Path");
-                    ui.TextField(_filter).Key(2).Width(120).Label("Filter");
+                    ui.TextField(_path).Id(1).Width(200).Label("Path");
+                    ui.TextField(_filter).Id(2).Width(120).Label("Filter");
                 }
             }
             else
             {
-                ui.Text("docs / notes").Key("crumbs");
+                ui.Text("docs / notes").Id("crumbs");
             }
 
-            ui.Button(new SubMsg(2), "List").Key("list");
+            ui.Button(new SubMsg(2), "List").Id("list");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

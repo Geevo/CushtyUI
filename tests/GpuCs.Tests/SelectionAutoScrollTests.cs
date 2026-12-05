@@ -23,29 +23,29 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
         ui.Root.Padding(0);
         if (!SelfScrolls)
         {
-            using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
+            using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
                 .Scroll()
                 .Selectable())
             {
                 for (int line = 0; line < Lines; line++)
                 {
-                    ui.Text($"Line {line}", key: line + 1).Height(LineHeight);
+                    ui.Text($"Line {line}", id: line + 1).Height(LineHeight);
                 }
             }
 
             return;
         }
 
-        using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
+        using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
             .ScrollsItself()
             .OnWheel(_wheel, new ReaderMsg(1)))
         {
-            using (ui.Column(key: "rows").FillWidth().Selectable())
+            using (ui.Column(id: "rows").FillWidth().Selectable())
             {
                 int last = Math.Min(Lines, Top + (int)(ViewHeight / LineHeight));
                 for (int line = Top; line < last; line++)
                 {
-                    ui.Text($"Line {line}", key: line + 1).Height(LineHeight);
+                    ui.Text($"Line {line}", id: line + 1).Height(LineHeight);
                 }
             }
         }
@@ -75,25 +75,25 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
         ui.Root.Padding(0);
         if (!SelfScrolls)
         {
-            using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
+            using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
                 .Scroll(ScrollMode.Both)
                 .Selectable())
             {
-                ui.Text(Line, key: 1).Width(LineWidth).Height(20);
-                ui.Text("Below", key: 2).Width(LineWidth).Height(200);
+                ui.Text(Line, id: 1).Width(LineWidth).Height(20);
+                ui.Text("Below", id: 2).Width(LineWidth).Height(200);
             }
 
             return;
         }
 
-        using (ui.Column(key: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
+        using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
             .ScrollsItself(ScrollMode.Both)
             .OnWheel(_wheel, new ReaderMsg(1)))
         {
-            using (ui.Column(key: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
+            using (ui.Column(id: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
             {
-                ui.Text(Line, key: 1).Width(LineWidth).Height(20);
-                ui.Text("Below", key: 2).Width(LineWidth).Height(200);
+                ui.Text(Line, id: 1).Width(LineWidth).Height(20);
+                ui.Text("Below", id: 2).Width(LineWidth).Height(200);
             }
         }
     }

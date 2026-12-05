@@ -1575,7 +1575,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
                 _ui.ContextPoint = at;
                 Dispatch(ui, menu);
                 break;
-            case PlatformEventKind.KeyDown when ElementKey(tree, ui, in platformEvent):
+            case PlatformEventKind.KeyDown when ElementId(tree, ui, in platformEvent):
                 break;
             case PlatformEventKind.KeyDown when !platformEvent.Repeat && Shortcut(tree, ui, in platformEvent):
                 break;
@@ -1949,7 +1949,7 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     }
 
     // Element key handlers, innermost first: each OnKey (passed on when Handled is false), then OnStep.
-    private bool ElementKey(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
+    private bool ElementId(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
         int cursor = -1;
         while (tree.NextKeyHandler(
@@ -2418,87 +2418,87 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     public KeyModifiers Modifiers => _eventModifiers;
 
     // Focus and reveal requests from Update, run once the render that may add their element is laid out.
-    private readonly List<(byte Kind, string Key, int Row)> _requests = [];
+    private readonly List<(byte Kind, string Id, int Row)> _requests = [];
 
-    /// <summary>Focuses the element keyed <paramref name="key"/> (the first one) once this update's render is laid
+    /// <summary>Focuses the element with the id <paramref name="id"/> (the first one) once this update's render is laid
     /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field.</summary>
-    public void Focus(string key)
+    public void Focus(string id)
     {
-        _requests.Add((0, key, 0));
+        _requests.Add((0, id, 0));
         Invalidate();
     }
 
-    /// <summary>Focuses the element with this int key (the first one) once this update's render is laid out: a card
-    /// a key just moved to another column, which makes it a new element there.</summary>
-    public void Focus(int key)
+    /// <summary>Focuses the element with this int id (the first one) once this update's render is laid out: a card
+    /// an id just moved to another column, which makes it a new element there.</summary>
+    public void Focus(int id)
     {
-        _requests.Add((4, "", key));
+        _requests.Add((4, "", id));
         Invalidate();
     }
 
-    /// <summary>Selects all the text in the text field, rich-text editor or <c>Selectable()</c> element keyed
-    /// <paramref name="key"/>, after this update's render: a context menu's Select all.</summary>
-    public void SelectAllText(string key)
+    /// <summary>Selects all the text in the text field, rich-text editor or <c>Selectable()</c> element with
+    /// the id <paramref name="id"/>, after this update's render: a context menu's Select all.</summary>
+    public void SelectAllText(string id)
     {
-        _requests.Add((3, key, 0));
+        _requests.Add((3, id, 0));
         Invalidate();
     }
 
     /// <summary>
-    /// Scrolls the element keyed <paramref name="key"/> into view in its scroller, after this update's render.
+    /// Scrolls the element with the id <paramref name="id"/> into view in its scroller, after this update's render.
     /// </summary>
-    public void ScrollIntoView(string key)
+    public void ScrollIntoView(string id)
     {
-        _requests.Add((1, key, 0));
+        _requests.Add((1, id, 0));
         Invalidate();
     }
 
-    /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list keyed <paramref name="listKey"/>
+    /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list with the id <paramref name="listId"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
     /// rows on screen).</summary>
-    public void ScrollToRow(string listKey, int row)
+    public void ScrollToRow(string listId, int row)
     {
-        _requests.Add((2, listKey, row));
+        _requests.Add((2, listId, row));
         Invalidate();
     }
 
     /// <summary>
-    /// How far the scroller keyed <paramref name="key"/> is scrolled from its start, in logical px, as last
-    /// presented: a <c>Scroll()</c> box, a <c>Virtualize</c> list, or a table by its own key. Keep it with a place in
+    /// How far the scroller with the id <paramref name="id"/> is scrolled from its start, in logical px, as last
+    /// presented: a <c>Scroll()</c> box, a <c>Virtualize</c> list, or a table by its own id. Keep it with a place in
     /// a history and give it to <see cref="ScrollTo"/> to go back to the rows as they were. Zero if no scroller has
-    /// the key.
+    /// the id.
     /// </summary>
-    public System.Numerics.Vector2 ScrollOffsetOf(string key) =>
-        Tree.TryGetScrollOffset(key, out System.Numerics.Vector2 offset) ? offset : default;
+    public System.Numerics.Vector2 ScrollOffsetOf(string id) =>
+        Tree.TryGetScrollOffset(id, out System.Numerics.Vector2 offset) ? offset : default;
 
     /// <summary>
-    /// Puts the scroller keyed <paramref name="key"/> at <paramref name="y"/> (and <paramref name="x"/>) from its
+    /// Puts the scroller with the id <paramref name="id"/> at <paramref name="y"/> (and <paramref name="x"/>) from its
     /// start, as <see cref="ScrollOffsetOf"/> read it, after this update's render, at once and as far as it goes. A
     /// table opened on other rows in this update is scrolled once it has them.
     /// </summary>
-    public void ScrollTo(string key, float y, float x = float.NaN)
+    public void ScrollTo(string id, float y, float x = float.NaN)
     {
-        _scrolls.Add((key, x, y));
+        _scrolls.Add((id, x, y));
         Invalidate();
     }
 
-    private readonly List<(string Key, float X, float Y)> _scrolls = [];
+    private readonly List<(string Id, float X, float Y)> _scrolls = [];
 
     // A focus whose element isn't there yet because a ScrollToRow beside it has only started scrolling its row in:
     // tried again after each render until the scroll realises the row, for up to a second. End in a long list,
     // then focus the last row.
-    private readonly List<(byte Kind, string Key, int Row)> _retries = [];
+    private readonly List<(byte Kind, string Id, int Row)> _retries = [];
     private double _retryUntil;
 
     private void RunRequests(UiContext ui)
     {
         for (int i = _retries.Count - 1; i >= 0; i--)
         {
-            (byte kind, string? key, int row) = _retries[i];
-            bool found = kind == 0 ? Tree.FocusKeyed(key, ui.Now) : Tree.FocusKeyed(row, ui.Now);
+            (byte kind, string? id, int row) = _retries[i];
+            bool found = kind == 0 ? Tree.FocusById(id, ui.Now) : Tree.FocusById(row, ui.Now);
             if (!found && ui.Now > _retryUntil)
             {
-                NoteMissed(kind, key, row);
+                NoteMissed(kind, id, row);
             }
 
             if (found || ui.Now > _retryUntil)
@@ -2512,11 +2512,11 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             _retries.Clear();
         }
 
-        foreach ((string key, float x, float y) in _scrolls)
+        foreach ((string id, float x, float y) in _scrolls)
         {
-            if (!Tree.ScrollKeyed(key, x, y, ui.Now))
+            if (!Tree.ScrollById(id, x, y, ui.Now))
             {
-                RequestMissed($"ScrollTo(\"{key}\"): no Scroll() box, Virtualize list or table has that key");
+                RequestMissed($"ScrollTo(\"{id}\"): no Scroll() box, Virtualize list or table has that id");
             }
         }
 
@@ -2528,24 +2528,24 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
             revealed |= kind == 2;
         }
 
-        foreach ((byte kind, string? key, int row) in _requests)
+        foreach ((byte kind, string? id, int row) in _requests)
         {
             bool done = kind switch
             {
-                0 => Tree.FocusKeyed(key, ui.Now),
-                1 => Tree.RevealKeyed(key, ui.Now),
-                3 => Tree.SelectAllKeyed(key),
-                4 => Tree.FocusKeyed(row, ui.Now),
-                _ => Tree.RevealRow(key, row, ui.Now),
+                0 => Tree.FocusById(id, ui.Now),
+                1 => Tree.RevealById(id, ui.Now),
+                3 => Tree.SelectAllById(id),
+                4 => Tree.FocusById(row, ui.Now),
+                _ => Tree.RevealRow(id, row, ui.Now),
             };
             if (!done && revealed && kind is 0 or 4)
             {
-                _retries.Add((kind, key, row));
+                _retries.Add((kind, id, row));
                 _retryUntil = ui.Now + 1;
             }
             else if (!done)
             {
-                NoteMissed(kind, key, row);
+                NoteMissed(kind, id, row);
             }
         }
 
@@ -2556,59 +2556,59 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
         }
     }
 
-    private void NoteMissed(byte kind, string key, int row)
+    private void NoteMissed(byte kind, string id, int row)
     {
         const string VirtualHint = "; a row of a Virtualize list that isn't realised has no element yet: "
-            + "ScrollToRow(listKey, row) brings it in";
+            + "ScrollToRow(listId, row) brings it in";
         switch (kind)
         {
             case 0:
-                RequestMissed($"Focus(\"{key}\"): no focusable element has that key{VirtualHint}");
+                RequestMissed($"Focus(\"{id}\"): no focusable element has that id{VirtualHint}");
                 break;
             case 4:
-                RequestMissed($"Focus({row}): no focusable element has that key{VirtualHint}");
+                RequestMissed($"Focus({row}): no focusable element has that id{VirtualHint}");
                 break;
             case 1:
-                RequestMissed($"ScrollIntoView(\"{key}\"): no element has that key{VirtualHint}");
+                RequestMissed($"ScrollIntoView(\"{id}\"): no element has that id{VirtualHint}");
                 break;
             case 3:
                 RequestMissed(
-                    $"SelectAllText(\"{key}\"): no text field, rich-text editor or Selectable() text has that key");
+                    $"SelectAllText(\"{id}\"): no text field, rich-text editor or Selectable() text has that id");
                 break;
             default:
                 RequestMissed(
-                    $"ScrollToRow(\"{key}\", {row}): no Virtualize list has that key, or it has no row {row}");
+                    $"ScrollToRow(\"{id}\", {row}): no Virtualize list has that id, or it has no row {row}");
                 break;
         }
     }
 
     /// <summary>
-    /// An element's rectangle in the window as last presented, found by its key (the first with that key). For
-    /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the key.
+    /// An element's rectangle in the window as last presented, found by its id (the first with that id). For
+    /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the id.
     /// </summary>
-    public RectF BoundsOf(string key) => Tree.TryGetBounds(key, out RectF bounds) ? bounds : default;
+    public RectF BoundsOf(string id) => Tree.TryGetBounds(id, out RectF bounds) ? bounds : default;
 
     /// <inheritdoc cref="BoundsOf(string)"/>
-    public RectF BoundsOf(int key) => Tree.TryGetBounds(key, out RectF bounds) ? bounds : default;
+    public RectF BoundsOf(int id) => Tree.TryGetBounds(id, out RectF bounds) ? bounds : default;
 
     /// <summary>
-    /// Whether the pointer is over the element keyed <paramref name="key"/> or anything inside it: a panel that
+    /// Whether the pointer is over the element with the id <paramref name="id"/> or anything inside it: a panel that
     /// would close on a timer stays open while someone reaches into it. Read it in a command; it says nothing new
     /// in <see cref="Render"/>, which a pointer moving doesn't run.
     /// </summary>
-    public bool PointerIsIn(string key) => Tree.PointerIsIn(key);
+    public bool PointerIsIn(string id) => Tree.PointerIsIn(id);
 
     /// <inheritdoc cref="PointerIsIn(string)"/>
-    public bool PointerIsIn(int key) => Tree.PointerIsIn(key);
+    public bool PointerIsIn(int id) => Tree.PointerIsIn(id);
 
     /// <summary>
-    /// Whether the focus is on the element keyed <paramref name="key"/> or anything inside it, as CSS's
+    /// Whether the focus is on the element with the id <paramref name="id"/> or anything inside it, as CSS's
     /// <c>:focus-within</c>.
     /// </summary>
-    public bool FocusIsIn(string key) => Tree.FocusIsIn(key);
+    public bool FocusIsIn(string id) => Tree.FocusIsIn(id);
 
     /// <inheritdoc cref="FocusIsIn(string)"/>
-    public bool FocusIsIn(int key) => Tree.FocusIsIn(key);
+    public bool FocusIsIn(int id) => Tree.FocusIsIn(id);
 
     bool ISemanticActions.SetText(int visualId, string text)
     {

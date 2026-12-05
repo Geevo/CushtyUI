@@ -26,7 +26,7 @@ public class ScrollbarHoverTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(Black).Padding(20);
-            using (ui.Column(key: 1, role: Role.List, label: "Files")
+            using (ui.Column(id: 1, role: Role.List, label: "Files")
                 .Size(200, 300)
                 .Scroll(ScrollMode.Vertical)
                 .Fill(Black)
@@ -34,7 +34,7 @@ public class ScrollbarHoverTests
             {
                 for (int i = 0; i < 60; i++)
                 {
-                    ui.Text($"Row {i}", key: i).Height(30);
+                    ui.Text($"Row {i}", id: i).Height(30);
                 }
             }
         }
@@ -111,7 +111,7 @@ public class ScrollbarHoverTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(Black).Padding(20);
-            using (ui.Column(key: 1, role: Role.List, label: "Code")
+            using (ui.Column(id: 1, role: Role.List, label: "Code")
                 .Size(200, 300)
                 .Padding(8)
                 .Scroll(ScrollMode.Vertical)
@@ -120,7 +120,7 @@ public class ScrollbarHoverTests
                 for (int i = 0; i < 40; i++)
                 {
                     string? label = i == 0 ? "Line" : null;
-                    ui.Box(key: i, role: Role.Group, label: label).Height(20).FillWidth().Fill(Black);
+                    ui.Box(id: i, role: Role.Group, label: label).Height(20).FillWidth().Fill(Black);
                 }
             }
         }
@@ -161,7 +161,7 @@ public class ScrollbarHoverTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(Black).Padding(20);
-            using (ui.Column(key: 1, role: Role.List, label: "Code")
+            using (ui.Column(id: 1, role: Role.List, label: "Code")
                 .Size(200, 300)
                 .Scroll(ScrollMode.Both)
                 .Fill(Black)
@@ -169,7 +169,7 @@ public class ScrollbarHoverTests
             {
                 for (int i = 0; i < 40; i++)
                 {
-                    ui.Box(key: i).Size(1000, 20).Fill(new ColorF(1, 0, 0, 1));
+                    ui.Box(id: i).Size(1000, 20).Fill(new ColorF(1, 0, 0, 1));
                 }
             }
         }
@@ -208,7 +208,7 @@ public class ScrollbarHoverTests
             float room = 6 + (2 * Compositing.Scrollbars.Inset);
             Edges padding = Gutter ? default : new Edges(0, 0, room, room);
             ui.Root.Fill(Black).Padding(20);
-            using (ui.Column(key: 1, role: Role.List, label: "Code")
+            using (ui.Column(id: 1, role: Role.List, label: "Code")
                 .Size(200, 300)
                 .Padding(padding)
                 .Scroll(ScrollMode.Both)
@@ -217,7 +217,7 @@ public class ScrollbarHoverTests
             {
                 for (int i = 0; i < 40; i++)
                 {
-                    ui.Box(key: i).Size(1000, 20).Fill(new ColorF(1, 0, 0, 1));
+                    ui.Box(id: i).Size(1000, 20).Fill(new ColorF(1, 0, 0, 1));
                 }
             }
         }
@@ -252,9 +252,9 @@ public class ScrollbarHoverTests
             ui.Root.Fill(Black).Padding(20);
             Element<int> pane = layout switch
             {
-                "grid" => ui.Grid(key: 1, role: Role.List, label: "Pane").Columns(1),
-                "wrap" => ui.Row(key: 1, role: Role.List, label: "Pane").WrapItems(),
-                _ => ui.Column(key: 1, role: Role.List, label: "Pane"),
+                "grid" => ui.Grid(id: 1, role: Role.List, label: "Pane").Columns(1),
+                "wrap" => ui.Row(id: 1, role: Role.List, label: "Pane").WrapItems(),
+                _ => ui.Column(id: 1, role: Role.List, label: "Pane"),
             };
             pane.Size(200, 200).Fill(Black);
             if (Itself)
@@ -272,7 +272,7 @@ public class ScrollbarHoverTests
                 {
                     string? label = i == 0 ? "First" : null;
                     ColorF fill = i == 0 ? new ColorF(0, 1, 0, 1) : new ColorF(1, 0, 0, 1);
-                    ui.Box(key: i, role: Role.Group, label: label).Size(200, 30).Fill(fill);
+                    ui.Box(id: i, role: Role.Group, label: label).Size(200, 30).Fill(fill);
                 }
             }
         }
@@ -314,7 +314,7 @@ public class ScrollbarHoverTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(Black).Padding(20);
-            using (ui.Column(key: "down", role: Role.List, label: "Down")
+            using (ui.Column(id: "down", role: Role.List, label: "Down")
                 .Size(200, 200)
                 .Scroll(ScrollMode.Vertical)
                 .Fill(Black)
@@ -322,7 +322,7 @@ public class ScrollbarHoverTests
             {
                 for (int i = 0; i < 20; i++)
                 {
-                    ui.Box(key: i).Size(600, 30).Fill(new ColorF(1, 0, 0, 1));
+                    ui.Box(id: i).Size(600, 30).Fill(new ColorF(1, 0, 0, 1));
                 }
             }
         }
@@ -361,7 +361,7 @@ public class ScrollbarHoverTests
         {
             ui.Root.Fill(Black).Padding(20);
             float width = Wide ? 380 : 200;
-            using (ui.Column(key: "down", role: Role.List, label: "Down")
+            using (ui.Column(id: "down", role: Role.List, label: "Down")
                 .Size(width, 200)
                 .Scroll(ScrollMode.Vertical)
                 .Fill(Black)
@@ -369,7 +369,7 @@ public class ScrollbarHoverTests
             {
                 for (int i = 0; i < 20; i++)
                 {
-                    ui.Box(key: i).Size(600, 30).Fill(new ColorF(1, 0, 0, 1)).OnClick(2);
+                    ui.Box(id: i).Size(600, 30).Fill(new ColorF(1, 0, 0, 1)).OnClick(2);
                 }
             }
         }
@@ -445,14 +445,14 @@ public class ScrollbarHoverTests
             }
 
             string name = Pane == 0 ? "First" : "Second";
-            using (ui.Column(key: 10 + Pane, label: name)
+            using (ui.Column(id: 10 + Pane, label: name)
                 .Width(200).Height(300)
                 .Scroll(ScrollMode.Vertical)
                 .Scrollbars())
             {
                 for (int row = 0; row < 100; row++)
                 {
-                    ui.Text("Row").Key(row).Height(30);
+                    ui.Text("Row").Id(row).Height(30);
                 }
             }
         }

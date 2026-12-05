@@ -19,38 +19,38 @@ internal sealed class SplitApp : UiApp<SplitMsg>
     protected override void Render(Ui<SplitMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Key(1).Padding(8).Begin())
+        using (ui.Row().Id(1).Padding(8).Begin())
         {
-            ui.Button(new SplitMsg(9), "Before").Key(1);
+            ui.Button(new SplitMsg(9), "Before").Id(1);
         }
 
-        using (ui.Split(Split, new SplitMsg(1)).Key(2).Label("Panes").Begin())
+        using (ui.Split(Split, new SplitMsg(1)).Id(2).Label("Panes").Begin())
         {
-            using (ui.Column().Key(1).Fill(ui.Theme.Surface).Padding(8).Begin())
+            using (ui.Column().Id(1).Fill(ui.Theme.Surface).Padding(8).Begin())
             {
-                ui.Text("Left").Key(1);
+                ui.Text("Left").Id(1);
             }
 
             if (Column)
             {
-                using (ui.Split(Stack, new SplitMsg(2)).Key(2).Direction(Axis.Column).Begin())
+                using (ui.Split(Stack, new SplitMsg(2)).Id(2).Direction(Axis.Column).Begin())
                 {
-                    using (ui.Column().Key(1).Padding(8).Begin())
+                    using (ui.Column().Id(1).Padding(8).Begin())
                     {
-                        ui.Text("Top").Key(1);
+                        ui.Text("Top").Id(1);
                     }
 
-                    using (ui.Column().Key(2).Padding(8).Begin())
+                    using (ui.Column().Id(2).Padding(8).Begin())
                     {
-                        ui.Text("Bottom").Key(1);
+                        ui.Text("Bottom").Id(1);
                     }
                 }
             }
             else
             {
-                using (ui.Column().Key(2).Padding(8).Begin())
+                using (ui.Column().Id(2).Padding(8).Begin())
                 {
-                    ui.Text("Right").Key(1);
+                    ui.Text("Right").Id(1);
                 }
             }
         }

@@ -798,7 +798,7 @@ public sealed partial class RmmPage
             "when the cause goes away.");
         Summary(ui, 2, theme);
         DeviceTable(ui, 3, theme);
-        using (ui.Row(key: 4).FillWidth().Gap(20).AlignItems(Align.Stretch))
+        using (ui.Row().FillWidth().Gap(20).AlignItems(Align.Stretch))
         {
             Detail(ui, 1, theme);
             AlertsCard(ui, 2, theme);
@@ -812,7 +812,7 @@ public sealed partial class RmmPage
                 "Whoever is using it gets a minute's warning, then it restarts. It's back in about ten seconds.",
                 "Restart",
                 RestartCommand,
-                CancelRestartCommand).Key(5);
+                CancelRestartCommand);
         }
     }
 
@@ -864,85 +864,85 @@ public sealed partial class RmmPage
             alertsColour = theme.Success;
         }
 
-        using (ui.Grid(key: key).FillWidth().Gap(20).Columns(ui.ByWidth(GalleryApp.Wide, 2, 4)))
+        using (ui.Grid(id: key).FillWidth().Gap(20).Columns(ui.ByWidth(GalleryApp.Wide, 2, 4)))
         {
             using (SummaryTile(ui, 1, theme, "Devices"))
             {
-                ui.Text($"{online} online", key: 2).FontSize(28).Bold();
-                ui.Text($"of {devices.Length} · {devices.Length - online} not responding", key: 3)
+                ui.Text($"{online} online").FontSize(28).Bold();
+                ui.Text($"of {devices.Length} · {devices.Length - online} not responding")
                     .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
 
             using (SummaryTile(ui, 2, theme, "Alerts"))
             {
-                ui.Text($"{critical + warnings} open", key: 2)
+                ui.Text($"{critical + warnings} open")
                     .Animate(theme.Spring).FontSize(28).Bold().TextColor(alertsColour);
-                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}", key: 3)
+                ui.Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}")
                     .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
 
             using (SummaryTile(ui, 3, theme, "Patching"))
             {
-                ui.Text($"{patched * 100 / devices.Length}%", key: 2).FontSize(28).Bold();
+                ui.Text($"{patched * 100 / devices.Length}%").FontSize(28).Bold();
                 if (waiting == 0)
                 {
-                    ui.Text("Every device is up to date", key: 3)
+                    ui.Text("Every device is up to date")
                         .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
                 }
                 else
                 {
                     string devicesWord = behind == 1 ? "device" : "devices";
-                    ui.Text($"up to date · {waiting} updates waiting on {behind} {devicesWord}", key: 3)
+                    ui.Text($"up to date · {waiting} updates waiting on {behind} {devicesWord}")
                         .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
                 }
             }
 
             using (SummaryTile(ui, 4, theme, "Backups"))
             {
-                ui.Text($"{backups} of {devices.Length}", key: 2).FontSize(28).Bold();
-                ui.Text("Last night at 01:00", key: 3).FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
+                ui.Text($"{backups} of {devices.Length}").FontSize(28).Bold();
+                ui.Text("Last night at 01:00").FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
         }
     }
 
     private void DeviceTable(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column(key: key)
+        using (ui.Column(id: key)
             .Height(480).FillWidth()
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border).Clip())
         {
-            using (ui.Row(key: 1).FillWidth().Padding(14, 10).Gap(12).AlignItems(Align.Center))
+            using (ui.Row().FillWidth().Padding(14, 10).Gap(12).AlignItems(Align.Center))
             {
-                ui.Text("Devices", key: 1).FontSize(Look.Lead).Bold();
-                ui.Text($"{_rowCount} shown", key: 2).Grow().FontSize(Look.Caption).TextColor(theme.MutedText);
-                using (ui.Segmented(key: 3, label: "Show"))
+                ui.Text("Devices").FontSize(Look.Lead).Bold();
+                ui.Text($"{_rowCount} shown").Grow().FontSize(Look.Caption).TextColor(theme.MutedText);
+                using (ui.Segmented(label: "Show"))
                 {
                     for (int i = 0; i < Filters.Length; i++)
                     {
-                        ui.Segment(_filter == i, PickFilterCommand(i), Filters[i], key: i + 1);
+                        ui.Segment(_filter == i, PickFilterCommand(i), Filters[i], id: i + 1);
                     }
                 }
 
-                using (ui.Row(key: 4)
+                using (ui.Row()
                     .Width(230).Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
                     .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
                 {
-                    ui.Icon(Look.Search, key: 1, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
-                    ui.TextField(_search, "Device, client or user", key: "rm-search", label: "Search devices")
+                    ui.Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                    ui.TextField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
                         .Grow().Padding(0, 6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
                         .OnChange(SearchChangedCommand);
                 }
             }
 
-            ui.Box(key: 2, role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
-            using (ui.Column(key: 3).FillWidth().Grow().Fill(theme.Background))
+            ui.Box(role: Role.Decoration).Height(1).FillWidth().Fill(theme.Border);
+            using (ui.Column().FillWidth().Grow().Fill(theme.Background))
             {
                 using (Element<Command> table = ui.Table(
                     _table,
                     _rowCount,
                     TableChangedCommand,
-                    key: "rm-table",
+                    id: "rm-table",
                     label: "Devices"))
                 {
                     VirtualWindow rows = table.RowsOnScreen;
@@ -954,7 +954,7 @@ public sealed partial class RmmPage
 
                 if (_rowCount == 0)
                 {
-                    ui.Text("No device matches.", key: 2)
+                    ui.Text("No device matches.")
                         .FillWidth().Absolute(0, 70)
                         .TextColor(theme.MutedText).TextAlign(TextAlign.Center);
                 }
@@ -971,69 +971,69 @@ public sealed partial class RmmPage
         ColorF muted = theme.Readable(theme.MutedText, _table.IsSelected(row) ? theme.Selection : default);
         using (ui.TableRow(_table, row))
         {
-            using (ui.Row(key: 1).Gap(10).AlignItems(Align.Center))
+            using (ui.Row().Gap(10).AlignItems(Align.Center))
             {
-                ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(Dot(theme, index)).Radius(4);
-                ui.Text(device.Name, key: 2).Grow().Bold().Ellipsis();
+                ui.Box(role: Role.Decoration).Size(8).Fill(Dot(theme, index)).Radius(4);
+                ui.Text(device.Name).Grow().Bold().Ellipsis();
             }
 
-            ui.Text(Clients[device.Client], key: 2).TextColor(muted);
-            ui.Text(OperatingSystems[device.Os], key: 3).TextColor(muted);
+            ui.Text(Clients[device.Client]).TextColor(muted);
+            ui.Text(OperatingSystems[device.Os]).TextColor(muted);
             if (online)
             {
                 // The processor's load as a bar 52 px long, never less than a sliver.
-                using (ui.Row(key: 4).Gap(8).AlignItems(Align.Center))
+                using (ui.Row().Gap(8).AlignItems(Align.Center))
                 {
                     float barWidth = MathF.Max(3, 52 * device.Cpu / 100);
-                    using (ui.Column(key: 1, role: Role.Decoration)
+                    using (ui.Column(role: Role.Decoration)
                         .Width(52).Height(6)
                         .Fill(theme.Track).Radius(3).Clip())
                     {
-                        ui.Box(key: 1).Width(barWidth).Height(6).Fill(LoadColour(theme, device.Cpu)).Radius(3);
+                        ui.Box().Width(barWidth).Height(6).Fill(LoadColour(theme, device.Cpu)).Radius(3);
                     }
 
-                    ui.Text($"{device.Cpu:0}%", key: 2);
+                    ui.Text($"{device.Cpu:0}%");
                 }
             }
             else
             {
-                ui.Text("—", key: 4).TextColor(muted);
+                ui.Text("—").TextColor(muted);
             }
 
             if (online)
             {
-                ui.Text($"{device.Mem:0}%", key: 5);
+                ui.Text($"{device.Mem:0}%");
             }
             else
             {
-                ui.Text("—", key: 5).TextColor(muted);
+                ui.Text("—").TextColor(muted);
             }
 
             ColorF diskColour = device.DiskUsed >= 0.9f ? theme.Error : theme.Text;
-            ui.Text($"{device.DiskUsed * 100:0}%", key: 6).TextColor(diskColour);
+            ui.Text($"{device.DiskUsed * 100:0}%").TextColor(diskColour);
             if (device.Patches == 0)
             {
-                ui.Text("None", key: 7).TextColor(muted);
+                ui.Text("None").TextColor(muted);
             }
             else
             {
-                ui.Text($"{device.Patches}", key: 7).Bold().TextColor(theme.Warning);
+                ui.Text($"{device.Patches}").Bold().TextColor(theme.Warning);
             }
 
             switch (device.State)
             {
                 case DeviceState.Online:
-                    ui.Text("Now", key: 8).TextColor(muted);
+                    ui.Text("Now").TextColor(muted);
                     break;
                 case DeviceState.Restarting:
-                    ui.Text("Restarting…", key: 8).TextColor(theme.AccentText);
+                    ui.Text("Restarting…").TextColor(theme.AccentText);
                     break;
                 case DeviceState.Waking:
-                    ui.Text("Waking…", key: 8).TextColor(theme.AccentText);
+                    ui.Text("Waking…").TextColor(theme.AccentText);
                     break;
                 default:
                     Span<char> buffer = stackalloc char[24];
-                    ui.Text(Ago(buffer, _clock - device.Since), key: 8).TextColor(muted);
+                    ui.Text(Ago(buffer, _clock - device.Since)).TextColor(muted);
                     break;
             }
         }
@@ -1044,7 +1044,7 @@ public sealed partial class RmmPage
     {
         Device device = _devices[_selected];
         bool online = device.State == DeviceState.Online;
-        using (ui.Column(key: key, role: Role.Group, label: "Device")
+        using (ui.Column(id: key, role: Role.Group, label: "Device")
             .Share().Padding(20).Gap(18)
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
@@ -1052,7 +1052,7 @@ public sealed partial class RmmPage
             Actions(ui, 2, theme, device);
             JobLine(ui, 3, theme, device);
             Facts(ui, 4, theme, device);
-            using (ui.Row(key: 5).FillWidth().Gap(16))
+            using (ui.Row().FillWidth().Gap(16))
             {
                 float cpuNow = online ? device.Cpu : float.NaN;
                 float memNow = online ? device.Mem : float.NaN;
@@ -1060,11 +1060,11 @@ public sealed partial class RmmPage
                 Chart(ui, 2, theme, device.MemHist, "Memory", "Memory, the last minute", memNow);
             }
 
-            using (ui.Row(key: 6).FillWidth().Gap(24).AlignItems(Align.Start))
+            using (ui.Row().FillWidth().Gap(24).AlignItems(Align.Start))
             {
-                using (ui.Column(key: 1).Share().Gap(12))
+                using (ui.Column().Share().Gap(12))
                 {
-                    ui.Text("Disks", key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                    ui.Text("Disks").FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                     Volume(ui, 2, theme, "C:", device.DiskUsed, device.DiskGb);
                     if (device.Disk2Gb > 0)
                     {
@@ -1079,7 +1079,7 @@ public sealed partial class RmmPage
 
     private static void DetailTitle(Ui<Command> ui, int key, Theme theme, Device device)
     {
-        using (ui.Row(key: key).FillWidth().Gap(14).AlignItems(Align.Center))
+        using (ui.Row(id: key).FillWidth().Gap(14).AlignItems(Align.Center))
         {
             GpuCs.Imaging.VectorPath icon = device.Kind switch
             {
@@ -1087,17 +1087,17 @@ public sealed partial class RmmPage
                 Laptop => Look.Laptop,
                 _ => Look.Monitor,
             };
-            using (ui.Column(key: 1, role: Role.Decoration)
+            using (ui.Column(role: Role.Decoration)
                 .Size(44).Center()
                 .Fill(theme.Accent.WithAlpha(0.14f)).Radius(12))
             {
-                ui.Icon(icon, key: 1).Size(22).TextColor(theme.AccentText);
+                ui.Icon(icon).Size(22).TextColor(theme.AccentText);
             }
 
-            using (ui.Column(key: 2).Grow().Gap(3))
+            using (ui.Column().Grow().Gap(3))
             {
-                ui.Text(device.Name, key: 1).FontSize(Look.Lead + 2).Bold();
-                ui.Text($"{Clients[device.Client]} · {device.Who}", key: 2)
+                ui.Text(device.Name).FontSize(Look.Lead + 2).Bold();
+                ui.Text($"{Clients[device.Client]} · {device.Who}")
                     .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
 
@@ -1110,7 +1110,7 @@ public sealed partial class RmmPage
     {
         bool online = device.State == DeviceState.Online;
         bool busy = device.Updating || device.Script >= 0;
-        using (ui.Row(key: key).FillWidth().Gap(8).AlignItems(Align.Center).WrapItems())
+        using (ui.Row(id: key).FillWidth().Gap(8).AlignItems(Align.Center).WrapItems())
         {
             if (device.State == DeviceState.Offline)
             {
@@ -1118,31 +1118,31 @@ public sealed partial class RmmPage
                 string tip = wakes
                     ? "Send a wake-on-LAN packet from another device on its network"
                     : "Laptops don't wake over the network";
-                ui.Button(WakeCommand, "Wake", key: 1).Tooltip(tip).Disabled(!wakes);
+                ui.Button(WakeCommand, "Wake").Tooltip(tip).Disabled(!wakes);
             }
             else
             {
-                ui.Button(AskRestartCommand, "Restart", key: 2).Disabled(!online || busy);
+                ui.Button(AskRestartCommand, "Restart").Disabled(!online || busy);
             }
 
             Command menuClick = _scriptMenu ? CloseScriptMenuCommand : OpenScriptMenuCommand;
-            using (ui.Row(key: 3, role: Role.Button, label: "Run script")
+            using (ui.Row(role: Role.Button, label: "Run script")
                 .Height(36).Padding(12, 0).Gap(6).AlignItems(Align.Center)
                 .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
                 .Border(1, theme.FieldBorder)
                 .OnClick(menuClick).Disabled(!online || busy).Expanded(_scriptMenu))
             {
-                ui.Text("Run script", key: 1, role: Role.Decoration);
-                ui.Icon(Look.Chevron, key: 2, role: Role.Decoration).Size(14).TextColor(theme.MutedText).Rotate(90);
+                ui.Text("Run script", role: Role.Decoration);
+                ui.Icon(Look.Chevron, role: Role.Decoration).Size(14).TextColor(theme.MutedText).Rotate(90);
                 if (_scriptMenu)
                 {
-                    using (ui.Menu(key: 3, label: "Scripts").OnDismiss(CloseScriptMenuCommand))
+                    using (ui.Menu(label: "Scripts").OnDismiss(CloseScriptMenuCommand))
                     {
                         for (int i = 0; i < Scripts.Length; i++)
                         {
                             // The print spooler is Windows' own.
                             bool unavailable = i == ScriptPrintSpooler && !IsWindows(device);
-                            ui.MenuItem(RunScriptCommand(i), Scripts[i], key: i + 1).Disabled(unavailable);
+                            ui.MenuItem(RunScriptCommand(i), Scripts[i], id: i + 1).Disabled(unavailable);
                         }
                     }
                 }
@@ -1154,17 +1154,17 @@ public sealed partial class RmmPage
                 ReadOnlySpan<char> install = device.Patches == 1
                     ? "Install 1 update"
                     : Format(buffer, $"Install {device.Patches} updates");
-                ui.Button(InstallUpdatesCommand, install, ButtonKind.Primary, key: 4).Disabled(!online || busy);
+                ui.Button(InstallUpdatesCommand, install, ButtonKind.Primary).Disabled(!online || busy);
             }
 
             if (device.NeedsReboot)
             {
-                using (ui.Row(key: 5)
+                using (ui.Row()
                     .Padding(10, 6).Gap(6).AlignItems(Align.Center)
                     .Fill(theme.Warning.WithAlpha(0.14f)).Radius(8))
                 {
-                    ui.Icon(Look.Revert, key: 1, role: Role.Decoration).Size(14).TextColor(theme.Warning);
-                    ui.Text("Restart to finish installing", key: 2).FontSize(Look.Small).TextColor(theme.Warning);
+                    ui.Icon(Look.Revert, role: Role.Decoration).Size(14).TextColor(theme.Warning);
+                    ui.Text("Restart to finish installing").FontSize(Look.Small).TextColor(theme.Warning);
                 }
             }
         }
@@ -1176,7 +1176,7 @@ public sealed partial class RmmPage
         bool online = device.State == DeviceState.Online;
         // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
         // Two to a row until the window has room for four, wider than the rest of the page needs.
-        using (Element<Command> facts = ui.Grid(key: key).FillWidth().Gap(16))
+        using (Element<Command> facts = ui.Grid(id: key).FillWidth().Gap(16))
         {
             if (ui.Below(FactsInARow))
             {
@@ -1189,12 +1189,12 @@ public sealed partial class RmmPage
 
             using (Fact(ui, 1, theme, "Operating system"))
             {
-                ui.Text(OperatingSystems[device.Os], key: 2).Wrap();
+                ui.Text(OperatingSystems[device.Os]).Wrap();
             }
 
             using (Fact(ui, 2, theme, "IP address"))
             {
-                ui.Text(device.Ip, key: 2);
+                ui.Text(device.Ip);
             }
 
             using (Fact(ui, 3, theme, online ? "Up for" : "Offline for"))
@@ -1203,25 +1203,25 @@ public sealed partial class RmmPage
                 double seconds = settled ? _clock - device.Since : 0;
                 if (device.State is DeviceState.Restarting or DeviceState.Waking)
                 {
-                    ui.Text("Starting up", key: 2);
+                    ui.Text("Starting up");
                 }
                 else if (seconds < 3600)
                 {
-                    ui.Text($"{(int)(seconds / 60)} min", key: 2);
+                    ui.Text($"{(int)(seconds / 60)} min");
                 }
                 else if (seconds < 86400)
                 {
-                    ui.Text($"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min", key: 2);
+                    ui.Text($"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min");
                 }
                 else
                 {
-                    ui.Text($"{(int)(seconds / 86400)} d {(int)(seconds % 86400 / 3600)} h", key: 2);
+                    ui.Text($"{(int)(seconds / 86400)} d {(int)(seconds % 86400 / 3600)} h");
                 }
             }
 
             using (Fact(ui, 4, theme, "Hardware"))
             {
-                ui.Text($"{Kinds[device.Kind]}, {device.RamGb:0} GB", key: 2);
+                ui.Text($"{Kinds[device.Kind]}, {device.RamGb:0} GB");
             }
         }
     }
@@ -1229,10 +1229,10 @@ public sealed partial class RmmPage
     // The selected device's latest four log entries, newest first.
     private void Activity(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column(key: key).Share().Gap(10))
+        using (ui.Column(id: key).Share().Gap(10))
         {
-            ui.Text("Activity", key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
-            using (ui.Column(key: 2, role: Role.List, label: "Activity").FillWidth().Gap(8).Animate(theme.Spring))
+            ui.Text("Activity").FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+            using (ui.Column(role: Role.List, label: "Activity").FillWidth().Gap(8).Animate(theme.Spring))
             {
                 int shown = 0;
                 // Back through the ring from the newest; a slot never written, or one before the first, ends it.
@@ -1272,12 +1272,12 @@ public sealed partial class RmmPage
             _ => "Waking",
         };
         ColorF fill = colour.WithAlpha(0.14f);
-        using (ui.Row(key: key)
+        using (ui.Row(id: key)
             .Padding(11, 5).Gap(7).AlignItems(Align.Center)
             .Fill(fill).Radius(14).Animate(theme.Spring))
         {
-            ui.Box(key: 1, role: Role.Decoration).Size(8).Fill(colour).Radius(4);
-            ui.Text(state, key: 2).FontSize(Look.Small).Bold().TextColor(theme.Readable(colour, fill));
+            ui.Box(role: Role.Decoration).Size(8).Fill(colour).Radius(4);
+            ui.Text(state).FontSize(Look.Small).Bold().TextColor(theme.Readable(colour, fill));
         }
     }
 
@@ -1290,46 +1290,45 @@ public sealed partial class RmmPage
             return;
         }
 
-        using (ui.Column(key: key)
+        using (ui.Column(id: key)
             .FillWidth().Padding(14, 12).Gap(8)
             .Fill(theme.Accent.WithAlpha(0.08f)).Radius(10).Border(1, theme.Accent.WithAlpha(0.25f)))
         {
-            using (ui.Row(key: 1).Gap(10).AlignItems(Align.Center))
+            using (ui.Row().Gap(10).AlignItems(Align.Center))
             {
-                ui.Spinner(key: 1, label: "Working").Size(16);
+                ui.Spinner(label: "Working").Size(16);
                 if (device.State == DeviceState.Restarting)
                 {
-                    ui.Text("Restarting. It reports in again once Windows is up.", key: 2).FontSize(Look.Small);
+                    ui.Text("Restarting. It reports in again once Windows is up.").FontSize(Look.Small);
                 }
                 else if (device.State == DeviceState.Waking)
                 {
-                    ui.Text("Wake packet sent. Waiting for it to start.", key: 2).FontSize(Look.Small);
+                    ui.Text("Wake packet sent. Waiting for it to start.").FontSize(Look.Small);
                 }
                 else if (device.Updating)
                 {
                     ui.Text(
-                        $"Installing update {device.PatchesStart - device.Patches + 1} of {device.PatchesStart}",
-                        key: 2)
+                        $"Installing update {device.PatchesStart - device.Patches + 1} of {device.PatchesStart}")
                         .FontSize(Look.Small);
                 }
                 else
                 {
-                    ui.Text($"Running {Scripts[device.Script]}…", key: 2).FontSize(Look.Small);
+                    ui.Text($"Running {Scripts[device.Script]}…").FontSize(Look.Small);
                 }
             }
 
             if (device.Updating)
             {
                 float done = (device.PatchesStart - device.Patches) / (float)device.PatchesStart;
-                ui.Progress(done, key: 2, label: "Updates installed").FillWidth();
+                ui.Progress(done, label: "Updates installed").FillWidth();
             }
         }
     }
 
     private static Element<Command> Fact(Ui<Command> ui, int key, Theme theme, string name)
     {
-        Element<Command> fact = ui.Column(key: key, role: Role.Group, label: name).Gap(4);
-        ui.Text(name, key: 1).FontSize(Look.Caption).TextColor(theme.MutedText);
+        Element<Command> fact = ui.Column(id: key, role: Role.Group, label: name).Gap(4);
+        ui.Text(name).FontSize(Look.Caption).TextColor(theme.MutedText);
         return fact;
     }
 
@@ -1337,41 +1336,41 @@ public sealed partial class RmmPage
         Ui<Command> ui, int key, Theme theme, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? theme.MutedText : LoadColour(theme, now);
-        using (ui.Column(key: key).Share().Padding(14, 12).Gap(8).Radius(10).Border(1, theme.Border))
+        using (ui.Column(id: key).Share().Padding(14, 12).Gap(8).Radius(10).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1).FillWidth().AlignItems(Align.Center))
+            using (ui.Row().FillWidth().AlignItems(Align.Center))
             {
-                ui.Text(name, key: 1).Grow().FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                ui.Text(name).Grow().FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
                 if (float.IsNaN(now))
                 {
-                    ui.Text("No data", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text("No data").FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
-                    ui.Text($"{now:0}%", key: 2).Animate(theme.Spring).Bold().TextColor(theme.Readable(tone));
+                    ui.Text($"{now:0}%").Animate(theme.Spring).Bold().TextColor(theme.Readable(tone));
                 }
             }
 
-            using (ui.Column(key: 2).Height(96).FillWidth().Clip().Snap())
+            using (ui.Column().Height(96).FillWidth().Clip().Snap())
             {
                 // Grid lines at 75, 50 and 25%.
                 for (int i = 1; i <= 3; i++)
                 {
-                    ui.Box(key: 10 + i, role: Role.Decoration)
+                    ui.Box(id: 10 + i, role: Role.Decoration)
                         .Height(1).FillWidth().Absolute(0, 24 * i)
                         .Fill(theme.Border.WithAlpha(0.6f));
                 }
 
                 float areaAlpha = theme.IsDark ? 0.3f : 0.2f;
-                ui.Plot(series, 1.75f, areaAlpha, key: 1, label: label)
+                ui.Plot(series, 1.75f, areaAlpha, label: label)
                     .Height(96).FillWidth().Absolute(0, 0)
                     .Animate(theme.Spring).TextColor(tone);
             }
 
-            using (ui.Row(key: 3).FillWidth())
+            using (ui.Row().FillWidth())
             {
-                ui.Text("60 s ago", key: 1).Grow().FontSize(Look.Caption).TextColor(theme.MutedText);
-                ui.Text("Now", key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
+                ui.Text("60 s ago").Grow().FontSize(Look.Caption).TextColor(theme.MutedText);
+                ui.Text("Now").FontSize(Look.Caption).TextColor(theme.MutedText);
             }
         }
     }
@@ -1384,26 +1383,26 @@ public sealed partial class RmmPage
             >= 0.8f => theme.Warning,
             _ => theme.Accent,
         };
-        using (ui.Column(key: key, role: Role.Group, label: name).FillWidth().Gap(6))
+        using (ui.Column(id: key, role: Role.Group, label: name).FillWidth().Gap(6))
         {
-            using (ui.Row(key: 1).FillWidth())
+            using (ui.Row().FillWidth())
             {
-                ui.Text(name, key: 1).Grow().Bold();
+                ui.Text(name).Grow().Bold();
                 if (size >= 1000)
                 {
-                    ui.Text($"{used * size / 1000:0.0} of {size / 1000:0.0} TB", key: 2)
+                    ui.Text($"{used * size / 1000:0.0} of {size / 1000:0.0} TB")
                         .FontSize(Look.Small).TextColor(theme.MutedText);
                 }
                 else
                 {
-                    ui.Text($"{used * size:0} of {size:0} GB", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text($"{used * size:0} of {size:0} GB").FontSize(Look.Small).TextColor(theme.MutedText);
                 }
             }
 
-            using (ui.Row(key: 2, role: Role.Decoration).Height(8).FillWidth().Fill(theme.Track).Radius(4).Clip())
+            using (ui.Row(role: Role.Decoration).Height(8).FillWidth().Fill(theme.Track).Radius(4).Clip())
             {
-                ui.Box(key: 1).FillHeight().Fill(colour).Radius(4).Share(used);
-                ui.Box(key: 2).Share(1 - used);
+                ui.Box().FillHeight().Fill(colour).Radius(4).Share(used);
+                ui.Box().Share(1 - used);
             }
         }
     }
@@ -1413,45 +1412,45 @@ public sealed partial class RmmPage
         float arg = _logArg[slot];
         LogKind kind = _logKind[slot];
         Span<char> buffer = stackalloc char[24];
-        using (ui.Row(key: 1000 + _logId[slot]).FillWidth().Gap(10).AlignItems(Align.Start))
+        using (ui.Row(id: 1000 + _logId[slot]).FillWidth().Gap(10).AlignItems(Align.Start))
         {
             bool good = kind is LogKind.Back or LogKind.Woke or LogKind.UpdatesDone;
             ColorF dot = good ? theme.Success : theme.Border;
-            using (ui.Column(key: 1, role: Role.Decoration).Width(6).Height(18).Center())
+            using (ui.Column(role: Role.Decoration).Width(6).Height(18).Center())
             {
-                ui.Box(key: 1).Size(6).Fill(dot).Radius(3);
+                ui.Box().Size(6).Fill(dot).Radius(3);
             }
 
-            using (ui.Column(key: 2).Grow().Gap(2))
+            using (ui.Column().Grow().Gap(2))
             {
                 switch (kind)
                 {
                     case LogKind.Scan when arg == 0:
-                        ui.Text("Patch scan: up to date", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text("Patch scan: up to date").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.Scan:
-                        ui.Text($"Patch scan: {arg:0} updates available", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Patch scan: {arg:0} updates available").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.BackupDone:
-                        ui.Text($"Backup finished, {arg:0.0} GB", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Backup finished, {arg:0.0} GB").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.RestartAsked:
-                        ui.Text("Restart sent by you", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text("Restart sent by you").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.Back:
-                        ui.Text("Back online after a restart", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text("Back online after a restart").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.WakeAsked:
-                        ui.Text("Wake sent by you", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text("Wake sent by you").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.Woke:
-                        ui.Text("Woke up and reported in", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text("Woke up and reported in").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.UpdatesStarted:
-                        ui.Text($"Installing {arg:0} updates, sent by you", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Installing {arg:0} updates, sent by you").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.UpdatesDone:
-                        ui.Text($"Installed {arg:0} updates", key: 1).FontSize(Look.Small).Wrap();
+                        ui.Text($"Installed {arg:0} updates").FontSize(Look.Small).Wrap();
                         break;
                     case LogKind.Script:
                         int script = (int)(arg / ScriptStride);
@@ -1459,21 +1458,21 @@ public sealed partial class RmmPage
                         switch (script)
                         {
                             case ScriptCleanUp:
-                                ui.Text($"Clean up disk: {result:0.0} GB freed", key: 1).FontSize(Look.Small).Wrap();
+                                ui.Text($"Clean up disk: {result:0.0} GB freed").FontSize(Look.Small).Wrap();
                                 break;
                             case ScriptBackup:
-                                ui.Text($"Run backup now: {result:0.0} GB backed up", key: 1)
+                                ui.Text($"Run backup now: {result:0.0} GB backed up")
                                     .FontSize(Look.Small).Wrap();
                                 break;
                             default:
-                                ui.Text($"{Scripts[script]}: done", key: 1).FontSize(Look.Small).Wrap();
+                                ui.Text($"{Scripts[script]}: done").FontSize(Look.Small).Wrap();
                                 break;
                         }
 
                         break;
                 }
 
-                ui.Text(Ago(buffer, _clock - _logAt[slot]), key: 2).FontSize(Look.Caption).TextColor(theme.MutedText);
+                ui.Text(Ago(buffer, _clock - _logAt[slot])).FontSize(Look.Caption).TextColor(theme.MutedText);
             }
         }
     }
@@ -1481,11 +1480,11 @@ public sealed partial class RmmPage
     // The alerts feed: newest first. Click one to show its device; the tick acknowledges it.
     private void AlertsCard(Ui<Command> ui, int key, Theme theme)
     {
-        using (ui.Column(key: key, role: Role.Group, label: "Alerts")
+        using (ui.Column(id: key, role: Role.Group, label: "Alerts")
             .Width(340).Padding(new Edges(16, 18, 16, 16)).Gap(12)
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border))
         {
-            using (ui.Row(key: 1).FillWidth().Gap(8).AlignItems(Align.Center))
+            using (ui.Row().FillWidth().Gap(8).AlignItems(Align.Center))
             {
                 // The badge counts what still needs looking at, as the summary does; cleared ones wait to be
                 // acknowledged.
@@ -1501,16 +1500,16 @@ public sealed partial class RmmPage
                 ColorF errorTint = theme.Error.WithAlpha(0.16f);
                 ColorF badgeFill = open == 0 ? theme.Track : errorTint;
                 ColorF badgeInk = open == 0 ? theme.MutedText : theme.Readable(theme.Error, errorTint);
-                ui.Text("Alerts", key: 1).FontSize(Look.Lead).Bold();
-                ui.Text($"{open}", key: 2)
+                ui.Text("Alerts").FontSize(Look.Lead).Bold();
+                ui.Text($"{open}")
                     .Padding(7, 2)
                     .Fill(badgeFill).Radius(9).FontSize(Look.Caption).Bold().TextColor(badgeInk)
                     .Tooltip("Open alerts");
-                ui.Spacer(key: 3);
-                ui.Button(AcknowledgeAllCommand, "Acknowledge all", key: 4).Disabled(_alertCount == 0);
+                ui.Spacer();
+                ui.Button(AcknowledgeAllCommand, "Acknowledge all").Disabled(_alertCount == 0);
             }
 
-            using (ui.Column(key: 2, role: Role.List, label: "Alerts")
+            using (ui.Column(role: Role.List, label: "Alerts")
                 .MinHeight(200).FillWidth().Grow().Gap(8).Scroll(ScrollMode.Vertical)
                 .Animate(theme.Spring))
             {
@@ -1521,11 +1520,11 @@ public sealed partial class RmmPage
 
                 if (_alertCount == 0)
                 {
-                    using (ui.Column(key: 1).FillWidth().Padding(0, 40).Gap(8).AlignItems(Align.Center))
+                    using (ui.Column().FillWidth().Padding(0, 40).Gap(8).AlignItems(Align.Center))
                     {
-                        ui.Icon(Look.Check, key: 1, role: Role.Decoration).Size(28).TextColor(theme.Success);
-                        ui.Text("All clear", key: 2).Bold();
-                        ui.Text("New alerts show up here.", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
+                        ui.Icon(Look.Check, role: Role.Decoration).Size(28).TextColor(theme.Success);
+                        ui.Text("All clear").Bold();
+                        ui.Text("New alerts show up here.").FontSize(Look.Small).TextColor(theme.MutedText);
                     }
                 }
             }
@@ -1557,39 +1556,39 @@ public sealed partial class RmmPage
         float arg = _alertArg[alert];
         Span<char> buffer = stackalloc char[24];
         string name = AlertNames[(int)_alertKind[alert]];
-        using (ui.Row(key: 10_000 + _alertId[alert], role: Role.ListItem, label: name)
+        using (ui.Row(id: 10_000 + _alertId[alert], role: Role.ListItem, label: name)
             .FillWidth().Padding(10, 10).Gap(10).AlignItems(Align.Start)
             .Fill(fill).HoverFill(hover).Radius(10).Border(1, theme.Border)
             .Transition(Transition.Slide(TransitionEdge.Right))
             .OnClick(ShowDeviceCommand(index)))
         {
-            ui.Box(key: 1, role: Role.Decoration).Width(4).Height(36).Fill(colour).Radius(2);
-            using (ui.Column(key: 2).Grow().Gap(3))
+            ui.Box(role: Role.Decoration).Width(4).Height(36).Fill(colour).Radius(2);
+            using (ui.Column().Grow().Gap(3))
             {
                 switch (_alertKind[alert])
                 {
                     case AlertKind.Cpu:
-                        ui.Text("Processor above 90%", key: 1).Bold().Wrap();
+                        ui.Text("Processor above 90%").Bold().Wrap();
                         break;
                     case AlertKind.Disk:
-                        ui.Text($"Disk C: {arg:0}% full", key: 1).Bold().Wrap();
+                        ui.Text($"Disk C: {arg:0}% full").Bold().Wrap();
                         break;
                     case AlertKind.Offline:
-                        ui.Text("Not responding", key: 1).Bold().Wrap();
+                        ui.Text("Not responding").Bold().Wrap();
                         break;
                     case AlertKind.Backup:
-                        ui.Text("Backup failed: destination unreachable", key: 1).Bold().Wrap();
+                        ui.Text("Backup failed: destination unreachable").Bold().Wrap();
                         break;
                     default:
-                        ui.Text($"Antivirus definitions {arg:0} days old", key: 1).Bold().Wrap();
+                        ui.Text($"Antivirus definitions {arg:0} days old").Bold().Wrap();
                         break;
                 }
 
-                ui.Text($"{device.Name} · {Ago(buffer, _clock - _alertAt[alert])}", key: 2)
+                ui.Text($"{device.Name} · {Ago(buffer, _clock - _alertAt[alert])}")
                     .FontSize(Look.Small).TextColor(theme.MutedText);
                 if (cleared)
                 {
-                    ui.Text("Cleared", key: 3).FontSize(Look.Caption).Bold().TextColor(theme.Success);
+                    ui.Text("Cleared").FontSize(Look.Caption).Bold().TextColor(theme.Success);
                 }
                 else if (_alertRepeats[alert] > 0)
                 {
@@ -1604,7 +1603,7 @@ public sealed partial class RmmPage
                         again = ui.Text($"Back again, {_alertRepeats[alert] + 1} times now");
                     }
 
-                    again.Key(3).FontSize(Look.Caption).Bold().TextColor(colour);
+                    again.FontSize(Look.Caption).Bold().TextColor(colour);
                 }
             }
 

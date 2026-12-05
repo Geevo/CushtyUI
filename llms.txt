@@ -45,20 +45,20 @@ public sealed partial class NotesApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 1).Grow().Padding(24).Gap(12).Fill(theme.Background))
+        using (ui.Column().Grow().Padding(24).Gap(12).Fill(theme.Background))
         {
-            ui.Text("Notes", key: 1).FontSize(24).Bold();
-            ui.Text($"{_notes.Count} to do", key: 2).TextColor(theme.MutedText);
+            ui.Text("Notes").FontSize(24).Bold();
+            ui.Text($"{_notes.Count} to do").TextColor(theme.MutedText);
             foreach ((int id, string text) in _notes)
             {
-                using (ui.Row(key: 100 + id).Padding(12, 8).Gap(8).Fill(theme.Surface).Radius(8))
+                using (ui.Row(id: id).Padding(12, 8).Gap(8).Fill(theme.Surface).Radius(8))
                 {
-                    ui.Text(text, key: 1).Grow();
-                    ui.Button(RemoveCommand(id), "Remove", ButtonKind.Link, key: 2);
+                    ui.Text(text).Grow();
+                    ui.Button(RemoveCommand(id), "Remove", ButtonKind.Link);
                 }
             }
 
-            ui.Button(AddCommand, "Add note", ButtonKind.Primary, key: 3).AlignSelf(Align.Start); // not column-wide
+            ui.Button(AddCommand, "Add note", ButtonKind.Primary).AlignSelf(Align.Start); // not column-wide
         }
     }
 
@@ -77,13 +77,13 @@ public sealed partial class NotesApp : UiApp
 A container (`Row Column Card Grid Table ListBox Field Dialog Menu Popup Tabs Split Expander` and the like) opens
 as it's made and closes at the end of its `using` (a closing tag, as in `using (Html.BeginForm())`, not memory
 management). A call takes what the element is: its own content (a text, a command and a label) and its
-`key:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
-input: `ui.Row(key: id).Gap(8).Padding(12, 8).Fill(t.Surface).Border(1, t.Border).Radius(8).OnClick(OpenCommand)`.
+`id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
+input: `ui.Row(id: note.Id).Gap(8).Padding(12, 8).Fill(t.Surface).Border(1, t.Border).Radius(8).OnClick(OpenCommand)`.
 A value that may be absent stays in the chain: a setter given null does nothing (`.TextColor(bad ? t.Danger : null)`),
 and one that takes nothing takes a bool (`.Center(centred)`). A `[Command]` method in a partial
 class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
 A field given no command (`ui.DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
-so does a table (`ui.Table(state, count, key: "files")`), which keeps its selection and sort.
+so does a table (`ui.Table(state, count, id: "files")`), which keeps its selection and sort.
 
 `dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop and a session
 kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0.1 s a command, not 5 to 8 s a run).
@@ -100,7 +100,7 @@ means the dialog's element (`click "Refund" button`).
   (`.Padding(0, 8, 0, 0)` or `.Padding(new Edges(Top: 8))` for one side; `.Margin(new Edges(Top: 16))` for room above one child
   of a column, on top of its gap);
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
-  `using (Element<Msg> panel = ui.Column(key: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
+  `using (Element<Msg> panel = ui.Column(id: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
   Side by side when wide, stacked when narrow:
   `ui.Row().Gap(16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = ui.Below(900);` then
@@ -113,7 +113,7 @@ means the dialog's element (`click "Refund" button`).
   either pane with a max for each: `new SplitState(320, sized: SplitPane.Second, maxSecond: 400)`. A box whose
   content the page moves itself (a reader by line): `.ScrollsItself(ScrollMode.Both)`, clipped, not cut-off to check.
   Its `OnWheel` hears a text selection dragged past its edge too, in pixels, faster the further past (10 px/s a
-  px, 80 to 4,000), and a selection in keyed rows outlives them: rows that leave and come back are selected again.
+  px, 80 to 4,000), and a selection in rows with ids outlives them: rows that leave and come back are selected again.
 - Gradients: `.Gradient(GradientFill.Linear(from, to, 90))` (`Radial`, `Stripes`, and `Checker(colour,
   ColorF.Transparent, 8)` behind a transparent image).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
@@ -125,7 +125,7 @@ means the dialog's element (`click "Refund" button`).
   its first strong letter does, and a right-to-left app sets its theme's `TextDirection`.
   A checkbox's, radio button's or switch's `.TextColor()` is its label's.
   Highlighted code, a run a token: `_code = new StyledText(text, runs)` when highlighted, each
-  `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks, key: 1).Wrap()` with
+  `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks).Wrap()` with
   `ReadOnlySpan<SpanLook> looks = [new(t.Text), new(t.Accent, Bold: true), ...]` a kind each; the same text costs
   a render nothing.
 - Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
@@ -164,15 +164,15 @@ means the dialog's element (`click "Refund" button`).
   `ui.Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
   side buttons too. `ui.WindowTitle(text)` in a render renames the window. Something
   of your own that takes the focus: `.Focusable()`. From a command taking the context,
-  `[Command] void Invite(UiContext ui)`: `ui.Focus("key")`, `ScrollIntoView("key")` (an
-  error that appears under a field), `ScrollToRow("listKey", row)` (a row of a Virtualize list that isn't realised
+  `[Command] void Invite(UiContext ui)`: `ui.Focus("id")`, `ScrollIntoView("id")` (an
+  error that appears under a field), `ScrollToRow("listId", row)` (a row of a Virtualize list that isn't realised
   yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
   `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
-  268 million, to the pixel), `ScrollOffsetOf("key")` and
-  `ScrollTo("key", y)` (where a scroller or table is, put back on Back), `BoundsOf`, `PointerIsIn("key")` and
-  `FocusIsIn("key")` (a panel closing on a timer stays while used; `.OnFocusChange(Msg)` on a box hears the focus
-  come into it or leave it); a key
-  is an int or a string, `key: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that key) is
+  268 million, to the pixel), `ScrollOffsetOf("id")` and
+  `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `BoundsOf`, `PointerIsIn("id")` and
+  `FocusIsIn("id")` (a panel closing on a timer stays while used; `.OnFocusChange(Msg)` on a box hears the focus
+  come into it or leave it); an id
+  is an int, a long or a string, `id: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that id) is
   printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;
   `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `.Error("Wrong password")`
   on a field turns its border, and its focus ring, red and marks it invalid.
@@ -196,11 +196,11 @@ means the dialog's element (`click "Refund" button`).
   A tree's rows: `new TreeRow(..., IconColor: t.Accent)`, `treeState.RowHeight = 24`. A code font without
   ligatures, in `DesktopOptions.AddFonts`: `fonts.Add(path, ligatures: false)`.
 - A list to pick from (an inbox, a master-detail list): `using (ui.ListBox(label: "Orders"))` and per row
-  `using (ui.ListItem(i == selected, PickCommand(i), key: id)) { ...row content... }`. One Tab stop; Up, Down,
+  `using (ui.ListItem(i == selected, PickCommand(i), id: id)) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
   `using (Element<Command> list = ui.ListBox().Scrollbars().Virtualize(count, 48))`, then first thing in it
   `VirtualWindow rows = list.RowsOnScreen;` and rows `rows.First` to `rows.End - 1`.
-- A form field: `using (ui.Field("Email address", error, "hint", key: "email")) ui.TextField(...)`: the label
+- A form field: `using (ui.Field("Email address", error, "hint", id: "email")) ui.TextField(...)`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
   RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Element<Command> list = ui.Table(table, n,

@@ -18,21 +18,21 @@ public class ShowOnHoverTests
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
             for (int row = 0; row < 2; row++)
             {
-                using (ui.Row().Key(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Begin())
+                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Begin())
                 {
-                    ui.Box().Key(1).Grow();
+                    ui.Box().Id(1).Grow();
                     // The actions: a group, so the box itself has no hover fill of its own; the button inside does.
-                    using (ui.Row().Key(2).Padding(4).ShowOnHover().Begin())
+                    using (ui.Row().Id(2).Padding(4).ShowOnHover().Begin())
                     {
-                        ui.Box().Key(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
+                        ui.Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
                             .OnClick(new SubMsg(row + 1)).Role(Role.Button).Label(row == 0 ? "First" : "Second");
                     }
                 }
             }
             // Pinned to the bottom middle of a 300 by 200 box, 10 up.
-            using (ui.Box().Key(9).Absolute(0, 100).Size(300, 200).Begin())
+            using (ui.Box().Id(9).Absolute(0, 100).Size(300, 200).Begin())
             {
-                ui.Box().Key(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
+                ui.Box().Id(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
             }
         }
 
@@ -100,12 +100,12 @@ public class ShowOnHoverTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(10).Gap(10);
-            using (ui.Box().Key(1).Size(40, 40).Fill(under).Begin())
+            using (ui.Box().Id(1).Size(40, 40).Fill(under).Begin())
             {
-                ui.Box().Key(1).Size(40, 40).Fill(top);
+                ui.Box().Id(1).Size(40, 40).Fill(top);
             }
 
-            ui.Box().Key(2).Size(40, 40).Fill(ColorF.Over(under, top));
+            ui.Box().Id(2).Size(40, 40).Fill(ColorF.Over(under, top));
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 120, Height = 120, Fonts = fonts });
         host.Settle();
@@ -145,10 +145,10 @@ public class ShowOnHoverTests
         protected override void Render(Ui<PickMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row(key: 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
+            using (ui.Row(id: 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
             {
-                ui.Box().Key(1).Grow();
-                ui.Box().Key(2).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HideOnHover().Role(Role.Image).Label("Age");
+                ui.Box().Id(1).Grow();
+                ui.Box().Id(2).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HideOnHover().Role(Role.Image).Label("Age");
             }
         }
 
@@ -165,13 +165,13 @@ public class ShowOnHoverTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(20);
-            using (ui.Column(key: "panel").Width(200).Padding(12).Fill(ui.Theme.Surface))
+            using (ui.Column(id: "panel").Width(200).Padding(12).Fill(ui.Theme.Surface))
             {
-                ui.Text("Operations", key: 1);
-                ui.Button(new SubMsg(1), "Show in folder", key: 2);
+                ui.Text("Operations", id: 1);
+                ui.Button(new SubMsg(1), "Show in folder", id: 2);
             }
 
-            ui.Button(new SubMsg(2), "Elsewhere", key: "elsewhere");
+            ui.Button(new SubMsg(2), "Elsewhere", id: "elsewhere");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

@@ -24,28 +24,28 @@ internal sealed class SettingsApp : UiApp<SMsg>
     {
         ui.Root.Padding(16).Gap(8);
         ui.Text("Settings").FontSize(18).Bold();
-        ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Key(1);
-        ui.Switch(Dark, new SMsg(Act.Dark), "Dark mode").Key(2);
-        ui.Slider(Volume, new SMsg(Act.Volume)).Key(3).Width(200).Label("Volume");
-        ui.TextField(Name, "Your name").Key(4).Width(200);
-        using (ui.Row().Key(5).Width(200).Padding(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
+        ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Id(1);
+        ui.Switch(Dark, new SMsg(Act.Dark), "Dark mode").Id(2);
+        ui.Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
+        ui.TextField(Name, "Your name").Id(4).Width(200);
+        using (ui.Row().Id(5).Width(200).Padding(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
             .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)).Begin())
         {
             ui.Text(Fonts[Font]).Grow();
             if (_fontOpen)
             {
-                using (ui.Popup().Key(1).OnDismiss(new SMsg(Act.CloseFont)).Begin())
+                using (ui.Popup().Id(1).OnDismiss(new SMsg(Act.CloseFont)).Begin())
                 {
                     for (int i = 0; i < Fonts.Length; i++)
                     {
-                        ui.Text(Fonts[i]).Key(i).Padding(8, 4).OnClick(new SMsg(Act.PickFont, i));
+                        ui.Text(Fonts[i]).Id(i).Padding(8, 4).OnClick(new SMsg(Act.PickFont, i));
                     }
                 }
             }
         }
 
-        ui.Text("Save").Key(6).Padding(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
-        ui.Text("Saved").Key(7).Opacity(0); // invisible: dumped as hidden
+        ui.Text("Save").Id(6).Padding(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
+        ui.Text("Saved").Id(7).Opacity(0); // invisible: dumped as hidden
     }
 
     protected override void Update(UiContext ui, SMsg message)
@@ -94,13 +94,13 @@ public class SemanticsTests
         await Assert.That(dump).IsEqualTo("""
             window #1 [0,0 320x400]
               text "Settings" #2 [16,16 288x25]
-              checkbox "Wi-Fi" checked focusable key=1 #3 [16,49 288x25]
-              switch "Dark mode" off focusable key=2 #7 [16,82 288x26]
-              slider "Volume" value=35 range=0..100 focusable key=3 #11 [16,116 200x20]
-              textfield "Your name" value="" placeholder focusable key=4 #15 [16,144 200x31]
-              button "Font" focusable key=5 #16 [16,183 200x31]
-              button "Save" focusable key=6 #18 [16,222 288x33]
-              text "Saved" hidden key=7 #19 [16,263 288x19]
+              checkbox "Wi-Fi" checked focusable id=1 #3 [16,49 288x25]
+              switch "Dark mode" off focusable id=2 #7 [16,82 288x26]
+              slider "Volume" value=35 range=0..100 focusable id=3 #11 [16,116 200x20]
+              textfield "Your name" value="" placeholder focusable id=4 #15 [16,144 200x31]
+              button "Font" focusable id=5 #16 [16,183 200x31]
+              button "Save" focusable id=6 #18 [16,222 288x33]
+              text "Saved" hidden id=7 #19 [16,263 288x19]
 
             """);
     }
@@ -176,12 +176,12 @@ public class SemanticsTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(8).Gap(8);
-            ui.Text("Help").Key(1).Padding(6).Tooltip("Opens the manual");
-            using (var rows = ui.Column().Key(2).Height(100).Virtualize(1000, 20).Label("Messages").Begin())
+            ui.Text("Help").Id(1).Padding(6).Tooltip("Opens the manual");
+            using (var rows = ui.Column().Id(2).Height(100).Virtualize(1000, 20).Label("Messages").Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text($"Message {i}").Key(i).Height(20);
+                    ui.Text($"Message {i}").Id(i).Height(20);
                 }
             }
         });
@@ -229,10 +229,10 @@ internal sealed class DocumentApp : UiApp<int>
 {
     protected override void Render(Ui<int> ui)
     {
-        using (ui.Column().Key(1).Grow().Role(Role.Document).Label("Text").Begin())
+        using (ui.Column().Id(1).Grow().Role(Role.Document).Label("Text").Begin())
         {
-            ui.Text("First line").Key(1);
-            ui.Text("Second line").Key(2);
+            ui.Text("First line").Id(1);
+            ui.Text("Second line").Id(2);
         }
     }
 

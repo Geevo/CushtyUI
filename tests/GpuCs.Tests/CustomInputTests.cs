@@ -36,9 +36,9 @@ internal sealed class InputApp : UiApp<InMsg>
     protected override void Render(Ui<InMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(16);
-        using (ui.Column().Key(1).Gap(8).Begin())
+        using (ui.Column().Id(1).Gap(8).Begin())
         {
-            using (ui.Row().Key(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8).Begin())
             {
                 Stop(ui, "Three").TabIndex(3);
                 Stop(ui, "One").TabIndex(1);
@@ -47,13 +47,13 @@ internal sealed class InputApp : UiApp<InMsg>
                 Stop(ui, "Plain two").Focusable();
             }
 
-            using (ui.Column().Key(2).Padding(8).OnKey(OuterKeys, new InMsg(In.Outer)).Begin())
+            using (ui.Column().Id(2).Padding(8).OnKey(OuterKeys, new InMsg(In.Outer)).Begin())
             {
                 Stop(ui, "Inner").Focusable().OnKey(InnerKeys, new InMsg(In.Inner));
             }
 
             ui.Box()
-                .Key(3)
+                .Id(3)
                 .Size(120, 60)
                 .Fill(ui.Theme.Surface)
                 .Label("Pad")
@@ -63,12 +63,12 @@ internal sealed class InputApp : UiApp<InMsg>
                 .OnDoubleClick(new InMsg(In.Twice))
                 .Cursor(PointerCursor.Crosshair);
             Stop(ui, "More").Role(Role.Button).Expanded(Open).OnClick(new InMsg(In.Toggle));
-            ui.Box().Key(5).Size(120, 20).Label("Level").OnStep(Steps, new InMsg(In.Step)).Value(Level, 0, 10, 1);
+            ui.Box().Id(5).Size(120, 20).Label("Level").OnStep(Steps, new InMsg(In.Step)).Value(Level, 0, 10, 1);
         }
     }
 
     private static Element<InMsg> Stop(Ui<InMsg> ui, string name) =>
-        ui.Box().Key(name).Size(60, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
+        ui.Box().Id(name).Size(60, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
 
     protected override void Update(UiContext ctx, InMsg msg)
     {
@@ -245,7 +245,7 @@ public class CustomInputTests
         {
             PointerCursor cursor = Knob.Held ? PointerCursor.Grabbing : PointerCursor.Grab;
             ui.Root.Fill(ui.Theme.Background).Padding(40);
-            ui.Box(key: 1, role: Role.Slider, label: "Knob")
+            ui.Box(id: 1, role: Role.Slider, label: "Knob")
                 .Size(80)
                 .Fill(ui.Theme.Accent)
                 .OnDrag(Knob, 1).Cursor(cursor)
@@ -284,14 +284,14 @@ public class CustomInputTests
             ui.Root.Fill(ui.Theme.Background).Padding(40);
             if (Swapped)
             {
-                ui.Box(key: 2, role: Role.Button, label: "After")
+                ui.Box(id: 2, role: Role.Button, label: "After")
                     .Size(80)
                     .Fill(ui.Theme.Accent)
                     .Cursor(PointerCursor.Text);
             }
             else
             {
-                ui.Box(key: 1, role: Role.Button, label: "Before")
+                ui.Box(id: 1, role: Role.Button, label: "Before")
                     .Size(80)
                     .Fill(ui.Theme.Accent)
                     .OnClick(1)
@@ -469,7 +469,7 @@ public class CustomInputTests
 
         protected override void Render(Ui<TerminalTests.TermMsg> ui)
         {
-            ui.Box(key: "surface", label: "Surface").Width(200).Height(100)
+            ui.Box(id: "surface", label: "Surface").Width(200).Height(100)
                 .Focusable()
                 .OnText(Typed, new TerminalTests.TermMsg(1));
         }

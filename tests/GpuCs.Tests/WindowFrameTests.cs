@@ -22,9 +22,9 @@ public class WindowFrameTests
 
         protected override void Render(Ui<FrameMsg> ui)
         {
-            using (ui.Column().Key(1).Grow().Begin())
+            using (ui.Column().Id(1).Grow().Begin())
             {
-                Element<FrameMsg> bar = ui.TitleBar().Key(1);
+                Element<FrameMsg> bar = ui.TitleBar().Id(1);
                 if (BarMenu)
                 {
                     bar.OnContextMenu(new FrameMsg(100));
@@ -33,19 +33,19 @@ public class WindowFrameTests
                 using (bar.Begin())
                 {
                     ui.WindowButtons(TitleBarSide.Start);
-                    ui.Text("Notes").Key(1).Grow().Padding(12, 0);
-                    ui.Button(new FrameMsg(1), "Share").Key(2);
+                    ui.Text("Notes").Id(1).Grow().Padding(12, 0);
+                    ui.Button(new FrameMsg(1), "Share").Id(2);
                     ui.WindowButtons();
                 }
 
-                ui.Box().Key(2).Grow();
+                ui.Box().Id(2).Grow();
             }
 
             if (Asking)
             {
-                using (ui.Dialog(key: 2, label: "Discard changes?").DialogTop(100).OnDismiss(new FrameMsg(0)))
+                using (ui.Dialog(id: 2, label: "Discard changes?").DialogTop(100).OnDismiss(new FrameMsg(0)))
                 {
-                    ui.Text("Your edits will be lost.").Key(1);
+                    ui.Text("Your edits will be lost.").Id(1);
                 }
             }
         }
@@ -131,15 +131,15 @@ public class WindowFrameTests
     {
         protected override void Render(Ui<Command> ui)
         {
-            using (ui.Column(key: 1).Grow())
+            using (ui.Column(id: 1).Grow())
             {
-                using (ui.Row(key: 1).Height(40).FillWidth().AlignItems(Align.Center).WindowDrag())
+                using (ui.Row(id: 1).Height(40).FillWidth().AlignItems(Align.Center).WindowDrag())
                 {
-                    ui.Text("Notes", key: 1).Grow();
+                    ui.Text("Notes", id: 1).Grow();
                     ui.WindowButtons();
                 }
 
-                ui.Box(key: 2).Grow();
+                ui.Box(id: 2).Grow();
             }
         }
     }
@@ -323,7 +323,7 @@ public class WindowFrameTests
     {
         protected override void Render(Ui<FrameMsg> ui)
         {
-            ui.Box().Key(1).OnClick(new FrameMsg(1))
+            ui.Box().Id(1).OnClick(new FrameMsg(1))
                 .Size(100, 100)
                 .Fill(ColorF.Black).HoverFill(ColorF.White).PaintSpring(SpringSpec.Decay(0.071));
         }

@@ -67,14 +67,14 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> box = FieldBox(ControlPart.NumberField);
         using (box.Begin())
         {
-            Element<TMsg> text = FieldText(state.Editor, null, false, state, changed).Key(1);
+            Element<TMsg> text = FieldText(state.Editor, null, false, state, changed).Id(1);
             Items[text.Index].Role = Role.SpinButton;
-            BoxCore().Key(2).Width(1).Fill(Theme.FieldBorder).Role(Role.Decoration);
-            using (ColumnCore().Key(3).Width(22).AlignItems(Align.Stretch).Begin())
+            BoxCore().Id(2).Width(1).Fill(Theme.FieldBorder).Role(Role.Decoration);
+            using (ColumnCore().Id(3).Width(22).AlignItems(Align.Stretch).Begin())
             {
-                Stepper(ControlPart.StepUp, StepUpIcon, state, changed, state.Value < state.Max).Key(1);
-                BoxCore().Key(2).Height(1).Fill(Theme.FieldBorder).Role(Role.Decoration);
-                Stepper(ControlPart.StepDown, StepDownIcon, state, changed, state.Value > state.Min).Key(3);
+                Stepper(ControlPart.StepUp, StepUpIcon, state, changed, state.Value < state.Max).Id(1);
+                BoxCore().Id(2).Height(1).Fill(Theme.FieldBorder).Role(Role.Decoration);
+                Stepper(ControlPart.StepDown, StepDownIcon, state, changed, state.Value > state.Min).Id(3);
             }
         }
 
@@ -133,7 +133,7 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> box = FieldBox(ControlPart.PasswordBox);
         using (box.Begin())
         {
-            Element<TMsg> text = FieldText(editor, placeholder, masked: !revealed, null, default).Key(1);
+            Element<TMsg> text = FieldText(editor, placeholder, masked: !revealed, null, default).Id(1);
             if (!revealed)
             {
                 Items[text.Index].Role = Role.PasswordText;
@@ -141,7 +141,7 @@ public sealed partial class Ui<TMsg>
 
             if (hasReveal)
             {
-                Element<TMsg> button = BoxCore().Key(2).Width(32).Center().HoverFill(Theme.Hover)
+                Element<TMsg> button = BoxCore().Id(2).Width(32).Center().HoverFill(Theme.Hover)
                     .PressedFill(Theme.Pressed).OnClick(toggle).Role(Role.Button)
                     .Label(revealed ? "Hide password" : "Show password");
                 Items[button.Index].Part = ControlPart.Reveal;
@@ -177,8 +177,8 @@ public sealed partial class Ui<TMsg>
         using (button.Begin())
         {
             Span<char> text = stackalloc char[64];
-            Text(text[..state.FormatValue(text)]).Key(1).Grow().Ellipsis();
-            Icon(CalendarIcon).Key(2).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
+            Text(text[..state.FormatValue(text)]).Id(1).Grow().Ellipsis();
+            Icon(CalendarIcon).Id(2).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {
                 Calendar(state, changed);
@@ -190,7 +190,7 @@ public sealed partial class Ui<TMsg>
 
     private void Calendar(DateState state, TMsg changed)
     {
-        Element<TMsg> popup = PopupCore().Key(3).Padding(8).Label("Calendar");
+        Element<TMsg> popup = PopupCore().Id(3).Padding(8).Label("Calendar");
         ref ElementDesc<TMsg> popupDesc = ref Items[popup.Index];
         popupDesc.Part = ControlPart.FieldPopup;
         popupDesc.Control = state;
@@ -199,21 +199,21 @@ public sealed partial class Ui<TMsg>
         popupDesc.Role = Role.Dialog;
         DateOnly shown = state.Shown;
         using (popup.Begin())
-        using (ColumnCore().Key(1).Gap(6).Begin())
+        using (ColumnCore().Id(1).Gap(6).Begin())
         {
-            using (RowCore().Key(1).AlignItems(Align.Center).Gap(4).Begin())
+            using (RowCore().Id(1).AlignItems(Align.Center).Gap(4).Begin())
             {
                 bool hasPrev = shown > state.FirstOfMonth(state.Min);
                 DateOnly next = state.FirstOfMonth(state.AddMonths(shown, 1));
                 bool hasNext = next > shown && next <= state.Max;
-                MonthButton(ControlPart.CalPrev, ChevronLeftIcon, state, changed, "Previous month", hasPrev).Key(1);
+                MonthButton(ControlPart.CalPrev, ChevronLeftIcon, state, changed, "Previous month", hasPrev).Id(1);
                 Span<char> title = stackalloc char[64];
                 int length = shown.TryFormat(title, out int written, "MMMM yyyy", state.Culture) ? written : 0;
-                Text(title[..length]).Key(2).Grow().Bold().TextAlign(TextAlign.Center);
-                MonthButton(ControlPart.CalNext, ChevronRightIcon, state, changed, "Next month", hasNext).Key(3);
+                Text(title[..length]).Id(2).Grow().Bold().TextAlign(TextAlign.Center);
+                MonthButton(ControlPart.CalNext, ChevronRightIcon, state, changed, "Next month", hasNext).Id(3);
             }
 
-            Element<TMsg> grid = GridCore().Key(2).Columns(7).Gap(2).Label("Days");
+            Element<TMsg> grid = GridCore().Id(2).Columns(7).Gap(2).Label("Days");
             ref ElementDesc<TMsg> gridDesc = ref Items[grid.Index];
             gridDesc.Part = ControlPart.CalGrid;
             gridDesc.Control = state;
@@ -223,7 +223,7 @@ public sealed partial class Ui<TMsg>
             {
                 for (int i = 0; i < 7; i++)
                 {
-                    Text(state.DayNames[i]).Key(i + 1).FontSize(Theme.FontSize - 2).TextColor(Theme.MutedText)
+                    Text(state.DayNames[i]).Id(i + 1).FontSize(Theme.FontSize - 2).TextColor(Theme.MutedText)
                         .TextAlign(TextAlign.Center).Padding(0, 2).Role(Role.ColumnHeader).Label(state.DayFullNames[i]);
                 }
 
@@ -235,7 +235,7 @@ public sealed partial class Ui<TMsg>
                     var day = DateOnly.FromDayNumber(start + dayOffset);
                     bool selected = day == value;
                     bool inMonth = state.SameMonth(day, shown);
-                    Element<TMsg> cell = BoxCore().Key(100 + dayOffset).Height(30).MinWidth(32).Center()
+                    Element<TMsg> cell = BoxCore().Id(100 + dayOffset).Height(30).MinWidth(32).Center()
                         .Radius(Theme.Radius).Fill(selected ? Theme.AccentFill : ColorF.Transparent)
                         .HoverFill(selected ? Theme.AccentFill : Theme.Hover)
                         .PressedFill(selected ? Theme.AccentFill : Theme.Pressed).OnClick(changed)
@@ -262,7 +262,7 @@ public sealed partial class Ui<TMsg>
                             (false, true) => Theme.Text,
                             _ => Theme.MutedText,
                         };
-                        Text(DateState.Numbers[state.DayOfMonth(day)]).Key(1).TextColor(numberColor);
+                        Text(DateState.Numbers[state.DayOfMonth(day)]).Id(1).TextColor(numberColor);
                     }
                 }
             }
@@ -313,10 +313,10 @@ public sealed partial class Ui<TMsg>
         desc.Role = Role.ComboBox;
         using (button.Begin())
         {
-            Swatch(color, 22).Key(1);
+            Swatch(color, 22).Id(1);
             Span<char> hex = stackalloc char[9];
-            Text(hex[..ColorState.WriteHex(color, state.HasAlpha, hex)]).Key(2).Grow();
-            Icon(ChevronDownIcon).Key(3).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
+            Text(hex[..ColorState.WriteHex(color, state.HasAlpha, hex)]).Id(2).Grow();
+            Icon(ChevronDownIcon).Id(3).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {
                 ColorPicker(state, color, changed);
@@ -333,7 +333,7 @@ public sealed partial class Ui<TMsg>
             .Role(Role.Decoration);
         using (swatch.Begin())
         {
-            BoxCore().Key(1).Absolute(0, 0).FillWidth().FillHeight().Radius(4).Fill(color);
+            BoxCore().Id(1).Absolute(0, 0).FillWidth().FillHeight().Radius(4).Fill(color);
         }
 
         return swatch;
@@ -341,7 +341,7 @@ public sealed partial class Ui<TMsg>
 
     private void ColorPicker(ColorState state, ColorF color, TMsg changed)
     {
-        Element<TMsg> popup = PopupCore().Key(4).Padding(12).Label("Colour");
+        Element<TMsg> popup = PopupCore().Id(4).Padding(12).Label("Colour");
         ref ElementDesc<TMsg> popupDesc = ref Items[popup.Index];
         popupDesc.Part = ControlPart.FieldPopup;
         popupDesc.Control = state;
@@ -350,11 +350,11 @@ public sealed partial class Ui<TMsg>
         popupDesc.Role = Role.Dialog;
         ColorF pure = ColorState.FromHsv(state.Hue, 1, 1);
         using (popup.Begin())
-        using (ColumnCore().Key(1).Gap(12).Begin())
+        using (ColumnCore().Id(1).Gap(12).Begin())
         {
             // Saturation runs left to right over the hue, brightness bottom to top: white fades out across, black in
             // down.
-            Element<TMsg> pad = BoxCore().Key(1).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius)
+            Element<TMsg> pad = BoxCore().Id(1).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius)
                 .Label("Saturation and brightness");
             ref ElementDesc<TMsg> padDesc = ref Items[pad.Index];
             padDesc.Part = ControlPart.ColorPad;
@@ -364,19 +364,19 @@ public sealed partial class Ui<TMsg>
             using (pad.Begin())
             {
                 using (
-                    BoxCore().Key(1).Absolute(0, 0).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius).Fill(pure)
+                    BoxCore().Id(1).Absolute(0, 0).Size(ColorPadWidth, ColorPadHeight).Radius(Theme.Radius).Fill(pure)
                         .Clip().Begin())
                 {
-                    BoxCore().Key(1).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius)
+                    BoxCore().Id(1).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius)
                         .LinearGradient(ColorF.White, ColorF.White with { A = 0 }, 90);
-                    BoxCore().Key(2).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius)
+                    BoxCore().Id(2).Absolute(0, 0).FillWidth().FillHeight().Radius(Theme.Radius)
                         .LinearGradient(ColorF.Black with { A = 0 }, ColorF.Black, 180);
                 }
 
                 const float HandleSize = 16;
                 float handleX = (state.Saturation * ColorPadWidth) - (HandleSize / 2);
                 float handleY = ((1 - state.Brightness) * ColorPadHeight) - (HandleSize / 2);
-                BoxCore().Key(2).Absolute(handleX, handleY)
+                BoxCore().Id(2).Absolute(handleX, handleY)
                     .Size(HandleSize, HandleSize).Radius(HandleSize / 2).Fill(color with { A = 1 })
                     .Border(2, ColorF.White).Shadow(0, 1, 3, ColorF.Black with { A = 0.45f });
             }
@@ -387,10 +387,10 @@ public sealed partial class Ui<TMsg>
                 GradientSlider(state.AlphaSlider, changed, "Opacity", 3, Theme.Knob, alpha: color);
             }
 
-            using (RowCore().Key(4).Gap(8).AlignItems(Align.Center).Begin())
+            using (RowCore().Id(4).Gap(8).AlignItems(Align.Center).Begin())
             {
-                Swatch(color, 30).Key(1);
-                Element<TMsg> hex = TextField(state.Hex).Key(2).Grow().Label("Hex");
+                Swatch(color, 30).Id(1);
+                Element<TMsg> hex = TextField(state.Hex).Id(2).Grow().Label("Hex");
                 ref ElementDesc<TMsg> hexDesc = ref Items[hex.Index];
                 hexDesc.Part = ControlPart.FieldText;
                 hexDesc.Control = state;
@@ -403,34 +403,34 @@ public sealed partial class Ui<TMsg>
     private void GradientSlider(SliderState slider, TMsg changed, string label, int key, ColorF knob, ColorF alpha)
     {
         float fraction = slider.Fraction, track = ColorPadWidth - SliderKnob;
-        Element<TMsg> row = RowCore().Key(key).Width(ColorPadWidth).Height(SliderKnob + 4).AlignItems(Align.Center)
+        Element<TMsg> row = RowCore().Id(key).Width(ColorPadWidth).Height(SliderKnob + 4).AlignItems(Align.Center)
             .Label(label).OnDrag(slider.Drag, changed).OnStep(slider.Steps, changed)
             .Value(slider.Value, slider.Min, slider.Max, slider.KeyStep);
         using (row.Begin())
         {
             using (
-                RowCore().Key(1).Absolute(SliderKnob / 2, 5).Size(track, 10).Radius(5).Fill(ColorF.White).Clip()
+                RowCore().Id(1).Absolute(SliderKnob / 2, 5).Size(track, 10).Radius(5).Fill(ColorF.White).Clip()
                     .Role(Role.Decoration).Begin())
             {
                 if (alpha.A <= 0 && alpha == default)
                 {
                     for (int i = 0; i < 6; i++)
                     {
-                        BoxCore().Key(i + 1).Grow().FillHeight()
+                        BoxCore().Id(i + 1).Grow().FillHeight()
                             .LinearGradient(
                                 ColorState.FromHsv(i * 60, 1, 1), ColorState.FromHsv((i + 1) * 60, 1, 1), 90);
                     }
                 }
                 else
                 {
-                    BoxCore().Key(7).Grow().FillHeight().LinearGradient(alpha with { A = 0 }, alpha with { A = 1 }, 90);
+                    BoxCore().Id(7).Grow().FillHeight().LinearGradient(alpha with { A = 0 }, alpha with { A = 1 }, 90);
                 }
             }
 
-            BoxCore().Key(2).Grow(fraction).Height(1);
-            BoxCore().Key(3).Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(knob).Border(2, ColorF.White)
+            BoxCore().Id(2).Grow(fraction).Height(1);
+            BoxCore().Id(3).Size(SliderKnob, SliderKnob).Radius(SliderKnob / 2).Fill(knob).Border(2, ColorF.White)
                 .Shadow(0, 1, 3, ColorF.Black with { A = 0.45f });
-            BoxCore().Key(4).Grow(1 - fraction).Height(1);
+            BoxCore().Id(4).Grow(1 - fraction).Height(1);
         }
     }
 }
@@ -447,7 +447,7 @@ public sealed partial class Ui<TMsg>
     /// <paramref name="hint"/> shows there in muted text and describes the control. Give the field the width.
     /// </summary>
     /// <example><code>
-    /// using (ui.Field("Email address", _emailError, "We send the invite here.").Key("email").Begin())
+    /// using (ui.Field("Email address", _emailError, "We send the invite here.").Id("email").Begin())
     ///     ui.TextField(_email, "name@example.com").OnChange(new Msg(Act.EmailEdited));
     /// </code></example>
     private Element<TMsg> FieldCore(
@@ -495,7 +495,7 @@ public sealed partial class Ui<TMsg>
         }
 
         // The label, made last and moved first (paths are by key, so order doesn't change identity).
-        int index = Text(label).Key("gpu-cs.field.label").FontSize(Theme.FontSize - 1).Bold().Index;
+        int index = Text(label).Id("gpu-cs.field.label").FontSize(Theme.FontSize - 1).Bold().Index;
         // Taken again: adding elements since may have grown the arena.
         fieldDesc = ref Items[field];
         if (fieldDesc.FirstChild != index)
@@ -514,13 +514,13 @@ public sealed partial class Ui<TMsg>
 
         if (error != null)
         {
-            Element<TMsg> element = Text(error).Key("gpu-cs.field.error").FontSize(Theme.FontSize - 1)
+            Element<TMsg> element = Text(error).Id("gpu-cs.field.error").FontSize(Theme.FontSize - 1)
                 .TextColor(Theme.Readable(Theme.Error)).Wrap();
             Items[element.Index].RevealOnAppear = true;
         }
         else if (hint != null)
         {
-            Text(hint).Key("gpu-cs.field.hint").FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Wrap();
+            Text(hint).Id("gpu-cs.field.hint").FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText).Wrap();
         }
     }
 }

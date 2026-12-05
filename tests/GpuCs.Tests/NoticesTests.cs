@@ -31,55 +31,55 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
     protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Column().Key(1).Gap(12).FillWidth().Begin())
+        using (ui.Column().Id(1).Gap(12).FillWidth().Begin())
         {
             if (BannerShown)
             {
                 using (ui.Banner(NoticeKind.Info, "A new version is ready to install.", new NoticeMsg(BannerClosed))
-                    .Key(1).Begin())
+                    .Id(1).Begin())
                 {
-                    ui.Button(new NoticeMsg(Restart), "Restart").Key(1).Padding(10, 5);
+                    ui.Button(new NoticeMsg(Restart), "Restart").Id(1).Padding(10, 5);
                 }
             }
 
             if (ErrorShown)
             {
-                ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Key(2);
+                ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Id(2);
             }
 
-            using (ui.Expander(Advanced, new NoticeMsg(Toggle), "Advanced").Key(3).Begin())
+            using (ui.Expander(Advanced, new NoticeMsg(Toggle), "Advanced").Id(3).Begin())
             {
-                ui.Checkbox(UseProxy, new NoticeMsg(Proxy), "Use a proxy").Key(1);
-                ui.TextField(Host, "Proxy host").Key(2).Width(240).Label("Proxy host");
+                ui.Checkbox(UseProxy, new NoticeMsg(Proxy), "Use a proxy").Id(1);
+                ui.TextField(Host, "Proxy host").Id(2).Width(240).Label("Proxy host");
             }
 
-            using (ui.Accordion().Key(4).Animate(ui.Theme.Spring).Begin())
+            using (ui.Accordion().Id(4).Animate(ui.Theme.Spring).Begin())
             {
-                using (ui.Expander(OpenSection == 1, new NoticeMsg(Section, 1), "General").Key(1).Begin())
+                using (ui.Expander(OpenSection == 1, new NoticeMsg(Section, 1), "General").Id(1).Begin())
                 {
-                    ui.Text("Start at login, language and updates.").Key(1).Wrap();
+                    ui.Text("Start at login, language and updates.").Id(1).Wrap();
                 }
 
-                using (ui.Expander(OpenSection == 2, new NoticeMsg(Section, 2), "Privacy").Key(2).Begin())
+                using (ui.Expander(OpenSection == 2, new NoticeMsg(Section, 2), "Privacy").Id(2).Begin())
                 {
-                    ui.Text("What is shared, and with whom.").Key(1).Wrap();
+                    ui.Text("What is shared, and with whom.").Id(1).Wrap();
                 }
 
-                using (ui.Expander(OpenSection == 3, new NoticeMsg(Section, 3), "About").Key(3).Begin())
+                using (ui.Expander(OpenSection == 3, new NoticeMsg(Section, 3), "About").Id(3).Begin())
                 {
-                    ui.Text("Version 23.").Key(1);
+                    ui.Text("Version 23.").Id(1);
                 }
             }
 
-            ui.Button(new NoticeMsg(ShowToast), "Show toast").Key(5);
+            ui.Button(new NoticeMsg(ShowToast), "Show toast").Id(5);
         }
 
-        ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Key(9);
+        ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Id(9);
         if (Asking)
         {
-            using (ui.Dialog(key: 10, label: "Sending").Begin())
+            using (ui.Dialog(id: 10, label: "Sending").Begin())
             {
-                ui.Button(new NoticeMsg(Done), "Done").Key(1);
+                ui.Button(new NoticeMsg(Done), "Done").Id(1);
             }
         }
     }
@@ -117,10 +117,10 @@ internal sealed class KeyedExpanderApp : UiApp<NoticeMsg>
     protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        ui.Button(new NoticeMsg(1), "Go to advanced").Key("go");
-        using (ui.Expander(false, new NoticeMsg(2), "Advanced").Key("advanced").Begin())
+        ui.Button(new NoticeMsg(1), "Go to advanced").Id("go");
+        using (ui.Expander(false, new NoticeMsg(2), "Advanced").Id("advanced").Begin())
         {
-            ui.Text("Proxy settings.").Key(1);
+            ui.Text("Proxy settings.").Id(1);
         }
     }
 
@@ -571,7 +571,7 @@ public class NoticesTests
         await Allocations.AssertNone(bytes);
     }
 
-    // A key on an expander names the whole control; Focus by that key goes on to its header, the part that takes it.
+    // An id on an expander names the whole control; Focus by that id goes on to its header, the part that takes it.
     [Test]
     public async Task FocusFindsAnExpanderByItsKey()
     {
@@ -594,15 +594,15 @@ internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
     protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Banner(NoticeKind.Error, new NoticeMsg(NoticesApp.BannerClosed), key: 1).Begin())
+        using (ui.Banner(NoticeKind.Error, new NoticeMsg(NoticesApp.BannerClosed), id: 1).Begin())
         {
-            using (ui.Paragraph(key: 1).Begin())
+            using (ui.Paragraph(id: 1).Begin())
             {
-                ui.Span("Couldn't open notes.zip.", key: 1).Bold();
-                ui.Span(" It could not be read as an archive.", key: 2);
+                ui.Span("Couldn't open notes.zip.", id: 1).Bold();
+                ui.Span(" It could not be read as an archive.", id: 2);
             }
 
-            ui.Button(new NoticeMsg(NoticesApp.Restart), "Retry", key: 2);
+            ui.Button(new NoticeMsg(NoticesApp.Restart), "Retry", id: 2);
         }
     }
 

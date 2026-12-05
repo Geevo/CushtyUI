@@ -18,9 +18,9 @@ public class WindowCapabilitiesTests
     {
         protected override void Render(Ui<Act> ui)
         {
-            using (ui.TitleBar().Key(1).Begin())
+            using (ui.TitleBar().Id(1).Begin())
             {
-                ui.Text("Notes").Key(1).Grow().Padding(12, 0);
+                ui.Text("Notes").Id(1).Grow().Padding(12, 0);
                 ui.WindowButtons();
             }
         }

@@ -420,7 +420,7 @@ public static class Semantics
 
     /// <summary>
     /// The tree as indented text, one element per line:
-    /// <c>checkbox "Wi-Fi" checked focusable key=3 #12 [16,40 140x24]</c>. Stable across runs for the same
+    /// <c>checkbox "Wi-Fi" checked focusable id=3 #12 [16,40 140x24]</c>. Stable across runs for the same
     /// state, so it can be diffed or checked in.
     /// </summary>
     public static string Dump(IReadOnlyList<SemanticNode> nodes)
@@ -722,7 +722,7 @@ public static class Semantics
 
         if (node.Key is int key)
         {
-            builder.Append(" key=").Append(key.ToString(CultureInfo.InvariantCulture));
+            builder.Append(" id=").Append(key.ToString(CultureInfo.InvariantCulture));
         }
 
         builder.Append(" #").Append(node.VisualId.ToString(CultureInfo.InvariantCulture));

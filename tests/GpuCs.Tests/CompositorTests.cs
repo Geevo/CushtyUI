@@ -454,7 +454,7 @@ public class CompositorTests
         // from the corner of the window, since the trail's edges started at zero.
         var (tree, ui, sink) = ScrollChainAndHoverTests.Make();
         ui.Reset(400, 300);
-        ui.Box().Key(1).Absolute(200, 150).Size(40, 20).Fill(ColorF.White);
+        ui.Box().Id(1).Absolute(200, 150).Size(40, 20).Fill(ColorF.White);
         tree.Update(ui, 0);
         int pill = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
         var to = new System.Numerics.Vector4(260, 150, 40, 20);

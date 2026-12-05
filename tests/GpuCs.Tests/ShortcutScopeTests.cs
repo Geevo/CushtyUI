@@ -30,7 +30,7 @@ public class ShortcutScopeTests
 
         private void PaneOf(Ui<Pane> ui, Pane pane, string notes)
         {
-            using (ui.Card(key: (int)pane).Grow().Padding(12).Gap(8))
+            using (ui.Card(id: (int)pane).Grow().Padding(12).Gap(8))
             {
                 ui.Button(pane, "Find").Shortcut(Keys.F, KeyModifiers.Ctrl);
                 ui.Text(notes);

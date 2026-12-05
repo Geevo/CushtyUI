@@ -236,7 +236,7 @@ public class EffectsTests
             {
                 for (int i = 0; i < 6; i++)
                 {
-                    ui.Box().Key(i + 1).Size(80, 60).Radius(10).Animate(SpringSpec.Smooth)
+                    ui.Box().Id(i + 1).Size(80, 60).Radius(10).Animate(SpringSpec.Smooth)
                         .LinearGradient(
                             raised ? Scenes.Accent : ColorF.White,
                             raised ? new ColorF(0.5f, 0.2f, 0.8f) : new ColorF(0.9f, 0.9f, 0.9f),
@@ -294,11 +294,11 @@ public class EffectsTests
     {
         using var host = Host(ui =>
         {
-            using (var rows = ui.Column().Key(1).Grow().Virtualize(500, 32).Begin())
+            using (var rows = ui.Column().Id(1).Grow().Virtualize(500, 32).Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Row().Key(i).Height(32).Gap(8).Padding(4).Begin())
+                    using (ui.Row().Id(i).Height(32).Gap(8).Padding(4).Begin())
                     {
                         ui.Icon(Icons.All[i % Icons.All.Length])
                             .Size(24, 24)

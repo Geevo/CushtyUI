@@ -47,7 +47,7 @@ public static class ElementChecks
           small-target a control under 24 x 24 px with others close by, hard to hit
           squeezed     text pressed into a box a letter or two wide, ending in … or a word a line
           contrast     text too faint against what's behind it (under 4.5:1, or 3:1 from 24 px)
-          unkeyed      three or more siblings from one line (a loop) with no Key(): state and motion follow places
+          no-id        three or more siblings from one line (a loop) with no Id(): state and motion follow places
           lone-item    a wrapping row whose last line holds one item under fuller lines
           cell-fill    a grid cell's child with a fixed Width() narrower than its neighbours, not filling its cell
           no-padding   text touching the edge of the card or panel it sits on
@@ -863,10 +863,10 @@ public static class ElementChecks
                     problems.Add(Problem(
                         tree,
                         kid,
-                        "unkeyed",
-                        $"and {same - 1} siblings come from one line with no Key(): when one is added, removed or "
+                        "no-id",
+                        $"and {same - 1} siblings come from one line with no Id(): when one is added, removed or "
                             + "moved, the rest take its state (focus, hover, text, motion) by place.",
-                        "give each .Key(id) with something of the item's own (an id, a name), not its index."));
+                        "give each .Id(...) with something of the item's own (an id, a name), not its index."));
                 }
             }
         }

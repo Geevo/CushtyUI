@@ -21,11 +21,11 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Key(1).Padding(20).Gap(8).Begin())
+            using (ui.Row().Id(1).Padding(20).Gap(8).Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
-                    ui.Box().Key(i + 1).Size(32, 32).Fill(ui.Theme.Accent).OnClick(Msg.None); // no name
+                    ui.Box().Id(i + 1).Size(32, 32).Fill(ui.Theme.Accent).OnClick(Msg.None); // no name
                 }
             }
         })
@@ -55,10 +55,10 @@ public class HeadlessScriptTests
         var email = new TextEditor();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
             {
-                ui.TextField(email, "name@example.com").Key(1).Width(240).Label("Email address");
-                ui.Button(Msg.None, "Send invite").Key(2);
+                ui.TextField(email, "name@example.com").Id(1).Width(240).Label("Email address");
+                ui.Button(Msg.None, "Send invite").Id(2);
             }
         })
         { Theme = Theme.Light };
@@ -89,11 +89,11 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Grow().Fill(ui.Theme.Background).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Padding(20).Gap(8).Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
-                    ui.Text($"Row {i}").Key(i + 1).TextColor(ui.Theme.MutedText.WithAlpha(0.3f));
+                    ui.Text($"Row {i}").Id(i + 1).TextColor(ui.Theme.MutedText.WithAlpha(0.3f));
                 }
             }
         })
@@ -115,7 +115,7 @@ public class HeadlessScriptTests
     public async Task APipedSessionEchoesEachCommandAndGoesOnAfterAnError()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SceneApp(ui => ui.Button(Msg.None, "Save").Key(1));
+        var app = new SceneApp(ui => ui.Button(Msg.None, "Save").Id(1));
         using var host = new HeadlessHost(app,
             new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
         var output = new StringWriter();
@@ -135,9 +135,9 @@ public class HeadlessScriptTests
         var app = new SceneApp(ui =>
         {
             bool narrow = ui.Below(500);
-            using (ui.Row().Key(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8).Begin())
             {
-                ui.Text(ui.ByWidth(450, "S", 700, "M", "L")).Key(narrow ? 2 : 1);
+                ui.Text(ui.ByWidth(450, "S", 700, "M", "L")).Id(narrow ? 2 : 1);
             }
         })
         { Theme = Theme.System };
@@ -181,11 +181,11 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).FillWidth().FillHeight().Scroll().Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Begin())
             {
-                ui.Box().Key(1).Size(100, 1500);
-                ui.Box().Key(2).Size(120, 40).Fill(ColorF.FromRgb(0xFF0000)).Role(Role.Button).Label("Far down");
-                ui.Box().Key(3).Size(100, 400);
+                ui.Box().Id(1).Size(100, 1500);
+                ui.Box().Id(2).Size(120, 40).Fill(ColorF.FromRgb(0xFF0000)).Role(Role.Button).Label("Far down");
+                ui.Box().Id(3).Size(100, 400);
             }
         });
         string path = Path.Combine(Path.GetTempPath(), $"gpucs-shot-{Environment.ProcessId}.png");
@@ -287,10 +287,10 @@ public class HeadlessScriptTests
         public int Clicks, Doubles;
         protected override void Render(Ui<LiveScriptTests.LMsg> ui)
         {
-            using (ui.Column().Key(1).Height(300).Scroll().Begin())
+            using (ui.Column().Id(1).Height(300).Scroll().Begin())
             {
-                ui.Box().Key(1).Height(1500).Role(Role.Decoration);
-                ui.Box().Key(2).Size(80, 40)
+                ui.Box().Id(1).Height(1500).Role(Role.Decoration);
+                ui.Box().Id(2).Size(80, 40)
                     .OnClick(new LiveScriptTests.LMsg(1)).OnDoubleClick(new LiveScriptTests.LMsg(2))
                     .Role(Role.Button).Label("Tile");
             }
@@ -330,12 +330,12 @@ public class HeadlessScriptTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(key: 1).FillWidth().FillHeight().Padding(20).Gap(900).Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1).FillWidth().FillHeight().Padding(20).Gap(900).Scroll(ScrollMode.Vertical))
             {
-                ui.Text("Top", key: 1);
-                using (ui.Column(key: 2, label: "Far down").Busy())
+                ui.Text("Top", id: 1);
+                using (ui.Column(id: 2, label: "Far down").Busy())
                 {
-                    ui.Skeleton(key: 1).Width(200);
+                    ui.Skeleton(id: 1).Width(200);
                 }
             }
         }
@@ -407,7 +407,7 @@ public class HeadlessScriptTests
         var follows = new SceneApp(ui =>
         {
             drawnDark = ui.Theme.IsDark;
-            ui.Text("Hi").Key(1);
+            ui.Text("Hi").Id(1);
         })
         { Theme = Theme.System };
         var options = new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts, Render = false };
@@ -450,8 +450,8 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            ui.Box().Key(1).Size(80, 32).OnClick(Msg.None).Role(Role.Button).Label("Again");
-            ui.Text(DateTime.Now.Ticks.ToString()).Key(2); // a string made each render
+            ui.Box().Id(1).Size(80, 32).OnClick(Msg.None).Role(Role.Button).Label("Again");
+            ui.Text(DateTime.Now.Ticks.ToString()).Id(2); // a string made each render
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
         host.Settle();
@@ -724,14 +724,14 @@ public class HeadlessScriptTests
         int madeAt = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
             {
                 for (int i = 0; i < 2; i++)
                 {
                     madeAt = LineHere() + 1; // the line below
-                    using (ui.Column().Key(i + 1).Padding(8).Begin())
+                    using (ui.Column().Id(i + 1).Padding(8).Begin())
                     {
-                        ui.Text($"Card {i}").Key(1);
+                        ui.Text($"Card {i}").Id(1);
                     }
                 }
             }

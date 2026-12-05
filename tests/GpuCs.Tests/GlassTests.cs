@@ -17,48 +17,48 @@ internal static class GlassScene
         ui.Root.LinearGradient(theme.IsDark ? new ColorF(0.10f, 0.12f, 0.30f) : new ColorF(0.55f, 0.75f, 1f),
             theme.IsDark ? new ColorF(0.35f, 0.08f, 0.30f) : new ColorF(1f, 0.80f, 0.70f), 135);
         // The picture behind: bright discs and stripes of text.
-        ui.Box().Key(1).Absolute(30 + state.Shift, 40).Size(150, 150).Radius(75).Fill(new ColorF(1f, 0.55f, 0.10f));
-        ui.Box().Key(2).Absolute(250, 20).Size(120, 120).Radius(60).Fill(new ColorF(0.10f, 0.80f, 0.90f));
-        ui.Box().Key(3).Absolute(330, 180).Size(140, 140).Radius(70).Fill(new ColorF(0.35f, 0.90f, 0.35f));
-        ui.Box().Key(4).Absolute(0, 230).Size(480, 18).Fill(new ColorF(1f, 1f, 1f, 0.85f));
-        ui.Box().Key(5).Absolute(0, 262).Size(480, 6).Fill(new ColorF(0.05f, 0.05f, 0.05f));
-        ui.Text("Glass shows what is behind it").Key(6)
+        ui.Box().Id(1).Absolute(30 + state.Shift, 40).Size(150, 150).Radius(75).Fill(new ColorF(1f, 0.55f, 0.10f));
+        ui.Box().Id(2).Absolute(250, 20).Size(120, 120).Radius(60).Fill(new ColorF(0.10f, 0.80f, 0.90f));
+        ui.Box().Id(3).Absolute(330, 180).Size(140, 140).Radius(70).Fill(new ColorF(0.35f, 0.90f, 0.35f));
+        ui.Box().Id(4).Absolute(0, 230).Size(480, 18).Fill(new ColorF(1f, 1f, 1f, 0.85f));
+        ui.Box().Id(5).Absolute(0, 262).Size(480, 6).Fill(new ColorF(0.05f, 0.05f, 0.05f));
+        ui.Text("Glass shows what is behind it").Id(6)
             .Absolute(12, 300)
             .FontSize(22).TextColor(new ColorF(1f, 0.95f, 0.30f));
 
         if (!state.WithGlass)
         {
-            ui.Box().Key(10).Absolute(60, 70).Size(260, 130).Radius(22).Fill(new ColorF(0.95f, 0.95f, 0.95f));
+            ui.Box().Id(10).Absolute(60, 70).Size(260, 130).Radius(22).Fill(new ColorF(0.95f, 0.95f, 0.95f));
             return;
         }
 
-        Element<Msg> card = ui.Column().Key(10)
+        Element<Msg> card = ui.Column().Id(10)
             .Absolute(60, 70).Size(260, 130).Padding(16).Gap(6)
             .Radius(22);
         using (Glass(ui, card, state).Begin())
         {
             if (state.CardText)
             {
-                ui.Text("Now playing").Key(1).FontSize(18);
-                ui.Text("A card made of glass, its text kept readable").Key(2).FontSize(13).Wrap();
+                ui.Text("Now playing").Id(1).FontSize(18);
+                ui.Text("A card made of glass, its text kept readable").Id(2).FontSize(13).Wrap();
             }
         }
 
-        using (ui.Row().Key(20).Absolute(40, 220).Gap(10).Begin())
+        using (ui.Row().Id(20).Absolute(40, 220).Gap(10).Begin())
         {
             Pill(ui, 1, "Home", state);
             Pill(ui, 2, "Library", state);
             Pill(ui, 3, "Search", state);
         }
 
-        Glass(ui, ui.Box().Key(30).Absolute(380, 60).Size(64, 64).Radius(32), state);
+        Glass(ui, ui.Box().Id(30).Absolute(380, 60).Size(64, 64).Radius(32), state);
     }
 
     private static void Pill(Ui<Msg> ui, int key, string label, GlassSceneState state)
     {
-        using (Glass(ui, ui.Row().Key(key).Size(90, 40).Radius(20), state).Center().Begin())
+        using (Glass(ui, ui.Row().Id(key).Size(90, 40).Radius(20), state).Center().Begin())
         {
-            ui.Text(label).Key(1);
+            ui.Text(label).Id(1);
         }
     }
 

@@ -19,7 +19,7 @@ public class ShuffledContinuationTests
         protected override void Render(Ui<Search> ui)
         {
             ui.Root.Padding(16);
-            ui.Text(Shown, key: 1);
+            ui.Text(Shown, id: 1);
         }
 
         protected override async void Update(UiContext ui, Search message)

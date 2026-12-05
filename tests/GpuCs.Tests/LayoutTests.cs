@@ -22,11 +22,11 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Key(1).FillWidth().Begin())
+        using (ui.Row().Id(1).FillWidth().Begin())
         {
-            ui.Box().Key(1).Grow().Height(10);
-            ui.Box().Key(2).Grow(1000).MaxWidth(100).Height(10);
-            ui.Box().Key(3).Grow().Height(10);
+            ui.Box().Id(1).Grow().Height(10);
+            ui.Box().Id(2).Grow(1000).MaxWidth(100).Height(10);
+            ui.Box().Id(3).Grow().Height(10);
         }
 
         tree.Update(ui, 0);
@@ -42,10 +42,10 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(200, 100);
-        using (ui.Row().Key(1).Width(200).Begin())
+        using (ui.Row().Id(1).Width(200).Begin())
         {
-            ui.Text(new string('x', 100)).Key(1).Ellipsis(); // far wider than the row
-            ui.Box().Key(2).Size(50, 10);
+            ui.Text(new string('x', 100)).Id(1).Ellipsis(); // far wider than the row
+            ui.Box().Id(2).Size(50, 10);
         }
 
         tree.Update(ui, 0);
@@ -62,15 +62,15 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Key(1).Begin())
+        using (ui.Row().Id(1).Begin())
         {
-            ui.Text("Quarterly figures.xlsx").Key(1);
+            ui.Text("Quarterly figures.xlsx").Id(1);
         }
 
-        using (ui.Row().Key(2).Width(200).Begin())
+        using (ui.Row().Id(2).Width(200).Begin())
         {
-            ui.Text("Quarterly figures.xlsx").Key(1).Ellipsis().Shrink(false);
-            ui.Text(new string('x', 100)).Key(2).Ellipsis();
+            ui.Text("Quarterly figures.xlsx").Id(1).Ellipsis().Shrink(false);
+            ui.Text(new string('x', 100)).Id(2).Ellipsis();
         }
 
         tree.Update(ui, 0);
@@ -89,10 +89,10 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Key(1).Width(200).Begin())
+        using (ui.Row().Id(1).Width(200).Begin())
         {
-            ui.Box().Key(1).Size(120, 10);
-            ui.TextField(new TextEditor(), "Find a path longer than the row").Key(2).Grow().MinWidth(0);
+            ui.Box().Id(1).Size(120, 10);
+            ui.TextField(new TextEditor(), "Find a path longer than the row").Id(2).Grow().MinWidth(0);
         }
 
         tree.Update(ui, 0);
@@ -108,12 +108,12 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 200);
-        using (ui.Column().Key(1).Width(200).Begin())
+        using (ui.Column().Id(1).Width(200).Begin())
         {
-            ui.Text("abcd").Key(1);                       // stretched, as the column's items are
-            ui.Text("abcd").Key(2).AlignSelf(Align.End);  // its own width, at the end
-            ui.Text("abcd").Key(3).AlignSelf(Align.Center);
-            ui.Text(new string('x', 400)).Key(4).AlignSelf(Align.Start); // wider than the column: fits it
+            ui.Text("abcd").Id(1);                       // stretched, as the column's items are
+            ui.Text("abcd").Id(2).AlignSelf(Align.End);  // its own width, at the end
+            ui.Text("abcd").Id(3).AlignSelf(Align.Center);
+            ui.Text(new string('x', 400)).Id(4).AlignSelf(Align.Start); // wider than the column: fits it
         }
 
         tree.Update(ui, 0);
@@ -136,16 +136,16 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Key(1).Width(300).Begin())
+        using (ui.Row().Id(1).Width(300).Begin())
         {
-            ui.Box().Key(1).Width(50).Grow().Height(10);
-            ui.Box().Key(2).Width(150).Grow().Height(10);
+            ui.Box().Id(1).Width(50).Grow().Height(10);
+            ui.Box().Id(2).Width(150).Grow().Height(10);
         }
 
-        using (ui.Row().Key(2).Width(300).Begin())
+        using (ui.Row().Id(2).Width(300).Begin())
         {
-            ui.Box().Key(1).Width(0).Grow().MinWidth(200).Height(10); // its min doesn't count until the sharing
-            ui.Box().Key(2).Width(0).Grow().Height(10);
+            ui.Box().Id(1).Width(0).Grow().MinWidth(200).Height(10); // its min doesn't count until the sharing
+            ui.Box().Id(2).Width(0).Grow().Height(10);
         }
 
         tree.Update(ui, 0);
@@ -167,11 +167,11 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Row().Key(1).Width(560).Gap(10).WrapItems(balance: balance).Begin())
+                using (ui.Row().Id(1).Width(560).Gap(10).WrapItems(balance: balance).Begin())
                 {
                     for (int i = 0; i < 7; i++)
                     {
-                        ui.Box().Key(i + 1).Size(80, 40).Role(Role.Button).Label($"Tile {i}");
+                        ui.Box().Id(i + 1).Size(80, 40).Role(Role.Button).Label($"Tile {i}");
                     }
                 }
             });
@@ -196,11 +196,11 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Row().Key(1).Width(620).Gap(10).Begin())
+                using (ui.Row().Id(1).Width(620).Gap(10).Begin())
                 {
                     for (int i = 0; i < 3; i++)
                     {
-                        Element<Msg> card = ui.Column().Key(i + 1).Role(Role.Group).Label($"Card {i}");
+                        Element<Msg> card = ui.Column().Id(i + 1).Role(Role.Group).Label($"Card {i}");
                         using ((share ? card.Share(i == 2 ? 2 : 1) : card.Grow(i == 2 ? 2 : 1)).Begin())
                         {
                             string words = i switch
@@ -209,7 +209,7 @@ public class LayoutTests
                                 1 => "One two three",
                                 _ => "One two three four five six seven eight nine",
                             };
-                            ui.Text(words).Key(1);
+                            ui.Text(words).Id(1);
                         }
                     }
                 }
@@ -244,19 +244,19 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Column().Key(1).Scroll().Grow().Padding(10).Begin())
-                using ((fixedHeight ? ui.Column().Key(1).Height(400) : ui.Column().Key(1)).Gap(10).Begin())
+                using (ui.Column().Id(1).Scroll().Grow().Padding(10).Begin())
+                using ((fixedHeight ? ui.Column().Id(1).Height(400) : ui.Column().Id(1)).Gap(10).Begin())
                 {
-                    using (ui.Column().Key(1).Share().Role(Role.Group).Label("Short").Begin())
+                    using (ui.Column().Id(1).Share().Role(Role.Group).Label("Short").Begin())
                     {
-                        ui.Text("One line").Key(1);
+                        ui.Text("One line").Id(1);
                     }
 
-                    using (ui.Column().Key(2).Share().Role(Role.Group).Label("Tall").Begin())
+                    using (ui.Column().Id(2).Share().Role(Role.Group).Label("Tall").Begin())
                     {
                         for (int i = 0; i < 8; i++)
                         {
-                            ui.Text(i == 7 ? "Last line" : "Another line").Key(i);
+                            ui.Text(i == 7 ? "Last line" : "Another line").Id(i);
                         }
                     }
                 }
@@ -286,7 +286,7 @@ public class LayoutTests
         void Describe(float width)
         {
             ui.Reset(width, 100);
-            ui.Box().Key(1).FillWidth().Height(20).OnResize(Msg.Toggle);
+            ui.Box().Id(1).FillWidth().Height(20).OnResize(Msg.Toggle);
         }
 
         Describe(400);
@@ -356,23 +356,23 @@ public class LayoutTests
             Table.ScrollSideways = Sideways;
             ui.Root.Fill(ui.Theme.Background).Padding(10).Gap(10);
             // A label that grows to push the price to the end, in a box too narrow for both.
-            using (ui.Row().Key(1).Width(BoxWidth).Gap(8).Begin())
+            using (ui.Row().Id(1).Width(BoxWidth).Gap(8).Begin())
             {
-                ui.Text("Estimated cost").Key("label").Grow();
-                ui.Text("$1,831.70").Key("price");
+                ui.Text("Estimated cost").Id("label").Grow();
+                ui.Text("$1,831.70").Id("price");
             }
 
-            ui.Box().Key("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
-            using (ui.Box().Key(3).Width(BoxWidth).Height(120).Begin())
-            using (ChildScope<SubMsg> rows = ui.Table(Table, 3, new SubMsg(2)).Key(1).Label("Files").Begin())
+            ui.Box().Id("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
+            using (ui.Box().Id(3).Width(BoxWidth).Height(120).Begin())
+            using (ChildScope<SubMsg> rows = ui.Table(Table, 3, new SubMsg(2)).Id(1).Label("Files").Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text($"n{row}").Key(1);
-                        ui.Text($"s{row}").Key(2);
-                        ui.Text($"k{row}").Key(3);
+                        ui.Text($"n{row}").Id(1);
+                        ui.Text($"s{row}").Id(2);
+                        ui.Text($"k{row}").Id(3);
                     }
                 }
             }

@@ -37,7 +37,7 @@ public sealed partial class Ui<TMsg>
         Items[outer.Index].Part = ControlPart.Expander;
         Push(outer.Index); // closed with the body, when the app's Begin() on it is disposed
 
-        Element<TMsg> header = RowCore().Key("gpu-cs.expander.header").FillWidth().Gap(8).AlignItems(Align.Center)
+        Element<TMsg> header = RowCore().Id("gpu-cs.expander.header").FillWidth().Gap(8).AlignItems(Align.Center)
             .Padding(inAccordion ? 12 : 8, inAccordion ? 10 : 6)
             .HoverFill(Theme.Hover).PressedFill(Theme.Pressed).OnClick(toggle).Role(Role.Button);
         if (!inAccordion)
@@ -50,13 +50,13 @@ public sealed partial class Ui<TMsg>
         headerDesc.Expanded = open;
         using (header.Begin())
         {
-            Icon(ChevronRightIcon).Key(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(open ? 90 : 0)
+            Icon(ChevronRightIcon).Id(1).Size(16, 16).TextColor(Theme.MutedText).Rotate(open ? 90 : 0)
                 .Role(Role.Decoration);
-            Text(title).Key(2).Grow().Bold();
+            Text(title).Id(2).Grow().Bold();
         }
 
         // The clip springs between no height and the body's; the body keeps its own size inside it.
-        Element<TMsg> clip = ColumnCore().Key("gpu-cs.expander.clip").FillWidth().Clip();
+        Element<TMsg> clip = ColumnCore().Id("gpu-cs.expander.clip").FillWidth().Clip();
         if (!open)
         {
             clip.Height(0).Opacity(0);
@@ -64,7 +64,7 @@ public sealed partial class Ui<TMsg>
         }
 
         Push(clip.Index);
-        Element<TMsg> body = ColumnCore().Key("gpu-cs.expander.body").FillWidth().Gap(8)
+        Element<TMsg> body = ColumnCore().Id("gpu-cs.expander.body").FillWidth().Gap(8)
             .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8));
         Items[body.Index].Part = ControlPart.ExpanderBody;
         Items[body.Index].KeyTo = outer.Index + 1;
@@ -210,15 +210,15 @@ public sealed partial class Ui<TMsg>
         Items[banner.Index].Part = ControlPart.Banner;
         using (banner.Begin())
         {
-            Icon(NoticeIcon(kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
+            Icon(NoticeIcon(kind)).Id("gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
             if (!ownWords)
             {
-                Text(text).Key(NoticeTextKey).Grow().Wrap();
+                Text(text).Id(NoticeTextKey).Grow().Wrap();
             }
 
             if (hasClose)
             {
-                CloseButton(close).Key("gpu-cs.notice.close");
+                CloseButton(close).Id("gpu-cs.notice.close");
             }
         }
 
@@ -241,11 +241,11 @@ public sealed partial class Ui<TMsg>
         Element<TMsg> badge = RowCore().AlignItems(Align.Center);
         using (badge.Begin())
         using (
-            RowCore().Key(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
+            RowCore().Id(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
         {
-            BoxCore().Key(1).Size(6, 6).Radius(3)
+            BoxCore().Id(1).Size(6, 6).Radius(3)
                 .Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(Role.Decoration);
-            Text(text).Key(2).FontSize(Theme.FontSize - 2).Bold().TextColor(Theme.Readable(color, fill));
+            Text(text).Id(2).FontSize(Theme.FontSize - 2).Bold().TextColor(Theme.Readable(color, fill));
         }
 
         return badge;
@@ -364,7 +364,7 @@ public sealed partial class Ui<TMsg>
         Toast toast = entry.Toast;
         ColorF color = NoticeColor(toast.Kind);
         // The slot: it shrinks to nothing as the toast leaves, and the toasts above slide down.
-        Element<TMsg> slot = ColumnCore().Key(toast.Id).FillWidth()
+        Element<TMsg> slot = ColumnCore().Id(toast.Id).FillWidth()
             .Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom)).Clip();
         ref ElementDesc<TMsg> slotDesc = ref Items[slot.Index];
         slotDesc.Part = ControlPart.Toast;
@@ -382,24 +382,24 @@ public sealed partial class Ui<TMsg>
 
         using (slot.Begin())
         {
-            Element<TMsg> card = RowCore().Key(1).FillWidth().Gap(10).AlignItems(Align.Center)
+            Element<TMsg> card = RowCore().Id(1).FillWidth().Gap(10).AlignItems(Align.Center)
                 .Padding(new Edges(12, 10, 6, 10)).Radius(8).Fill(Theme.RaisedSurface).HoverFill(Theme.RaisedSurface)
                 .Border(1, Theme.Border).Shadow(0, 2, 8, new ColorF(0, 0, 0, Theme.IsDark ? 0.4f : 0.14f))
                 .Role(toast.Kind == NoticeKind.Error ? Role.Alert : Role.Notification).LabelledBy(NoticeTextKey);
             using (card.Begin())
             {
-                Icon(NoticeIcon(toast.Kind)).Key("gpu-cs.notice.icon").Size(20, 20).TextColor(color)
+                Icon(NoticeIcon(toast.Kind)).Id("gpu-cs.notice.icon").Size(20, 20).TextColor(color)
                     .Role(Role.Decoration);
-                Text(toast.Text).Key(NoticeTextKey).Grow().Wrap();
+                Text(toast.Text).Id(NoticeTextKey).Grow().Wrap();
                 if (toast.Action is { } action)
                 {
-                    Element<TMsg> button = Text(action).Key("gpu-cs.toast.action").Padding(10, 5).Radius(Theme.Radius)
+                    Element<TMsg> button = Text(action).Id("gpu-cs.toast.action").Padding(10, 5).Radius(Theme.Radius)
                         .Bold().TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
                         .OnClick(changed).Role(Role.Button);
                     ToastPart(button, ControlPart.ToastAction, state, toast.Id);
                 }
 
-                Element<TMsg> close = CloseButton(changed).Key("gpu-cs.notice.close");
+                Element<TMsg> close = CloseButton(changed).Id("gpu-cs.notice.close");
                 ToastPart(close, ControlPart.ToastClose, state, toast.Id);
             }
         }

@@ -142,7 +142,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool ScrollRichToBlock(string key, int block, double now)
     {
-        int root = NodeOfKey(ElementKeys.Of(key));
+        int root = NodeOfKey(ElementIds.Of(key));
         if (root < 0 || _nodes[root].Part != ControlPart.RichText)
         {
             return false;

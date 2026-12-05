@@ -28,23 +28,23 @@ internal sealed class DisabledApp : UiApp<SMsg>
         using (ui.Row().Gap(8).Begin())
         {
             ui.Text("Save")
-                .Key(1)
+                .Id(1)
                 .Padding(8, 4)
                 .Fill(Scenes.Accent)
                 .OnClick(new SMsg(Act.Save))
                 .Disabled(SaveOff)
                 .Tooltip("Writes to disk");
-            ui.Text("Cancel").Key(2).Padding(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
+            ui.Text("Cancel").Id(2).Padding(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
         }
 
-        using (ui.Column().Key(3).Gap(6).Disabled(GroupOff).Begin())
+        using (ui.Column().Id(3).Gap(6).Disabled(GroupOff).Begin())
         {
-            ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Key(4);
-            ui.Slider(Volume, new SMsg(Act.Volume)).Key(5).Width(160).Label("Volume");
-            ui.TextField(Name).Key(6).Width(160).Label("Name");
+            ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Id(4);
+            ui.Slider(Volume, new SMsg(Act.Volume)).Id(5).Width(160).Label("Volume");
+            ui.TextField(Name).Id(6).Width(160).Label("Name");
         }
 
-        ui.Image(TestImages.Badge).Key(7).Size(24, 24).Label("Logo");
+        ui.Image(TestImages.Badge).Id(7).Size(24, 24).Label("Logo");
     }
 
     protected override void Update(UiContext ui, SMsg message)
@@ -185,10 +185,10 @@ public class DisabledTests
 
             string dump = host.Dump();
             await Assert.That(dump)
-                .Contains("button \"Save\" description=\"Writes to disk\" disabled opacity=0.4 key=1");
-            await Assert.That(dump).Contains("checkbox \"Wi-Fi\" unchecked disabled opacity=0.4 key=4");
-            await Assert.That(dump).Contains("slider \"Volume\" value=5 range=0..10 disabled opacity=0.4 key=5");
-            await Assert.That(dump).Contains("button \"Cancel\" focusable key=2");
+                .Contains("button \"Save\" description=\"Writes to disk\" disabled opacity=0.4 id=1");
+            await Assert.That(dump).Contains("checkbox \"Wi-Fi\" unchecked disabled opacity=0.4 id=4");
+            await Assert.That(dump).Contains("slider \"Volume\" value=5 range=0..10 disabled opacity=0.4 id=5");
+            await Assert.That(dump).Contains("button \"Cancel\" focusable id=2");
 
             // Tooltips still explain a disabled control.
             host.PointerMove(30, 14);
@@ -206,9 +206,9 @@ public class DisabledTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(key: 1, label: "Page").Width(400).Height(400).Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1, label: "Page").Width(400).Height(400).Scroll(ScrollMode.Vertical))
             {
-                using (ui.Column(key: 1, label: "Pane")
+                using (ui.Column(id: 1, label: "Pane")
                     .Width(200).Height(300).Shrink(false)
                     .Scroll(ScrollMode.Vertical)
                     .Scrollbars()
@@ -216,18 +216,18 @@ public class DisabledTests
                 {
                     for (int row = 0; row < 100; row++)
                     {
-                        ui.Text("Row").Key(row).Height(30);
+                        ui.Text("Row").Id(row).Height(30);
                     }
                 }
 
-                ui.Box(key: 2).Height(1000).Shrink(false);
+                ui.Box(id: 2).Height(1000).Shrink(false);
             }
 
             if (AskOpen)
             {
-                using (ui.Dialog(key: 2, label: "Discard changes?").OnDismiss(0))
+                using (ui.Dialog(id: 2, label: "Discard changes?").OnDismiss(0))
                 {
-                    ui.Text("Your edits will be lost.").Key(1);
+                    ui.Text("Your edits will be lost.").Id(1);
                 }
             }
         }

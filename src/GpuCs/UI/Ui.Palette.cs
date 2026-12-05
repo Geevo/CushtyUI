@@ -67,7 +67,7 @@ public sealed partial class Ui<TMsg>
             .OnDismiss(close);
         using (dialog.Begin())
         {
-            Element<TMsg> box = RowCore().Key(PaletteSearchKey).Label("Search commands")
+            Element<TMsg> box = RowCore().Id(PaletteSearchKey).Label("Search commands")
                 .MinHeight(40).Padding(10, 0).Gap(8).AlignItems(Align.Center)
                 .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(Theme.Field);
             ref ElementDesc<TMsg> boxDesc = ref Items[box.Index];
@@ -76,8 +76,8 @@ public sealed partial class Ui<TMsg>
             boxDesc.Control = combo;
             using (box.Begin())
             {
-                Icon(Icons.Search).Key(1).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
-                FieldText(state.Query, placeholder ?? "Type a command", false, combo, default).Key(2);
+                Icon(Icons.Search).Id(1).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
+                FieldText(state.Query, placeholder ?? "Type a command", false, combo, default).Id(2);
             }
 
             PaletteList(state, commands);
@@ -167,7 +167,7 @@ public sealed partial class Ui<TMsg>
 
     private void PaletteList(PaletteState state, IReadOnlyList<PaletteCommand<TMsg>> commands)
     {
-        Element<TMsg> holder = ColumnCore().Key(PaletteListKey).Label("Commands").FillWidth();
+        Element<TMsg> holder = ColumnCore().Id(PaletteListKey).Label("Commands").FillWidth();
         ref ElementDesc<TMsg> holderDesc = ref Items[holder.Index];
         holderDesc.Part = ControlPart.ComboList;
         holderDesc.Control = state.Combo;
@@ -176,13 +176,13 @@ public sealed partial class Ui<TMsg>
         {
             if (state.ShownCount == 0)
             {
-                Text("No commands match").Key(2).Padding(10, 8).TextColor(Theme.MutedText);
+                Text("No commands match").Id(2).Padding(10, 8).TextColor(Theme.MutedText);
                 return;
             }
 
             int shown = Math.Min(state.ShownCount, PaletteVisibleRows);
             bool scrolls = state.ShownCount > PaletteVisibleRows;
-            Element<TMsg> list = ColumnCore().Key(1).FillWidth().Height(shown * PaletteRowHeight)
+            Element<TMsg> list = ColumnCore().Id(1).FillWidth().Height(shown * PaletteRowHeight)
                 .Virtualize(state.ShownCount, PaletteRowHeight).Scrollbars(gutter: scrolls);
             Items[list.Index].Control = state.Combo;
             using ChildScope<TMsg> rows = list.Begin();
@@ -201,7 +201,7 @@ public sealed partial class Ui<TMsg>
         PaletteState state, in PaletteCommand<TMsg> command, ReadOnlySpan<char> query, int index, bool recent)
     {
         bool active = index == state.Active;
-        Element<TMsg> row = RowCore().Key(index).Height(PaletteRowHeight).Padding(10, 0).Gap(10)
+        Element<TMsg> row = RowCore().Id(index).Height(PaletteRowHeight).Padding(10, 0).Gap(10)
             .AlignItems(Align.Center).Radius(MathF.Max(0, Theme.Radius - 2))
             .Fill(active ? Theme.Selection : ColorF.Transparent).HoverFill(active ? Theme.Selection : Theme.Hover)
             .OnClick(command.Run).Role(Role.Option, active).Label(command.Name);
@@ -221,27 +221,27 @@ public sealed partial class Ui<TMsg>
         {
             if (command.Icon is { } icon)
             {
-                Icon(icon).Key(1).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
+                Icon(icon).Id(1).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
             }
             else if (state.AnyIcon)
             {
                 // Names line up under each other when some commands have an icon and this one hasn't.
-                BoxCore().Key(1).Size(16, 16).Role(Role.Decoration);
+                BoxCore().Id(1).Size(16, 16).Role(Role.Decoration);
             }
 
             PaletteName(command.Name, query);
             if (aside != null)
             {
-                Text(aside).Key(4).Shrink().Ellipsis().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText)
+                Text(aside).Id(4).Shrink().Ellipsis().FontSize(Theme.FontSize - 1).TextColor(Theme.MutedText)
                     .Role(Role.Decoration);
             }
 
             if (!command.Shortcut.IsNone)
             {
                 Span<char> keys = stackalloc char[32];
-                using (RowCore().Key(5).Padding(6, 1).Radius(4).Border(1, Theme.Border).Role(Role.Decoration).Begin())
+                using (RowCore().Id(5).Padding(6, 1).Radius(4).Border(1, Theme.Border).Role(Role.Decoration).Begin())
                 {
-                    Text(keys[..command.Shortcut.Format(keys)]).Key(1).FontSize(Theme.FontSize - 2)
+                    Text(keys[..command.Shortcut.Format(keys)]).Id(1).FontSize(Theme.FontSize - 2)
                         .TextColor(Theme.MutedText);
                 }
             }
@@ -253,18 +253,18 @@ public sealed partial class Ui<TMsg>
     {
         if (query.IsEmpty || name.Length > PaletteMarkedLength)
         {
-            Text(name).Key(2).Grow().Ellipsis();
+            Text(name).Id(2).Grow().Ellipsis();
             return;
         }
 
         Span<bool> matched = stackalloc bool[name.Length];
         if (PaletteState.Score(name, query, matched) < 0 || matched.IndexOf(true) < 0)
         {
-            Text(name).Key(2).Grow().Ellipsis();
+            Text(name).Id(2).Grow().Ellipsis();
             return;
         }
 
-        using (ParagraphCore().Key(3).Grow().Ellipsis().Begin())
+        using (ParagraphCore().Id(3).Grow().Ellipsis().Begin())
         {
             ReadOnlySpan<char> text = name;
             int run = 0;
@@ -277,7 +277,7 @@ public sealed partial class Ui<TMsg>
                     end++;
                 }
 
-                Span(text[start..end]).Key(run++).Bold(bold);
+                Span(text[start..end]).Id(run++).Bold(bold);
                 start = end;
             }
         }

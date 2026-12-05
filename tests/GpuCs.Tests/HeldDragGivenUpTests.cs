@@ -28,7 +28,7 @@ public class HeldDragGivenUpTests
             if (Shown)
             {
                 ui.Box()
-                    .Key(1)
+                    .Id(1)
                     .Size(120, 60)
                     .Fill(ui.Theme.Surface)
                     .Label("Pad")
@@ -39,9 +39,9 @@ public class HeldDragGivenUpTests
 
             if (DialogOpen)
             {
-                using (ui.Dialog().Key(2).OnDismiss(Act.Close).Label("Note").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Act.Close).Label("Note").Begin())
                 {
-                    ui.Button(Act.Close, "Close", key: 1);
+                    ui.Button(Act.Close, "Close", id: 1);
                 }
             }
         }

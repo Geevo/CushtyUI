@@ -26,20 +26,20 @@ internal sealed class TableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Key(1).Padding(8).Begin())
+        using (ui.Row().Id(1).Padding(8).Begin())
         {
-            ui.Button(new TableMsg(9), "Before").Key(1);
+            ui.Button(new TableMsg(9), "Before").Id(1);
         }
 
-        using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1)).Key(2).Label("Files").Begin())
+        using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1)).Id(2).Label("Files").Begin())
         {
             for (int row = rows.First; row < rows.End; row++)
             {
                 using (ui.TableRow(Table, row).Begin())
                 {
-                    ui.Text(Name(row)).Key(1);
-                    ui.Text(Size(row)).Key(2);
-                    ui.Text("File").Key(3);
+                    ui.Text(Name(row)).Id(1);
+                    ui.Text(Size(row)).Id(2);
+                    ui.Text("File").Id(3);
                 }
             }
         }
@@ -91,15 +91,15 @@ internal sealed class KeyedTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        ui.Button(new TableMsg(2), "Last").Key("last");
-        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Key("files").Label("Files").Begin())
+        ui.Button(new TableMsg(2), "Last").Id("last");
+        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Id("files").Label("Files").Begin())
         {
             for (int row = rows.First; row < rows.End; row++)
             {
                 using (ui.TableRow(Table, row).Begin())
                 {
-                    ui.Text(TableApp.Name(row)).Key(1);
-                    ui.Text(TableApp.Size(row)).Key(2);
+                    ui.Text(TableApp.Name(row)).Id(1);
+                    ui.Text(TableApp.Size(row)).Id(2);
                 }
             }
         }
@@ -140,14 +140,14 @@ internal sealed class TypeAheadTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Key("fruit").Label("Fruit").Begin())
+        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Id("fruit").Label("Fruit").Begin())
         {
             for (int row = rows.First; row < rows.End; row++)
             {
                 using (ui.TableRow(Table, row).Begin())
                 {
-                    ui.Text(Names[row]).Key(1);
-                    ui.Text(TableApp.Size(row)).Key(2);
+                    ui.Text(Names[row]).Id(1);
+                    ui.Text(TableApp.Size(row)).Id(2);
                 }
             }
         }
@@ -168,15 +168,15 @@ internal sealed class StripedTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ChildScope<TableMsg> rows = ui.Table(Table, 20, new TableMsg(1)).Key("files").Label("Files").Begin())
+        using (ChildScope<TableMsg> rows = ui.Table(Table, 20, new TableMsg(1)).Id("files").Label("Files").Begin())
         {
             for (int row = rows.First; row < rows.End; row++)
             {
                 ColorF? stripe = row % 2 == 1 ? ui.Theme.Accent : null;
                 using (ui.TableRow(Table, row).Fill(stripe))
                 {
-                    ui.Text(TableApp.Name(row)).Key(1);
-                    ui.Text(TableApp.Size(row)).Key(2);
+                    ui.Text(TableApp.Name(row)).Id(1);
+                    ui.Text(TableApp.Size(row)).Id(2);
                 }
             }
         }
@@ -202,7 +202,7 @@ internal sealed class NarrowTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ChildScope<TableMsg> rows = ui.Table(Table, 3, new TableMsg(1)).Key("found").Label("Found").Begin())
+        using (ChildScope<TableMsg> rows = ui.Table(Table, 3, new TableMsg(1)).Id("found").Label("Found").Begin())
         {
             for (int row = rows.First; row < rows.End; row++)
             {
@@ -210,7 +210,7 @@ internal sealed class NarrowTableApp : UiApp<TableMsg>
                 {
                     for (int column = 0; column < 6; column++)
                     {
-                        ui.Text("x").Key(column);
+                        ui.Text("x").Id(column);
                     }
                 }
             }
@@ -475,8 +475,8 @@ public class TableTests
         { RowHeight = 48, FitRows = true, Selectable = false };
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Grow().Scroll().Begin())
-            using (ui.Column().Key(1).Padding(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
+            using (ui.Column().Id(1).Grow().Scroll().Begin())
+            using (ui.Column().Id(1).Padding(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
             {
                 using (var rows = ui.Table(table, names.Length, Msg.None).Begin())
                 {
@@ -484,20 +484,20 @@ public class TableTests
                     {
                         using (ui.TableRow(table, row).Begin())
                         {
-                            using (ui.Column().Key(1).Begin())
+                            using (ui.Column().Id(1).Begin())
                             {
-                                ui.Text(names[row]).Key(1);
-                                ui.Text($"{names[row].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Key(2)
+                                ui.Text(names[row]).Id(1);
+                                ui.Text($"{names[row].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Id(2)
                                     .TextColor(ui.Theme.MutedText);
                             }
 
-                            ui.Text("Editor").Key(2);
-                            ui.Text("Active").Key(3);
+                            ui.Text("Editor").Id(2);
+                            ui.Text("Active").Id(3);
                         }
                     }
                 }
 
-                ui.Text("4 members").Key(2);
+                ui.Text("4 members").Id(2);
             }
         })
         { Theme = Theme.Light };
@@ -583,7 +583,7 @@ public class TableTests
             .IsEqualTo("");
     }
 
-    // A key on a table names the whole control, so ScrollToRow and Focus by that key go on to its rows, which are
+    // An id on a table names the whole control, so ScrollToRow and Focus by that id go on to its rows, which are
     // the list that scrolls and takes the focus.
     [Test]
     public async Task ScrollToRowAndFocusFindATableByItsKey()

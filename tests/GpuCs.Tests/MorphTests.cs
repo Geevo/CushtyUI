@@ -24,23 +24,23 @@ internal static class MorphScene
             theme.IsDark ? new ColorF(0.30f, 0.10f, 0.28f) : new ColorF(1f, 0.88f, 0.80f), 135);
         if (!state.Open)
         {
-            using (ui.Box().Key(1)
+            using (ui.Box().Id(1)
                 .Absolute(Button.X, Button.Y).Size(Button.Width, Button.Height)
                 .Radius(28).Fill(theme.Accent)
                 .Center().Morph("player").Begin())
             {
-                ui.Text("+").Key(1).FontSize(26).TextColor(theme.OnAccent);
+                ui.Text("+").Id(1).FontSize(26).TextColor(theme.OnAccent);
             }
         }
         else
         {
-            using (ui.Column().Key(2)
+            using (ui.Column().Id(2)
                 .Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Padding(18).Gap(8)
                 .Fill(theme.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player")
                 .Begin())
             {
-                ui.Text("Now playing").Key(1).FontSize(20);
-                ui.Text("The button opened into this panel and closes back into it.").Key(2).Wrap();
+                ui.Text("Now playing").Id(1).FontSize(20);
+                ui.Text("The button opened into this panel and closes back into it.").Id(2).Wrap();
             }
         }
     }
@@ -138,16 +138,16 @@ public class MorphTests
         var state = new MorphState();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Key(1).Width(400).Height(40).Animate(ElementTree<Msg>.MorphSpring).Begin())
+            using (ui.Row().Id(1).Width(400).Height(40).Animate(ElementTree<Msg>.MorphSpring).Begin())
             {
-                ui.Text("A new version is ready.").Key(1).Grow();
+                ui.Text("A new version is ready.").Id(1).Grow();
                 if (state.Open)
                 {
-                    ui.Spinner().Key(5).Size(18, 18);
+                    ui.Spinner().Id(5).Size(18, 18);
                 }
                 else
                 {
-                    ui.Button(Msg.Inner, "Restart").Key(5);
+                    ui.Button(Msg.Inner, "Restart").Id(5);
                 }
             }
         });
@@ -202,7 +202,7 @@ public class MorphTests
         {
             if (!state.Open)
             {
-                ui.Box().Key(1).Size(50, 50).Fill(new ColorF(1, 0, 0)).Morph("alone");
+                ui.Box().Id(1).Size(50, 50).Fill(new ColorF(1, 0, 0)).Morph("alone");
             }
         });
         using var host = new HeadlessHost(app,

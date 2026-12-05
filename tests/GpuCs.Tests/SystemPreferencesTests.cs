@@ -17,8 +17,8 @@ public class SystemPreferencesTests
         return new SceneApp(ui =>
         {
             ui.Root.Fill(ui.Theme.Background).Direction(Axis.Row).Gap(8).Padding(16); // texts their own width
-            ui.Text("Shopping list").Key(1);
-            ui.Text("Total").Key(2).FontSize(20);
+            ui.Text("Shopping list").Id(1);
+            ui.Text("Total").Id(2).FontSize(20);
         });
     }
 

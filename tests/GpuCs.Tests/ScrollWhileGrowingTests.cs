@@ -30,13 +30,13 @@ public class ScrollWhileGrowingTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (var rows = ui.Column().Key("chat").Role(Role.List).Label("Chat")
+            using (var rows = ui.Column().Id("chat").Role(Role.List).Label("Chat")
                 .Width(300).Height(ListHeight).Gap(4)
                 .Virtualize(Rows, new SubMsg(0)).Scrollbars().Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text(Messages[i]).Key(i).Wrap();
+                    ui.Text(Messages[i]).Id(i).Wrap();
                 }
             }
         }

@@ -35,7 +35,7 @@ internal sealed class CommandApp : UiApp
         {
             for (int tab = 0; tab < 3; tab++)
             {
-                ui.Tab(tab == Shown, ShowCommand(tab), Names[tab]).Key(tab);
+                ui.Tab(tab == Shown, ShowCommand(tab), Names[tab]).Id(tab);
             }
         }
 
@@ -82,15 +82,15 @@ internal sealed class QuietTableApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         ShownSelected = Checksums.SelectedCount;
-        using (Element<Command> table = ui.Table(Checksums, 20, key: "checksums", label: "Checksums").Grow())
+        using (Element<Command> table = ui.Table(Checksums, 20, id: "checksums", label: "Checksums").Grow())
         {
             VirtualWindow rows = table.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
                 using (ui.TableRow(Checksums, row))
                 {
-                    ui.Text($"file {row}.txt", key: 1);
-                    ui.Text("1c291ca3", key: 2);
+                    ui.Text($"file {row}.txt", id: 1);
+                    ui.Text("1c291ca3", id: 2);
                 }
             }
         }
@@ -275,10 +275,10 @@ internal sealed class InvitePage(UiApp app)
 
     public void Render(Ui<Command> ui)
     {
-        ui.Button(InviteCommand, "Invite").Key("invite");
+        ui.Button(InviteCommand, "Invite").Id("invite");
         if (_inviting)
         {
-            ui.TextField(_email).Key("email").Label("Email");
+            ui.TextField(_email).Id("email").Label("Email");
         }
     }
 }

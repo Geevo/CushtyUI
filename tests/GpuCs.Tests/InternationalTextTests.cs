@@ -131,7 +131,7 @@ public class InternationalTextTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(20);
-            using (ui.Column(key: 1, role: Role.Group, label: "Code").Width(400))
+            using (ui.Column(id: 1, role: Role.Group, label: "Code").Width(400))
             {
                 var style = new RichTextStyle { CodeFill = new ColorF(0, 0, 0, 1) };
                 ui.CodeBlock("\"שלום\" + name;\nnext();", style: style);
@@ -175,7 +175,7 @@ public class InternationalTextTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(20);
-            ui.Text("שלום.txt", key: 1, role: Role.Group, label: "Name")
+            ui.Text("שלום.txt", id: 1, role: Role.Group, label: "Name")
                 .Width(400)
                 .TextColor(new ColorF(1, 1, 1, 1));
         }

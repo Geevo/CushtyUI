@@ -59,7 +59,7 @@ internal sealed class DragApp : UiApp<DMsg>
                 OverList = list;
             }
 
-            using (ui.Column().Key(list + 1).Width(200).Height(300).Scroll().Gap(0).Fill(Scenes.Panel)
+            using (ui.Column().Id(list + 1).Width(200).Height(300).Scroll().Gap(0).Fill(Scenes.Panel)
                 .OnDrop(listDrop).Label(list == 0 ? "Inbox" : "Archive").Disabled(list == 1 && ArchiveOff).Begin())
             {
                 List<int> items = Lists[list];
@@ -73,7 +73,7 @@ internal sealed class DragApp : UiApp<DMsg>
                         (OverRow, OverRowList) = (i, list);
                     }
 
-                    ui.Text(Names[id]).Key(id)
+                    ui.Text(Names[id]).Id(id)
                         .Height(30).Padding(8, 6)
                         .Fill(over ? Scenes.Accent : Scenes.Panel)
                         .Draggable(id).OnClick(new DMsg(DAct.Open, list, id))
@@ -84,7 +84,7 @@ internal sealed class DragApp : UiApp<DMsg>
 
         var files = new DMsg(DAct.Files);
         OverFiles = ui.IsDragOver(files);
-        using (ui.Box().Key(3)
+        using (ui.Box().Id(3)
             .Size(150, 100)
             .Fill(OverFiles ? Scenes.Accent : Scenes.Panel)
             .OnFileDrop(files).Label("Attachments").Begin())
@@ -94,15 +94,15 @@ internal sealed class DragApp : UiApp<DMsg>
 
         if (Asking)
         {
-            using (ui.Dialog(key: 4, label: "Saving").Begin())
+            using (ui.Dialog(id: 4, label: "Saving").Begin())
             {
-                ui.Button(new DMsg(DAct.None), "Done").Key(1);
+                ui.Button(new DMsg(DAct.None), "Done").Id(1);
             }
         }
 
         if (ui.Drag.Active && !ui.Drag.External)
         {
-            using (ui.DragPreview().Key("preview")
+            using (ui.DragPreview().Id("preview")
                 .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
                 .Opacity(0.85f).Fill(Scenes.Accent).Begin())
             {
@@ -505,15 +505,15 @@ public class DragTests
 
         private static void Face(Ui<DMsg> ui)
         {
-            ui.Text("Pick a typeface").Key(1).FontSize(15).Bold();
-            ui.Text("Nov 24, two steps").Key(2).FontSize(12);
+            ui.Text("Pick a typeface").Id(1).FontSize(15).Bold();
+            ui.Text("Nov 24, two steps").Id(2).FontSize(12);
             // The clock 28.4 px in: half a device pixel at 1.25, where float error rounded it either way as the card
             // moved.
-            using (ui.Row().Key(3).Gap(6.4f).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(3).Gap(6.4f).AlignItems(Align.Center).Begin())
             {
-                ui.Box().Key(1).Size(10, 10).Radius(5).Fill(Scenes.Accent);
-                ui.Icon(Clock).Key(2).Size(14, 14).TextColor(new ColorF(0.8f, 0.8f, 0.85f));
-                ui.Text("Nov 24").Key(3).FontSize(12);
+                ui.Box().Id(1).Size(10, 10).Radius(5).Fill(Scenes.Accent);
+                ui.Icon(Clock).Id(2).Size(14, 14).TextColor(new ColorF(0.8f, 0.8f, 0.85f));
+                ui.Text("Nov 24").Id(3).FontSize(12);
             }
         }
 
@@ -524,7 +524,7 @@ public class DragTests
         protected override void Render(Ui<DMsg> ui)
         {
             ui.Root.Padding(20).Fill(new ColorF(1, 1, 1));
-            using (ui.Column().Key(1)
+            using (ui.Column().Id(1)
                 .Size(180, 90).Padding(12).Gap(6)
                 .Radius(10).Fill(Scenes.Panel).Morph(77).Draggable(1).Begin())
             {
@@ -533,8 +533,8 @@ public class DragTests
 
             if (ui.Drag.Active)
             {
-                using (ui.DragPreview().Key(2).Begin())
-                using (ui.Column().Key(1)
+                using (ui.DragPreview().Id(2).Begin())
+                using (ui.Column().Id(1)
                     .Size(180, 90).Padding(12).Gap(6)
                     .Radius(10).Fill(Scenes.Panel).Scale(1.03f).Morph(77).Begin())
                 {
@@ -615,12 +615,12 @@ internal sealed class DropHintApp : UiApp<HintMsg>
         ui.Text("Archive");
         if (Twin)
         {
-            ui.Button(new HintMsg(HintAct.Leave), "Drop to extract", key: "twin");
+            ui.Button(new HintMsg(HintAct.Leave), "Drop to extract", id: "twin");
         }
 
         if (Hinting)
         {
-            using (ui.Box().Key("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
+            using (ui.Box().Id("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
                 .OnFileDrop(new HintMsg(HintAct.Files)).Begin())
             {
                 ui.Text("Drop to extract");

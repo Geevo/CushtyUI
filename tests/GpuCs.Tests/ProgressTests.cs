@@ -21,25 +21,25 @@ public class ProgressTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(12).Gap(8);
-            ui.Progress(state.Value).Key(1).Width(200).Label("Upload");
-            using (ui.Column().Key(2).Height(120).Scroll().Gap(4).Begin())
+            ui.Progress(state.Value).Id(1).Width(200).Label("Upload");
+            using (ui.Column().Id(2).Height(120).Scroll().Gap(4).Begin())
             {
-                using (ui.Row().Key(1).Height(30).Opacity(state.Faded ? 0 : 1).Begin())
+                using (ui.Row().Id(1).Height(30).Opacity(state.Faded ? 0 : 1).Begin())
                 {
                     if (state.Spinner)
                     {
-                        ui.Spinner().Key(1).Label("Loading");
+                        ui.Spinner().Id(1).Label("Loading");
                     }
 
                     if (state.Bar)
                     {
-                        ui.Progress().Key(2).Width(160).Label("Working");
+                        ui.Progress().Id(2).Width(160).Label("Working");
                     }
                 }
 
                 for (int i = 0; i < 20; i++)
                 {
-                    ui.Text($"Row {i}").Key(10 + i).Height(24);
+                    ui.Text($"Row {i}").Id(10 + i).Height(24);
                 }
             }
         });
@@ -224,12 +224,12 @@ public class ProgressTests
         {
             renders++;
             ui.Root.Padding(20);
-            using (ui.Row().Key(1).Gap(12).Padding(0, 10).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(1).Gap(12).Padding(0, 10).AlignItems(Align.Center).Begin())
             {
                 for (int dot = 0; dot < 3; dot++)
                 {
                     ui.Box()
-                        .Key(dot + 1)
+                        .Id(dot + 1)
                         .Size(10, 10)
                         .Radius(5)
                         .Fill(Theme.Dark.Accent)

@@ -175,8 +175,8 @@ internal sealed class OneButtonMainApp : UiApp<WMsg>
 
     protected override void Render(Ui<WMsg> ui)
     {
-        ui.Button(new WMsg(WAct.OpenSettings), "Open Preview").Key(1);
-        ui.Button(new WMsg(WAct.OpenDialog), "Open Discard").Key(2);
+        ui.Button(new WMsg(WAct.OpenSettings), "Open Preview").Id(1);
+        ui.Button(new WMsg(WAct.OpenDialog), "Open Discard").Id(2);
     }
 
     protected override void Update(UiContext ui, WMsg message)
@@ -188,7 +188,7 @@ internal sealed class OneButtonMainApp : UiApp<WMsg>
 
 internal sealed class OneButtonApp(OneButtonMainApp main, string name) : UiApp<SetMsg>
 {
-    protected override void Render(Ui<SetMsg> ui) => ui.Button(new SetMsg(SetAct.Apply), name).Key(1);
+    protected override void Render(Ui<SetMsg> ui) => ui.Button(new SetMsg(SetAct.Apply), name).Id(1);
 
     protected override void Update(UiContext ui, SetMsg message) =>
         main.Presses[name] = main.Presses.GetValueOrDefault(name) + 1;
@@ -208,11 +208,11 @@ internal sealed class SwapButtonApp : UiApp<SetMsg>
 
     protected override void Render(Ui<SetMsg> ui)
     {
-        ui.Text("Buttons").Key(10);
+        ui.Text("Buttons").Id(10);
         int key = Shown == "Preview" ? 1 : 2;
         if (Shown != null)
         {
-            ui.Button(new SetMsg(SetAct.Apply), Shown).Key(key);
+            ui.Button(new SetMsg(SetAct.Apply), Shown).Id(key);
         }
     }
 

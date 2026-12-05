@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Writes src/GpuCs/UI/Ui.Settings.g.cs: each element call with what the element is as named arguments.
 
-A call takes what the element is: its own content (a Text's text, a Button's command and label), and its key, role
-and name, `ui.Button(SaveCommand, "Save", key: 2)`. How it's laid out, how it looks and what it does are chained after
-it, `ui.Row(key: id).Gap(10).Fill(theme.Surface)`. The calls are written once here, so their identity settings can't
+A call takes what the element is: its own content (a Text's text, a Button's command and label), and its id, role
+and name, `ui.Button(SaveCommand, "Save", id: "save")`. How it's laid out, how it looks and what it does are chained after
+it, `ui.Row(id: note.Id).Gap(10).Fill(theme.Surface)`. The calls are written once here, so their identity settings can't
 drift apart. A container (a Row, a Card) opens as it's made and `using` closes it. Run it after changing a list below:
 
     python3 eng/ui-settings.py
@@ -15,15 +15,15 @@ import pathlib
 # What every element call takes besides its own parameters: its name, its type, and what it does to the element
 # `element` when given.
 SETTINGS = [
-    ("key", "ElementKey?", "element.SetKey(key.Value.Value)"),
+    ("id", "ElementId?", "element.SetId(id.Value.Value)"),
     ("role", "Role?", "element.Role(role.Value)"),
     ("label", "string?", "element.Label(label)"),
 ]
 
 # An element call: its name, its own parameters (declaration, then how they're passed on), whether it opens, and
 # the attributes its first parameter carries. Each one's body is the method named <Name>Core.
-# Calls that key their element themselves, so GPUCS004 doesn't ask for a key in a loop.
-KEYED = {"TableRow"}
+# Calls that give their element an id themselves, so GPUCS004 doesn't ask for one in a loop.
+SETS_ID = {"TableRow"}
 
 # The setters a value that may be absent goes to: its name, the type it takes, and how a given value is passed on.
 # Each gets an overload taking the type as nullable that does nothing for null, so a setting worked out in a local
@@ -286,8 +286,8 @@ def main():
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [call[0] for call in CALLS].count(name) == 1:
             cref = f"{name}Core"
         write(f'    /// <inheritdoc cref="{cref}"/>')
-        if name in KEYED:
-            write("    [Keyed]")
+        if name in SETS_ID:
+            write("    [SetsId]")
         if opens:
             write("    [Opens]")
         write(f"    public Element<TMsg> {name}(")

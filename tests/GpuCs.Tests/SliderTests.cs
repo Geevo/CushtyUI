@@ -38,7 +38,7 @@ public class SliderTests
         {
             ui.Reset(400, 300);
             ui.Root.Padding(10).AlignItems(Align.Start);
-            ui.Slider(volume, Msg.Toggle).Key(1).Width(216);
+            ui.Slider(volume, Msg.Toggle).Id(1).Width(216);
         }
 
         Describe();

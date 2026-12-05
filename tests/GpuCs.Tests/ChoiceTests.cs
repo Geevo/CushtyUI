@@ -21,11 +21,11 @@ internal sealed class RadioApp : UiApp<Pick>
     {
         ui.Root.Padding(12).Gap(8);
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
-        using (ui.RadioGroup().Label("Size").Key(1).Begin())
+        using (ui.RadioGroup().Label("Size").Id(1).Begin())
         {
             for (int i = 0; i < Sizes.Length; i++)
             {
-                ui.Radio(Selected == i, new Pick(i), Sizes[i]).Key(10 + i).Disabled(i == 1);
+                ui.Radio(Selected == i, new Pick(i), Sizes[i]).Id(10 + i).Disabled(i == 1);
             }
         }
 
@@ -71,7 +71,7 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
         }
 
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
-        ui.Select(Country, Countries, new Pick(0)).Key(1).Width(140).Label("Country");
+        ui.Select(Country, Countries, new Pick(0)).Id(1).Width(140).Label("Country");
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("After");
     }
 
@@ -98,20 +98,20 @@ internal sealed class TabsApp : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Padding(12).Gap(8);
-        using (ui.Tabs().Key(1).Label("Folders").Begin())
+        using (ui.Tabs().Id(1).Label("Folders").Begin())
         {
             for (int i = 0; i < Names.Length; i++)
             {
-                ui.Tab(i == Selected, new Pick(i), Names[i]).Key(i + 1).Disabled(i == 3);
+                ui.Tab(i == Selected, new Pick(i), Names[i]).Id(i + 1).Disabled(i == 3);
             }
         }
 
-        using (ui.TabPanel().Key(2).Label(Names[Selected]).Begin())
+        using (ui.TabPanel().Id(2).Label(Names[Selected]).Begin())
         {
             ui.Text(Names[Selected]);
         }
 
-        ui.Box().Key(3).Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Below");
+        ui.Box().Id(3).Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Below");
     }
 
     protected override void Update(UiContext ui, Pick message)
@@ -136,26 +136,26 @@ internal sealed class ChoicesApp : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Padding(12).Gap(8);
-        using (ui.RadioGroup().Key(1).Label("Size").Begin())
+        using (ui.RadioGroup().Id(1).Label("Size").Begin())
         {
-            ui.Radio(_size == 0, new Pick(0), "Small").Key(1);
-            ui.Radio(_size == 1, new Pick(1), "Medium").Key(2);
-            ui.Radio(_size == 2, new Pick(2), "Large").Key(3);
+            ui.Radio(_size == 0, new Pick(0), "Small").Id(1);
+            ui.Radio(_size == 1, new Pick(1), "Medium").Id(2);
+            ui.Radio(_size == 2, new Pick(2), "Large").Id(3);
         }
 
-        ui.Select(_country, Countries, new Pick(-1)).Key(2).Width(160).Label("Country");
-        using (ui.Tabs().Key(3).Label("Folders").Begin())
+        ui.Select(_country, Countries, new Pick(-1)).Id(2).Width(160).Label("Country");
+        using (ui.Tabs().Id(3).Label("Folders").Begin())
         {
-            ui.Tab(_tab == 0, new Pick(10), "Inbox").Key(1);
-            ui.Tab(_tab == 1, new Pick(11), "Sent").Key(2);
+            ui.Tab(_tab == 0, new Pick(10), "Inbox").Id(1);
+            ui.Tab(_tab == 1, new Pick(11), "Sent").Id(2);
         }
 
-        using (ui.TabPanel().Key(4).Label(_tab == 0 ? "Inbox" : "Sent").Begin())
+        using (ui.TabPanel().Id(4).Label(_tab == 0 ? "Inbox" : "Sent").Begin())
         {
-            ui.Progress(0.4f).Key(1).Width(160).Label("Upload");
+            ui.Progress(0.4f).Id(1).Width(160).Label("Upload");
         }
 
-        ui.Spinner().Key(5).Label("Loading");
+        ui.Spinner().Id(5).Label("Loading");
     }
 
     protected override void Update(UiContext ui, Pick message)

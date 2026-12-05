@@ -577,19 +577,19 @@ public readonly record struct GradientFill(
         new(GradientKind.Checker, first, second, 0, size);
 }
 
-/// <summary>An element's key, <c>key: row.Id</c> or <c>key: "header"</c>: which one it is among its siblings.</summary>
-public readonly struct ElementKey
+/// <summary>An element's id, <c>id: row.Id</c> or <c>id: "header"</c>: which one it is among its siblings.</summary>
+public readonly struct ElementId
 {
-    private ElementKey(long value)
+    private ElementId(long value)
     {
         Value = value;
     }
 
     internal long Value { get; }
 
-    public static implicit operator ElementKey(int key) => new(ElementKeys.Of(key));
+    public static implicit operator ElementId(int id) => new(ElementIds.Of(id));
 
-    public static implicit operator ElementKey(long key) => new(ElementKeys.Of(key));
+    public static implicit operator ElementId(long id) => new(ElementIds.Of(id));
 
-    public static implicit operator ElementKey(string key) => new(ElementKeys.Of(key));
+    public static implicit operator ElementId(string id) => new(ElementIds.Of(id));
 }

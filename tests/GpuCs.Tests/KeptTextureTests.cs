@@ -37,13 +37,13 @@ public class KeptTextureTests
         ui.Root.Fill(new ColorF(0, 0, 0));
         for (int stripe = 0; stripe < Large / 12; stripe++)
         {
-            ui.Box().Key(stripe + 1).Absolute(stripe * 12, 0).Size(6, Large).Fill(new ColorF(1, 1, 1));
+            ui.Box().Id(stripe + 1).Absolute(stripe * 12, 0).Size(6, Large).Fill(new ColorF(1, 1, 1));
         }
 
-        ui.Box().Key(100).Absolute(60, 50).Size(100, 110).Radius(12).Glass(Theme.Dark.Glass);
-        using (ui.Box().Key(101).Absolute(0, 110).Size(50, 50).Fill(new ColorF(1, 0, 0)).Opacity(0.5f).Begin())
+        ui.Box().Id(100).Absolute(60, 50).Size(100, 110).Radius(12).Glass(Theme.Dark.Glass);
+        using (ui.Box().Id(101).Absolute(0, 110).Size(50, 50).Fill(new ColorF(1, 0, 0)).Opacity(0.5f).Begin())
         {
-            ui.Box().Key(102).Size(50, 50).Fill(new ColorF(0, 0, 1));
+            ui.Box().Id(102).Size(50, 50).Fill(new ColorF(0, 0, 1));
         }
     })
     { Theme = Theme.Dark };

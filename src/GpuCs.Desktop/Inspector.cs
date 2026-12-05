@@ -323,7 +323,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
         if (info.KeyText.Length > 0)
         {
-            _details.Add(("Key", info.KeyText));
+            _details.Add(("Id", info.KeyText));
         }
 
         RectF bounds = info.Bounds;
@@ -478,43 +478,43 @@ public sealed class Inspector : UiApp<InspectorMsg>
         ui.Root.Fill(theme.Background);
         using (ui.Column().Grow().FillWidth().Begin())
         {
-            using (ui.Row().Key(1).FillWidth().Padding(8).Gap(8).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(1).FillWidth().Padding(8).Gap(8).AlignItems(Align.Center).Begin())
             {
                 string pickLabel = Picking ? "Picking…" : "Pick";
                 ButtonKind pickKind = Picking ? ButtonKind.Primary : ButtonKind.Standard;
                 ui.Button(new InspectorMsg(InspectorAct.Pick), pickLabel, pickKind)
-                    .Key(1)
+                    .Id(1)
                     .Tooltip("Point at the window to pick what's under the pointer (Esc stops)");
-                ui.Text($"{_elements} elements").Key(2).TextColor(theme.MutedText);
+                ui.Text($"{_elements} elements").Id(2).TextColor(theme.MutedText);
             }
 
-            using (ui.Split(_split, new InspectorMsg(InspectorAct.Split)).Key(2).Begin())
+            using (ui.Split(_split, new InspectorMsg(InspectorAct.Split)).Id(2).Begin())
             {
-                using (ui.Column().Key(1).Begin())
+                using (ui.Column().Id(1).Begin())
                 {
                     ui.TreeView(_tree, _rows, _count, new InspectorMsg(InspectorAct.Tree))
-                        .Key("elements")
+                        .Id("elements")
                         .Label("Elements");
                 }
 
-                using (ui.Column().Key(2).Padding(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars().Begin())
+                using (ui.Column().Id(2).Padding(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars().Begin())
                 {
-                    ui.Text(_title).Key(1).Bold().FontSize(theme.FontSize + 3);
+                    ui.Text(_title).Id(1).Bold().FontSize(theme.FontSize + 3);
                     if (_source != null)
                     {
-                        using (ui.Row().Key(2).Gap(8).Begin())
+                        using (ui.Row().Id(2).Gap(8).Begin())
                         {
-                            ui.Button(new InspectorMsg(InspectorAct.CopySource), "Copy source line").Key(1);
-                            ui.Button(new InspectorMsg(InspectorAct.Parent), "Parent").Key(2);
+                            ui.Button(new InspectorMsg(InspectorAct.CopySource), "Copy source line").Id(1);
+                            ui.Button(new InspectorMsg(InspectorAct.Parent), "Parent").Id(2);
                         }
                     }
 
                     for (int i = 0; i < _details.Count; i++)
                     {
-                        using (ui.Row().Key(10 + i).Gap(12).FillWidth().Begin())
+                        using (ui.Row().Id(10 + i).Gap(12).FillWidth().Begin())
                         {
-                            ui.Text(_details[i].Name).Key(1).Width(130).TextColor(theme.MutedText);
-                            ui.Text(_details[i].Value).Key(2).Grow().Wrap().Selectable();
+                            ui.Text(_details[i].Name).Id(1).Width(130).TextColor(theme.MutedText);
+                            ui.Text(_details[i].Value).Id(2).Grow().Wrap().Selectable();
                         }
                     }
                 }

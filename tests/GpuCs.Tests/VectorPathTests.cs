@@ -221,7 +221,7 @@ public class VectorPathTests
             new SceneApp(ui =>
             {
                 ui.Root.Fill(ui.Theme.Background);
-                ui.Icon(icon).Key(1).Size(96, 96).Label("Kind").Role(Role.Image).TextColor(ui.Theme.Accent);
+                ui.Icon(icon).Id(1).Size(96, 96).Label("Kind").Role(Role.Image).TextColor(ui.Theme.Accent);
             }),
             new HeadlessOptions { Width = 200, Height = 200 });
         host.Settle();
@@ -258,7 +258,7 @@ public class VectorPathTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Fill(ui.Theme.Background);
-            ui.Icon(icon).Key(1).Size(96, 96).Label("Kind").Role(Role.Image);
+            ui.Icon(icon).Id(1).Size(96, 96).Label("Kind").Role(Role.Image);
         })
         {
             Theme = Theme.Dark,

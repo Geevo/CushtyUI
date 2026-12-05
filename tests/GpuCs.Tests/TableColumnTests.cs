@@ -226,7 +226,7 @@ public class TableColumnTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, 1, 1).Key(1).Label("Fields").Begin())
+            using (ChildScope<int> rows = ui.Table(Table, 1, 1).Id(1).Label("Fields").Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {

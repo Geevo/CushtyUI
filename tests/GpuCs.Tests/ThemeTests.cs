@@ -19,59 +19,59 @@ internal static class ControlSampler
         {
             using (ui.Column().Gap(8).Begin())
             {
-                ui.Checkbox(true, Msg.Toggle, "Checked").Key(1);
-                ui.Checkbox(false, Msg.Toggle, "Unchecked").Key(2);
-                ui.Checkbox(true, Msg.Toggle, "Disabled").Key(3).Disabled();
-                ui.Switch(true, Msg.Toggle, "On").Key(4);
-                ui.Switch(false, Msg.Toggle, "Off").Key(5);
+                ui.Checkbox(true, Msg.Toggle, "Checked").Id(1);
+                ui.Checkbox(false, Msg.Toggle, "Unchecked").Id(2);
+                ui.Checkbox(true, Msg.Toggle, "Disabled").Id(3).Disabled();
+                ui.Switch(true, Msg.Toggle, "On").Id(4);
+                ui.Switch(false, Msg.Toggle, "Off").Id(5);
             }
 
             using (ui.Column()
                 .Gap(8).Padding(10)
                 .Fill(ui.Theme.Surface).Radius(ui.Theme.Radius).Border(1, ui.Theme.Border)
-                .Key(6).Begin())
+                .Id(6).Begin())
             {
-                ui.Text("Surface").Key(7);
-                ui.Text("Muted secondary text").TextColor(ui.Theme.MutedText).FontSize(12).Key(8);
-                ui.Text("Error text").TextColor(ui.Theme.Error).FontSize(12).Key(9);
+                ui.Text("Surface").Id(7);
+                ui.Text("Muted secondary text").TextColor(ui.Theme.MutedText).FontSize(12).Id(8);
+                ui.Text("Error text").TextColor(ui.Theme.Error).FontSize(12).Id(9);
             }
         }
 
-        ui.Slider(state.Volume, Msg.Inner).Key(20).Width(240);
-        ui.TextField(state.Field).Key(21).Width(240);
-        ui.TextField(state.Empty, "Placeholder").Key(22).Width(240);
-        using (ui.Row().Gap(24).Key(30).Begin())
+        ui.Slider(state.Volume, Msg.Inner).Id(20).Width(240);
+        ui.TextField(state.Field).Id(21).Width(240);
+        ui.TextField(state.Empty, "Placeholder").Id(22).Width(240);
+        using (ui.Row().Gap(24).Id(30).Begin())
         {
-            using (ui.RadioGroup().Key(1).Label("Size").Begin())
+            using (ui.RadioGroup().Id(1).Label("Size").Begin())
             {
-                ui.Radio(false, Msg.Toggle, "Small").Key(1);
-                ui.Radio(true, Msg.Toggle, "Medium").Key(2);
-                ui.Radio(false, Msg.Toggle, "Large").Key(3).Disabled();
+                ui.Radio(false, Msg.Toggle, "Small").Id(1);
+                ui.Radio(true, Msg.Toggle, "Medium").Id(2);
+                ui.Radio(false, Msg.Toggle, "Large").Id(3).Disabled();
             }
 
-            using (ui.Column().Gap(10).Key(2).Begin())
+            using (ui.Column().Gap(10).Id(2).Begin())
             {
-                ui.Select(state.Country, Countries, Msg.Inner).Key(1).Width(180).Label("Country");
-                ui.Progress(0.6f).Key(2).Width(180).Label("Upload");
+                ui.Select(state.Country, Countries, Msg.Inner).Id(1).Width(180).Label("Country");
+                ui.Progress(0.6f).Id(2).Width(180).Label("Upload");
                 if (state.Loops)
                 {
-                    ui.Progress().Key(3).Width(180).Label("Working");
-                    ui.Spinner().Key(4).Label("Loading");
+                    ui.Progress().Id(3).Width(180).Label("Working");
+                    ui.Spinner().Id(4).Label("Loading");
                 }
             }
         }
 
-        using (ui.Tabs().Key(31).Width(360).Label("Folders").Begin())
+        using (ui.Tabs().Id(31).Width(360).Label("Folders").Begin())
         {
-            ui.Tab(true, Msg.Toggle, "Inbox").Key(1);
-            ui.Tab(false, Msg.Toggle, "Sent").Key(2);
-            ui.Tab(false, Msg.Toggle, "Spam").Key(3).Disabled();
-            ui.Tab(false, Msg.Toggle, "Archive").Key(4);
+            ui.Tab(true, Msg.Toggle, "Inbox").Id(1);
+            ui.Tab(false, Msg.Toggle, "Sent").Id(2);
+            ui.Tab(false, Msg.Toggle, "Spam").Id(3).Disabled();
+            ui.Tab(false, Msg.Toggle, "Archive").Id(4);
         }
 
-        using (ui.TabPanel().Key(32).Label("Inbox").Begin())
+        using (ui.TabPanel().Id(32).Label("Inbox").Begin())
         {
-            ui.Text("Inbox panel").Key(1);
+            ui.Text("Inbox panel").Id(1);
         }
     }
 

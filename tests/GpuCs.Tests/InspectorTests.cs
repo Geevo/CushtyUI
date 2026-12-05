@@ -24,25 +24,25 @@ internal sealed class InspectedApp : UiApp<InsMsg>
     {
         ui.Root.Padding(20).Gap(10).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1));
         RowLine = NextLine();
-        using (ui.Row().Key(1).Gap(8).Begin())
+        using (ui.Row().Id(1).Gap(8).Begin())
         {
             SaveLine = NextLine();
-            ui.Button(new InsMsg(InsAct.Save), "Save").Key(1).Width(120).Height(40);
+            ui.Button(new InsMsg(InsAct.Save), "Save").Id(1).Width(120).Height(40);
             TextLine = NextLine();
-            ui.Text("Plain words").Key(2);
+            ui.Text("Plain words").Id(2);
             CheckLine = NextLine();
-            ui.Checkbox(false, new InsMsg(InsAct.None), "Remember").Key(3);
+            ui.Checkbox(false, new InsMsg(InsAct.None), "Remember").Id(3);
         }
 
         CountLine = NextLine();
-        ui.Text($"Saved {Saves} times").Key(2);
+        ui.Text($"Saved {Saves} times").Id(2);
         Badge(ui);
     }
 
     private void Badge(Ui<InsMsg> ui)
     {
         BadgeLine = NextLine();
-        ui.Box().Key(3).Morph(5).Padding(12, 4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
+        ui.Box().Id(3).Morph(5).Padding(12, 4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
             .Fill(new ColorF(1, 0, 0, 0.5f)).Label("Badge");
     }
 
@@ -249,7 +249,7 @@ public class InspectorTests
         var details = inspector.Details.ToDictionary(detail => detail.Name, detail => detail.Value);
         await Assert.That(details["Source"])
             .IsEqualTo($"tests/GpuCs.Tests/InspectorTests.cs:{app.BadgeLine}, in Badge");
-        await Assert.That(details["Key"]).IsEqualTo("#3");
+        await Assert.That(details["Id"]).IsEqualTo("#3");
         await Assert.That(details["Layout.Width"]).IsEqualTo("Fill 2");
         await Assert.That(details["Layout.Height"]).IsEqualTo("10");
         await Assert.That(details["Layout.Padding"]).IsEqualTo("4 top and bottom, 12 left and right");

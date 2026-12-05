@@ -20,7 +20,7 @@ namespace GpuCs.UI;
 /// // In Render:
 /// ReadOnlySpan&lt;SpanLook&gt; looks =
 ///     [new(theme.Text), new(theme.Accent, Bold: true), new(theme.MutedText, Italic: true)];
-/// ui.Paragraph(_code, looks, key: "code", wrap: true, font: FontId.Monospace);
+/// ui.Paragraph(_code, looks, id: "code", wrap: true, font: FontId.Monospace);
 /// </code>
 /// </example>
 public sealed class StyledText

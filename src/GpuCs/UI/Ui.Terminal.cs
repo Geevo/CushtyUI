@@ -159,7 +159,7 @@ public sealed partial class Ui<TMsg>
         // A line's key is its number since the terminal started, so rows keep theirs as lines scroll away.
         long number = buffer.Dropped + line;
         Element<TMsg> row = ParagraphCore()
-            .Key(number)
+            .Id(number)
             .FillWidth()
             .Height(rowHeight)
             .Wrap(false)

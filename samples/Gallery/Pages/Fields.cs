@@ -72,37 +72,37 @@ public sealed partial class FieldsPage
             "Places to type and to pick. Every field edits with the keys you know, undoes and redoes, copies and " +
             "pastes, and takes input methods for other languages.");
 
-        using (ui.Grid(key: 2).Gap(16).Columns(2))
+        using (ui.Grid().Gap(16).Columns(2))
         {
             using (Card(ui, 1, "Text", "A placeholder until something is typed; checked as you go."))
-            using (ui.Column(key: 1).Gap(14))
+            using (ui.Column().Gap(14))
             {
                 FieldLabel(ui, 1, "Name");
-                ui.TextField(_name, "Your name", key: 2, label: "Name").FillWidth();
+                ui.TextField(_name, "Your name", label: "Name").FillWidth();
                 bool bad = !LooksLikeEmail(_email.Text);
                 FieldLabel(ui, 3, "Email");
-                ui.TextField(_email, "you@example.com", key: 4, label: "Email")
+                ui.TextField(_email, "you@example.com", label: "Email")
                     .FillWidth()
                     .Border(1, bad ? theme.Error : theme.FieldBorder).DescribedBy(5);
                 string verdict = bad ? "That doesn't look like an email address yet." : "Looks good.";
-                ui.Text(verdict, key: 5).FontSize(Look.Small).TextColor(bad ? theme.Error : theme.Success);
+                ui.Text(verdict).FontSize(Look.Small).TextColor(bad ? theme.Error : theme.Success);
                 FieldLabel(ui, 6, "Disabled");
-                ui.TextField(_locked, key: 7, label: "Disabled").FillWidth().Disabled();
+                ui.TextField(_locked, label: "Disabled").FillWidth().Disabled();
             }
 
             using (Card(ui, 2, "Several lines", "Enter starts a new line; the field scrolls when it is full."))
             {
-                ui.TextField(_notes, "Notes", key: 1, label: "Notes").Height(118).FillWidth();
-                ui.Text($"{_notes.Text.Length} characters", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.TextField(_notes, "Notes", label: "Notes").Height(118).FillWidth();
+                ui.Text($"{_notes.Text.Length} characters").FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
 
-        using (ui.Grid(key: 3).Gap(16).Columns(2))
+        using (ui.Grid().Gap(16).Columns(2))
         {
             using (Card(ui, 1, "Passwords", "Dots, not copied, and shown only when you ask."))
             {
                 ui.PasswordField(
-                    _password, "At least 12 characters", _revealed, RevealCommand, key: 1, label: "Password")
+                    _password, "At least 12 characters", _revealed, RevealCommand, label: "Password")
                     .FillWidth();
                 // Four bars, as many lit as the score, red for weak, amber for fair and green past that.
                 int score = Strength(_password.Text);
@@ -112,59 +112,59 @@ public sealed partial class FieldsPage
                     2 => theme.Warning,
                     _ => theme.Success,
                 };
-                using (ui.Row(key: 2).Gap(6))
+                using (ui.Row().Gap(6))
                 {
                     for (int i = 0; i < 4; i++)
                     {
                         ColorF fill = i < score ? lit : theme.Track;
-                        ui.Box(key: i + 1, role: Role.Decoration).Height(6).Grow().Fill(fill).Radius(3);
+                        ui.Box(id: i + 1, role: Role.Decoration).Height(6).Grow().Fill(fill).Radius(3);
                     }
                 }
 
-                ui.Text(StrengthText[score], key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(StrengthText[score]).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (Card(ui, 2, "Numbers", "Type, use Up and Down, or hold a stepper. Values stay in range."))
             {
-                using (ui.Row(key: 1).Gap(16).AlignItems(Align.End))
+                using (ui.Row().Gap(16).AlignItems(Align.End))
                 {
-                    using (ui.Column(key: 1).Gap(6))
+                    using (ui.Column().Gap(6))
                     {
                         FieldLabel(ui, 1, "Quantity");
-                        ui.NumberField(_quantity, key: 2, label: "Quantity").Width(120);
+                        ui.NumberField(_quantity, label: "Quantity").Width(120);
                     }
 
-                    using (ui.Column(key: 2).Gap(6))
+                    using (ui.Column().Gap(6))
                     {
                         FieldLabel(ui, 1, "Price, £");
-                        ui.NumberField(_price, key: 2, label: "Price in pounds").Width(140);
+                        ui.NumberField(_price, label: "Price in pounds").Width(140);
                     }
                 }
 
-                using (ui.Row(key: 2).Gap(8).AlignItems(Align.End))
+                using (ui.Row().Gap(8).AlignItems(Align.End))
                 {
-                    ui.Text("Total", key: 1).FontSize(Look.Small).TextColor(theme.MutedText);
-                    ui.Text($"£{_quantity.Value * _price.Value:N2}", key: 2).FontSize(Look.Heading + 4).Bold();
+                    ui.Text("Total").FontSize(Look.Small).TextColor(theme.MutedText);
+                    ui.Text($"£{_quantity.Value * _price.Value:N2}").FontSize(Look.Heading + 4).Bold();
                 }
             }
         }
 
-        using (ui.Grid(key: 4).Gap(16).Columns(2))
+        using (ui.Grid().Gap(16).Columns(2))
         {
             using (Card(ui, 1, "Date", "Enter or Alt+Down opens the calendar; arrows move by day and week."))
             {
-                ui.DateField(_date, key: 1, label: "Arrival").Width(200);
+                ui.DateField(_date, label: "Arrival").Width(200);
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
-                ui.Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.", key: 2)
+                ui.Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.")
                     .FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
             using (Card(ui, 2, "Colour", "Drag in the square, or type a hex value."))
-            using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center))
+            using (ui.Row().Gap(16).AlignItems(Align.Center))
             {
-                ui.ColorField(_colour, key: 1, label: "Colour").Width(170);
+                ui.ColorField(_colour, label: "Colour").Width(170);
                 ColorF faded = _colour.Color.Mix(theme.Background, 0.5f);
-                ui.Box(key: 2, role: Role.Decoration)
+                ui.Box(role: Role.Decoration)
                     .Size(44)
                     .Radius(12).LinearGradient(_colour.Color, faded, 135).Border(1, theme.Border);
             }
@@ -176,36 +176,36 @@ public sealed partial class FieldsPage
             "Choosing from a list",
             "A dropdown of fixed choices, a combo box that suggests as you type, and a chip field that collects " +
             "several."))
-        using (ui.Grid(key: 1).Gap(20).Columns(3))
+        using (ui.Grid().Gap(20).Columns(3))
         {
-            using (ui.Column(key: 1).Gap(6))
+            using (ui.Column().Gap(6))
             {
                 FieldLabel(ui, 1, "Plan");
-                ui.Select(_plan, Plans, key: 2, label: "Plan").FillWidth();
-                ui.Text(Plans[_plan.Selected].Secondary ?? "", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Select(_plan, Plans, label: "Plan").FillWidth();
+                ui.Text(Plans[_plan.Selected].Secondary ?? "").FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
-            using (ui.Column(key: 2).Gap(6))
+            using (ui.Column().Gap(6))
             {
                 FieldLabel(ui, 1, "City");
-                ui.ComboBox(_city, _cityMatches, CityChangedCommand, "Start typing a city", key: 2, label: "City")
+                ui.ComboBox(_city, _cityMatches, CityChangedCommand, "Start typing a city", label: "City")
                     .FillWidth();
                 string city = _city.Value.Length == 0 ? "None picked yet." : _city.Value;
-                ui.Text(city, key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text(city).FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
-            using (ui.Column(key: 3).Gap(6))
+            using (ui.Column().Gap(6))
             {
                 FieldLabel(ui, 1, "Labels");
-                ui.ChipField(_labels, _labelMatches, LabelsChangedCommand, "Add a label", key: 2, label: "Labels")
+                ui.ChipField(_labels, _labelMatches, LabelsChangedCommand, "Add a label", label: "Labels")
                     .FillWidth();
-                ui.Text($"{_labels.Chips.Count} labels", key: 3).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Text($"{_labels.Chips.Count} labels").FontSize(Look.Small).TextColor(theme.MutedText);
             }
         }
     }
 
     private static void FieldLabel(Ui<Command> ui, int key, string text) =>
-        ui.Text(text, key: key, role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(ui.Theme.MutedText);
+        ui.Text(text, id: key, role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(ui.Theme.MutedText);
 
     // Something before an @, and a dot in what follows it that isn't the last character.
     private static bool LooksLikeEmail(ReadOnlySpan<char> text)

@@ -68,35 +68,35 @@ public sealed partial class GlassPage(GalleryApp app)
 
         GlassStyle look = LookOf(Liquid(theme), _look) with { Blur = _blur.Value, Depth = _bend.Value };
         ImageSource picture = theme.IsDark ? (_dusk ??= PaintHills(Dusk)) : (_morning ??= PaintHills(Morning));
-        using (ui.Column(key: 2, role: Role.Group, label: "Player")
+        using (ui.Column(role: Role.Group, label: "Player")
             .Height(640).FillWidth()
             .Radius(Look.CardRadius).Border(1, theme.Border).Clip())
         {
-            ui.Image(picture, key: 1, role: Role.Decoration)
+            ui.Image(picture, role: Role.Decoration)
                 .FillWidth().FillHeight().Absolute(0, 0).Fit(ImageFit.Cover);
 
             // Each piece of glass is pinned on its own, so the picture between them is the picture.
-            using (ui.Row(key: 9).FillWidth().Padding(Edge).Pin(Align.Start, Align.Start))
-            using (ui.Row(key: 10)
+            using (ui.Row().FillWidth().Padding(Edge).Pin(Align.Start, Align.Start))
+            using (ui.Row()
                 .Height(BarHeight).Grow().Padding(20, 0).Gap(16).AlignItems(Align.Center)
                 .Radius(BarHeight / 2).Glass(look))
             {
-                ui.Text("Halcyon", key: 1).FontSize(Look.Heading + 2).Bold();
+                ui.Text("Halcyon").FontSize(Look.Heading + 2).Bold();
                 TabLook tabLook = _droplet ? TabLook.Droplet : TabLook.Underline;
-                using (ui.Tabs(tabLook, key: 2, label: "Sections").Grow())
+                using (ui.Tabs(tabLook, label: "Sections").Grow())
                 {
                     for (int i = 0; i < Tabs.Length; i++)
                     {
-                        ui.Tab(i == _tab, PickTabCommand(i), Tabs[i], key: i + 1);
+                        ui.Tab(i == _tab, PickTabCommand(i), Tabs[i], id: i + 1);
                     }
                 }
 
                 // On glass a segmented control's selection is a droplet.
-                using (ui.Segmented(key: 3, label: "Look").Width(230))
+                using (ui.Segmented(label: "Look").Width(230))
                 {
                     for (int i = 0; i < Looks.Length; i++)
                     {
-                        ui.Segment(i == _look, PickLookCommand(i), Looks[i], key: i + 1).Share();
+                        ui.Segment(i == _look, PickLookCommand(i), Looks[i], id: i + 1).Share();
                     }
                 }
             }
@@ -105,13 +105,13 @@ public sealed partial class GlassPage(GalleryApp app)
             // top, and a click on a notification is the notification's.
             ClusterButtons(ui, look);
 
-            using (ui.Column(key: 11).Width(300).Gap(14).Pin(Align.Start, Align.Start, Edge, UnderBar))
+            using (ui.Column().Width(300).Gap(14).Pin(Align.Start, Align.Start, Edge, UnderBar))
             {
                 NowPlaying(ui, look);
                 SongMenu(ui, look);
             }
 
-            using (ui.Column(key: 12).Width(280).Gap(14).Pin(Align.End, Align.Start, -Edge, UnderBar))
+            using (ui.Column().Width(280).Gap(14).Pin(Align.End, Align.Start, -Edge, UnderBar))
             {
                 Settings(ui, look);
                 Notifications(ui, look);
@@ -122,23 +122,23 @@ public sealed partial class GlassPage(GalleryApp app)
     // What the glass is made of.
     private void Settings(Ui<Command> ui, in GlassStyle look)
     {
-        using (ui.Column(key: 1).FillWidth().Padding(18).Gap(10).Radius(22).Glass(look))
+        using (ui.Column().FillWidth().Padding(18).Gap(10).Radius(22).Glass(look))
         {
-            ui.Text("Glass", key: 1).FontSize(Look.Lead + 1).Bold();
-            ui.Switch(_solid, ToggleSolidCommand, "Reduce transparency", key: 2);
+            ui.Text("Glass").FontSize(Look.Lead + 1).Bold();
+            ui.Switch(_solid, ToggleSolidCommand, "Reduce transparency");
             // On glass a segmented control's selection is a droplet.
-            using (ui.Segmented(key: 7, label: "Tabs").FillWidth())
+            using (ui.Segmented(label: "Tabs").FillWidth())
             {
                 for (int i = 0; i < TabLooks.Length; i++)
                 {
                     bool selected = _droplet == (i == 1);
-                    ui.Segment(selected, PickTabLookCommand(i), TabLooks[i], key: i + 1).Share();
+                    ui.Segment(selected, PickTabLookCommand(i), TabLooks[i], id: i + 1).Share();
                 }
             }
 
             LookSlider(ui, 4, "Blur", _blur);
             LookSlider(ui, 5, "Bend", _bend);
-            ui.Button(NotifyCommand(0), "Notify", ButtonKind.Primary, key: 6).AlignSelf(Align.Start).Radius(16);
+            ui.Button(NotifyCommand(0), "Notify", ButtonKind.Primary).AlignSelf(Align.Start).Radius(16);
         }
     }
 
@@ -146,7 +146,7 @@ public sealed partial class GlassPage(GalleryApp app)
     private void Notifications(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 2, role: Role.List, label: "Notifications")
+        using (ui.Column(role: Role.List, label: "Notifications")
             .FillWidth().Gap(10)
             .Animate(theme.Spring))
         {
@@ -154,7 +154,7 @@ public sealed partial class GlassPage(GalleryApp app)
             {
                 int id = _notes[i];
                 string note = Notes[id % Notes.Length];
-                using (ui.Column(key: id + 1, role: Role.Button, label: note)
+                using (ui.Column(id: id + 1, role: Role.Button, label: note)
                     .FillWidth().Padding(14, 10).Gap(2)
                     .Radius(18)
                     .Tooltip("Click to dismiss")
@@ -164,8 +164,8 @@ public sealed partial class GlassPage(GalleryApp app)
                     .HoverFill(theme.Hover)
                     .OnClick(DismissCommand(id)))
                 {
-                    ui.Text(note, key: 1, role: Role.Decoration).Bold().Wrap();
-                    ui.Text("Just now", key: 2, role: Role.Decoration).FontSize(Look.Caption);
+                    ui.Text(note, role: Role.Decoration).Bold().Wrap();
+                    ui.Text("Just now", role: Role.Decoration).FontSize(Look.Caption);
                 }
             }
         }
@@ -175,19 +175,19 @@ public sealed partial class GlassPage(GalleryApp app)
     private void NowPlaying(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 1, role: Role.Group, label: "Now playing")
+        using (ui.Column(role: Role.Group, label: "Now playing")
             .FillWidth().Padding(20).Gap(10)
             .Radius(26).Glass(look))
         {
-            ui.Text("Now playing", key: 1).FontSize(Look.Small).Bold();
-            ui.Text("Glass Hours", key: 2).FontSize(Look.Heading + 6).Bold();
-            ui.Text("The Refractions", key: 3).FontSize(Look.Small);
-            ui.Progress(0.42f, key: 4, label: "Position");
-            using (ui.Row(key: 5).Gap(12).AlignItems(Align.Center))
+            ui.Text("Now playing").FontSize(Look.Small).Bold();
+            ui.Text("Glass Hours").FontSize(Look.Heading + 6).Bold();
+            ui.Text("The Refractions").FontSize(Look.Small);
+            ui.Progress(0.42f, label: "Position");
+            using (ui.Row().Gap(12).AlignItems(Align.Center))
             {
                 string play = _playing ? "Pause" : "Play";
-                ui.Button(TogglePlayingCommand, play, ButtonKind.Primary, key: 1).Padding(18, 8).Radius(18);
-                ui.Slider(_volume, key: 2, label: "Volume").Grow();
+                ui.Button(TogglePlayingCommand, play, ButtonKind.Primary).Padding(18, 8).Radius(18);
+                ui.Slider(_volume, label: "Volume").Grow();
             }
         }
     }
@@ -196,19 +196,19 @@ public sealed partial class GlassPage(GalleryApp app)
     private void SongMenu(Ui<Command> ui, in GlassStyle look)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(key: 2, role: Role.Group, label: "Song")
+        using (ui.Column(role: Role.Group, label: "Song")
             .Width(220).Padding(6).Gap(2)
             .Radius(16).Glass(look))
         {
             for (int i = 0; i < MenuNames.Length; i++)
             {
-                using (ui.Row(key: i + 1, role: Role.Button, label: MenuNames[i])
+                using (ui.Row(id: i + 1, role: Role.Button, label: MenuNames[i])
                     .FillWidth().Padding(12, 9).Gap(12).AlignItems(Align.Center)
                     .Radius(10).HoverFill(theme.Hover).PressedFill(theme.Pressed)
                     .OnClick(NotifyCommand(ClusterNote[i] + 1)))
                 {
-                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration).Size(18).TextColor(theme.Text);
-                    ui.Text(MenuNames[i], key: 2, role: Role.Decoration);
+                    ui.Icon(ClusterIcons[i], role: Role.Decoration).Size(18).TextColor(theme.Text);
+                    ui.Text(MenuNames[i], role: Role.Decoration);
                 }
             }
         }
@@ -222,7 +222,7 @@ public sealed partial class GlassPage(GalleryApp app)
         const float CentreX = 200;
         const float CentreY = 240;
         const float Reach = 96;
-        using (Element<Command> cluster = ui.Column(key: 50).Width(260).Height(300)
+        using (Element<Command> cluster = ui.Column().Width(260).Height(300)
             .Pin(Align.End, Align.End)
             .Liquid(30))
         {
@@ -249,7 +249,7 @@ public sealed partial class GlassPage(GalleryApp app)
                 float x = CentreX - 24 + (reach * (float)Math.Cos(angle));
                 float y = CentreY - 24 - (reach * (float)Math.Sin(angle));
                 SpringSpec spring = new(0.5 + (0.08 * i), 0.15);
-                using (ui.Column(key: i + 1, role: Role.Button, label: ClusterNames[i])
+                using (ui.Column(id: i + 1, role: Role.Button, label: ClusterNames[i])
                     .Size(48).Center().Absolute(x, y)
                     // Folded into the round button they fade out: their icons would show through its glass, and a
                     // liquid shape's fill is its members' fills mixed, so they would water down the round button's
@@ -258,7 +258,7 @@ public sealed partial class GlassPage(GalleryApp app)
                     .Opacity(_cluster ? 1 : 0).Animate(spring)
                     .Tooltip(ClusterNames[i]).OnClick(NotifyCommand(ClusterNote[i] + 1)).Disabled(!_cluster))
                 {
-                    ui.Icon(ClusterIcons[i], key: 1, role: Role.Decoration).Size(20).TextColor(theme.Text);
+                    ui.Icon(ClusterIcons[i], role: Role.Decoration).Size(20).TextColor(theme.Text);
                 }
             }
 
@@ -267,23 +267,23 @@ public sealed partial class GlassPage(GalleryApp app)
             ColorF mainHover = _solid ? theme.Accent : buttonHover;
             ColorF mainPressed = _solid ? theme.Accent : buttonPressed;
             ColorF mainText = _solid ? theme.OnAccent : theme.Text;
-            using (ui.Column(key: 4, role: Role.Button, label: name)
+            using (ui.Column(role: Role.Button, label: name)
                 .Size(64).Center().Absolute(CentreX - 32, CentreY - 32)
                 .Fill(mainFill).HoverFill(mainHover).PressedFill(mainPressed).Radius(32)
                 .Tooltip(name).OnClick(ToggleClusterCommand))
             {
-                ui.Text(_cluster ? "×" : "+", key: 1, role: Role.Decoration).FontSize(26).TextColor(mainText);
+                ui.Text(_cluster ? "×" : "+", role: Role.Decoration).FontSize(26).TextColor(mainText);
             }
         }
     }
 
     private static void LookSlider(Ui<Command> ui, int key, string label, SliderState state)
     {
-        using (ui.Row(key: key).Gap(10).AlignItems(Align.Center))
+        using (ui.Row(id: key).Gap(10).AlignItems(Align.Center))
         {
-            ui.Text(label, key: "label").Width(44).FontSize(Look.Small);
-            ui.Slider(state, key: 1).Grow().LabelledBy("label");
-            ui.Text($"{state.Value:F0}", key: 2).Width(26).FontSize(Look.Small).TextAlign(TextAlign.End);
+            ui.Text(label, id: "label").Width(44).FontSize(Look.Small);
+            ui.Slider(state).Grow().LabelledBy("label");
+            ui.Text($"{state.Value:F0}").Width(26).FontSize(Look.Small).TextAlign(TextAlign.End);
         }
     }
 

@@ -18,28 +18,28 @@ internal sealed class NamingApp : UiApp<SMsg>
     {
         ui.Root.Padding(8).Gap(4);
         // Two copies of one component: both use the key "label", and each slider finds the one in its own row.
-        using (ui.Row().Key(1).Gap(4).Begin())
+        using (ui.Row().Id(1).Gap(4).Begin())
         {
-            ui.Text("Volume").Key("label");
-            ui.Slider(_a, new SMsg(Act.Volume)).Key(1).Width(80).LabelledBy("label");
+            ui.Text("Volume").Id("label");
+            ui.Slider(_a, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
         }
 
-        using (ui.Row().Key(2).Gap(4).Begin())
+        using (ui.Row().Id(2).Gap(4).Begin())
         {
-            ui.Text("Zoom").Key("label");
-            ui.Slider(_b, new SMsg(Act.Volume)).Key(1).Width(80).LabelledBy("label");
+            ui.Text("Zoom").Id("label");
+            ui.Slider(_b, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
         }
 
-        ui.Slider(_c, new SMsg(Act.Volume)).Key(3).Width(80).LabelledBy("label").Label("Explicit"); // Label wins
-        ui.Text("Full name").Key("name");
-        ui.TextField(_name, "e.g. Ada").Key(4).Width(120).LabelledBy("name"); // beats the placeholder
-        ui.TextField(_search, "Search").Key(5).Width(120);                    // placeholder is the fallback name
-        ui.Box().Key(6).Size(20, 20).OnClick(new SMsg(Act.Save)).Tooltip("Delete"); // icon button: tooltip names it
-        ui.Text("Help").Key(7).Tooltip("Opens the manual");                          // tooltip describes it
-        ui.Text("Save").Key(8).OnClick(new SMsg(Act.Save)).DescribedBy("hint");
-        ui.Text("Writes to disk").Key("hint");
-        ui.Text("Go").Key(9).OnClick(new SMsg(Act.Save)).Description("Starts the run");
-        ui.Box().Key(10).Size(20, 20).OnClick(new SMsg(Act.Save));                   // nothing to say: unnamed
+        ui.Slider(_c, new SMsg(Act.Volume)).Id(3).Width(80).LabelledBy("label").Label("Explicit"); // Label wins
+        ui.Text("Full name").Id("name");
+        ui.TextField(_name, "e.g. Ada").Id(4).Width(120).LabelledBy("name"); // beats the placeholder
+        ui.TextField(_search, "Search").Id(5).Width(120);                    // placeholder is the fallback name
+        ui.Box().Id(6).Size(20, 20).OnClick(new SMsg(Act.Save)).Tooltip("Delete"); // icon button: tooltip names it
+        ui.Text("Help").Id(7).Tooltip("Opens the manual");                          // tooltip describes it
+        ui.Text("Save").Id(8).OnClick(new SMsg(Act.Save)).DescribedBy("hint");
+        ui.Text("Writes to disk").Id("hint");
+        ui.Text("Go").Id(9).OnClick(new SMsg(Act.Save)).Description("Starts the run");
+        ui.Box().Id(10).Size(20, 20).OnClick(new SMsg(Act.Save));                   // nothing to say: unnamed
     }
 
     protected override void Update(UiContext ui, SMsg message) { }
@@ -119,7 +119,7 @@ public class AccessibleNameTests
         await Assert.That(ById(nodes, save.DescribedBy).Name).IsEqualTo("Writes to disk");
 
         await Assert.That(ByKey(nodes, 9, Role.Button).Description).IsEqualTo("Starts the run");
-        await Assert.That(host.Dump()).Contains("button \"Go\" description=\"Starts the run\" focusable key=9");
+        await Assert.That(host.Dump()).Contains("button \"Go\" description=\"Starts the run\" focusable id=9");
     }
 
     [Test]
@@ -132,13 +132,13 @@ public class AccessibleNameTests
         List<SemanticNode> unnamed = Semantics.FindUnnamed(host.Semantics());
         await Assert.That(unnamed.Count).IsEqualTo(1);
         await Assert.That(unnamed[0].Key).IsEqualTo(10);
-        await Assert.That(host.Dump()).Contains("button unnamed focusable key=10");
+        await Assert.That(host.Dump()).Contains("button unnamed focusable id=10");
 
         var output = new StringWriter();
         int code = HeadlessScript.Execute(host, new StringReader("names\n"), output, interactive: false);
         await Assert.That(code).IsEqualTo(1);
         await Assert.That(output.ToString()).Contains("1 control(s) with no name");
-        await Assert.That(output.ToString()).Contains("key=10");
+        await Assert.That(output.ToString()).Contains("id=10");
 
         // The settings screen names everything, so the same check passes there.
         using var settings = new HeadlessHost(new SettingsApp(),
@@ -158,29 +158,29 @@ public class AccessibleNameTests
         var app = new SceneApp(ui =>
         {
             Theme theme = ui.Theme;
-            using (ui.Column().Key(1).Padding(20).Gap(12).Begin())
+            using (ui.Column().Id(1).Padding(20).Gap(12).Begin())
             {
-                using (ui.Column().Key(1).Padding(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border).Begin())
+                using (ui.Column().Id(1).Padding(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border).Begin())
                 {
-                    ui.Text("Ingredients").Key(1).Bold();
-                    ui.Text("Flour, 200 g").Key(2);
+                    ui.Text("Ingredients").Id(1).Bold();
+                    ui.Text("Flour, 200 g").Id(2);
                 }
 
-                using (ui.Column().Key(2).Gap(8).Begin())
+                using (ui.Column().Id(2).Gap(8).Begin())
                 {
-                    ui.Text("Method").Key(1).FontSize(18).Role(Role.Heading);
-                    ui.Text("Mix and bake").Key(2);
+                    ui.Text("Method").Id(1).FontSize(18).Role(Role.Heading);
+                    ui.Text("Mix and bake").Id(2);
                 }
 
-                using (ui.Column().Key(3).Gap(8).Begin())
+                using (ui.Column().Id(3).Gap(8).Begin())
                 {
-                    ui.Text("Notes").Key(1).Bold();
-                    ui.Text("None yet").Key(2);
+                    ui.Text("Notes").Id(1).Bold();
+                    ui.Text("None yet").Id(2);
                 }
 
-                using (ui.Column().Key(4).Padding(16).Fill(theme.Surface).Begin())
+                using (ui.Column().Id(4).Padding(16).Fill(theme.Surface).Begin())
                 {
-                    ui.Text("Alone").Key(1).Bold();
+                    ui.Text("Alone").Id(1).Bold();
                 }
             }
         });

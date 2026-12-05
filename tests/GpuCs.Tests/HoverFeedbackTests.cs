@@ -27,13 +27,13 @@ public class HoverFeedbackTests
 
             for (int row = 0; row < 3; row++)
             {
-                using (ui.Row().Key(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
+                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
                 {
-                    ui.Box().Key(1).Grow();
-                    using (ui.Row().Key(2).Padding(4).ShowOnHover().Begin())
+                    ui.Box().Id(1).Grow();
+                    using (ui.Row().Id(2).Padding(4).ShowOnHover().Begin())
                     {
                         ui.Box()
-                            .Key(1)
+                            .Id(1)
                             .Size(24, 24)
                             .Fill(new ColorF(1, 0, 0, 1))
                             .Role(Role.Button)
@@ -55,7 +55,7 @@ public class HoverFeedbackTests
             for (int row = 0; row < 2; row++)
             {
                 ui.Box()
-                    .Key(row + 1)
+                    .Id(row + 1)
                     .Width(300)
                     .Height(30)
                     .HoverFill(new ColorF(1, 1, 1, 1))
@@ -247,7 +247,7 @@ public class HoverFeedbackTests
         {
             ui.Root.Padding(20).Gap(8).AlignItems(Align.Start);
             using (ui.Row()
-                .Key(2)
+                .Id(2)
                 .Width(200)
                 .Height(30)
                 .Padding(10, 0)
@@ -257,16 +257,16 @@ public class HoverFeedbackTests
                 .Begin())
             {
                 ui.Text("Fira Sans").Grow();
-                using (ui.Popup().Key(3).OnDismiss(Msg.Remove).Begin())
+                using (ui.Popup().Id(3).OnDismiss(Msg.Remove).Begin())
                 {
                     for (int i = 0; i < 5; i++)
                     {
-                        ui.Text("Item").Key(i).Padding(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
+                        ui.Text("Item").Id(i).Padding(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
                     }
                 }
             }
 
-            ui.Text("Reset").Key(5).Padding(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
+            ui.Text("Reset").Id(5).Padding(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
         }
         protected override void Update(UiContext ui, Msg message) { }
     }
@@ -279,15 +279,15 @@ public class HoverFeedbackTests
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
             for (int row = 0; row < 2; row++)
             {
-                using (ui.Row().Key(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
+                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
                 {
                     ui.Box()
-                        .Key(1)
+                        .Id(1)
                         .Size(100, 40)
                         .HoverFill(new ColorF(0, 0, 1, 1))
                         .Role(Role.Button)
                         .Label($"Name {row}");
-                    ui.Box().Key(2).Grow();
+                    ui.Box().Id(2).Grow();
                 }
             }
         }

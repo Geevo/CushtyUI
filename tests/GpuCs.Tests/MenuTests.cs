@@ -24,14 +24,14 @@ public class MenuTests
         protected override void Render(Ui<Msg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Box().Key(1).Absolute(20, 20).Size(80, 28).Begin())
-            using (ui.Menu().Key(2).OnDismiss(Msg.None).Begin())
+            using (ui.Box().Id(1).Absolute(20, 20).Size(80, 28).Begin())
+            using (ui.Menu().Id(2).OnDismiss(Msg.None).Begin())
             {
-                ui.MenuItem(Msg.Toggle, "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Key(1);
-                ui.MenuItem(Msg.Remove, "Quit", new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Key(2);
+                ui.MenuItem(Msg.Toggle, "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Id(1);
+                ui.MenuItem(Msg.Remove, "Quit", new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Id(2);
                 ui.MenuCheck(true, Msg.Inner, "Wrap lines",
-                    new KeyChord(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift)).Key(3);
-                using (ui.SubMenu(false, Msg.Toggle, "Theme", icons ? Plus : null).Key(4))
+                    new KeyChord(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift)).Id(3);
+                using (ui.SubMenu(false, Msg.Toggle, "Theme", icons ? Plus : null).Id(4))
                 {
                 }
             }

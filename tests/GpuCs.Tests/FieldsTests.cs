@@ -40,47 +40,47 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
     protected override void Render(Ui<FieldsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Column().Key(1).Gap(12).Begin())
+        using (ui.Column().Id(1).Gap(12).Begin())
         {
             using (Field(ui, 1, "Quantity"))
             {
-                ui.NumberField(Quantity, new FieldsMsg(1)).Key(2).Width(120).Label("Quantity");
+                ui.NumberField(Quantity, new FieldsMsg(1)).Id(2).Width(120).Label("Quantity");
             }
 
             using (Field(ui, 2, "Price"))
             {
-                ui.NumberField(Price, new FieldsMsg(2)).Key(2).Width(140).Label("Price");
+                ui.NumberField(Price, new FieldsMsg(2)).Id(2).Width(140).Label("Price");
             }
 
             using (Field(ui, 3, "Password"))
             {
-                ui.PasswordField(Password, "Required", Revealed, new FieldsMsg(3)).Key(2).Width(220).Label("Password");
+                ui.PasswordField(Password, "Required", Revealed, new FieldsMsg(3)).Id(2).Width(220).Label("Password");
             }
 
             using (Field(ui, 4, "Start date"))
             {
-                ui.DateField(Start, new FieldsMsg(4)).Key(2).Width(180).Label("Start date");
+                ui.DateField(Start, new FieldsMsg(4)).Id(2).Width(180).Label("Start date");
             }
 
             using (Field(ui, 5, "Accent"))
             {
-                ui.ColorField(Accent, new FieldsMsg(5)).Key(2).Width(160).Label("Accent");
+                ui.ColorField(Accent, new FieldsMsg(5)).Id(2).Width(160).Label("Accent");
             }
         }
 
         if (Asking)
         {
-            using (ui.Dialog(key: 2, label: "Saving").Begin())
+            using (ui.Dialog(id: 2, label: "Saving").Begin())
             {
-                ui.Button(new FieldsMsg(6), "Done").Key(1);
+                ui.Button(new FieldsMsg(6), "Done").Id(1);
             }
         }
     }
 
     private static ChildScope<FieldsMsg> Field(Ui<FieldsMsg> ui, int key, string label)
     {
-        ChildScope<FieldsMsg> row = ui.Row().Key(key).Gap(16).AlignItems(Align.Center).Begin();
-        ui.Text(label).Key(1).Width(100).Role(Role.Decoration);
+        ChildScope<FieldsMsg> row = ui.Row().Id(key).Gap(16).AlignItems(Align.Center).Begin();
+        ui.Text(label).Id(1).Width(100).Role(Role.Decoration);
         return row;
     }
 
@@ -267,7 +267,7 @@ public class FieldsTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var amount = new NumberState(0, 0, 10_000_000, 0.01, decimals: 2);
-        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Key(1).Width(200).Label("Amount"));
+        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Id(1).Width(200).Label("Amount"));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
         host.Settle();
         var actions = (ISemanticActions)app;
@@ -750,16 +750,16 @@ public class FieldsTests
         string? error = null;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Grow().Scroll().Padding(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Grow().Scroll().Padding(16).Gap(12).Begin())
             {
-                ui.Button(Msg.Toggle, "Send invite", ButtonKind.Primary).Key(1);
-                ui.Box().Key(2).Height(170);
-                using (ui.Field("Email address", error, "They get a link to join.").Key("email").Width(260).Begin())
+                ui.Button(Msg.Toggle, "Send invite", ButtonKind.Primary).Id(1);
+                ui.Box().Id(2).Height(170);
+                using (ui.Field("Email address", error, "They get a link to join.").Id("email").Width(260).Begin())
                 {
-                    ui.TextField(email, "name@example.com").Key(1);
+                    ui.TextField(email, "name@example.com").Id(1);
                 }
 
-                ui.Box().Key(3).Height(8);
+                ui.Box().Id(3).Height(8);
             }
         }, _ => error = "Enter an email address like name@example.com.")
         { Theme = Theme.Light };
@@ -794,7 +794,7 @@ internal sealed class CalendarApp(DateState date) : UiApp<FieldsMsg>
     protected override void Render(Ui<FieldsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        ui.DateField(Date, new FieldsMsg(4)).Key(1).Width(180).Label("Day");
+        ui.DateField(Date, new FieldsMsg(4)).Id(1).Width(180).Label("Day");
     }
 
     protected override void Update(UiContext ui, FieldsMsg message)
@@ -811,9 +811,9 @@ internal sealed class AskPasswordApp : UiApp<FieldsMsg>
     protected override void Render(Ui<FieldsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(12);
-        ui.Button(new FieldsMsg(1), "Ask", key: "ask");
+        ui.Button(new FieldsMsg(1), "Ask", id: "ask");
         string? error = Wrong ? "Wrong password" : null;
-        ui.PasswordField(Password, key: "password", label: "Password")
+        ui.PasswordField(Password, id: "password", label: "Password")
             .Width(220)
             .OnChange(new FieldsMsg(2)).Error(error);
     }

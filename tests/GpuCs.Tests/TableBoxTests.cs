@@ -26,29 +26,29 @@ public class TableBoxTests
 
         protected override void Render(Ui<TableMsg> ui)
         {
-            Element<TableMsg> table = ui.Table(Table, Count, new TableMsg(1)).Key(1).Label("Files").Disabled(Off);
+            Element<TableMsg> table = ui.Table(Table, Count, new TableMsg(1)).Id(1).Label("Files").Disabled(Off);
             using (ChildScope<TableMsg> rows = table.Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        Element<TableMsg> name = ui.Text(TableApp.Name(row)).Key(1);
+                        Element<TableMsg> name = ui.Text(TableApp.Name(row)).Id(1);
                         if (NameDrags)
                         {
                             name.OnDrag(NameDrag, new TableMsg(2)); // dragged out, as files are
                         }
 
-                        ui.Text(TableApp.Size(row)).Key(2);
+                        ui.Text(TableApp.Size(row)).Id(2);
                     }
                 }
             }
 
             if (Asking)
             {
-                using (ui.Dialog(key: 2, label: "Copying").Begin())
+                using (ui.Dialog(id: 2, label: "Copying").Begin())
                 {
-                    ui.Button(new TableMsg(3), "Done").Key(1);
+                    ui.Button(new TableMsg(3), "Done").Id(1);
                 }
             }
         }

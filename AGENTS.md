@@ -32,7 +32,7 @@ next command (`note: the code was patched`); an edit it can't patch restarts the
 The loop for a page you wrote:
 
 1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
-   4.5:1, rows with no key and more, one line a problem with `file:line` and a fix in the framework's calls.
+   4.5:1, rows with no id and more, one line a problem with `file:line` and a fix in the framework's calls.
 2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`ui.Below`, `ui.ByWidth`,
    a container's `panel.Below`) and its own size, light and dark. A layout breaks most often at a breakpoint
    itself. A state the page reaches by input (an error shown, a dialog open) is checked by getting there first:
@@ -59,8 +59,8 @@ The loop for a page you wrote:
 ## The compiler finds the rest
 
 The analyzers (GPUCS001 to 010, in the README) run in every app's build. Fix what they report rather than
-silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an unkeyed element in a
-loop, an icon button with no name, a lambda capturing a local in a render, a `using` round a Box, an `if` round a setter
+silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an element in a
+loop with no id, an icon button with no name, a lambda capturing a local in a render, a `using` round a Box, an `if` round a setter
 that takes a bool or a nullable. A GPUCS100
 warning means the build isn't on gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 
@@ -70,10 +70,12 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
   `partial` page makes `SaveCommand`, or `RemoveCommand(id)` for one taking a value. The window renders after any
   command; a field that keeps its own value needs none.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
-  element is goes in the call (its content, key, role and label), how it's laid out and looks chains after it,
-  `using (ui.Card(Axis.Row, key: 1).Gap(12).Padding(16)) { ... }`.
+  element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
+  `using (ui.Card(Axis.Row).Gap(12).Padding(16)) { ... }`.
   A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`.
-- Key anything that can appear, disappear or move: list rows, popups, conditional parts (`key: i`).
+- An element is known by the line that made it, so most need no id. Give one to a loop's rows that can be added,
+  removed or moved (`id: order.Id`), to anything found by name (`ui.Focus("email")`, `.LabelledBy("label")`), and
+  to one element made on two lines that should stay one.
 - Colours from `ui.Theme` (`t.Accent`, `t.AccentText`, `t.Readable(text, fill, under)`), not literals.
 - Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `ui.Text(culture, $"{date:dddd d MMMM}")`, never
@@ -82,7 +84,7 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
 - A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.
-- Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(key)`.
+- Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(id)`.
 
 ## Writing code people can read
 
@@ -98,7 +100,7 @@ warnings (the Gallery, src and tests), and `CodeStyleTests` keeps lines to 120 c
   plain counter is `i` or `j`, a coordinate `x` or `y`, and a vector's or colour's parts `X Y Z W`, `R G B A`; an
   `int` that picks a mail, a tab or a lane is `mail`, `tab`, `lane`. No two-letter prefixes for a page's names (`IbStar`, `_edZoom`): its word (`InboxStar`,
   `_editorZoom`). `NamingTests` checks the rewritten folders.
-- What an element is goes in its call: its content, then `key:`, `role:` and `label:`. Everything else chains
+- What an element is goes in its call: its content, then `id:`, `role:` and `label:`. Everything else chains
   after it, layout first, then look, then input. A chain too long for a line breaks with each line one kind of
   setting. Work out conditional values in a local before the call (`bool stacked = ui.Below(900);` then
   `.FillWidth(stacked)`).

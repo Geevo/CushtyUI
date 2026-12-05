@@ -34,7 +34,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         bool inLink = document.LinkAt(document.Caret) != null;
         bool canOutdent = block.IsList && block.Level > 0;
         bool canIndent = block.IsList && block.Level < RichTextState.MaxLevel;
-        using (ui.Row(key: 1).Gap(2).AlignItems(Align.Center).WrapItems().KeepsFocus())
+        using (ui.Row().Gap(2).AlignItems(Align.Center).WrapItems().KeepsFocus())
         {
             MarkTool(ui, 1, RichMark.Bold, Look.Bold, "Bold");
             MarkTool(ui, 2, RichMark.Italic, Look.Italic, "Italic");
@@ -97,21 +97,21 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             iconColor = theme.Text;
         }
 
-        using (Element<Command> button = ui.Column(key: key, role: Role.Button, label: name)
+        using (Element<Command> button = ui.Column(id: key, role: Role.Button, label: name)
             .Size(34).Center()
             .Fill(fill).HoverFill(on ? fill : theme.Hover).PressedFill(theme.Pressed).Radius(8)
             .Tooltip(name).OnClick(click).Checked(on))
         {
-            ui.Icon(icon, key: 1, role: Role.Decoration).Size(18).TextColor(iconColor);
+            ui.Icon(icon, role: Role.Decoration).Size(18).TextColor(iconColor);
             return button;
         }
     }
 
     private static void ToolGap(Ui<Command> ui, int key)
     {
-        using (ui.Column(key: key, role: Role.Decoration).Padding(6, 0))
+        using (ui.Column(id: key, role: Role.Decoration).Padding(6, 0))
         {
-            ui.Box(key: 1).Width(1).Height(20).Fill(ui.Theme.Border);
+            ui.Box().Width(1).Height(20).Fill(ui.Theme.Border);
         }
     }
 
@@ -135,22 +135,22 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             explanation = "The address goes in at the caret, as a link.";
         }
 
-        using (ui.Dialog(key: 901).OnDismiss(CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (ui.Dialog().OnDismiss(CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(explanation, key: 2).TextColor(theme.MutedText).Wrap();
-            ui.TextField(_address, "https://", key: "address", label: "Address").FillWidth();
+            ui.Text(explanation).TextColor(theme.MutedText).Wrap();
+            ui.TextField(_address, "https://", id: "address", label: "Address").FillWidth();
             bool empty = _address.Text.Trim().Length == 0;
-            using (ui.Row(key: 5).Gap(8))
+            using (ui.Row().Gap(8))
             {
                 if (editing)
                 {
-                    ui.Button(RemoveLinkCommand, "Remove", key: 1).MinWidth(80);
+                    ui.Button(RemoveLinkCommand, "Remove").MinWidth(80);
                 }
 
-                ui.Box(key: 2).Grow();
-                ui.Button(CancelLinkCommand, "Cancel", key: 3).MinWidth(80);
-                ui.Button(SaveLinkCommand, editing ? "Save" : "Add", ButtonKind.Primary, key: 4)
+                ui.Box().Grow();
+                ui.Button(CancelLinkCommand, "Cancel").MinWidth(80);
+                ui.Button(SaveLinkCommand, editing ? "Save" : "Add", ButtonKind.Primary)
                     .MinWidth(80)
                     .Disabled(empty).Default();
             }

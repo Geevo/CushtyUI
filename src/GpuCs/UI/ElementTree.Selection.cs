@@ -1177,9 +1177,9 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>Selects all the text inside the first element keyed <paramref name="key"/>, which must be (or be
     /// inside) a <c>Selectable()</c> element: a menu's Select all. False when there is no such text.</summary>
-    public bool SelectAllKeyed(string key)
+    public bool SelectAllById(string key)
     {
-        int node = NodeOfKey(ElementKeys.Of(key));
+        int node = NodeOfKey(ElementIds.Of(key));
         if (node < 0 || !_nodes[node].Alive)
         {
             return false;

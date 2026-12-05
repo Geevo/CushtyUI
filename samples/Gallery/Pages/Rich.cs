@@ -91,25 +91,25 @@ public sealed partial class RichPage
         PasteCard(ui);
 
         Theme theme = ui.Theme;
-        using (ui.Grid(key: 4).Gap(16).Columns(2))
+        using (ui.Grid().Gap(16).Columns(2))
         {
             using (Card(ui, 1, "Empty",
                 "Its placeholder shows until the first letter. Four lines tall until it is given a height."))
             {
-                ui.RichTextEditor(_empty, ChangedCommand, Style(), "Write a note…", key: 1, label: "Note").FillWidth();
+                ui.RichTextEditor(_empty, ChangedCommand, Style(), "Write a note…", label: "Note").FillWidth();
             }
 
             using (Card(ui, 2, "Keys", "Built in, with nothing for the app to do."))
-            using (ui.Grid(key: 1).Gap(8).Columns(2))
+            using (ui.Grid().Gap(8).Columns(2))
             {
                 for (int i = 0; i < Shortcuts.Length; i++)
                 {
-                    using (ui.Row(key: i + 1).Gap(10).AlignItems(Align.Center))
+                    using (ui.Row(id: i + 1).Gap(10).AlignItems(Align.Center))
                     {
-                        ui.Text(Shortcuts[i].Keys, key: 1)
+                        ui.Text(Shortcuts[i].Keys)
                             .Padding(6, 2)
                             .Fill(theme.Hover).Radius(6).Border(1, theme.Border).FontSize(Look.Caption).Bold();
-                        ui.Text(Shortcuts[i].Does, key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                        ui.Text(Shortcuts[i].Does).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
                     }
                 }
             }
@@ -128,9 +128,9 @@ public sealed partial class RichPage
             "The toolbar follows the caret: a mark is lit when the selection has it all, "
             + "and half lit when only part of it does."))
         {
-            using (ui.Row(key: 1).MinHeight(34).Gap(12).AlignItems(Align.Center))
+            using (ui.Row().MinHeight(34).Gap(12).AlignItems(Align.Center))
             {
-                using (ui.Row(key: 1).Grow())
+                using (ui.Row().Grow())
                 {
                     if (_view == 0)
                     {
@@ -138,11 +138,11 @@ public sealed partial class RichPage
                     }
                 }
 
-                using (ui.Segmented(key: 2, label: "Show"))
+                using (ui.Segmented(label: "Show"))
                 {
                     for (int i = 0; i < Views.Length; i++)
                     {
-                        ui.Segment(_view == i, ShowViewCommand(i), Views[i], key: i);
+                        ui.Segment(_view == i, ShowViewCommand(i), Views[i], id: i);
                     }
                 }
             }
@@ -150,17 +150,17 @@ public sealed partial class RichPage
             if (_view == 0)
             {
                 ui.RichTextEditor(
-                    _notes, ChangedCommand, _toolbar.LinkKeyCommand, Style(), "Release notes", key: 2,
+                    _notes, ChangedCommand, _toolbar.LinkKeyCommand, Style(), "Release notes",
                     label: "Release notes")
                     .Height(360).FillWidth();
             }
             else
             {
-                using (ui.Column(key: 3)
+                using (ui.Column()
                     .Height(360).FillWidth().Padding(16, 12).Scroll(ScrollMode.Vertical).Scrollbars()
                     .Fill(theme.Field).Radius(theme.Radius).Border(1, theme.FieldBorder).Selectable())
                 {
-                    Element<Command> text = ui.Text(_written, key: 1).FontSize(Look.Small).Wrap().LineHeight(1.5f);
+                    Element<Command> text = ui.Text(_written).FontSize(Look.Small).Wrap().LineHeight(1.5f);
                     if (GalleryFonts.Code is { } mono)
                     {
                         text.Font(mono);
@@ -180,10 +180,10 @@ public sealed partial class RichPage
                 2 => "The HTML it writes, which it reads back to the same document.",
                 _ => "Plain text, for a mail's text part: bullets as “- ”, numbers as “1. ”, quotes as “> ”.",
             };
-            using (ui.Row(key: 4).Gap(16).AlignItems(Align.Center))
+            using (ui.Row().Gap(16).AlignItems(Align.Center))
             {
-                ui.Text(status, key: 1).Grow().FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
-                ui.Button(StartAgainCommand, "Start again", key: 2);
+                ui.Text(status).Grow().FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                ui.Button(StartAgainCommand, "Start again");
             }
         }
     }
@@ -197,24 +197,24 @@ public sealed partial class RichPage
             + "PasteMarkdown. Ctrl+V in the editor above does the same with your own clipboard, and Ctrl+Shift+V "
             + "pastes plain text."))
         {
-            using (ui.Segmented(key: 1, label: "Copied from"))
+            using (ui.Segmented(label: "Copied from"))
             {
                 for (int i = 0; i < Snippets.Length; i++)
                 {
-                    ui.Segment(_snippet == i, PasteFromCommand(i), Snippets[i].Name, key: i);
+                    ui.Segment(_snippet == i, PasteFromCommand(i), Snippets[i].Name, id: i);
                 }
             }
 
-            using (ui.Grid(key: 2).Gap(16).Columns(2))
+            using (ui.Grid().Gap(16).Columns(2))
             {
-                using (ui.Column(key: 1).Gap(8))
+                using (ui.Column().Gap(8))
                 {
-                    ui.Text("On the clipboard", key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
-                    using (ui.Column(key: 2)
+                    ui.Text("On the clipboard").FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                    using (ui.Column()
                         .Height(200).FillWidth().Padding(12, 10).Scroll(ScrollMode.Vertical).Scrollbars()
                         .Fill(theme.Hover).Radius(theme.Radius).Selectable())
                     {
-                        Element<Command> raw = ui.Text(Snippets[_snippet].Html, key: 1)
+                        Element<Command> raw = ui.Text(Snippets[_snippet].Html)
                             .FontSize(Look.Caption).TextColor(theme.MutedText).Wrap().LineHeight(1.5f);
                         if (GalleryFonts.Code is { } mono)
                         {
@@ -223,10 +223,10 @@ public sealed partial class RichPage
                     }
                 }
 
-                using (ui.Column(key: 2).Gap(8))
+                using (ui.Column().Gap(8))
                 {
-                    ui.Text("In the editor", key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
-                    ui.RichTextEditor(_pasted, ChangedCommand, Style(), key: 2, label: "Pasted")
+                    ui.Text("In the editor").FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                    ui.RichTextEditor(_pasted, ChangedCommand, Style(), label: "Pasted")
                         .Height(200).FillWidth();
                 }
             }

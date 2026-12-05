@@ -17,18 +17,18 @@ public class AppearMotionTests
         public bool Shown;
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Key(1).Width(300).Padding(16).Gap(8).Begin())
+            using (ui.Column().Id(1).Width(300).Padding(16).Gap(8).Begin())
             {
-                ui.Button(new SMsg(Act.Save), "Toggle").Key(1);
+                ui.Button(new SMsg(Act.Save), "Toggle").Id(1);
                 if (Shown)
                 {
-                    using (ui.Column().Key(2).Padding(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra").Begin())
+                    using (ui.Column().Id(2).Padding(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra").Begin())
                     {
-                        ui.Text("More options").Key(1);
+                        ui.Text("More options").Id(1);
                     }
                 }
 
-                ui.Text("Below").Key(3);
+                ui.Text("Below").Id(3);
             }
         }
         protected override void Update(UiContext ui, SMsg message) => Shown = !Shown;

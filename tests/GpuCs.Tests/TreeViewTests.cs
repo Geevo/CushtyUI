@@ -55,12 +55,12 @@ internal sealed class TreeApp : UiApp<TreeViewMsg>
     protected override void Render(Ui<TreeViewMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Key(1).Padding(8).Begin())
+        using (ui.Row().Id(1).Padding(8).Begin())
         {
-            ui.Button(new TreeViewMsg(9), "Before").Key(1);
+            ui.Button(new TreeViewMsg(9), "Before").Id(1);
         }
 
-        ui.TreeView(Files, Rows, Count, new TreeViewMsg(1)).Key(2).Label("Files");
+        ui.TreeView(Files, Rows, Count, new TreeViewMsg(1)).Id(2).Label("Files");
     }
 
     protected override void Update(UiContext ctx, TreeViewMsg msg)
@@ -387,7 +387,7 @@ public class TreeViewTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            ui.TreeView(Files, Rows, Rows.Length, 1, key: 1, label: "Files");
+            ui.TreeView(Files, Rows, Rows.Length, 1, id: 1, label: "Files");
         }
 
         protected override void Update(UiContext ctx, int msg)

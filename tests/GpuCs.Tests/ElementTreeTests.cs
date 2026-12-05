@@ -167,8 +167,8 @@ public class ElementTreeTests
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
         SelectOption[] options = ["One", "Two"];
-        ui.Select(new SelectState(0), options, Msg.None, key: 1, label: "Low").Height(22);
-        ui.Select(new SelectState(0), options, Msg.None, key: 2, label: "Held").Height(22).MinHeight(26);
+        ui.Select(new SelectState(0), options, Msg.None, id: 1, label: "Low").Height(22);
+        ui.Select(new SelectState(0), options, Msg.None, id: 2, label: "Held").Height(22).MinHeight(26);
         tree.Update(ui, 0);
 
         await Assert.That(Rect(tree, 0).Height).IsEqualTo(22f);
@@ -199,7 +199,7 @@ public class ElementTreeTests
             {
                 for (int i = 0; i < 10; i++)
                 {
-                    ui.Box(key: i).Height(30);
+                    ui.Box(id: i).Height(30);
                 }
             }
         }
@@ -305,7 +305,7 @@ public class ElementTreeTests
         ui.Root.Gap(2);
         foreach (int key in keys)
         {
-            ui.Box().Key(key).Height(10).Fill(new ColorF(key / 10f, 0, 0));
+            ui.Box().Id(key).Height(10).Fill(new ColorF(key / 10f, 0, 0));
         }
     }
 
@@ -349,7 +349,7 @@ public class ElementTreeTests
     [Test]
     public async Task UnkeyedChildrenMatchByCallSite()
     {
-        // An unkeyed element is known by the line that made it and how many that line made before it: the same
+        // An element with no id is known by the line that made it and how many that line made before it: the same
         // render twice keeps its elements, and two from one line (a loop) go by their order.
         var (tree, ui, sink) = Make();
         void Render(float second)
@@ -376,11 +376,11 @@ public class ElementTreeTests
     {
         var (tree, ui, sink) = Make();
         ui.Reset(100, 100);
-        ui.Box().Key(1).Height(10);
-        ui.Box().Key(1).Height(20);
-        ui.Box().Key(2).Height(30);
+        ui.Box().Id(1).Height(10);
+        ui.Box().Id(1).Height(20);
+        ui.Box().Id(2).Height(30);
         tree.Update(ui, 0);
-        await Assert.That(tree.DuplicateKeys).IsEqualTo(1);
+        await Assert.That(tree.DuplicateIds).IsEqualTo(1);
         await Assert.That(Rect(tree, 0).Height).IsEqualTo(10f);
         await Assert.That(Rect(tree, 1).Height).IsEqualTo(20f);
         await Assert.That(Rect(tree, 2).Height).IsEqualTo(30f);
@@ -388,9 +388,9 @@ public class ElementTreeTests
         // Same order next update: the derived key finds the same node, nothing is created.
         sink.ResetCounts();
         ui.Reset(100, 100);
-        ui.Box().Key(1).Height(10);
-        ui.Box().Key(1).Height(25);
-        ui.Box().Key(2).Height(30);
+        ui.Box().Id(1).Height(10);
+        ui.Box().Id(1).Height(25);
+        ui.Box().Id(2).Height(30);
         tree.Update(ui, 0);
         await Assert.That(sink.Creates).IsEqualTo(0);
         await Assert.That(Rect(tree, 1).Height).IsEqualTo(25f);
@@ -401,7 +401,7 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(100, 100);
-        ui.Box().Key(1).Height(10); // position 0, key 1
+        ui.Box().Id(1).Height(10); // position 0, key 1
         ui.Box().Height(20);        // position 1, implicit key 1
         tree.Update(ui, 0);
         await Assert.That(Rect(tree, 0).Height).IsEqualTo(10f);
@@ -425,12 +425,12 @@ public class ElementTreeTests
         ui.Root.Padding(8).Gap(2);
         for (int row = 0; row < rows; row++)
         {
-            using (ui.Row().Key(row).Gap(2).Height(20).Begin())
+            using (ui.Row().Id(row).Gap(2).Height(20).Begin())
             {
                 for (int column = 0; column < cols; column++)
                 {
                     int index = row * cols + column;
-                    var cell = ui.Box().Key(column).Grow().Radius(3)
+                    var cell = ui.Box().Id(column).Grow().Radius(3)
                         .Fill(index == highlight ? new ColorF(1, 0.5f, 0) : new ColorF(0.2f, 0.3f, 0.4f))
                         .HoverFill(new ColorF(0.3f, 0.4f, 0.5f)).OnClick(Msg.Toggle);
                     if (index == 0 && wideCell > 0)
@@ -532,12 +532,12 @@ public class ElementTreeTests
         void Render(float height)
         {
             ui.Reset(400, 400);
-            using (ui.Column().Key(1).Height(height).Animate(SpringSpec.Snappy).Begin())
+            using (ui.Column().Id(1).Height(height).Animate(SpringSpec.Snappy).Begin())
             {
-                ui.Box().Key(2).Height(10);
+                ui.Box().Id(2).Height(10);
             }
 
-            ui.Box().Key(3).Height(10); // pushed down by the animated sibling, not animated itself
+            ui.Box().Id(3).Height(10); // pushed down by the animated sibling, not animated itself
         }
 
         Render(50);
@@ -561,12 +561,12 @@ public class ElementTreeTests
         sink.ResetCounts();
         ui.Reset(400, 400);
         ui.Root.Padding(20);
-        using (ui.Column().Key(1).Height(100).Animate(SpringSpec.Snappy).Begin())
+        using (ui.Column().Id(1).Height(100).Animate(SpringSpec.Snappy).Begin())
         {
-            ui.Box().Key(2).Height(10);
+            ui.Box().Id(2).Height(10);
         }
 
-        ui.Box().Key(3).Height(10);
+        ui.Box().Id(3).Height(10);
         tree.Update(ui, 0);
         // The column moves, its child inherits the spring, the sibling moves too.
         await Assert.That(sink.Animates).IsEqualTo(3);
@@ -591,12 +591,12 @@ public class ElementTreeTests
     private static void RenderButton(Ui<Msg> ui)
     {
         ui.Reset(400, 400);
-        using (ui.Row().Key(1).Size(100, 40).Fill(ColorF.White).HoverFill(ColorF.Black).OnClick(Msg.Toggle).Begin())
+        using (ui.Row().Id(1).Size(100, 40).Fill(ColorF.White).HoverFill(ColorF.Black).OnClick(Msg.Toggle).Begin())
         {
-            ui.Box().Key(2).Size(10, 10).Fill(new ColorF(1, 0, 0)); // inner child: clicks bubble to the row
+            ui.Box().Id(2).Size(10, 10).Fill(new ColorF(1, 0, 0)); // inner child: clicks bubble to the row
         }
 
-        ui.Box().Key(3).Size(50, 50).OnClick(Msg.Remove);
+        ui.Box().Id(3).Size(50, 50).OnClick(Msg.Remove);
     }
 
     [Test]
@@ -657,10 +657,10 @@ public class ElementTreeTests
         var (tree, ui, sink) = Make();
         tree.Motion = MotionMode.Off; // positions are read at once, not mid-spring
         ui.Reset(200, 200);
-        using (ui.Column().Key(1).Padding(10).Begin()) // transparent container: not drawn, still hit-testable
+        using (ui.Column().Id(1).Padding(10).Begin()) // transparent container: not drawn, still hit-testable
         {
-            ui.Box().Key(2).Height(20).Fill(new ColorF(1, 0, 0));
-            ui.Box().Key(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
+            ui.Box().Id(2).Height(20).Fill(new ColorF(1, 0, 0));
+            ui.Box().Id(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
         }
 
         tree.Update(ui, 0);
@@ -672,10 +672,10 @@ public class ElementTreeTests
 
         // Move the green box before the red one: paint order and positions follow.
         ui.Reset(200, 200);
-        using (ui.Column().Key(1).Padding(10).Begin())
+        using (ui.Column().Id(1).Padding(10).Begin())
         {
-            ui.Box().Key(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
-            ui.Box().Key(2).Height(20).Fill(new ColorF(1, 0, 0));
+            ui.Box().Id(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
+            ui.Box().Id(2).Height(20).Fill(new ColorF(1, 0, 0));
         }
 
         tree.Update(ui, 0);
@@ -719,11 +719,11 @@ public class ElementTreeTests
         void Describe(bool swapped)
         {
             ui.Reset(400, 100);
-            using (ui.Column().Key(1).Begin())
+            using (ui.Column().Id(1).Begin())
             {
-                ui.Box().Key(swapped ? secondKey : firstKey).Size(10, 10);
-                ui.Box().Key(swapped ? firstKey : secondKey).Size(20, 20);
-                ui.Box().Key(0).Size(30, 30); // an int key 0 is not the long key 0 << 40
+                ui.Box().Id(swapped ? secondKey : firstKey).Size(10, 10);
+                ui.Box().Id(swapped ? firstKey : secondKey).Size(20, 20);
+                ui.Box().Id(0).Size(30, 30); // an int key 0 is not the long key 0 << 40
             }
         }
 

@@ -91,7 +91,7 @@ public sealed partial class SettingsPage
             for (int i = 0; i < SectionNames.Length; i++)
             {
                 var section = (Section)i;
-                ui.Tab(_section == section, SelectSectionCommand(section), SectionNames[i], SectionIcons[i], key: i);
+                ui.Tab(_section == section, SelectSectionCommand(section), SectionNames[i], SectionIcons[i], id: i);
             }
         }
     }
@@ -99,7 +99,7 @@ public sealed partial class SettingsPage
     // The section picked; keyed by it, so one fades out as the next fades in.
     private void SelectedSection(Ui<Command> ui)
     {
-        using (ui.TabPanel(key: (int)_section, label: SectionNames[(int)_section])
+        using (ui.TabPanel(id: (int)_section, label: SectionNames[(int)_section])
             .FillWidth().Grow().Padding(32, 28).Gap(22).Scroll(ScrollMode.Vertical).Scrollbars()
             .Transition(Transition.Fade()))
         {
@@ -240,7 +240,7 @@ public sealed partial class SettingsPage
         {
             for (int i = 0; i < NotificationNames.Length; i++)
             {
-                using (ui.Row(key: i)
+                using (ui.Row(id: i)
                     .FillWidth().Padding(new Edges(0, 4, 0, 12)).Gap(16).AlignItems(Align.Center)
                     .Border(underline))
                 {
@@ -261,7 +261,7 @@ public sealed partial class SettingsPage
             {
                 for (int i = 0; i < DigestFrequencies.Length; i++)
                 {
-                    ui.Segment(_digestFrequency == i, SetDigestFrequencyCommand(i), DigestFrequencies[i], key: i);
+                    ui.Segment(_digestFrequency == i, SetDigestFrequencyCommand(i), DigestFrequencies[i], id: i);
                 }
             }
         }
@@ -272,7 +272,7 @@ public sealed partial class SettingsPage
     // A heading and a line under it, then what the group holds; known by its heading.
     private static Element<Command> SettingsGroup(Ui<Command> ui, string heading, string description)
     {
-        Element<Command> group = ui.Column(key: heading).FillWidth().Gap(14);
+        Element<Command> group = ui.Column(id: heading).FillWidth().Gap(14);
         using (ui.Column().Gap(3))
         {
             ui.Text(heading).FontSize(Look.Heading).Bold();
@@ -285,7 +285,7 @@ public sealed partial class SettingsPage
     // A label above its control, and a hint under the label; known by its label.
     private static Element<Command> LabelledField(Ui<Command> ui, string label, string hint = "")
     {
-        Element<Command> field = ui.Column(key: label).FillWidth().Gap(6);
+        Element<Command> field = ui.Column(id: label).FillWidth().Gap(6);
         ui.Text(label, role: Role.Decoration).FontSize(Look.Small).Bold();
         if (hint.Length > 0)
         {

@@ -29,12 +29,12 @@ internal sealed class SpellApp : UiApp<SpellMsg>
     protected override void Render(Ui<SpellMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Column().Key(1).Gap(12).FillWidth().FillHeight().Begin())
+        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight().Begin())
         {
-            ui.TextField(Field, "Subject").Key(1).Width(400).Spellcheck(On);
+            ui.TextField(Field, "Subject").Id(1).Width(400).Spellcheck(On);
             ui.RichTextEditor(Body, new SpellMsg(1), new SpellMsg(2),
                     new RichTextStyle { Code = new FontId(4) }, "Message")
-                .Key(2).FillWidth().Grow().Spellcheck(On);
+                .Id(2).FillWidth().Grow().Spellcheck(On);
         }
     }
 

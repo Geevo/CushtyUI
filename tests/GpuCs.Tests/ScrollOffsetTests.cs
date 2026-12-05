@@ -21,23 +21,23 @@ public class ScrollOffsetTests
         {
             ui.Root.AlignItems(Align.Stretch);
             using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1))
-                .Key("files").Label("Files").Height(300).Begin())
+                .Id("files").Label("Files").Height(300).Begin())
             {
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (ui.TableRow(Table, row).Begin())
                     {
-                        ui.Text(TableApp.Name(row)).Key(1);
-                        ui.Text(TableApp.Size(row)).Key(2);
+                        ui.Text(TableApp.Name(row)).Id(1);
+                        ui.Text(TableApp.Size(row)).Id(2);
                     }
                 }
             }
 
-            using (ui.Column(key: "notes").Height(200).Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: "notes").Height(200).Scroll(ScrollMode.Vertical))
             {
                 for (int line = 0; line < 60; line++)
                 {
-                    ui.Text(TableApp.Name(line), key: line);
+                    ui.Text(TableApp.Name(line), id: line);
                 }
             }
         }

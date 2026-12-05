@@ -202,7 +202,7 @@ public sealed partial class Ui<TMsg>
         }
 
         float indent = block.IsList ? block.Level * RichIndent : 0;
-        Element<TMsg> row = RowCore().Key(state.BlockId(blockIndex)).Padding(new Edges(indent, top, 0, 0))
+        Element<TMsg> row = RowCore().Id(state.BlockId(blockIndex)).Padding(new Edges(indent, top, 0, 0))
             .AlignItems(Align.Start);
         if (block.IsList && !editable)
         {
@@ -213,7 +213,7 @@ public sealed partial class Ui<TMsg>
         {
             if (block.Kind == RichBlockKind.Numbered)
             {
-                Text($"{state.ListNumber(blockIndex)}.").Key(1).Width(RichIndent).Padding(new Edges(0, 0, 6, 0))
+                Text($"{state.ListNumber(blockIndex)}.").Id(1).Width(RichIndent).Padding(new Edges(0, 0, 6, 0))
                     .TextAlign(TextAlign.End).Font(style.Regular).FontSize(size).TextColor(color).Role(Role.Decoration);
             }
             else if (block.Kind == RichBlockKind.Bullet)
@@ -221,11 +221,11 @@ public sealed partial class Ui<TMsg>
                 // Drawn, not a glyph: a dot, a ring, a square by level, centred on the first line.
                 float dot = MathF.Round(size * 0.36f);
                 float lineHeight = style.LineHeight > 0 ? style.LineHeight : 1.36f;
-                using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * lineHeight))
+                using (RowCore().Id(1).Width(RichIndent).Height(MathF.Round(size * lineHeight))
                     .AlignItems(Align.Center).Justify(Justify.End)
                     .Padding(new Edges(0, 0, 8, 0)).Role(Role.Decoration).Begin())
                 {
-                    Element<TMsg> bullet = BoxCore().Key(1).Size(dot, dot);
+                    Element<TMsg> bullet = BoxCore().Id(1).Size(dot, dot);
                     switch (block.Level % 3)
                     {
                         case 0:
@@ -246,9 +246,9 @@ public sealed partial class Ui<TMsg>
             }
             else if (block.Kind == RichBlockKind.Quote)
             {
-                BoxCore().Key(2).Width(3).FillHeight().Radius(1.5f)
+                BoxCore().Id(2).Width(3).FillHeight().Radius(1.5f)
                     .Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(Role.Decoration);
-                BoxCore().Key(3).Width(10);
+                BoxCore().Id(3).Width(10);
             }
 
             TextAlign align = editable ? TextAlign.Start : state.BlockAlign(blockIndex);
@@ -259,7 +259,7 @@ public sealed partial class Ui<TMsg>
             }
 
             bool rule = block.Kind == RichBlockKind.Rule;
-            Element<TMsg> para = ParagraphCore().Key(4).Wrap().Font(style.Regular).FontSize(size).TextColor(color);
+            Element<TMsg> para = ParagraphCore().Id(4).Wrap().Font(style.Regular).FontSize(size).TextColor(color);
             if (!rule)
             {
                 para.Grow();
@@ -319,9 +319,9 @@ public sealed partial class Ui<TMsg>
             {
                 // A line across, centred in a line's height; the empty paragraph before it holds the caret.
                 float thickness = MathF.Max(1, MathF.Round(size * 0.15f));
-                using (RowCore().Key(5).Grow().Height(size).AlignItems(Align.Center).Begin())
+                using (RowCore().Id(5).Grow().Height(size).AlignItems(Align.Center).Begin())
                 {
-                    BoxCore().Key(1).Grow().Height(thickness).Radius(thickness / 2)
+                    BoxCore().Id(1).Grow().Height(thickness).Radius(thickness / 2)
                         .Fill(style.RuleColor.A > 0 ? style.RuleColor : Theme.Border).Role(Role.Separator);
                 }
             }
@@ -363,7 +363,7 @@ public sealed partial class Ui<TMsg>
             TextAlign.End => Justify.End,
             _ => Justify.Start,
         };
-        using (RowCore().Key(4).Grow().WrapItems().Gap(4).AlignItems(Align.Center).Justify(justify).Begin())
+        using (RowCore().Id(4).Grow().WrapItems().Gap(4).AlignItems(Align.Center).Justify(justify).Begin())
         {
             int runStart = start;
             while (runStart < end)
@@ -404,7 +404,7 @@ public sealed partial class Ui<TMsg>
                     item.Height(height);
                 }
 
-                item.Key(runStart - start + 1);
+                item.Id(runStart - start + 1);
                 if (linked)
                 {
                     item.OnClick(_richLinkMessage).Role(Role.Link);
@@ -424,10 +424,10 @@ public sealed partial class Ui<TMsg>
     {
         float lineHeight = style.LineHeight > 0 ? style.LineHeight : 1.36f;
         float box = MathF.Round(size * 1.05f);
-        using (RowCore().Key(1).Width(RichIndent).Height(MathF.Round(size * lineHeight))
+        using (RowCore().Id(1).Width(RichIndent).Height(MathF.Round(size * lineHeight))
             .AlignItems(Align.Center).Justify(Justify.End).Padding(new Edges(0, 0, 8, 0)).Begin())
         {
-            Element<TMsg> check = BoxCore().Key(1).Size(box, box).Radius(MathF.Round(box * 0.28f))
+            Element<TMsg> check = BoxCore().Id(1).Size(box, box).Radius(MathF.Round(box * 0.28f))
                 .Fill(done ? Theme.Accent : Theme.Field)
                 .Border(done ? 0 : 1.5f, done ? Theme.Accent : Theme.FieldBorder)
                 .Justify(Justify.Center).AlignItems(Align.Center)

@@ -17,12 +17,12 @@ public class LiveScriptTests
         protected override void Render(Ui<LMsg> ui)
         {
             ui.Root.Padding(10).Gap(10);
-            ui.TextField(Field, "Field").Key(1).Width(300);
-            using var rows = ui.Column().Key(2).Role(Role.List).Label("Rows")
+            ui.TextField(Field, "Field").Id(1).Width(300);
+            using var rows = ui.Column().Id(2).Role(Role.List).Label("Rows")
                 .Height(300).Virtualize(1000, 30).Scrollbars().Begin();
             for (int i = rows.First; i < rows.End; i++)
             {
-                ui.Text($"Row {i}").Key(i).Height(30);
+                ui.Text($"Row {i}").Id(i).Height(30);
             }
         }
         protected override void Update(UiContext ui, LMsg msg) { }
@@ -33,10 +33,10 @@ public class LiveScriptTests
         public int Clicks;
         protected override void Render(Ui<LMsg> ui)
         {
-            using (ui.Column().Key(1).Height(300).Scroll().Begin())
+            using (ui.Column().Id(1).Height(300).Scroll().Begin())
             {
-                ui.Box().Key(1).Height(1500).Role(Role.Decoration);
-                ui.Button(new LMsg(1), "Far").Key(2);
+                ui.Box().Id(1).Height(1500).Role(Role.Decoration);
+                ui.Button(new LMsg(1), "Far").Id(2);
             }
         }
         protected override void Update(UiContext ui, LMsg msg) => Clicks++;
@@ -212,7 +212,7 @@ internal sealed partial class SlowWorkPage : UiApp
             Thread.Sleep(30);
         }
 
-        ui.Button(QuickOneCommand, "Quick", key: 1);
-        ui.Button(SlowCommand, "Slow", key: 2);
+        ui.Button(QuickOneCommand, "Quick", id: 1);
+        ui.Button(SlowCommand, "Slow", id: 2);
     }
 }

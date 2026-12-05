@@ -27,7 +27,7 @@ public class WindowTitleTests
 
             ui.Shortcut(Keys.BrowserBack, KeyModifiers.None, new SubMsg(1));
             ui.Shortcut(Keys.BrowserForward, KeyModifiers.None, new SubMsg(2));
-            ui.TextField(Search, key: 1, label: "Search");
+            ui.TextField(Search, id: 1, label: "Search");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

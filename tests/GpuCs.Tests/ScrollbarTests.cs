@@ -51,11 +51,11 @@ public class ScrollbarTests
         for (int pass = 0; pass < 2; pass++)
         {
             ui.Reset(400, 600);
-            using (var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(Rows, Row).Scrollbars().Begin())
+            using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(Rows, Row).Scrollbars().Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text("Row").Key(i).HoverFill(ColorF.Black);
+                    ui.Text("Row").Id(i).HoverFill(ColorF.Black);
                 }
             }
 
@@ -158,14 +158,14 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 600);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Key(1).Size(200, 200).Scroll().Scrollbars().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Scrollbars().Begin())
         {
-            using (ui.Column().Key(1).Size(200, 400).Scroll().Scrollbars().Begin())
+            using (ui.Column().Id(1).Size(200, 400).Scroll().Scrollbars().Begin())
             {
-                ui.Box().Key(1).Height(20).FillWidth().Fill(ColorF.White);
+                ui.Box().Id(1).Height(20).FillWidth().Fill(ColorF.White);
             }
 
-            ui.Box().Key(2).Height(200).FillWidth().Fill(ColorF.White);
+            ui.Box().Id(2).Height(200).FillWidth().Fill(ColorF.White);
         }
 
         tree.Update(ui, 0);
@@ -385,10 +385,10 @@ public class ScrollbarTests
         public ElementTree<Msg> AppTree => Tree;
         protected override void Render(Ui<Msg> ui)
         {
-            using var rows = ui.Column().Key(2).Height(ListHeight).Virtualize(ManyRows, Row).Scrollbars().Begin();
+            using var rows = ui.Column().Id(2).Height(ListHeight).Virtualize(ManyRows, Row).Scrollbars().Begin();
             for (int i = rows.First; i < rows.End; i++)
             {
-                ui.Text("Row").Key(i).HoverFill(ColorF.Black);
+                ui.Text("Row").Id(i).HoverFill(ColorF.Black);
             }
         }
         protected override void Update(UiContext ui, Msg message) { }

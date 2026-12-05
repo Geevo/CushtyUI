@@ -37,36 +37,36 @@ public class LayoutChecksTests
             ui.Root.Padding(10).Gap(10);
             if (Allocate)
             {
-                ui.Text(DateTime.Now.Ticks.ToString()).Key(99); // a string made each render
+                ui.Text(DateTime.Now.Ticks.ToString()).Id(99); // a string made each render
             }
 
-            using (ui.Row().Key(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8).Begin())
             {
                 for (int i = 0; i < Names.Length; i++)
                 {
-                    NextLine("unkeyed");
+                    NextLine("no-id");
                     Element<SubMsg> label = ui.Text(Names[i]);
                     if (!broken)
                     {
-                        label.Key(Names[i]);
+                        label.Id(Names[i]);
                     }
                 }
             }
 
-            using (ui.Row().Key(2).Width(300).Gap(10).WrapItems(balance: !broken).Begin())
+            using (ui.Row().Id(2).Width(300).Gap(10).WrapItems(balance: !broken).Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
                     NextLine("lone-item");
-                    ui.Box().Key(i + 1).Size(80, 50);
+                    ui.Box().Id(i + 1).Size(80, 50);
                 }
             }
 
-            using (ui.Grid().Key(3).Width(300).Columns(2).Gap(10).Begin())
+            using (ui.Grid().Id(3).Width(300).Columns(2).Gap(10).Begin())
             {
-                ui.Box().Key(1).FillWidth().Height(20);
+                ui.Box().Id(1).FillWidth().Height(20);
                 NextLine("cell-fill");
-                Element<SubMsg> box = ui.Box().Key(2).Height(20);
+                Element<SubMsg> box = ui.Box().Id(2).Height(20);
                 if (broken)
                 {
                     box.Width(60);
@@ -78,19 +78,19 @@ public class LayoutChecksTests
             }
 
             NextLine("no-padding");
-            using (ui.Column().Key(4)
+            using (ui.Column().Id(4)
                 .Width(200).Fill(theme.Surface).Border(1, theme.Border)
                 .Padding(broken ? 0 : 12).MinHeight(60).Begin())
             {
-                ui.Text("Card title").Key(1);
+                ui.Text("Card title").Id(1);
             }
 
             // In a row, which takes its children's width: the text fits its own box, the box runs past the card.
-            using (ui.Column().Key(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Padding(12).Begin())
-            using (ui.Row().Key(1).Begin())
+            using (ui.Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Padding(12).Begin())
+            using (ui.Row().Id(1).Begin())
             {
                 NextLine("spills");
-                Element<SubMsg> caption = ui.Text("A caption far longer than its card is wide").Key(1);
+                Element<SubMsg> caption = ui.Text("A caption far longer than its card is wide").Id(1);
                 if (!broken)
                 {
                     caption.Wrap();
@@ -155,13 +155,13 @@ public class LayoutChecksTests
         var state = new MorphState();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Begin())
+            using (ui.Column().Id(1).Begin())
             {
                 foreach (int section in state.Open ? (int[])[2, 3] : [1, 2, 3])
                 {
-                    using (ui.Expander(section == 2, Msg.Inner, $"Section {section}").Key(section).Begin())
+                    using (ui.Expander(section == 2, Msg.Inner, $"Section {section}").Id(section).Begin())
                     {
-                        ui.Text($"Body {section}").Key(1);
+                        ui.Text($"Body {section}").Id(1);
                     }
                 }
             }
@@ -188,22 +188,22 @@ public class LayoutChecksTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(20).Begin())
+            using (ui.Column().Id(1).Padding(20).Begin())
             {
-                using (ui.Row().Key(1).Gap(16).Begin())
+                using (ui.Row().Id(1).Gap(16).Begin())
                 {
-                    ui.Text("Date").Key(1).Share();
-                    ui.Text("Amount").Key(2).Share();
-                    ui.Text("Status").Key(3).Width(headerStatus);
+                    ui.Text("Date").Id(1).Share();
+                    ui.Text("Amount").Id(2).Share();
+                    ui.Text("Status").Id(3).Width(headerStatus);
                 }
 
                 for (int i = 0; i < 4; i++)
                 {
-                    using (ui.Row().Key(10 + i).Gap(16).Begin())
+                    using (ui.Row().Id(10 + i).Gap(16).Begin())
                     {
-                        ui.Text("3 Nov").Key(1).Share();
-                        ui.Text("$12.00").Key(2).Share();
-                        ui.Text("Paid").Key(3).Width(48);
+                        ui.Text("3 Nov").Id(1).Share();
+                        ui.Text("$12.00").Id(2).Share();
+                        ui.Text("Paid").Id(3).Width(48);
                     }
                 }
             }
@@ -259,20 +259,20 @@ public class LayoutChecksTests
 
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Column(key: 1).FillWidth().Grow().Padding(24).Center().Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1).FillWidth().Grow().Padding(24).Center().Scroll(ScrollMode.Vertical))
             {
                 ColumnLine = LineAfter();
-                using (ui.Column(key: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
+                using (ui.Column(id: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
                 {
-                    ui.Text("Open an archive", key: 1, role: Role.Heading).FontSize(20).Bold();
-                    using (ui.Row(key: 2, role: Role.Alert, label: "The archive could not be opened")
+                    ui.Text("Open an archive", id: 1, role: Role.Heading).FontSize(20).Bold();
+                    using (ui.Row(id: 2, role: Role.Alert, label: "The archive could not be opened")
                         .Padding(12, 10).Gap(10)
                         .Border(1, ui.Theme.Error))
                     {
-                        using (ui.Column(key: 1).Gap(2))
+                        using (ui.Column(id: 1).Gap(2))
                         {
-                            ui.Text("The archive could not be opened", key: 1).Bold();
-                            ui.Text(Path, key: 2).TextColor(ui.Theme.MutedText);
+                            ui.Text("The archive could not be opened", id: 1).Bold();
+                            ui.Text(Path, id: 2).TextColor(ui.Theme.MutedText);
                         }
                     }
                 }
@@ -317,14 +317,14 @@ public class LayoutChecksTests
         protected override void Render(Ui<Msg> ui)
         {
             ScrollMode axes = ScrollsItself ? ScrollMode.Both : ScrollMode.None;
-            using (ui.Column(key: 1, label: "Reader").Width(300).Height(100).ScrollsItself(axes).Clip()
+            using (ui.Column(id: 1, label: "Reader").Width(300).Height(100).ScrollsItself(axes).Clip()
                 .Focusable())
             {
-                using (ui.Column(key: 1).Translate(0, -7))
+                using (ui.Column(id: 1).Translate(0, -7))
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        ui.Text(Lines[line], key: line).Height(20).Shrink(false);
+                        ui.Text(Lines[line], id: line).Height(20).Shrink(false);
                     }
                 }
             }
@@ -390,15 +390,15 @@ public class LayoutChecksTests
     {
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
         {
-            using (ui.Column(key: 1).FillWidth())
+            using (ui.Column(id: 1).FillWidth())
             {
                 for (int i = 0; i < 3; i++)
                 {
                     // A wrapped added line, two lines tall, its number and text at its top.
-                    using (ui.Row(key: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
+                    using (ui.Row(id: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
                     {
-                        ui.Text($"{i + 1}", key: 1).Width(40).Padding(12, 0);
-                        ui.Text("const total = clamp(12, 0, 999) + offset;", key: 2).Width(120).Wrap();
+                        ui.Text($"{i + 1}", id: 1).Width(40).Padding(12, 0);
+                        ui.Text("const total = clamp(12, 0, 999) + offset;", id: 2).Width(120).Wrap();
                     }
                 }
             }
@@ -418,16 +418,16 @@ public class LayoutChecksTests
         protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
         {
             ScrollMode moves = scrollsItself ? ScrollMode.Vertical : ScrollMode.None;
-            using (ui.Row(key: 1).FillWidth())
+            using (ui.Row(id: 1).FillWidth())
             {
-                using (ui.Column().Key(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves)
+                using (ui.Column().Id(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves)
                     .Begin())
                 {
-                    using (ui.Column().Key(3).Translate(0, -scrolled).Begin())
+                    using (ui.Column().Id(3).Translate(0, -scrolled).Begin())
                     {
                         for (int line = 0; line < Numbers.Length; line++)
                         {
-                            ui.Text(Numbers[line]).Key(line).Height(20).Width(56).Padding(0, 0, 8, 0)
+                            ui.Text(Numbers[line]).Id(line).Height(20).Width(56).Padding(0, 0, 8, 0)
                                 .TextAlign(TextAlign.End);
                         }
                     }
@@ -477,18 +477,18 @@ public class LayoutChecksTests
 
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Column(key: 1, role: Role.ScrollView, label: "Program.cs")
+            using (ui.Column(id: 1, role: Role.ScrollView, label: "Program.cs")
                 .Width(240).Height(120).Padding(0, 6).Scroll(ScrollMode.Both)
                 .Fill(ui.Theme.Surface).Border(1, ui.Theme.Border))
             {
                 for (int line = 0; line < 2; line++)
                 {
-                    using (ui.Row(key: line).Height(20).FillWidth().AlignItems(Align.Center))
+                    using (ui.Row(id: line).Height(20).FillWidth().AlignItems(Align.Center))
                     {
                         ui.Text(ui.Format($"{line + 1}"), role: Role.Decoration).Width(32).TextAlign(TextAlign.End);
-                        using (ui.Paragraph(key: "text").Grow())
+                        using (ui.Paragraph(id: "text").Grow())
                         {
-                            ui.Span(line == 0 ? "short line" : LongLine, key: 0);
+                            ui.Span(line == 0 ? "short line" : LongLine, id: 0);
                         }
                     }
                 }
@@ -523,22 +523,22 @@ internal sealed partial class MovedReaderApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column(key: 1).Padding(16).Gap(8))
+        using (ui.Column(id: 1).Padding(16).Gap(8))
         {
-            ui.Button(DownCommand, "Down", key: 1);
-            ui.Button(RightCommand, "Right", key: 2);
-            using (ui.Column(key: 3, label: "Reader").Width(300).Height(200).ScrollsItself(ScrollMode.Both).Clip())
+            ui.Button(DownCommand, "Down", id: 1);
+            ui.Button(RightCommand, "Right", id: 2);
+            using (ui.Column(id: 3, label: "Reader").Width(300).Height(200).ScrollsItself(ScrollMode.Both).Clip())
             {
-                using (ui.Column(key: 1).Translate(0, -_shift))
+                using (ui.Column(id: 1).Translate(0, -_shift))
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        using (ui.Row(key: line).Height(20).FillWidth())
+                        using (ui.Row(id: line).Height(20).FillWidth())
                         {
-                            ui.Text(ui.Format($"{line + 1}"), key: 1).Width(40);
-                            using (ui.Row(key: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
+                            ui.Text(ui.Format($"{line + 1}"), id: 1).Width(40);
+                            using (ui.Row(id: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
                             {
-                                ui.Text(Lines[line], key: 1)
+                                ui.Text(Lines[line], id: 1)
                                     .Height(20).Shrink(false).Pin(Align.Start, Align.Start, -_left, 0);
                             }
                         }

@@ -450,27 +450,27 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>
     /// The element's rectangle in the window as last presented (laid out, if not yet drawn), by its key.
     /// </summary>
-    public bool TryGetBounds(string key, out RectF bounds) => TryGetBoundsOfKey(ElementKeys.Of(key), out bounds);
+    public bool TryGetBounds(string key, out RectF bounds) => TryGetBoundsOfKey(ElementIds.Of(key), out bounds);
 
     /// <inheritdoc cref="TryGetBounds(string, out RectF)"/>
-    public bool TryGetBounds(int key, out RectF bounds) => TryGetBoundsOfKey(ElementKeys.Of(key), out bounds);
+    public bool TryGetBounds(int key, out RectF bounds) => TryGetBoundsOfKey(ElementIds.Of(key), out bounds);
 
     /// <summary>
     /// Whether the pointer is over the element with this key or anything inside it (a panel held open while
     /// someone reaches into it), as of the last pointer move.
     /// </summary>
-    public bool PointerIsIn(string key) => HoldsKeyed(_pointerHit, ElementKeys.Of(key));
+    public bool PointerIsIn(string key) => HoldsKeyed(_pointerHit, ElementIds.Of(key));
 
     /// <inheritdoc cref="PointerIsIn(string)"/>
-    public bool PointerIsIn(int key) => HoldsKeyed(_pointerHit, ElementKeys.Of(key));
+    public bool PointerIsIn(int key) => HoldsKeyed(_pointerHit, ElementIds.Of(key));
 
     /// <summary>
     /// Whether the focus is on the element with this key or anything inside it, as CSS's <c>:focus-within</c>.
     /// </summary>
-    public bool FocusIsIn(string key) => HoldsKeyed(_focused, ElementKeys.Of(key));
+    public bool FocusIsIn(string key) => HoldsKeyed(_focused, ElementIds.Of(key));
 
     /// <inheritdoc cref="FocusIsIn(string)"/>
-    public bool FocusIsIn(int key) => HoldsKeyed(_focused, ElementKeys.Of(key));
+    public bool FocusIsIn(int key) => HoldsKeyed(_focused, ElementIds.Of(key));
 
     // Whether node is an element with this key or below one.
     private bool HoldsKeyed(int node, long key)
@@ -492,11 +492,11 @@ public sealed partial class ElementTree<TMsg>
     /// <see cref="TryGetBounds(string, out RectF)"/> still gives the frame on screen, laid out before the resize.
     /// </summary>
     public bool TryGetLaidOutBounds(string key, out RectF bounds) =>
-        TryGetLaidOutBoundsOfKey(ElementKeys.Of(key), out bounds);
+        TryGetLaidOutBoundsOfKey(ElementIds.Of(key), out bounds);
 
     /// <inheritdoc cref="TryGetLaidOutBounds(string, out RectF)"/>
     public bool TryGetLaidOutBounds(int key, out RectF bounds) =>
-        TryGetLaidOutBoundsOfKey(ElementKeys.Of(key), out bounds);
+        TryGetLaidOutBoundsOfKey(ElementIds.Of(key), out bounds);
 
     private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
     {
@@ -592,12 +592,12 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>Focuses the first element with this key, as a click or Tab would (scrolling it into view). False
     /// when there is none, or it doesn't take the focus.</summary>
-    public bool FocusKeyed(string key, double now) => FocusNodeOfKey(ElementKeys.Of(key), now);
+    public bool FocusById(string key, double now) => FocusNodeOfKey(ElementIds.Of(key), now);
 
     /// <summary>
-    /// Focuses the first element with this int key, as <see cref="FocusKeyed(string, double)"/> does.
+    /// Focuses the first element with this int key, as <see cref="FocusById(string, double)"/> does.
     /// </summary>
-    public bool FocusKeyed(int key, double now) => FocusNodeOfKey(ElementKeys.Of(key), now);
+    public bool FocusById(int key, double now) => FocusNodeOfKey(ElementIds.Of(key), now);
 
     private bool FocusNodeOfKey(long elementKey, double now)
     {
@@ -661,9 +661,9 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>Scrolls the nearest scroller around the first element with this key so the element shows.</summary>
-    public bool RevealKeyed(string key, double now)
+    public bool RevealById(string key, double now)
     {
-        int node = NodeOfKey(ElementKeys.Of(key));
+        int node = NodeOfKey(ElementIds.Of(key));
         if (node < 0)
         {
             return false;
@@ -677,7 +677,7 @@ public sealed partial class ElementTree<TMsg>
     // The scroller an app means by a key: the element itself, or a table's rows.
     private int ScrollerOfKey(string key)
     {
-        int node = InnerPart(NodeOfKey(ElementKeys.Of(key)));
+        int node = InnerPart(NodeOfKey(ElementIds.Of(key)));
         return node >= 0 && (_nodes[node].Virtual || _nodes[node].Layout.Scroll != ScrollMode.None) ? node : -1;
     }
 
@@ -704,7 +704,7 @@ public sealed partial class ElementTree<TMsg>
     /// once, as far as it goes: a place kept in a history, put back. NaN leaves that axis as it is. False if no
     /// scroller has the key.
     /// </summary>
-    public bool ScrollKeyed(string key, float x, float y, double now)
+    public bool ScrollById(string key, float x, float y, double now)
     {
         int node = ScrollerOfKey(key);
         if (node < 0)
@@ -750,7 +750,7 @@ public sealed partial class ElementTree<TMsg>
     /// <paramref name="row"/> shows, whether or not that row is realised yet.</summary>
     public bool RevealRow(string listKey, int row, double now)
     {
-        int node = InnerPart(NodeOfKey(ElementKeys.Of(listKey)));
+        int node = InnerPart(NodeOfKey(ElementIds.Of(listKey)));
         if (node < 0 || !_nodes[node].Virtual || row < 0 || row >= _nodes[node].VCount)
         {
             return false;

@@ -35,37 +35,37 @@ internal sealed class MenuApp : UiApp<MMsg>
         using (ui.Row().Gap(8).Begin())
         {
             ui.Text("Save")
-                .Key(1)
+                .Id(1)
                 .Padding(8, 4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Save))
                 .Shortcut(Keys.S, KeyModifiers.Ctrl)
                 .Disabled(SaveOff);
-            ui.TextField(Search).Key(2).Width(160).Label("Search");
-            ui.Text("Find").Key(3).Padding(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
+            ui.TextField(Search).Id(2).Width(160).Label("Search");
+            ui.Text("Find").Id(3).Padding(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
             ui.Text("Find next")
-                .Key(4)
+                .Id(4)
                 .Padding(8, 4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Find, 1))
                 .Shortcut(Keys.F3);
         }
 
-        using (ui.Column().Key(5).Grow().Scroll().Gap(2).Begin())
+        using (ui.Column().Id(5).Grow().Scroll().Gap(2).Begin())
         {
             for (int i = 0; i < Rows; i++)
             {
-                using (ui.Row().Key(i).Height(28).Padding(8, 4).Fill(Scenes.Panel)
+                using (ui.Row().Id(i).Height(28).Padding(8, 4).Fill(Scenes.Panel)
                     .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3).Begin())
                 {
                     ui.Text(Names[i]);
                     if (MenuFor == i)
                     {
-                        using (ui.ContextMenu().Key("menu").OnDismiss(new MMsg(MAct.CloseMenu)).Begin())
+                        using (ui.ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)).Begin())
                         {
-                            ui.Text("Archive").Key(1).Padding(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
+                            ui.Text("Archive").Id(1).Padding(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
                             ui.Text("Delete")
-                                .Key(2)
+                                .Id(2)
                                 .Padding(8, 4)
                                 .OnClick(new MMsg(MAct.Delete, i))
                                 .Shortcut(Keys.Delete);
@@ -345,9 +345,9 @@ public class ContextMenuAndShortcutTests
         using (host)
         {
             string dump = host.Dump();
-            await Assert.That(dump).Contains("button \"Save\" shortcut=Ctrl+S focusable key=1");
-            await Assert.That(dump).Contains("button \"Find next\" shortcut=F3 focusable key=4");
-            await Assert.That(dump).Contains("button \"Message 0\" menu focusable key=0");
+            await Assert.That(dump).Contains("button \"Save\" shortcut=Ctrl+S focusable id=1");
+            await Assert.That(dump).Contains("button \"Find next\" shortcut=F3 focusable id=4");
+            await Assert.That(dump).Contains("button \"Message 0\" menu focusable id=0");
             await Assert.That(dump).Contains("button \"Message 3\" disabled menu");
 
             var output = new StringWriter();
@@ -554,7 +554,7 @@ internal sealed class TallMenuApp : UiApp<MMsg>
     protected override void Render(Ui<MMsg> ui)
     {
         ui.Root.Padding(8);
-        using (ui.Box().Key("files").Role(Role.Group).Label("Files").FillWidth().Grow()
+        using (ui.Box().Id("files").Role(Role.Group).Label("Files").FillWidth().Grow()
             .OnContextMenu(new MMsg(MAct.Menu)).Begin())
         {
             if (Open)
@@ -566,7 +566,7 @@ internal sealed class TallMenuApp : UiApp<MMsg>
 
     private void Menu(Ui<MMsg> ui)
     {
-        using (Element<MMsg> menu = ui.ContextMenu(key: "menu").OnDismiss(new MMsg(MAct.CloseMenu)))
+        using (Element<MMsg> menu = ui.ContextMenu(id: "menu").OnDismiss(new MMsg(MAct.CloseMenu)))
         {
             if (Scrolls)
             {
@@ -577,12 +577,12 @@ internal sealed class TallMenuApp : UiApp<MMsg>
             {
                 if (i == 6)
                 {
-                    ui.MenuSeparator(key: "gap");
-                    ui.MenuHeading("Sort by", key: "sort");
+                    ui.MenuSeparator(id: "gap");
+                    ui.MenuHeading("Sort by", id: "sort");
                 }
 
                 VectorPath? icon = Icons && i == 0 ? GpuCs.Tests.Icons.Star : null;
-                ui.MenuItem(new MMsg(MAct.Archive, i), Items[i], icon: icon, key: i);
+                ui.MenuItem(new MMsg(MAct.Archive, i), Items[i], icon: icon, id: i);
             }
         }
     }

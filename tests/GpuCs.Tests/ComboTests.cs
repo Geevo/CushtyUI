@@ -45,15 +45,15 @@ internal sealed class ComboApp : UiApp<ComboMsg>
     protected override void Render(Ui<ComboMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Column().Key(1).Gap(14).FillWidth().Begin())
+        using (ui.Column().Id(1).Gap(14).FillWidth().Begin())
         {
-            ui.ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Key(1).Width(420).Label("To");
+            ui.ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Id(1).Width(420).Label("To");
             ui.ComboBox(Country, CountryList, new ComboMsg(CountryChanged), "Country")
-                .Key(2)
+                .Id(2)
                 .Width(260)
                 .Label("Country");
-            ui.ComboBox(Fruit, FruitList, new ComboMsg(FruitChanged), "Fruit").Key(3).Width(260).Label("Fruit");
-            ui.Button(new ComboMsg(Other), "Other").Key(4);
+            ui.ComboBox(Fruit, FruitList, new ComboMsg(FruitChanged), "Fruit").Id(3).Width(260).Label("Fruit");
+            ui.Button(new ComboMsg(Other), "Other").Id(4);
         }
     }
 
@@ -590,14 +590,14 @@ public class ComboDescriptionTests
             ui.Root.AlignItems(Align.Start).Padding(16);
             if (!OnADialog)
             {
-                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
+                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");
                 return;
             }
 
-            ui.Box(key: 2).Width(400).Height(300).Fill(ui.Theme.Surface); // the page under the dialog
-            using (ui.Dialog(key: 3, label: "New archive").Width(320).OnDismiss(new SubMsg(0)))
+            ui.Box(id: 2).Width(400).Height(300).Fill(ui.Theme.Surface); // the page under the dialog
+            using (ui.Dialog(id: 3, label: "New archive").Width(320).OnDismiss(new SubMsg(0)))
             {
-                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Key(1).Width(260).Label("Split");
+                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");
             }
         }
 

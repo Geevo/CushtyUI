@@ -14,20 +14,20 @@ public class HeadlessOutputTests
     {
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
             {
-                ui.Button(Msg.None, "Send").Key(1);
-                ui.Button(Msg.None, "Discard").Key(2);
+                ui.Button(Msg.None, "Send").Id(1);
+                ui.Button(Msg.None, "Discard").Id(2);
                 for (int i = 0; i < 6; i++)
                 {
-                    ui.Text($"Row {i}").Key(10 + i);
+                    ui.Text($"Row {i}").Id(10 + i);
                 }
 
                 ui.Text("A paragraph that happens to mention send among many other words, as a page's lead does.")
-                    .Key(3);
-                using (ui.Row().Key(4).Snap().Begin())
+                    .Id(3);
+                using (ui.Row().Id(4).Snap().Begin())
                 {
-                    ui.Slider(volume, Msg.None).Key(1).Width(200).Label("Volume");
+                    ui.Slider(volume, Msg.None).Id(1).Width(200).Label("Volume");
                 }
             }
         })
@@ -123,10 +123,10 @@ public class HeadlessOutputTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(20).Label("Plan").Begin())
+            using (ui.Column().Id(1).Padding(20).Label("Plan").Begin())
             {
-                ui.Text("Plan").Key(1);
-                ui.Text("Pro, $12 a month").Key(2);
+                ui.Text("Plan").Id(1);
+                ui.Text("Pro, $12 a month").Id(2);
             }
         })
         { Theme = Theme.Dark };

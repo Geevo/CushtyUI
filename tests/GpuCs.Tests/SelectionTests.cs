@@ -24,20 +24,20 @@ public class SelectionTests
     private static void Render(Ui<Msg> ui)
     {
         ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
-        using (ui.Column().Key(1).Gap(6).Selectable().Begin())
+        using (ui.Column().Id(1).Gap(6).Selectable().Begin())
         {
-            ui.Text(First).Key(10);
-            using (ui.Paragraph().Key(11).Width(160).Wrap().Begin())
+            ui.Text(First).Id(10);
+            using (ui.Paragraph().Id(11).Width(160).Wrap().Begin())
             {
                 ui.Span("Read the ");
                 ui.Span("release notes").Underline().OnClick(Msg.Toggle);
                 ui.Span(" before you upgrade.");
             }
 
-            ui.Text(Last).Key(12);
+            ui.Text(Last).Id(12);
         }
 
-        ui.Text("Not selectable").Key(2);
+        ui.Text("Not selectable").Id(2);
     }
 
     private sealed class Fixture : IDisposable
@@ -203,12 +203,12 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Key(1).Selectable().OnSelectAll(Msg.Toggle).OnCopy(Msg.Inner).Begin())
+            using (ui.Column().Id(1).Selectable().OnSelectAll(Msg.Toggle).OnCopy(Msg.Inner).Begin())
             {
-                ui.Text(First).Key(10);
-                using (ui.Column().Key(11).Selectable().Begin())
+                ui.Text(First).Id(10);
+                using (ui.Column().Id(11).Selectable().Begin())
                 {
-                    ui.Text(Last).Key(12);
+                    ui.Text(Last).Id(12);
                 }
             }
         });
@@ -245,15 +245,15 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Key(5).Padding(8).Focusable().OnKey(ViewKeys, Msg.Remove).Begin())
+            using (ui.Column().Id(5).Padding(8).Focusable().OnKey(ViewKeys, Msg.Remove).Begin())
             {
-                using (ui.Column().Key(1).Selectable().Begin())
+                using (ui.Column().Id(1).Selectable().Begin())
                 {
-                    ui.Text(First).Key(10);
+                    ui.Text(First).Id(10);
                 }
             }
 
-            ui.Text("Not selectable").Key(2);
+            ui.Text("Not selectable").Id(2);
         });
         int view = fixture.Tree.FindChild(ElementTree<Msg>.RootVisualId, 5);
         int column = fixture.Tree.FindChild(view, 1);
@@ -287,21 +287,21 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Key(1).Selectable().OnContextMenu(Msg.Remove).Begin())
+            using (ui.Column().Id(1).Selectable().OnContextMenu(Msg.Remove).Begin())
             {
-                ui.Text(First).Key(10);
+                ui.Text(First).Id(10);
                 if (s_menuShown)
                 {
-                    using (ui.ContextMenu().Key("menu").Begin())
+                    using (ui.ContextMenu().Id("menu").Begin())
                     {
-                        ui.Text("Copy").Key(1).Padding(8, 4).OnClick(Msg.Inner);
-                        ui.Text("Not an item").Key(2).Padding(8, 4);
+                        ui.Text("Copy").Id(1).Padding(8, 4).OnClick(Msg.Inner);
+                        ui.Text("Not an item").Id(2).Padding(8, 4);
                     }
                 }
             }
 
-            ui.Text("Not selectable").Key(2);
-            ui.Text("Copy all").Key(3).Padding(8, 4).OnClick(Msg.Toggle);
+            ui.Text("Not selectable").Id(2);
+            ui.Text("Copy all").Id(3).Padding(8, 4).OnClick(Msg.Toggle);
         });
         Vector2 start = fixture.At(fixture.Label, 0), end = fixture.At(fixture.Label, 5);
         fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);
@@ -376,9 +376,9 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8);
-            using (ui.Column().Key(1).Selectable().Begin())
+            using (ui.Column().Id(1).Selectable().Begin())
             {
-                ui.Text(Mixed).Key(10);
+                ui.Text(Mixed).Id(10);
             }
         });
         int[] starts = StringInfo.ParseCombiningCharacters(Mixed);
@@ -498,9 +498,9 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Padding(8);
-            using (ui.Column().Key(1).Selectable().Begin())
+            using (ui.Column().Id(1).Selectable().Begin())
             {
-                ui.Text(first).Key(10);
+                ui.Text(first).Id(10);
             }
         });
         Vector2 start = fixture.At(fixture.Label, 6), end = fixture.At(fixture.Label, First.Length);
@@ -522,20 +522,20 @@ public class SelectionTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 200);
-        ui.Text("Above").Key(9);
-        using (ui.Column().Key("body").Selectable().Begin())
+        ui.Text("Above").Id(9);
+        using (ui.Column().Id("body").Selectable().Begin())
         {
-            ui.Text("First line").Key(1);
-            using (ui.Box().Key(2).Begin())
+            ui.Text("First line").Id(1);
+            using (ui.Box().Id(2).Begin())
             {
-                ui.Text("Second line").Key(1);
+                ui.Text("Second line").Id(1);
             }
         }
 
         tree.Update(ui, 0);
         var buffer = new char[16];
-        await Assert.That(tree.SelectAllKeyed("nothing")).IsFalse();
-        await Assert.That(tree.SelectAllKeyed("body")).IsTrue();
+        await Assert.That(tree.SelectAllById("nothing")).IsFalse();
+        await Assert.That(tree.SelectAllById("body")).IsTrue();
         int length = tree.GetSelectedText(ref buffer); // it may grow the buffer
         string text = new(buffer, 0, length);
         await Assert.That(text).Contains("First line");
@@ -554,19 +554,19 @@ public class SelectionTests
         var notes = new RichTextState("Compilers and COBOL");
         var path = new TextEditor("/archive/one.7z");
         ui.Reset(400, 200);
-        ui.TextField(name).Key("name").Width(200).Label("Name");
-        ui.RichTextEditor(notes, Msg.Toggle).Key("notes").Size(200, 60).Label("Notes");
-        using (ui.Row().Key("path-row").Begin())
+        ui.TextField(name).Id("name").Width(200).Label("Name");
+        ui.RichTextEditor(notes, Msg.Toggle).Id("notes").Size(200, 60).Label("Notes");
+        using (ui.Row().Id("path-row").Begin())
         {
-            ui.TextField(path).Key(1).Width(200).Label("Path");
+            ui.TextField(path).Id(1).Width(200).Label("Path");
         }
 
         tree.Update(ui, 0);
-        await Assert.That(tree.SelectAllKeyed("name")).IsTrue();
+        await Assert.That(tree.SelectAllById("name")).IsTrue();
         await Assert.That(name.SelectedText.ToString()).IsEqualTo("Grace Hopper");
-        await Assert.That(tree.SelectAllKeyed("notes")).IsTrue();
+        await Assert.That(tree.SelectAllById("notes")).IsTrue();
         await Assert.That((notes.SelectionStart, notes.SelectionEnd)).IsEqualTo((0, notes.Length));
-        await Assert.That(tree.SelectAllKeyed("path-row")).IsTrue();
+        await Assert.That(tree.SelectAllById("path-row")).IsTrue();
         await Assert.That(path.SelectedText.ToString()).IsEqualTo("/archive/one.7z");
     }
 }

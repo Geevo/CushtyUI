@@ -115,14 +115,14 @@ public sealed partial class Ui<TMsg>
                 while (listsOpen < depth)
                 {
                     // Keyed apart from the blocks' rows, by the first item's block and how deep.
-                    Element<TMsg> list = ColumnCore().Key(-((id * 16) + listsOpen + 1)).FillWidth().Role(Role.List);
+                    Element<TMsg> list = ColumnCore().Id(-((id * 16) + listsOpen + 1)).FillWidth().Role(Role.List);
                     Push(list.Index);
                     lists[listsOpen++] = list.Index;
                 }
 
                 if (quote < 0 && block.Kind == RichBlockKind.Quote)
                 {
-                    Element<TMsg> group = ColumnCore().Key(-(id * 16)).FillWidth().Role(Role.BlockQuote);
+                    Element<TMsg> group = ColumnCore().Id(-(id * 16)).FillWidth().Role(Role.BlockQuote);
                     Push(group.Index);
                     quote = group.Index;
                 }
@@ -283,7 +283,7 @@ public sealed partial class Ui<TMsg>
     private void TableLine(IReadOnlyList<RichTextState> cells, int row, MarkdownTable table, ReadOnlySpan<Track> tracks,
         in RichTextStyle style, float size, ColorF color, ColorF linkColor, ColorF rule, bool header)
     {
-        Element<TMsg> line = GridCore().Key(row + 1).FillWidth().Columns(tracks).Role(Role.TableRow)
+        Element<TMsg> line = GridCore().Id(row + 1).FillWidth().Columns(tracks).Role(Role.TableRow)
             .Border(new Edges(0, 0, 0, 1), rule);
         using (line.Begin())
         {
@@ -291,7 +291,7 @@ public sealed partial class Ui<TMsg>
             {
                 RichTextState cell = cells[column];
                 Element<TMsg> para = ParagraphCore()
-                    .Key(column)
+                    .Id(column)
                     .Wrap()
                     .Padding(new Edges(0, 8, 12, 8))
                     .TextAlign(table.Alignments[column])
@@ -366,7 +366,7 @@ public sealed partial class Ui<TMsg>
                     MarkdownPartKind.Table => MarkdownTableCore(part.Table!, style, callerFile, callerLine),
                     _ => RichTextCore(part.Rich!, style, callerFile, callerLine),
                 };
-                drawn.Key(i);
+                drawn.Id(i);
             }
         }
 

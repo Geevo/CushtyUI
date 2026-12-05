@@ -25,16 +25,16 @@ public class PrimarySelectionTests
         protected override void Render(Ui<Act> ui)
         {
             ui.Root.Padding(16).Gap(8).AlignItems(Align.Start);
-            ui.TextField(Name, key: 1, label: "Name").Width(240).OnChange(Act.Edited);
-            ui.TextField(Note, key: 2, label: "Note").Width(240).OnChange(Act.Edited);
-            ui.PasswordField(Secret, key: 3, label: "Secret").Width(240);
-            using (ui.Column(key: 4).Width(300).Selectable())
+            ui.TextField(Name, id: 1, label: "Name").Width(240).OnChange(Act.Edited);
+            ui.TextField(Note, id: 2, label: "Note").Width(240).OnChange(Act.Edited);
+            ui.PasswordField(Secret, id: 3, label: "Secret").Width(240);
+            using (ui.Column(id: 4).Width(300).Selectable())
             {
-                ui.Text("Selectable words here", key: 1);
+                ui.Text("Selectable words here", id: 1);
             }
 
-            ui.RichTextEditor(Body, Act.RichEdited, key: 5, label: "Body").Width(300).Height(60);
-            ui.Box(key: 6).Width(100).Height(20);
+            ui.RichTextEditor(Body, Act.RichEdited, id: 5, label: "Body").Width(300).Height(60);
+            ui.Box(id: 6).Width(100).Height(20);
         }
 
         protected override void Update(UiContext ui, Act message)

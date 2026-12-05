@@ -58,11 +58,11 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1).Width(400).Columns(Track.Px(100), Track.Fr(1), Track.Fr(2)).Gap(10).Begin())
+            using (ui.Grid().Id(1).Width(400).Columns(Track.Px(100), Track.Fr(1), Track.Fr(2)).Gap(10).Begin())
             {
                 for (int i = 0; i < 6; i++)
                 {
-                    ui.Box().Key(i).Height(30).Fill(Cell);
+                    ui.Box().Id(i).Height(30).Fill(Cell);
                 }
             }
         });
@@ -81,14 +81,14 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1).Width(300).Columns(Track.Auto, Track.Auto, Track.Fr(1)).Gap(8).Begin())
+            using (ui.Grid().Id(1).Width(300).Columns(Track.Auto, Track.Auto, Track.Fr(1)).Gap(8).Begin())
             {
-                ui.Box().Key(0).Size(40, 20);
-                ui.Box().Key(1).Size(70, 24);
-                ui.Box().Key(2).Height(10); // stretches across its cell, keeps its height
-                ui.Box().Key(3).Size(60, 12);
-                ui.Box().Key(4).Size(20, 30);
-                ui.Box().Key(5);
+                ui.Box().Id(0).Size(40, 20);
+                ui.Box().Id(1).Size(70, 24);
+                ui.Box().Id(2).Height(10); // stretches across its cell, keeps its height
+                ui.Box().Id(3).Size(60, 12);
+                ui.Box().Id(4).Size(20, 30);
+                ui.Box().Id(5);
             }
         });
         await Is(fixture.Child(0), 0, 0, 40, 20);       // a fixed size keeps it, at the cell's start
@@ -107,13 +107,13 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1).Columns(Track.Auto, Track.Auto).Gap(10).Begin())
+            using (ui.Grid().Id(1).Columns(Track.Auto, Track.Auto).Gap(10).Begin())
             {
-                ui.Box().Key(0).Size(50, 10);
-                ui.Box().Key(1).Size(30, 10);
-                ui.Box().Key(2).Size(200, 10).CellSpan(2);
-                ui.Box().Key(3).Height(5);
-                ui.Box().Key(4).Height(5);
+                ui.Box().Id(0).Size(50, 10);
+                ui.Box().Id(1).Size(30, 10);
+                ui.Box().Id(2).Size(200, 10).CellSpan(2);
+                ui.Box().Id(3).Height(5);
+                ui.Box().Id(4).Height(5);
             }
         });
         await Is(fixture.Child(3), 0, 40, 105, 5);
@@ -130,11 +130,11 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1).Columns(Track.Fr(1), Track.Fr(2)).Gap(10).Begin())
+            using (ui.Grid().Id(1).Columns(Track.Fr(1), Track.Fr(2)).Gap(10).Begin())
             {
-                ui.Box().Key(0).Size(310, 10).CellSpan(2);
-                ui.Box().Key(1).Size(120, 10);
-                ui.Box().Key(2).Height(10);
+                ui.Box().Id(0).Size(310, 10).CellSpan(2);
+                ui.Box().Id(1).Size(120, 10);
+                ui.Box().Id(2).Height(10);
             }
         });
         await Is(fixture.Child(1), 0, 20, 120, 10);
@@ -150,13 +150,13 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1).Width(320).Columns(3).Rows(Track.Px(40)).Gap(10, 4).Begin())
+            using (ui.Grid().Id(1).Width(320).Columns(3).Rows(Track.Px(40)).Gap(10, 4).Begin())
             {
-                ui.Box().Key(0).CellSpan(2).Height(20); // A
-                ui.Box().Key(1).Cell(1, 0);             // B
-                ui.Box().Key(2).Height(25);             // C
-                ui.Box().Key(3).Height(15);             // D
-                ui.Box().Key(4).Cell(0, 3, 3).Height(5); // E: a whole row of its own, past the rows given
+                ui.Box().Id(0).CellSpan(2).Height(20); // A
+                ui.Box().Id(1).Cell(1, 0);             // B
+                ui.Box().Id(2).Height(25);             // C
+                ui.Box().Id(3).Height(15);             // D
+                ui.Box().Id(4).Cell(0, 3, 3).Height(5); // E: a whole row of its own, past the rows given
             }
         });
         // Columns: (320 - 20) / 3 = 100 each. Rows: 40 given, then auto: 25 (A 20, C 25), 15, 5.
@@ -175,14 +175,14 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1)
+            using (ui.Grid().Id(1)
                 .Size(200, 300).Padding(10).Rows(Track.Px(40), Track.Auto, Track.Fr(1), Track.Fr(3)).Gap(6)
                 .Begin())
             {
-                ui.Box().Key(0);
-                ui.Box().Key(1).Height(30);
-                ui.Box().Key(2);
-                ui.Box().Key(3).Size(50, 20); // aligned to the start of its taller cell
+                ui.Box().Id(0);
+                ui.Box().Id(1).Height(30);
+                ui.Box().Id(2);
+                ui.Box().Id(3).Size(50, 20); // aligned to the start of its taller cell
             }
         });
         await Is(fixture.Child(0), 10, 10, 180, 40);
@@ -197,12 +197,12 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Key(1)
+            using (ui.Grid().Id(1)
                 .Columns(Track.Px(100), Track.Px(60)).Rows(Track.Px(50)).AlignItems(Align.Center)
                 .Begin())
             {
-                ui.Box().Key(0).Size(40, 10);
-                ui.Box().Key(1).Size(20, 30).Fill(Cell);
+                ui.Box().Id(0).Size(40, 10);
+                ui.Box().Id(1).Size(20, 30).Fill(Cell);
             }
         });
         await Is(fixture.Child(0), 30, 20, 40, 10);
@@ -217,20 +217,20 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start).Gap(12);
-            using (ui.Grid().Key(1).Columns(Track.Auto, Track.Fr(1)).Width(300).Gap(6).Begin())
+            using (ui.Grid().Id(1).Columns(Track.Auto, Track.Fr(1)).Width(300).Gap(6).Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
-                    ui.Text(i == 2 ? label : "Name").Key(i * 2);
-                    ui.Box().Key(i * 2 + 1).Height(20).Fill(Cell);
+                    ui.Text(i == 2 ? label : "Name").Id(i * 2);
+                    ui.Box().Id(i * 2 + 1).Height(20).Fill(Cell);
                 }
             }
 
-            using (ui.Grid().Key(2).Columns(4).Width(300).Gap(4).Begin())
+            using (ui.Grid().Id(2).Columns(4).Width(300).Gap(4).Begin())
             {
                 for (int i = 0; i < 80; i++)
                 {
-                    ui.Text("Cell").Key(i);
+                    ui.Text("Cell").Id(i);
                 }
             }
         }, fonts: fonts);
@@ -321,14 +321,14 @@ public class GridTests
         int phase = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Grid().Key(1).Grow().Columns(Track.Auto, Track.Fr(1), Track.Px(60), Track.Fr(2)).Gap(4).Begin())
+            using (ui.Grid().Id(1).Grow().Columns(Track.Auto, Track.Fr(1), Track.Px(60), Track.Fr(2)).Gap(4).Begin())
             {
                 for (int i = 0; i < 30; i++)
                 {
-                    ui.Text((phase + i) % 3 == 0 ? "A longer name" : "Name").Key(i * 4);
-                    ui.Box().Key(i * 4 + 1).Height(8 + (phase + i) % 4 * 4).Fill(Cell);
-                    ui.Box().Key(i * 4 + 2).Fill(Cell).CellSpan((phase + i) % 5 == 0 ? 2 : 1);
-                    ui.Box().Key(i * 4 + 3).Height(10);
+                    ui.Text((phase + i) % 3 == 0 ? "A longer name" : "Name").Id(i * 4);
+                    ui.Box().Id(i * 4 + 1).Height(8 + (phase + i) % 4 * 4).Fill(Cell);
+                    ui.Box().Id(i * 4 + 2).Fill(Cell).CellSpan((phase + i) % 5 == 0 ? 2 : 1);
+                    ui.Box().Id(i * 4 + 3).Height(10);
                 }
             }
         });

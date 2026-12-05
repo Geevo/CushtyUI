@@ -29,14 +29,14 @@ public class VirtualListTests
     private static void Describe(Ui<Msg> ui, int count)
     {
         ui.Reset(400, 600);
-        using (ui.Column().Key(7).Grow().Padding(0).Begin())   // nested, so identity paths are exercised
+        using (ui.Column().Id(7).Grow().Padding(0).Begin())   // nested, so identity paths are exercised
         {
-            ui.Text("Header");                                   // unkeyed sibling before the list
-            using (var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(count, Row).Begin())
+            ui.Text("Header");                                   // a sibling with no id before the list
+            using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row).Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text($"Row {i}").Key(i).Fill(ColorF.White).HoverFill(ColorF.Black);
+                    ui.Text($"Row {i}").Id(i).Fill(ColorF.White).HoverFill(ColorF.Black);
                 }
             }
         }
@@ -47,16 +47,16 @@ public class VirtualListTests
     private static void DescribeUnderChainedKeys(Ui<Msg> ui, int count)
     {
         ui.Reset(400, 600);
-        using (ui.Column().Key(7).Grow().Padding(0))
+        using (ui.Column().Id(7).Grow().Padding(0))
         {
             using (ui.Column().Grow())
             {
                 ui.Text("Header");
-                using (var rows = ui.Column().Key(1).Height(ListHeight).Virtualize(count, Row).Begin())
+                using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row).Begin())
                 {
                     for (int i = rows.First; i < rows.End; i++)
                     {
-                        ui.Text($"Row {i}").Key(i);
+                        ui.Text($"Row {i}").Id(i);
                     }
                 }
             }
@@ -124,8 +124,9 @@ public class VirtualListTests
     [Test]
     public async Task AListUnderAChainedKeyAndAnUnkeyedColumnGetsTheRowsScrolledTo()
     {
-        // The builder took a column's path as it opened, before .Key(7), and an unkeyed one's by its position where
-        // the tree goes by its line, so it asked for the window of a list the tree doesn't have and got the top rows.
+        // The builder took a column's path as it opened, before .Id(7), and that of one with no id by its position
+        // where the tree goes by its line, so it asked for the window of a list the tree doesn't have and got the top
+        // rows.
         var (tree, ui, sink) = Make();
         Pass(tree, ui, 100_000, 0, DescribeUnderChainedKeys);
         int column = tree.FindChild(ElementTree<Msg>.RootVisualId, 7);
@@ -233,14 +234,14 @@ public class VirtualListTests
         for (int pass = 0; pass < 2; pass++)
         {
             ui.Reset(400, 1000);
-            using (ui.Column().Key(7).Grow().Padding(0).Begin())
+            using (ui.Column().Id(7).Grow().Padding(0).Begin())
             {
                 ui.Text("Header");
-                using (var rows = ui.Column().Key(1).Height(800).Virtualize(1000, Row).Begin())
+                using (var rows = ui.Column().Id(1).Height(800).Virtualize(1000, Row).Begin())
                 {
                     for (int i = rows.First; i < rows.End; i++)
                     {
-                        ui.Text($"Row {i}").Key(i);
+                        ui.Text($"Row {i}").Id(i);
                     }
                 }
             }
@@ -314,7 +315,7 @@ public class VirtualListTests
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20);
             using var rows = ui.Column()
-                .Key("list")
+                .Id("list")
                 .Height(400)
                 .Virtualize(Rows, 40)
                 .Scrollbars()
@@ -324,7 +325,7 @@ public class VirtualListTests
             for (int i = rows.First; i < rows.End; i++)
             {
                 ui.Text($"Row {i}")
-                    .Key(1000 + i)
+                    .Id(1000 + i)
                     .Height(40)
                     .OnKey(_key, new SubMsg(1, i))
                     .Focusable()
@@ -461,14 +462,14 @@ public class VirtualListTests
     {
         ui.Reset(400, 600);
         using var rows = ui.Column()
-            .Key(1)
+            .Id(1)
             .Height(ListHeight)
             .Virtualize(count, Row)
             .VirtualHeaders(headed, headed.Length, Heading)
             .Begin();
         for (int i = rows.First; i < rows.End; i++)
         {
-            ui.Text($"Row {i}").Key(i);
+            ui.Text($"Row {i}").Id(i);
         }
     }
 }
@@ -487,32 +488,32 @@ internal sealed class RowsOnScreenApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Row(key: 1).Height(300).FillWidth())
+        using (ui.Row(id: 1).Height(300).FillWidth())
         {
-            using (Element<Command> list = ui.Column(key: 1).Share().Scrollbars()
+            using (Element<Command> list = ui.Column(id: 1).Share().Scrollbars()
                 .Virtualize(Count, RowHeight))
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 Nested = rows;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    ui.Text("Nested row", key: row).Height(RowHeight);
+                    ui.Text("Nested row", id: row).Height(RowHeight);
                 }
             }
 
-            using (ChildScope<Command> rows = ui.Column(key: 2).Share().Scrollbars()
+            using (ChildScope<Command> rows = ui.Column(id: 2).Share().Scrollbars()
                 .Virtualize(Count, RowHeight).Begin())
             {
                 Begun = new VirtualWindow(rows.First, rows.End);
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    ui.Text("Begun row", key: row).Height(RowHeight);
+                    ui.Text("Begun row", id: row).Height(RowHeight);
                 }
             }
 
-            using (Element<Command> late = ui.Column(key: 3).Share().Virtualize(Count, RowHeight))
+            using (Element<Command> late = ui.Column(id: 3).Share().Virtualize(Count, RowHeight))
             {
-                ui.Text("Already in it", key: -1);
+                ui.Text("Already in it", id: -1);
                 try
                 {
                     _ = late.RowsOnScreen;

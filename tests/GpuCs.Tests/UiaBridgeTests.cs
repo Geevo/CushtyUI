@@ -57,7 +57,7 @@ public class UiaBridgeTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         int version = 0;
-        var app = new SceneApp(ui => ui.Button(Msg.Toggle, "Save").Key(version));
+        var app = new SceneApp(ui => ui.Button(Msg.Toggle, "Save").Id(version));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
         host.Settle();
         using UiaBridge bridge = Bridge(host);
@@ -81,7 +81,7 @@ public class UiaBridgeTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var volume = new SliderState(0, 100, 62, step: 1);
-        var app = new SceneApp(ui => ui.Slider(volume, Msg.Inner).Key(1).Width(200).Label("Volume").ValueText("62 %"));
+        var app = new SceneApp(ui => ui.Slider(volume, Msg.Inner).Id(1).Width(200).Label("Volume").ValueText("62 %"));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
         host.Settle();
         using UiaBridge bridge = Bridge(host);
@@ -97,7 +97,7 @@ public class UiaBridgeTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var amount = new NumberState(1_000_000.02, 1_000_000.01, 1_000_000.03, 0.01, decimals: 2);
-        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Key(1).Width(200).Label("Amount"));
+        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Id(1).Width(200).Label("Amount"));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
         host.Settle();
         SemanticNode field = host.Find("Amount", Role.SpinButton);
@@ -142,7 +142,7 @@ public class UiaBridgeTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var amount = new NumberState(17, 10, 100, 1);
-        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Key(1).Width(200).Label("Amount"));
+        var app = new SceneApp(ui => ui.NumberField(amount, Msg.Inner).Id(1).Width(200).Label("Amount"));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
         host.Settle();
         amount.Editor.SetText("-");
@@ -194,10 +194,10 @@ public class UiaBridgeTests
         var fruit = new ComboState();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Gap(8).Begin())
+            using (ui.Column().Id(1).Gap(8).Begin())
             {
-                ui.Select(size, Sizes, Msg.Inner, key: 1, label: "Size").Width(200);
-                ui.ComboBox(fruit, Fruits, Msg.Inner, "Fruit", key: 2, label: "Fruit").Width(200);
+                ui.Select(size, Sizes, Msg.Inner, id: 1, label: "Size").Width(200);
+                ui.ComboBox(fruit, Fruits, Msg.Inner, "Fruit", id: 2, label: "Fruit").Width(200);
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
@@ -240,9 +240,9 @@ public class UiaBridgeTests
         bool open = false;
         var app = new SceneApp(ui =>
         {
-            using (ui.Expander(open, Msg.Toggle, "More").Key(1).Begin())
+            using (ui.Expander(open, Msg.Toggle, "More").Id(1).Begin())
             {
-                ui.Text("Inside").Key(1);
+                ui.Text("Inside").Id(1);
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });

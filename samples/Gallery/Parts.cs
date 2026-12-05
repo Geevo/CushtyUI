@@ -15,16 +15,16 @@ internal static class Parts
     {
         Theme theme = ui.Theme;
         int spot = CodeBehind.SpotOf(file, 0, title);
-        using (ui.Column(key: 1).Gap(10))
+        using (ui.Column().Gap(10))
         {
-            using (ui.Row(key: 4).Gap(12).AlignItems(Align.Center))
+            using (ui.Row().Gap(12).AlignItems(Align.Center))
             {
-                ui.Text(kind, key: 1).Grow().FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
+                ui.Text(kind).Grow().FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
                 CodeButton(ui, 2, spot);
             }
 
-            ui.Text(title, key: 2).FontSize(Look.Title).Bold().LineHeight(1.1f);
-            ui.Text(text, key: 3).MaxWidth(680).FontSize(Look.Lead).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
+            ui.Text(title).FontSize(Look.Title).Bold().LineHeight(1.1f);
+            ui.Text(text).MaxWidth(680).FontSize(Look.Lead).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
         }
     }
 
@@ -41,16 +41,16 @@ internal static class Parts
         Theme theme = ui.Theme;
         int spot = CodeBehind.SpotOf(file, line, title);
         ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        Element<Command> card = ui.Column(key: key)
+        Element<Command> card = ui.Column(id: key)
             .Padding(24).Gap(18)
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
             .Shadow(new BoxShadow(0, 1, 2, shadow));
-        using (ui.Row(key: 100).Gap(12).AlignItems(Align.Start))
+        using (ui.Row().Gap(12).AlignItems(Align.Start))
         {
-            using (ui.Column(key: 1).Grow().Gap(4))
+            using (ui.Column().Grow().Gap(4))
             {
-                ui.Text(title, key: 1).FontSize(Look.Lead).Bold();
-                ui.Text(text, key: 2).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+                ui.Text(title).FontSize(Look.Lead).Bold();
+                ui.Text(text).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
             }
 
             CodeButton(ui, 2, spot);
@@ -85,12 +85,12 @@ internal static class Parts
         Ui<Command> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Command click)
     {
         Theme theme = ui.Theme;
-        using (Element<Command> button = ui.Column(key: key, role: Role.Button, label: tip)
+        using (Element<Command> button = ui.Column(id: key, role: Role.Button, label: tip)
             .Size(36).Center()
             .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
             .Tooltip(tip).OnClick(click))
         {
-            ui.Icon(icon, key: 1, role: Role.Decoration).Size(18).TextColor(colour);
+            ui.Icon(icon, role: Role.Decoration).Size(18).TextColor(colour);
             return button;
         }
     }
@@ -98,10 +98,10 @@ internal static class Parts
     internal static Element<Command> SummaryTile(Ui<Command> ui, int key, Theme theme, string title)
     {
         // A grid cell each (Stocks three across, RMM four or two): the tile fills it.
-        Element<Command> tile = ui.Column(key: key, role: Role.Group, label: title)
+        Element<Command> tile = ui.Column(id: key, role: Role.Group, label: title)
             .FillWidth().Padding(20, 18).Gap(6)
             .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border);
-        ui.Text(title, key: 1).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+        ui.Text(title).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
         return tile;
     }
 }

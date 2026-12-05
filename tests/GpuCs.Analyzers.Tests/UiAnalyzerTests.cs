@@ -95,24 +95,24 @@ public class UiAnalyzerTests
 
     [Test]
     public Task AStringBuiltEachRenderIsFound() => Check("""
-        ui.Text($"{_count} items").Key(1);
-        ui.Text(_busy ? "Saving" : $"{_count} saved").Key(2); // GPUCS001
-        ui.Box().Key(3).Label($"Item {_count}"); // GPUCS001
-        ui.MenuItem(default, $"Add {_word} to the dictionary").Key(4); // GPUCS001
-        ui.MenuItem(default, ui.Format($"Add {_word} to the dictionary")).Key(5);
-        ui.Box().Key(6).Label("Plain");
+        ui.Text($"{_count} items").Id(1);
+        ui.Text(_busy ? "Saving" : $"{_count} saved").Id(2); // GPUCS001
+        ui.Box().Id(3).Label($"Item {_count}"); // GPUCS001
+        ui.MenuItem(default, $"Add {_word} to the dictionary").Id(4); // GPUCS001
+        ui.MenuItem(default, ui.Format($"Add {_word} to the dictionary")).Id(5);
+        ui.Box().Id(6).Label("Plain");
         const string Name = "Ada";
-        ui.Box().Key(7).Label($"Hello {Name}");
-        if (_busy) ui.Text("Saving").Key(8); else ui.Text($"{_count} saved").Key(8);
-        ui.Text($"{_count.ToString("N0")} items").Key(9); // GPUCS001
-        ui.Text($"{_count.ToString()} items").Key(10); // GPUCS001
-        ui.Text(System.Globalization.CultureInfo.InvariantCulture, $"{_count:N0} items").Key(11);
-        ui.Text($"{_word.Length} letters").Key(12);
-        ui.Text("Total: " + _count).Key(13); // GPUCS001
-        ui.Box().Key(14).Label("Hello " + _word + "!"); // GPUCS001
-        ui.Text("Ada" + " Lovelace").Key(15);
-        ui.Text(_busy ? "Saving" : "Saved " + _word).Key(16); // GPUCS001
-        ui.Box().Key(17).Label(ui.Format($"Remove {_word}"));
+        ui.Box().Id(7).Label($"Hello {Name}");
+        if (_busy) ui.Text("Saving").Id(8); else ui.Text($"{_count} saved").Id(8);
+        ui.Text($"{_count.ToString("N0")} items").Id(9); // GPUCS001
+        ui.Text($"{_count.ToString()} items").Id(10); // GPUCS001
+        ui.Text(System.Globalization.CultureInfo.InvariantCulture, $"{_count:N0} items").Id(11);
+        ui.Text($"{_word.Length} letters").Id(12);
+        ui.Text("Total: " + _count).Id(13); // GPUCS001
+        ui.Box().Id(14).Label("Hello " + _word + "!"); // GPUCS001
+        ui.Text("Ada" + " Lovelace").Id(15);
+        ui.Text(_busy ? "Saving" : "Saved " + _word).Id(16); // GPUCS001
+        ui.Box().Id(17).Label(ui.Format($"Remove {_word}"));
         """);
 
     // A name per row, "Remove Ada", is formatted into the render's text: the rule says how, not to keep a field per
@@ -120,87 +120,87 @@ public class UiAnalyzerTests
     [Test]
     public async Task ALabelBuiltEachRenderSaysUiFormat()
     {
-        ImmutableArray<Diagnostic> found = await Diagnostics("""ui.Box().Key(1).Label($"Remove {_word}");""");
+        ImmutableArray<Diagnostic> found = await Diagnostics("""ui.Box().Id(1).Label($"Remove {_word}");""");
         await Assert.That(found.Length).IsEqualTo(1);
         await Assert.That(found[0].GetMessage()).Contains("ui.Format($");
     }
 
     [Test]
     public Task ALiteralColourIsFound() => Check("""
-        ui.Box().Key(1).Fill(ColorF.FromRgb(0x14A894)); // GPUCS002
-        ui.Text("Hi").Key(2).TextColor(new ColorF(1, 0, 0)); // GPUCS002
-        ui.Box().Key(3).Fill(t.Accent).Border(1, t.Border);
-        ui.Box().Key(4).Fill(Series);
-        ui.Box().Key(5).Shadow(0, 4, 12, new ColorF(0, 0, 0, 0.2f));
+        ui.Box().Id(1).Fill(ColorF.FromRgb(0x14A894)); // GPUCS002
+        ui.Text("Hi").Id(2).TextColor(new ColorF(1, 0, 0)); // GPUCS002
+        ui.Box().Id(3).Fill(t.Accent).Border(1, t.Border);
+        ui.Box().Id(4).Fill(Series);
+        ui.Box().Id(5).Shadow(0, 4, 12, new ColorF(0, 0, 0, 0.2f));
         """);
 
     [Test]
     public Task GrowingFromAFixedPixelIsFound() => Check("""
-        using (ui.Row().Key(1).Begin())
+        using (ui.Row().Id(1).Begin())
         {
-            ui.Box().Key(1).Width(1).Grow(); // GPUCS003
-            ui.Box().Key(2).Grow().Width(0); // GPUCS003
-            ui.Box().Key(3).Share();
-            ui.Box().Key(4).Grow().Height(1);
-            ui.Box().Key(5).Width(200).Grow();
+            ui.Box().Id(1).Width(1).Grow(); // GPUCS003
+            ui.Box().Id(2).Grow().Width(0); // GPUCS003
+            ui.Box().Id(3).Share();
+            ui.Box().Id(4).Grow().Height(1);
+            ui.Box().Id(5).Width(200).Grow();
         }
-        using (ui.Column().Key(2).Begin())
+        using (ui.Column().Id(2).Begin())
         {
-            ui.Box().Key(1).Height(1).Grow(); // GPUCS003
-            ui.Box().Key(2).Width(1).Grow();
+            ui.Box().Id(1).Height(1).Grow(); // GPUCS003
+            ui.Box().Id(2).Width(1).Grow();
         }
         """);
 
     [Test]
     public Task AnElementMadeInALoopWithoutAKeyIsFound() => Check("""
-        using (ui.Row().Key(1).Begin())
+        using (ui.Row().Id(1).Begin())
             for (int i = 0; i < Names.Length; i++)
                 ui.Text(Names[i]); // GPUCS004
-        using (ui.Row().Key(2).Begin())
+        using (ui.Row().Id(2).Begin())
             foreach (string n in Names)
                 using (ui.Column().Begin()) // GPUCS004
                     ui.Text(n);
-        using (ui.Row().Key(3).Begin())
+        using (ui.Row().Id(3).Begin())
             for (int i = 0; i < Names.Length; i++)
             {
-                ui.Text(Names[i]).Key(i);
-                using (ui.Column().Key(Names[i]).Begin())
+                ui.Text(Names[i]).Id(i);
+                using (ui.Column().Id(Names[i]).Begin())
                     ui.Text("inside a keyed parent");
                 Element<M> e = ui.Box();
-                e.Key(i + 10);
-                ui.Text(Names[i], key: i + 20);
-                using (ui.Column(key: i + 30))
-                    ui.Text("a key as a named argument");
+                e.Id(i + 10);
+                ui.Text(Names[i], id: i + 20);
+                using (ui.Column(id: i + 30))
+                    ui.Text("an id as a named argument");
                 ui.Text(Names[i]).Bold(); // GPUCS004
             }
         ui.Text("not in a loop");
         var table = new TableState();
-        using (var rows = ui.Table(table, 3, default).Key(4).Begin())
+        using (var rows = ui.Table(table, 3, default).Id(4).Begin())
             for (int r = rows.First; r < rows.End; r++)
                 using (ui.TableRow(table, r).Begin())
-                    ui.Text("a [Keyed] call keys itself").Key(1);
+                    ui.Text("a [SetsId] call gives itself an id").Id(1);
         """);
 
     [Test]
     public Task AnIconOnlyButtonWithNoNameIsFound() => Check("""
-        using (ui.Box().Key(1).OnClick(default).Begin()) // GPUCS005
-            ui.Icon(Gear).Key(1);
-        using (ui.Box().Key(2).OnClick(default).Label("Settings").Tooltip("Settings").Begin())
-            ui.Icon(Gear).Key(1);
-        using (ui.Box().Key(3).OnClick(default).Begin())
+        using (ui.Box().Id(1).OnClick(default).Begin()) // GPUCS005
+            ui.Icon(Gear).Id(1);
+        using (ui.Box().Id(2).OnClick(default).Label("Settings").Tooltip("Settings").Begin())
+            ui.Icon(Gear).Id(1);
+        using (ui.Box().Id(3).OnClick(default).Begin())
         {
-            ui.Icon(Gear).Key(1);
-            ui.Text("Settings").Key(2);
+            ui.Icon(Gear).Id(1);
+            ui.Text("Settings").Id(2);
         }
-        ui.Button(default, "").Key(4); // GPUCS005
-        ui.Button(default, "").Key(5).Label("Close");
-        ui.Button(default, "Save").Key(6);
-        using (ui.Row(key: 7).OnClick(default)) // GPUCS005
-            ui.Icon(Gear).Key(1);
-        using (ui.Row(key: 8, label: "Settings").OnClick(default))
-            ui.Icon(Gear).Key(1);
-        ui.Button(default, "", key: 9); // GPUCS005
-        ui.Button(default, "", key: 10).Tooltip("Close");
+        ui.Button(default, "").Id(4); // GPUCS005
+        ui.Button(default, "").Id(5).Label("Close");
+        ui.Button(default, "Save").Id(6);
+        using (ui.Row(id: 7).OnClick(default)) // GPUCS005
+            ui.Icon(Gear).Id(1);
+        using (ui.Row(id: 8, label: "Settings").OnClick(default))
+            ui.Icon(Gear).Id(1);
+        ui.Button(default, "", id: 9); // GPUCS005
+        ui.Button(default, "", id: 10).Tooltip("Close");
         """);
 
     // A lambda capturing a local makes its closure where the local's scope starts, every render, even when the line
@@ -225,38 +225,38 @@ public class UiAnalyzerTests
     // in its parent and the run-time error named the parent.
     [Test]
     public Task AUsingRoundAnElementThatDoesntOpenIsFound() => Check("""
-        using (ui.Box(key: 1).Padding(8)) // GPUCS008
-            ui.Text("in the parent, not the box").Key(1);
-        using (ui.Box().Key(2).Fill(t.Surface)) // GPUCS008
-            ui.Text("nor here").Key(1);
-        using (ui.Row(key: 3).Padding(8))
-            ui.Text("in the row").Key(1);
-        using (ui.Card(key: 4).Fill(t.Surface))
-            ui.Text("in the card").Key(1);
-        using (ui.Box().Key(5).Begin())
-            ui.Text("opened by Begin").Key(1);
+        using (ui.Box(id: 1).Padding(8)) // GPUCS008
+            ui.Text("in the parent, not the box").Id(1);
+        using (ui.Box().Id(2).Fill(t.Surface)) // GPUCS008
+            ui.Text("nor here").Id(1);
+        using (ui.Row(id: 3).Padding(8))
+            ui.Text("in the row").Id(1);
+        using (ui.Card(id: 4).Fill(t.Surface))
+            ui.Text("in the card").Id(1);
+        using (ui.Box().Id(5).Begin())
+            ui.Text("opened by Begin").Id(1);
         using (Panel(ui))
-            ui.Text("a helper of the page's own may return its element open").Key(1);
+            ui.Text("a helper of the page's own may return its element open").Id(1);
         """, helpers: """
-        private static Element<M> Panel(Ui<M> ui) => ui.Column(key: 6);
+        private static Element<M> Panel(Ui<M> ui) => ui.Column(id: 6);
         """);
 
     // GPUCS009: a container that opens, made as a statement of its own. Nothing closes it, so everything after it
     // went in it, and the frame ended with the run-time error "Unbalanced Begin()/Dispose()".
     [Test]
     public Task AContainerOpenedWithoutAUsingIsFound() => Check("""
-        ui.Row(key: 1).Gap(8); // GPUCS009
-        ui.Card(key: 2).Fill(t.Surface); // GPUCS009
-        ui.Box().Key(3).Begin(); // GPUCS009
-        ui.Text("a leaf opens nothing").Key(4);
-        ui.Box(key: 5).Padding(8);
-        using (ui.Column(key: 6))
-            ui.Text("closed by its using").Key(1);
-        Element<M> open = ui.Row(key: 7);
+        ui.Row(id: 1).Gap(8); // GPUCS009
+        ui.Card(id: 2).Fill(t.Surface); // GPUCS009
+        ui.Box().Id(3).Begin(); // GPUCS009
+        ui.Text("a leaf opens nothing").Id(4);
+        ui.Box(id: 5).Padding(8);
+        using (ui.Column(id: 6))
+            ui.Text("closed by its using").Id(1);
+        Element<M> open = ui.Row(id: 7);
         open.Dispose();
         Panel(ui).Dispose();
         """, helpers: """
-        private static Element<M> Panel(Ui<M> ui) => ui.Column(key: 8);
+        private static Element<M> Panel(Ui<M> ui) => ui.Column(id: 8);
         """);
 
     // GPUCS010: an if holding one setter on an element kept in a local. Each setter taking nothing takes a bool too,
@@ -265,7 +265,7 @@ public class UiAnalyzerTests
     [Test]
     public Task ASettingThatCanStayInTheChainIsFound() => Check("""
         ColorF? tint = _busy ? t.Accent : null;
-        Element<M> row = ui.Box(key: 1).Padding(8);
+        Element<M> row = ui.Box(id: 1).Padding(8);
         if (_busy) // GPUCS010
         {
             row.Center();
@@ -334,7 +334,7 @@ public class UiAnalyzerTests
             row.Fill(_palette.Tint.Value);
         }
 
-        ui.Box(key: 2).Center(_busy).Fill(tint);
+        ui.Box(id: 2).Center(_busy).Fill(tint);
         """, helpers: """
         private static ColorF? NextTint => null;
         private sealed class Palette { public ColorF? Tint; }

@@ -11,9 +11,9 @@ public class LiquidControlTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(40).Begin())
+            using (ui.Column().Id(1).Padding(40).Begin())
             {
-                ui.Slider(volume, Msg.None).Key(1).Width(216).Label("Volume");
+                ui.Slider(volume, Msg.None).Id(1).Width(216).Label("Volume");
             }
         })
         { Theme = Theme.Dark };
@@ -90,8 +90,8 @@ public class LiquidControlTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Row().Key(1).Absolute(20, 20).Padding(8).Radius(24).Glass().Begin())
-            using (ui.Tabs(state.Look).Key(1).Label("Sections").Begin())
+            using (ui.Row().Id(1).Absolute(20, 20).Padding(8).Radius(24).Glass().Begin())
+            using (ui.Tabs(state.Look).Id(1).Label("Sections").Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -102,7 +102,7 @@ public class LiquidControlTests
                         2 => "Three",
                         _ => "Four",
                     };
-                    ui.Tab(i == state.Selected, Msg.None, name).Key(i + 1);
+                    ui.Tab(i == state.Selected, Msg.None, name).Id(i + 1);
                 }
             }
         })

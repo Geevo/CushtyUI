@@ -62,8 +62,8 @@ public class TextFieldTests
         {
             Ui.Reset(400, 300);
             Ui.Root.AlignItems(Align.Start);
-            Ui.TextField(Editor, Placeholder).Key(1).Width(Width);
-            Ui.Box().Key(2).Size(50, 20).OnClick(Msg.Toggle);
+            Ui.TextField(Editor, Placeholder).Id(1).Width(Width);
+            Ui.Box().Id(2).Size(50, 20).OnClick(Msg.Toggle);
             Tree.Update(Ui, Now += 0.01);
         }
 
@@ -485,7 +485,7 @@ public class TextFieldTests
         var key = new KeyState();
         var search = new TextEditor();
         var seen = new List<int>();
-        var app = new SceneApp(ui => ui.TextField(search, "Search").Key(1).OnKey(key, Msg.Inner),
+        var app = new SceneApp(ui => ui.TextField(search, "Search").Id(1).OnKey(key, Msg.Inner),
             message =>
             {
                 if (message == Msg.Inner)
@@ -517,8 +517,8 @@ public class TextFieldTests
         SceneApp? app = null;
         app = new SceneApp(ui =>
         {
-            ui.TextField(search, "Search").Key("search").Width(200).OnKey(keys, Msg.Toggle);
-            ui.TextField(plain, "Plain").Key("plain").Width(200);
+            ui.TextField(search, "Search").Id("search").Width(200).OnKey(keys, Msg.Toggle);
+            ui.TextField(plain, "Plain").Id("plain").Width(200);
         }, message =>
         {
             if (message != Msg.Toggle || !keys.Is(Keys.Escape))
@@ -539,7 +539,7 @@ public class TextFieldTests
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
         host.Settle();
-        app.Tree.FocusKeyed("search", 0);
+        app.Tree.FocusById("search", 0);
         host.Type("abc");
         host.Key(Keys.Escape);
         host.Settle();
@@ -549,7 +549,7 @@ public class TextFieldTests
         host.Settle();
         await Assert.That(app.Tree.FocusedEditor).IsNull();
 
-        app.Tree.FocusKeyed("plain", 0);
+        app.Tree.FocusById("plain", 0);
         host.Type("xyz");
         host.Key(Keys.Escape);
         host.Settle();
@@ -600,10 +600,10 @@ public class TextFieldTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).Padding(20).Gap(8))
+            using (ui.Column(id: 1).Padding(20).Gap(8))
             {
-                ui.TextField(Prompt, "Message", key: 1).Width(300).OnKey(Pressed, new PickMsg(0));
-                ui.Button(new PickMsg(1), "After", key: 2);
+                ui.TextField(Prompt, "Message", id: 1).Width(300).OnKey(Pressed, new PickMsg(0));
+                ui.Button(new PickMsg(1), "After", id: 2);
             }
         }
 
@@ -635,10 +635,10 @@ public class TextFieldTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(key: 1).Padding(20).Gap(20))
+            using (ui.Column(id: 1).Padding(20).Gap(20))
             {
-                ui.TextField(Ringed, "Ringed", key: 1).Width(300);
-                ui.TextField(Plain, "Message", key: 2).Width(300).FocusRing(false);
+                ui.TextField(Ringed, "Ringed", id: 1).Width(300);
+                ui.TextField(Plain, "Message", id: 2).Width(300).FocusRing(false);
             }
         }
 
@@ -665,11 +665,11 @@ public class TextFieldTests
         protected override void Render(Ui<Msg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row(key: 1).Width(400).Gap(0))
+            using (ui.Row(id: 1).Width(400).Gap(0))
             {
-                ui.Box(key: 1).Width(60).Height(30).Fill(new ColorF(0, 0, 1, 1));
-                ui.TextField(editor, key: 2, label: "Search").Grow().Opacity(0.95f);
-                ui.Box(key: 3, role: Role.Button, label: "Add").Width(80).Height(30);
+                ui.Box(id: 1).Width(60).Height(30).Fill(new ColorF(0, 0, 1, 1));
+                ui.TextField(editor, id: 2, label: "Search").Grow().Opacity(0.95f);
+                ui.Box(id: 3, role: Role.Button, label: "Add").Width(80).Height(30);
             }
         }
 

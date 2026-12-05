@@ -227,11 +227,11 @@ public class TransformTests
     {
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1)
+            using (ui.Column().Id(1)
                 .Absolute(100, 80).Size(140, 70)
                 .Fill(Card).Padding(10).Rotate(30).TransformOrigin(0.25f, 0.75f).Begin())
             {
-                ui.Box().Key(2).Size(50, 24).Fill(Edge).Translate(10, 5).Scale(1.5f);
+                ui.Box().Id(2).Size(50, 24).Fill(Edge).Translate(10, 5).Scale(1.5f);
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 300, Render = false });
@@ -356,17 +356,17 @@ public class TransformTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Fill(Card);
-            using (ui.Column().Key(1)
+            using (ui.Column().Id(1)
                 .Size(1400, 600).Padding(20).Gap(12)
                 .Scale(zoomed ? 1 : 0.94f).Animate(Transition.DefaultSpring).Begin())
             {
                 for (int i = 0; i < 12; i++)
                 {
-                    using (ui.Row().Key(i).Gap(12).Begin())
+                    using (ui.Row().Id(i).Gap(12).Begin())
                     {
                         for (int j = 0; j < 6; j++)
                         {
-                            ui.Text("Places to type").Key(j)
+                            ui.Text("Places to type").Id(j)
                                 .Width(200).Height(30)
                                 .Fill(Edge).Radius(4).Border(1, Ink).TextColor(Ink);
                         }
@@ -442,11 +442,11 @@ public class TransformTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Fill(ColorF.White);
-            using (ui.Box().Key(1)
+            using (ui.Box().Id(1)
                 .Absolute(50, 50).Size(200, 200)
                 .Fill(new ColorF(0.9f, 0.9f, 0.95f)).Spin(4, turning).Begin())
             {
-                ui.Box().Key(1).Absolute(150, 80).Size(40, 40).Fill(new ColorF(1, 0, 0));
+                ui.Box().Id(1).Absolute(150, 80).Size(40, 40).Fill(new ColorF(1, 0, 0));
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300 });
@@ -484,10 +484,10 @@ public class TransformTests
         bool moved = false, turned = false;
         var app = new SceneApp(ui =>
         {
-            ui.Box().Key(1)
+            ui.Box().Id(1)
                 .Absolute(20, 20).Size(80, 50)
                 .Fill(Card).HoverFill(Edge).Translate(moved ? 160 : 0, 0).Animate(SpringSpec.Snappy);
-            ui.Box().Key(2).Absolute(20, 120).Size(80, 50).Fill(Card).HoverFill(Edge).Rotate(turned ? 90 : 0);
+            ui.Box().Id(2).Absolute(20, 120).Size(80, 50).Fill(Card).HoverFill(Edge).Rotate(turned ? 90 : 0);
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Render = false });
         host.Settle();
@@ -560,7 +560,7 @@ public class TransformTests
             {
                 for (int i = 0; i < 100; i++)
                 {
-                    using (ui.Column().Key(i)
+                    using (ui.Column().Id(i)
                         .Size(56, 40)
                         .Fill(Card).Radius(6).Border(1, Edge).Padding(4).Shadow(0, 2, 4, ShadowInk)
                         .Rotate(((phase + i) % 3 - 1) * 12).Scale((phase + i) % 2 == 0 ? 1 : 0.85f)
@@ -603,12 +603,12 @@ public class TransformTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Grow().Padding(20).Begin())
-            using (var rows = ui.Column().Key(2).Grow().Rotate(4).Scale(0.9f).Virtualize(400, 40).Begin())
+            using (ui.Column().Id(1).Grow().Padding(20).Begin())
+            using (var rows = ui.Column().Id(2).Grow().Rotate(4).Scale(0.9f).Virtualize(400, 40).Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Row().Key(i)
+                    using (ui.Row().Id(i)
                         .Height(40).Padding(6).Gap(6).AlignItems(Align.Center)
                         .Translate(i % 3 * 4, 0).Begin())
                     {

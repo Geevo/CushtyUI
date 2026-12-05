@@ -22,8 +22,8 @@ public class ListBoxTests
         protected override void Render(Ui<PickMsg> ui)
         {
             ui.Root.Padding(20).Gap(8);
-            ui.Button(new PickMsg(-2), "Before").Key(1);
-            Element<PickMsg> list = ui.ListBox().Key(2).Label("Orders").Height(200);
+            ui.Button(new PickMsg(-2), "Before").Id(1);
+            Element<PickMsg> list = ui.ListBox().Id(2).Label("Orders").Height(200);
             if (virtualize)
             {
                 list.Virtualize(count, 32).Scrollbars();
@@ -34,7 +34,7 @@ public class ListBoxTests
                 for (int i = virtualize ? rows.First : 0; i < (virtualize ? rows.End : count); i++)
                 {
                     using (ui.ListItem(i == Selected, new PickMsg(i))
-                        .Key(i)
+                        .Id(i)
                         .Height(virtualize ? 32 : float.NaN)
                         .Begin())
                     {
@@ -43,7 +43,7 @@ public class ListBoxTests
                 }
             }
 
-            ui.Button(new PickMsg(-1), "After").Key(3);
+            ui.Button(new PickMsg(-1), "After").Id(3);
         }
 
         protected override void Update(UiContext ui, PickMsg message)
@@ -158,8 +158,8 @@ public class ListBoxTests
         var output = new StringWriter();
         HeadlessScript.Execute(host, new StringReader("click \"Before\"\n"), output, interactive: false);
         string text = output.ToString();
-        await Assert.That(text).Contains("note: ScrollIntoView(\"order-400\"): no element has that key");
-        await Assert.That(text).Contains("ScrollToRow(listKey, row)");
+        await Assert.That(text).Contains("note: ScrollIntoView(\"order-400\"): no element has that id");
+        await Assert.That(text).Contains("ScrollToRow(listId, row)");
     }
 
     [Test]

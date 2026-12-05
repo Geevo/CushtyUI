@@ -167,7 +167,7 @@ public sealed partial class Ui<TMsg>
         float top = style.ButtonTopPad + extra;
         Edges padding = side == TitleBarSide.Start ? new Edges(pad, top, 0, 0) : new Edges(0, top, pad, 0);
         string rowKey = side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end";
-        using (RowCore().Key(rowKey).AlignSelf(Align.Start).Padding(padding).Gap(style.ButtonGap).Begin())
+        using (RowCore().Id(rowKey).AlignSelf(Align.Start).Padding(padding).Gap(style.ButtonGap).Begin())
         {
             foreach (WindowPart part in parts)
             {
@@ -246,10 +246,10 @@ public sealed partial class Ui<TMsg>
             .PressedFill(close ? red.WithAlpha(0.9f) : text.WithAlpha(text.A * hover * 0.7f));
         using (button.Begin())
         {
-            Icon(glyph).Key(1).Size(10, 10).Absolute(glyphX, glyphY).TextColor(text).Role(Role.Decoration);
+            Icon(glyph).Id(1).Size(10, 10).Absolute(glyphX, glyphY).TextColor(text).Role(Role.Decoration);
             if (close)
             {
-                Icon(glyph).Key(2).Size(10, 10).Absolute(glyphX, glyphY).TextColor(ColorF.White)
+                Icon(glyph).Id(2).Size(10, 10).Absolute(glyphX, glyphY).TextColor(ColorF.White)
                     .InstantFeedback().ShowOnHover().Role(Role.Decoration);
             }
         }
@@ -267,7 +267,7 @@ public sealed partial class Ui<TMsg>
             WindowPart.Menu => ("Window menu", "gpu-cs.window.menu"),
             _ => ("Close", "gpu-cs.window.close"),
         };
-        Element<TMsg> button = BoxCore().Key(key).Size(width, size)
+        Element<TMsg> button = BoxCore().Id(key).Size(width, size)
             .OnClick(default).TabIndex(-1).KeepsFocus().Role(Role.Button).Label(label).Tooltip(label);
         Items[button.Index].WindowPart = part;
         return button;
@@ -279,7 +279,7 @@ public sealed partial class Ui<TMsg>
         float size = style.ButtonSize;
         using (CaptionButton(WindowPart.Menu, size).InstantFeedback().Begin())
         {
-            Image(AppIcon!).Key(1).Size(size, size).Absolute(0, 0).Role(Role.Decoration);
+            Image(AppIcon!).Id(1).Size(size, size).Absolute(0, 0).Role(Role.Decoration);
         }
     }
 
@@ -314,12 +314,12 @@ public sealed partial class Ui<TMsg>
 
         using (CaptionButton(part, size).InstantFeedback().Begin())
         {
-            Icon(mark).Key(1).Size(size, size).Absolute(0, 0).TextColor(text).Role(Role.Decoration);
-            BoxCore().Key(2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover()
+            Icon(mark).Id(1).Size(size, size).Absolute(0, 0).TextColor(text).Role(Role.Decoration);
+            BoxCore().Id(2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover()
                 .InstantFeedback().Fill(redAtRest ? red : ColorF.Transparent)
                 .HoverFill(hover)
                 .PressedFill(close ? FrameStyle.QtLighter(red, 0.5f) : bar.Mix(text, 0.3f)).Role(Role.Decoration);
-            Element<TMsg> over = Icon(mark).Key(3).Size(size, size).Absolute(0, 0).TextColor(bar).InstantFeedback()
+            Element<TMsg> over = Icon(mark).Id(3).Size(size, size).Absolute(0, 0).TextColor(bar).InstantFeedback()
                 .Role(Role.Decoration);
             if (!redAtRest)
             {
@@ -342,11 +342,11 @@ public sealed partial class Ui<TMsg>
         ColorF text = Theme.Text;
         using (CaptionButton(part, size).Begin())
         {
-            BoxCore().Key(1).Size(24, 24).Absolute((size - 24) / 2, (size - 24) / 2).Radius(12).SharesHover()
+            BoxCore().Id(1).Size(24, 24).Absolute((size - 24) / 2, (size - 24) / 2).Radius(12).SharesHover()
                 .PaintSpring(AdwaitaFeedback).Fill(text.WithAlpha(text.A * 0.10f))
                 .HoverFill(text.WithAlpha(text.A * 0.15f)).PressedFill(text.WithAlpha(text.A * 0.30f))
                 .Role(Role.Decoration);
-            Icon(icon).Key(2).Size(16, 16).Absolute((size - 16) / 2, (size - 16) / 2).TextColor(text)
+            Icon(icon).Id(2).Size(16, 16).Absolute((size - 16) / 2, (size - 16) / 2).TextColor(text)
                 .Role(Role.Decoration);
         }
     }

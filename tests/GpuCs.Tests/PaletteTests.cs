@@ -32,8 +32,8 @@ public class PaletteTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
-            ui.Button(OpenMessage, "Commands", key: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
-            ui.CommandPalette(Palette, _commands, CloseMessage, key: 2);
+            ui.Button(OpenMessage, "Commands", id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
+            ui.CommandPalette(Palette, _commands, CloseMessage, id: 2);
         }
 
         protected override void Update(UiContext ui, int message)
@@ -230,7 +230,7 @@ public class PaletteTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Padding(20).Fill(ui.Theme.Background);
-            ui.CommandPalette(Palette, Commands, -1, key: 1);
+            ui.CommandPalette(Palette, Commands, -1, id: 1);
         }
 
         protected override void Update(UiContext ui, int message)
@@ -341,18 +341,18 @@ public class PaletteTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(key: 1).FillWidth().Height(600).Scroll().Label("Page"))
+            using (ui.Column(id: 1).FillWidth().Height(600).Scroll().Label("Page"))
             {
-                ui.Text("Top of the page").Key(2).Height(40).Shrink(false);
-                ui.Box(key: 3).Height(3000).FillWidth().Shrink(false);
-                ui.CommandPalette(Palette, Commands, -1, key: 4);
+                ui.Text("Top of the page").Id(2).Height(40).Shrink(false);
+                ui.Box(id: 3).Height(3000).FillWidth().Shrink(false);
+                ui.CommandPalette(Palette, Commands, -1, id: 4);
                 if (ShowPopup)
                 {
-                    using (ui.Column(key: 5).Size(100, 30).Absolute(20, 60))
+                    using (ui.Column(id: 5).Size(100, 30).Absolute(20, 60))
                     {
-                        using (ui.Popup(key: 1).Padding(12).OnDismiss(-1))
+                        using (ui.Popup(id: 1).Padding(12).OnDismiss(-1))
                         {
-                            ui.Text("In a popup").Key(1);
+                            ui.Text("In a popup").Id(1);
                         }
                     }
                 }

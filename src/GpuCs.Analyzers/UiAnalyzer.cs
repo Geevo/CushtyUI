@@ -37,10 +37,10 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "so, and Share(2) takes twice the room",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS003");
 
-    public static readonly DiagnosticDescriptor NoKeyInLoop = new(
-        "GPUCS004", "An element made in a loop without a key",
-        "ui.{0} is made in a loop with no Key(): when an item is added, removed or moved the rest take its state "
-            + "(focus, hover, typed text, motion) by place; add .Key(...) with something that names the item, its id "
+    public static readonly DiagnosticDescriptor NoIdInLoop = new(
+        "GPUCS004", "An element made in a loop without an id",
+        "ui.{0} is made in a loop with no Id(): when an item is added, removed or moved the rest take its state "
+            + "(focus, hover, typed text, motion) by place; add .Id(...) with something that names the item, its id "
             + "or index",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS004");
 
@@ -77,7 +77,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         StringEachRender,
         LiteralColour,
         GrowFromOne,
-        NoKeyInLoop,
+        NoIdInLoop,
         UnnamedIconButton,
         LambdaEachRender,
         UsingDoesntOpen,
@@ -344,13 +344,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        // GPUCS004: an element made on ui in a loop, with no key in its chain or on the local it is kept in.
-        if (types.IsUi(method.ContainingType) && types.IsElement(method.ReturnType) && !Keyed(method)
+        // GPUCS004: an element made on ui in a loop, with no id in its chain or on the local it is kept in.
+        if (types.IsUi(method.ContainingType) && types.IsElement(method.ReturnType) && !SetsId(method)
             && call.Syntax is InvocationExpressionSyntax syntax
             && LoopAround(syntax) is { } loop
-            && !HasKey(syntax, loop, context.Operation.SemanticModel!))
+            && !HasId(syntax, loop, context.Operation.SemanticModel!))
         {
-            context.ReportDiagnostic(Diagnostic.Create(NoKeyInLoop, syntax.GetLocation(), method.Name));
+            context.ReportDiagnostic(Diagnostic.Create(NoIdInLoop, syntax.GetLocation(), method.Name));
         }
 
         // GPUCS005: ui.Button(click, "") with no name in its chain.
@@ -710,7 +710,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         _ => false,
     };
 
-    // The call a chain starts from: Box for ui.Box().Key(3).Begin().
+    // The call a chain starts from: Box for ui.Box().Id(3).Begin().
     private static string? MadeBy(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax chain)
     {
         string? root = null;
@@ -836,7 +836,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     }
 
     // The loop the element is made in, if no using (... .Begin()) of another element is closer: under a parent made
-    // in the loop, the parent is the one that needs the key.
+    // in the loop, the parent is the one that needs the id.
     private static StatementSyntax? LoopAround(InvocationExpressionSyntax call)
     {
         for (SyntaxNode? node = call.Parent; node != null; node = node.Parent)
@@ -856,14 +856,14 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return null;
     }
 
-    private static bool HasKey(InvocationExpressionSyntax made, StatementSyntax loop, SemanticModel model)
+    private static bool HasId(InvocationExpressionSyntax made, StatementSyntax loop, SemanticModel model)
     {
-        if (ChainHas(made, "Key"))
+        if (ChainHas(made, "Id"))
         {
             return true;
         }
 
-        // Element<T> e = ui.Text(...); ... e.Key(...): the key goes on the local later in the loop.
+        // Element<T> e = ui.Text(...); ... e.Id(...): the id goes on the local later in the loop.
         SyntaxNode top = Top(made);
         ISymbol? local = top.Parent switch
         {
@@ -874,19 +874,19 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         };
         if (local == null)
         {
-            return top.Parent is ArgumentSyntax; // passed to a method: it may key it
+            return top.Parent is ArgumentSyntax; // passed to a method: it may give it an id
         }
 
         return loop.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(invocation =>
             invocation.Expression is MemberAccessExpressionSyntax
             {
-                Name.Identifier.ValueText: "Key",
+                Name.Identifier.ValueText: "Id",
                 Expression: IdentifierNameSyntax id,
             }
             && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(id).Symbol, local));
     }
 
-    // The outermost call of the fluent chain an invocation starts: ui.Text(x).Key(1).Bold() for ui.Text(x).
+    // The outermost call of the fluent chain an invocation starts: ui.Text(x).Id(1).Bold() for ui.Text(x).
     private static SyntaxNode Top(ExpressionSyntax expression)
     {
         SyntaxNode node = expression;
@@ -900,7 +900,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return node;
     }
 
-    // A call in the chain, or a named argument of the call that made it: .Key(i) or key: i.
+    // A call in the chain, or a named argument of the call that made it: .Id(i) or id: i.
     private static bool ChainHas(InvocationExpressionSyntax made, params string[] names)
     {
         if (Named(made, names))
@@ -924,13 +924,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    // ui.Row(key: i) for Key: an argument named for the setting, the call's name with a small first letter.
+    // ui.Row(id: i) for Id: an argument named for the setting, the call's name with a small first letter.
     private static bool Named(InvocationExpressionSyntax call, params string[] names) =>
         call.ArgumentList.Arguments.Any(argument => argument.NameColon is { } colon
             && names.Any(name =>
                 colon.Name.Identifier.ValueText == char.ToLowerInvariant(name[0]) + name.Substring(1)));
 
-    // The method names of a chain read back from its end: ui.Box().OnClick(m).Key(1) → Key, OnClick, Box.
+    // The method names of a chain read back from its end: ui.Box().OnClick(m).Id(1) → Id, OnClick, Box.
     private static System.Collections.Generic.IEnumerable<string> Chain(ExpressionSyntax expression)
     {
         while (expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access })
@@ -940,7 +940,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // The first call of a chain: ui.Icon(p) in ui.Icon(p).Size(16).Key(1).
+    // The first call of a chain: ui.Icon(p) in ui.Icon(p).Size(16).Id(1).
     private static InvocationExpressionSyntax Root(InvocationExpressionSyntax invocation)
     {
         while (invocation.Expression is MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax inner })
@@ -951,10 +951,10 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return invocation;
     }
 
-    // [Keyed]: the call keys what it makes.
-    private static bool Keyed(IMethodSymbol method) =>
+    // [SetsId]: the call keys what it makes.
+    private static bool SetsId(IMethodSymbol method) =>
         method.GetAttributes()
-            .Any(attribute => attribute.AttributeClass is { Name: "KeyedAttribute", ContainingNamespace.Name: "UI" });
+            .Any(attribute => attribute.AttributeClass is { Name: "SetsIdAttribute", ContainingNamespace.Name: "UI" });
 
     private static IOperation Unwrap(IOperation value)
     {

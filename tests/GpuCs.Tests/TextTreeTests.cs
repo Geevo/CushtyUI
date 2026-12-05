@@ -41,10 +41,10 @@ public class TextTreeTests
         ui.Reset(400, 300);
         for (int i = 0; i < 20; i++)
         {
-            ui.Text("static label").Key(i);
+            ui.Text("static label").Id(i);
         }
 
-        ui.Text($"{count} items, {changing:D3} changed").Key(100);
+        ui.Text($"{count} items, {changing:D3} changed").Id(100);
     }
 
     [Test]
@@ -91,7 +91,7 @@ public class TextTreeTests
         ColorF colour = ColorF.White;
         var app = new SceneApp(ui =>
         {
-            ui.Text("MMMM").Key(1).FontSize(40).TextColor(colour).Animate(SpringSpec.Snappy);
+            ui.Text("MMMM").Id(1).FontSize(40).TextColor(colour).Animate(SpringSpec.Snappy);
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
         host.Settle();
@@ -218,7 +218,7 @@ public class TextTreeTests
     private static void HighlightedPage(Ui<Msg> ui, int spans)
     {
         ui.Reset(400, 300);
-        using (ui.Paragraph().Key(1).Wrap().Begin())
+        using (ui.Paragraph().Id(1).Wrap().Begin())
         {
             for (int span = 0; span < spans; span++)
             {
@@ -270,7 +270,7 @@ public class TextTreeTests
     {
         ui.Reset(400, 300);
         ReadOnlySpan<SpanLook> looks = [new(first), new(ui.Theme.Accent, Bold: true)];
-        ui.Paragraph(text, looks, key: 1).FontSize(fontSize);
+        ui.Paragraph(text, looks, id: 1).FontSize(fontSize);
         ui.FlushStyledSpans();
         return ui.Count;
     }
@@ -285,12 +285,12 @@ public class TextTreeTests
         ColorF grey = new(0.5f, 0.5f, 0.5f, 1);
         ui.Reset(400, 300);
         ReadOnlySpan<SpanLook> looks = [new(red), new(Bold: true)];
-        ui.Paragraph(Greeting, looks, key: 1)
+        ui.Paragraph(Greeting, looks, id: 1)
             .Font(FontId.Monospace)
             .FontSize(20)
             .LineHeight(1.45f)
             .TextColor(grey);
-        ui.Text("After", key: 2);
+        ui.Text("After", id: 2);
         var fonts = new List<FontId>();
         var sizes = new List<float>();
         var colors = new List<ColorF?>();
@@ -323,10 +323,10 @@ public class TextTreeTests
         ui.Reset(400, 300);
         ReadOnlySpan<SpanLook> looks = [new(Bold: true), new(Bold: true)];
         int count = 3;
-        ui.Paragraph(Greeting, looks, key: 1).Font(FontId.Monospace);
-        ui.Text("After", key: 2);
-        ui.Paragraph(Greeting, looks, key: 3).Font(FontId.Monospace);
-        ui.Text($"{count} more", key: 4);
+        ui.Paragraph(Greeting, looks, id: 1).Font(FontId.Monospace);
+        ui.Text("After", id: 2);
+        ui.Paragraph(Greeting, looks, id: 3).Font(FontId.Monospace);
+        ui.Text($"{count} more", id: 4);
         ui.FlushStyledSpans();
         var spans = new List<string>();
         var labels = new List<string>();
@@ -465,8 +465,8 @@ public class TextTreeTests
         {
             ui.Reset(400, 300);
             ReadOnlySpan<SpanLook> looks = [new(red), new(ui.Theme.Accent, Bold: true)];
-            ui.Paragraph(Greeting, looks, key: 1).FontSize(14);
-            ui.Paragraph(Greeting, looks, key: 2).FontSize(second);
+            ui.Paragraph(Greeting, looks, id: 1).FontSize(14);
+            ui.Paragraph(Greeting, looks, id: 2).FontSize(second);
             ui.FlushStyledSpans();
         }
 
@@ -499,28 +499,28 @@ public class TextTreeTests
         ColorF green = new(0.1f, 0.6f, 0.1f, 1);
         ReadOnlySpan<SpanLook> looks = [new(red), new(Bold: true)];
         ui.Reset(400, 300);
-        ui.Paragraph(Greeting, looks, key: 1).TextColor(grey);
+        ui.Paragraph(Greeting, looks, id: 1).TextColor(grey);
         ui.FlushStyledSpans();
         tree.Update(ui, 0);
         tree.TakeRenderRequest();
         ui.Reset(400, 300);
-        ui.Paragraph(Greeting, looks, key: 1).TextColor(green);
+        ui.Paragraph(Greeting, looks, id: 1).TextColor(green);
         ui.FlushStyledSpans();
         tree.Update(ui, 1);
         bool recolouredAsked = tree.TakeRenderRequest();
         // The render it asked for gives the spans, which are kept again from the next.
         ui.Reset(400, 300);
-        ui.Paragraph(Greeting, looks, key: 1).TextColor(green);
+        ui.Paragraph(Greeting, looks, id: 1).TextColor(green);
         ui.FlushStyledSpans();
         tree.Update(ui, 2);
         bool givenAsked = tree.TakeRenderRequest();
         ui.Reset(400, 300);
-        ui.Paragraph(Greeting, looks, key: 1).TextColor(green);
+        ui.Paragraph(Greeting, looks, id: 1).TextColor(green);
         ui.FlushStyledSpans();
         tree.Update(ui, 3);
         bool keptAsked = tree.TakeRenderRequest();
         ui.Reset(400, 300);
-        ui.Paragraph(Greeting, looks, key: 1).TextColor(green).Underline();
+        ui.Paragraph(Greeting, looks, id: 1).TextColor(green).Underline();
         ui.FlushStyledSpans();
         tree.Update(ui, 4);
         bool underlinedAsked = tree.TakeRenderRequest();
@@ -577,7 +577,7 @@ public class TextTreeTests
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             ui.Reset(400, 300);
             ReadOnlySpan<SpanLook> looks = [new(ui.Theme.Text), new(ui.Theme.Accent, Bold: true), new(Italic: true)];
-            ui.Paragraph(text, looks, key: 1).Wrap();
+            ui.Paragraph(text, looks, id: 1).Wrap();
             tree.Update(ui, frame);
             if (frame > 0)
             {
@@ -594,9 +594,9 @@ public class TextTreeTests
     private static void JournalPage(Ui<Msg> ui)
     {
         ui.Root.Padding(8);
-        using (ui.Column().Key(1).Width(294).Height(400).Scroll().Begin())
+        using (ui.Column().Id(1).Width(294).Height(400).Scroll().Begin())
         {
-            using (ui.Paragraph().Key(2).Wrap().Begin())
+            using (ui.Paragraph().Id(2).Wrap().Begin())
             {
                 ui.Span(Journal);
             }
@@ -610,14 +610,14 @@ public class TextTreeTests
     private static void SpannedJournalPage(Ui<Msg> ui)
     {
         ui.Root.Padding(8);
-        using (ui.Column().Key(1).Width(294).Height(400).Scroll().Begin())
+        using (ui.Column().Id(1).Width(294).Height(400).Scroll().Begin())
         {
-            using (ui.Paragraph().Key(2).Wrap().Begin())
+            using (ui.Paragraph().Id(2).Wrap().Begin())
             {
                 for (int day = 0; day < JournalDays.Length; day++)
                 {
                     ColorF color = day % 2 == 0 ? Scenes.Accent : Scenes.Panel;
-                    ui.Span(JournalDays[day], key: day).TextColor(color);
+                    ui.Span(JournalDays[day], id: day).TextColor(color);
                 }
             }
         }
@@ -872,13 +872,13 @@ public class TextTreeTests
         int renders = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Key(1).Padding(16).Gap(8).Begin())
+            using (ui.Column().Id(1).Padding(16).Gap(8).Begin())
             {
-                ui.Button(Msg.Toggle, "Refresh").Key(1);
-                ui.Text($"{renders++} renders").Key(2);
+                ui.Button(Msg.Toggle, "Refresh").Id(1);
+                ui.Text($"{renders++} renders").Id(2);
                 for (int i = 0; i < names.Length; i++)
                 {
-                    ui.Button(Msg.None, "Remove", ButtonKind.Link).Key(10 + i).Label(ui.Format($"Remove {names[i]}"));
+                    ui.Button(Msg.None, "Remove", ButtonKind.Link).Id(10 + i).Label(ui.Format($"Remove {names[i]}"));
                 }
             }
         })

@@ -14,16 +14,16 @@ public class ContainerQueryTests
     // the window's less 308, so it changes at a window 908 wide.
     private static void Page(Ui<Msg> ui)
     {
-        using (ui.Row(key: 1).FillWidth().Gap(8))
+        using (ui.Row(id: 1).FillWidth().Gap(8))
         {
-            ui.Box().Key(1).Size(300, 40);
-            using (Element<Msg> panel = ui.Column(key: "panel").Grow())
+            ui.Box().Id(1).Size(300, 40);
+            using (Element<Msg> panel = ui.Column(id: "panel").Grow())
             {
                 bool stacked = panel.Below(600);
-                using (stacked ? ui.Column(key: 1).Gap(8) : ui.Row(key: 2).Gap(8))
+                using (stacked ? ui.Column(id: 1).Gap(8) : ui.Row(id: 2).Gap(8))
                 {
-                    ui.Text("One").Key(1);
-                    ui.Text("Two").Key(2);
+                    ui.Text("One").Id(1);
+                    ui.Text("Two").Id(2);
                 }
             }
         }
@@ -34,17 +34,17 @@ public class ContainerQueryTests
     // so it never found the width it was laid out at and answered from the window's.
     private static void UnderChainedKeys(Ui<Msg> ui)
     {
-        using (ui.Column().Key(11).FillWidth())
+        using (ui.Column().Id(11).FillWidth())
         {
             using (ui.Column())
             {
                 using (Element<Msg> panel = ui.Column().Width(300))
                 {
                     bool stacked = panel.Below(600);
-                    using (stacked ? ui.Column(key: 1).Gap(8) : ui.Row(key: 2).Gap(8))
+                    using (stacked ? ui.Column(id: 1).Gap(8) : ui.Row(id: 2).Gap(8))
                     {
-                        ui.Text("One").Key(1);
-                        ui.Text("Two").Key(2);
+                        ui.Text("One").Id(1);
+                        ui.Text("Two").Id(2);
                     }
                 }
             }

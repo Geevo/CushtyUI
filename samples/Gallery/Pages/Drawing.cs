@@ -88,44 +88,44 @@ public sealed partial class DrawingPage(GalleryApp app)
         using (Card(ui, 2, "Shadows",
             "Offset, blur, spread and colour, as CSS's box-shadow, following the corners. "
             + "Press the last card to raise it."))
-        using (ui.Row(key: 1).Padding(new Edges(4, 4, 4, 24)).Gap(20).WrapItems(balance: true))
+        using (ui.Row().Padding(new Edges(4, 4, 4, 24)).Gap(20).WrapItems(balance: true))
         {
             for (int i = 0; i < Elevations.Length; i++)
             {
-                using (ui.Column(key: i + 1)
+                using (ui.Column(id: i + 1)
                     .Width(132).Height(96).Padding(14).Justify(Justify.End)
                     .Fill(theme.RaisedSurface).Radius(14).Shadow(Dark(ElevationShadows[i], theme)))
                 {
-                    ui.Text(Elevations[i], key: 1).FontSize(Look.Small).Bold();
+                    ui.Text(Elevations[i]).FontSize(Look.Small).Bold();
                 }
             }
 
             BoxShadow liftShadow = Dark(ElevationShadows[_lifted ? 3 : 0], theme);
             float lift = _lifted ? -8 : 0;
-            using (ui.Column(key: 5, label: "Raise the card")
+            using (ui.Column(label: "Raise the card")
                 .Width(132).Height(96).Padding(14).Justify(Justify.SpaceBetween)
                 .Fill(theme.RaisedSurface).Radius(14).Shadow(liftShadow).Animate(theme.Spring)
                 .OnClick(ToggleLiftCommand).Role(Role.Switch, _lifted).Translate(0, lift))
             {
-                ui.Icon(Look.Bolt, key: 1, role: Role.Decoration).Size(18).TextColor(theme.AccentText);
-                ui.Text(_lifted ? "Press to lower" : "Press to raise", key: 2, role: Role.Decoration)
+                ui.Icon(Look.Bolt, role: Role.Decoration).Size(18).TextColor(theme.AccentText);
+                ui.Text(_lifted ? "Press to lower" : "Press to raise", role: Role.Decoration)
                     .FontSize(Look.Small).Bold();
             }
 
             ColorF glowFrom = theme.Accent.ReadableOn(theme.OnAccent);
             ColorF glowTo = partner.ReadableOn(theme.OnAccent);
-            using (ui.Column(key: 6)
+            using (ui.Column()
                 .Width(132).Height(96).Padding(14).Justify(Justify.End)
                 .Radius(14).LinearGradient(glowFrom, glowTo, 135).Shadow(0, 12, 28, theme.Accent.WithAlpha(0.45f)))
             {
-                ui.Text("A coloured glow", key: 1).FontSize(Look.Small).Bold().TextColor(theme.OnAccent);
+                ui.Text("A coloured glow").FontSize(Look.Small).Bold().TextColor(theme.OnAccent);
             }
 
-            using (ui.Column(key: 7)
+            using (ui.Column()
                 .Width(132).Height(96).Padding(14).Justify(Justify.End)
                 .Fill(theme.RaisedSurface).Radius(14).Shadow(0, 0, 0, theme.Accent.WithAlpha(0.5f), spread: 4))
             {
-                ui.Text("Spread, no blur: a ring", key: 1).FontSize(Look.Small).Bold().Wrap();
+                ui.Text("Spread, no blur: a ring").FontSize(Look.Small).Bold().Wrap();
             }
         }
     }
@@ -137,13 +137,13 @@ public sealed partial class DrawingPage(GalleryApp app)
             "Linear at any angle, and radial from the centre to the nearest side or out to the corners. "
             + "Drag to turn the linear one."))
         {
-            using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center))
+            using (ui.Row().Gap(16).AlignItems(Align.Center))
             {
-                ui.Slider(_angle, key: 1, label: "Angle").Width(320);
-                ui.Text($"{_angle.Value:0}°", key: 2).FontSize(Look.Small).TextColor(theme.MutedText);
+                ui.Slider(_angle, label: "Angle").Width(320);
+                ui.Text($"{_angle.Value:0}°").FontSize(Look.Small).TextColor(theme.MutedText);
             }
 
-            using (ui.Grid(key: 2).Gap(16).Columns(3))
+            using (ui.Grid().Gap(16).Columns(3))
             {
                 using (Swatch(ui, 1).LinearGradient(theme.Accent, partner, _angle.Value))
                 {
@@ -170,7 +170,7 @@ public sealed partial class DrawingPage(GalleryApp app)
             "A width for each side, solid, dashed or dotted, around any radius. "
             + "Drag the radius from a square to a circle."))
         {
-            using (ui.Row(key: 1).Gap(16).WrapItems(balance: true))
+            using (ui.Row().Gap(16).WrapItems(balance: true))
             {
                 using (Edge(ui, 1).Border(1, theme.FieldBorder))
                 {
@@ -203,29 +203,29 @@ public sealed partial class DrawingPage(GalleryApp app)
                 }
             }
 
-            using (ui.Row(key: 2).Gap(32).AlignItems(Align.Center).WrapItems())
+            using (ui.Row().Gap(32).AlignItems(Align.Center).WrapItems())
             {
                 ColorF cornerFill = theme.Accent.WithAlpha(theme.IsDark ? 0.16f : 0.10f);
-                ui.Box(key: 1, role: Role.Image, label: CornerLabel((int)MathF.Round(_corner.Value)))
+                ui.Box(role: Role.Image, label: CornerLabel((int)MathF.Round(_corner.Value)))
                     .Size(120)
                     .Fill(cornerFill).Radius(_corner.Value).Border(3, theme.Accent).BorderLine((BorderLine)_line)
                     .Animate(theme.Spring);
-                using (ui.Column(key: 2).Gap(14))
+                using (ui.Column().Gap(14))
                 {
-                    using (ui.Row(key: 1).Gap(16).AlignItems(Align.Center))
+                    using (ui.Row().Gap(16).AlignItems(Align.Center))
                     {
-                        ui.Slider(_corner, key: 1, label: "Corner radius").Width(240);
+                        ui.Slider(_corner, label: "Corner radius").Width(240);
                         Element<Command> radius = _corner.Value >= 60
                             ? ui.Text("60 px: a circle")
                             : ui.Text($"{_corner.Value:0} px");
-                        radius.Key(2).FontSize(Look.Small).TextColor(theme.MutedText);
+                        radius.FontSize(Look.Small).TextColor(theme.MutedText);
                     }
 
-                    using (ui.Segmented(key: 2, label: "Line").AlignSelf(Align.Start))
+                    using (ui.Segmented(label: "Line").AlignSelf(Align.Start))
                     {
                         for (int i = 0; i < Lines.Length; i++)
                         {
-                            ui.Segment(_line == i, PickLineCommand(i), Lines[i], key: i + 1);
+                            ui.Segment(_line == i, PickLineCommand(i), Lines[i], id: i + 1);
                         }
                     }
                 }
@@ -239,9 +239,9 @@ public sealed partial class DrawingPage(GalleryApp app)
         using (Card(ui, 5, "Icons and SVG paths",
             "SVG path data, parsed or built in code with PathBuilder. Strokes have widths, caps and joins; "
             + "fills are non-zero or even-odd. An icon takes the text colour, so it follows the theme and the accent."))
-        using (ui.Row(key: 1).Gap(28).WrapItems())
+        using (ui.Row().Gap(28).WrapItems())
         {
-            using (ui.Grid(key: 1, role: Role.RadioGroup, label: "Icons").Gap(6).Columns(9))
+            using (ui.Grid(role: Role.RadioGroup, label: "Icons").Gap(6).Columns(9))
             {
                 ColorF selected = theme.Accent.WithAlpha(theme.IsDark ? 0.22f : 0.12f);
                 for (int i = 0; i < Icons.Length; i++)
@@ -249,38 +249,37 @@ public sealed partial class DrawingPage(GalleryApp app)
                     bool on = i == _icon;
                     ColorF fill = on ? selected : ColorF.Transparent;
                     ColorF hoverFill = on ? selected : theme.Hover;
-                    using (ui.Column(key: i + 1, label: Icons[i].Name)
+                    using (ui.Column(id: i + 1, label: Icons[i].Name)
                         .Size(44).Center()
                         .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
                         .Tooltip(Icons[i].Name).OnClick(PickIconCommand(i)).Role(Role.RadioButton, on))
                     {
-                        ui.Icon(Icons[i].Path, key: 1, role: Role.Decoration)
+                        ui.Icon(Icons[i].Path, role: Role.Decoration)
                             .Size(22)
                             .TextColor(on ? theme.AccentText : theme.Text);
                     }
                 }
             }
 
-            using (ui.Column(key: 2).Gap(14))
+            using (ui.Column().Gap(14))
             {
                 VectorPath icon = Icons[_icon].Path;
-                ui.Text(Icons[_icon].Name, key: 1).FontSize(Look.Heading).Bold();
-                using (ui.Row(key: 2, role: Role.Decoration).Gap(18).AlignItems(Align.End))
+                ui.Text(Icons[_icon].Name).FontSize(Look.Heading).Bold();
+                using (ui.Row(role: Role.Decoration).Gap(18).AlignItems(Align.End))
                 {
-                    ui.Icon(icon, key: 1).Size(16);
-                    ui.Icon(icon, key: 2).Size(24);
-                    ui.Icon(icon, key: 3).Size(48).TextColor(theme.AccentText);
-                    using (ui.Column(key: 4).Size(72).Center().Radius(20)
+                    ui.Icon(icon).Size(16);
+                    ui.Icon(icon).Size(24);
+                    ui.Icon(icon).Size(48).TextColor(theme.AccentText);
+                    using (ui.Column().Size(72).Center().Radius(20)
                         .LinearGradient(theme.Accent, partner, 135)
                         .Shadow(0, 8, 20, theme.Accent.WithAlpha(0.35f)))
                     {
-                        ui.Icon(icon, key: 1).Size(40).TextColor(theme.OnAccent);
+                        ui.Icon(icon).Size(40).TextColor(theme.OnAccent);
                     }
                 }
 
                 ui.Text(
-                    "16, 24 and 48 px, then on the accent. Each is drawn at its size, not scaled from a bitmap.",
-                    key: 3)
+                    "16, 24 and 48 px, then on the accent. Each is drawn at its size, not scaled from a bitmap.")
                     .MaxWidth(300)
                     .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
             }
@@ -293,41 +292,41 @@ public sealed partial class DrawingPage(GalleryApp app)
         using (Card(ui, 6, "Images",
             "PNG, JPEG, GIF, BMP and WebP decoded off the app's thread, or pixels made in code, fitted to their box "
             + "and clipped to its corners. Open a picture of your own to see it fitted."))
-        using (ui.Row(key: 1).Gap(28).WrapItems())
+        using (ui.Row().Gap(28).WrapItems())
         {
-            using (ui.Column(key: 1)
+            using (ui.Column()
                 .Width(420).Height(250).Center()
                 .Fill(theme.Hover).Radius(Look.CardRadius).Border(1, theme.Border).Clip())
             {
                 // The user's own picture is keyed apart from the drawing: a new element, not the same one changed.
                 int pictureKey = _ownPicture != null ? 2 : 1;
-                ui.Image(Picture, key: pictureKey, label: _pictureName ?? "Hills at dusk, painted in code")
+                ui.Image(Picture, id: pictureKey, label: _pictureName ?? "Hills at dusk, painted in code")
                     .FillWidth().FillHeight()
                     .Radius(Look.CardRadius).Fit((ImageFit)_fit);
             }
 
-            using (ui.Column(key: 2).Gap(14))
+            using (ui.Column().Gap(14))
             {
-                using (ui.Segmented(key: 1, label: "Fit").AlignSelf(Align.Start))
+                using (ui.Segmented(label: "Fit").AlignSelf(Align.Start))
                 {
                     for (int i = 0; i < Fits.Length; i++)
                     {
-                        ui.Segment(_fit == i, PickFitCommand(i), Fits[i], key: i + 1);
+                        ui.Segment(_fit == i, PickFitCommand(i), Fits[i], id: i + 1);
                     }
                 }
 
-                ui.Text(FitNote(), key: 2).MaxWidth(300).FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
-                using (ui.Row(key: 3).Gap(10))
+                ui.Text(FitNote()).MaxWidth(300).FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
+                using (ui.Row().Gap(10))
                 {
-                    ui.Button(OpenPictureCommand, "Open a picture…", key: 1);
+                    ui.Button(OpenPictureCommand, "Open a picture…");
                     if (_ownPicture != null)
                     {
-                        ui.Button(BackToDrawingCommand, "Back to the drawing", key: 2);
+                        ui.Button(BackToDrawingCommand, "Back to the drawing");
                     }
                 }
 
                 ColorF noteColor = Picture.State == ImageState.Failed ? theme.Error : theme.MutedText;
-                PictureNote(ui).Key(4).Wrap().MaxWidth(300).FontSize(Look.Small).TextColor(noteColor);
+                PictureNote(ui).Wrap().MaxWidth(300).FontSize(Look.Small).TextColor(noteColor);
             }
         }
     }
@@ -339,7 +338,7 @@ public sealed partial class DrawingPage(GalleryApp app)
             "Move, scale, turn and fade an element after layout: what is in it goes too, and still takes clicks "
             + "where it is drawn. Double-click the stage to put it back."))
         {
-            using (ui.Row(key: 1).Gap(10).WrapItems())
+            using (ui.Row().Gap(10).WrapItems())
             {
                 string grow = _scaleStep switch
                 {
@@ -354,19 +353,19 @@ public sealed partial class DrawingPage(GalleryApp app)
                     _ => "Back to the middle",
                 };
                 bool untouched = _turns == 0 && _scaleStep == 0 && _nudge == 0 && _fade == 0;
-                ui.Button(TurnCommand, "Turn 30°", key: 1);
-                ui.Button(GrowCommand, grow, key: 2);
-                ui.Button(NudgeCommand, nudge, key: 3);
-                ui.Button(FadeCommand, _fade == 0 ? "Fade" : "Unfade", key: 4);
-                ui.Button(ResetTransformCommand, "Reset", key: 5).Disabled(untouched);
+                ui.Button(TurnCommand, "Turn 30°");
+                ui.Button(GrowCommand, grow);
+                ui.Button(NudgeCommand, nudge);
+                ui.Button(FadeCommand, _fade == 0 ? "Fade" : "Unfade");
+                ui.Button(ResetTransformCommand, "Reset").Disabled(untouched);
             }
 
-            using (ui.Row(key: 2).Height(240).Gap(16))
+            using (ui.Row().Height(240).Gap(16))
             {
-                using (ui.Column(key: 1)
+                using (ui.Column()
                     .FillHeight().Grow().Center()
                     .Fill(theme.Hover).Radius(Look.ControlRadius).Clip().OnDoubleClick(ResetTransformCommand))
-                using (ui.Column(key: 1)
+                using (ui.Column()
                     .Width(220).Height(128).Padding(18).Gap(10)
                     .Fill(theme.RaisedSurface).Radius(Look.CardRadius).Border(1, theme.Border)
                     .Shadow(Dark(ElevationShadows[2], theme))
@@ -380,22 +379,22 @@ public sealed partial class DrawingPage(GalleryApp app)
                         1 => ui.Text("Pressed once."),
                         _ => ui.Text($"Pressed {_presses} times."),
                     };
-                    pressed.Key(1).Wrap().FontSize(Look.Small).Bold();
-                    ui.Button(PressCommand, "Press me", ButtonKind.Primary, key: 2).AlignSelf(Align.Start);
+                    pressed.Wrap().FontSize(Look.Small).Bold();
+                    ui.Button(PressCommand, "Press me", ButtonKind.Primary).AlignSelf(Align.Start);
                 }
 
-                using (ui.Column(key: 2)
+                using (ui.Column()
                     .Width(200).FillHeight().Padding(18).Gap(12).AlignItems(Align.Center).Justify(Justify.Center)
                     .Fill(theme.Hover).Radius(Look.ControlRadius))
                 {
-                    using (ui.Column(key: 1, role: Role.Decoration)
+                    using (ui.Column(role: Role.Decoration)
                         .Size(72).Center()
                         .Radius(22).LinearGradient(theme.Accent, partner, 135).Spin(6))
                     {
-                        ui.Icon(Look.Sparkle, key: 1).Size(34).TextColor(theme.OnAccent);
+                        ui.Icon(Look.Sparkle).Size(34).TextColor(theme.OnAccent);
                     }
 
-                    ui.Text("Spun by the compositor, so the app isn't woken for it.", key: 2)
+                    ui.Text("Spun by the compositor, so the app isn't woken for it.")
                         .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().TextAlign(TextAlign.Center);
                 }
             }
@@ -425,19 +424,19 @@ public sealed partial class DrawingPage(GalleryApp app)
         theme.IsDark ? shadow with { Color = shadow.Color.WithAlpha(MathF.Min(1, shadow.Color.A * 2.6f)) } : shadow;
 
     private static Element<Command> Swatch(Ui<Command> ui, int key) =>
-        ui.Column(key: key)
+        ui.Column(id: key)
             .Height(150).Padding(14).Justify(Justify.End)
             .Radius(Look.CardRadius).Animate(ui.Theme.Spring);
 
     private static void SwatchLabel(Ui<Command> ui, string label) =>
-        ui.Text(label, key: 1)
+        ui.Text(label)
             .Padding(8, 4).AlignSelf(Align.Start)
             .Fill(ui.Theme.Surface.WithAlpha(0.85f)).Radius(8).FontSize(Look.Small).Bold();
 
     private static Element<Command> Edge(Ui<Command> ui, int key) =>
-        ui.Column(key: key).Width(150).Height(72).Padding(12).Justify(Justify.Center).Radius(Look.ControlRadius);
+        ui.Column(id: key).Width(150).Height(72).Padding(12).Justify(Justify.Center).Radius(Look.ControlRadius);
 
-    private static void EdgeLabel(Ui<Command> ui, string label) => ui.Text(label, key: 1).FontSize(Look.Small).Wrap();
+    private static void EdgeLabel(Ui<Command> ui, string label) => ui.Text(label).FontSize(Look.Small).Wrap();
 
     private string FitNote() => _fit switch
     {
