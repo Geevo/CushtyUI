@@ -399,9 +399,13 @@ internal sealed class RenderLoop
             //    Committed batches only: this frame is already acquired and must not show half a batch.
             long allocAtBegin = GC.GetAllocatedBytesForCurrentThread();
             long beforeLateDrain = pendingInput;
-            //    Not a resize: the drawable was acquired at the size before it, and a frame laid out for the new size
-            //    would be drawn into it cut off, and shown so if the window grows before the next.
-            pendingInput = Drain(renderer, pendingInput, committedOnly: true, holdResize: true);
+            //    On Windows not a resize: the drawable was acquired at the size before it, and a frame laid out for the
+            //    new size would be drawn into it cut off, and shown so if the window grows before the next. Not on
+            //    Wayland: held, the frame of the new size came a frame later, the frame of the old size before it took
+            //    SDL's ack of the new size's configure, and with none left to ack KWin moved the window by its centre
+            //    (a fast drag of the right edge left it at 3 positions, 145, 100 and 60 px; held only here, at one).
+            bool holdResize = OperatingSystem.IsWindows();
+            pendingInput = Drain(renderer, pendingInput, committedOnly: true, holdResize);
             long allocAfterDrain = GC.GetAllocatedBytesForCurrentThread();
 
             // 5. Sample everything at one instant, after the wait, so motion is as fresh as possible.
