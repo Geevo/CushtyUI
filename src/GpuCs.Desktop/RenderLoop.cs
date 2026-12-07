@@ -2,9 +2,9 @@ using System.Diagnostics;
 using System.Text;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
-using GpuCs.Graphics.WebGpu;
 using GpuCs.Motion;
 using GpuCs.Platform;
+using GpuCs.Rendering;
 using GpuCs.Text;
 
 namespace GpuCs.Desktop;
@@ -156,12 +156,12 @@ internal sealed class RenderLoop
 
     private void Run()
     {
-        WebGpuRenderer renderer;
+        IRenderer renderer;
         try
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight);
             LaunchTimeline.Mark("gpu device");
-            RendererDescription = $"{renderer.AdapterName} via Dawn/{renderer.BackendName}, "
+            RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
         }
         catch (Exception error)
@@ -206,9 +206,10 @@ internal sealed class RenderLoop
         }
     }
 
-    private WebGpuRenderer CreateRenderer(int pixelWidth, int pixelHeight)
+    private IRenderer CreateRenderer(int pixelWidth, int pixelHeight)
     {
-        var renderer = new WebGpuRenderer(_surface, pixelWidth, pixelHeight, _options.Pacing);
+        IRenderer renderer = RendererFactory.CreateWindowed(
+            _options.Renderer, _surface, pixelWidth, pixelHeight, _options.Pacing);
         renderer.GpuTimes = Stats.GpuUs;
         Stats.GpuTimingSupported = renderer.GpuTimingSupported;
         return renderer;
@@ -239,7 +240,7 @@ internal sealed class RenderLoop
     /// only on the last try; gives up after about 13 s. The third loss in a short time
     /// (<see cref="DeviceLossBudget"/>) goes to software on purpose, and the window stays there.
     /// </summary>
-    private void Recover(WebGpuRenderer renderer)
+    private void Recover(IRenderer renderer)
     {
         long lossSeen = Stopwatch.GetTimestamp();
         string? reason = renderer.DeviceLossReason?.Split('\n')[0];
@@ -278,7 +279,7 @@ internal sealed class RenderLoop
         }
     }
 
-    private void Loop(WebGpuRenderer renderer)
+    private void Loop(IRenderer renderer)
     {
         long lastPresent = 0;
         long pendingInput = 0;
@@ -567,7 +568,7 @@ internal sealed class RenderLoop
     }
 
     // Sum of growth counters of everything the frame body can grow (cheap; no allocation).
-    private int GrowthCount(WebGpuRenderer renderer) =>
+    private int GrowthCount(IRenderer renderer) =>
         _scene.Growths
         + renderer.QuadBufferGrowths
         + _compositor.CapacityGrowths
@@ -586,7 +587,7 @@ internal sealed class RenderLoop
     }
 
     private long Drain(
-        WebGpuRenderer renderer, long pendingInput, bool committedOnly = false, bool holdResize = false)
+        IRenderer renderer, long pendingInput, bool committedOnly = false, bool holdResize = false)
     {
         // Bounded: up to the commit point (or tail, under back-pressure) seen now, never chasing new commits.
         long limit = _queue.DrainLimit(committedOnly);

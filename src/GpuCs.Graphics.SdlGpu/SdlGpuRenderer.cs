@@ -1,0 +1,1440 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
+using GpuCs.Platform;
+using GpuCs.Rendering;
+using GpuCs.Scene;
+using GpuCs.Text;
+
+namespace GpuCs.Graphics.SdlGpu;
+
+/// <summary>
+/// SDL3 GPU (<c>SDL_GPU</c>) 2D renderer targeting D3D12 (Windows), Vulkan (Linux/Android), and Metal (macOS/iOS).
+/// Thread-affine: create, render, and dispose on the same (render) thread.
+/// Steady-state frames perform zero managed allocations.
+/// </summary>
+public sealed unsafe partial class SdlGpuRenderer : IRenderer
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Globals
+    {
+        public float ViewportWidth, ViewportHeight, Scale;
+        public uint FirstQuad;
+        public float OriginX, OriginY, Pad2, Pad3;
+    }
+
+    private struct PendingAtlasUpload
+    {
+        public nint Texture;
+        public AtlasPage Page;
+        public int X, Y, Width, Height;
+    }
+
+    private const uint DefaultMaxTextureSide = 16384;
+    private const int OffscreenFramesInFlight = 2;
+
+    private readonly NativeSurface _native;
+    private readonly PresentPacing _pacing;
+    private nint _window;
+    private nint _device;
+    private SdlGpuShaderFormat _shaderFormat;
+    private SdlGpuTextureFormat _format;
+    private SdlGpuPresentMode _presentMode;
+    private bool _windowClaimed;
+
+    private nint _quadPipeline;
+    private nint _nearestSampler;
+    private nint _linearSampler;
+    private TransferRing? _transfer;
+
+    // GPU storage buffers
+    private nint _quadBuffer;
+    private uint _quadCapacity;
+    private nint _transformBuffer;
+    private uint _transformCapacity;
+
+    // Glyph & image atlases
+    private nint _atlasTexture;
+    private int _atlasSize;
+    private int _atlasVersion = -1;
+    private GlyphCache? _atlasSource;
+    private nint _colorAtlasTexture;
+    private int _colorAtlasSize;
+    private int _colorAtlasVersion = -1;
+    private AtlasPage? _colorAtlasSource;
+    private nint _imageAtlasTexture;
+    private int _imageAtlasVersion = -1;
+    private AtlasPage? _imageAtlasSource;
+
+    // Per-frame state
+    private uint _width, _height;
+    private uint _wantWidth, _wantHeight;
+    private bool _needsReconfigure;
+    private nint _frameCommandBuffer;
+    private nint _swapchainTexture;
+    private nint _targetTexture; // Offscreen RGBA8 render target
+    private nint _sceneTexture;  // Windowed glass scratch target (swapchain is write-only in SDL_GPU)
+    private uint _sceneWidth, _sceneHeight;
+
+    // Offscreen in-flight fence ring (caps queued frames to 2, matching Dawn's memory cap)
+    private readonly nint[] _offscreenFences = new nint[OffscreenFramesInFlight];
+    private int _offscreenFenceCursor;
+
+    // Reusable download transfer buffer for ReadPixels
+    private nint _downloadBuffer;
+    private uint _downloadCapacity;
+
+    // Pending atlas uploads for the current frame (max 3: gray, color, image)
+    private readonly PendingAtlasUpload[] _pendingUploads = new PendingAtlasUpload[3];
+    private int _pendingUploadCount;
+
+    private volatile string? _deviceError;
+    private volatile string? _lossReason;
+
+    public string AdapterName { get; private set; } = "unknown";
+    public string BackendName { get; private set; } = "unknown";
+    public string ProviderName => "SDL_GPU";
+    public string PresentModeName => _presentMode.ToString();
+    public string SurfaceFormatName => _format.ToString();
+
+    public string? DeviceError => _deviceError;
+    public bool DeviceLost => _lossReason != null;
+    public string? DeviceLossReason => _lossReason;
+    public bool IsSoftware { get; private set; }
+    public bool IsOffscreen { get; }
+    public bool CanBeTransparent { get; private set; }
+    public bool Transparent { get; set; }
+    public float Origin { get; set; }
+
+    public int PixelWidth => (int)_width;
+    public int PixelHeight => (int)_height;
+    public bool ResizePending => _needsReconfigure;
+    public uint MaxTextureSide => DefaultMaxTextureSide;
+
+    public bool GpuTimingSupported => false;
+    public SampleWindow? GpuTimes { get; set; }
+    public long AtlasUploadBytes { get; private set; }
+    public int QuadBufferGrowths { get; private set; }
+
+    public int FramesUnfinished
+    {
+        get
+        {
+            if (!IsOffscreen || _device == 0)
+            {
+                return 0;
+            }
+
+            int unfinished = 0;
+            for (int i = 0; i < OffscreenFramesInFlight; i++)
+            {
+                nint fence = _offscreenFences[i];
+                if (fence != 0 && SdlGpu.SDL_QueryGPUFence(_device, fence) == 0)
+                {
+                    unfinished++;
+                }
+            }
+
+            return unfinished;
+        }
+    }
+
+    public SdlGpuRenderer(
+        NativeSurface native, int pixelWidth, int pixelHeight, PresentPacing pacing = PresentPacing.Fifo)
+    {
+        SdlGpu.EnsureResolver();
+        _native = native;
+        _window = native.SdlWindow;
+        if (_window == 0)
+        {
+            throw new InvalidOperationException("SdlGpuRenderer requires NativeSurface.SdlWindow (SDL_Window*).");
+        }
+
+        _pacing = pacing;
+        CreateDeviceResources();
+        Resize(pixelWidth, pixelHeight);
+    }
+
+    public static SdlGpuRenderer CreateOffscreen(int pixelWidth, int pixelHeight) => new(pixelWidth, pixelHeight);
+
+    private static readonly Lock DeviceCreateLock = new();
+    private static readonly Stack<nint> FreeOffscreenDevices = new();
+    private static int s_offscreenDevicesCreated;
+
+    /// <summary>Offscreen SDL_GPU devices created in this process (reused across disposed offscreen renderers).</summary>
+    public static int OffscreenDeviceCount => Volatile.Read(ref s_offscreenDevicesCreated);
+
+    private static void EnsureSdlVideoLocked()
+    {
+        if ((SdlGpu.SDL_WasInit(SdlGpu.InitVideo) & SdlGpu.InitVideo) != 0)
+        {
+            return;
+        }
+
+        if (SdlGpu.SDL_InitSubSystem(SdlGpu.InitVideo) != 0)
+        {
+            return;
+        }
+
+        // Headless Linux/CI with no display server: fall back to SDL's offscreen video driver.
+        byte[] hintName = Encoding.UTF8.GetBytes("SDL_VIDEO_DRIVER\0");
+        byte[] hintVal = Encoding.UTF8.GetBytes("offscreen\0");
+        fixed (byte* namePtr = hintName)
+        fixed (byte* valPtr = hintVal)
+        {
+            SdlGpu.SDL_SetHint(namePtr, valPtr);
+        }
+
+        if (SdlGpu.SDL_InitSubSystem(SdlGpu.InitVideo) == 0)
+        {
+            throw new InvalidOperationException("SDL_InitSubSystem(VIDEO) failed: " + SdlGpu.GetError());
+        }
+    }
+
+    private static nint CreateGpuDevice()
+    {
+        lock (DeviceCreateLock)
+        {
+            EnsureSdlVideoLocked();
+            uint props = SdlGpu.SDL_CreateProperties();
+            try
+            {
+                SetBoolProp(props, "SDL.gpu.device.create.shaders.dxil", true);
+                SetBoolProp(props, "SDL.gpu.device.create.shaders.spirv", true);
+                SetBoolProp(props, "SDL.gpu.device.create.shaders.msl", true);
+                bool debug = Environment.GetEnvironmentVariable("GPUCS_GPU_DEBUG") == "1";
+                SetBoolProp(props, "SDL.gpu.device.create.debugmode", debug);
+                SetBoolProp(props, "SDL.gpu.device.create.preferlowpower", false);
+
+                string? driverOverride = Environment.GetEnvironmentVariable("GPUCS_SDL_GPU_DRIVER");
+                if (!string.IsNullOrEmpty(driverOverride))
+                {
+                    SetStringProp(props, "SDL.gpu.device.create.name", driverOverride);
+                }
+
+                nint device = SdlGpu.SDL_CreateGPUDeviceWithProperties(props);
+                if (device == 0)
+                {
+                    throw new InvalidOperationException(
+                        "SDL_CreateGPUDeviceWithProperties failed: " + SdlGpu.GetError());
+                }
+
+                return device;
+            }
+            finally
+            {
+                SdlGpu.SDL_DestroyProperties(props);
+            }
+        }
+    }
+
+    private static nint RentOffscreenDevice()
+    {
+        lock (DeviceCreateLock)
+        {
+            if (FreeOffscreenDevices.TryPop(out nint reused))
+            {
+                return reused;
+            }
+        }
+
+        nint created = CreateGpuDevice();
+        Interlocked.Increment(ref s_offscreenDevicesCreated);
+        return created;
+    }
+
+    private static void ReturnOffscreenDevice(nint device)
+    {
+        lock (DeviceCreateLock)
+        {
+            FreeOffscreenDevices.Push(device);
+        }
+    }
+
+    private SdlGpuRenderer(int pixelWidth, int pixelHeight)
+    {
+        SdlGpu.EnsureResolver();
+        IsOffscreen = true;
+        _pacing = PresentPacing.Fifo;
+        CreateDeviceResources();
+        Resize(pixelWidth, pixelHeight);
+    }
+
+    private void CreateDeviceResources()
+    {
+        _device = IsOffscreen ? RentOffscreenDevice() : CreateGpuDevice();
+
+        BackendName = Marshal.PtrToStringUTF8((nint)SdlGpu.SDL_GetGPUDeviceDriver(_device)) ?? "unknown";
+        uint devProps = SdlGpu.SDL_GetGPUDeviceProperties(_device);
+        AdapterName = GetStringProp(devProps, "SDL.gpu.device.name") ?? BackendName;
+        IsSoftware = AdapterName.Contains("Basic Render Driver", StringComparison.OrdinalIgnoreCase)
+            || AdapterName.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
+            || AdapterName.Contains("lavapipe", StringComparison.OrdinalIgnoreCase)
+            || AdapterName.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase);
+
+        _shaderFormat = SdlGpuShaders.PickFormat(SdlGpu.SDL_GetGPUShaderFormats(_device));
+
+        if (IsOffscreen)
+        {
+            _format = SdlGpuTextureFormat.R8G8B8A8Unorm;
+            _presentMode = SdlGpuPresentMode.Vsync;
+        }
+        else
+        {
+            if (SdlGpu.SDL_ClaimWindowForGPUDevice(_device, _window) == 0)
+            {
+                throw new InvalidOperationException("SDL_ClaimWindowForGPUDevice failed: " + SdlGpu.GetError());
+            }
+
+            _windowClaimed = true;
+            _presentMode = PickPresentMode(_pacing);
+            if (_presentMode != SdlGpuPresentMode.Vsync)
+            {
+                SdlGpu.SDL_SetGPUSwapchainParameters(
+                    _device, _window, SdlGpuSwapchainComposition.Sdr, _presentMode);
+            }
+
+            _format = SdlGpu.SDL_GetGPUSwapchainTextureFormat(_device, _window);
+            CanBeTransparent = _native.Kind == NativeSurfaceKind.Wayland;
+        }
+
+        CreateSamplers();
+        CreateQuadPipeline();
+        _transfer = new TransferRing(_device);
+        CreateLayerBasics();
+        CreateBackdropBasics();
+        CreateAtlas(1);
+        CreateColorAtlas(1);
+        CreateImageAtlas(1);
+        EnsureTransformCapacity(16);
+        EnsureQuadCapacity(256);
+    }
+
+    private SdlGpuPresentMode PickPresentMode(PresentPacing pacing)
+    {
+        SdlGpuPresentMode wanted = pacing switch
+        {
+            PresentPacing.Mailbox => SdlGpuPresentMode.Mailbox,
+            PresentPacing.Immediate => SdlGpuPresentMode.Immediate,
+            _ => SdlGpuPresentMode.Vsync,
+        };
+        if (wanted != SdlGpuPresentMode.Vsync
+            && SdlGpu.SDL_WindowSupportsGPUPresentMode(_device, _window, wanted) != 0)
+        {
+            return wanted;
+        }
+
+        return SdlGpuPresentMode.Vsync;
+    }
+
+    private void CreateSamplers()
+    {
+        var nearest = new SdlGpuSamplerCreateInfo
+        {
+            MinFilter = SdlGpuFilter.Nearest,
+            MagFilter = SdlGpuFilter.Nearest,
+            MipmapMode = SdlGpuSamplerMipmapMode.Nearest,
+            AddressModeU = SdlGpuSamplerAddressMode.ClampToEdge,
+            AddressModeV = SdlGpuSamplerAddressMode.ClampToEdge,
+            AddressModeW = SdlGpuSamplerAddressMode.ClampToEdge,
+            MaxAnisotropy = 1,
+            MinLod = 0,
+            MaxLod = 32,
+        };
+        _nearestSampler = SdlGpu.SDL_CreateGPUSampler(_device, &nearest);
+
+        var linear = new SdlGpuSamplerCreateInfo
+        {
+            MinFilter = SdlGpuFilter.Linear,
+            MagFilter = SdlGpuFilter.Linear,
+            MipmapMode = SdlGpuSamplerMipmapMode.Nearest,
+            AddressModeU = SdlGpuSamplerAddressMode.ClampToEdge,
+            AddressModeV = SdlGpuSamplerAddressMode.ClampToEdge,
+            AddressModeW = SdlGpuSamplerAddressMode.ClampToEdge,
+            MaxAnisotropy = 1,
+            MinLod = 0,
+            MaxLod = 32,
+        };
+        _linearSampler = SdlGpu.SDL_CreateGPUSampler(_device, &linear);
+    }
+
+    private void CreateQuadPipeline()
+    {
+        nint vertexShader = SdlGpuShaders.CreateShader(
+            _device, _shaderFormat, "quad", SdlGpuShaderStage.Vertex,
+            numSamplers: 0, numStorageBuffers: 2, numUniformBuffers: 1);
+        nint fragmentShader = SdlGpuShaders.CreateShader(
+            _device, _shaderFormat, "quad", SdlGpuShaderStage.Fragment,
+            numSamplers: 5, numStorageBuffers: 4, numUniformBuffers: 1);
+        try
+        {
+            var colorTarget = new SdlGpuColorTargetDescription
+            {
+                Format = _format,
+                BlendState = new SdlGpuColorTargetBlendState
+                {
+                    SrcColorBlendFactor = SdlGpuBlendFactor.One,
+                    DstColorBlendFactor = SdlGpuBlendFactor.OneMinusSrcAlpha,
+                    ColorBlendOp = SdlGpuBlendOp.Add,
+                    SrcAlphaBlendFactor = SdlGpuBlendFactor.One,
+                    DstAlphaBlendFactor = SdlGpuBlendFactor.OneMinusSrcAlpha,
+                    AlphaBlendOp = SdlGpuBlendOp.Add,
+                    ColorWriteMask = SdlGpuColorComponentFlags.All,
+                    EnableBlend = 1,
+                    EnableColorWriteMask = 0,
+                },
+            };
+            var pipelineInfo = new SdlGpuGraphicsPipelineCreateInfo
+            {
+                VertexShader = vertexShader,
+                FragmentShader = fragmentShader,
+                PrimitiveType = SdlGpuPrimitiveType.TriangleStrip,
+                RasterizerState = new SdlGpuRasterizerState
+                {
+                    FillMode = SdlGpuFillMode.Fill,
+                    CullMode = SdlGpuCullMode.None,
+                    FrontFace = SdlGpuFrontFace.CounterClockwise,
+                },
+                MultisampleState = new SdlGpuMultisampleState
+                {
+                    SampleCount = SdlGpuSampleCount.Count1,
+                },
+                TargetInfo = new SdlGpuGraphicsPipelineTargetInfo
+                {
+                    ColorTargetDescriptions = &colorTarget,
+                    NumColorTargets = 1,
+                },
+            };
+            _quadPipeline = SdlGpu.SDL_CreateGPUGraphicsPipeline(_device, &pipelineInfo);
+            if (_quadPipeline == 0)
+            {
+                throw new InvalidOperationException(
+                    "SDL_CreateGPUGraphicsPipeline(quad) failed: " + SdlGpu.GetError());
+            }
+        }
+        finally
+        {
+            SdlGpu.SDL_ReleaseGPUShader(_device, vertexShader);
+            SdlGpu.SDL_ReleaseGPUShader(_device, fragmentShader);
+        }
+    }
+
+    private nint CreateTexture2D(
+        uint width, uint height, uint layers, SdlGpuTextureFormat format, SdlGpuTextureUsageFlags usage)
+    {
+        var info = new SdlGpuTextureCreateInfo
+        {
+            Type = layers > 1 ? SdlGpuTextureType.Texture2DArray : SdlGpuTextureType.Texture2D,
+            Format = format,
+            Usage = usage,
+            Width = Math.Max(1u, width),
+            Height = Math.Max(1u, height),
+            LayerCountOrDepth = Math.Max(1u, layers),
+            NumLevels = 1,
+            SampleCount = SdlGpuSampleCount.Count1,
+        };
+        nint texture = SdlGpu.SDL_CreateGPUTexture(_device, &info);
+        if (texture == 0)
+        {
+            throw new InvalidOperationException("SDL_CreateGPUTexture failed: " + SdlGpu.GetError());
+        }
+
+        return texture;
+    }
+
+    private nint CreateStorageBuffer(uint byteSize)
+    {
+        var info = new SdlGpuBufferCreateInfo
+        {
+            Usage = SdlGpuBufferUsageFlags.GraphicsStorageRead,
+            Size = Math.Max(16u, byteSize),
+        };
+        nint buffer = SdlGpu.SDL_CreateGPUBuffer(_device, &info);
+        if (buffer == 0)
+        {
+            throw new InvalidOperationException("SDL_CreateGPUBuffer failed: " + SdlGpu.GetError());
+        }
+
+        return buffer;
+    }
+
+    private void CreateAtlas(int size)
+    {
+        ReleaseTexture(ref _atlasTexture);
+        _atlasTexture = CreateTexture2D(
+            (uint)size, (uint)size, 1, SdlGpuTextureFormat.R8Unorm, SdlGpuTextureUsageFlags.Sampler);
+        _atlasSize = size;
+    }
+
+    private void CreateColorAtlas(int size)
+    {
+        ReleaseTexture(ref _colorAtlasTexture);
+        _colorAtlasTexture = CreateTexture2D(
+            (uint)size, (uint)size, 1, SdlGpuTextureFormat.B8G8R8A8Unorm, SdlGpuTextureUsageFlags.Sampler);
+        _colorAtlasSize = size;
+    }
+
+    private void CreateImageAtlas(int size)
+    {
+        ReleaseTexture(ref _imageAtlasTexture);
+        _imageAtlasTexture = CreateTexture2D(
+            (uint)size, (uint)size, 1, SdlGpuTextureFormat.R8G8B8A8Unorm, SdlGpuTextureUsageFlags.Sampler);
+    }
+
+    private void QueueAtlasSync(GlyphCache? cache, ImageCache? images)
+    {
+        _pendingUploadCount = 0;
+        if (cache != null)
+        {
+            AtlasPage gray = cache.Gray;
+            if (!ReferenceEquals(cache, _atlasSource) || gray.Version != _atlasVersion)
+            {
+                _atlasSource = cache;
+                _atlasVersion = gray.Version;
+                CreateAtlas(gray.Size);
+                gray.TryTakeDirty(out _, out _, out _, out _);
+                QueueUpload(_atlasTexture, gray, 0, 0, gray.Size, gray.UsedHeight);
+            }
+            else if (gray.TryTakeDirty(out int x, out int y, out int width, out int height))
+            {
+                QueueUpload(_atlasTexture, gray, x, y, width, height);
+            }
+
+            AtlasPage? color = cache.Color;
+            if (color != null)
+            {
+                if (!ReferenceEquals(color, _colorAtlasSource) || color.Version != _colorAtlasVersion)
+                {
+                    _colorAtlasSource = color;
+                    _colorAtlasVersion = color.Version;
+                    CreateColorAtlas(color.Size);
+                    color.TryTakeDirty(out _, out _, out _, out _);
+                    QueueUpload(_colorAtlasTexture, color, 0, 0, color.Size, color.UsedHeight);
+                }
+                else if (color.TryTakeDirty(out int x, out int y, out int width, out int height))
+                {
+                    QueueUpload(_colorAtlasTexture, color, x, y, width, height);
+                }
+            }
+        }
+
+        AtlasPage? imagePage = images?.Page;
+        if (imagePage != null)
+        {
+            if (!ReferenceEquals(imagePage, _imageAtlasSource) || imagePage.Version != _imageAtlasVersion)
+            {
+                if (imagePage.UsedHeight > 0 || _imageAtlasSource != null)
+                {
+                    _imageAtlasSource = imagePage;
+                    _imageAtlasVersion = imagePage.Version;
+                    CreateImageAtlas(imagePage.Size);
+                    imagePage.TryTakeDirty(out _, out _, out _, out _);
+                    QueueUpload(_imageAtlasTexture, imagePage, 0, 0, imagePage.Size, imagePage.UsedHeight);
+                }
+            }
+            else if (imagePage.TryTakeDirty(out int x, out int y, out int width, out int height))
+            {
+                QueueUpload(_imageAtlasTexture, imagePage, x, y, width, height);
+            }
+        }
+    }
+
+    private void QueueUpload(nint texture, AtlasPage page, int x, int y, int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        _pendingUploads[_pendingUploadCount++] = new PendingAtlasUpload
+        {
+            Texture = texture,
+            Page = page,
+            X = x,
+            Y = y,
+            Width = width,
+            Height = height,
+        };
+        AtlasUploadBytes += (long)width * height * page.BytesPerPixel;
+    }
+
+    public void Prepare(int quadCapacity, GlyphCache? glyphs, ImageCache? images = null)
+    {
+        int before = QuadBufferGrowths;
+        EnsureQuadCapacity(quadCapacity);
+        QuadBufferGrowths = before;
+        QueueAtlasSync(glyphs, images);
+        if (_pendingUploadCount == 0)
+        {
+            return;
+        }
+
+        uint totalBytes = PendingAtlasTransferBytes();
+        TransferRing transfer = _transfer!;
+        transfer.BeginFrame(totalBytes);
+        uint* offsets = stackalloc uint[3];
+        uint* pitches = stackalloc uint[3];
+        for (int i = 0; i < _pendingUploadCount; i++)
+        {
+            ref PendingAtlasUpload upload = ref _pendingUploads[i];
+            offsets[i] = transfer.StageTextureRect(
+                upload.Page.Pixels, upload.Page.Size, upload.Page.BytesPerPixel,
+                upload.X, upload.Y, upload.Width, upload.Height, out pitches[i]);
+        }
+
+        transfer.EndFrame();
+        nint cmd = SdlGpu.SDL_AcquireGPUCommandBuffer(_device);
+        nint copyPass = SdlGpu.SDL_BeginGPUCopyPass(cmd);
+        for (int i = 0; i < _pendingUploadCount; i++)
+        {
+            RecordAtlasUpload(copyPass, transfer.BufferHandle, in _pendingUploads[i], offsets[i], pitches[i]);
+        }
+
+        SdlGpu.SDL_EndGPUCopyPass(copyPass);
+        SdlGpu.SDL_SubmitGPUCommandBuffer(cmd);
+        _pendingUploadCount = 0;
+    }
+
+    private uint PendingAtlasTransferBytes()
+    {
+        uint total = 0;
+        for (int i = 0; i < _pendingUploadCount; i++)
+        {
+            ref PendingAtlasUpload upload = ref _pendingUploads[i];
+            total = TransferRing.AlignUp(total, 512);
+            uint rowBytes = TransferRing.AlignUp((uint)(upload.Width * upload.Page.BytesPerPixel), 256);
+            total += rowBytes * (uint)upload.Height;
+        }
+
+        return total;
+    }
+
+    private static void RecordAtlasUpload(
+        nint copyPass, nint transferBuffer, in PendingAtlasUpload upload, uint offset, uint pixelsPerRow)
+    {
+        var source = new SdlGpuTextureTransferInfo
+        {
+            TransferBuffer = transferBuffer,
+            Offset = offset,
+            PixelsPerRow = pixelsPerRow,
+            RowsPerLayer = (uint)upload.Height,
+        };
+        var dest = new SdlGpuTextureRegion
+        {
+            Texture = upload.Texture,
+            MipLevel = 0,
+            Layer = 0,
+            X = (uint)upload.X,
+            Y = (uint)upload.Y,
+            Z = 0,
+            Width = (uint)upload.Width,
+            Height = (uint)upload.Height,
+            Depth = 1,
+        };
+        SdlGpu.SDL_UploadToGPUTexture(copyPass, &source, &dest, cycle: 0);
+    }
+
+    private void EnsureQuadCapacity(int count)
+    {
+        if ((uint)count <= _quadCapacity)
+        {
+            return;
+        }
+
+        uint capacity = Math.Max(256u, _quadCapacity);
+        while (capacity < (uint)count)
+        {
+            capacity *= 2;
+        }
+
+        if (_quadCapacity > 0)
+        {
+            QuadBufferGrowths++;
+        }
+
+        ReleaseBuffer(ref _quadBuffer);
+        _quadCapacity = capacity;
+        _quadBuffer = CreateStorageBuffer(capacity * QuadPrimitive.SizeInBytes);
+    }
+
+    private void EnsureTransformCapacity(int count)
+    {
+        if ((uint)count <= _transformCapacity)
+        {
+            return;
+        }
+
+        uint capacity = Math.Max(16u, _transformCapacity);
+        while (capacity < (uint)count)
+        {
+            capacity *= 2;
+        }
+
+        if (_transformCapacity > 0)
+        {
+            QuadBufferGrowths++;
+        }
+
+        ReleaseBuffer(ref _transformBuffer);
+        _transformCapacity = capacity;
+        _transformBuffer = CreateStorageBuffer(capacity * TransformPrimitive.SizeInBytes);
+    }
+
+    private void EnsureSceneTexture()
+    {
+        uint width = Room(_sceneWidth, _width, MaxTextureSide);
+        uint height = Room(_sceneHeight, _height, MaxTextureSide);
+        if (_sceneTexture != 0 && _sceneWidth == width && _sceneHeight == height)
+        {
+            return;
+        }
+
+        ReleaseTexture(ref _sceneTexture);
+        _sceneWidth = width;
+        _sceneHeight = height;
+        _sceneTexture = CreateTexture2D(
+            width, height, 1, _format,
+            SdlGpuTextureUsageFlags.ColorTarget | SdlGpuTextureUsageFlags.Sampler);
+    }
+
+    public void Resize(int pixelWidth, int pixelHeight)
+    {
+        uint width = Math.Min((uint)Math.Max(0, pixelWidth), MaxTextureSide);
+        uint height = Math.Min((uint)Math.Max(0, pixelHeight), MaxTextureSide);
+        bool alreadyAtSize = width == _width && height == _height;
+        if (width == _wantWidth && height == _wantHeight && (_needsReconfigure || alreadyAtSize))
+        {
+            return;
+        }
+
+        _wantWidth = width;
+        _wantHeight = height;
+        if (_frameCommandBuffer == 0)
+        {
+            _width = width;
+            _height = height;
+        }
+
+        _needsReconfigure = true;
+    }
+
+    private void ConfigureTarget()
+    {
+        _needsReconfigure = false;
+        _width = Math.Min(_wantWidth, MaxTextureSide);
+        _height = Math.Min(_wantHeight, MaxTextureSide);
+        if (!IsOffscreen)
+        {
+            return;
+        }
+
+        ReleaseTexture(ref _targetTexture);
+        if (_width == 0 || _height == 0)
+        {
+            return;
+        }
+
+        _targetTexture = CreateTexture2D(
+            _width, _height, 1, _format,
+            SdlGpuTextureUsageFlags.ColorTarget | SdlGpuTextureUsageFlags.Sampler);
+    }
+
+    public FrameStatus BeginFrame()
+    {
+        if (_lossReason != null)
+        {
+            return FrameStatus.DeviceLost;
+        }
+
+        if (_needsReconfigure)
+        {
+            ConfigureTarget();
+        }
+
+        if (IsOffscreen)
+        {
+            if (_width == 0 || _height == 0 || _targetTexture == 0)
+            {
+                return FrameStatus.Skipped;
+            }
+
+            // Cap in-flight offscreen frames to 2 so fast headless loops don't queue unbounded work.
+            nint slotFence = _offscreenFences[_offscreenFenceCursor];
+            if (slotFence != 0)
+            {
+                SdlGpu.SDL_WaitForGPUFences(_device, waitAll: 1, &slotFence, 1);
+                SdlGpu.SDL_ReleaseGPUFence(_device, slotFence);
+                _offscreenFences[_offscreenFenceCursor] = 0;
+            }
+
+            _frameCommandBuffer = SdlGpu.SDL_AcquireGPUCommandBuffer(_device);
+            if (_frameCommandBuffer == 0)
+            {
+                _lossReason = "SDL_AcquireGPUCommandBuffer failed: " + SdlGpu.GetError();
+                return FrameStatus.DeviceLost;
+            }
+
+            return FrameStatus.Presented;
+        }
+
+        if (_width == 0 || _height == 0)
+        {
+            return FrameStatus.Skipped;
+        }
+
+        nint cmd = SdlGpu.SDL_AcquireGPUCommandBuffer(_device);
+        if (cmd == 0)
+        {
+            _lossReason = "SDL_AcquireGPUCommandBuffer failed: " + SdlGpu.GetError();
+            return FrameStatus.DeviceLost;
+        }
+
+        nint swapchain = 0;
+        uint swapWidth = 0, swapHeight = 0;
+        if (SdlGpu.SDL_WaitAndAcquireGPUSwapchainTexture(cmd, _window, &swapchain, &swapWidth, &swapHeight) == 0)
+        {
+            SdlGpu.SDL_CancelGPUCommandBuffer(cmd);
+            _lossReason = "SDL_WaitAndAcquireGPUSwapchainTexture failed: " + SdlGpu.GetError();
+            return FrameStatus.DeviceLost;
+        }
+
+        if (swapchain == 0 || swapWidth == 0 || swapHeight == 0)
+        {
+            SdlGpu.SDL_SubmitGPUCommandBuffer(cmd);
+            return FrameStatus.Skipped;
+        }
+
+        _width = swapWidth;
+        _height = swapHeight;
+        _frameCommandBuffer = cmd;
+        _swapchainTexture = swapchain;
+        return FrameStatus.Presented;
+    }
+
+    public void EndFrame(
+        Scene.Scene scene,
+        ColorF clear,
+        float scale,
+        GlyphCache? glyphs = null,
+        ImageCache? images = null,
+        Action? beforePresent = null)
+    {
+        if (_frameCommandBuffer == 0)
+        {
+            return;
+        }
+
+        nint cmd = _frameCommandBuffer;
+        nint swapchain = _swapchainTexture;
+        _frameCommandBuffer = 0;
+        _swapchainTexture = 0;
+
+        ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
+        ReadOnlySpan<TransformPrimitive> transforms = scene.Transforms;
+        ReadOnlySpan<LiquidShape> liquids = scene.LiquidShapes;
+        ReadOnlySpan<GlassPrimitive> glasses = scene.Glasses;
+
+        EnsureQuadCapacity(quads.Length);
+        EnsureTransformCapacity(transforms.Length);
+        if (liquids.Length > 0)
+        {
+            EnsureLiquidCapacity(liquids.Length);
+        }
+
+        QueueAtlasSync(glyphs, images);
+
+        // Glass planning (must run before staging _glassUpload).
+        int segments = 0;
+        LastBackdropBlurs = 0;
+        bool useSceneTarget = false;
+        if (glasses.Length > 0 && quads.Length > 0)
+        {
+            EnsureGlassCapacity(glasses.Length);
+            glasses.CopyTo(_glassUpload);
+            for (int i = 0; i < glasses.Length; i++)
+            {
+                _glassUpload[i].Look.Z = -1;
+            }
+
+            if (!IsOffscreen)
+            {
+                EnsureSceneTexture();
+                useSceneTarget = true;
+            }
+
+            EnsureBackdropTextures();
+            segments = PlanBackdrops(quads, transforms, glasses);
+            for (int segmentIndex = 0; segmentIndex < segments; segmentIndex++)
+            {
+                ref Segment segment = ref _segments[segmentIndex];
+                Regions regions = RegionsOf(segment, scale);
+                ulong hash = BackdropHash(quads, transforms, liquids, segment, regions, scale, clear);
+                segment.Reused = _layerValid[segment.Layer] && _layerHash[segment.Layer] == hash;
+                _layerHash[segment.Layer] = hash;
+                _layerValid[segment.Layer] = true;
+                if (!segment.Reused)
+                {
+                    PrepareBlur(segmentIndex, regions);
+                    LastBackdropBlurs++;
+                }
+            }
+        }
+
+        LastBackdropSegments = segments;
+
+        // Stage all per-frame buffer + atlas uploads in a single TransferRing map and single CopyPass.
+        uint quadsBytes = (uint)(quads.Length * QuadPrimitive.SizeInBytes);
+        uint transformsBytes = transforms.Length > 1 ? (uint)(transforms.Length * TransformPrimitive.SizeInBytes) : 0;
+        uint liquidsBytes = (uint)(liquids.Length * LiquidShape.SizeInBytes);
+        uint glassesBytes = glasses.Length > 0 && quads.Length > 0
+            ? (uint)(glasses.Length * GlassPrimitive.SizeInBytes)
+            : 0;
+        uint totalTransferBytes =
+            TransferRing.AlignUp(quadsBytes, 16)
+            + TransferRing.AlignUp(transformsBytes, 16)
+            + TransferRing.AlignUp(liquidsBytes, 16)
+            + TransferRing.AlignUp(glassesBytes, 16)
+            + PendingAtlasTransferBytes()
+            + 512;
+
+        if (quadsBytes > 0 || transformsBytes > 0 || liquidsBytes > 0 || glassesBytes > 0 || _pendingUploadCount > 0)
+        {
+            TransferRing transfer = _transfer!;
+            transfer.BeginFrame(totalTransferBytes);
+
+            uint quadsOffset = 0;
+            if (quadsBytes > 0)
+            {
+                fixed (QuadPrimitive* data = quads)
+                {
+                    quadsOffset = transfer.StageBytes(data, quadsBytes);
+                }
+            }
+
+            uint transformsOffset = 0;
+            if (transformsBytes > 0)
+            {
+                fixed (TransformPrimitive* data = transforms)
+                {
+                    transformsOffset = transfer.StageBytes(data, transformsBytes);
+                }
+            }
+
+            uint liquidsOffset = 0;
+            if (liquidsBytes > 0)
+            {
+                fixed (LiquidShape* data = liquids)
+                {
+                    liquidsOffset = transfer.StageBytes(data, liquidsBytes);
+                }
+            }
+
+            uint glassesOffset = 0;
+            if (glassesBytes > 0)
+            {
+                fixed (GlassPrimitive* data = _glassUpload)
+                {
+                    glassesOffset = transfer.StageBytes(data, glassesBytes);
+                }
+            }
+
+            uint* atlasOffsets = stackalloc uint[3];
+            uint* atlasPitches = stackalloc uint[3];
+            for (int i = 0; i < _pendingUploadCount; i++)
+            {
+                ref PendingAtlasUpload upload = ref _pendingUploads[i];
+                atlasOffsets[i] = transfer.StageTextureRect(
+                    upload.Page.Pixels, upload.Page.Size, upload.Page.BytesPerPixel,
+                    upload.X, upload.Y, upload.Width, upload.Height, out atlasPitches[i]);
+            }
+
+            transfer.EndFrame();
+
+            nint copyPass = SdlGpu.SDL_BeginGPUCopyPass(cmd);
+            nint transferHandle = transfer.BufferHandle;
+            if (quadsBytes > 0)
+            {
+                UploadBuffer(copyPass, transferHandle, quadsOffset, _quadBuffer, quadsBytes);
+            }
+
+            if (transformsBytes > 0)
+            {
+                UploadBuffer(copyPass, transferHandle, transformsOffset, _transformBuffer, transformsBytes);
+            }
+
+            if (liquidsBytes > 0)
+            {
+                UploadBuffer(copyPass, transferHandle, liquidsOffset, _liquidBuffer, liquidsBytes);
+            }
+
+            if (glassesBytes > 0)
+            {
+                UploadBuffer(copyPass, transferHandle, glassesOffset, _glassBuffer, glassesBytes);
+            }
+
+            for (int i = 0; i < _pendingUploadCount; i++)
+            {
+                RecordAtlasUpload(copyPass, transferHandle, in _pendingUploads[i], atlasOffsets[i], atlasPitches[i]);
+            }
+
+            SdlGpu.SDL_EndGPUCopyPass(copyPass);
+            _pendingUploadCount = 0;
+        }
+
+        // Main target for depth 0: offscreen _targetTexture, windowed _sceneTexture (when glass is present),
+        // or the swapchain texture directly (zero-copy fast path when there is no glass).
+        nint mainTarget = IsOffscreen ? _targetTexture : (useSceneTarget ? _sceneTexture : swapchain);
+
+        ReadOnlySpan<LayerSpan> layers = scene.Layers;
+        int passes = PlanPasses(quads, layers, segments);
+        LastLayers = layers.Length;
+        LastPasses = passes;
+
+        var clearColor = new SdlFColor
+        {
+            R = clear.R * clear.A,
+            G = clear.G * clear.A,
+            B = clear.B * clear.A,
+            A = clear.A,
+        };
+        var windowViewport = new SdlGpuViewport
+        {
+            X = 0,
+            Y = 0,
+            Width = _width,
+            Height = _height,
+            MinDepth = 0,
+            MaxDepth = 1,
+        };
+
+        nint* vertexBuffers = stackalloc nint[2];
+        vertexBuffers[0] = _quadBuffer;
+        vertexBuffers[1] = _transformBuffer;
+
+        nint* fragmentBuffers = stackalloc nint[4];
+        fragmentBuffers[0] = _quadBuffer;
+        fragmentBuffers[1] = _transformBuffer;
+        fragmentBuffers[2] = _glassBuffer;
+        fragmentBuffers[3] = _liquidBuffer;
+
+        SdlGpuTextureSamplerBinding* samplers = stackalloc SdlGpuTextureSamplerBinding[5];
+        samplers[0] = new SdlGpuTextureSamplerBinding { Texture = _atlasTexture, Sampler = _nearestSampler };
+        samplers[1] = new SdlGpuTextureSamplerBinding { Texture = _colorAtlasTexture, Sampler = _nearestSampler };
+        samplers[2] = new SdlGpuTextureSamplerBinding { Texture = _imageAtlasTexture, Sampler = _nearestSampler };
+        samplers[3] = new SdlGpuTextureSamplerBinding { Texture = _backdropTexture, Sampler = _linearSampler };
+
+        for (int passIndex = 0; passIndex < passes; passIndex++)
+        {
+            ref Pass planned = ref _passes[passIndex];
+            bool last = passIndex == passes - 1;
+            if (!planned.Clear && planned.End <= planned.Start && !last && passIndex > 0)
+            {
+                if (planned.Backdrop >= 0 && !_segments[planned.Backdrop].Reused)
+                {
+                    EncodeBackdrop(cmd, mainTarget, planned.Backdrop, RegionsOf(_segments[planned.Backdrop], scale));
+                }
+
+                continue;
+            }
+
+            var colorTarget = new SdlGpuColorTargetInfo
+            {
+                Texture = planned.Target == 0 ? mainTarget : _layerTextures[planned.Target],
+                MipLevel = 0,
+                LayerOrDepthPlane = 0,
+                ClearColor = clearColor,
+                LoadOp = planned.Target == 0 && planned.Clear ? SdlGpuLoadOp.Clear : SdlGpuLoadOp.Load,
+                StoreOp = SdlGpuStoreOp.Store,
+                Cycle = 0,
+            };
+
+            nint renderPass = SdlGpu.SDL_BeginGPURenderPass(cmd, &colorTarget, 1, null);
+            SdlGpu.SDL_SetGPUViewport(renderPass, &windowViewport);
+
+            if (planned.Target > 0)
+            {
+                LayerScissor(
+                    quads[planned.Area], scale, out int sx, out int sy, out int scissorWidth, out int scissorHeight);
+                var scissor = new SdlRect { X = sx, Y = sy, Width = scissorWidth, Height = scissorHeight };
+                SdlGpu.SDL_SetGPUScissor(renderPass, &scissor);
+                if (planned.Clear && scissorWidth > 0 && scissorHeight > 0)
+                {
+                    SdlGpu.SDL_BindGPUGraphicsPipeline(renderPass, _clearPipeline);
+                    SdlGpu.SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
+                }
+            }
+
+            if (planned.End > planned.Start)
+            {
+                var globals = new Globals
+                {
+                    ViewportWidth = _width,
+                    ViewportHeight = _height,
+                    Scale = scale,
+                    FirstQuad = (uint)planned.Start,
+                    OriginX = Origin,
+                    OriginY = Origin,
+                };
+                SdlGpu.SDL_PushGPUVertexUniformData(cmd, 0, &globals, (uint)sizeof(Globals));
+                SdlGpu.SDL_PushGPUFragmentUniformData(cmd, 0, &globals, (uint)sizeof(Globals));
+
+                SdlGpu.SDL_BindGPUGraphicsPipeline(renderPass, _quadPipeline);
+                SdlGpu.SDL_BindGPUVertexStorageBuffers(renderPass, 0, vertexBuffers, 2);
+                samplers[4] = new SdlGpuTextureSamplerBinding
+                {
+                    Texture = LayerSource(planned.Target),
+                    Sampler = _nearestSampler,
+                };
+                SdlGpu.SDL_BindGPUFragmentSamplers(renderPass, 0, samplers, 5);
+                SdlGpu.SDL_BindGPUFragmentStorageBuffers(renderPass, 0, fragmentBuffers, 4);
+                SdlGpu.SDL_DrawGPUPrimitives(renderPass, 4, (uint)(planned.End - planned.Start), 0, 0);
+            }
+
+            SdlGpu.SDL_EndGPURenderPass(renderPass);
+
+            if (planned.Backdrop >= 0 && !_segments[planned.Backdrop].Reused)
+            {
+                EncodeBackdrop(cmd, mainTarget, planned.Backdrop, RegionsOf(_segments[planned.Backdrop], scale));
+            }
+        }
+
+        if (useSceneTarget)
+        {
+            var blit = new SdlGpuBlitInfo
+            {
+                Source = new SdlGpuBlitRegion
+                {
+                    Texture = _sceneTexture,
+                    X = 0,
+                    Y = 0,
+                    Width = _width,
+                    Height = _height,
+                },
+                Destination = new SdlGpuBlitRegion
+                {
+                    Texture = swapchain,
+                    X = 0,
+                    Y = 0,
+                    Width = _width,
+                    Height = _height,
+                },
+                LoadOp = SdlGpuLoadOp.DontCare,
+                FlipMode = SdlFlipMode.None,
+                Filter = SdlGpuFilter.Nearest,
+            };
+            SdlGpu.SDL_BlitGPUTexture(cmd, &blit);
+        }
+
+        if (IsOffscreen)
+        {
+            nint fence = SdlGpu.SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+            if (fence == 0)
+            {
+                _lossReason = "SDL_SubmitGPUCommandBufferAndAcquireFence failed: " + SdlGpu.GetError();
+                return;
+            }
+
+            _offscreenFences[_offscreenFenceCursor] = fence;
+            _offscreenFenceCursor = (_offscreenFenceCursor + 1) % OffscreenFramesInFlight;
+            return;
+        }
+
+        beforePresent?.Invoke();
+        if (SdlGpu.SDL_SubmitGPUCommandBuffer(cmd) == 0)
+        {
+            _lossReason = "SDL_SubmitGPUCommandBuffer failed: " + SdlGpu.GetError();
+        }
+    }
+
+    private static void UploadBuffer(nint copyPass, nint transferBuffer, uint offset, nint gpuBuffer, uint size)
+    {
+        var source = new SdlGpuTransferBufferLocation { TransferBuffer = transferBuffer, Offset = offset };
+        var dest = new SdlGpuBufferRegion { Buffer = gpuBuffer, Offset = 0, Size = size };
+        SdlGpu.SDL_UploadToGPUBuffer(copyPass, &source, &dest, cycle: 1);
+    }
+
+    public void ReadPixels(Span<byte> rgba)
+    {
+        if (!IsOffscreen)
+        {
+            throw new InvalidOperationException("ReadPixels needs an offscreen renderer.");
+        }
+
+        if (_targetTexture == 0)
+        {
+            throw new InvalidOperationException("Nothing has been rendered.");
+        }
+
+        int width = (int)_width;
+        int height = (int)_height;
+        int tightRowBytes = width * 4;
+        if (rgba.Length < tightRowBytes * height)
+        {
+            throw new ArgumentException("Buffer too small.", nameof(rgba));
+        }
+
+        uint alignedRowBytes = TransferRing.AlignUp((uint)tightRowBytes, 256);
+        uint pixelsPerRow = alignedRowBytes / 4;
+        uint needed = alignedRowBytes * (uint)height;
+        if (_downloadBuffer == 0 || _downloadCapacity < needed)
+        {
+            if (_downloadBuffer != 0)
+            {
+                SdlGpu.SDL_ReleaseGPUTransferBuffer(_device, _downloadBuffer);
+                _downloadBuffer = 0;
+            }
+
+            var info = new SdlGpuTransferBufferCreateInfo
+            {
+                Usage = SdlGpuTransferBufferUsage.Download,
+                Size = needed,
+            };
+            _downloadBuffer = SdlGpu.SDL_CreateGPUTransferBuffer(_device, &info);
+            if (_downloadBuffer == 0)
+            {
+                throw new InvalidOperationException(
+                    "SDL_CreateGPUTransferBuffer(Download) failed: " + SdlGpu.GetError());
+            }
+
+            _downloadCapacity = needed;
+        }
+
+        nint cmd = SdlGpu.SDL_AcquireGPUCommandBuffer(_device);
+        nint copyPass = SdlGpu.SDL_BeginGPUCopyPass(cmd);
+        var source = new SdlGpuTextureRegion
+        {
+            Texture = _targetTexture,
+            MipLevel = 0,
+            Layer = 0,
+            X = 0,
+            Y = 0,
+            Z = 0,
+            Width = (uint)width,
+            Height = (uint)height,
+            Depth = 1,
+        };
+        var dest = new SdlGpuTextureTransferInfo
+        {
+            TransferBuffer = _downloadBuffer,
+            Offset = 0,
+            PixelsPerRow = pixelsPerRow,
+            RowsPerLayer = (uint)height,
+        };
+        SdlGpu.SDL_DownloadFromGPUTexture(copyPass, &source, &dest);
+        SdlGpu.SDL_EndGPUCopyPass(copyPass);
+
+        nint fence = SdlGpu.SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        if (fence == 0)
+        {
+            throw new InvalidOperationException("GPU readback submit failed: " + SdlGpu.GetError());
+        }
+
+        try
+        {
+            if (SdlGpu.SDL_WaitForGPUFences(_device, waitAll: 1, &fence, 1) == 0)
+            {
+                throw new InvalidOperationException("GPU readback wait failed: " + SdlGpu.GetError());
+            }
+        }
+        finally
+        {
+            SdlGpu.SDL_ReleaseGPUFence(_device, fence);
+        }
+
+        byte* mapped = (byte*)SdlGpu.SDL_MapGPUTransferBuffer(_device, _downloadBuffer, cycle: 0);
+        if (mapped == null)
+        {
+            throw new InvalidOperationException("GPU readback map failed: " + SdlGpu.GetError());
+        }
+
+        try
+        {
+            for (int y = 0; y < height; y++)
+            {
+                new ReadOnlySpan<byte>(mapped + (y * alignedRowBytes), tightRowBytes)
+                    .CopyTo(rgba.Slice(y * tightRowBytes, tightRowBytes));
+            }
+        }
+        finally
+        {
+            SdlGpu.SDL_UnmapGPUTransferBuffer(_device, _downloadBuffer);
+        }
+    }
+
+    public void ForceDeviceLoss()
+    {
+        if (_device != 0)
+        {
+            _lossReason = "forced";
+        }
+    }
+
+    public void RecreateDevice(AdapterUse use = AdapterUse.GpuOnly)
+    {
+        ReleaseDeviceResources();
+        _lossReason = null;
+        _deviceError = null;
+        CreateDeviceResources();
+        _needsReconfigure = true;
+    }
+
+    private void ReleaseBuffer(ref nint handle)
+    {
+        if (handle != 0 && _device != 0)
+        {
+            SdlGpu.SDL_ReleaseGPUBuffer(_device, handle);
+            handle = 0;
+        }
+    }
+
+    private void ReleaseTexture(ref nint handle)
+    {
+        if (handle != 0 && _device != 0)
+        {
+            SdlGpu.SDL_ReleaseGPUTexture(_device, handle);
+            handle = 0;
+        }
+    }
+
+    private void ReleaseDeviceResources()
+    {
+        if (_device == 0)
+        {
+            return;
+        }
+
+        if (_frameCommandBuffer != 0)
+        {
+            if (_swapchainTexture != 0)
+            {
+                SdlGpu.SDL_SubmitGPUCommandBuffer(_frameCommandBuffer);
+            }
+            else
+            {
+                SdlGpu.SDL_CancelGPUCommandBuffer(_frameCommandBuffer);
+            }
+
+            _frameCommandBuffer = 0;
+            _swapchainTexture = 0;
+        }
+
+        SdlGpu.SDL_WaitForGPUIdle(_device);
+
+        for (int i = 0; i < OffscreenFramesInFlight; i++)
+        {
+            if (_offscreenFences[i] != 0)
+            {
+                SdlGpu.SDL_ReleaseGPUFence(_device, _offscreenFences[i]);
+                _offscreenFences[i] = 0;
+            }
+        }
+
+        if (_downloadBuffer != 0)
+        {
+            SdlGpu.SDL_ReleaseGPUTransferBuffer(_device, _downloadBuffer);
+            _downloadBuffer = 0;
+            _downloadCapacity = 0;
+        }
+
+        ReleaseTexture(ref _targetTexture);
+        ReleaseTexture(ref _sceneTexture);
+        _sceneWidth = _sceneHeight = 0;
+        ReleaseBackdrop();
+        ReleaseLayers();
+        ReleaseBuffer(ref _quadBuffer);
+        _quadCapacity = 0;
+        ReleaseBuffer(ref _transformBuffer);
+        _transformCapacity = 0;
+        ReleaseTexture(ref _atlasTexture);
+        _atlasSize = 0;
+        _atlasVersion = -1;
+        _atlasSource = null;
+        ReleaseTexture(ref _colorAtlasTexture);
+        _colorAtlasSize = 0;
+        _colorAtlasVersion = -1;
+        _colorAtlasSource = null;
+        ReleaseTexture(ref _imageAtlasTexture);
+        _imageAtlasVersion = -1;
+        _imageAtlasSource = null;
+
+        _transfer?.Dispose();
+        _transfer = null;
+
+        if (_quadPipeline != 0)
+        {
+            SdlGpu.SDL_ReleaseGPUGraphicsPipeline(_device, _quadPipeline);
+            _quadPipeline = 0;
+        }
+
+        if (_nearestSampler != 0)
+        {
+            SdlGpu.SDL_ReleaseGPUSampler(_device, _nearestSampler);
+            _nearestSampler = 0;
+        }
+
+        if (_linearSampler != 0)
+        {
+            SdlGpu.SDL_ReleaseGPUSampler(_device, _linearSampler);
+            _linearSampler = 0;
+        }
+
+        if (_windowClaimed && _window != 0)
+        {
+            SdlGpu.SDL_ReleaseWindowFromGPUDevice(_device, _window);
+            _windowClaimed = false;
+        }
+
+        if (IsOffscreen && _lossReason == null)
+        {
+            ReturnOffscreenDevice(_device);
+        }
+        else
+        {
+            SdlGpu.SDL_DestroyGPUDevice(_device);
+        }
+
+        _device = 0;
+    }
+
+    public void Dispose()
+    {
+        ReleaseDeviceResources();
+        _window = 0;
+    }
+
+    private static void SetBoolProp(uint props, string name, bool value)
+    {
+        byte[] utf8 = Encoding.UTF8.GetBytes(name + "\0");
+        fixed (byte* ptr = utf8)
+        {
+            SdlGpu.SDL_SetBooleanProperty(props, ptr, value ? (byte)1 : (byte)0);
+        }
+    }
+
+    private static void SetStringProp(uint props, string name, string value)
+    {
+        byte[] nameUtf8 = Encoding.UTF8.GetBytes(name + "\0");
+        byte[] valUtf8 = Encoding.UTF8.GetBytes(value + "\0");
+        fixed (byte* namePtr = nameUtf8)
+        fixed (byte* valPtr = valUtf8)
+        {
+            SdlGpu.SDL_SetStringProperty(props, namePtr, valPtr);
+        }
+    }
+
+    private static string? GetStringProp(uint props, string name)
+    {
+        if (props == 0)
+        {
+            return null;
+        }
+
+        byte[] nameUtf8 = Encoding.UTF8.GetBytes(name + "\0");
+        fixed (byte* namePtr = nameUtf8)
+        {
+            byte* result = SdlGpu.SDL_GetStringProperty(props, namePtr, null);
+            return result != null ? Marshal.PtrToStringUTF8((nint)result) : null;
+        }
+    }
+}

@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
-using GpuCs.Graphics.WebGpu;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
+using GpuCs.Rendering;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -30,6 +30,9 @@ public sealed record HeadlessOptions
     /// False runs the compositor only: layout, motion, hit testing and semantics, with no GPU at all.
     /// </summary>
     public bool Render { get; init; } = true;
+
+    /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdlgpu|webgpu</c> when Auto).</summary>
+    public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
 
     /// <summary>Clock time at start (seconds).</summary>
     public double StartTime { get; init; }
@@ -363,10 +366,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private readonly FreeTypeRasterizer? _rasterizer;
     private readonly GlyphCache? _glyphs;
     private readonly global::GpuCs.Scene.Scene _scene = new();
-    private readonly WebGpuRenderer? _renderer;
+    private readonly IRenderer? _renderer;
 
     /// <summary>Tests: the renderer, when <see cref="HeadlessOptions.Render"/> made one.</summary>
-    internal WebGpuRenderer? Renderer => _renderer;
+    internal IRenderer? Renderer => _renderer;
     private bool _presentationPending;
     private int _lastScrollVersion;
 
@@ -489,7 +492,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         int pixelHeight = (int)MathF.Round(options.Height * options.Scale);
         if (options.Render)
         {
-            _renderer = WebGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+            _renderer = RendererFactory.CreateOffscreen(options.Renderer, pixelWidth, pixelHeight);
         }
 
         DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, options.Scale);
@@ -611,7 +614,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>Adapter and backend of the offscreen renderer, or "none" without one.</summary>
     public string RendererDescription => _renderer is { } renderer
-        ? $"{renderer.AdapterName} via Dawn/{renderer.BackendName}"
+        ? $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}"
         : "none";
 
     /// <summary>Frames produced so far (only frames where something changed on screen).</summary>
@@ -1159,7 +1162,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public RgbaImage Capture()
     {
-        WebGpuRenderer renderer = _renderer
+        IRenderer renderer = _renderer
             ?? throw new InvalidOperationException("Capture needs HeadlessOptions.Render.");
         Compositor.Invalidate();
         Frame();

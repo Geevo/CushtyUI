@@ -1,0 +1,97 @@
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
+using GpuCs.Text;
+
+namespace GpuCs.Rendering;
+
+/// <summary>Which GPU rendering backend to use.</summary>
+public enum RendererBackend : byte
+{
+    /// <summary>Selects the default backend (or <c>GPUCS_RENDERER</c> if set).</summary>
+    Auto,
+    /// <summary>Dawn/WebGPU backend.</summary>
+    WebGpu,
+    /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
+    SdlGpu,
+}
+
+public enum PresentPacing
+{
+    /// <summary>Vsync-locked FIFO. Always supported; paces the render loop to the display refresh.</summary>
+    Fifo,
+    /// <summary>Lowest latency without tearing when supported (falls back to Fifo).</summary>
+    Mailbox,
+    /// <summary>No vsync (benchmarking only; may tear).</summary>
+    Immediate,
+}
+
+public enum FrameStatus
+{
+    Presented,
+    Skipped,
+    SurfaceReconfigured,
+    DeviceLost,
+}
+
+/// <summary>What a renderer's device may run on.</summary>
+public enum AdapterUse : byte
+{
+    /// <summary>The GPU that drives the display, or a CPU adapter when there is nothing else.</summary>
+    Display,
+    /// <summary>A GPU only: a CPU adapter is refused, as after a resume while the GPU isn't awake yet.</summary>
+    GpuOnly,
+    /// <summary>A CPU adapter, chosen on purpose after repeated device losses, or the GPU when there is none.</summary>
+    Software,
+}
+
+/// <summary>
+/// Thread-affine 2D GPU renderer contract shared by windowed (<c>RenderLoop</c>) and offscreen
+/// (<c>HeadlessHost</c>) hosts.
+/// </summary>
+public interface IRenderer : IDisposable
+{
+    string AdapterName { get; }
+    string BackendName { get; }
+    string ProviderName { get; }
+    string PresentModeName { get; }
+    string SurfaceFormatName { get; }
+
+    string? DeviceError { get; }
+    bool DeviceLost { get; }
+    string? DeviceLossReason { get; }
+    bool IsSoftware { get; }
+    bool IsOffscreen { get; }
+    bool CanBeTransparent { get; }
+    bool Transparent { get; set; }
+    float Origin { get; set; }
+
+    int PixelWidth { get; }
+    int PixelHeight { get; }
+    bool ResizePending { get; }
+    uint MaxTextureSide { get; }
+
+    bool GpuTimingSupported { get; }
+    SampleWindow? GpuTimes { get; set; }
+
+    long AtlasUploadBytes { get; }
+    int QuadBufferGrowths { get; }
+    int LastLayers { get; }
+    int LastPasses { get; }
+    int LastBackdropSegments { get; }
+    int LastBackdropBlurs { get; }
+    int FramesUnfinished { get; }
+
+    void Resize(int pixelWidth, int pixelHeight);
+    void Prepare(int quadCapacity, GlyphCache? glyphs, ImageCache? images = null);
+    FrameStatus BeginFrame();
+    void EndFrame(
+        Scene.Scene scene,
+        ColorF clear,
+        float scale,
+        GlyphCache? glyphs = null,
+        ImageCache? images = null,
+        Action? beforePresent = null);
+    void ReadPixels(Span<byte> rgba);
+    void RecreateDevice(AdapterUse use = AdapterUse.GpuOnly);
+    void ForceDeviceLoss();
+}

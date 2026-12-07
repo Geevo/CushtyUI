@@ -299,6 +299,12 @@ internal static unsafe partial class Sdl
     public static partial byte SDL_Init(uint flags);
 
     [LibraryImport(Lib)]
+    public static partial byte SDL_InitSubSystem(uint flags);
+
+    [LibraryImport(Lib)]
+    public static partial void SDL_QuitSubSystem(uint flags);
+
+    [LibraryImport(Lib)]
     public static partial void SDL_Quit();
 
     [LibraryImport(Lib)]

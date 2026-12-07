@@ -1,4 +1,4 @@
-using GpuCs.Graphics.WebGpu;
+using GpuCs.Rendering;
 using GpuCs.Text.FreeType;
 
 namespace GpuCs.Desktop;
@@ -42,6 +42,8 @@ public sealed record DesktopOptions
     /// <summary>The px an SVG <see cref="Icon"/> is drawn at, square.</summary>
     public int IconSize { get; init; } = 128;
     public PresentPacing Pacing { get; init; } = PacingFromEnvironment();
+    /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdlgpu|webgpu</c> when Auto).</summary>
+    public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
     /// <summary>Print a one-line frame report every second while frames are being produced.</summary>
     public bool LiveStats { get; init; } = true;
     /// <summary>

@@ -65,7 +65,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             SetHint(name, value);
         }
 
-        if (s_initCount == 0 && Sdl.SDL_Init(Sdl.InitVideo) == 0)
+        if (s_initCount == 0 && Sdl.SDL_InitSubSystem(Sdl.InitVideo) == 0)
         {
             throw new InvalidOperationException("SDL_Init failed: " + Sdl.GetError());
         }
@@ -113,7 +113,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         {
             if (--s_initCount == 0)
             {
-                Sdl.SDL_Quit();
+                Sdl.SDL_QuitSubSystem(Sdl.InitVideo);
             }
 
             throw new InvalidOperationException("SDL_CreateWindow failed: " + Sdl.GetError());
@@ -1208,7 +1208,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         if (OperatingSystem.IsWindows())
         {
             return new NativeSurface(NativeSurfaceKind.Win32,
-                GetPointer(properties, "SDL.window.win32.instance"), GetPointer(properties, "SDL.window.win32.hwnd"));
+                GetPointer(properties, "SDL.window.win32.instance"),
+                GetPointer(properties, "SDL.window.win32.hwnd"),
+                Handle);
         }
 
         if (OperatingSystem.IsMacOS())
@@ -1218,14 +1220,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 _metalView = Sdl.SDL_Metal_CreateView(Handle);
             }
 
-            return new NativeSurface(NativeSurfaceKind.MetalLayer, 0, Sdl.SDL_Metal_GetLayer(_metalView));
+            return new NativeSurface(NativeSurfaceKind.MetalLayer, 0, Sdl.SDL_Metal_GetLayer(_metalView), Handle);
         }
 
         nint waylandDisplay = GetPointer(properties, "SDL.window.wayland.display");
         nint waylandSurface = GetPointer(properties, "SDL.window.wayland.surface");
         if (waylandDisplay != 0 && waylandSurface != 0)
         {
-            return new NativeSurface(NativeSurfaceKind.Wayland, waylandDisplay, waylandSurface);
+            return new NativeSurface(NativeSurfaceKind.Wayland, waylandDisplay, waylandSurface, Handle);
         }
 
         nint xDisplay = GetPointer(properties, "SDL.window.x11.display");
@@ -1237,7 +1239,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
         if (xDisplay != 0 && xWindow != 0)
         {
-            return new NativeSurface(NativeSurfaceKind.Xlib, xDisplay, (nint)xWindow);
+            return new NativeSurface(NativeSurfaceKind.Xlib, xDisplay, (nint)xWindow, Handle);
         }
 
         throw new PlatformNotSupportedException($"No supported native surface for SDL video driver '{VideoDriver}'.");
