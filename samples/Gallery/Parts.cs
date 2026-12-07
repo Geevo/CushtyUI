@@ -35,7 +35,7 @@ public abstract class GalleryView : UiView
     /// <summary>A card on a page: a title, a line on what it is for and a button that shows its code, then its
     /// stage. The code is found by the line that calls this.</summary>
     [Opens]
-    protected Element<Command> Card(
+    protected Element Card(
         int key,
         string title,
         string text,
@@ -43,7 +43,7 @@ public abstract class GalleryView : UiView
         [CallerLineNumber] int line = 0)
     {
         int spot = CodeBehind.SpotOf(file, line, title);
-        Element<Command> card = Column(id: key).Pad(24).Gap(18).CardSurface(Colors);
+        Element card = Column(id: key).Pad(24).Gap(18).CardSurface(Colors);
         using (Row().Gap(12).ItemsStart())
         {
             using (Column().Grow().Gap(4))
@@ -59,23 +59,23 @@ public abstract class GalleryView : UiView
     }
 
     /// <summary>An icon button sized 36x36 with hover/pressed feedback and tooltip.</summary>
-    protected Element<Command> IconButton(int key, VectorPath icon, string tip, ColorF colour, Command click)
+    protected Element IconButton(int key, VectorPath icon, string tip, ColorF colour, Command click)
     {
-        using (Element<Command> button = Column(id: key, role: Role.Button, label: tip)
+        using (Element button = Column(id: key, role: Role.Button, label: tip)
             .Size(36).Center()
             .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
             .Tooltip(tip).OnClick(click))
         {
-            Icon(icon, role: Role.Decoration).Size(18).TextColor(colour);
+            Icon(icon).Decorative().Size(18).TextColor(colour);
             return button;
         }
     }
 
     /// <summary>A grid summary tile with a muted uppercase-style title.</summary>
     [Opens]
-    protected Element<Command> SummaryTile(int key, string title)
+    protected Element SummaryTile(int key, string title)
     {
-        Element<Command> tile = Column(id: key, role: Role.Group, label: title)
+        Element tile = Column(id: key, role: Role.Group, label: title)
             .FillWidth().Pad(20, 18).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
         Text(title).FontSize(Look.Caption).Bold().Muted();
@@ -102,7 +102,7 @@ internal static class GalleryStyles
         ColorF shadow = new(0, 0, 0, colors.IsDark ? 0.25f : 0.04f);
         return element
             .Fill(colors.Surface).Radius(Look.CardRadius).Border(1, colors.Border)
-            .Shadow(new BoxShadow(0, 1, 2, shadow));
+            .Shadow(0, 1, 2, shadow);
     }
 }
 

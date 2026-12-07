@@ -45,7 +45,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                 Button(ButtonNames[1], PressCommand(1));
                 Button(ButtonNames[2], PressCommand(2), ButtonKind.Destructive);
                 Button("Disabled", default, ButtonKind.Primary).Disabled();
-                Box(role: Role.Decoration).Width(1).Height(28).Fill(Colors.Border);
+                Box().Decorative().Width(1).Height(28).Fill(Colors.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
                 ColorF tint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
                 ColorF hoverTint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.26f : 0.16f);
@@ -56,8 +56,8 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                     .Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint).Radius(Colors.Radius)
                     .OnClick(PressCommand(3)))
                 {
-                    Icon(Look.Plus, role: Role.Decoration).Size(16).TextColor(tintText);
-                    Text(ButtonNames[3], role: Role.Decoration).Bold().TextColor(tintText);
+                    Icon(Look.Plus).Decorative().Size(16).TextColor(tintText);
+                    Text(ButtonNames[3]).Decorative().Bold().TextColor(tintText);
                 }
 
                 ColorF likeFill = _liked ? Colors.Error.WithAlpha(0.14f) : ColorF.Transparent;
@@ -67,7 +67,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                     .Fill(likeFill).HoverFill(Colors.Hover).Radius(18).Border(1, Colors.Border)
                     .Tooltip(_liked ? "Liked" : "Like").OnClick(LikeCommand).Role(Role.Switch, _liked))
                 {
-                    Icon(Look.Heart, role: Role.Decoration).Size(18).TextColor(heart);
+                    Icon(Look.Heart).Decorative().Size(18).TextColor(heart);
                 }
             }
 
@@ -173,10 +173,10 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                         {
                             if (on)
                             {
-                                Icon(Look.Check, role: Role.Decoration).Size(14).TextColor(Colors.OnAccent);
+                                Icon(Look.Check).Decorative().Size(14).TextColor(Colors.OnAccent);
                             }
 
-                            Text(Topics[i], role: Role.Decoration).FontSize(Look.Small).TextColor(text);
+                            Text(Topics[i]).Decorative().FontSize(Look.Small).TextColor(text);
                         }
                     }
                 }
@@ -195,7 +195,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                 DeleteButton => Colors.Error,
                 _ => Colors.Success,
             };
-            Box(role: Role.Decoration).Size(8).Fill(dot).Radius(4);
+            Box().Decorative().Size(8).Fill(dot).Radius(4);
             if (empty != null)
             {
                 Text(empty).FontSize(Look.Small).Muted();
@@ -220,7 +220,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
     private void Bars(int key)
     {
         float[] series = Series[_range];
-        using (Row(id: key, role: Role.Decoration).Height(96).Gap(10).ItemsEnd())
+        using (Row(id: key).Decorative().Height(96).Gap(10).ItemsEnd())
         {
             for (int i = 0; i < series.Length; i++)
             {

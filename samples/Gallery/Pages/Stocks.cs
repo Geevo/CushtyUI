@@ -779,7 +779,7 @@ public sealed partial class StocksPage : GalleryView
                 using (Row().Gap(10).ItemsCenter())
                 {
                     // A green dot in a soft ring: the market is open.
-                    using (Column(role: Role.Decoration).Size(14).Center())
+                    using (Column().Decorative().Size(14).Center())
                     {
                         Box().Size(14).Absolute(0, 0).Fill(Colors.Success.WithAlpha(0.25f)).Radius(7);
                         Box().Size(8).Absolute(3, 3).Fill(Colors.Success).Radius(4);
@@ -879,7 +879,7 @@ public sealed partial class StocksPage : GalleryView
         bool selected = stock == _stock;
         float change = DayChange(stock);
         ColorF tone = UpDown(change);
-        Element<Command> row;
+        Element row;
         if (preview)
         {
             row = Row()
@@ -1044,10 +1044,10 @@ public sealed partial class StocksPage : GalleryView
 
                 // A label gives way to the hover's or the close's where they would overlap.
                 bool covered = MathF.Abs(y - hoverY) < 20 || MathF.Abs(y - closeY) < 18;
-                Box(id: 10 + line, role: Role.Decoration)
+                Box(id: 10 + line).Decorative()
                     .Width(plotW).Height(1).Absolute(0, y)
                     .Fill(Colors.Border.WithAlpha(0.7f));
-                Text($"{price:N2}", id: 20 + line, role: Role.Decoration)
+                Text($"{price:N2}", id: 20 + line).Decorative()
                     .Absolute(plotW + 10, y - 9)
                     .Opacity(covered ? 0 : 1).FontSize(Look.Caption).Muted();
             }
@@ -1056,11 +1056,11 @@ public sealed partial class StocksPage : GalleryView
             {
                 // Yesterday's close, dashed.
                 float y = PriceY(_prevClose[stock]);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Width(plotW).Height(1).Absolute(0, y)
                     .BorderTop(1, Colors.MutedText.WithAlpha(0.8f)).BorderLine(BorderLine.Dashed);
                 bool covered = MathF.Abs(y - hoverY) < 22;
-                Text($"{_prevClose[stock]:N2}", role: Role.Decoration)
+                Text($"{_prevClose[stock]:N2}").Decorative()
                     .Pad(6, 3).Absolute(plotW + 4, y - 11)
                     .Fill(Colors.Surface).Radius(5).Border(1, Colors.MutedText.WithAlpha(0.6f)).Opacity(covered ? 0 : 1)
                     .FontSize(Look.Caption).Bold().Muted()
@@ -1076,26 +1076,26 @@ public sealed partial class StocksPage : GalleryView
                 // Now: a dot at the end of the line.
                 float x = _chart.XOf(_chartCount - 1) * plotW;
                 float y = (1 - _chart.YOf(_chartShow[_chartCount - 1])) * height;
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Size(20).Absolute(x - 10, y - 10)
                     .Fill(tone.WithAlpha(0.2f)).Radius(10);
-                Box(role: Role.Decoration).Size(8).Absolute(x - 4, y - 4).Fill(tone).Radius(4);
+                Box().Decorative().Size(8).Absolute(x - 4, y - 4).Fill(tone).Radius(4);
             }
             else
             {
                 // The crosshair, a ring on the line, and the price there on the axis.
                 float x = _chart.XOf(_hover) * plotW;
                 float y = (1 - _chart.YOf(_chartShow[_hover])) * height;
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Width(1).Height(height).Absolute(x, 0)
                     .Fill(Colors.Text.WithAlpha(0.35f));
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Width(plotW).Height(1).Absolute(0, y)
                     .Fill(Colors.Text.WithAlpha(0.18f));
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Size(12).Absolute(x - 6, y - 6)
                     .Fill(Colors.Surface).Radius(6).Border(3, tone);
-                Text($"{_chartShow[_hover]:N2}", role: Role.Decoration)
+                Text($"{_chartShow[_hover]:N2}").Decorative()
                     .Pad(6, 3).Absolute(plotW + 4, y - 11)
                     .Fill(tone).Radius(5).FontSize(Look.Caption).Bold().TextColor(Colors.OnAccent);
             }
@@ -1108,7 +1108,7 @@ public sealed partial class StocksPage : GalleryView
     // Times along the bottom.
     private void ChartTimes(float plotW)
     {
-        using (Column(role: Role.Decoration).Height(16).FillWidth().Snap())
+        using (Column().Decorative().Height(16).FillWidth().Snap())
         {
             (int At, string Text)[] axis = _axis[_range];
             int slots = RangePoints[_range];
@@ -1123,7 +1123,7 @@ public sealed partial class StocksPage : GalleryView
     // When the chart's point `i` is: a time today, a day and time, or a day, by the range.
     private void HoverTime(int key, int point)
     {
-        Element<Command> text;
+        Element text;
         switch (_range)
         {
             case 0:
@@ -1231,7 +1231,7 @@ public sealed partial class StocksPage : GalleryView
                 using (Stat(7, "P/E"))
                 {
                     // No P/E for a company losing money.
-                    Element<Command> ratio = Earnings[stock] > 0
+                    Element ratio = Earnings[stock] > 0
                         ? Text($"{price / Earnings[stock]:0.0}")
                         : Text("—");
                     ratio.Bold();
@@ -1262,10 +1262,10 @@ public sealed partial class StocksPage : GalleryView
 
                 using (Column().Height(12).FillWidth())
                 {
-                    Box(role: Role.Decoration)
+                    Box().Decorative()
                         .Height(4).FillWidth().Absolute(0, 4)
                         .Radius(2).LinearGradient(from, to, 90);
-                    Box(role: Role.Decoration)
+                    Box().Decorative()
                         .Width(4).Height(12).Absolute(position * track, 0)
                         .Fill(Colors.Text).Radius(2).Animate(Colors.Spring);
                 }
@@ -1274,9 +1274,9 @@ public sealed partial class StocksPage : GalleryView
     }
 
     // A stat's name over its value: the value goes in the scope.
-    private Element<Command> Stat(int key, string name)
+    private Element Stat(int key, string name)
     {
-        Element<Command> cell = Column(id: key).Gap(3);
+        Element cell = Column(id: key).Gap(3);
         Text(name).FontSize(Look.Small).Muted();
         return cell;
     }
@@ -1401,9 +1401,9 @@ public sealed partial class StocksPage : GalleryView
     }
 
     // A name on the left and its value on the right: the value goes in the scope.
-    private Element<Command> TicketLine(int key, string name)
+    private Element TicketLine(int key, string name)
     {
-        Element<Command> line = Row(id: key).FillWidth();
+        Element line = Row(id: key).FillWidth();
         Text(name).Grow().FontSize(Look.Small).Muted();
         return line;
     }
@@ -1430,7 +1430,7 @@ public sealed partial class StocksPage : GalleryView
 
                 using (TicketLine(3, "Order"))
                 {
-                    Element<Command> order = _limitOrder
+                    Element order = _limitOrder
                         ? Text($"Limit at {at:N2}")
                         : Text($"Market, about {at:N2}");
                     order.FontSize(Look.Small).Bold();
@@ -1521,7 +1521,7 @@ public sealed partial class StocksPage : GalleryView
         }
     }
 
-    private static Element<Command> HoldingCell(int key, Element<Command> text) =>
+    private static Element HoldingCell(int key, Element text) =>
         text.Id(key).Share().TextAlign(TextAlign.End);
 
     [Command]

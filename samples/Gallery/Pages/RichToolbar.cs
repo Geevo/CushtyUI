@@ -62,7 +62,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         RichMarkState state = Document.MarkState(mark);
         bool on = state == RichMarkState.On;
         bool mixed = state == RichMarkState.Mixed;
-        Element<Command> tool = Tool(key, icon, name, ToggleMarkCommand(mark), on, mixed);
+        Element tool = Tool(key, icon, name, ToggleMarkCommand(mark), on, mixed);
         if (mixed)
         {
             tool.Checked(null);
@@ -74,7 +74,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         Tool(key, icon, name, ToggleBlockCommand(kind), block.Kind == kind);
 
     // A toolbar button: lit in the accent when on, a faint wash when only part of the selection has it.
-    private Element<Command> Tool(
+    private Element Tool(
         int key, VectorPath icon, string name, Command click, bool on, bool mixed = false)
     {
         ColorF fill;
@@ -95,19 +95,19 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             iconColor = Colors.Text;
         }
 
-        using (Element<Command> button = Column(id: key, role: Role.Button, label: name)
+        using (Element button = Column(id: key, role: Role.Button, label: name)
             .Size(34).Center()
             .Fill(fill).HoverFill(on ? fill : Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
             .Tooltip(name).OnClick(click).Checked(on))
         {
-            Icon(icon, role: Role.Decoration).Size(18).TextColor(iconColor);
+            Icon(icon).Decorative().Size(18).TextColor(iconColor);
             return button;
         }
     }
 
     private void ToolGap(int key)
     {
-        using (Column(id: key, role: Role.Decoration).Pad(6, 0))
+        using (Column(id: key).Decorative().Pad(6, 0))
         {
             Box().Width(1).Height(20).Fill(Colors.Border);
         }

@@ -194,14 +194,14 @@ public sealed partial class EditorPage : GalleryView
         using (Column()
             .Height(680).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(borderWidth, border)
-            .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip().OnFileDrop(DropCommand))
+            .Shadow(0, 1, 2, shadow).Clip().OnFileDrop(DropCommand))
         {
             EditorMenuBar();
             DocumentTabs();
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
             Toolbar();
             FindBar();
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
             if (Current is { } doc)
             {
                 if (_outline)
@@ -227,14 +227,14 @@ public sealed partial class EditorPage : GalleryView
 
             if (_statusBar)
             {
-                Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+                Divider();
                 StatusBar();
             }
 
             if (over)
             {
                 ColorF veil = Colors.Surface.WithAlpha(0.88f);
-                using (Column(role: Role.Decoration)
+                using (Column().Decorative()
                     .FillWidth().FillHeight().Gap(10).Center().Absolute(0, 0)
                     .Fill(veil))
                 {
@@ -540,7 +540,7 @@ public sealed partial class EditorPage : GalleryView
                 .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("New document (Ctrl+N)").OnClick(NewCommand))
             {
-                Icon(Look.Plus, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Plus).Decorative().Size(16).Muted();
             }
         }
     }
@@ -549,7 +549,7 @@ public sealed partial class EditorPage : GalleryView
     {
         ColorF iconColor = selected ? Colors.AccentText : Colors.MutedText;
         ColorF nameColor = selected ? Colors.Text : Colors.MutedText;
-        Icon(Look.Doc, role: Role.Decoration).Size(14).TextColor(iconColor);
+        Icon(Look.Doc).Decorative().Size(14).TextColor(iconColor);
         Text(doc.Name).FontSize(Look.Small).TextColor(nameColor).Ellipsis().Bold(selected);
         bool dirty = doc.Dirty;
         string closeLabel = dirty ? "Close (not saved)" : "Close";
@@ -562,11 +562,11 @@ public sealed partial class EditorPage : GalleryView
             // A dot while the document has unsaved changes, else a cross: a plus turned 45 degrees.
             if (dirty)
             {
-                Box(role: Role.Decoration).Size(8).Fill(Colors.Accent).Radius(4);
+                Box().Decorative().Size(8).Fill(Colors.Accent).Radius(4);
             }
             else
             {
-                Icon(Look.Plus, role: Role.Decoration).Size(14).Muted().Rotate(45);
+                Icon(Look.Plus).Decorative().Size(14).Muted().Rotate(45);
             }
         }
     }
@@ -637,7 +637,7 @@ public sealed partial class EditorPage : GalleryView
                 .Width(300).Height(32).Pad(10, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, fieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(15).Muted();
+                Icon(Look.Search).Decorative().Size(15).Muted();
                 TextField(_find, "Find in document", id: "ed-find", label: "Find in document")
                     .Grow().Pad(0, 4)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
@@ -680,7 +680,7 @@ public sealed partial class EditorPage : GalleryView
                 .Fill(caseFill).HoverFill(caseHover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
             {
-                Text("Aa", role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(caseText);
+                Text("Aa").Decorative().FontSize(Look.Small).Bold().TextColor(caseText);
             }
 
             Box().Grow();
@@ -704,7 +704,7 @@ public sealed partial class EditorPage : GalleryView
         ColorF tint = Colors.IsDark ? new ColorF(1, 1, 1, 0.02f) : new ColorF(0, 0, 0, 0.015f);
         using (Column().Fill(tint))
         {
-            Text("OUTLINE", role: Role.Decoration)
+            Text("OUTLINE").Decorative()
                 .Pad(16, 14, 12, 8)
                 .FontSize(Look.Caption - 1).Bold().Muted();
             using (Column(role: Role.Tree, label: "Outline")
@@ -737,7 +737,7 @@ public sealed partial class EditorPage : GalleryView
                         .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(7)
                         .OnClick(GoToHeadingCommand(id)).Role(Role.TreeItem, selected))
                     {
-                        Box(role: Role.Decoration).Width(3).Height(barHeight).Fill(bar).Radius(2);
+                        Box().Decorative().Width(3).Height(barHeight).Fill(bar).Radius(2);
                         Text(text.IsEmpty ? "Untitled section" : text)
                             .Grow()
                             .FontSize(textSize).TextColor(textColor).Ellipsis().Bold(top || selected);
@@ -776,7 +776,7 @@ public sealed partial class EditorPage : GalleryView
     {
         using (Column().FillWidth().Grow().Gap(14).Center().Fill(Colors.Background))
         {
-            Icon(Look.Doc, role: Role.Decoration).Size(40).TextColor(Colors.MutedText.WithAlpha(0.6f));
+            Icon(Look.Doc).Decorative().Size(40).TextColor(Colors.MutedText.WithAlpha(0.6f));
             Text("No document open").FontSize(Look.Lead).Bold();
             Text("Start a new one, open a file, or drop one here.")
                 .FontSize(Look.Small).Muted();
@@ -841,7 +841,7 @@ public sealed partial class EditorPage : GalleryView
             };
             using (Row().MaxWidth(420).Gap(6).ItemsCenter())
             {
-                Box(role: Role.Decoration).Size(7).Fill(dot).Radius(4);
+                Box().Decorative().Size(7).Fill(dot).Radius(4);
                 Text(status).FontSize(Look.Caption).Muted();
                 if (onDisk)
                 {

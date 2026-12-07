@@ -220,7 +220,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
     // Six dots: the grip a row is held by, two columns of three.
     private void Grip(int key, ColorF colour)
     {
-        using (Column(id: key, role: Role.Decoration).Width(10).Height(16))
+        using (Column(id: key).Decorative().Width(10).Height(16))
         {
             for (int dot = 0; dot < 6; dot++)
             {
@@ -317,7 +317,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
         {
             using (Row().Gap(8).ItemsCenter())
             {
-                Icon(BucketIcons[bucket], role: Role.Decoration).Size(16).TextColor(iconColor);
+                Icon(BucketIcons[bucket]).Decorative().Size(16).TextColor(iconColor);
                 Text(BucketNames[bucket]).Grow().Bold();
                 if (closed)
                 {
@@ -348,7 +348,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border).Opacity(opacity).Morph(8100 + file)
             .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
-            Icon(BucketIcons[SortKinds[file]], role: Role.Decoration).Size(14).Muted();
+            Icon(BucketIcons[SortKinds[file]]).Decorative().Size(14).Muted();
             Text(SortFiles[file]).FontSize(Look.Small);
             if (locked)
             {
@@ -429,7 +429,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             .Width(4 * StickerSize + 30).Height(96).Gap(6).Center()
             .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnDrop(DropInBinCommand))
         {
-            Icon(Look.Trash, role: Role.Decoration).Size(22).TextColor(iconColor);
+            Icon(Look.Trash).Decorative().Size(22).TextColor(iconColor);
             Text("Bin").FontSize(Look.Small).Muted();
         }
     }
@@ -437,10 +437,10 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
     private void Sticker(int key, int kind, int payload, bool placed, float x, float y)
     {
         float opacity = Dragging(payload) ? 0.3f : 1;
-        using (Element<Command> sticker = Column(id: key, role: Role.Image, label: StickerNames[kind])
+        using (Element sticker = Column(id: key, role: Role.Image, label: StickerNames[kind])
             .Size(StickerSize).Center()
             .Fill(StickerColors[kind]).Radius(StickerSize / 2)
-            .Shadow(new BoxShadow(0, 3, 8, new ColorF(0, 0, 0, 0.18f))).Opacity(opacity)
+            .Shadow(0, 3, 8, new ColorF(0, 0, 0, 0.18f)).Opacity(opacity)
             .Cursor(PointerCursor.Grab).Draggable(payload))
         {
             if (placed)
@@ -452,7 +452,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 sticker.Tooltip(StickerNames[kind]);
             }
 
-            Icon(StickerIcons[kind], role: Role.Decoration).Size(24).TextColor(ColorF.White);
+            Icon(StickerIcons[kind]).Decorative().Size(24).TextColor(ColorF.White);
         }
     }
 
@@ -509,9 +509,9 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
         PointerCursor cursor = _swipeHeld[notice] ? PointerCursor.Grabbing : PointerCursor.Grab;
         using (Column(id: notice + 1).Height(slotHeight).FillWidth())
         {
-            using (Element<Command> card = Row(role: Role.Group, label: SwipeLabels[notice])
+            using (Element card = Row(role: Role.Group, label: SwipeLabels[notice])
                 .Width(SwipeWidth).Height(68).Pad(14, 0).Gap(12).ItemsCenter().Absolute(0, 0)
-                .Fill(Colors.RaisedSurface).Radius(14).Border(1, Colors.Border).Shadow(new BoxShadow(0, 2, 6, shadow))
+                .Fill(Colors.RaisedSurface).Radius(14).Border(1, Colors.Border).Shadow(0, 2, 6, shadow)
                 .Opacity(opacity)
                 .Cursor(cursor)
                 .Translate(x, 0)
@@ -519,7 +519,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 .OnKey(_swipeKey, SwipeKeyCommand(notice))
                 .Focusable())
             {
-                Box(role: Role.Decoration).Size(36).Fill(NoticeColors[notice]).Radius(18);
+                Box().Decorative().Size(36).Fill(NoticeColors[notice]).Radius(18);
                 using (Column().Grow().Gap(2))
                 {
                     Text(SwipeTitles[notice]).Bold().Ellipsis();
@@ -546,7 +546,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 .MinHeight(150).FillWidth().Pad(18).Gap(8).Center()
                 .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnFileDrop(DropFilesCommand))
             {
-                Icon(Look.Open, role: Role.Decoration).Size(26).TextColor(iconColor);
+                Icon(Look.Open).Decorative().Size(26).TextColor(iconColor);
                 if (over)
                 {
                     Text("Let go to drop it here.").Bold();
@@ -613,7 +613,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                         .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border)
                         .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
-                        Icon(icon, role: Role.Decoration).Size(14).Muted();
+                        Icon(icon).Decorative().Size(14).Muted();
                         Text(OutNames[chip]).FontSize(Look.Small);
                     }
                 }
@@ -661,7 +661,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             using (DragPreview())
             using (Row()
                 .Height(32).Pad(10, 0).Gap(6).ItemsCenter()
-                .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Accent).Shadow(new BoxShadow(0, 8, 18, shadow)))
+                .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Accent).Shadow(0, 8, 18, shadow))
             {
                 Icon(BucketIcons[SortKinds[file]]).Size(14).TextColor(Colors.AccentText);
                 Text(SortFiles[file]).FontSize(Look.Small);
@@ -683,7 +683,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             using (Column()
                 .Size(StickerSize).Center()
                 .Fill(StickerColors[kind]).Radius(StickerSize / 2)
-                .Shadow(new BoxShadow(0, 10, 20, new ColorF(0, 0, 0, 0.3f))).Scale(1.08f))
+                .Shadow(0, 10, 20, new ColorF(0, 0, 0, 0.3f)).Scale(1.08f))
             {
                 Icon(StickerIcons[kind]).Size(24).TextColor(ColorF.White);
             }

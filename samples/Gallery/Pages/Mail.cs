@@ -107,7 +107,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         using (Column()
             .Height(640).FillWidth().Pad(24).Gap(12)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border)
-            .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip())
+            .Shadow(0, 1, 2, shadow).Clip())
         {
             Text("New message").FontSize(Look.Heading).Bold();
             if (_outside.Length > 0)
@@ -324,36 +324,36 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element<Command> MenuButton(int key, int menu, string? value, string name)
+    private Element MenuButton(int key, int menu, string? value, string name)
     {
         bool open = _menu == menu;
         Command click = open ? CloseMenuCommand : OpenMenuCommand(menu);
         ColorF fill = open ? Colors.Pressed : ColorF.Transparent;
         ColorF hoverFill = open ? Colors.Pressed : Colors.Hover;
         // Its button, left open for the caller's using to put its menu in.
-        Element<Command> drop = Row(id: key, role: Role.Button, label: name)
+        Element drop = Row(id: key, role: Role.Button, label: name)
             .MinHeight(32).Pad(8, 4).Gap(6).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
             .Tooltip(name).OnClick(click).Expanded(open);
         if (value != null)
         {
-            Text(value, role: Role.Decoration).FontSize(Look.Small);
+            Text(value).Decorative().FontSize(Look.Small);
         }
         else
         {
             // The colour menu shows the colour itself: the text's colour while it's automatic.
             ColorF swatch = _colour == 0 ? Colors.Text : ColourValues[_colour];
-            Box(role: Role.Decoration).Size(14).Fill(swatch).Radius(7);
+            Box().Decorative().Size(14).Fill(swatch).Radius(7);
         }
 
-        Icon(Chevron, role: Role.Decoration).Size(14).Muted();
+        Icon(Chevron).Decorative().Size(14).Muted();
         return drop;
     }
 
     private void MarkTool(int key, RichMark mark, string glyph, string name)
     {
         RichMarkState state = _body.MarkState(mark);
-        Element<Command> tool = Tool(key, ToggleMarkCommand(mark), glyph, name, state == RichMarkState.On, mark);
+        Element tool = Tool(key, ToggleMarkCommand(mark), glyph, name, state == RichMarkState.On, mark);
         if (state == RichMarkState.Mixed)
         {
             tool.Checked(null);
@@ -366,18 +366,18 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     }
 
     // A toolbar button showing its mark in its own label: B in bold, I in italic, U underlined, S struck through.
-    private Element<Command> Tool(
+    private Element Tool(
         int key, Command click, string glyph, string name, bool on, RichMark look = RichMark.None)
     {
         ColorF fill = on ? Colors.Pressed : ColorF.Transparent;
         ColorF hoverFill = on ? Colors.Pressed : Colors.Hover;
-        using (Element<Command> tool = Paragraph(id: key, role: Role.Button, label: name)
+        using (Element tool = Paragraph(id: key, role: Role.Button, label: name)
             .MinWidth(32).MinHeight(32).Pad(8, 4)
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).FontSize(Look.Small)
             .TextAlign(TextAlign.Center)
             .Tooltip(name).OnClick(click).Checked(on))
         {
-            Element<Command> span = Span(glyph);
+            Element span = Span(glyph);
             if (look == RichMark.Bold)
             {
                 span.Bold();
@@ -401,16 +401,16 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
 
     private void ToolGap(int key)
     {
-        using (Column(id: key, role: Role.Decoration).Pad(6, 0))
+        using (Column(id: key).Decorative().Pad(6, 0))
         {
             Box().Width(1).Height(20).Fill(Colors.Border);
         }
     }
 
-    private Element<Command> Field(int key, string label)
+    private Element Field(int key, string label)
     {
-        Element<Command> row = Row(id: key).FillWidth().Gap(12).ItemsCenter();
-        Text(label, role: Role.Decoration).Width(64).Muted();
+        Element row = Row(id: key).FillWidth().Gap(12).ItemsCenter();
+        Text(label).Decorative().Width(64).Muted();
         return row;
     }
 

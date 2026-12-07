@@ -158,7 +158,7 @@ public sealed partial class RichPage : GalleryView
                     .Height(360).FillWidth().Pad(16, 12).ScrollY().Scrollbars()
                     .Fill(Colors.Field).Radius(Colors.Radius).Border(1, Colors.FieldBorder).Selectable())
                 {
-                    Element<Command> text = Text(_written).FontSize(Look.Small).Wrap().LineHeight(1.5f);
+                    Element text = Text(_written).FontSize(Look.Small).Wrap().LineHeight(1.5f);
                     if (GalleryFonts.Code is { } mono)
                     {
                         text.Font(mono);
@@ -210,7 +210,7 @@ public sealed partial class RichPage : GalleryView
                         .Height(200).FillWidth().Pad(12, 10).ScrollY().Scrollbars()
                         .Fill(Colors.Hover).Radius(Colors.Radius).Selectable())
                     {
-                        Element<Command> raw = Text(Snippets[_snippet].Html)
+                        Element raw = Text(Snippets[_snippet].Html)
                             .FontSize(Look.Caption).Muted().Wrap().LineHeight(1.5f);
                         if (GalleryFonts.Code is { } mono)
                         {

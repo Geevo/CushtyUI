@@ -71,7 +71,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             .Height(640).FillWidth()
             .Radius(Look.CardRadius).Border(1, Colors.Border).Clip())
         {
-            Image(picture, role: Role.Decoration)
+            Image(picture).Decorative()
                 .FillWidth().FillHeight().Absolute(0, 0).Fit(ImageFit.Cover);
 
             // Each piece of glass is pinned on its own, so the picture between them is the picture.
@@ -162,8 +162,8 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                     .HoverFill(Colors.Hover)
                     .OnClick(DismissCommand(id)))
                 {
-                    Text(note, role: Role.Decoration).Bold().Wrap();
-                    Text("Just now", role: Role.Decoration).FontSize(Look.Caption);
+                    Text(note).Decorative().Bold().Wrap();
+                    Text("Just now").Decorative().FontSize(Look.Caption);
                 }
             }
         }
@@ -203,8 +203,8 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                     .Radius(10).HoverFill(Colors.Hover).PressedFill(Colors.Pressed)
                     .OnClick(NotifyCommand(ClusterNote[i] + 1)))
                 {
-                    Icon(ClusterIcons[i], role: Role.Decoration).Size(18).TextColor(Colors.Text);
-                    Text(MenuNames[i], role: Role.Decoration);
+                    Icon(ClusterIcons[i]).Decorative().Size(18).TextColor(Colors.Text);
+                    Text(MenuNames[i]).Decorative();
                 }
             }
         }
@@ -217,7 +217,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
         const float CentreX = 200;
         const float CentreY = 240;
         const float Reach = 96;
-        using (Element<Command> cluster = Column().Width(260).Height(300)
+        using (Element cluster = Column().Width(260).Height(300)
             .Pin(Align.End, Align.End)
             .Liquid(30))
         {
@@ -253,7 +253,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                     .Opacity(_cluster ? 1 : 0).Animate(spring)
                     .Tooltip(ClusterNames[i]).OnClick(NotifyCommand(ClusterNote[i] + 1)).Disabled(!_cluster))
                 {
-                    Icon(ClusterIcons[i], role: Role.Decoration).Size(20).TextColor(Colors.Text);
+                    Icon(ClusterIcons[i]).Decorative().Size(20).TextColor(Colors.Text);
                 }
             }
 
@@ -267,7 +267,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                 .Fill(mainFill).HoverFill(mainHover).PressedFill(mainPressed).Radius(32)
                 .Tooltip(name).OnClick(ToggleClusterCommand))
             {
-                Text(_cluster ? "×" : "+", role: Role.Decoration).FontSize(26).TextColor(mainText);
+                Text(_cluster ? "×" : "+").Decorative().FontSize(26).TextColor(mainText);
             }
         }
     }

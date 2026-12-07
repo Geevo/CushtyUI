@@ -307,7 +307,7 @@ public sealed partial class ListsPage : GalleryView
             }
 
             using (Column().Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
-            using (Element<Command> table = Table(
+            using (Element table = Table(
                 _orderTable,
                 OrderCount,
                 OrdersChangedCommand,
@@ -328,7 +328,7 @@ public sealed partial class ListsPage : GalleryView
             "next fifty and shows a row saying so until they come."))
         {
             using (Column().Height(240).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
-            using (Element<Command> table = Table(
+            using (Element table = Table(
                 _eventTable,
                 _eventCount,
                 EventsChangedCommand,
@@ -383,7 +383,7 @@ public sealed partial class ListsPage : GalleryView
                 .Width(320).Height(38).Pad(12, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_peopleSearch, "Search people", label: "Search people")
                     .Grow().Pad(0)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
@@ -403,7 +403,7 @@ public sealed partial class ListsPage : GalleryView
 
     private void PeopleList()
     {
-        using (Element<Command> list = Column(role: Role.List, label: "People")
+        using (Element list = Column(role: Role.List, label: "People")
             .Height(440).FillWidth().Pad(6).Scrollbars()
             .Radius(Look.ControlRadius).Border(1, Colors.Border).Virtualize(_shownCount, PersonRow)
             .VirtualHeaders(_letters, _letterCount, LetterHeading))
@@ -456,7 +456,7 @@ public sealed partial class ListsPage : GalleryView
                 // An avatar: the initials on a tint of a colour picked from the name.
                 ColorF tone = Look.Accents[(person.First + person.Last) % Look.Accents.Length];
                 ColorF tint = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
-                using (Row(role: Role.Decoration)
+                using (Row().Decorative()
                     .Size(34).ItemsCenter().Justify(Justify.Center)
                     .Fill(tint).Radius(17))
                 {
@@ -496,7 +496,7 @@ public sealed partial class ListsPage : GalleryView
             };
             using (Row().Gap(6).ItemsCenter())
             {
-                Box(role: Role.Decoration).Size(7).Fill(tone).Radius(3.5f);
+                Box().Decorative().Size(7).Fill(tone).Radius(3.5f);
                 Text(Statuses[order.Status]);
             }
 
@@ -532,11 +532,11 @@ public sealed partial class ListsPage : GalleryView
         {
             using (Row())
             {
-                Icon(TileIcons[tile % TileIcons.Length], role: Role.Decoration).Size(22).TextColor(tone);
+                Icon(TileIcons[tile % TileIcons.Length]).Decorative().Size(22).TextColor(tone);
                 Spacer();
                 if (picked)
                 {
-                    Icon(Look.Check, role: Role.Decoration).Size(18).TextColor(tone);
+                    Icon(Look.Check).Decorative().Size(18).TextColor(tone);
                 }
             }
 
@@ -559,7 +559,7 @@ public sealed partial class ListsPage : GalleryView
     ];
 
     // The lines under the cards, written straight into the frame's text: rendering them allocates nothing.
-    private Element<Command> TileStatus()
+    private Element TileStatus()
     {
         int count = 0;
         foreach (bool on in _tiles)
@@ -573,7 +573,7 @@ public sealed partial class ListsPage : GalleryView
         return count == 0 ? Text("None picked") : Text($"{count} picked");
     }
 
-    private Element<Command> OrderStatus()
+    private Element OrderStatus()
     {
         int count = _orderTable.SelectedCount;
         if (_orderTable.CellSelection)
@@ -597,7 +597,7 @@ public sealed partial class ListsPage : GalleryView
         return count == 1 ? Text("1 order selected") : Text($"{count:N0} orders selected");
     }
 
-    private Element<Command> FolderStatus()
+    private Element FolderStatus()
     {
         int selected = _folders.Selected;
         if ((uint)selected >= (uint)_treeCount) // none, or past the rows: -1 is a large uint
@@ -631,7 +631,7 @@ public sealed partial class ListsPage : GalleryView
         }
     }
 
-    private Element<Command> EventStatus()
+    private Element EventStatus()
     {
         if (_eventTable.Loading)
         {

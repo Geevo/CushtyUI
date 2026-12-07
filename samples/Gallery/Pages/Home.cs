@@ -88,16 +88,16 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         {
             // Light in the gradient, for the glass to bend: a bright pool, a dark one, and two rings.
             ColorF dusk = new(0.05f, 0.02f, 0.2f, 0.35f);
-            Box(role: Role.Decoration)
+            Box().Decorative()
                 .Size(420).Absolute(560, -140)
                 .Radius(210).RadialGradient(white.WithAlpha(0.45f), white.WithAlpha(0), toEdges: true);
-            Box(role: Role.Decoration)
+            Box().Decorative()
                 .Size(260).Absolute(820, 170)
                 .Radius(130).RadialGradient(dusk, dusk.WithAlpha(0), toEdges: true);
-            Box(role: Role.Decoration)
+            Box().Decorative()
                 .Size(320).Absolute(640, 40)
                 .Radius(160).Border(1.5f, white.WithAlpha(0.28f));
-            Box(role: Role.Decoration)
+            Box().Decorative()
                 .Size(200).Absolute(700, 100)
                 .Radius(100).Border(1.5f, white.WithAlpha(0.18f));
 
@@ -107,7 +107,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                     .Pad(10, 5).Gap(6).ItemsCenter().SelfStart()
                     .Fill(white.WithAlpha(0.18f)).Pill().Border(1, white.WithAlpha(0.25f)))
                 {
-                    Icon(Look.Sparkle, role: Role.Decoration).Size(13).TextColor(white);
+                    Icon(Look.Sparkle).Decorative().Size(13).TextColor(white);
                     Text("The gpu-cs gallery").FontSize(Look.Caption).Bold().TextColor(white);
                 }
 
@@ -144,7 +144,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             {
                 using (Row().Gap(12).ItemsCenter())
                 {
-                    using (Column(role: Role.Decoration)
+                    using (Column().Decorative()
                         .Size(40).Center()
                         .Fill(white.WithAlpha(0.22f)).Radius(12))
                     {
@@ -193,10 +193,10 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             .Border(borderWidth, border)
             .OnClick(click))
         {
-            Text(label, role: Role.Decoration).Bold().TextColor(text);
+            Text(label).Decorative().Bold().TextColor(text);
             if (icon != null)
             {
-                Icon(icon, role: Role.Decoration).Size(16).TextColor(text);
+                Icon(icon).Decorative().Size(16).TextColor(text);
             }
         }
     }
@@ -213,13 +213,13 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element<Command> Tile(int key, VectorPath icon)
+    private Element Tile(int key, VectorPath icon)
     {
-        Element<Command> tile = Column(id: key)
+        Element tile = Column(id: key)
             .Pad(20).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
         ColorF iconFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
-        using (Column(role: Role.Decoration).Size(32).Center().Fill(iconFill).Radius(9))
+        using (Column().Decorative().Size(32).Center().Fill(iconFill).Radius(9))
         {
             Icon(icon).Size(17).TextColor(Colors.AccentText);
         }
@@ -279,7 +279,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         {
             using (Row().ItemsCenter())
             {
-                using (Column(role: Role.Decoration)
+                using (Column().Decorative()
                     .Size(40).Center()
                     .Radius(12).LinearGradient(Colors.Accent, Look.Partner(_app.Accent), 135))
                 {
@@ -287,7 +287,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 }
 
                 Spacer();
-                Icon(Look.Arrow, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Arrow).Decorative().Size(16).Muted();
             }
 
             Text(feature.Title).Pad(0, 6, 0, 0).FontSize(Look.Lead).Bold();

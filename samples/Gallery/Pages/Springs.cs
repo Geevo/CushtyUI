@@ -84,7 +84,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
         using (Row()
             .Height(560).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border)
-            .Shadow(new BoxShadow(0, 1, 2, cardShadow)).Clip())
+            .Shadow(0, 1, 2, cardShadow).Clip())
         {
             // The spring.
             using (Column()
@@ -110,7 +110,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                 {
                     // A line at the target, 1, on the 130 px plot under the 12 px padding.
                     float top = _curve.YOf(1);
-                    Box(role: Role.Decoration)
+                    Box().Decorative()
                         .Height(1).FillWidth().Absolute(0, 12 + ((1 - top) * 130))
                         .Fill(Colors.Border);
                     float fillAlpha = Colors.IsDark ? 0.28f : 0.18f;
@@ -144,13 +144,13 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                     {
                         int column = (i % 3) - 1;
                         int row = (i / 3) - 1;
-                        Box(id: 100 + i, role: Role.Decoration)
+                        Box(id: 100 + i).Decorative()
                             .Size(6)
                             .Fill(Colors.Border).Radius(3).Pin(Align.Center, Align.Center, column * 140, row * 110);
                     }
 
                     // Where it's going.
-                    Box(role: Role.Decoration)
+                    Box().Decorative()
                         .Size(64)
                         .Radius(32).Border(2, Colors.Accent.WithAlpha(0.45f))
                         .Pin(Align.Center, Align.Center, _targetX, _targetY);
@@ -160,18 +160,18 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                         float size = 40 - (i * 6);
                         ColorF fill = Look.Partner(_app.Accent).WithAlpha(0.55f - (i * 0.1f));
                         SpringSpec slower = new(spec.Duration * (1 + (0.35 * i)), spec.Bounce);
-                        Box(id: 10 + i, role: Role.Decoration)
+                        Box(id: 10 + i).Decorative()
                             .Size(size)
                             .Fill(fill).Radius(size / 2).Animate(slower)
                             .Pin(Align.Center, Align.Center, _targetX, _targetY);
                     }
 
-                    Box(role: Role.Decoration).Size(48).Radius(24)
+                    Box().Decorative().Size(48).Radius(24)
                         .Pin(Align.Center, Align.Center, _targetX, _targetY)
                         .LinearGradient(Colors.Accent, Look.Partner(_app.Accent), 135)
                         .Shadow(0, 6, 18, Colors.Accent.WithAlpha(0.4f))
                         .Animate(spec);
-                    Text(Format($"{_sends} sent"), role: Role.Decoration)
+                    Text(Format($"{_sends} sent")).Decorative()
                         .FontSize(Look.Small).Muted().Pin(Align.Start, Align.Start, 16, 14);
                 }
 
@@ -183,7 +183,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                     Text("Hover").Width(52).FontSize(Look.Small).Muted();
                     for (int i = 0; i < Tiles; i++)
                     {
-                        Box(id: 10 + i, role: Role.Decoration)
+                        Box(id: 10 + i).Decorative()
                             .Height(40).Share()
                             .Fill(Colors.Hover).HoverFill(Look.Accents[i % Look.Accents.Length])
                             .Radius(Look.ControlRadius).PaintSpring(spec);
@@ -199,7 +199,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
         {
             using (Row())
             {
-                Text(label, role: Role.Decoration).Grow().FontSize(Look.Small).Bold();
+                Text(label).Decorative().Grow().FontSize(Look.Small).Bold();
                 ReadOnlySpan<char> value = seconds
                     ? Format($"{state.Value:0.00} s")
                     : Format($"{state.Value:0.00}");

@@ -100,7 +100,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
             {
                 ColorF iconFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
-                using (Column(role: Role.Decoration).Size(40).Center().Fill(iconFill).Radius(10))
+                using (Column().Decorative().Size(40).Center().Fill(iconFill).Radius(10))
                 {
                     Icon(Look.Doc).Size(20).TextColor(Colors.AccentText);
                 }
@@ -375,7 +375,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             using (Row().FillWidth().Gap(10).ItemsCenter())
             {
-                Icon(Look.Doc, role: Role.Decoration).Size(18).Muted();
+                Icon(Look.Doc).Decorative().Size(18).Muted();
                 Text("holiday-photos.zip").Grow().Bold();
                 ReadOnlySpan<char> sent = _upload >= 1
                     ? "Uploaded"
@@ -424,7 +424,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 }
                 else
                 {
-                    Icon(Look.Check, role: Role.Decoration).Size(18).TextColor(Colors.Success);
+                    Icon(Look.Check).Decorative().Size(18).TextColor(Colors.Success);
                 }
 
                 Text("Mail").Grow().Bold();
@@ -437,7 +437,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             }
             else
             {
-                Box(role: Role.Decoration).Height(6).FillWidth().Fill(Colors.Track).Radius(3);
+                Box().Decorative().Height(6).FillWidth().Fill(Colors.Track).Radius(3);
             }
 
             using (Row().Gap(8))
@@ -501,7 +501,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         Transition appear = Transition.Fade();
         using (Row().Gap(12).ItemsCenter().Transition(appear))
         {
-            using (Column(role: Role.Decoration)
+            using (Column().Decorative()
                 .Size(ProfileAvatar).Center()
                 .Fill(Colors.AccentFill).Radius(ProfileAvatar / 2))
             {
@@ -590,7 +590,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 {
                     using (Row(id: 10 + i).Gap(8).ItemsCenter())
                     {
-                        Icon(icon, role: Role.Decoration).Size(15).Muted();
+                        Icon(icon).Decorative().Size(15).Muted();
                         Text(_picked[i]).Grow().FontSize(Look.Small).Ellipsis();
                     }
                 }
@@ -631,7 +631,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
     {
         using (Row(id: key).Gap(8).ItemsCenter())
         {
-            Box(role: Role.Decoration).Size(8).Fill(lit ? Colors.Success : Colors.Track).Radius(4);
+            Box().Decorative().Size(8).Fill(lit ? Colors.Success : Colors.Track).Radius(4);
             Text(text).FontSize(Look.Small).Muted().Wrap();
         }
     }
@@ -1016,7 +1016,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<W
                     .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
                     .OnClick(new WinMsg(PickAccent, i)).Role(Role.RadioButton, picked).RingsFocus())
                 {
-                    ui.Box(role: Role.Decoration).Size(18).Fill(Look.Accents[i]).Radius(9);
+                    ui.Box().Decorative().Size(18).Fill(Look.Accents[i]).Radius(9);
                     ui.Text(Look.AccentNames[i]);
                 }
             }

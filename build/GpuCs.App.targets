@@ -66,6 +66,7 @@
     <Using Include="GpuCs.Text.FreeType" />
     <Using Include="GpuCs.Desktop" />
     <Using Include="GpuCs.Imaging" />
+    <Using Include="GpuCs.UI.Element&lt;GpuCs.Desktop.Command&gt;" Alias="Element" />
   </ItemGroup>
 
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A

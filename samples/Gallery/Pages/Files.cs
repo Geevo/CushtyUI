@@ -438,10 +438,10 @@ public sealed partial class FilesPage : GalleryView
         using (Column()
             .Height(640).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border)
-            .Shadow(new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha))).Clip())
+            .Shadow(0, 1, 2, new ColorF(0, 0, 0, shadowAlpha)).Clip())
         {
             Toolbar();
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
             using (Split(_split, label: "Folders and files").FillWidth().Grow())
             {
                 using (Column().Pad(6))
@@ -461,7 +461,7 @@ public sealed partial class FilesPage : GalleryView
                 }
             }
 
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
             StatusBar();
         }
 
@@ -483,7 +483,7 @@ public sealed partial class FilesPage : GalleryView
     // The open folder's table, only the rows in view described, and a line where it has none.
     private void FolderTable()
     {
-        using (Element<Command> table = Table(
+        using (Element table = Table(
             _table,
             _count,
             TableChangedCommand,
@@ -519,7 +519,7 @@ public sealed partial class FilesPage : GalleryView
                 .Width(220).Height(36).Pad(10, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_filter, "Filter this folder", id: "fb-filter", label: "Filter this folder")
                     .Grow().Pad(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
@@ -558,7 +558,7 @@ public sealed partial class FilesPage : GalleryView
                     .OnClick(OpenCrumbCommand(level)).Bold(last);
                 if (!last)
                 {
-                    Icon(Look.Chevron, id: 11 + (level * 2), role: Role.Decoration)
+                    Icon(Look.Chevron, id: 11 + (level * 2)).Decorative()
                         .Size(12)
                         .Muted();
                 }
@@ -578,7 +578,7 @@ public sealed partial class FilesPage : GalleryView
                 DiskFolder child = folder.Children[entry];
                 using (Row().Gap(8).ItemsCenter())
                 {
-                    Icon(Look.Folder, role: Role.Decoration).Size(16).TextColor(Colors.AccentText);
+                    Icon(Look.Folder).Decorative().Size(16).TextColor(Colors.AccentText);
                     Text(child.Name).Grow().Ellipsis();
                 }
 
@@ -592,7 +592,7 @@ public sealed partial class FilesPage : GalleryView
             int extension = Extension(folder, file);
             using (Row().Gap(8).ItemsCenter())
             {
-                Icon(Look.FileIcon, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.FileIcon).Decorative().Size(16).Muted();
                 Text($"{folder.Prefix}-{file + 1:D5}.{Extensions[extension]}").Grow().Ellipsis();
             }
 
@@ -603,7 +603,7 @@ public sealed partial class FilesPage : GalleryView
     }
 
     // A size in the units that suit it; each form is its own Text, so none makes a string.
-    private Element<Command> SizeText(long bytes, int key)
+    private Element SizeText(long bytes, int key)
     {
         if (bytes < 1024)
         {

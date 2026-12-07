@@ -466,9 +466,9 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
     // A list of names the page scrolls itself, opened for the caller to draw its bar in: ScrollsItself clips it and
     // keeps the native scrolling out, OnWheel moves it, and the rows are laid out Offset up. Motion springs a wheel's
     // move and snaps while the pointer drags, so the rows keep up with a thumb.
-    private Element<Command> NameList(string caption, OwnScrollState scroll, float rowsWidth, bool lettered = false)
+    private Element NameList(string caption, OwnScrollState scroll, float rowsWidth, bool lettered = false)
     {
-        Element<Command> list = Column(role: Role.List, label: caption)
+        Element list = Column(role: Role.List, label: caption)
             .Size(PaneWidth, PaneHeight)
             .ScrollsItself()
             .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border)
@@ -498,7 +498,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
 
     // What every bar is to a screen reader and the keyboard: a slider of the list's place, with the arrows, Page
     // keys, Home and End, and the pointer's press and drag on its track.
-    private Element<Command> Bar(int key, string caption, OwnScrollState scroll) =>
+    private Element Bar(int key, string caption, OwnScrollState scroll) =>
         Column(id: key, role: Role.Slider, label: caption)
             .OnDrag(scroll.Track, default)
             .OnStep(scroll.Steps, default, Axis.Column)
@@ -520,7 +520,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Bar(2, "Place, overlay pill", scroll)
                 .Absolute(PaneWidth - BarWidth, 4).Size(BarWidth, track))
             {
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Absolute(BarWidth - width - 4, scroll.ThumbTop(track))
                     .Size(width, scroll.ThumbLength(track))
                     .Fill(color).Radius(width / 2);
@@ -542,18 +542,18 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Bar(2, "Place, rail and knob", scroll)
                 .Absolute(PaneWidth - BarWidth - 4, 12).Size(BarWidth, track))
             {
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Absolute(middle - 1.5f, 0).Size(3, track).Fill(Colors.Track).Radius(1.5f);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Absolute(middle - 1.5f, 0).Size(3, knobTop + RailKnob / 2).Fill(Colors.Accent).Radius(1.5f);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Absolute(middle - RailKnob / 2, knobTop).Size(RailKnob)
                     .Fill(Colors.RaisedSurface).Border(3, Colors.Accent).Radius(RailKnob / 2)
                     .Scale(scroll.Hovered || scroll.Track.Held ? 1.2f : 1);
                 if (scroll.Track.Held)
                 {
                     int percent = (int)MathF.Round(scroll.Fraction * 100);
-                    Text(Percents[percent], role: Role.Decoration)
+                    Text(Percents[percent]).Decorative()
                         .Absolute(-58, knobTop - 4).Width(52).Height(24)
                         .TextAlign(TextAlign.Center).FontSize(Look.Small).Bold()
                         .Fill(Colors.Accent).TextColor(Colors.OnAccent).Radius(12);
@@ -580,7 +580,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 Stepper(1, "Up", -90, StepNamesCommand(-1));
                 using (Bar(2, "Place, steppers and grip", scroll).Width(BarWidth).Height(track))
                 {
-                    using (Column(role: Role.Decoration)
+                    using (Column().Decorative()
                         .Absolute(6, scroll.ThumbTop(track)).Size(BarWidth - 12, scroll.ThumbLength(track))
                         .Gap(3).Center()
                         .Fill(thumbColor).Radius((BarWidth - 12) / 2))
@@ -604,7 +604,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             .HoverFill(Colors.Track).PressedFill(Colors.Border)
             .OnClick(step).Cursor(PointerCursor.Pointer))
         {
-            Icon(Look.Chevron, role: Role.Decoration).Size(14).Rotate(turn).Muted();
+            Icon(Look.Chevron).Decorative().Size(14).Rotate(turn).Muted();
         }
     }
 
@@ -640,7 +640,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 for (int slot = 0; slot < 13; slot++)
                 {
                     bool lit = slot == inView / 2;
-                    Text(Letters[slot * 2], id: slot + 1, role: Role.Decoration)
+                    Text(Letters[slot * 2], id: slot + 1).Decorative()
                         .Absolute(0, slot * 2 * letterStep).Width(BarWidth).Height(2 * letterStep)
                         .TextAlign(TextAlign.Center).FontSize(Look.Small).Bold(lit)
                         .TextColor(lit ? Colors.AccentText : Colors.MutedText);
@@ -649,7 +649,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 if (LetterRailOf.Held)
                 {
                     float bubbleTop = Math.Clamp(LetterRailOf.Letter * letterStep - 18, 0, rail - 40);
-                    Text(Letters[LetterRailOf.Letter], role: Role.Decoration)
+                    Text(Letters[LetterRailOf.Letter]).Decorative()
                         .Absolute(-52, bubbleTop).Size(40)
                         .TextAlign(TextAlign.Center).FontSize(Look.Heading).Bold()
                         .Fill(Colors.Accent).TextColor(Colors.OnAccent).Radius(20);
@@ -717,7 +717,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     float angle = -135 + tick * 270f / (Ticks - 1);
                     float tickLength = tick % 5 == 0 ? 9 : 6;
                     ColorF tickColor = tick <= lit ? Colors.Accent : Colors.Track;
-                    using (Column(id: 10 + tick, role: Role.Decoration)
+                    using (Column(id: 10 + tick).Decorative()
                         .Size(KnobSize).Absolute(0, 0).Rotate(angle).TransformOrigin(0.5f, 0.5f))
                     {
                         Box()
@@ -731,11 +731,11 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 float shadowY = knob.Drag.Held ? 6 : 3;
                 float shadowBlur = knob.Drag.Held ? 14 : 8;
                 var shadow = new ColorF(0, 0, 0, Colors.IsDark ? 0.45f : 0.18f);
-                using (Column(role: Role.Decoration)
+                using (Column().Decorative()
                     .Size(dial).Absolute(KnobInset, KnobInset)
                     .Fill(Colors.RaisedSurface).Radius(dial / 2).Border(1, Colors.Border)
-                    .Shadow(new BoxShadow(0, shadowY, shadowBlur, shadow)).Animate(Colors.Spring))
-                using (Column(role: Role.Decoration)
+                    .Shadow(0, shadowY, shadowBlur, shadow).Animate(Colors.Spring))
+                using (Column().Decorative()
                     .Size(dial).Absolute(0, 0)
                     .Animate(Colors.Spring).Rotate(knob.Angle).TransformOrigin(0.5f, 0.5f))
                 {
@@ -743,7 +743,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 }
             }
 
-            using (Column(role: Role.Decoration).Gap(1).ItemsCenter())
+            using (Column().Decorative().Gap(1).ItemsCenter())
             {
                 Text(Percents[knob.Value]).Bold();
                 Text(KnobNames[index]).FontSize(Look.Small).Muted();
@@ -767,7 +767,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 Text("Your rating").FontSize(Look.Small).Bold().Muted();
                 StarRow(2, _rating, "Your rating", false);
                 int shown = _rating.Hovered > 0 ? _rating.Hovered : _rating.Value;
-                Text(StarWords[shown], role: Role.Decoration)
+                Text(StarWords[shown]).Decorative()
                     .FontSize(Look.Small).Muted();
             }
 
@@ -775,7 +775,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             {
                 Text("Disabled").FontSize(Look.Small).Bold().Muted();
                 StarRow(2, _ratingOff, "Rating, disabled", true);
-                Text(StarWords[_ratingOff.Value], role: Role.Decoration)
+                Text(StarWords[_ratingOff.Value]).Decorative()
                     .FontSize(Look.Small).Muted();
             }
 
@@ -787,7 +787,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     for (int i = 1; i <= 5; i++)
                     {
                         ColorF color = i <= 4 ? Colors.Warning : Colors.Track;
-                        Icon(Look.StarFill, id: i, role: Role.Decoration).Size(18).TextColor(color);
+                        Icon(Look.StarFill, id: i).Decorative().Size(18).TextColor(color);
                     }
                 }
 
@@ -800,7 +800,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
     {
         int lit = rating.Hovered > 0 ? rating.Hovered : rating.Value;
         PointerCursor cursor = off ? PointerCursor.NotAllowed : PointerCursor.Pointer;
-        using (Element<Command> row = Row(id: key, role: Role.RadioGroup, label: label)
+        using (Element row = Row(id: key, role: Role.RadioGroup, label: label)
             .Width(RatingState.Width).Pad(RatingState.Inset).Gap(RatingState.Gap)
             .Radius(8)
             .Disabled(off))
@@ -859,26 +859,26 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 var gridLine = new ColorF(1, 1, 1, 0.22f);
                 for (int line = 1; line < 4; line++)
                 {
-                    Box(id: 10 + line, role: Role.Decoration)
+                    Box(id: 10 + line).Decorative()
                         .Width(1).Height(PadSize).Absolute(line * PadSize / 4, 0)
                         .Fill(gridLine);
-                    Box(id: 20 + line, role: Role.Decoration)
+                    Box(id: 20 + line).Decorative()
                         .Width(PadSize).Height(1).Absolute(0, line * PadSize / 4)
                         .Fill(gridLine);
                 }
 
                 var crosshair = new ColorF(1, 1, 1, 0.75f);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Width(1.5f).Height(PadSize).Absolute(x - 0.5f, 0)
                     .Fill(crosshair).Animate(Colors.Spring);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Width(PadSize).Height(1.5f).Absolute(0, y - 0.5f)
                     .Fill(crosshair).Animate(Colors.Spring);
                 float puck = _pad.Held ? PuckSize + 6 : PuckSize;
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Size(puck).Absolute(x - puck / 2, y - puck / 2)
                     .Fill(ColorF.White).Radius(puck / 2).Border(3, Colors.Accent)
-                    .Shadow(new BoxShadow(0, 4, 12, new ColorF(0, 0, 0, 0.35f))).Animate(Colors.Spring);
+                    .Shadow(0, 4, 12, new ColorF(0, 0, 0, 0.35f)).Animate(Colors.Spring);
             }
 
             using (Column().Width(300).Gap(14))
@@ -897,7 +897,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
     {
         using (Column(id: key).FillWidth().Gap(6))
         {
-            using (Row(role: Role.Decoration).FillWidth())
+            using (Row().Decorative().FillWidth())
             {
                 Text(name).Grow().FontSize(Look.Small).Bold();
                 Text(Percents[(int)state.Value]).FontSize(Look.Small).Muted();
@@ -947,24 +947,24 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 for (int star = 0; star < 3; star++)
                 {
                     float starY = star == 1 ? 10 : 22;
-                    Box(id: 10 + star, role: Role.Decoration)
+                    Box(id: 10 + star).Decorative()
                         .Size(3).Absolute(16 + star * 13, starY)
                         .Fill(ColorF.White).Radius(1.5f).Opacity(nightOpacity).Animate(Colors.Spring).Scale(starScale);
                 }
 
-                using (Column(role: Role.Decoration)
+                using (Column().Decorative()
                     .Size(32).Absolute(bodyX, 4)
-                    .Fill(body).Radius(16).Shadow(new BoxShadow(0, 2, 6, new ColorF(0, 0, 0, 0.25f)))
+                    .Fill(body).Radius(16).Shadow(0, 2, 6, new ColorF(0, 0, 0, 0.25f))
                     .Animate(Colors.Spring))
                 {
                     // The moon's crater, faded out by day.
-                    Box(role: Role.Decoration)
+                    Box().Decorative()
                         .Size(10).Absolute(craterX, 6)
                         .Fill(ColorF.FromRgb(0xC9C5D6)).Radius(5).Opacity(nightOpacity).Animate(Colors.Spring);
                 }
             }
 
-            Text(_night ? "Night" : "Day", role: Role.Decoration).Bold();
+            Text(_night ? "Night" : "Day").Decorative().Bold();
         }
     }
 
@@ -982,15 +982,15 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 .Fill(fill).Radius(14).Animate(Colors.Spring)
                 .OnClick(ToggleAlarmCommand).Cursor(PointerCursor.Pointer).Checked(_alarm).Focusable())
             {
-                Icon(Look.Bell, role: Role.Decoration)
+                Icon(Look.Bell).Decorative()
                     .Size(24)
                     .Animate(Colors.Spring).TextColor(bell).Rotate(tilt);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Width(strike).Height(2.5f).Absolute(10, 23)
                     .Fill(Colors.MutedText).Radius(1.25f).Animate(Colors.Spring).Rotate(45).TransformOrigin(0.5f, 0.5f);
             }
 
-            using (Column(role: Role.Decoration).Gap(2))
+            using (Column().Decorative().Gap(2))
             {
                 Text("Alarm").Bold();
                 Text(_alarm ? "7:30 tomorrow" : "Off").FontSize(Look.Small).Muted();
@@ -1045,8 +1045,8 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                             .Height(36).FillWidth().Pad(10, 0).Gap(10).ItemsCenter()
                             .HoverFill(Colors.Hover).Radius(8).Transition(Transition.Slide(TransitionEdge.Bottom)))
                         {
-                            Icon(Look.Check, role: Role.Decoration).Size(16).TextColor(Colors.Success);
-                            Text(_fetched[i], role: Role.Decoration);
+                            Icon(Look.Check).Decorative().Size(16).TextColor(Colors.Success);
+                            Text(_fetched[i]).Decorative();
                         }
                     }
                 }

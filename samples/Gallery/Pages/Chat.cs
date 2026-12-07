@@ -591,10 +591,10 @@ public sealed partial class ChatPage : GalleryView
         using (Row()
             .Height(680).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border)
-            .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip())
+            .Shadow(0, 1, 2, shadow).Clip())
         {
             Sidebar(1);
-            Box(role: Role.Decoration).Width(1).FillHeight().Fill(Colors.Border);
+            VDivider();
             Conversation(3);
         }
     }
@@ -609,7 +609,7 @@ public sealed partial class ChatPage : GalleryView
             {
                 ColorF logoFrom = ColorF.FromRgb(0x14A894).ReadableOn(ColorF.White);
                 ColorF logoTo = ColorF.FromRgb(0x4F8CFF).ReadableOn(ColorF.White);
-                using (Column(role: Role.Decoration)
+                using (Column().Decorative()
                     .Size(30).Center()
                     .Radius(9).LinearGradient(logoFrom, logoTo, 135))
                 {
@@ -656,7 +656,7 @@ public sealed partial class ChatPage : GalleryView
         {
             if (channel.Direct)
             {
-                using (Column(role: Role.Decoration).Size(22))
+                using (Column().Decorative().Size(22))
                 {
                     Face(1, channel.With, 22);
                     ColorF status = channel.With == Away ? Colors.Warning : Colors.Success;
@@ -665,7 +665,7 @@ public sealed partial class ChatPage : GalleryView
             }
             else
             {
-                Icon(Look.Hash, role: Role.Decoration).Size(16).TextColor(ink);
+                Icon(Look.Hash).Decorative().Size(16).TextColor(ink);
             }
 
             Text(channel.Name).Grow().TextColor(ink).Ellipsis().Bold(unread);
@@ -679,9 +679,9 @@ public sealed partial class ChatPage : GalleryView
         }
     }
 
-    private Element<Command> Face(int key, int who, float size)
+    private Element Face(int key, int who, float size)
     {
-        using (Element<Command> face = Column(id: key, role: Role.Decoration)
+        using (Element face = Column(id: key).Decorative()
             .Size(size).Center()
             .Fill(Colours[who].ReadableOn(ColorF.White)).Radius(size / 2))
         {
@@ -696,13 +696,13 @@ public sealed partial class ChatPage : GalleryView
         using (Column(id: key).FillHeight().Share())
         {
             Title(1, channel);
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
 
             // The messages, and over them the history loading at the top and the way back to the latest at the
             // bottom.
             using (Column().FillWidth().Grow())
             {
-                using (Element<Command> list = Column(id: "chat-list", role: Role.List, label: "Messages")
+                using (Element list = Column(id: "chat-list", role: Role.List, label: "Messages")
                     .FillWidth().Grow().Pad(0, 12, 0, 8).Scrollbars()
                     .Virtualize(channel.Rows, EdgesCommand).StickToEnd())
                 {
@@ -718,7 +718,7 @@ public sealed partial class ChatPage : GalleryView
                     ColorF shadow = new(0, 0, 0, 0.12f);
                     using (Row()
                         .Pad(12, 6).Gap(8).ItemsCenter()
-                        .Fill(Colors.Surface).Radius(16).Border(1, Colors.Border).Shadow(new BoxShadow(0, 2, 8, shadow))
+                        .Fill(Colors.Surface).Radius(16).Border(1, Colors.Border).Shadow(0, 2, 8, shadow)
                         .Transition(Transition.Fade()).Pin(Align.Center, Align.Start, 0, 12))
                     {
                         Spinner(label: "Loading").Size(14);
@@ -747,7 +747,7 @@ public sealed partial class ChatPage : GalleryView
             }
             else
             {
-                Icon(Look.Hash, role: Role.Decoration).Size(20).Muted();
+                Icon(Look.Hash).Decorative().Size(20).Muted();
             }
 
             using (Column().Grow().Gap(2))
@@ -791,11 +791,11 @@ public sealed partial class ChatPage : GalleryView
         ColorF shadow = new(0, 0, 0, 0.16f);
         using (Row(id: key, role: Role.Button, label: "Jump to latest")
             .Pad(14, 8).Gap(8).ItemsCenter()
-            .Fill(fill).HoverFill(hover).Radius(18).Border(1, border).Shadow(new BoxShadow(0, 2, 10, shadow))
+            .Fill(fill).HoverFill(hover).Radius(18).Border(1, border).Shadow(0, 2, 10, shadow)
             .Transition(Transition.Slide(TransitionEdge.Bottom))
             .OnClick(GoToLatestCommand).Pin(Align.Center, Align.End, 0, -14))
         {
-            Icon(Look.Arrow, role: Role.Decoration).Size(14).TextColor(ink).Rotate(90);
+            Icon(Look.Arrow).Decorative().Size(14).TextColor(ink).Rotate(90);
             if (hasNew)
             {
                 Text($"{channel.NewBelow} new {(channel.NewBelow == 1 ? "message" : "messages")}")
@@ -828,7 +828,7 @@ public sealed partial class ChatPage : GalleryView
 
             if (newDay)
             {
-                using (Row(role: Role.Decoration)
+                using (Row().Decorative()
                     .FillWidth().Pad(20, 14).Gap(12).ItemsCenter())
                 {
                     Box().Height(1).Grow().Fill(Colors.Border);
@@ -862,7 +862,7 @@ public sealed partial class ChatPage : GalleryView
                 ColorF shadow = new(0, 0, 0, 0.1f);
                 using (Row()
                     .Pad(2).Gap(2)
-                    .Fill(Colors.Surface).Radius(8).Border(1, Colors.Border).Shadow(new BoxShadow(0, 1, 4, shadow))
+                    .Fill(Colors.Surface).Radius(8).Border(1, Colors.Border).Shadow(0, 1, 4, shadow)
                     .ShowOnHover())
                 {
                     Tool(1, Look.Heart, "Love", ToggleHeartCommand(message.Id));
@@ -896,7 +896,7 @@ public sealed partial class ChatPage : GalleryView
                     .Fill(Colors.Track).HoverFill(Colors.Hover).Radius(8)
                     .OnClick(GoToQuotedCommand(message.ReplyTo)))
                 {
-                    Box(role: Role.Decoration).Width(3).Height(32).Fill(Colours[quoted.Who]).Radius(2);
+                    Box().Decorative().Width(3).Height(32).Fill(Colours[quoted.Who]).Radius(2);
                     using (Column().Grow().Gap(1))
                     {
                         Text(People[quoted.Who]).FontSize(Look.Caption).Bold();
@@ -957,14 +957,14 @@ public sealed partial class ChatPage : GalleryView
             }
             else
             {
-                using (Column(role: Role.Decoration).Size(52).Center().Fill(Colors.Track).Radius(14))
+                using (Column().Decorative().Size(52).Center().Fill(Colors.Track).Radius(14))
                 {
                     Icon(Look.Hash).Size(26).Muted();
                 }
             }
 
             // Each its own Text($"…"): an interpolation inside a ?: is made into a string first, every render.
-            Element<Command> title, about;
+            Element title, about;
             if (channel.Direct)
             {
                 title = Text(channel.Name);
@@ -994,7 +994,7 @@ public sealed partial class ChatPage : GalleryView
             .Fill(fill).HoverFill(hover).Radius(12).Border(1, border).Transition(Transition.Zoom())
             .OnClick(click).Selected(mine))
         {
-            Icon(icon, role: Role.Decoration).Size(12).TextColor(ink);
+            Icon(icon).Decorative().Size(12).TextColor(ink);
             Text($"{count}").FontSize(Look.Caption).Bold().TextColor(ink);
         }
     }
@@ -1006,7 +1006,7 @@ public sealed partial class ChatPage : GalleryView
             .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(6)
             .Tooltip(tip).OnClick(click))
         {
-            Icon(icon, role: Role.Decoration).Size(15).Muted();
+            Icon(icon).Decorative().Size(15).Muted();
         }
     }
 
@@ -1024,7 +1024,7 @@ public sealed partial class ChatPage : GalleryView
                         // Three dots bouncing one after another.
                         for (int dot = 0; dot < 3; dot++)
                         {
-                            Box(id: dot + 1, role: Role.Decoration)
+                            Box(id: dot + 1).Decorative()
                                 .Size(5)
                                 .Fill(Colors.MutedText).Radius(3).Bounce(1.1f, 0.8f, dot * 0.15f);
                         }
@@ -1042,7 +1042,7 @@ public sealed partial class ChatPage : GalleryView
                         .FillWidth().Pad(12, 8, 6, 0).Gap(8).ItemsCenter()
                         .Transition(Transition.Fade()))
                     {
-                        Icon(Look.Undo, role: Role.Decoration).Size(14).TextColor(Colors.AccentText);
+                        Icon(Look.Undo).Decorative().Size(14).TextColor(Colors.AccentText);
                         Text(Replying[quoted.Who]).FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
                         Text(quoted.Text)
                             .Grow()
@@ -1065,7 +1065,7 @@ public sealed partial class ChatPage : GalleryView
                         .Fill(fill).HoverFill(hover).Radius(9).Animate(Colors.Spring)
                         .Tooltip("Send (Enter)").OnClick(SendCommand).Disabled(empty))
                     {
-                        Icon(Look.Arrow, role: Role.Decoration).Size(16).TextColor(ink);
+                        Icon(Look.Arrow).Decorative().Size(16).TextColor(ink);
                     }
                 }
             }

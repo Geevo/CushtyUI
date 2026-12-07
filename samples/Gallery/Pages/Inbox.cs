@@ -215,12 +215,12 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
         using (Row()
             .Height(660).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border)
-            .Shadow(new BoxShadow(0, 1, 2, shadow)).Clip())
+            .Shadow(0, 1, 2, shadow).Clip())
         {
             Sidebar();
-            Box(role: Role.Decoration).Width(1).FillHeight().Fill(Colors.Border);
+            VDivider();
             MessageList();
-            Box(role: Role.Decoration).Width(1).FillHeight().Fill(Colors.Border);
+            VDivider();
             Reader();
         }
     }
@@ -254,7 +254,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                         1 => Look.Star,
                         _ => Look.Archive,
                     };
-                    Icon(icon, role: Role.Decoration)
+                    Icon(icon).Decorative()
                         .Size(17)
                         .TextColor(on ? Colors.AccentText : Colors.MutedText);
                     if (narrow)
@@ -262,7 +262,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                         continue;
                     }
 
-                    Text(MailFolders[folder], role: Role.Decoration)
+                    Text(MailFolders[folder]).Decorative()
                         .Grow()
                         .FontSize(Look.Small + 0.5f).Bold(on);
                     int count = folder switch
@@ -277,7 +277,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                         ColorF countText = folder == 0 ? Colors.Accent : Colors.MutedText;
                         ColorF countFill = on ? Colors.Selection : default;
                         ColorF countColor = Colors.Readable(countText, countFill, StageFill());
-                        Text($"{count:N0}", role: Role.Decoration)
+                        Text($"{count:N0}").Decorative()
                             .FontSize(Look.Caption).TextColor(countColor).Bold(folder == 0);
                     }
                 }
@@ -295,7 +295,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                     .Height(36).Grow().Pad(10, 0).Gap(8).ItemsCenter()
                     .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
                 {
-                    Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
+                    Icon(Look.Search).Decorative().Size(16).Muted();
                     TextField(_search, "Search mail", id: "mail-search", label: "Search mail")
                         .Grow().Pad(0, 6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
@@ -309,7 +309,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
             }
 
             Text($"{_shown:N0} shown").Pad(18, 0).FontSize(Look.Caption).Muted();
-            using (Element<Command> list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
+            using (Element list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Pad(8, 6, 8, 8).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
             {
@@ -364,15 +364,15 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
             .Focusable())
         {
             ColorF dot = unread ? Colors.Accent : ColorF.Transparent;
-            Box(role: Role.Decoration).Size(7).Fill(dot).Radius(3.5f);
+            Box().Decorative().Size(7).Fill(dot).Radius(3.5f);
             ColorF avatar = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
-            using (Column(role: Role.Decoration).Size(36).Center().Fill(avatar).Radius(18))
+            using (Column().Decorative().Size(36).Center().Fill(avatar).Radius(18))
             {
                 Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
                 Text(initials).FontSize(Look.Caption).Bold().TextColor(Colors.Readable(tone, avatar, under));
             }
 
-            using (Column(role: Role.Decoration).Grow().Gap(3))
+            using (Column().Decorative().Grow().Gap(3))
             {
                 using (Row().FillWidth().Gap(8).ItemsCenter())
                 {
@@ -393,7 +393,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                 .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip(starred ? "Unstar" : "Star").OnClick(ToggleStarCommand(mail)).Role(Role.Checkbox, starred))
             {
-                Icon(starred ? Look.StarFill : Look.Star, role: Role.Decoration)
+                Icon(starred ? Look.StarFill : Look.Star).Decorative()
                     .Size(16)
                     .TextColor(starred ? Colors.Warning : Colors.MutedText);
             }
@@ -402,11 +402,11 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
 
     // When a message came: the time today, Yesterday, the weekday this week, else the day and month, and the year
     // when it isn't this one. Each $"..." is its own Text, so none makes a string.
-    private Element<Command> When(int mail, int key)
+    private Element When(int mail, int key)
     {
         DateTime at = MailTime(mail);
         int days = (MailNow.Date - at.Date).Days;
-        Element<Command> text;
+        Element text;
         if (days == 0)
         {
             text = Text($"{at.Hour:00}:{at.Minute:00}");
@@ -439,7 +439,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
             {
                 using (Column().FillWidth().Grow().Gap(10).Center())
                 {
-                    Icon(Look.Mail, role: Role.Decoration)
+                    Icon(Look.Mail).Decorative()
                         .Size(40)
                         .TextColor(Colors.MutedText.WithAlpha(0.6f));
                     Text("Pick a message to read it.").FontSize(Look.Small).Muted();
@@ -468,7 +468,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                 Text($"{mail + 1:N0} of {MailCount:N0}").FontSize(Look.Caption).Muted();
             }
 
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
             using (Column()
                 .FillWidth().Grow().Pad(28, 22, 28, 28).Gap(18).ScrollY()
                 .Scrollbars())
@@ -479,7 +479,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                 using (Row().FillWidth().Gap(12).ItemsCenter())
                 {
                     ColorF avatar = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
-                    using (Column(role: Role.Decoration).Size(40).Center().Fill(avatar).Radius(20))
+                    using (Column().Decorative().Size(40).Center().Fill(avatar).Radius(20))
                     {
                         Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
                         Text(initials).FontSize(Look.Small).Bold().TextColor(Colors.Readable(tone, avatar));
@@ -511,7 +511,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
     }
 
     // The date in full, for the reader.
-    private Element<Command> FullDate(int mail, int key)
+    private Element FullDate(int mail, int key)
     {
         DateTime at = MailTime(mail);
         return Text(

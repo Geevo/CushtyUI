@@ -59,6 +59,8 @@ SWITCHES = [
 
 CALLS = [
     ("Box", "", "", False),
+    ("Divider", "", "", False),
+    ("VDivider", "", "", False),
     ("Row", "", "", True),
     ("Column", "", "", True),
     ("Card", "Axis direction = Axis.Column", "direction", True),

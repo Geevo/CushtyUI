@@ -183,7 +183,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 .Width(250).Height(36).MinWidth(160).Shrink(true).Pad(10, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_search, "Search cards", id: "board-search", label: "Search cards")
                     .Grow().Pad(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
@@ -207,7 +207,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             }
 
             // Who is on the board: 30 px faces, each 24 px along, so they overlap.
-            using (Column(role: Role.Decoration).Width(30 + (24 * (People.Length - 1))).Height(30))
+            using (Column().Decorative().Width(30 + (24 * (People.Length - 1))).Height(30))
             {
                 for (int person = 0; person < People.Length; person++)
                 {
@@ -217,14 +217,14 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element<Command> Face(int key, int who, float size)
+    private Element Face(int key, int who, float size)
     {
-        using (Element<Command> face = Column(id: key)
+        using (Element face = Column(id: key)
             .Size(size).Center()
             .Fill(PeopleColors[who].ReadableOn(ColorF.White)).Radius(size / 2)
             .Tooltip(People[who]))
         {
-            Text(Initials[who], role: Role.Decoration).FontSize(size * 0.34f).Bold().TextColor(ColorF.White);
+            Text(Initials[who]).Decorative().FontSize(size * 0.34f).Bold().TextColor(ColorF.White);
             return face;
         }
     }
@@ -367,7 +367,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     {
         using (Row().Height(30).Pad(6, 0).Gap(8).ItemsCenter())
         {
-            Box(role: Role.Decoration).Size(8).Fill(dot).Radius(4);
+            Box().Decorative().Size(8).Fill(dot).Radius(4);
             Text(ColumnNames[column]).FontSize(Look.Small + 1).Bold();
             ColorF countFill = Colors.IsDark ? new ColorF(1, 1, 1, 0.06f) : new ColorF(0, 0, 0, 0.05f);
             ColorF countText = refuses ? Colors.Error : Colors.MutedText;
@@ -392,7 +392,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Add a card").OnClick(AddCardCommand(column)).Disabled(cannotAdd))
             {
-                Icon(Look.Plus, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Plus).Decorative().Size(16).Muted();
             }
         }
     }
@@ -418,7 +418,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         var shadow = new ColorF(0, 0, 0, Colors.IsDark ? 0.3f : 0.06f);
         using (Column(id: CardKeyBase + card, role: Role.Button, label: _cardTitle[card])
             .Height(CardHeight).FillWidth().Pad(12).Gap(8)
-            .Fill(Colors.RaisedSurface).Radius(12).Border(1, border).Shadow(new BoxShadow(0, 1, 3, shadow))
+            .Fill(Colors.RaisedSurface).Radius(12).Border(1, border).Shadow(0, 1, 3, shadow)
             .Morph(CardMorphBase + card)
             .OnClick(OpenCardCommand(card)).Cursor(PointerCursor.Grab)
             .Description(CardDescription(card, column, done, steps))
@@ -454,12 +454,12 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     {
         ColorF tag = TagColors[_cardTag[card]];
         ColorF tagFill = tag.WithAlpha(Colors.IsDark ? 0.22f : 0.12f);
-        Text(TagNames[_cardTag[card]], role: Role.Decoration)
+        Text(TagNames[_cardTag[card]]).Decorative()
             .Pad(7, 2).SelfStart()
             .Fill(tagFill).Radius(6).FontSize(Look.Caption - 0.5f).Bold()
             .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
-        Text(_cardTitle[card], role: Role.Decoration).FontSize(Look.Body).Bold().Ellipsis();
-        using (Row(role: Role.Decoration).Gap(10).ItemsCenter())
+        Text(_cardTitle[card]).Decorative().FontSize(Look.Body).Bold().Ellipsis();
+        using (Row().Decorative().Gap(10).ItemsCenter())
         {
             Face(1, _cardWho[card], 22);
             Spacer();
@@ -468,7 +468,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             ColorF dueColour = late ? Colors.Error : Colors.MutedText;
             Icon(Look.Clock).Size(14).TextColor(dueColour);
             // Each $"..." on its own: under a ?: it would be a string made every frame.
-            Element<Command> dueText = due > 30 ? Text($"Dec {due - 30}") : Text($"Nov {due}");
+            Element dueText = due > 30 ? Text($"Dec {due - 30}") : Text($"Nov {due}");
             dueText.FontSize(Look.Caption).TextColor(dueColour);
             ColorF stepColour = steps > 0 && done == steps ? Colors.Success : Colors.MutedText;
             Icon(Look.Steps).Size(14).TextColor(stepColour);
@@ -523,7 +523,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 Face(1, _cardWho[card], 26);
                 Text(People[_cardWho[card]]).FontSize(Look.Small);
                 Spacer();
-                Icon(Look.Clock, role: Role.Decoration).Size(15).Muted();
+                Icon(Look.Clock).Decorative().Size(15).Muted();
                 Text($"Due {DueText(_cardDue[card])}").FontSize(Look.Small);
             }
 

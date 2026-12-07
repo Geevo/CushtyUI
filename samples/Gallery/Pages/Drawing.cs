@@ -105,8 +105,8 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 .Fill(Colors.RaisedSurface).Radius(14).Shadow(liftShadow).Animate(Colors.Spring)
                 .OnClick(ToggleLiftCommand).Role(Role.Switch, _lifted).Translate(0, lift))
             {
-                Icon(Look.Bolt, role: Role.Decoration).Size(18).TextColor(Colors.AccentText);
-                Text(_lifted ? "Press to lower" : "Press to raise", role: Role.Decoration)
+                Icon(Look.Bolt).Decorative().Size(18).TextColor(Colors.AccentText);
+                Text(_lifted ? "Press to lower" : "Press to raise").Decorative()
                     .FontSize(Look.Small).Bold();
             }
 
@@ -211,7 +211,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     using (Row().Gap(16).ItemsCenter())
                     {
                         Slider(_corner, label: "Corner radius").Width(240);
-                        Element<Command> radius = _corner.Value >= 60
+                        Element radius = _corner.Value >= 60
                             ? Text("60 px: a circle")
                             : Text($"{_corner.Value:0} px");
                         radius.FontSize(Look.Small).Muted();
@@ -249,7 +249,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                         .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
                         .Tooltip(Icons[i].Name).OnClick(PickIconCommand(i)).Role(Role.RadioButton, on))
                     {
-                        Icon(Icons[i].Path, role: Role.Decoration)
+                        Icon(Icons[i].Path).Decorative()
                             .Size(22)
                             .TextColor(on ? Colors.AccentText : Colors.Text);
                     }
@@ -260,7 +260,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             {
                 VectorPath icon = Icons[_icon].Path;
                 Text(Icons[_icon].Name).FontSize(Look.Heading).Bold();
-                using (Row(role: Role.Decoration).Gap(18).ItemsEnd())
+                using (Row().Decorative().Gap(18).ItemsEnd())
                 {
                     Icon(icon).Size(16);
                     Icon(icon).Size(24);
@@ -366,7 +366,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     .Opacity(_fade == 1 ? 0.35f : 1)
                     .Animate(Colors.Spring))
                 {
-                    Element<Command> pressed = _presses switch
+                    Element pressed = _presses switch
                     {
                         0 => Text("Press the button, turned or not."),
                         1 => Text("Pressed once."),
@@ -380,7 +380,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     .Width(200).FillHeight().Pad(18).Gap(12).ItemsCenter().Justify(Justify.Center)
                     .Fill(Colors.Hover).Radius(Look.ControlRadius))
                 {
-                    using (Column(role: Role.Decoration)
+                    using (Column().Decorative()
                         .Size(72).Center()
                         .Radius(22).LinearGradient(Colors.Accent, partner, 135).Spin(6))
                     {
@@ -416,7 +416,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     private static BoxShadow Dark(in BoxShadow shadow, Theme theme) =>
         theme.IsDark ? shadow with { Color = shadow.Color.WithAlpha(MathF.Min(1, shadow.Color.A * 2.6f)) } : shadow;
 
-    private Element<Command> Swatch(int key) =>
+    private Element Swatch(int key) =>
         Column(id: key)
             .Height(150).Pad(14).Justify(Justify.End)
             .Radius(Look.CardRadius).Animate(Colors.Spring);
@@ -426,7 +426,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             .Pad(8, 4).SelfStart()
             .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).FontSize(Look.Small).Bold();
 
-    private Element<Command> Edge(int key) =>
+    private Element Edge(int key) =>
         Column(id: key).Width(150).Height(72).Pad(12).Justify(Justify.Center).Radius(Look.ControlRadius);
 
     private void EdgeLabel(string label) => Text(label).FontSize(Look.Small).Wrap();
@@ -440,7 +440,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     };
 
     // Written straight into the text, so a render builds no string.
-    private Element<Command> PictureNote()
+    private Element PictureNote()
     {
         ImageSource picture = Picture;
         if (picture.State == ImageState.Failed)

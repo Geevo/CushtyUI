@@ -191,7 +191,7 @@ public sealed partial class MenusPage : GalleryView
             using (Row().Gap(8).ItemsCenter().WrapItems())
             {
                 bool picked = _lastCommand.Length > 0;
-                Box(role: Role.Decoration).Size(8).Fill(picked ? Colors.Success : Colors.Track).Radius(4);
+                Box().Decorative().Size(8).Fill(picked ? Colors.Success : Colors.Track).Radius(4);
                 Text(picked ? _lastCommand : "Nothing picked yet.")
                     .FontSize(Look.Small).Muted();
             }
@@ -279,7 +279,7 @@ public sealed partial class MenusPage : GalleryView
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
-    private Element<Command> NoteSubMenu(int sub, string text, GpuCs.Imaging.VectorPath icon)
+    private Element NoteSubMenu(int sub, string text, GpuCs.Imaging.VectorPath icon)
     {
         bool open = _subOpen == sub;
         Command toggle = open ? CloseSubMenuCommand : OpenSubMenuCommand(sub);
@@ -385,15 +385,15 @@ public sealed partial class MenusPage : GalleryView
         {
             using (Row().FillWidth().ItemsCenter())
             {
-                Icon(Look.Folder, role: Role.Decoration).Size(28).TextColor(tint);
+                Icon(Look.Folder).Decorative().Size(28).TextColor(tint);
                 Spacer();
                 if (_fileStar[file])
                 {
-                    Icon(Look.Star, role: Role.Decoration).Size(16).TextColor(Colors.AccentText);
+                    Icon(Look.Star).Decorative().Size(16).TextColor(Colors.AccentText);
                 }
             }
 
-            Text(_files[file], role: Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
+            Text(_files[file]).Decorative().FillWidth().FontSize(Look.Small).Bold().Ellipsis();
             if (_fileMenu == file)
             {
                 FileMenu(file);
@@ -487,8 +487,8 @@ public sealed partial class MenusPage : GalleryView
                     .Border(1, Colors.FieldBorder)
                     .OnClick(toggleReminders).Expanded(_reminderOpen))
                 {
-                    Icon(Look.Bolt, role: Role.Decoration).Size(16).TextColor(Colors.AccentText);
-                    Text(reminder, role: Role.Decoration);
+                    Icon(Look.Bolt).Decorative().Size(16).TextColor(Colors.AccentText);
+                    Text(reminder).Decorative();
                     if (_reminderOpen)
                     {
                         using (Menu(label: "Remind me").MinWidth(220).OnDismiss(CloseRemindersCommand))

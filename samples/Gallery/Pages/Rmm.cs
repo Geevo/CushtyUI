@@ -926,7 +926,7 @@ public sealed partial class RmmPage : GalleryView
                     .Width(230).Height(36).Pad(10, 0).Gap(8).ItemsCenter()
                     .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
                 {
-                    Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
+                    Icon(Look.Search).Decorative().Size(16).Muted();
                     TextField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
                         .Grow().Pad(0, 6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
@@ -934,10 +934,10 @@ public sealed partial class RmmPage : GalleryView
                 }
             }
 
-            Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+            Divider();
             using (Column().FillWidth().Grow().Fill(Colors.Background))
             {
-                using (Element<Command> table = Table(
+                using (Element table = Table(
                     _table,
                     _rowCount,
                     TableChangedCommand,
@@ -972,7 +972,7 @@ public sealed partial class RmmPage : GalleryView
         {
             using (Row().Gap(10).ItemsCenter())
             {
-                Box(role: Role.Decoration).Size(8).Fill(Dot(index)).Radius(4);
+                Box().Decorative().Size(8).Fill(Dot(index)).Radius(4);
                 Text(device.Name).Grow().Bold().Ellipsis();
             }
 
@@ -984,7 +984,7 @@ public sealed partial class RmmPage : GalleryView
                 using (Row().Gap(8).ItemsCenter())
                 {
                     float barWidth = MathF.Max(3, 52 * device.Cpu / 100);
-                    using (Column(role: Role.Decoration)
+                    using (Column().Decorative()
                         .Width(52).Height(6)
                         .Fill(Colors.Track).Radius(3).Clip())
                     {
@@ -1086,7 +1086,7 @@ public sealed partial class RmmPage : GalleryView
                 Laptop => Look.Laptop,
                 _ => Look.Monitor,
             };
-            using (Column(role: Role.Decoration)
+            using (Column().Decorative()
                 .Size(44).Center()
                 .Fill(Colors.Accent.WithAlpha(0.14f)).Radius(12))
             {
@@ -1131,8 +1131,8 @@ public sealed partial class RmmPage : GalleryView
                 .Border(1, Colors.FieldBorder)
                 .OnClick(menuClick).Disabled(!online || busy).Expanded(_scriptMenu))
             {
-                Text("Run script", role: Role.Decoration);
-                Icon(Look.Chevron, role: Role.Decoration).Size(14).Muted().Rotate(90);
+                Text("Run script").Decorative();
+                Icon(Look.Chevron).Decorative().Size(14).Muted().Rotate(90);
                 if (_scriptMenu)
                 {
                     using (Menu(label: "Scripts").OnDismiss(CloseScriptMenuCommand))
@@ -1161,7 +1161,7 @@ public sealed partial class RmmPage : GalleryView
                     .Pad(10, 6).Gap(6).ItemsCenter()
                     .Fill(Colors.Warning.WithAlpha(0.14f)).Radius(8))
                 {
-                    Icon(Look.Revert, role: Role.Decoration).Size(14).TextColor(Colors.Warning);
+                    Icon(Look.Revert).Decorative().Size(14).TextColor(Colors.Warning);
                     Text("Restart to finish installing").FontSize(Look.Small).TextColor(Colors.Warning);
                 }
             }
@@ -1174,7 +1174,7 @@ public sealed partial class RmmPage : GalleryView
         bool online = device.State == DeviceState.Online;
         // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
         // Two to a row until the window has room for four, wider than the rest of the page needs.
-        using (Element<Command> facts = Grid(id: key).FillWidth().Gap(16))
+        using (Element facts = Grid(id: key).FillWidth().Gap(16))
         {
             if (Below(FactsInARow))
             {
@@ -1274,7 +1274,7 @@ public sealed partial class RmmPage : GalleryView
             .Pad(11, 5).Gap(7).ItemsCenter()
             .Fill(fill).Radius(14).Animate(Colors.Spring))
         {
-            Box(role: Role.Decoration).Size(8).Fill(colour).Radius(4);
+            Box().Decorative().Size(8).Fill(colour).Radius(4);
             Text(state).FontSize(Look.Small).Bold().TextColor(Colors.Readable(colour, fill));
         }
     }
@@ -1323,9 +1323,9 @@ public sealed partial class RmmPage : GalleryView
         }
     }
 
-    private Element<Command> Fact(int key, string name)
+    private Element Fact(int key, string name)
     {
-        Element<Command> fact = Column(id: key, role: Role.Group, label: name).Gap(4);
+        Element fact = Column(id: key, role: Role.Group, label: name).Gap(4);
         Text(name).FontSize(Look.Caption).Muted();
         return fact;
     }
@@ -1353,7 +1353,7 @@ public sealed partial class RmmPage : GalleryView
                 // Grid lines at 75, 50 and 25%.
                 for (int i = 1; i <= 3; i++)
                 {
-                    Box(id: 10 + i, role: Role.Decoration)
+                    Box(id: 10 + i).Decorative()
                         .Height(1).FillWidth().Absolute(0, 24 * i)
                         .Fill(Colors.Border.WithAlpha(0.6f));
                 }
@@ -1396,7 +1396,7 @@ public sealed partial class RmmPage : GalleryView
                 }
             }
 
-            using (Row(role: Role.Decoration).Height(8).FillWidth().Fill(Colors.Track).Radius(4).Clip())
+            using (Row().Decorative().Height(8).FillWidth().Fill(Colors.Track).Radius(4).Clip())
             {
                 Box().FillHeight().Fill(colour).Radius(4).Share(used);
                 Box().Share(1 - used);
@@ -1413,7 +1413,7 @@ public sealed partial class RmmPage : GalleryView
         {
             bool good = kind is LogKind.Back or LogKind.Woke or LogKind.UpdatesDone;
             ColorF dot = good ? Colors.Success : Colors.Border;
-            using (Column(role: Role.Decoration).Width(6).Height(18).Center())
+            using (Column().Decorative().Width(6).Height(18).Center())
             {
                 Box().Size(6).Fill(dot).Radius(3);
             }
@@ -1519,7 +1519,7 @@ public sealed partial class RmmPage : GalleryView
                 {
                     using (Column().FillWidth().Pad(0, 40).Gap(8).ItemsCenter())
                     {
-                        Icon(Look.Check, role: Role.Decoration).Size(28).TextColor(Colors.Success);
+                        Icon(Look.Check).Decorative().Size(28).TextColor(Colors.Success);
                         Text("All clear").Bold();
                         Text("New alerts show up here.").FontSize(Look.Small).Muted();
                     }
@@ -1559,7 +1559,7 @@ public sealed partial class RmmPage : GalleryView
             .Transition(Transition.Slide(TransitionEdge.Right))
             .OnClick(ShowDeviceCommand(index)))
         {
-            Box(role: Role.Decoration).Width(4).Height(36).Fill(colour).Radius(2);
+            Box().Decorative().Width(4).Height(36).Fill(colour).Radius(2);
             using (Column().Grow().Gap(3))
             {
                 switch (_alertKind[alert])
@@ -1590,7 +1590,7 @@ public sealed partial class RmmPage : GalleryView
                 else if (_alertRepeats[alert] > 0)
                 {
                     // Each its own Text: an interpolation inside a ?: is made into a string first, every render.
-                    Element<Command> again;
+                    Element again;
                     if (_alertRepeats[alert] == 1)
                     {
                         again = Text("Back again");

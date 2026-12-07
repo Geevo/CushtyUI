@@ -553,6 +553,24 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return new(this, AddChild());
     }
 
+    /// <summary>A 1 px horizontal decorative divider filled with <see cref="Theme.Border"/>.</summary>
+    private Element<TMsg> DividerCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        return BoxCore().Decorative().FillWidth().Height(1).Fill(Theme.Border);
+    }
+
+    /// <summary>A 1 px vertical decorative divider filled with <see cref="Theme.Border"/>.</summary>
+    private Element<TMsg> VDividerCore(
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        return BoxCore().Decorative().Width(1).FillHeight().Fill(Theme.Border);
+    }
+
     private Element<TMsg> RowCore(
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")

@@ -106,7 +106,7 @@ public sealed partial class TextPage : GalleryView
                     Span(", all on shared baselines.");
                 }
 
-                Element<Command> clicks;
+                Element clicks;
                 if (_linkClicks == 0)
                 {
                     clicks = Text("The link hasn't been pressed.");

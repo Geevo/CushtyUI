@@ -170,7 +170,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     // Each box a step further from the accent towards its partner.
                     ColorF from = Colors.Accent.Mix(partner, 0.2f * i).ReadableOn(Colors.OnAccent);
                     ColorF to = partner.Mix(Colors.Accent, 0.2f * i).ReadableOn(Colors.OnAccent);
-                    using (Element<Command> box = Column(id: i + 1, role: Role.Decoration)
+                    using (Element box = Column(id: i + 1).Decorative()
                         .Center()
                         .Radius(10).LinearGradient(from, to, 135))
                     {
@@ -224,11 +224,11 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                         .PressedFill(Colors.Accent.WithAlpha(0.40f)).Radius(10)
                         .OnClick(CycleWeightCommand(i)).Grow(weight))
                     {
-                        Text(text, role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(Colors.Text);
+                        Text(text).Decorative().FontSize(Look.Small).Bold().TextColor(Colors.Text);
                     }
                 }
 
-                using (Column(role: Role.Decoration)
+                using (Column().Decorative()
                     .Width(72).FillHeight().Center()
                     .Radius(10).Border(1, Colors.FieldBorder))
                 {
@@ -273,7 +273,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     bool big = columnSpan * rowSpan >= 3;
                     ColorF fill = i == 0 ? firstFill : StageFill();
                     float sides = ByWidth(GalleryApp.Wide, 6, 10);
-                    using (Element<Command> tile = Column(id: i + 1, role: Role.Decoration)
+                    using (Element tile = Column(id: i + 1).Decorative()
                         .Pad(sides, 8).Gap(2)
                         .Fill(fill).Radius(10).Border(1, Colors.Border))
                     {
@@ -380,7 +380,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     using (Row(id: i + 1).Gap(10).ItemsStart())
                     {
                         // The bullet moved down 7 px to sit on the first line's middle.
-                        Box(role: Role.Decoration).Size(6).Fill(Colors.Accent).Radius(3).Translate(0, 7);
+                        Box().Decorative().Size(6).Fill(Colors.Accent).Radius(3).Translate(0, 7);
                         Text(Notes[i]).Grow().FontSize(Look.Small).Wrap().LineHeight(1.4f);
                     }
                 }
@@ -396,7 +396,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     ColorF to = Look.Partner(i % Look.Accents.Length).ReadableOn(ColorF.White);
                     // Four angles in turn: 90, 120, 150 and 180 degrees.
                     float angle = 90 + (30 * (i % 4));
-                    using (Column(id: i + 1, role: Role.Decoration)
+                    using (Column(id: i + 1).Decorative()
                         .Width(132).Height(96).Pad(12).Justify(Justify.End)
                         .Radius(12).LinearGradient(from, to, angle))
                     {
@@ -436,13 +436,13 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                 {
                     for (int column = 1; column * 46 < _stageWidth; column++)
                     {
-                        Box(id: 100 + (row * 16) + column, role: Role.Decoration)
+                        Box(id: 100 + (row * 16) + column).Decorative()
                             .Size(3).Absolute((column * 46) - 1.5f, (row * 44) - 1.5f)
                             .Fill(Colors.MutedText.WithAlpha(0.25f)).Radius(1.5f);
                     }
                 }
 
-                using (Column(role: Role.Decoration).Size(56).Center().Absolute(PlaceX, PlaceY).Radius(14)
+                using (Column().Decorative().Size(56).Center().Absolute(PlaceX, PlaceY).Radius(14)
                     .LinearGradient(Colors.Accent, Look.Partner(_app.Accent), 135)
                     .Shadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f)))
                 {
@@ -497,7 +497,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     }
                 }
 
-                Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
+                Divider();
             }
 
             // Keyed by the tab, so each tab's panel is an element of its own.

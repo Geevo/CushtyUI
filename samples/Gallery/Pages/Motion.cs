@@ -106,7 +106,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     float ballX = _ballRight ? 420 - 56 : 8;
                     using (Column().Width(420).Height(64).Fill(Colors.Hover).Radius(32))
                     {
-                        Box(role: Role.Decoration).Size(48).Absolute(ballX, 8).Radius(24)
+                        Box().Decorative().Size(48).Absolute(ballX, 8).Radius(24)
                             .LinearGradient(Colors.Accent, Look.Partner(_app.Accent), 135)
                             .Animate(spec);
                     }
@@ -158,7 +158,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                         .FontSize(Look.Small).Muted().Wrap();
                     using (Column(role: Role.Button, label: "Open the note")
                         .Size(56).Center().Absolute(0, 0)
-                        .Fill(Colors.Accent).Radius(28).Shadow(new BoxShadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f)))
+                        .Fill(Colors.Accent).Radius(28).Shadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f))
                         .Morph(7002)
                         .Tooltip("Open the note").OnClick(TogglePanelCommand))
                     {
@@ -171,7 +171,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     using (Column()
                         .Width(380).Height(170).Pad(20).Gap(10).Absolute(0, 0)
                         .Fill(Colors.RaisedSurface).Radius(24).Border(1, Colors.Border)
-                        .Shadow(new BoxShadow(0, 12, 32, shadow)).Clip().Morph(7002))
+                        .Shadow(0, 12, 32, shadow).Clip().Morph(7002))
                     {
                         using (Row().ItemsCenter())
                         {
@@ -278,8 +278,8 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 {
                     // A big drop and a small one, the small one's centre "Apart" px past the big one's edge.
                     float smallX = 160 + _apart.Value - 35;
-                    Box(role: Role.Decoration).Size(120).Absolute(40, 30).Fill(Colors.Accent).Radius(60);
-                    Box(role: Role.Decoration).Size(70).Absolute(smallX, 55).Fill(Colors.Accent).Radius(35);
+                    Box().Decorative().Size(120).Absolute(40, 30).Fill(Colors.Accent).Radius(60);
+                    Box().Decorative().Size(70).Absolute(smallX, 55).Fill(Colors.Accent).Radius(35);
                 }
 
                 SpringSlider(2, "Apart", _apart);
@@ -322,7 +322,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             float x = CentreX - 24 + (reach * (float)Math.Cos(angle));
             float y = CentreY - 24 - (reach * (float)Math.Sin(angle));
             // Closed, the actions sit under the + as part of its drop, out of reach of clicks and Tab.
-            using (Element<Command> action = Column(id: i + 1)
+            using (Element action = Column(id: i + 1)
                 .Size(48).Center().Absolute(x, y)
                 .Fill(Colors.Accent).Radius(24).Animate(new SpringSpec(0.5 + (0.08 * i), 0.2)))
             {
@@ -371,7 +371,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     // A row of shapes 110 px apart, zigzagging, that runs left to right or back again.
                     float x = _glassShift ? 520 - (i * 110) : 30 + (i * 110);
                     float y = i % 2 == 0 ? 30 : 100;
-                    Box(id: i + 1, role: Role.Decoration)
+                    Box(id: i + 1).Decorative()
                         .Size(84).Absolute(x, y)
                         .Fill(LaneColors[i]).Radius(i == 2 ? 20 : 42).Animate(LaneSprings[i]);
                 }
@@ -421,7 +421,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
                             float chipX = _moved ? 420 - 104 : 4;
-                            Element<Command> chip = Box(role: Role.Decoration)
+                            Element chip = Box().Decorative()
                                 .Width(100).Height(32).Absolute(chipX, 4)
                                 .Fill(LaneColors[i]).Radius(16);
                             // The first moves by default, the second snaps, the third has its own spring.

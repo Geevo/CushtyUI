@@ -302,13 +302,13 @@ public sealed partial class GalleryApp : UiApp
         float alpha = Colors.IsDark ? 0.30f : 0.22f;
         ColorF accent = Colors.Accent;
         ColorF partner = Look.Partner(_accent);
-        Box(role: Role.Decoration)
+        Box().Decorative()
             .Size(900).Absolute(-260, -320)
             .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
-        Box(role: Role.Decoration)
+        Box().Decorative()
             .Size(720).Absolute(-200, 420)
             .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
-        Box(role: Role.Decoration).Size(900).Absolute(Width - 520, -360).Radius(450)
+        Box().Decorative().Size(900).Absolute(Width - 520, -360).Radius(450)
             .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
     }
 
@@ -337,7 +337,7 @@ public sealed partial class GalleryApp : UiApp
             // The mark and the name.
             using (Row().Pad(6, 2).Gap(12).ItemsCenter())
             {
-                using (Column(role: Role.Decoration).Size(36).Center().Radius(11)
+                using (Column().Decorative().Size(36).Center().Radius(11)
                     .LinearGradient(Colors.Accent, Look.Partner(_accent), 135)
                     .Shadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f)))
                 {
@@ -358,13 +358,13 @@ public sealed partial class GalleryApp : UiApp
                 .Height(36).PadX(10).Gap(8).ItemsCenter()
                 .Fill(searchFill).Radius(Look.ControlRadius).Border(1, Colors.Border).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
+                Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_search, "Search pages", id: "search", label: "Search pages")
                     .Grow().PadY(6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
-                    Text("Ctrl K", role: Role.Decoration)
+                    Text("Ctrl K").Decorative()
                         .Pad(6, 2)
                         .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).Muted();
                 }
@@ -387,7 +387,7 @@ public sealed partial class GalleryApp : UiApp
                     if (entry.Group != group)
                     {
                         group = entry.Group;
-                        Text(group, id: 500 + i, role: Role.Decoration)
+                        Text(group, id: 500 + i).Decorative()
                             .Pad(10, 14, 10, 6)
                             .FontSize(Look.Caption).Bold().Muted();
                     }
@@ -437,7 +437,7 @@ public sealed partial class GalleryApp : UiApp
                             .Radius(13).Border(2, ring)
                             .Tooltip(name).OnClick(PickAccentCommand(accent)).Role(Role.RadioButton, on))
                         {
-                            Box(role: Role.Decoration).Size(18).Fill(Look.Accents[accent]).Radius(9);
+                            Box().Decorative().Size(18).Fill(Look.Accents[accent]).Radius(9);
                         }
                     }
                 }
@@ -457,8 +457,8 @@ public sealed partial class GalleryApp : UiApp
             .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
             .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
         {
-            Icon(entry.Icon, role: Role.Decoration).Size(18).TextColor(iconColor);
-            Text(entry.Name, role: Role.Decoration)
+            Icon(entry.Icon).Decorative().Size(18).TextColor(iconColor);
+            Text(entry.Name).Decorative()
                 .FontSize(Look.Small + 0.5f).TextColor(Colors.Text).Bold(selected);
         }
     }

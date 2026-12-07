@@ -115,7 +115,7 @@ public sealed partial class FieldsPage : GalleryView
                     for (int i = 0; i < 4; i++)
                     {
                         ColorF fill = i < score ? lit : Colors.Track;
-                        Box(id: i + 1, role: Role.Decoration).Height(6).Grow().Fill(fill).Radius(3);
+                        Box(id: i + 1).Decorative().Height(6).Grow().Fill(fill).Radius(3);
                     }
                 }
 
@@ -162,7 +162,7 @@ public sealed partial class FieldsPage : GalleryView
             {
                 ColorField(_colour, label: "Colour").Width(170);
                 ColorF faded = _colour.Color.Mix(Colors.Background, 0.5f);
-                Box(role: Role.Decoration)
+                Box().Decorative()
                     .Size(44)
                     .Radius(12).LinearGradient(_colour.Color, faded, 135).Border(1, Colors.Border);
             }
@@ -202,7 +202,7 @@ public sealed partial class FieldsPage : GalleryView
     }
 
     private void FieldLabel(int key, string text) =>
-        Text(text, id: key, role: Role.Decoration).FontSize(Look.Small).Bold().Muted();
+        Text(text, id: key).Decorative().FontSize(Look.Small).Bold().Muted();
 
     // Something before an @, and a dot in what follows it that isn't the last character.
     private static bool LooksLikeEmail(ReadOnlySpan<char> text)

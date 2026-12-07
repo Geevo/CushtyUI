@@ -239,7 +239,7 @@ public sealed partial class SettingsPage : GalleryView
                 {
                     using (Column().Grow().Gap(2))
                     {
-                        Text(NotificationNames[i], role: Role.Decoration).FontSize(Look.Body);
+                        Text(NotificationNames[i]).Decorative().FontSize(Look.Body);
                         Text(NotificationDescriptions[i]).FontSize(Look.Caption).Muted().Wrap();
                     }
 
@@ -263,9 +263,9 @@ public sealed partial class SettingsPage : GalleryView
     // ---- Pieces the sections share ----
 
     // A heading and a line under it, then what the group holds; known by its heading.
-    private Element<Command> SettingsGroup(string heading, string description)
+    private Element SettingsGroup(string heading, string description)
     {
-        Element<Command> group = Column(id: heading).FillWidth().Gap(14);
+        Element group = Column(id: heading).FillWidth().Gap(14);
         using (Column().Gap(3))
         {
             Text(heading).FontSize(Look.Heading).Bold();
@@ -276,10 +276,10 @@ public sealed partial class SettingsPage : GalleryView
     }
 
     // A label above its control, and a hint under the label; known by its label.
-    private Element<Command> LabelledField(string label, string hint = "")
+    private Element LabelledField(string label, string hint = "")
     {
-        Element<Command> field = Column(id: label).FillWidth().Gap(6);
-        Text(label, role: Role.Decoration).FontSize(Look.Small).Bold();
+        Element field = Column(id: label).FillWidth().Gap(6);
+        Text(label).Decorative().FontSize(Look.Small).Bold();
         if (hint.Length > 0)
         {
             Text(hint).FontSize(Look.Caption).Muted().Wrap();
@@ -290,7 +290,7 @@ public sealed partial class SettingsPage : GalleryView
 
     // A small coloured dot before a line of status.
     private void StatusDot(ColorF color) =>
-        Box(role: Role.Decoration).Size(8).Fill(color).Radius(4);
+        Box().Decorative().Size(8).Fill(color).Radius(4);
 
     // Your initials on your colour, your name and role beside them.
     private void Avatar()
@@ -301,7 +301,7 @@ public sealed partial class SettingsPage : GalleryView
         ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : "No name";
         using (Row().Pad(8, 4, 8, 16).Gap(10).ItemsCenter())
         {
-            using (Column(role: Role.Decoration).Size(Size).Center().Fill(fill).Radius(Size / 2))
+            using (Column().Decorative().Size(Size).Center().Fill(fill).Radius(Size / 2))
             {
                 Text(initials).FontSize(Size * 0.36f).Bold().TextColor(Avatars.TextColorOn(fill));
             }
