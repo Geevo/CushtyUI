@@ -102,47 +102,46 @@ public sealed partial class GalleryApp : UiApp
 
     public Page CurrentPage => _page;
     public int Accent => _accent;
-    internal ToastState Toasts => _toasts;
+    internal new ToastState Toasts => _toasts;
 
     // What the tests drive on the pages that have them.
     internal CustomPage Custom => _custom ??= new CustomPage(this);
     internal ListsPage Lists => _lists ??= new ListsPage(this);
     internal MailPage Mail => _mail ??= new MailPage(this);
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        ui.Root.Fill(theme.Background);
-        ui.Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
-        Glow(ui);
-        if (ui.CustomFrame)
+        Root.Fill(Colors.Background);
+        Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
+        Glow();
+        if (CustomFrame)
         {
-            TitleBar(ui);
+            RenderTitleBar();
         }
 
-        using (ui.Row().FillWidth().Grow())
+        using (Row().FillWidth().Grow())
         {
-            Sidebar(ui);
+            Sidebar();
             // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over
             // the last; the frame clips them, so neither moves over the sidebar.
-            Edges pagePadding = ui.ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
-            using (ui.Column().FillHeight().Grow().Clip())
-            using (ui.Column(id: (int)_page + 1000)
-                .FillWidth().Grow().Padding(pagePadding).AlignItems(Align.Center).Scroll(ScrollMode.Vertical)
+            Edges pagePadding = ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
+            using (Column().FillHeight().Grow().Clip())
+            using (Column(id: (int)_page + 1000)
+                .FillWidth().Grow().Padding(pagePadding).ItemsCenter().ScrollY()
                 .Scrollbars()
                 .Morph(1).Transition(PageTransition()))
-            using (ui.Column().MaxWidth(1060).FillWidth().Gap(28))
+            using (Column().MaxWidth(1060).FillWidth().Gap(28))
             {
-                ShowPage(ui);
+                ShowPage();
             }
         }
 
         if (_code >= 0)
         {
-            CodeDialog(ui);
+            CodeDialog();
         }
 
-        ui.Toasts(_toasts, ToastChangedCommand);
+        Toasts(_toasts, ToastChangedCommand);
     }
 
     // The example whose code is open over the page, -1 for none, and that code.
@@ -173,114 +172,113 @@ public sealed partial class GalleryApp : UiApp
     }
 
     // The code of an example, as the app was built from it: where it is, then the code, which scrolls.
-    private void CodeDialog(Ui<Command> ui)
+    private void CodeDialog()
     {
-        Theme theme = ui.Theme;
         CodeBehind.Spot spot = CodeBehind.SpotFor(_code);
         RichTextStyle style = GalleryFonts.Code is FontId mono ? new RichTextStyle { Code = mono } : default;
-        using (ui.Dialog(label: spot.Label)
-            .Width(ui.ByWidth(Wide, 760, 920)).MaxWidth(920).Gap(14)
+        using (Dialog(label: spot.Label)
+            .Width(ByWidth(Wide, 760, 920)).MaxWidth(920).Gap(14)
             .OnDismiss(CloseCodeCommand))
         {
-            using (ui.Row().Gap(12).AlignItems(Align.Center))
+            using (Row().Gap(12).ItemsCenter())
             {
-                using (ui.Column().Grow().Gap(2))
+                using (Column().Grow().Gap(2))
                 {
-                    ui.DialogTitle(spot.Title);
+                    DialogTitle(spot.Title);
                     ReadOnlySpan<char> where = spot.Line > 0
-                        ? ui.Format($"Pages/{spot.File}, from line {spot.Line}")
-                        : ui.Format($"Pages/{spot.File}, the whole page");
-                    ui.Text(where).FontSize(Look.Small).TextColor(theme.MutedText);
+                        ? Format($"Pages/{spot.File}, from line {spot.Line}")
+                        : Format($"Pages/{spot.File}, the whole page");
+                    Text(where).FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
 
-                ui.Button(CopyCodeCommand, "Copy");
-                ui.Button(CloseCodeCommand, "Close", ButtonKind.Primary).Default();
+                Button(CopyCodeCommand, "Copy");
+                Button(CloseCodeCommand, "Close", ButtonKind.Primary).Default();
             }
 
             // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code,
             // and its code keeps out from under the bars.
-            ui.CodeBlock(_codeText, "cs", style)
+            CodeBlock(_codeText, "cs", style)
                 .MaxHeight(560)
-                .Scroll(ScrollMode.Both)
+                .ScrollBoth()
                 .Scrollbars(gutter: true);
         }
     }
 
-    private void ShowPage(Ui<Command> ui)
+    private void ShowPage()
     {
         switch (_page)
         {
             case Page.Home:
-                (_home ??= new HomePage(this)).Render(ui);
+                Show(_home ??= new HomePage(this));
                 break;
             case Page.Text:
-                (_text ??= new TextPage()).Render(ui);
+                Show(_text ??= new TextPage());
                 break;
             case Page.Buttons:
-                (_buttons ??= new ButtonsPage(this)).Render(ui);
+                Show(_buttons ??= new ButtonsPage(this));
                 break;
             case Page.Fields:
-                (_fields ??= new FieldsPage()).Render(ui);
+                Show(_fields ??= new FieldsPage());
                 break;
             case Page.Rich:
-                (_rich ??= new RichPage(this)).Render(ui);
+                Show(_rich ??= new RichPage(this));
                 break;
             case Page.Lists:
-                Lists.Render(ui);
+                Show(Lists);
                 break;
             case Page.Layout:
-                (_layout ??= new LayoutPage(this)).Render(ui);
+                Show(_layout ??= new LayoutPage(this));
                 break;
             case Page.Menus:
-                (_menus ??= new MenusPage()).Render(ui);
+                Show(_menus ??= new MenusPage());
                 break;
             case Page.Dialogs:
-                Dialogs.Render(ui);
+                Show(Dialogs);
                 break;
             case Page.Drawing:
-                (_drawing ??= new DrawingPage(this)).Render(ui);
+                Show(_drawing ??= new DrawingPage(this));
                 break;
             case Page.Motion:
-                (_motionPage ??= new MotionPage(this)).Render(ui);
+                Show(_motionPage ??= new MotionPage(this));
                 break;
             case Page.Drag:
-                (_drag ??= new DragPage(Drag, this)).Render(ui);
+                Show(_drag ??= new DragPage(Drag, this));
                 break;
             case Page.Custom:
-                Custom.Render(ui);
+                Show(Custom);
                 break;
             case Page.Board:
-                (_board ??= new BoardPage(this)).Render(ui);
+                Show(_board ??= new BoardPage(this));
                 break;
             case Page.Inbox:
-                (_inbox ??= new InboxPage(this)).Render(ui);
+                Show(_inbox ??= new InboxPage(this));
                 break;
             case Page.Files:
-                (_files ??= new FilesPage(this)).Render(ui);
+                Show(_files ??= new FilesPage(this));
                 break;
             case Page.Editor:
-                (_editor ??= new EditorPage(this)).Render(ui);
+                Show(_editor ??= new EditorPage(this));
                 break;
             case Page.Stocks:
-                (_stocks ??= new StocksPage(_toasts, Tree, Drag)).Render(ui);
+                Show(_stocks ??= new StocksPage(_toasts, Tree, Drag));
                 break;
             case Page.Rmm:
-                (_rmm ??= new RmmPage(_toasts, ScrollToRow)).Render(ui);
+                Show(_rmm ??= new RmmPage(_toasts, ScrollToRow));
                 break;
             case Page.Chat:
-                (_chat ??= new ChatPage(this)).Render(ui);
+                Show(_chat ??= new ChatPage(this));
                 break;
             case Page.Mail:
-                Mail.Render(ui);
+                Show(Mail);
                 break;
             case Page.Settings:
-                (_settings ??= new SettingsPage(_toasts)).Render(ui);
+                Show(_settings ??= new SettingsPage(_toasts));
                 break;
             case Page.Glass:
-                (_glass ??= new GlassPage(this)).Render(ui);
+                Show(_glass ??= new GlassPage(this));
                 break;
             case Page.Springs:
-                (_springs ??= new SpringsPage(this)).Render(ui);
+                Show(_springs ??= new SpringsPage(this));
                 break;
         }
     }
@@ -299,84 +297,81 @@ public sealed partial class GalleryApp : UiApp
     }
 
     // Two soft pools of the accent and its partner behind everything, which the glass sidebar bends.
-    private void Glow(Ui<Command> ui)
+    private void Glow()
     {
-        Theme theme = ui.Theme;
-        float alpha = theme.IsDark ? 0.30f : 0.22f;
-        ColorF accent = theme.Accent;
+        float alpha = Colors.IsDark ? 0.30f : 0.22f;
+        ColorF accent = Colors.Accent;
         ColorF partner = Look.Partner(_accent);
-        ui.Box(role: Role.Decoration)
+        Box(role: Role.Decoration)
             .Size(900).Absolute(-260, -320)
             .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
-        ui.Box(role: Role.Decoration)
+        Box(role: Role.Decoration)
             .Size(720).Absolute(-200, 420)
             .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
-        ui.Box(role: Role.Decoration).Size(900).Absolute(Width - 520, -360).Radius(450)
+        Box(role: Role.Decoration).Size(900).Absolute(Width - 520, -360).Radius(450)
             .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
     }
 
     // Below 1200 px, at the window's smallest, the page takes room from the margins.
-    // Under this the Gallery narrows its padding and stacks what sits side by side (ui.Below, ui.ByWidth).
+    // Under this the Gallery narrows its padding and stacks what sits side by side (Below, ByWidth).
     internal const float Wide = 1200;
 
     // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
-    private static void TitleBar(Ui<Command> ui)
+    private void RenderTitleBar()
     {
-        Theme theme = ui.Theme;
-        using (ui.TitleBar().Padding(new Edges(16, 0, 0, 0)))
+        using (TitleBar().Pad(16, 0, 0, 0))
         {
-            ui.WindowButtons(TitleBarSide.Start);
-            ui.Text("gpu-cs · Gallery").Grow().FontSize(Look.Small).TextColor(theme.Text);
-            ui.WindowButtons();
+            WindowButtons(TitleBarSide.Start);
+            Text("gpu-cs · Gallery").Grow().FontSize(Look.Small).TextColor(Colors.Text);
+            WindowButtons();
         }
     }
 
-    private void Sidebar(Ui<Command> ui)
+    private void Sidebar()
     {
-        Theme theme = ui.Theme;
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
-        using (ui.Column().Width(248).FillHeight().Padding(14))
-        using (ui.Column().Grow().Padding(new Edges(14, 18, 14, 14)).Gap(14).Radius(Look.PanelRadius).Glass())
+        using (Column().Width(248).FillHeight().Pad(14))
+        using (Column().Grow().Pad(14, 18, 14, 14).Gap(14).Radius(Look.PanelRadius).Glass())
         {
             // The mark and the name.
-            using (ui.Row().Padding(6, 2).Gap(12).AlignItems(Align.Center))
+            using (Row().Pad(6, 2).Gap(12).ItemsCenter())
             {
-                using (ui.Column(role: Role.Decoration).Size(36).Center().Radius(11)
-                    .LinearGradient(theme.Accent, Look.Partner(_accent), 135)
-                    .Shadow(0, 6, 16, theme.Accent.WithAlpha(0.35f)))
+                using (Column(role: Role.Decoration).Size(36).Center().Radius(11)
+                    .LinearGradient(Colors.Accent, Look.Partner(_accent), 135)
+                    .Shadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f)))
                 {
-                    ui.Icon(Look.Sparkle).Size(20).TextColor(theme.OnAccent);
+                    Icon(Look.Sparkle).Size(20).TextColor(Colors.OnAccent);
                 }
 
-                using (ui.Column().Gap(1))
+                using (Column().Gap(1))
                 {
-                    ui.Text("gpu-cs").FontSize(Look.Lead).Bold();
-                    ui.Text("Gallery").FontSize(Look.Caption).TextColor(theme.MutedText);
+                    Text("gpu-cs").FontSize(Look.Lead).Bold();
+                    Text("Gallery").FontSize(Look.Caption).TextColor(Colors.MutedText);
                 }
             }
 
             // Search.
             // A faint wash over the glass: white in the dark theme, black in the light.
-            ColorF searchFill = theme.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
-            using (ui.Row()
-                .Height(36).Padding(10, 0).Gap(8).AlignItems(Align.Center)
-                .Fill(searchFill).Radius(Look.ControlRadius).Border(1, theme.Border).RingsFocus())
+            ColorF searchFill = Colors.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
+            using (Row()
+                .Height(36).PadX(10).Gap(8).ItemsCenter()
+                .Fill(searchFill).Radius(Look.ControlRadius).Border(1, Colors.Border).RingsFocus())
             {
-                ui.Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
-                ui.TextField(_search, "Search pages", id: "search", label: "Search pages")
-                    .Grow().Padding(0, 6)
+                Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                TextField(_search, "Search pages", id: "search", label: "Search pages")
+                    .Grow().PadY(6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
-                    ui.Text("Ctrl K", role: Role.Decoration)
-                        .Padding(6, 2)
-                        .Radius(6).Border(1, theme.Border).FontSize(Look.Caption - 1).TextColor(theme.MutedText);
+                    Text("Ctrl K", role: Role.Decoration)
+                        .Pad(6, 2)
+                        .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).TextColor(Colors.MutedText);
                 }
             }
 
             // The pages, by group.
-            using (ui.Column().Grow().Gap(2).Scroll(ScrollMode.Vertical))
+            using (Column().Grow().Gap(2).ScrollY())
             {
                 ReadOnlySpan<char> query = _search.Text.Trim();
                 string group = "";
@@ -392,57 +387,57 @@ public sealed partial class GalleryApp : UiApp
                     if (entry.Group != group)
                     {
                         group = entry.Group;
-                        ui.Text(group, id: 500 + i, role: Role.Decoration)
-                            .Padding(new Edges(10, 14, 10, 6))
-                            .FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+                        Text(group, id: 500 + i, role: Role.Decoration)
+                            .Pad(10, 14, 10, 6)
+                            .FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
                     }
 
-                    NavItem(ui, i, entry);
+                    NavItem(i, entry);
                     shown++;
                 }
 
                 if (shown == 0)
                 {
-                    ui.Text("No page matches.")
-                        .Padding(10, 8)
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text("No page matches.")
+                        .Pad(10, 8)
+                        .FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
             }
 
             // Look: light, dark or system, and the accent.
-            using (ui.Column()
-                .Padding(new Edges(4, 12, 4, 4)).Gap(12)
-                .Border(new Edges(0, 1, 0, 0), theme.Border))
+            using (Column()
+                .Pad(4, 12, 4, 4).Gap(12)
+                .Border(new Edges(0, 1, 0, 0), Colors.Border))
             {
-                using (ui.Segmented(label: "Appearance"))
+                using (Segmented(label: "Appearance"))
                 {
                     for (int i = 0; i < Modes.Length; i++)
                     {
-                        ui.Segment(_mode == i, PickModeCommand(i), Modes[i], id: i + 1).Grow();
+                        Segment(_mode == i, PickModeCommand(i), Modes[i], id: i + 1).Grow();
                     }
                 }
 
-                using (ui.Segmented(label: "Page transition"))
+                using (Segmented(label: "Page transition"))
                 {
                     for (int i = 0; i < Motions.Length; i++)
                     {
-                        ui.Segment(_motion == i, PickMotionCommand(i), Motions[i], id: i + 1).Grow();
+                        Segment(_motion == i, PickMotionCommand(i), Motions[i], id: i + 1).Grow();
                     }
                 }
 
-                using (ui.Row(role: Role.RadioGroup, label: "Accent").Gap(8).AlignItems(Align.Center))
+                using (Row(role: Role.RadioGroup, label: "Accent").Gap(8).ItemsCenter())
                 {
                     for (int accent = 0; accent < Look.Accents.Length; accent++)
                     {
                         bool on = accent == _accent;
-                        ColorF ring = on ? theme.Text : ColorF.Transparent;
+                        ColorF ring = on ? Colors.Text : ColorF.Transparent;
                         string name = Look.AccentNames[accent];
-                        using (ui.Column(id: accent + 1, label: name)
+                        using (Column(id: accent + 1, label: name)
                             .Size(26).Center()
                             .Radius(13).Border(2, ring)
                             .Tooltip(name).OnClick(PickAccentCommand(accent)).Role(Role.RadioButton, on))
                         {
-                            ui.Box(role: Role.Decoration).Size(18).Fill(Look.Accents[accent]).Radius(9);
+                            Box(role: Role.Decoration).Size(18).Fill(Look.Accents[accent]).Radius(9);
                         }
                     }
                 }
@@ -450,22 +445,21 @@ public sealed partial class GalleryApp : UiApp
         }
     }
 
-    private void NavItem(Ui<Command> ui, int key, in Entry entry)
+    private void NavItem(int key, in Entry entry)
     {
-        Theme theme = ui.Theme;
         bool selected = entry.Page == _page;
-        float selectedAlpha = theme.IsDark ? 0.20f : 0.12f;
-        ColorF fill = selected ? theme.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
-        ColorF hoverFill = selected ? fill : theme.Hover;
-        ColorF iconColor = selected ? theme.AccentText : theme.MutedText;
-        using (ui.Row(id: key + 1, label: entry.Name)
-            .Padding(10, 8).Gap(11).AlignItems(Align.Center)
-            .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
+        float selectedAlpha = Colors.IsDark ? 0.20f : 0.12f;
+        ColorF fill = selected ? Colors.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
+        ColorF hoverFill = selected ? fill : Colors.Hover;
+        ColorF iconColor = selected ? Colors.AccentText : Colors.MutedText;
+        using (Row(id: key + 1, label: entry.Name)
+            .Pad(10, 8).Gap(11).ItemsCenter()
+            .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
             .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
         {
-            ui.Icon(entry.Icon, role: Role.Decoration).Size(18).TextColor(iconColor);
-            ui.Text(entry.Name, role: Role.Decoration)
-                .FontSize(Look.Small + 0.5f).TextColor(theme.Text).Bold(selected);
+            Icon(entry.Icon, role: Role.Decoration).Size(18).TextColor(iconColor);
+            Text(entry.Name, role: Role.Decoration)
+                .FontSize(Look.Small + 0.5f).TextColor(Colors.Text).Bold(selected);
         }
     }
 

@@ -341,4 +341,40 @@ public class UiAnalyzerTests
         private readonly Palette _palette = new();
         private static Palette NextPalette() => new();
         """);
+
+    [Test]
+    public async Task UiViewChecksRunWithoutUiPrefix()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
+            private sealed class SampleView : UiView<M>
+            {
+                private int _count;
+
+                protected override void Render()
+                {
+                    using (Column().Gap(8))
+                    {
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Text("item");
+                        }
+
+                        using (Box())
+                        {
+                        }
+
+                        Row().Gap(4);
+                        Text($"{_count} items");
+                        using (Row(id: 1).Gap(4))
+                        {
+                            Text("ok");
+                        }
+                    }
+                }
+            }
+            """);
+
+        string[] ids = [.. found.Select(diagnostic => diagnostic.Id).Order()];
+        await Assert.That(ids).IsEquivalentTo(["GPUCS004", "GPUCS008", "GPUCS009"]);
+    }
 }

@@ -2,11 +2,11 @@
 // and what gpu-cs is good at, each a way into its page.
 
 using GpuCs;
+using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.UI;
-using static Parts;
 
-public sealed partial class HomePage(GalleryApp app)
+public sealed partial class HomePage(GalleryApp app) : GalleryView
 {
     private readonly GalleryApp _app = app;
     private readonly SliderState _heroLevel = new(0, 100, 68, step: 1);
@@ -48,83 +48,81 @@ public sealed partial class HomePage(GalleryApp app)
             Page.Drawing),
     ];
 
-    public void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Hero(ui);
-        Numbers(ui);
-        using (ui.Column().Gap(16))
+        Hero();
+        Numbers();
+        using (Column().Gap(16))
         {
-            using (ui.Row().AlignItems(Align.End))
+            using (Row().ItemsEnd())
             {
-                using (ui.Column().Grow().Gap(4))
+                using (Column().Grow().Gap(4))
                 {
-                    ui.Text("What it does well").FontSize(Look.Heading + 4).Bold();
-                    ui.Text("Each card opens a page that shows it working.")
-                        .FontSize(Look.Body).TextColor(ui.Theme.MutedText);
+                    Text("What it does well").FontSize(Look.Heading + 4).Bold();
+                    Text("Each card opens a page that shows it working.")
+                        .FontSize(Look.Body).TextColor(Colors.MutedText);
                 }
             }
 
-            using (ui.Grid().Gap(16).Columns(3))
+            using (Grid().Gap(16).Columns(3))
             {
                 for (int i = 0; i < Features.Length; i++)
                 {
-                    FeatureCard(ui, i, Features[i]);
+                    FeatureCard(i, Features[i]);
                 }
             }
         }
     }
 
-    private void Hero(Ui<Command> ui)
+    private void Hero()
     {
-        Theme theme = ui.Theme;
         ColorF white = new(1, 1, 1);
-        Axis direction = ui.ByWidth(GalleryApp.Wide, Axis.Column, Axis.Row);
-        Align align = ui.ByWidth(GalleryApp.Wide, Align.Start, Align.Center);
-        ColorF from = theme.Accent.ReadableOn(white, 7f);
+        Axis direction = ByWidth(GalleryApp.Wide, Axis.Column, Axis.Row);
+        Align align = ByWidth(GalleryApp.Wide, Align.Start, Align.Center);
+        ColorF from = Colors.Accent.ReadableOn(white, 7f);
         ColorF to = Look.Partner(_app.Accent).ReadableOn(white, 7f);
-        ColorF shadow = theme.Accent.WithAlpha(theme.IsDark ? 0.30f : 0.28f);
-        using (ui.Column()
-            .Padding(new Edges(52, 52, 40, 52)).Gap(40).AlignItems(align)
+        ColorF shadow = Colors.Accent.WithAlpha(Colors.IsDark ? 0.30f : 0.28f);
+        using (Column()
+            .Pad(52, 52, 40, 52).Gap(40).AlignItems(align)
             .Radius(28).Clip().Direction(direction).LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
         {
             // Light in the gradient, for the glass to bend: a bright pool, a dark one, and two rings.
             ColorF dusk = new(0.05f, 0.02f, 0.2f, 0.35f);
-            ui.Box(role: Role.Decoration)
+            Box(role: Role.Decoration)
                 .Size(420).Absolute(560, -140)
                 .Radius(210).RadialGradient(white.WithAlpha(0.45f), white.WithAlpha(0), toEdges: true);
-            ui.Box(role: Role.Decoration)
+            Box(role: Role.Decoration)
                 .Size(260).Absolute(820, 170)
                 .Radius(130).RadialGradient(dusk, dusk.WithAlpha(0), toEdges: true);
-            ui.Box(role: Role.Decoration)
+            Box(role: Role.Decoration)
                 .Size(320).Absolute(640, 40)
                 .Radius(160).Border(1.5f, white.WithAlpha(0.28f));
-            ui.Box(role: Role.Decoration)
+            Box(role: Role.Decoration)
                 .Size(200).Absolute(700, 100)
                 .Radius(100).Border(1.5f, white.WithAlpha(0.18f));
 
-            using (ui.Column().Grow().Gap(20))
+            using (Column().Grow().Gap(20))
             {
-                using (ui.Row()
-                    .Padding(10, 5).Gap(6).AlignItems(Align.Center).AlignSelf(Align.Start)
+                using (Row()
+                    .Pad(10, 5).Gap(6).ItemsCenter().SelfStart()
                     .Fill(white.WithAlpha(0.18f)).Radius(99).Border(1, white.WithAlpha(0.25f)))
                 {
-                    ui.Icon(Look.Sparkle, role: Role.Decoration).Size(13).TextColor(white);
-                    ui.Text("The gpu-cs gallery").FontSize(Look.Caption).Bold().TextColor(white);
+                    Icon(Look.Sparkle, role: Role.Decoration).Size(13).TextColor(white);
+                    Text("The gpu-cs gallery").FontSize(Look.Caption).Bold().TextColor(white);
                 }
 
-                ui.Text("Every pixel,\non the GPU.")
+                Text("Every pixel,\non the GPU.")
                     .FontSize(Look.Display).Bold().TextColor(white).LineHeight(1.04f);
-                ui.Text(
+                Text(
                     "A C# UI toolkit with springs on the render thread, glass that bends what is behind it, "
                         + "and lists that scroll 100,000 rows without allocating a byte.")
                     .MaxWidth(500)
                     .FontSize(Look.Lead + 1).TextColor(white.WithAlpha(0.88f)).Wrap().LineHeight(1.5f);
-                using (ui.Row().Padding(new Edges(0, 8, 0, 0)).Gap(12))
+                using (Row().Pad(0, 8, 0, 0).Gap(12))
                 {
-                    ColorF darkAccent = theme.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
-                    PillButton(ui, 1, "Explore components", Look.Arrow, GoCommand(Page.Text), white, darkAccent);
+                    ColorF darkAccent = Colors.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
+                    PillButton(1, "Explore components", Look.Arrow, GoCommand(Page.Text), white, darkAccent);
                     PillButton(
-                        ui,
                         2,
                         "Showcase apps",
                         null,
@@ -136,51 +134,50 @@ public sealed partial class HomePage(GalleryApp app)
             }
 
             // Real controls on glass: they work, and the glass bends the light behind them.
-            GlassStyle heroGlass = theme.Glass with
+            GlassStyle heroGlass = Colors.Glass with
             {
                 Tint = new ColorF(1, 1, 1, 0.14f),
                 Rim = new ColorF(1, 1, 1, 0.6f),
                 Shadow = new BoxShadow(0, 18, 40, new ColorF(0.05f, 0.02f, 0.15f, 0.30f)),
             };
-            using (ui.Column().Width(300).Padding(22).Gap(18).Radius(24).Glass(heroGlass))
+            using (Column().Width(300).Pad(22).Gap(18).Radius(24).Glass(heroGlass))
             {
-                using (ui.Row().Gap(12).AlignItems(Align.Center))
+                using (Row().Gap(12).ItemsCenter())
                 {
-                    using (ui.Column(role: Role.Decoration)
+                    using (Column(role: Role.Decoration)
                         .Size(40).Center()
                         .Fill(white.WithAlpha(0.22f)).Radius(12))
                     {
-                        ui.Icon(Look.Bolt).Size(20).TextColor(white);
+                        Icon(Look.Bolt).Size(20).TextColor(white);
                     }
 
-                    using (ui.Column().Grow().Gap(2))
+                    using (Column().Grow().Gap(2))
                     {
-                        ui.Text("Boost").Bold().TextColor(white);
+                        Text("Boost").Bold().TextColor(white);
                         string state = _heroOn ? "On, at full speed" : "Off";
-                        ui.Text(state).FontSize(Look.Caption).TextColor(white.WithAlpha(0.9f));
+                        Text(state).FontSize(Look.Caption).TextColor(white.WithAlpha(0.9f));
                     }
 
-                    ui.Switch(_heroOn, BoostCommand, label: "Boost");
+                    Switch(_heroOn, BoostCommand, label: "Boost");
                 }
 
-                using (ui.Column().Gap(10))
+                using (Column().Gap(10))
                 {
-                    using (ui.Row())
+                    using (Row())
                     {
-                        ui.Text("Level").Grow().FontSize(Look.Small).TextColor(white.WithAlpha(0.92f));
-                        ui.Text($"{_heroLevel.Value:0}%").FontSize(Look.Small).Bold().TextColor(white);
+                        Text("Level").Grow().FontSize(Look.Small).TextColor(white.WithAlpha(0.92f));
+                        Text($"{_heroLevel.Value:0}%").FontSize(Look.Small).Bold().TextColor(white);
                     }
 
-                    ui.Slider(_heroLevel, label: "Level").FillWidth();
+                    Slider(_heroLevel, label: "Level").FillWidth();
                 }
 
-                ui.Progress((float)(_heroLevel.Value / 100), label: "Level shown as progress").FillWidth();
+                Progress((float)(_heroLevel.Value / 100), label: "Level shown as progress").FillWidth();
             }
         }
     }
 
-    private static void PillButton(
-        Ui<Command> ui,
+    private void PillButton(
         int key,
         string label,
         VectorPath? icon,
@@ -190,113 +187,111 @@ public sealed partial class HomePage(GalleryApp app)
         ColorF border = default)
     {
         float borderWidth = border.A > 0 ? 1 : 0;
-        using (ui.Row(id: key, role: Role.Button, label: label)
-            .Padding(20, 11).Gap(8).AlignItems(Align.Center)
+        using (Row(id: key, role: Role.Button, label: label)
+            .Pad(20, 11).Gap(8).ItemsCenter()
             .Fill(fill).HoverFill(fill.Mix(text, 0.08f)).PressedFill(fill.Mix(text, 0.16f)).Radius(99)
             .Border(borderWidth, border)
             .OnClick(click))
         {
-            ui.Text(label, role: Role.Decoration).Bold().TextColor(text);
+            Text(label, role: Role.Decoration).Bold().TextColor(text);
             if (icon != null)
             {
-                ui.Icon(icon, role: Role.Decoration).Size(16).TextColor(text);
+                Icon(icon, role: Role.Decoration).Size(16).TextColor(text);
             }
         }
     }
 
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
-    private void Numbers(Ui<Command> ui)
+    private void Numbers()
     {
-        using (ui.Grid().Gap(16).Columns(ui.ByWidth(GalleryApp.Wide, 2, 4)))
+        using (Grid().Gap(16).Columns(ByWidth(GalleryApp.Wide, 2, 4)))
         {
-            Number(ui, 1, GalleryApp.Pages.Length - 1, "pages to explore", Look.Layout);
-            NumberRenders(ui);
-            NumberLastRender(ui);
-            NumberBytes(ui);
+            Number(1, GalleryApp.Pages.Length - 1, "pages to explore", Look.Layout);
+            NumberRenders();
+            NumberLastRender();
+            NumberBytes();
         }
     }
 
-    private static Element<Command> Tile(Ui<Command> ui, int key, VectorPath icon)
+    private Element<Command> Tile(int key, VectorPath icon)
     {
-        Theme theme = ui.Theme;
-        Element<Command> tile = ui.Column(id: key)
-            .Padding(20).Gap(6)
-            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border);
-        ColorF iconFill = theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f);
-        using (ui.Column(role: Role.Decoration).Size(32).Center().Fill(iconFill).Radius(9))
+        Element<Command> tile = Column(id: key)
+            .Pad(20).Gap(6)
+            .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
+        ColorF iconFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
+        using (Column(role: Role.Decoration).Size(32).Center().Fill(iconFill).Radius(9))
         {
-            ui.Icon(icon).Size(17).TextColor(theme.AccentText);
+            Icon(icon).Size(17).TextColor(Colors.AccentText);
         }
 
         return tile;
     }
 
-    private static void Number(Ui<Command> ui, int key, int value, string caption, VectorPath icon)
+    private void Number(int key, int value, string caption, VectorPath icon)
     {
-        using (Tile(ui, key, icon))
+        using (Tile(key, icon))
         {
-            ui.Text($"{value}").Padding(new Edges(0, 8, 0, 0)).FontSize(28).Bold();
-            ui.Text(caption).FontSize(Look.Small).TextColor(ui.Theme.MutedText);
+            Text($"{value}").Pad(0, 8, 0, 0).FontSize(28).Bold();
+            Text(caption).FontSize(Look.Small).TextColor(Colors.MutedText);
         }
     }
 
-    private void NumberRenders(Ui<Command> ui)
+    private void NumberRenders()
     {
-        using (Tile(ui, 2, Look.Wave))
+        using (Tile(2, Look.Wave))
         {
-            ui.Text($"{_app.RenderStats.RenderCount + 1}").Padding(new Edges(0, 8, 0, 0)).FontSize(28).Bold();
-            ui.Text("renders so far, this one too").FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap();
+            Text($"{_app.RenderStats.RenderCount + 1}").Pad(0, 8, 0, 0).FontSize(28).Bold();
+            Text("renders so far, this one too").FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
         }
     }
 
-    private void NumberLastRender(Ui<Command> ui)
+    private void NumberLastRender()
     {
-        using (Tile(ui, 3, Look.Bolt))
+        using (Tile(3, Look.Bolt))
         {
-            ui.Text($"{_app.RenderStats.LastUpdateMs:0.00} ms")
-                .Padding(new Edges(0, 8, 0, 0))
+            Text($"{_app.RenderStats.LastUpdateMs:0.00} ms")
+                .Pad(0, 8, 0, 0)
                 .FontSize(28).Bold();
-            ui.Text("to build and lay out the last one")
-                .FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap();
+            Text("to build and lay out the last one")
+                .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
         }
     }
 
-    private void NumberBytes(Ui<Command> ui)
+    private void NumberBytes()
     {
-        using (Tile(ui, 4, Look.Chip))
+        using (Tile(4, Look.Chip))
         {
-            ui.Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B")
-                .Padding(new Edges(0, 8, 0, 0))
+            Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B")
+                .Pad(0, 8, 0, 0)
                 .FontSize(28).Bold();
-            ui.Text("allocated by the last one").FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap();
+            Text("allocated by the last one").FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
         }
     }
 
-    private void FeatureCard(Ui<Command> ui, int card, in Feature feature)
+    private void FeatureCard(int card, in Feature feature)
     {
-        Theme theme = ui.Theme;
-        ColorF hoverFill = theme.IsDark ? theme.RaisedSurface : theme.Surface.Mix(theme.Accent, 0.03f);
-        using (ui.Column(id: card + 1, role: Role.Link, label: feature.Title)
-            .Padding(22).Gap(10)
-            .Fill(theme.Surface).HoverFill(hoverFill).PressedFill(theme.RaisedSurface).Radius(Look.CardRadius)
-            .Border(1, theme.Border)
+        ColorF hoverFill = Colors.IsDark ? Colors.RaisedSurface : Colors.Surface.Mix(Colors.Accent, 0.03f);
+        using (Column(id: card + 1, role: Role.Link, label: feature.Title)
+            .Pad(22).Gap(10)
+            .Fill(Colors.Surface).HoverFill(hoverFill).PressedFill(Colors.RaisedSurface).Radius(Look.CardRadius)
+            .Border(1, Colors.Border)
             .OnClick(GoCommand(feature.Page)))
         {
-            using (ui.Row().AlignItems(Align.Center))
+            using (Row().ItemsCenter())
             {
-                using (ui.Column(role: Role.Decoration)
+                using (Column(role: Role.Decoration)
                     .Size(40).Center()
-                    .Radius(12).LinearGradient(theme.Accent, Look.Partner(_app.Accent), 135))
+                    .Radius(12).LinearGradient(Colors.Accent, Look.Partner(_app.Accent), 135))
                 {
-                    ui.Icon(feature.Icon).Size(20).TextColor(theme.OnAccent);
+                    Icon(feature.Icon).Size(20).TextColor(Colors.OnAccent);
                 }
 
-                ui.Spacer();
-                ui.Icon(Look.Arrow, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
+                Spacer();
+                Icon(Look.Arrow, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
             }
 
-            ui.Text(feature.Title).Padding(new Edges(0, 6, 0, 0)).FontSize(Look.Lead).Bold();
-            ui.Text(feature.Text).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
+            Text(feature.Title).Pad(0, 6, 0, 0).FontSize(Look.Lead).Bold();
+            Text(feature.Text).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.45f);
         }
     }
 

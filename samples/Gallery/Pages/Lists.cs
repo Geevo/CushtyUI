@@ -3,12 +3,12 @@
 // and tiles in a grid. Only the rows on screen are described, so a list of any length scrolls as a short one does.
 
 using GpuCs;
+using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
-using static Parts;
 
-public sealed partial class ListsPage
+public sealed partial class ListsPage : GalleryView
 {
     private readonly GalleryApp _gallery;
     private const int PeopleCount = 100_000;
@@ -267,48 +267,47 @@ public sealed partial class ListsPage
         FlattenTree();
     }
 
-    public void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        Header(ui, "COMPONENTS", "Lists and data",
+        Header("COMPONENTS", "Lists and data",
             "A hundred thousand rows in every list on this page. Only the rows on screen are described, so each " +
             "scrolls, sorts and searches as a short list does, and nothing is allocated while it scrolls.");
 
-        using (Card(ui, 2, "A virtual list",
+        using (Card(2, "A virtual list",
             "People, by surname, with a heading for each letter that starts a group. Type to search their names, " +
             "roles and cities."))
         {
-            PeopleSearch(ui, theme);
-            PeopleList(ui, theme);
+            PeopleSearch();
+            PeopleList();
             if (_shownCount == 0)
             {
-                ui.Text("No one by that name.").FontSize(Look.Small).TextColor(theme.MutedText);
+                Text("No one by that name.").FontSize(Look.Small).TextColor(Colors.MutedText);
             }
         }
 
-        using (Card(ui, 3, "A table",
+        using (Card(3, "A table",
             "Orders. Click a title to sort by it, again for the other way. Drag a title to move its column, its " +
             "edge to resize it, or double-click the edge to fit what it shows. The first column stays put as the " +
             "rest scroll sideways. Ctrl and Shift select more than one. Set the rows closer or further apart, " +
             "stripe them, or choose cells as a spreadsheet does."))
         {
-            using (ui.Row().Gap(16).AlignItems(Align.Center))
+            using (Row().Gap(16).ItemsCenter())
             {
-                using (ui.Segmented(label: "Density"))
+                using (Segmented(label: "Density"))
                 {
                     for (int i = 0; i < Densities.Length; i++)
                     {
                         bool picked = _orderTable.Density == Densities[i];
-                        ui.Segment(picked, PickDensityCommand(i), DensityNames[i], id: i + 1);
+                        Segment(picked, PickDensityCommand(i), DensityNames[i], id: i + 1);
                     }
                 }
 
-                ui.Switch(_orderTable.Striped, StripeOrdersCommand, "Striped rows");
-                ui.Switch(_orderTable.CellSelection, ChooseCellsCommand, "Choose cells");
+                Switch(_orderTable.Striped, StripeOrdersCommand, "Striped rows");
+                Switch(_orderTable.CellSelection, ChooseCellsCommand, "Choose cells");
             }
 
-            using (ui.Column().Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
-            using (Element<Command> table = ui.Table(
+            using (Column().Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
+            using (Element<Command> table = Table(
                 _orderTable,
                 OrderCount,
                 OrdersChangedCommand,
@@ -317,19 +316,19 @@ public sealed partial class ListsPage
                 VirtualWindow rows = table.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    OrderItem(ui, row);
+                    OrderItem(row);
                 }
             }
 
-            OrderStatus(ui).FontSize(Look.Small).TextColor(theme.MutedText);
+            OrderStatus().FontSize(Look.Small).TextColor(Colors.MutedText);
         }
 
-        using (Card(ui, 6, "A table read as it scrolls",
+        using (Card(6, "A table read as it scrolls",
             "Events, fifty at a time. As the rows on screen come near the last one read, the table asks for the " +
             "next fifty and shows a row saying so until they come."))
         {
-            using (ui.Column().Height(240).FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
-            using (Element<Command> table = ui.Table(
+            using (Column().Height(240).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
+            using (Element<Command> table = Table(
                 _eventTable,
                 _eventCount,
                 EventsChangedCommand,
@@ -338,75 +337,75 @@ public sealed partial class ListsPage
                 VirtualWindow rows = table.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    EventItem(ui, row);
+                    EventItem(row);
                 }
             }
 
-            EventStatus(ui).FontSize(Look.Small).TextColor(theme.MutedText);
+            EventStatus().FontSize(Look.Small).TextColor(Colors.MutedText);
         }
 
-        using (ui.Grid().Gap(16).Columns(Track.Fr(2), Track.Fr(3)))
+        using (Grid().Gap(16).Columns(Track.Fr(2), Track.Fr(3)))
         {
-            using (Card(ui, 1, "A tree",
+            using (Card(1, "A tree",
                 "A project's folders. The arrow keys move and open them; typing finds one by its name."))
             {
-                using (ui.Column()
+                using (Column()
                     .MinHeight(300).FillWidth().Grow()
-                    .Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
+                    .Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
                 {
-                    ui.TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, label: "Project");
+                    TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, label: "Project");
                 }
 
-                FolderStatus(ui).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                FolderStatus().FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
             }
 
-            using (Card(ui, 2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
+            using (Card(2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
             {
-                using (ui.Grid().Gap(12).Columns(3))
+                using (Grid().Gap(12).Columns(3))
                 {
                     for (int i = 0; i < _tiles.Length; i++)
                     {
-                        Tile(ui, i);
+                        Tile(i);
                     }
                 }
 
-                TileStatus(ui).FontSize(Look.Small).TextColor(theme.MutedText);
+                TileStatus().FontSize(Look.Small).TextColor(Colors.MutedText);
             }
         }
     }
 
     // The search box, the count it leaves and who is selected.
-    private void PeopleSearch(Ui<Command> ui, Theme theme)
+    private void PeopleSearch()
     {
-        using (ui.Row().Gap(12).AlignItems(Align.Center))
+        using (Row().Gap(12).ItemsCenter())
         {
-            using (ui.Row()
-                .Width(320).Height(38).Padding(12, 0).Gap(8).AlignItems(Align.Center)
-                .Fill(theme.Field).Radius(Look.ControlRadius).Border(1, theme.FieldBorder).RingsFocus())
+            using (Row()
+                .Width(320).Height(38).Pad(12, 0).Gap(8).ItemsCenter()
+                .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                ui.Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(theme.MutedText);
-                ui.TextField(_peopleSearch, "Search people", label: "Search people")
-                    .Grow().Padding(0)
+                Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                TextField(_peopleSearch, "Search people", label: "Search people")
+                    .Grow().Pad(0)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
                     .OnChange(FilterPeopleCommand);
             }
 
-            ui.Text($"{_shownCount:N0} of {PeopleCount:N0}").FontSize(Look.Small).TextColor(theme.MutedText);
-            ui.Spacer();
+            Text($"{_shownCount:N0} of {PeopleCount:N0}").FontSize(Look.Small).TextColor(Colors.MutedText);
+            Spacer();
             if (_person >= 0)
             {
                 ref Person person = ref _people[_person];
-                ui.Text($"Selected: {FirstNames[person.First]} {LastNames[person.Last]}")
-                    .FontSize(Look.Small).TextColor(theme.AccentText);
+                Text($"Selected: {FirstNames[person.First]} {LastNames[person.Last]}")
+                    .FontSize(Look.Small).TextColor(Colors.AccentText);
             }
         }
     }
 
-    private void PeopleList(Ui<Command> ui, Theme theme)
+    private void PeopleList()
     {
-        using (Element<Command> list = ui.Column(role: Role.List, label: "People")
-            .Height(440).FillWidth().Padding(6).Scrollbars()
-            .Radius(Look.ControlRadius).Border(1, theme.Border).Virtualize(_shownCount, PersonRow)
+        using (Element<Command> list = Column(role: Role.List, label: "People")
+            .Height(440).FillWidth().Pad(6).Scrollbars()
+            .Radius(Look.ControlRadius).Border(1, Colors.Border).Virtualize(_shownCount, PersonRow)
             .VirtualHeaders(_letters, _letterCount, LetterHeading))
         {
             VirtualWindow rows = list.RowsOnScreen;
@@ -425,128 +424,125 @@ public sealed partial class ListsPage
                     letter++;
                 }
 
-                PersonItem(ui, row, headed);
+                PersonItem(row, headed);
             }
         }
     }
 
-    private void PersonItem(Ui<Command> ui, int row, bool headed)
+    private void PersonItem(int row, bool headed)
     {
-        Theme theme = ui.Theme;
         int index = _shownPeople[row];
         ref Person person = ref _people[index];
         bool selected = index == _person;
         string first = FirstNames[person.First];
         string last = LastNames[person.Last];
-        using (ui.Column(id: row).FillWidth())
+        using (Column(id: row).FillWidth())
         {
             if (headed)
             {
-                using (ui.Row().Height(LetterHeading).Padding(12, 0).AlignItems(Align.End))
+                using (Row().Height(LetterHeading).Pad(12, 0).ItemsEnd())
                 {
-                    ui.Text(last.AsSpan(0, 1)).FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
+                    Text(last.AsSpan(0, 1)).FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
                 }
             }
 
-            ColorF fill = selected ? theme.Selection : ColorF.Transparent;
-            ColorF hoverFill = selected ? theme.Selection : theme.Hover;
-            using (ui.Row()
-                .Height(PersonRow).FillWidth().Padding(12, 0).Gap(12).AlignItems(Align.Center)
+            ColorF fill = selected ? Colors.Selection : ColorF.Transparent;
+            ColorF hoverFill = selected ? Colors.Selection : Colors.Hover;
+            using (Row()
+                .Height(PersonRow).FillWidth().Pad(12, 0).Gap(12).ItemsCenter()
                 .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
                 .OnClick(PickPersonCommand(index)).Role(Role.Option, selected))
             {
                 // An avatar: the initials on a tint of a colour picked from the name.
                 ColorF tone = Look.Accents[(person.First + person.Last) % Look.Accents.Length];
-                ColorF tint = tone.WithAlpha(theme.IsDark ? 0.28f : 0.16f);
-                using (ui.Row(role: Role.Decoration)
-                    .Size(34).AlignItems(Align.Center).Justify(Justify.Center)
+                ColorF tint = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
+                using (Row(role: Role.Decoration)
+                    .Size(34).ItemsCenter().Justify(Justify.Center)
                     .Fill(tint).Radius(17))
                 {
                     Span<char> initials = [first[0], last[0]];
-                    ui.Text(initials).FontSize(Look.Caption).Bold().TextColor(theme.Readable(tone, tint));
+                    Text(initials).FontSize(Look.Caption).Bold().TextColor(Colors.Readable(tone, tint));
                 }
 
-                using (ui.Column().Grow().Gap(2))
+                using (Column().Grow().Gap(2))
                 {
                     char initial = (char)('A' + person.Initial);
-                    ui.Text($"{first} {initial}. {last}").Bold().Ellipsis();
-                    ui.Text($"{Roles[person.Role]} · {SampleData.Cities[person.City]}")
-                        .FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                    Text($"{first} {initial}. {last}").Bold().Ellipsis();
+                    Text($"{Roles[person.Role]} · {SampleData.Cities[person.City]}")
+                        .FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
                 }
 
                 int joinedYear = 2015 + (person.Joined / 12);
-                ui.Text($"Joined {Months[person.Joined % 12]} {joinedYear}")
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                Text($"Joined {Months[person.Joined % 12]} {joinedYear}")
+                    .FontSize(Look.Small).TextColor(Colors.MutedText);
             }
         }
     }
 
-    private void OrderItem(Ui<Command> ui, int row)
+    private void OrderItem(int row)
     {
-        Theme theme = ui.Theme;
         ref Order order = ref _orders[_orderRows[row]];
         ref Person customer = ref _people[order.Customer];
-        using (ui.TableRow(_orderTable, row))
+        using (TableRow(_orderTable, row))
         {
-            ui.Text($"#{order.Number}").TextColor(theme.MutedText);
-            ui.Text($"{FirstNames[customer.First]} {LastNames[customer.Last]}");
+            Text($"#{order.Number}").TextColor(Colors.MutedText);
+            Text($"{FirstNames[customer.First]} {LastNames[customer.Last]}");
             ColorF tone = order.Status switch
             {
-                0 => theme.Success,
-                1 => theme.Accent,
-                2 => theme.Warning,
-                _ => theme.MutedText,
+                0 => Colors.Success,
+                1 => Colors.Accent,
+                2 => Colors.Warning,
+                _ => Colors.MutedText,
             };
-            using (ui.Row().Gap(6).AlignItems(Align.Center))
+            using (Row().Gap(6).ItemsCenter())
             {
-                ui.Box(role: Role.Decoration).Size(7).Fill(tone).Radius(3.5f);
-                ui.Text(Statuses[order.Status]);
+                Box(role: Role.Decoration).Size(7).Fill(tone).Radius(3.5f);
+                Text(Statuses[order.Status]);
             }
 
             // A calendar where every month has 28 days is fine for a demo.
             int month = order.Day / 28;
             int day = (order.Day % 28) + 1;
             int year = 2016 + (month / 12);
-            ui.Text($"{day} {Months[month % 12]} {year}").TextColor(theme.MutedText);
-            ui.Text($"£{order.Pence / 100}.{order.Pence % 100:D2}");
+            Text($"{day} {Months[month % 12]} {year}").TextColor(Colors.MutedText);
+            Text($"£{order.Pence / 100}.{order.Pence % 100:D2}");
         }
     }
 
-    private void Tile(Ui<Command> ui, int tile)
+    private void Tile(int tile)
     {
-        Theme theme = ui.Theme;
         bool picked = _tiles[tile];
         ColorF tone = Look.Accents[tile % Look.Accents.Length];
-        ColorF fill = theme.Field;
-        ColorF hoverFill = theme.Hover;
+        ColorF fill = Colors.Field;
+        ColorF hoverFill = Colors.Hover;
         if (picked)
         {
-            fill = tone.WithAlpha(theme.IsDark ? 0.3f : 0.16f);
-            hoverFill = tone.WithAlpha(theme.IsDark ? 0.36f : 0.22f);
+            fill = tone.WithAlpha(Colors.IsDark ? 0.3f : 0.16f);
+            hoverFill = tone.WithAlpha(Colors.IsDark ? 0.36f : 0.22f);
         }
 
         float borderWidth = picked ? 2 : 1;
-        ColorF border = picked ? tone : theme.Border;
+        ColorF border = picked ? tone : Colors.Border;
         int items = (((tile * 37) + 11) % 90) + 4; // a made-up count, 4 to 93, different for each tile
-        using (ui.Column(id: tile)
-            .Height(96).Padding(12).Gap(6)
+        using (Column(id: tile)
+            .Height(96).Pad(12).Gap(6)
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).Border(borderWidth, border)
-            .Animate(theme.Spring)
+            .Animate(Colors.Spring)
             .OnClick(ToggleTileCommand(tile)).Role(Role.Checkbox, picked))
         {
-            using (ui.Row())
+            using (Row())
             {
-                ui.Icon(TileIcons[tile % TileIcons.Length], role: Role.Decoration).Size(22).TextColor(tone);
-                ui.Spacer();
+                Icon(TileIcons[tile % TileIcons.Length], role: Role.Decoration).Size(22).TextColor(tone);
+                Spacer();
                 if (picked)
                 {
-                    ui.Icon(Look.Check, role: Role.Decoration).Size(18).TextColor(tone);
+                    Icon(Look.Check, role: Role.Decoration).Size(18).TextColor(tone);
                 }
             }
 
-            ui.Spacer();
-            ui.Text(TileNames[tile]).Bold().Ellipsis();
-            ui.Text($"{items} items").FontSize(Look.Caption).TextColor(theme.MutedText);
+            Spacer();
+            Text(TileNames[tile]).Bold().Ellipsis();
+            Text($"{items} items").FontSize(Look.Caption).TextColor(Colors.MutedText);
         }
     }
 
@@ -562,24 +558,8 @@ public sealed partial class ListsPage
         Look.TextIcon, Look.Sparkle, Look.Knob, Look.Dialog, Look.Bolt, Look.Folder,
     ];
 
-    private string OrderStatus()
-    {
-        int count = _orderTable.SelectedCount;
-        if (count == 0)
-        {
-            return "Nothing selected. Up and Down move; Shift extends; Ctrl+A selects all.";
-        }
-
-        if (count == 1)
-        {
-            return "1 order selected";
-        }
-
-        return $"{count:N0} orders selected";
-    }
-
     // The lines under the cards, written straight into the frame's text: rendering them allocates nothing.
-    private Element<Command> TileStatus(Ui<Command> ui)
+    private Element<Command> TileStatus()
     {
         int count = 0;
         foreach (bool on in _tiles)
@@ -590,10 +570,10 @@ public sealed partial class ListsPage
             }
         }
 
-        return count == 0 ? ui.Text("None picked") : ui.Text($"{count} picked");
+        return count == 0 ? Text("None picked") : Text($"{count} picked");
     }
 
-    private Element<Command> OrderStatus(Ui<Command> ui)
+    private Element<Command> OrderStatus()
     {
         int count = _orderTable.SelectedCount;
         if (_orderTable.CellSelection)
@@ -602,36 +582,36 @@ public sealed partial class ListsPage
             int column = _orderTable.FocusColumn;
             if (count == 0 || column < 0)
             {
-                return ui.Text("No cell chosen. The arrow keys move across and down.");
+                return Text("No cell chosen. The arrow keys move across and down.");
             }
 
             string title = _orderTable.Columns[column].Header;
-            return ui.Text($"{title} of order #{_orders[_orderRows[row]].Number}");
+            return Text($"{title} of order #{_orders[_orderRows[row]].Number}");
         }
 
         if (count == 0)
         {
-            return ui.Text("Nothing selected. Up and Down move; Shift extends; Ctrl+A selects all.");
+            return Text("Nothing selected. Up and Down move; Shift extends; Ctrl+A selects all.");
         }
 
-        return count == 1 ? ui.Text("1 order selected") : ui.Text($"{count:N0} orders selected");
+        return count == 1 ? Text("1 order selected") : Text($"{count:N0} orders selected");
     }
 
-    private Element<Command> FolderStatus(Ui<Command> ui)
+    private Element<Command> FolderStatus()
     {
         int selected = _folders.Selected;
         if ((uint)selected >= (uint)_treeCount) // none, or past the rows: -1 is a large uint
         {
-            return ui.Text("Nothing selected");
+            return Text("Nothing selected");
         }
 
         Node node = _treeNodes[selected];
         if (node.Children.Length > 0)
         {
-            return ui.Text($"{node.Name}: {node.Children.Length} items");
+            return Text($"{node.Name}: {node.Children.Length} items");
         }
 
-        return ui.Text(node.Name);
+        return Text(node.Name);
     }
 
     // A person clicked again is let go.
@@ -639,31 +619,31 @@ public sealed partial class ListsPage
     private void PickPerson(int person) => _person = _person == person ? -1 : person;
 
     // One event, the latest first: a few minutes apart, back from midnight.
-    private void EventItem(Ui<Command> ui, int row)
+    private void EventItem(int row)
     {
         const int MinutesApart = 3, MinutesInADay = 24 * 60;
         int minutes = MinutesInADay - 1 - (row * MinutesApart % MinutesInADay);
-        using (ui.TableRow(_eventTable, row).Begin())
+        using (TableRow(_eventTable, row).Begin())
         {
-            ui.Text($"{minutes / 60:00}:{minutes % 60:00}");
-            ui.Text($"{FirstNames[row * 7 % FirstNames.Length]} {LastNames[row * 13 % LastNames.Length]}");
-            ui.Text(EventActions[row % EventActions.Length]);
+            Text($"{minutes / 60:00}:{minutes % 60:00}");
+            Text($"{FirstNames[row * 7 % FirstNames.Length]} {LastNames[row * 13 % LastNames.Length]}");
+            Text(EventActions[row % EventActions.Length]);
         }
     }
 
-    private Element<Command> EventStatus(Ui<Command> ui)
+    private Element<Command> EventStatus()
     {
         if (_eventTable.Loading)
         {
-            return ui.Text($"{_eventCount} of {EventTotal} events read, reading the next {EventPage}");
+            return Text($"{_eventCount} of {EventTotal} events read, reading the next {EventPage}");
         }
 
         if (_eventTable.MoreToLoad)
         {
-            return ui.Text($"{_eventCount} of {EventTotal} events read");
+            return Text($"{_eventCount} of {EventTotal} events read");
         }
 
-        return ui.Text($"All {EventTotal} events read");
+        return Text($"All {EventTotal} events read");
     }
 
     // The table asks for more events: read them on the pool, as a server would answer.

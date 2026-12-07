@@ -42,23 +42,22 @@ public sealed partial class NotesApp : UiApp
 
     public NotesApp() => Theme = Theme.System; // follow the OS's light or dark (the default is Dark); sweep checks both
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        using (ui.Column().Grow().Padding(24).Gap(12).Fill(theme.Background))
+        using (Column().Grow().Pad(24).Gap(12).Fill(Colors.Background))
         {
-            ui.Text("Notes").FontSize(24).Bold();
-            ui.Text($"{_notes.Count} to do").TextColor(theme.MutedText);
+            Text("Notes").FontSize(24).Bold();
+            Text($"{_notes.Count} to do").TextColor(Colors.MutedText);
             foreach ((int id, string text) in _notes)
             {
-                using (ui.Row(id: id).Padding(12, 8).Gap(8).Fill(theme.Surface).Radius(8))
+                using (Row(id: id).Pad(12, 8).Gap(8).Fill(Colors.Surface).Radius(8))
                 {
-                    ui.Text(text).Grow();
-                    ui.Button(RemoveCommand(id), "Remove", ButtonKind.Link);
+                    Text(text).Grow();
+                    Button(RemoveCommand(id), "Remove", ButtonKind.Link);
                 }
             }
 
-            ui.Button(AddCommand, "Add note", ButtonKind.Primary).AlignSelf(Align.Start); // not column-wide
+            Button(AddCommand, "Add note", ButtonKind.Primary).SelfStart(); // not column-wide
         }
     }
 

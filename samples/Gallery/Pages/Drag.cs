@@ -8,10 +8,9 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
-using static Parts;
 
 // The drag in progress comes from the window: its payload, where it is and what it carries.
-public sealed partial class DragPage(DragState drag, GalleryApp app)
+public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryView
 {
     // Payloads: a task is 1-12, a file 100-107, a sticker from the tray 200-203, a sticker on the board 300-311.
     private const int TaskPayload = 1;
@@ -109,18 +108,18 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
     private bool _draggingOut;
     private string _outcome = "";
 
-    public void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Header(ui, "COMPONENTS", "Drag and drop",
+        Header("COMPONENTS", "Drag and drop",
             "Draggable makes a source that carries a number of your choosing, and OnDrop a target. The app is told " +
             "what was dropped where, and draws the preview, the highlight and the insertion line itself.");
-        ReorderCard(ui, 2);
-        SortCard(ui, 3);
-        BoardCard(ui, 4);
-        SwipeCard(ui, 5);
-        OtherAppsCard(ui, 6);
-        ToOtherAppsCard(ui, 7);
-        DragPreviewFor(ui);
+        ReorderCard(2);
+        SortCard(3);
+        BoardCard(4);
+        SwipeCard(5);
+        OtherAppsCard(6);
+        ToOtherAppsCard(7);
+        DragPreviewFor();
     }
 
     private bool Dragging(long payload) => drag.Active && !drag.External && drag.Payload == payload;
@@ -138,14 +137,13 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
     private const float RowHeight = 42;
     private const float ListPad = 6;
 
-    private void ReorderCard(Ui<Command> ui, int key)
+    private void ReorderCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Reorder a list",
+        using (Card(key, "Reorder a list",
             "Drag a row and the others move aside to make room for it; let go and it drops into the gap. Hold it " +
             "at the top or bottom edge and the list scrolls. From the keyboard, Alt+Up and Alt+Down move the " +
             "focused row."))
-        using (ui.Row().Gap(28).AlignItems(Align.Start).WrapItems())
+        using (Row().Gap(28).ItemsStart().WrapItems())
         {
             int dragged = -1;
             if (DraggingIn(TaskPayload, TaskNames.Length))
@@ -156,20 +154,20 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             int gap = -1;
             if (dragged >= 0)
             {
-                gap = ui.DropSlot(DropTaskCommand, Array.IndexOf(_order, dragged));
+                gap = DropSlot(DropTaskCommand, Array.IndexOf(_order, dragged));
             }
 
-            using (ui.Column(role: Role.List, label: "Today")
-                .Width(380).Height(264).Scroll(ScrollMode.Vertical).Scrollbars()
-                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
-            using (ui.Column().FillWidth().Padding(ListPad).OnDrop(DropTaskCommand))
+            using (Column(role: Role.List, label: "Today")
+                .Width(380).Height(264).ScrollY().Scrollbars()
+                .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
+            using (Column().FillWidth().Pad(ListPad).OnDrop(DropTaskCommand))
             {
                 // The rows in the order they show: the dragged one left out, the gap in its place.
                 for (int shown = 0, at = 0; shown < _order.Length; shown++)
                 {
                     if (shown == gap)
                     {
-                        ui.DropGap(id: 99).Radius(10);
+                        DropGap(id: 99).Radius(10);
                         continue;
                     }
 
@@ -178,65 +176,64 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                         at++;
                     }
 
-                    TaskRow(ui, theme, at, shown);
+                    TaskRow(at, shown);
                     at++;
                 }
             }
 
-            using (ui.Column().Width(320).Gap(10))
+            using (Column().Width(320).Gap(10))
             {
-                ui.Text(
+                Text(
                     "The list is the drop target. Drag.Slot says where the row would land, from the rows' own "
                         + "sizes, and DropGap draws the gap there. The row and its Lifted preview share a Morph key, "
                         + "so it lifts out of the list and settles back in.")
-                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
                 if (_taskMoved >= 0)
                 {
                     int place = Array.IndexOf(_order, _taskMoved) + 1;
-                    ui.Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.").FontSize(Look.Small).Wrap();
+                    Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.").FontSize(Look.Small).Wrap();
                 }
 
-                ui.Button(ResetTasksCommand, "Put them back").AlignSelf(Align.Start);
+                Button(ResetTasksCommand, "Put them back").SelfStart();
             }
         }
     }
 
-    private void TaskRow(Ui<Command> ui, Theme theme, int at, int shown)
+    private void TaskRow(int at, int shown)
     {
         int id = _order[at];
-        ColorF fill = _taskMoved == id ? theme.Accent.WithAlpha(0.10f) : ColorF.Transparent;
-        using (ui.Row(id: 100 + id, role: Role.Option, label: TaskNames[id])
-            .Height(RowHeight).FillWidth().Padding(10, 0).Gap(10).AlignItems(Align.Center)
+        ColorF fill = _taskMoved == id ? Colors.Accent.WithAlpha(0.10f) : ColorF.Transparent;
+        using (Row(id: 100 + id, role: Role.Option, label: TaskNames[id])
+            .Height(RowHeight).FillWidth().Pad(10, 0).Gap(10).ItemsCenter()
             .Fill(fill).Radius(10).Morph(9000 + id)
             .Cursor(PointerCursor.Grab)
             .Draggable(TaskPayload + id, DragAxis.Vertical)
             .OnKey(_taskKey, TaskKeyCommand(at))
             .Focusable())
         {
-            Grip(ui, 1, theme.MutedText.WithAlpha(0.7f));
-            ui.Text(TaskNames[id]).Grow().Ellipsis();
-            ui.Text($"{shown + 1}").FontSize(Look.Small).TextColor(theme.MutedText);
+            Grip(1, Colors.MutedText.WithAlpha(0.7f));
+            Text(TaskNames[id]).Grow().Ellipsis();
+            Text($"{shown + 1}").FontSize(Look.Small).TextColor(Colors.MutedText);
         }
     }
 
     // Six dots: the grip a row is held by, two columns of three.
-    private static void Grip(Ui<Command> ui, int key, ColorF colour)
+    private void Grip(int key, ColorF colour)
     {
-        using (ui.Column(id: key, role: Role.Decoration).Width(10).Height(16))
+        using (Column(id: key, role: Role.Decoration).Width(10).Height(16))
         {
             for (int dot = 0; dot < 6; dot++)
             {
                 int column = dot % 2;
                 int row = dot / 2;
-                ui.Box(id: dot + 1).Size(4).Absolute(column * 6, row * 6).Fill(colour).Radius(2);
+                Box(id: dot + 1).Size(4).Absolute(column * 6, row * 6).Fill(colour).Radius(2);
             }
         }
     }
 
     // Files dropped into groups. One file is locked and doesn't drag; the archive is closed and takes nothing.
-    private void SortCard(Ui<Command> ui, int key)
+    private void SortCard(int key)
     {
-        Theme theme = ui.Theme;
         int right = 0;
         int placed = 0;
         for (int i = 0; i < SortFiles.Length; i++)
@@ -252,138 +249,137 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             }
         }
 
-        using (Card(ui, key, "Between groups",
+        using (Card(key, "Between groups",
             "Drop each file in its group. The group under the drag lights up. A disabled source doesn't drag, and " +
             "a disabled target takes nothing: the contract is locked, and the archive is closed."))
         {
             // Lit by gpu-cs while a file is dragged over it; only a file's drag lights it.
-            ColorF? trayLit = DraggingIn(FilePayload, SortFiles.Length) ? theme.Accent : null;
-            using (ui.Row(role: Role.Group, label: "Unsorted")
-                .MinHeight(64).FillWidth().Padding(12).Gap(8).AlignItems(Align.Center).WrapItems()
-                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border).DragOverBorder(trayLit)
+            ColorF? trayLit = DraggingIn(FilePayload, SortFiles.Length) ? Colors.Accent : null;
+            using (Row(role: Role.Group, label: "Unsorted")
+                .MinHeight(64).FillWidth().Pad(12).Gap(8).ItemsCenter().WrapItems()
+                .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border).DragOverBorder(trayLit)
                 .OnDrop(DropInTrayCommand))
             {
                 if (placed == SortFiles.Length)
                 {
-                    ui.Text("Nothing left to sort.").FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text("Nothing left to sort.").FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
 
                 for (int i = 0; i < SortFiles.Length; i++)
                 {
                     if (_fileBucket[i] < 0)
                     {
-                        FileChip(ui, i, theme);
+                        FileChip(i);
                     }
                 }
             }
 
-            using (ui.Row().Gap(12).WrapItems(balance: true))
+            using (Row().Gap(12).WrapItems(balance: true))
             {
                 for (int bucket = 0; bucket < BucketNames.Length; bucket++)
                 {
-                    Bucket(ui, theme, bucket);
+                    Bucket(bucket);
                 }
             }
 
-            using (ui.Row().Gap(16).AlignItems(Align.Center))
+            using (Row().Gap(16).ItemsCenter())
             {
                 if (placed == 0)
                 {
-                    ui.Text("Seven files to sort.").FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text("Seven files to sort.").FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
                 else
                 {
-                    ColorF scoreColor = right == placed ? theme.Success : theme.MutedText;
-                    ui.Text($"{right} of {placed} in the right group.")
+                    ColorF scoreColor = right == placed ? Colors.Success : Colors.MutedText;
+                    Text($"{right} of {placed} in the right group.")
                         .FontSize(Look.Small).TextColor(scoreColor);
                 }
 
-                ui.Button(ResetFilesCommand, "Start again");
+                Button(ResetFilesCommand, "Start again");
             }
         }
     }
 
-    private void Bucket(Ui<Command> ui, Theme theme, int bucket)
+    private void Bucket(int bucket)
     {
         bool closed = bucket == ArchiveBucket;
         Command drop = DropInBucketCommand(bucket);
         // Lit by gpu-cs while a file is dragged over it; only a file's drag lights it.
         bool takesFiles = DraggingIn(FilePayload, SortFiles.Length);
-        ColorF? lit = takesFiles ? theme.Accent.WithAlpha(0.12f) : null;
-        Outline? litBorder = takesFiles ? (2, theme.Accent) : null;
-        ColorF iconColor = closed ? theme.MutedText : theme.AccentText;
-        using (ui.Column(id: bucket + 1, role: Role.Group, label: BucketNames[bucket])
-            .Width(212).MinHeight(150).Padding(12).Gap(8)
-            .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border)
+        ColorF? lit = takesFiles ? Colors.Accent.WithAlpha(0.12f) : null;
+        Outline? litBorder = takesFiles ? (2, Colors.Accent) : null;
+        ColorF iconColor = closed ? Colors.MutedText : Colors.AccentText;
+        using (Column(id: bucket + 1, role: Role.Group, label: BucketNames[bucket])
+            .Width(212).MinHeight(150).Pad(12).Gap(8)
+            .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border)
             .DragOverFill(lit).DragOverBorder(litBorder)
             .Disabled(closed).OnDrop(drop))
         {
-            using (ui.Row().Gap(8).AlignItems(Align.Center))
+            using (Row().Gap(8).ItemsCenter())
             {
-                ui.Icon(BucketIcons[bucket], role: Role.Decoration).Size(16).TextColor(iconColor);
-                ui.Text(BucketNames[bucket]).Grow().Bold();
+                Icon(BucketIcons[bucket], role: Role.Decoration).Size(16).TextColor(iconColor);
+                Text(BucketNames[bucket]).Grow().Bold();
                 if (closed)
                 {
-                    ui.Text("Closed").FontSize(Look.Caption).TextColor(theme.MutedText);
+                    Text("Closed").FontSize(Look.Caption).TextColor(Colors.MutedText);
                 }
             }
 
-            using (ui.Row().Gap(6).WrapItems())
+            using (Row().Gap(6).WrapItems())
             {
                 for (int i = 0; i < SortFiles.Length; i++)
                 {
                     if (_fileBucket[i] == bucket)
                     {
-                        FileChip(ui, i, theme);
+                        FileChip(i);
                     }
                 }
             }
         }
     }
 
-    private void FileChip(Ui<Command> ui, int file, Theme theme)
+    private void FileChip(int file)
     {
         bool locked = file == SortFiles.Length - 1;
         float opacity = Dragging(FilePayload + file) ? 0.35f : 1;
         PointerCursor cursor = locked ? PointerCursor.NotAllowed : PointerCursor.Grab;
-        using (ui.Row(id: 10 + file, role: Role.Option, label: SortFiles[file])
-            .Height(32).Padding(10, 0).Gap(6).AlignItems(Align.Center)
-            .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Border).Opacity(opacity).Morph(8100 + file)
+        using (Row(id: 10 + file, role: Role.Option, label: SortFiles[file])
+            .Height(32).Pad(10, 0).Gap(6).ItemsCenter()
+            .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border).Opacity(opacity).Morph(8100 + file)
             .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
-            ui.Icon(BucketIcons[SortKinds[file]], role: Role.Decoration).Size(14).TextColor(theme.MutedText);
-            ui.Text(SortFiles[file]).FontSize(Look.Small);
+            Icon(BucketIcons[SortKinds[file]], role: Role.Decoration).Size(14).TextColor(Colors.MutedText);
+            Text(SortFiles[file]).FontSize(Look.Small);
             if (locked)
             {
-                ui.Text("locked").FontSize(Look.Caption).TextColor(theme.MutedText);
+                Text("locked").FontSize(Look.Caption).TextColor(Colors.MutedText);
             }
         }
     }
 
     // Stickers dragged from a tray onto a board, placed where they're let go. On the board they drag again;
     // dropped on the bin, they go.
-    private void BoardCard(Ui<Command> ui, int key)
+    private void BoardCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Place it anywhere",
+        using (Card(key, "Place it anywhere",
             "Drag a sticker onto the board. Drag.TargetPoint less Drag.Grab is where its corner lands, so it stays " +
             "under the spot you held. Stickers on the board move the same way; drop one on the bin to take it off."))
-        using (ui.Row().Gap(20).AlignItems(Align.Start).WrapItems())
+        using (Row().Gap(20).ItemsStart().WrapItems())
         {
             bool stickerDragged = DraggingIn(NewStickerPayload, 4) || DraggingIn(StickerPayload, MaxStickers);
-            bool overBoard = ui.IsDragOver(DropOnBoardCommand) && stickerDragged;
+            bool overBoard = IsDragOver(DropOnBoardCommand) && stickerDragged;
             float boardBorderWidth = overBoard ? 2 : 1;
-            ColorF boardBorder = overBoard ? theme.Accent : theme.Border;
-            using (ui.Column(role: Role.Group, label: "Board")
+            ColorF boardBorder = overBoard ? Colors.Accent : Colors.Border;
+            using (Column(role: Role.Group, label: "Board")
                 .Width(BoardWidth).Height(BoardHeight)
-                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(boardBorderWidth, boardBorder).Clip()
+                .Fill(StageFill()).Radius(Look.ControlRadius).Border(boardBorderWidth, boardBorder).Clip()
                 .OnDrop(DropOnBoardCommand))
             {
                 if (_stickers == 0)
                 {
-                    ui.Text("Drop stickers here.")
+                    Text("Drop stickers here.")
                         .FillWidth().Absolute(0, BoardHeight / 2 - 10)
-                        .FontSize(Look.Small).TextColor(theme.MutedText).TextAlign(TextAlign.Center);
+                        .FontSize(Look.Small).TextColor(Colors.MutedText).TextAlign(TextAlign.Center);
                 }
 
                 for (int sticker = 0; sticker < _stickers; sticker++)
@@ -391,57 +387,57 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                     int payload = StickerPayload + sticker;
                     float stickerX = _stickerX[sticker];
                     float stickerY = _stickerY[sticker];
-                    Sticker(ui, 1 + sticker, _stickerKind[sticker], payload, theme, true, stickerX, stickerY);
+                    Sticker(1 + sticker, _stickerKind[sticker], payload, true, stickerX, stickerY);
                 }
             }
 
-            using (ui.Column().Gap(14))
+            using (Column().Gap(14))
             {
-                using (ui.Row().Gap(10))
+                using (Row().Gap(10))
                 {
                     for (int icon = 0; icon < StickerIcons.Length; icon++)
                     {
-                        Sticker(ui, 1 + icon, icon, NewStickerPayload + icon, theme, false, 0, 0);
+                        Sticker(1 + icon, icon, NewStickerPayload + icon, false, 0, 0);
                     }
                 }
 
-                Bin(ui, theme);
+                Bin();
                 if (_stickers == MaxStickers)
                 {
-                    ui.Text("The board is full: it holds twelve.")
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text("The board is full: it holds twelve.")
+                        .FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
                 else
                 {
-                    ui.Text($"{_stickers} of {MaxStickers} on the board.")
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text($"{_stickers} of {MaxStickers} on the board.")
+                        .FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
 
-                ui.Button(ClearBoardCommand, "Clear the board").AlignSelf(Align.Start);
+                Button(ClearBoardCommand, "Clear the board").SelfStart();
             }
         }
     }
 
-    private void Bin(Ui<Command> ui, Theme theme)
+    private void Bin()
     {
-        bool overBin = ui.IsDragOver(DropInBinCommand) && DraggingIn(StickerPayload, MaxStickers);
-        ColorF fill = overBin ? theme.Error.WithAlpha(0.14f) : ColorF.Transparent;
+        bool overBin = IsDragOver(DropInBinCommand) && DraggingIn(StickerPayload, MaxStickers);
+        ColorF fill = overBin ? Colors.Error.WithAlpha(0.14f) : ColorF.Transparent;
         float borderWidth = overBin ? 2 : 1;
-        ColorF border = overBin ? theme.Error : theme.Border;
-        ColorF iconColor = overBin ? theme.Error : theme.MutedText;
-        using (ui.Column(role: Role.Group, label: "Bin")
+        ColorF border = overBin ? Colors.Error : Colors.Border;
+        ColorF iconColor = overBin ? Colors.Error : Colors.MutedText;
+        using (Column(role: Role.Group, label: "Bin")
             .Width(4 * StickerSize + 30).Height(96).Gap(6).Center()
             .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnDrop(DropInBinCommand))
         {
-            ui.Icon(Look.Trash, role: Role.Decoration).Size(22).TextColor(iconColor);
-            ui.Text("Bin").FontSize(Look.Small).TextColor(theme.MutedText);
+            Icon(Look.Trash, role: Role.Decoration).Size(22).TextColor(iconColor);
+            Text("Bin").FontSize(Look.Small).TextColor(Colors.MutedText);
         }
     }
 
-    private void Sticker(Ui<Command> ui, int key, int kind, int payload, Theme theme, bool placed, float x, float y)
+    private void Sticker(int key, int kind, int payload, bool placed, float x, float y)
     {
         float opacity = Dragging(payload) ? 0.3f : 1;
-        using (Element<Command> sticker = ui.Column(id: key, role: Role.Image, label: StickerNames[kind])
+        using (Element<Command> sticker = Column(id: key, role: Role.Image, label: StickerNames[kind])
             .Size(StickerSize).Center()
             .Fill(StickerColors[kind]).Radius(StickerSize / 2)
             .Shadow(new BoxShadow(0, 3, 8, new ColorF(0, 0, 0, 0.18f))).Opacity(opacity)
@@ -456,21 +452,20 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 sticker.Tooltip(StickerNames[kind]);
             }
 
-            ui.Icon(StickerIcons[kind], role: Role.Decoration).Size(24).TextColor(ColorF.White);
+            Icon(StickerIcons[kind], role: Role.Decoration).Size(24).TextColor(ColorF.White);
         }
     }
 
     // Not drag and drop: OnDrag hands the element the pointer while it's held, for things that move themselves.
-    private void SwipeCard(Ui<Command> ui, int key)
+    private void SwipeCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Swipe it away",
+        using (Card(key, "Swipe it away",
             "OnDrag gives an element the pointer from press to release, with how far it has gone. A notice follows " +
             "the pointer while held, snapping to it; let go past a third of its width and it flies off, short of " +
             "that and it springs back."))
         {
             int left = 0;
-            using (ui.Column().Width(SwipeWidth))
+            using (Column().Width(SwipeWidth))
             {
                 for (int i = 0; i < SwipeTitles.Length; i++)
                 {
@@ -479,27 +474,27 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                         left++;
                     }
 
-                    SwipeNotice(ui, theme, i);
+                    SwipeNotice(i);
                 }
             }
 
-            using (ui.Row().Gap(16).AlignItems(Align.Center))
+            using (Row().Gap(16).ItemsCenter())
             {
                 if (left == 0)
                 {
-                    ui.Text("All clear.").FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text("All clear.").FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
                 else
                 {
-                    ui.Text($"{left} left.").FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text($"{left} left.").FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
 
-                ui.Button(ResetSwipesCommand, "Bring them back");
+                Button(ResetSwipesCommand, "Bring them back");
             }
         }
     }
 
-    private void SwipeNotice(Ui<Command> ui, Theme theme, int notice)
+    private void SwipeNotice(int notice)
     {
         float x = _swipeX[notice];
         float slotHeight = _gone[notice] ? 0 : 76;
@@ -510,13 +505,13 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
             opacity = Math.Max(0.2f, 1 - Math.Abs(x) / SwipeWidth);
         }
 
-        var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.3f : 0.06f);
+        var shadow = new ColorF(0, 0, 0, Colors.IsDark ? 0.3f : 0.06f);
         PointerCursor cursor = _swipeHeld[notice] ? PointerCursor.Grabbing : PointerCursor.Grab;
-        using (ui.Column(id: notice + 1).Height(slotHeight).FillWidth())
+        using (Column(id: notice + 1).Height(slotHeight).FillWidth())
         {
-            using (Element<Command> card = ui.Row(role: Role.Group, label: SwipeLabels[notice])
-                .Width(SwipeWidth).Height(68).Padding(14, 0).Gap(12).AlignItems(Align.Center).Absolute(0, 0)
-                .Fill(theme.RaisedSurface).Radius(14).Border(1, theme.Border).Shadow(new BoxShadow(0, 2, 6, shadow))
+            using (Element<Command> card = Row(role: Role.Group, label: SwipeLabels[notice])
+                .Width(SwipeWidth).Height(68).Pad(14, 0).Gap(12).ItemsCenter().Absolute(0, 0)
+                .Fill(Colors.RaisedSurface).Radius(14).Border(1, Colors.Border).Shadow(new BoxShadow(0, 2, 6, shadow))
                 .Opacity(opacity)
                 .Cursor(cursor)
                 .Translate(x, 0)
@@ -524,155 +519,152 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 .OnKey(_swipeKey, SwipeKeyCommand(notice))
                 .Focusable())
             {
-                ui.Box(role: Role.Decoration).Size(36).Fill(NoticeColors[notice]).Radius(18);
-                using (ui.Column().Grow().Gap(2))
+                Box(role: Role.Decoration).Size(36).Fill(NoticeColors[notice]).Radius(18);
+                using (Column().Grow().Gap(2))
                 {
-                    ui.Text(SwipeTitles[notice]).Bold().Ellipsis();
-                    ui.Text(SwipeTexts[notice]).FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                    Text(SwipeTitles[notice]).Bold().Ellipsis();
+                    Text(SwipeTexts[notice]).FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
                 }
             }
         }
     }
 
     // Files and text from a file manager, a browser or an editor.
-    private void OtherAppsCard(Ui<Command> ui, int key)
+    private void OtherAppsCard(int key)
     {
-        Theme theme = ui.Theme;
         const int MaxFilesShown = 6;
-        using (Card(ui, key, "From other apps",
+        using (Card(key, "From other apps",
             "OnFileDrop takes files and text dragged in from another app: a file manager, a browser, an editor. " +
             "Drag.Files and Drag.Text hold what came while the drop is handled."))
         {
-            bool over = ui.IsDragOver(DropFilesCommand);
-            ColorF fill = over ? theme.Accent.WithAlpha(0.12f) : StageFill(theme);
+            bool over = IsDragOver(DropFilesCommand);
+            ColorF fill = over ? Colors.Accent.WithAlpha(0.12f) : StageFill();
             float borderWidth = over ? 2 : 1;
-            ColorF border = over ? theme.Accent : theme.Border;
-            ColorF iconColor = over ? theme.AccentText : theme.MutedText;
-            using (ui.Column(role: Role.Group, label: "Drop files or text here")
-                .MinHeight(150).FillWidth().Padding(18).Gap(8).Center()
+            ColorF border = over ? Colors.Accent : Colors.Border;
+            ColorF iconColor = over ? Colors.AccentText : Colors.MutedText;
+            using (Column(role: Role.Group, label: "Drop files or text here")
+                .MinHeight(150).FillWidth().Pad(18).Gap(8).Center()
                 .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnFileDrop(DropFilesCommand))
             {
-                ui.Icon(Look.Open, role: Role.Decoration).Size(26).TextColor(iconColor);
+                Icon(Look.Open, role: Role.Decoration).Size(26).TextColor(iconColor);
                 if (over)
                 {
-                    ui.Text("Let go to drop it here.").Bold();
+                    Text("Let go to drop it here.").Bold();
                 }
                 else if (_droppedFiles.Count == 0 && _droppedText is null)
                 {
-                    ui.Text("Drop files or text here.").Bold();
+                    Text("Drop files or text here.").Bold();
                 }
                 else if (_droppedText is not null)
                 {
-                    ui.Text("Text dropped:").Bold();
+                    Text("Text dropped:").Bold();
                 }
                 else if (_droppedFiles.Count == 1)
                 {
-                    ui.Text("One file dropped:").Bold();
+                    Text("One file dropped:").Bold();
                 }
                 else
                 {
-                    ui.Text($"{_droppedFiles.Count} files dropped:").Bold();
+                    Text($"{_droppedFiles.Count} files dropped:").Bold();
                 }
 
                 if (_droppedText is not null)
                 {
-                    ui.Text(_droppedText)
+                    Text(_droppedText)
                         .MaxWidth(560)
-                        .FontSize(Look.Small).TextColor(theme.MutedText).Wrap().TextAlign(TextAlign.Center);
+                        .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().TextAlign(TextAlign.Center);
                 }
 
                 for (int i = 0; i < _droppedFiles.Count && i < MaxFilesShown; i++)
                 {
-                    ui.Text(_droppedFiles[i], id: 10 + i)
+                    Text(_droppedFiles[i], id: 10 + i)
                         .MaxWidth(560)
-                        .FontSize(Look.Small).TextColor(theme.MutedText).Ellipsis();
+                        .FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
                 }
 
                 if (_droppedFiles.Count > MaxFilesShown)
                 {
-                    ui.Text($"and {_droppedFiles.Count - MaxFilesShown} more.")
-                        .FontSize(Look.Small).TextColor(theme.MutedText);
+                    Text($"and {_droppedFiles.Count - MaxFilesShown} more.")
+                        .FontSize(Look.Small).TextColor(Colors.MutedText);
                 }
             }
 
             if (_droppedFiles.Count > 0 || _droppedText is not null)
             {
-                ui.Button(ClearFilesCommand, "Clear").AlignSelf(Align.Start);
+                Button(ClearFilesCommand, "Clear").SelfStart();
             }
         }
     }
 
     // A file and a line of text dragged out to another app. The system draws the drag from the first few px.
-    private void ToOtherAppsCard(Ui<Command> ui, int key)
+    private void ToOtherAppsCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "To other apps",
+        using (Card(key, "To other apps",
             "BeginDragOut hands a held drag to the system, which carries files or text to another app: a file " +
             "manager, an editor, a mail. Drag one out, or onto the box above, which takes it as any app's drop."))
         {
-            using (ui.Row().Gap(10).Wrap())
+            using (Row().Gap(10).Wrap())
             {
                 for (int chip = 0; chip < OutNames.Length; chip++)
                 {
                     VectorPath icon = chip == 0 ? Look.Doc : Look.TextIcon;
-                    using (ui.Row(id: 10 + chip, role: Role.Group, label: OutNames[chip])
-                        .Height(32).Padding(12, 0).Gap(6).AlignItems(Align.Center)
-                        .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Border)
+                    using (Row(id: 10 + chip, role: Role.Group, label: OutNames[chip])
+                        .Height(32).Pad(12, 0).Gap(6).ItemsCenter()
+                        .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border)
                         .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
-                        ui.Icon(icon, role: Role.Decoration).Size(14).TextColor(theme.MutedText);
-                        ui.Text(OutNames[chip]).FontSize(Look.Small);
+                        Icon(icon, role: Role.Decoration).Size(14).TextColor(Colors.MutedText);
+                        Text(OutNames[chip]).FontSize(Look.Small);
                     }
                 }
             }
 
-            if (!ui.CanDragOut)
+            if (!CanDragOut)
             {
                 // Asked before the drag, so a file manager needn't prepare files the system can't take.
-                ui.Text("This system can't drag out to other apps yet.")
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                Text("This system can't drag out to other apps yet.")
+                    .FontSize(Look.Small).TextColor(Colors.MutedText);
             }
             else if (_outcome.Length > 0)
             {
-                ui.Text(_outcome).FontSize(Look.Small).TextColor(theme.MutedText);
+                Text(_outcome).FontSize(Look.Small).TextColor(Colors.MutedText);
             }
         }
     }
 
     // What follows the pointer: a copy of the row, chip or sticker, a little lifted.
-    private void DragPreviewFor(Ui<Command> ui)
+    private void DragPreviewFor()
     {
         if (!drag.Active || drag.External)
         {
             return;
         }
 
-        Theme theme = ui.Theme;
         long payload = drag.Payload;
         if (PayloadIn(payload, TaskPayload, TaskNames.Length))
         {
             // Lifted: a solid card, a little larger, on a soft shadow, with the grip in the accent.
             int id = (int)(payload - TaskPayload);
-            using (ui.DragPreview())
-            using (ui.Row()
-                .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Padding(10, 0).Gap(10).AlignItems(Align.Center)
-                .Fill(theme.RaisedSurface).Radius(10).Lifted().Morph(9000 + id))
+            using (DragPreview())
+            using (Row()
+                .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Pad(10, 0).Gap(10).ItemsCenter()
+                .Fill(Colors.RaisedSurface).Radius(10).Lifted().Morph(9000 + id))
             {
-                Grip(ui, 1, theme.Accent);
-                ui.Text(TaskNames[id]).Grow().Bold().Ellipsis();
+                Grip(1, Colors.Accent);
+                Text(TaskNames[id]).Grow().Bold().Ellipsis();
             }
         }
         else if (PayloadIn(payload, FilePayload, SortFiles.Length))
         {
             int file = (int)(payload - FilePayload);
-            var shadow = new ColorF(0, 0, 0, theme.IsDark ? 0.45f : 0.18f);
-            using (ui.DragPreview())
-            using (ui.Row()
-                .Height(32).Padding(10, 0).Gap(6).AlignItems(Align.Center)
-                .Fill(theme.RaisedSurface).Radius(16).Border(1, theme.Accent).Shadow(new BoxShadow(0, 8, 18, shadow)))
+            var shadow = new ColorF(0, 0, 0, Colors.IsDark ? 0.45f : 0.18f);
+            using (DragPreview())
+            using (Row()
+                .Height(32).Pad(10, 0).Gap(6).ItemsCenter()
+                .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Accent).Shadow(new BoxShadow(0, 8, 18, shadow)))
             {
-                ui.Icon(BucketIcons[SortKinds[file]]).Size(14).TextColor(theme.AccentText);
-                ui.Text(SortFiles[file]).FontSize(Look.Small);
+                Icon(BucketIcons[SortKinds[file]]).Size(14).TextColor(Colors.AccentText);
+                Text(SortFiles[file]).FontSize(Look.Small);
             }
         }
         else if (PayloadIn(payload, NewStickerPayload, 4) || PayloadIn(payload, StickerPayload, MaxStickers))
@@ -687,13 +679,13 @@ public sealed partial class DragPage(DragState drag, GalleryApp app)
                 kind = (int)(payload - NewStickerPayload); // one from the tray: the tray's order is the kinds'
             }
 
-            using (ui.DragPreview())
-            using (ui.Column()
+            using (DragPreview())
+            using (Column()
                 .Size(StickerSize).Center()
                 .Fill(StickerColors[kind]).Radius(StickerSize / 2)
                 .Shadow(new BoxShadow(0, 10, 20, new ColorF(0, 0, 0, 0.3f))).Scale(1.08f))
             {
-                ui.Icon(StickerIcons[kind]).Size(24).TextColor(ColorF.White);
+                Icon(StickerIcons[kind]).Size(24).TextColor(ColorF.White);
             }
         }
     }

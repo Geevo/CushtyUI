@@ -16,7 +16,7 @@ namespace GpuCs.Desktop;
 /// A message value type (an enum or a small struct). It may hold references the app already keeps, such as an id
 /// string, without allocating; build no new strings for messages in <see cref="Render"/>.
 /// </typeparam>
-public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IReloadable where TMsg : struct
+public abstract partial class UiApp<TMsg> : DesktopApp, IUiHost<TMsg>, ISemanticActions, IInspected, IReloadable where TMsg : struct
 {
     private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();
@@ -77,8 +77,87 @@ public abstract class UiApp<TMsg> : DesktopApp, ISemanticActions, IInspected, IR
     private float _pointerX, _pointerY;
     private bool _pointerInside;
 
+    /// <inheritdoc />
+    Ui<TMsg> IUiHost<TMsg>.CurrentUi => _ui;
+
+    /// <summary>The active builder for the current render pass.</summary>
+    protected Ui<TMsg> CurrentUi => _ui;
+
+    /// <summary>The resolved theme for the current render pass.</summary>
+    protected Theme Colors => _ui.Theme;
+
+    /// <summary>The window's root element.</summary>
+    protected Element<TMsg> Root => _ui.Root;
+
+    /// <summary>The monotonic clock time of this render pass, in seconds.</summary>
+    protected double Now => _ui.Now;
+
+    /// <summary>The system text scale factor.</summary>
+    protected float TextScale => _ui.TextScale;
+
+    /// <summary>Whether the window uses a custom (chromeless) frame.</summary>
+    protected bool CustomFrame => _ui.CustomFrame;
+
+    /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
+    protected bool CanDragOut => _ui.CanDragOut;
+
+    /// <summary>Where the last context menu was requested, in logical pixels.</summary>
+    protected Vector2 ContextPoint => _ui.ContextPoint;
+
+    /// <summary>Renders a child view into the current builder.</summary>
+    protected void Show(UiView<TMsg> view) => view.Render(_ui);
+
+    /// <inheritdoc cref="Ui{TMsg}.Below(float)"/>
+    protected bool Below(float width) => _ui.Below(width);
+
+    /// <inheritdoc cref="Ui{TMsg}.ByWidth{T}(float, T, T)"/>
+    protected T ByWidth<T>(float at, T narrow, T wide) => _ui.ByWidth(at, narrow, wide);
+
+    /// <inheritdoc cref="Ui{TMsg}.ByWidth{T}(float, T, float, T, T)"/>
+    protected T ByWidth<T>(float at, T narrow, float at2, T medium, T wide) => _ui.ByWidth(at, narrow, at2, medium, wide);
+
+    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(string)"/>
+    protected void WindowTitle(string title) => _ui.WindowTitle(title);
+
+    /// <inheritdoc cref="Ui{TMsg}.Shortcut(int, KeyModifiers, TMsg)"/>
+    protected void Shortcut(int key, KeyModifiers modifiers, TMsg message) => _ui.Shortcut(key, modifiers, message);
+
+    /// <inheritdoc cref="Ui{TMsg}.OnFileDrag(TMsg, TMsg)"/>
+    protected void OnFileDrag(TMsg enter, TMsg leave) => _ui.OnFileDrag(enter, leave);
+
+    /// <inheritdoc cref="Ui{TMsg}.Format(ref UiTextHandler{TMsg})"/>
+    protected ReadOnlySpan<char> Format(
+        [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) =>
+        _ui.Format(ref text);
+
+    /// <inheritdoc cref="Ui{TMsg}.Format(IFormatProvider?, ref UiTextHandler{TMsg})"/>
+    protected ReadOnlySpan<char> Format(
+        IFormatProvider? provider,
+        [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("", "provider")]
+        ref UiTextHandler<TMsg> text) =>
+        _ui.Format(provider, ref text);
+
+    /// <inheritdoc cref="Ui{TMsg}.IsDragOver(TMsg)"/>
+    protected bool IsDragOver(TMsg dropMessage) => _ui.IsDragOver(dropMessage);
+
+    /// <inheritdoc cref="Ui{TMsg}.DropSlot(TMsg, int)"/>
+    protected int DropSlot(TMsg dropMessage, int home) => _ui.DropSlot(dropMessage, home);
+
+    /// <inheritdoc cref="Ui{TMsg}.WindowButtons(TitleBarSide, bool, bool, string, int, string)"/>
+    protected void WindowButtons(
+        TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
+        [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0,
+        [System.Runtime.CompilerServices.CallerMemberName] string callerMember = "") =>
+        _ui.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
+
     /// <summary>Describes the whole UI from current state. Called after state changes, never per frame.</summary>
-    protected abstract void Render(Ui<TMsg> ui);
+    protected virtual void Render(Ui<TMsg> ui) => Render();
+
+    /// <summary>Describes the whole UI from current state using the inherited element methods.</summary>
+    protected virtual void Render()
+    {
+    }
 
     /// <summary>Applies a message to app state. A re-render follows automatically.</summary>
     protected abstract void Update(UiContext ui, TMsg message);

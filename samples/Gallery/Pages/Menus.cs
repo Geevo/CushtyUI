@@ -2,12 +2,12 @@
 // files, popups on each side of their button, and tooltips. Everything in them does what it says.
 
 using GpuCs;
+using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
-using static Parts;
 
-public sealed partial class MenusPage
+public sealed partial class MenusPage : GalleryView
 {
     private static readonly string[] MenuNames = ["File", "Format", "View"];
     private static readonly string[] NoteSizes = ["Small", "Medium", "Large", "Huge"];
@@ -123,203 +123,201 @@ public sealed partial class MenusPage
         _fileStatus = "";
     }
 
-    public void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Header(ui, "COMPONENTS", "Menus and popups",
+        Header("COMPONENTS", "Menus and popups",
             "A menu bar with submenus and shortcuts, a command palette, context menus, popups that open beside what "
             + "opened them, and tooltips. Open them with the mouse or the keyboard: Down opens a menu, the arrows "
             + "move, Escape closes.");
-        ui.Shortcut(BoldChord.Key, BoldChord.Modifiers, ToggleBoldCommand);
-        ui.Shortcut(ItalicChord.Key, ItalicChord.Modifiers, ToggleItalicCommand);
-        ui.Shortcut(NewChord.Key, NewChord.Modifiers, NewNoteCommand);
-        ui.Shortcut(UndoChord.Key, UndoChord.Modifiers, UndoCommand);
-        ui.Shortcut(CountChord.Key, CountChord.Modifiers, ToggleWordCountCommand);
-        ui.Shortcut(PaletteChord.Key, PaletteChord.Modifiers, OpenPaletteCommand);
+        Shortcut(BoldChord.Key, BoldChord.Modifiers, ToggleBoldCommand);
+        Shortcut(ItalicChord.Key, ItalicChord.Modifiers, ToggleItalicCommand);
+        Shortcut(NewChord.Key, NewChord.Modifiers, NewNoteCommand);
+        Shortcut(UndoChord.Key, UndoChord.Modifiers, UndoCommand);
+        Shortcut(CountChord.Key, CountChord.Modifiers, ToggleWordCountCommand);
+        Shortcut(PaletteChord.Key, PaletteChord.Modifiers, OpenPaletteCommand);
         if (_fileSelected >= 0 && _fileMenu < 0)
         {
-            ui.Shortcut(OpenChord.Key, OpenChord.Modifiers, OpenFileCommand(_fileSelected));
-            ui.Shortcut(StarChord.Key, StarChord.Modifiers, ToggleStarCommand(_fileSelected));
+            Shortcut(OpenChord.Key, OpenChord.Modifiers, OpenFileCommand(_fileSelected));
+            Shortcut(StarChord.Key, StarChord.Modifiers, ToggleStarCommand(_fileSelected));
             if (_fileCount < _files.Length)
             {
-                ui.Shortcut(DuplicateChord.Key, DuplicateChord.Modifiers, DuplicateFileCommand(_fileSelected));
+                Shortcut(DuplicateChord.Key, DuplicateChord.Modifiers, DuplicateFileCommand(_fileSelected));
             }
 
-            ui.Shortcut(DeleteChord.Key, DeleteChord.Modifiers, DeleteFileCommand(_fileSelected));
+            Shortcut(DeleteChord.Key, DeleteChord.Modifiers, DeleteFileCommand(_fileSelected));
         }
 
-        MenuBarCard(ui, 2);
-        PaletteCard(ui, 5);
-        ContextCard(ui, 3);
-        using (ui.Grid().Gap(16).Columns(2))
+        MenuBarCard(2);
+        PaletteCard(5);
+        ContextCard(3);
+        using (Grid().Gap(16).Columns(2))
         {
-            PopupCard(ui, 1);
-            TooltipCard(ui, 2);
+            PopupCard(1);
+            TooltipCard(2);
         }
     }
 
     // A note in a small window with its own menu bar. The menus change how the note looks.
-    private void MenuBarCard(Ui<Command> ui, int key)
+    private void MenuBarCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Menu bar",
+        using (Card(key, "Menu bar",
             "Titles that open menus of items with icons, check marks, submenus and shortcuts. "
             + "The shortcuts work with the menus shut, too."))
         {
-            using (ui.Column().FillWidth().Radius(Look.ControlRadius).Border(1, theme.Border).Clip())
+            using (Column().FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
             {
-                using (ui.Row()
-                    .FillWidth().Padding(6, 4)
-                    .Fill(StageFill(theme)).Border(new Edges(0, 0, 0, 1), theme.Border))
-                using (ui.MenuBar(label: "Note").Padding(0).Fill(ColorF.Transparent))
+                using (Row()
+                    .FillWidth().Pad(6, 4)
+                    .Fill(StageFill()).Border(new Edges(0, 0, 0, 1), Colors.Border))
+                using (MenuBar(label: "Note").Pad(0).Fill(ColorF.Transparent))
                 {
                     for (int menu = 0; menu < MenuNames.Length; menu++)
                     {
                         bool open = _menuOpen == menu;
                         Command toggle = open ? CloseMenuCommand : OpenMenuCommand(menu);
-                        using (ui.MenuTitle(open, toggle, MenuNames[menu], id: menu + 1))
+                        using (MenuTitle(open, toggle, MenuNames[menu], id: menu + 1))
                         {
                             if (open)
                             {
-                                NoteMenu(ui, menu);
+                                NoteMenu(menu);
                             }
                         }
                     }
                 }
 
-                Note(ui, 2);
+                Note(2);
             }
 
-            using (ui.Row().Gap(8).AlignItems(Align.Center).WrapItems())
+            using (Row().Gap(8).ItemsCenter().WrapItems())
             {
                 bool picked = _lastCommand.Length > 0;
-                ui.Box(role: Role.Decoration).Size(8).Fill(picked ? theme.Success : theme.Track).Radius(4);
-                ui.Text(picked ? _lastCommand : "Nothing picked yet.")
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                Box(role: Role.Decoration).Size(8).Fill(picked ? Colors.Success : Colors.Track).Radius(4);
+                Text(picked ? _lastCommand : "Nothing picked yet.")
+                    .FontSize(Look.Small).TextColor(Colors.MutedText);
             }
         }
     }
 
-    private void NoteMenu(Ui<Command> ui, int menu)
+    private void NoteMenu(int menu)
     {
-        using (ui.Menu().OnDismiss(CloseMenuCommand))
+        using (Menu().OnDismiss(CloseMenuCommand))
         {
             switch (menu)
             {
                 case 0:
-                    FileMenuItems(ui);
+                    FileMenuItems();
                     break;
                 case 1:
-                    FormatMenuItems(ui);
+                    FormatMenuItems();
                     break;
                 case 2:
-                    ViewMenuItems(ui);
+                    ViewMenuItems();
                     break;
             }
         }
     }
 
-    private void FileMenuItems(Ui<Command> ui)
+    private void FileMenuItems()
     {
-        ui.MenuItem(NewNoteCommand, "New note", NewChord, Look.Plus);
-        ui.MenuItem(RevertCommand, "Revert to the sample", icon: Look.Revert).Disabled(!_note.Blank);
-        ui.MenuSeparator();
-        ui.MenuItem(UndoCommand, "Undo the last change", UndoChord, Look.Undo).Disabled(_noteUndo == 0);
+        MenuItem(NewNoteCommand, "New note", NewChord, Look.Plus);
+        MenuItem(RevertCommand, "Revert to the sample", icon: Look.Revert).Disabled(!_note.Blank);
+        MenuSeparator();
+        MenuItem(UndoCommand, "Undo the last change", UndoChord, Look.Undo).Disabled(_noteUndo == 0);
     }
 
-    private void FormatMenuItems(Ui<Command> ui)
+    private void FormatMenuItems()
     {
-        ui.MenuCheck(_note.Bold, ToggleBoldCommand, "Bold", BoldChord, Look.Bold);
-        ui.MenuCheck(_note.Italic, ToggleItalicCommand, "Italic", ItalicChord, Look.Italic);
-        ui.MenuSeparator();
-        using (NoteSubMenu(ui, 0, "Size", Look.TextSize))
+        MenuCheck(_note.Bold, ToggleBoldCommand, "Bold", BoldChord, Look.Bold);
+        MenuCheck(_note.Italic, ToggleItalicCommand, "Italic", ItalicChord, Look.Italic);
+        MenuSeparator();
+        using (NoteSubMenu(0, "Size", Look.TextSize))
         {
             if (_subOpen == 0)
             {
-                using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
                     {
-                        ui.MenuCheck(_note.Size == i, PickSizeCommand(i), NoteSizes[i], id: i + 1);
+                        MenuCheck(_note.Size == i, PickSizeCommand(i), NoteSizes[i], id: i + 1);
                     }
                 }
             }
         }
 
-        using (NoteSubMenu(ui, 1, "Align", Look.Align))
+        using (NoteSubMenu(1, "Align", Look.Align))
         {
             if (_subOpen == 1)
             {
-                using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
                     {
-                        ui.MenuCheck(_note.Align == i, PickAlignCommand(i), NoteAligns[i], id: i + 1);
+                        MenuCheck(_note.Align == i, PickAlignCommand(i), NoteAligns[i], id: i + 1);
                     }
                 }
             }
         }
     }
 
-    private void ViewMenuItems(Ui<Command> ui)
+    private void ViewMenuItems()
     {
-        using (NoteSubMenu(ui, 2, "Paper", Look.Doc))
+        using (NoteSubMenu(2, "Paper", Look.Doc))
         {
             if (_subOpen == 2)
             {
-                using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < Papers.Length; i++)
                     {
-                        ui.MenuCheck(_note.Paper == i, PickPaperCommand(i), Papers[i], id: i + 1);
+                        MenuCheck(_note.Paper == i, PickPaperCommand(i), Papers[i], id: i + 1);
                     }
                 }
             }
         }
 
-        ui.MenuCheck(_wordCount, ToggleWordCountCommand, "Word count", CountChord, Look.Hash);
+        MenuCheck(_wordCount, ToggleWordCountCommand, "Word count", CountChord, Look.Hash);
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
-    private Element<Command> NoteSubMenu(Ui<Command> ui, int sub, string text, GpuCs.Imaging.VectorPath icon)
+    private Element<Command> NoteSubMenu(int sub, string text, GpuCs.Imaging.VectorPath icon)
     {
         bool open = _subOpen == sub;
         Command toggle = open ? CloseSubMenuCommand : OpenSubMenuCommand(sub);
-        return ui.SubMenu(open, toggle, text, icon);
+        return SubMenu(open, toggle, text, icon);
     }
 
-    private void Note(Ui<Command> ui, int key)
+    private void Note(int key)
     {
-        Theme theme = ui.Theme;
         // Sepia and Night are papers of their own, in fixed colours whatever the theme.
         (ColorF paper, ColorF ink, ColorF muted) = _note.Paper switch
         {
             1 => (ColorF.FromRgb(0xF4ECD8), ColorF.FromRgb(0x4A3B28), ColorF.FromRgb(0x8C7656)),
             2 => (ColorF.FromRgb(0x10131A), ColorF.FromRgb(0xD8DCE6), ColorF.FromRgb(0x7C8396)),
-            _ => (theme.Surface, theme.Text, theme.MutedText),
+            _ => (Colors.Surface, Colors.Text, Colors.MutedText),
         };
         TextAlign align = (TextAlign)_note.Align;
         float size = NoteSizePx[_note.Size];
-        using (ui.Column(id: key).MinHeight(190).FillWidth().Padding(new Edges(28, 22, 28, 16)).Gap(10).Fill(paper))
+        using (Column(id: key).MinHeight(190).FillWidth().Pad(28, 22, 28, 16).Gap(10).Fill(paper))
         {
             if (_note.Blank)
             {
-                ui.Text("An empty note. Revert brings the sample back.")
+                Text("An empty note. Revert brings the sample back.")
                     .FillWidth()
                     .FontSize(size).TextColor(muted).TextAlign(align).Italic();
             }
             else
             {
-                ui.Text(NoteTitle).FillWidth().FontSize(size + 6).Bold().TextColor(ink).TextAlign(align);
-                ui.Text(NoteText)
+                Text(NoteTitle).FillWidth().FontSize(size + 6).Bold().TextColor(ink).TextAlign(align);
+                Text(NoteText)
                     .FillWidth()
                     .FontSize(size).TextColor(ink).Wrap().LineHeight(1.5f).TextAlign(align)
                     .Bold(_note.Bold).Italic(_note.Italic);
             }
 
-            ui.Spacer();
+            Spacer();
             if (_wordCount)
             {
-                ui.Text(_note.Blank ? "0 words" : NoteWords)
+                Text(_note.Blank ? "0 words" : NoteWords)
                     .FillWidth()
                     .FontSize(Look.Caption).TextColor(muted).TextAlign(TextAlign.End);
             }
@@ -347,85 +345,83 @@ public sealed partial class MenusPage
     }
 
     // Files as tiles: right-click one (or focus it and press the Menu key or Shift+F10) for its menu.
-    private void ContextCard(Ui<Command> ui, int key)
+    private void ContextCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Context menus",
+        using (Card(key, "Context menus",
             "Right-click a folder, or focus one and press Shift+F10 or the Menu key. Star it, colour it, duplicate "
             + "it or delete it, from the menu or with its shortcut on the selected folder."))
         {
-            using (ui.Row(role: Role.Group, label: "Folders")
+            using (Row(role: Role.Group, label: "Folders")
                 .Gap(12)
-                .Animate(theme.Spring).WrapItems(balance: true))
+                .Animate(Colors.Spring).WrapItems(balance: true))
             {
                 for (int i = 0; i < _fileCount; i++)
                 {
-                    FileTile(ui, i);
+                    FileTile(i);
                 }
             }
 
-            using (ui.Row().Gap(12).AlignItems(Align.Center))
+            using (Row().Gap(12).ItemsCenter())
             {
-                ui.Button(ResetFilesCommand, "Put them back");
-                ui.Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus)
-                    .FontSize(Look.Small).TextColor(theme.MutedText);
+                Button(ResetFilesCommand, "Put them back");
+                Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus)
+                    .FontSize(Look.Small).TextColor(Colors.MutedText);
             }
         }
     }
 
-    private void FileTile(Ui<Command> ui, int file)
+    private void FileTile(int file)
     {
-        Theme theme = ui.Theme;
         bool selected = _fileSelected == file;
-        ColorF tint = _fileColour[file] == 0 ? theme.MutedText : Look.Accents[_fileColour[file] - 1];
-        ColorF fill = selected ? theme.Accent.WithAlpha(theme.IsDark ? 0.18f : 0.10f) : StageFill(theme);
-        ColorF border = selected ? theme.Accent.WithAlpha(0.6f) : theme.Border;
-        ColorF hoverFill = selected ? theme.Accent.WithAlpha(theme.IsDark ? 0.22f : 0.14f) : theme.Hover;
+        ColorF tint = _fileColour[file] == 0 ? Colors.MutedText : Look.Accents[_fileColour[file] - 1];
+        ColorF fill = selected ? Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f) : StageFill();
+        ColorF border = selected ? Colors.Accent.WithAlpha(0.6f) : Colors.Border;
+        ColorF hoverFill = selected ? Colors.Accent.WithAlpha(Colors.IsDark ? 0.22f : 0.14f) : Colors.Hover;
         // Keyed by name, so a duplicate or a delete moves the others rather than renaming them.
-        using (ui.Column(id: _files[file], role: Role.Button, label: _files[file])
-            .Width(150).Padding(14).Gap(10)
+        using (Column(id: _files[file], role: Role.Button, label: _files[file])
+            .Width(150).Pad(14).Gap(10)
             .Fill(fill).HoverFill(hoverFill).Radius(12).Border(1, border)
             .OnClick(SelectFileCommand(file)).OnContextMenu(OpenFileMenuCommand(file)))
         {
-            using (ui.Row().FillWidth().AlignItems(Align.Center))
+            using (Row().FillWidth().ItemsCenter())
             {
-                ui.Icon(Look.Folder, role: Role.Decoration).Size(28).TextColor(tint);
-                ui.Spacer();
+                Icon(Look.Folder, role: Role.Decoration).Size(28).TextColor(tint);
+                Spacer();
                 if (_fileStar[file])
                 {
-                    ui.Icon(Look.Star, role: Role.Decoration).Size(16).TextColor(theme.AccentText);
+                    Icon(Look.Star, role: Role.Decoration).Size(16).TextColor(Colors.AccentText);
                 }
             }
 
-            ui.Text(_files[file], role: Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
+            Text(_files[file], role: Role.Decoration).FillWidth().FontSize(Look.Small).Bold().Ellipsis();
             if (_fileMenu == file)
             {
-                FileMenu(ui, file);
+                FileMenu(file);
             }
         }
     }
 
     // A menu at the point the context menu was asked for, so the arrows, letters and the submenu work as in any
     // menu.
-    private void FileMenu(Ui<Command> ui, int file)
+    private void FileMenu(int file)
     {
-        using (ui.Menu(label: _files[file])
-            .OnDismiss(CloseFileMenuCommand).At(ui.ContextPoint.X, ui.ContextPoint.Y))
+        using (Menu(label: _files[file])
+            .OnDismiss(CloseFileMenuCommand).At(ContextPoint.X, ContextPoint.Y))
         {
-            ui.MenuItem(OpenFileCommand(file), "Open", OpenChord, Look.Open);
-            ui.MenuCheck(_fileStar[file], ToggleStarCommand(file), "Starred", StarChord, Look.Star);
+            MenuItem(OpenFileCommand(file), "Open", OpenChord, Look.Open);
+            MenuCheck(_fileStar[file], ToggleStarCommand(file), "Starred", StarChord, Look.Star);
             bool colourOpen = _fileSub == 0;
             Command colourToggle = colourOpen ? CloseFileSubMenuCommand : OpenFileSubMenuCommand(0);
-            using (ui.SubMenu(colourOpen, colourToggle, "Colour", Look.Palette))
+            using (SubMenu(colourOpen, colourToggle, "Colour", Look.Palette))
             {
                 if (colourOpen)
                 {
-                    using (ui.Menu(PopupPlacement.Right).OnDismiss(CloseFileSubMenuCommand))
+                    using (Menu(PopupPlacement.Right).OnDismiss(CloseFileSubMenuCommand))
                     {
                         for (int colour = 0; colour < ColourNames.Length; colour++)
                         {
                             bool isColour = _fileColour[file] == colour;
-                            ui.MenuCheck(
+                            MenuCheck(
                                 isColour,
                                 PickColourCommand(colour),
                                 ColourNames[colour],
@@ -435,22 +431,21 @@ public sealed partial class MenusPage
                 }
             }
 
-            ui.MenuItem(DuplicateFileCommand(file), "Duplicate", DuplicateChord, Look.Copy)
+            MenuItem(DuplicateFileCommand(file), "Duplicate", DuplicateChord, Look.Copy)
                 .Disabled(_fileCount == _files.Length);
-            ui.MenuSeparator();
-            ui.MenuItem(DeleteFileCommand(file), "Delete", DeleteChord, Look.Trash);
+            MenuSeparator();
+            MenuItem(DeleteFileCommand(file), "Delete", DeleteChord, Look.Trash);
         }
     }
 
     // Popups: one per side of its button, and a reminder picker whose choice shows on the button.
-    private void PopupCard(Ui<Command> ui, int key)
+    private void PopupCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Popups",
+        using (Card(key, "Popups",
             "A popup opens beside what opened it, over everything, and flips or shifts to stay in the window. "
             + "A press outside it or Escape closes it."))
         {
-            using (ui.Grid().Gap(8).Columns(3).Rows(Track.Px(40), Track.Px(40), Track.Px(40)))
+            using (Grid().Gap(8).Columns(3).Rows(Track.Px(40), Track.Px(40), Track.Px(40)))
             {
                 for (int i = 0; i < Sides.Length; i++)
                 {
@@ -464,43 +459,43 @@ public sealed partial class MenusPage
                     };
                     bool open = _sidePopup == i;
                     Command toggle = open ? CloseSideCommand : OpenSideCommand(i);
-                    using (ui.Button(toggle, Sides[i], id: i + 1).Cell(column, row).Begin())
+                    using (Button(toggle, Sides[i], id: i + 1).Cell(column, row).Begin())
                     {
                         if (open)
                         {
-                            using (ui.Popup(SidePlacements[i])
-                                .MinWidth(200).Padding(14).Gap(6)
+                            using (Popup(SidePlacements[i])
+                                .MinWidth(200).Pad(14).Gap(6)
                                 .OnDismiss(CloseSideCommand))
                             {
-                                ui.Text(Sides[i]).Bold();
-                                ui.Text("Opened on this side of its button.")
+                                Text(Sides[i]).Bold();
+                                Text("Opened on this side of its button.")
                                     .MaxWidth(200)
-                                    .FontSize(Look.Small).TextColor(theme.MutedText).Wrap();
+                                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
                             }
                         }
                     }
                 }
             }
 
-            using (ui.Row().Gap(12).AlignItems(Align.Center))
+            using (Row().Gap(12).ItemsCenter())
             {
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
                 Command toggleReminders = _reminderOpen ? CloseRemindersCommand : OpenRemindersCommand;
-                using (ui.Row(role: Role.Button, label: reminder)
-                    .Padding(12, 8).Gap(8).AlignItems(Align.Center)
-                    .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
-                    .Border(1, theme.FieldBorder)
+                using (Row(role: Role.Button, label: reminder)
+                    .Pad(12, 8).Gap(8).ItemsCenter()
+                    .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
+                    .Border(1, Colors.FieldBorder)
                     .OnClick(toggleReminders).Expanded(_reminderOpen))
                 {
-                    ui.Icon(Look.Bolt, role: Role.Decoration).Size(16).TextColor(theme.AccentText);
-                    ui.Text(reminder, role: Role.Decoration);
+                    Icon(Look.Bolt, role: Role.Decoration).Size(16).TextColor(Colors.AccentText);
+                    Text(reminder, role: Role.Decoration);
                     if (_reminderOpen)
                     {
-                        using (ui.Menu(label: "Remind me").MinWidth(220).OnDismiss(CloseRemindersCommand))
+                        using (Menu(label: "Remind me").MinWidth(220).OnDismiss(CloseRemindersCommand))
                         {
                             for (int i = 0; i < Reminders.Length; i++)
                             {
-                                ui.MenuCheck(_reminder == i, PickReminderCommand(i), Reminders[i], id: i + 1);
+                                MenuCheck(_reminder == i, PickReminderCommand(i), Reminders[i], id: i + 1);
                             }
                         }
                     }
@@ -508,7 +503,7 @@ public sealed partial class MenusPage
 
                 if (_reminder >= 0)
                 {
-                    ui.Button(PickReminderCommand(-1), "Clear");
+                    Button(PickReminderCommand(-1), "Clear");
                 }
             }
         }
@@ -516,55 +511,51 @@ public sealed partial class MenusPage
 
     // A command palette over the note's commands: what's typed finds them, best first, and taking one runs it on the
     // note above.
-    private void PaletteCard(Ui<Command> ui, int key)
+    private void PaletteCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Command palette",
+        using (Card(key, "Command palette",
             "Every command in one search, as an editor's Ctrl+Shift+P. Type a few letters of a name, Up and Down to "
             + "move, Enter to run it on the note above. With nothing typed, the ones run lately come first."))
         {
-            using (ui.Row().Gap(12).AlignItems(Align.Center))
+            using (Row().Gap(12).ItemsCenter())
             {
-                ui.Button(OpenPaletteCommand, Look.Search, "Run a command");
+                Button(OpenPaletteCommand, Look.Search, "Run a command");
                 Span<char> keys = stackalloc char[32];
-                ui.Text(keys[..PaletteChord.Format(keys)]).FontSize(Look.Small).TextColor(theme.MutedText);
+                Text(keys[..PaletteChord.Format(keys)]).FontSize(Look.Small).TextColor(Colors.MutedText);
             }
 
             string last = _palette.LastTaken ?? "Nothing run from the palette yet.";
-            ui.Text(last).FontSize(Look.Small).TextColor(theme.MutedText);
-            ui.CommandPalette(_palette, _paletteCommands, ClosePaletteCommand, "Search the note's commands");
+            Text(last).FontSize(Look.Small).TextColor(Colors.MutedText);
+            CommandPalette(_palette, _paletteCommands, ClosePaletteCommand, "Search the note's commands");
         }
     }
 
     // Tooltips on a row of icon buttons, one of them disabled: its tooltip still shows.
-    private void TooltipCard(Ui<Command> ui, int key)
+    private void TooltipCard(int key)
     {
-        Theme theme = ui.Theme;
-        using (Card(ui, key, "Tooltips",
+        using (Card(key, "Tooltips",
             "Rest the pointer on a button to see what it does. "
             + "A disabled button still shows its tooltip, to say why."))
         {
-            using (ui.Row(role: Role.ToolBar, label: "Actions")
-                .Padding(6).Gap(6).AlignSelf(Align.Start)
-                .Fill(StageFill(theme)).Radius(Look.ControlRadius).Border(1, theme.Border))
+            using (Row(role: Role.ToolBar, label: "Actions")
+                .Pad(6).Gap(6).SelfStart()
+                .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
             {
-                ColorF likeColor = _likes > 0 ? theme.Error : theme.MutedText;
-                ColorF boostColor = _boosts > 0 ? theme.Warning : theme.MutedText;
-                ColorF watchColor = _watching ? theme.Accent : theme.MutedText;
+                ColorF likeColor = _likes > 0 ? Colors.Error : Colors.MutedText;
+                ColorF boostColor = _boosts > 0 ? Colors.Warning : Colors.MutedText;
+                ColorF watchColor = _watching ? Colors.Accent : Colors.MutedText;
                 string watch = _watching ? "Stop watching" : "Watch";
-                IconButton(ui, 1, Look.Heart, "Like", likeColor, LikeCommand);
-                IconButton(ui, 2, Look.Bolt, "Boost", boostColor, BoostCommand);
-                IconButton(ui, 3, Look.Eye, watch, watchColor, ToggleWatchCommand);
-                IconButton(ui, 4, Look.Plus, "Add to a list", theme.MutedText, AddToListCommand);
-                IconButton(ui, 5, Look.Mail, "Share by mail: sign in first", theme.MutedText, default)
+                IconButton(1, Look.Heart, "Like", likeColor, LikeCommand);
+                IconButton(2, Look.Bolt, "Boost", boostColor, BoostCommand);
+                IconButton(3, Look.Eye, watch, watchColor, ToggleWatchCommand);
+                IconButton(4, Look.Plus, "Add to a list", Colors.MutedText, AddToListCommand);
+                IconButton(5, Look.Mail, "Share by mail: sign in first", Colors.MutedText, default)
                     .Disabled();
             }
 
-            Span<char> buffer = stackalloc char[96];
             string watching = _watching ? "Watching." : "Not watching.";
-            ReadOnlySpan<char> counts = Format(buffer,
-                $"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}");
-            ui.Text(counts).FontSize(Look.Small).TextColor(theme.MutedText);
+            Text($"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}")
+                .FontSize(Look.Small).TextColor(Colors.MutedText);
         }
     }
 

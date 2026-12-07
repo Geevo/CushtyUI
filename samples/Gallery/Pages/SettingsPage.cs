@@ -8,9 +8,8 @@ using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
-using static Parts;
 
-public sealed partial class SettingsPage
+public sealed partial class SettingsPage : GalleryView
 {
     private enum Section
     {
@@ -57,211 +56,207 @@ public sealed partial class SettingsPage
 
     // ---- What the page shows, top to bottom ----
 
-    public void Render(Ui<Command> ui)
+    protected override void Render()
     {
         Header(
-            ui,
             "SHOWCASE",
             "Settings",
             "An account's settings. Change anything and a bar comes up to save or discard; change it back and the " +
             "bar goes. The passwords must match to save, and the colour recolours the avatar as you drag.");
 
-        using (ui.Card(Axis.Row).Height(580).FillWidth())
+        using (Card(Axis.Row).Height(580).FillWidth())
         {
-            SectionTabs(ui);
-            using (ui.Column().FillHeight().Grow())
+            SectionTabs();
+            using (Column().FillHeight().Grow())
             {
-                SelectedSection(ui);
+                SelectedSection();
                 if (HasChanges)
                 {
-                    SaveBar(ui);
+                    SaveBar();
                 }
             }
         }
     }
 
     // The sections down the left, under who you are.
-    private void SectionTabs(Ui<Command> ui)
+    private void SectionTabs()
     {
-        float width = ui.Below(GalleryApp.Wide) ? 196 : 228;
-        Outline rightEdge = (new Edges(0, 0, 1, 0), ui.Theme.Border);
-        using (ui.Tabs(TabLook.Sidebar, label: "Sections").Width(width).FillHeight().Padding(12).Border(rightEdge))
+        float width = Below(GalleryApp.Wide) ? 196 : 228;
+        Outline rightEdge = (new Edges(0, 0, 1, 0), Colors.Border);
+        using (Tabs(TabLook.Sidebar, label: "Sections").Width(width).FillHeight().Pad(12).Border(rightEdge))
         {
-            Avatar(ui);
+            Avatar();
             for (int i = 0; i < SectionNames.Length; i++)
             {
                 var section = (Section)i;
-                ui.Tab(_section == section, SelectSectionCommand(section), SectionNames[i], SectionIcons[i], id: i);
+                Tab(_section == section, SelectSectionCommand(section), SectionNames[i], SectionIcons[i], id: i);
             }
         }
     }
 
     // The section picked; keyed by it, so one fades out as the next fades in.
-    private void SelectedSection(Ui<Command> ui)
+    private void SelectedSection()
     {
-        using (ui.TabPanel(id: (int)_section, label: SectionNames[(int)_section])
-            .FillWidth().Grow().Padding(32, 28).Gap(22).Scroll(ScrollMode.Vertical).Scrollbars()
+        using (TabPanel(id: (int)_section, label: SectionNames[(int)_section])
+            .FillWidth().Grow().Pad(32, 28).Gap(22).ScrollY().Scrollbars()
             .Transition(Transition.Fade()))
         {
             switch (_section)
             {
                 case Section.Profile:
-                    Profile(ui);
+                    Profile();
                     break;
                 case Section.Security:
-                    Security(ui);
+                    Security();
                     break;
                 case Section.Preferences:
-                    Preferences(ui);
+                    Preferences();
                     break;
                 case Section.Notifications:
-                    Notifications(ui);
+                    Notifications();
                     break;
             }
         }
     }
 
-    private void SaveBar(Ui<Command> ui)
+    private void SaveBar()
     {
-        Theme theme = ui.Theme;
         bool passwordsDiffer = PasswordsDiffer;
         string message = passwordsDiffer ? "The passwords don't match yet." : "You have changes that aren't saved.";
-        ColorF dotColor = passwordsDiffer ? theme.Error : theme.Warning;
-        ColorF messageColor = passwordsDiffer ? theme.Readable(theme.Error) : theme.Text;
-        using (ui.ActionBar(label: "Unsaved changes"))
+        ColorF dotColor = passwordsDiffer ? Colors.Error : Colors.Warning;
+        ColorF messageColor = passwordsDiffer ? Colors.Readable(Colors.Error) : Colors.Text;
+        using (ActionBar(label: "Unsaved changes"))
         {
-            StatusDot(ui, dotColor);
-            ui.Text(message).Grow().FontSize(Look.Small).TextColor(messageColor).Wrap();
-            ui.Button(DiscardCommand, "Discard");
-            ui.Button(SaveCommand, "Save changes", ButtonKind.Primary).Disabled(passwordsDiffer);
+            StatusDot(dotColor);
+            Text(message).Grow().FontSize(Look.Small).TextColor(messageColor).Wrap();
+            Button(DiscardCommand, "Discard");
+            Button(SaveCommand, "Save changes", ButtonKind.Primary).Disabled(passwordsDiffer);
         }
     }
 
     // ---- The sections ----
 
-    private void Profile(Ui<Command> ui)
+    private void Profile()
     {
-        using (SettingsGroup(ui, "Profile", "How the studio sees you, in chat, on boards and on files."))
+        using (SettingsGroup("Profile", "How the studio sees you, in chat, on boards and on files."))
         {
-            using (LabelledField(ui, "Name"))
+            using (LabelledField("Name"))
             {
-                ui.TextField(_fullName, label: "Name").MaxWidth(420).FillWidth();
+                TextField(_fullName, label: "Name").MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField(ui, "Email", "Sign-in and the weekly digest go here."))
+            using (LabelledField("Email", "Sign-in and the weekly digest go here."))
             {
-                ui.TextField(_email, label: "Email").MaxWidth(420).FillWidth();
+                TextField(_email, label: "Email").MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField(ui, "Role"))
+            using (LabelledField("Role"))
             {
-                ui.TextField(_jobRole, label: "Role").MaxWidth(420).FillWidth();
+                TextField(_jobRole, label: "Role").MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField(ui, "Colour", "Your avatar's, and your cursor's in shared files."))
+            using (LabelledField("Colour", "Your avatar's, and your cursor's in shared files."))
             {
-                ui.ColorField(_avatarColour, label: "Colour").Width(170);
+                ColorField(_avatarColour, label: "Colour").Width(170);
             }
         }
     }
 
-    private void Security(Ui<Command> ui)
+    private void Security()
     {
-        using (SettingsGroup(ui, "Password", "Leave both empty to keep the one you have."))
+        using (SettingsGroup("Password", "Leave both empty to keep the one you have."))
         {
-            using (LabelledField(ui, "New password"))
+            using (LabelledField("New password"))
             {
-                ui.PasswordField(
+                PasswordField(
                     _newPassword, "At least 12 characters", _passwordShown, TogglePasswordShownCommand,
                     label: "New password")
                     .MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField(ui, "Confirm"))
+            using (LabelledField("Confirm"))
             {
-                ui.PasswordField(_confirmPassword, "Type it again", label: "Confirm password")
+                PasswordField(_confirmPassword, "Type it again", label: "Confirm password")
                     .MaxWidth(420).FillWidth();
             }
 
-            PasswordStatus(ui);
+            PasswordStatus();
         }
     }
 
-    private void PasswordStatus(Ui<Command> ui)
+    private void PasswordStatus()
     {
-        Theme theme = ui.Theme;
         bool empty = _newPassword.Text.Length == 0 && _confirmPassword.Text.Length == 0;
         (ColorF dotColor, string status) = (PasswordsDiffer, empty) switch
         {
-            (true, _) => (theme.Error, "The passwords don't match."),
-            (false, true) => (theme.Track, "No new password."),
-            _ => (theme.Success, "The passwords match."),
+            (true, _) => (Colors.Error, "The passwords don't match."),
+            (false, true) => (Colors.Track, "No new password."),
+            _ => (Colors.Success, "The passwords match."),
         };
-        ColorF statusColor = PasswordsDiffer ? theme.Readable(theme.Error) : theme.MutedText;
-        using (ui.Row().Gap(8).AlignItems(Align.Center))
+        ColorF statusColor = PasswordsDiffer ? Colors.Readable(Colors.Error) : Colors.MutedText;
+        using (Row().Gap(8).ItemsCenter())
         {
-            StatusDot(ui, dotColor);
-            ui.Text(status).FontSize(Look.Small).TextColor(statusColor);
+            StatusDot(dotColor);
+            Text(status).FontSize(Look.Small).TextColor(statusColor);
         }
     }
 
-    private void Preferences(Ui<Command> ui)
+    private void Preferences()
     {
         const string PreferencesDescription =
             "Type a number, use Up and Down, or hold a stepper; Enter or leaving the field reads it.";
         const string HolidayHint = "Others see you're away from this day. Enter or Alt+Down opens the calendar.";
-        using (SettingsGroup(ui, "Preferences", PreferencesDescription))
+        using (SettingsGroup("Preferences", PreferencesDescription))
         {
-            using (ui.Row().Gap(24).Wrap())
+            using (Row().Gap(24).Wrap())
             {
-                using (LabelledField(ui, "Items per page"))
+                using (LabelledField("Items per page"))
                 {
-                    ui.NumberField(_itemsPerPage, label: "Items per page").Width(130);
+                    NumberField(_itemsPerPage, label: "Items per page").Width(130);
                 }
 
-                using (LabelledField(ui, "Text size"))
+                using (LabelledField("Text size"))
                 {
-                    ui.NumberField(_textSize, label: "Text size").Width(130);
+                    NumberField(_textSize, label: "Text size").Width(130);
                 }
             }
 
-            using (LabelledField(ui, "Holiday from", HolidayHint))
+            using (LabelledField("Holiday from", HolidayHint))
             {
-                ui.DateField(_holidayFrom, label: "Holiday from").Width(190);
+                DateField(_holidayFrom, label: "Holiday from").Width(190);
             }
         }
     }
 
-    private void Notifications(Ui<Command> ui)
+    private void Notifications()
     {
-        Theme theme = ui.Theme;
-        Outline underline = (new Edges(0, 0, 0, 1), theme.Border);
-        using (SettingsGroup(ui, "Notifications", "What reaches you while you're working."))
+        Outline underline = (new Edges(0, 0, 0, 1), Colors.Border);
+        using (SettingsGroup("Notifications", "What reaches you while you're working."))
         {
             for (int i = 0; i < NotificationNames.Length; i++)
             {
-                using (ui.Row(id: i)
-                    .FillWidth().Padding(new Edges(0, 4, 0, 12)).Gap(16).AlignItems(Align.Center)
+                using (Row(id: i)
+                    .FillWidth().Pad(0, 4, 0, 12).Gap(16).ItemsCenter()
                     .Border(underline))
                 {
-                    using (ui.Column().Grow().Gap(2))
+                    using (Column().Grow().Gap(2))
                     {
-                        ui.Text(NotificationNames[i], role: Role.Decoration).FontSize(Look.Body);
-                        ui.Text(NotificationDescriptions[i]).FontSize(Look.Caption).TextColor(theme.MutedText).Wrap();
+                        Text(NotificationNames[i], role: Role.Decoration).FontSize(Look.Body);
+                        Text(NotificationDescriptions[i]).FontSize(Look.Caption).TextColor(Colors.MutedText).Wrap();
                     }
 
-                    ui.Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
+                    Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
                 }
             }
         }
 
-        using (SettingsGroup(ui, "Email digest", "A summary of what you missed."))
+        using (SettingsGroup("Email digest", "A summary of what you missed."))
         {
-            using (ui.Segmented(label: "Email digest").AlignSelf(Align.Start))
+            using (Segmented(label: "Email digest").SelfStart())
             {
                 for (int i = 0; i < DigestFrequencies.Length; i++)
                 {
-                    ui.Segment(_digestFrequency == i, SetDigestFrequencyCommand(i), DigestFrequencies[i], id: i);
+                    Segment(_digestFrequency == i, SetDigestFrequencyCommand(i), DigestFrequencies[i], id: i);
                 }
             }
         }
@@ -270,53 +265,53 @@ public sealed partial class SettingsPage
     // ---- Pieces the sections share ----
 
     // A heading and a line under it, then what the group holds; known by its heading.
-    private static Element<Command> SettingsGroup(Ui<Command> ui, string heading, string description)
+    private Element<Command> SettingsGroup(string heading, string description)
     {
-        Element<Command> group = ui.Column(id: heading).FillWidth().Gap(14);
-        using (ui.Column().Gap(3))
+        Element<Command> group = Column(id: heading).FillWidth().Gap(14);
+        using (Column().Gap(3))
         {
-            ui.Text(heading).FontSize(Look.Heading).Bold();
-            ui.Text(description).FontSize(Look.Small).TextColor(ui.Theme.MutedText).Wrap().LineHeight(1.4f);
+            Text(heading).FontSize(Look.Heading).Bold();
+            Text(description).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
         }
 
         return group;
     }
 
     // A label above its control, and a hint under the label; known by its label.
-    private static Element<Command> LabelledField(Ui<Command> ui, string label, string hint = "")
+    private Element<Command> LabelledField(string label, string hint = "")
     {
-        Element<Command> field = ui.Column(id: label).FillWidth().Gap(6);
-        ui.Text(label, role: Role.Decoration).FontSize(Look.Small).Bold();
+        Element<Command> field = Column(id: label).FillWidth().Gap(6);
+        Text(label, role: Role.Decoration).FontSize(Look.Small).Bold();
         if (hint.Length > 0)
         {
-            ui.Text(hint).FontSize(Look.Caption).TextColor(ui.Theme.MutedText).Wrap();
+            Text(hint).FontSize(Look.Caption).TextColor(Colors.MutedText).Wrap();
         }
 
         return field;
     }
 
     // A small coloured dot before a line of status.
-    private static void StatusDot(Ui<Command> ui, ColorF color) =>
-        ui.Box(role: Role.Decoration).Size(8).Fill(color).Radius(4);
+    private void StatusDot(ColorF color) =>
+        Box(role: Role.Decoration).Size(8).Fill(color).Radius(4);
 
     // Your initials on your colour, your name and role beside them.
-    private void Avatar(Ui<Command> ui)
+    private void Avatar()
     {
         const float Size = 40;
         ColorF fill = Avatars.ReadableFill(_avatarColour.Color.WithAlpha(1));
         ReadOnlySpan<char> initials = Avatars.Initials(_fullName.Text, _initials);
         ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : "No name";
-        using (ui.Row().Padding(new Edges(8, 4, 8, 16)).Gap(10).AlignItems(Align.Center))
+        using (Row().Pad(8, 4, 8, 16).Gap(10).ItemsCenter())
         {
-            using (ui.Column(role: Role.Decoration).Size(Size).Center().Fill(fill).Radius(Size / 2))
+            using (Column(role: Role.Decoration).Size(Size).Center().Fill(fill).Radius(Size / 2))
             {
-                ui.Text(initials).FontSize(Size * 0.36f).Bold().TextColor(Avatars.TextColorOn(fill));
+                Text(initials).FontSize(Size * 0.36f).Bold().TextColor(Avatars.TextColorOn(fill));
             }
 
-            using (ui.Column().Grow().Gap(1))
+            using (Column().Grow().Gap(1))
             {
-                ui.Text(name).FontSize(Look.Small).Bold().Ellipsis();
-                ui.Text(_jobRole.Text).FontSize(Look.Caption).TextColor(ui.Theme.MutedText).Ellipsis();
+                Text(name).FontSize(Look.Small).Bold().Ellipsis();
+                Text(_jobRole.Text).FontSize(Look.Caption).TextColor(Colors.MutedText).Ellipsis();
             }
         }
     }

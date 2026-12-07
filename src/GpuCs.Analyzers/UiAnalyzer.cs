@@ -92,6 +92,10 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(start =>
         {
             INamedTypeSymbol? ui = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Ui`1");
+            INamedTypeSymbol? uiView = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView`1");
+            INamedTypeSymbol? uiViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.Desktop.UiView");
+            INamedTypeSymbol? uiApp = start.Compilation.GetTypeByMetadataName("GpuCs.Desktop.UiApp`1");
+            INamedTypeSymbol? uiAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.Desktop.UiApp");
             INamedTypeSymbol? element = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Element`1");
             INamedTypeSymbol? color = start.Compilation.GetTypeByMetadataName("GpuCs.ColorF");
             if (ui == null || element == null)
@@ -99,7 +103,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                 return; // not a gpu-cs app
             }
 
-            var types = new Types(ui, element, color);
+            var types = new Types(ui, uiView, uiViewCommand, uiApp, uiAppCommand, element, color);
             start.RegisterOperationAction(
                 context => InterpolatedString(context, types), OperationKind.InterpolatedString);
             start.RegisterOperationAction(context => Invocation(context, types), OperationKind.Invocation);
@@ -120,9 +124,24 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         });
     }
 
-    private sealed class Types(INamedTypeSymbol ui, INamedTypeSymbol element, INamedTypeSymbol? color)
+    private sealed class Types(
+        INamedTypeSymbol ui,
+        INamedTypeSymbol? uiView,
+        INamedTypeSymbol? uiViewCommand,
+        INamedTypeSymbol? uiApp,
+        INamedTypeSymbol? uiAppCommand,
+        INamedTypeSymbol element,
+        INamedTypeSymbol? color)
     {
-        public bool IsUi(ITypeSymbol? type) => SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, ui);
+        public bool IsUi(ITypeSymbol? type)
+        {
+            ITypeSymbol? definition = type?.OriginalDefinition;
+            return SymbolEqualityComparer.Default.Equals(definition, ui)
+                || (uiView != null && SymbolEqualityComparer.Default.Equals(definition, uiView))
+                || (uiViewCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiViewCommand))
+                || (uiApp != null && SymbolEqualityComparer.Default.Equals(definition, uiApp))
+                || (uiAppCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiAppCommand));
+        }
 
         public bool IsElement(ITypeSymbol? type) =>
             SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, element);

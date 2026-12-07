@@ -1,107 +1,114 @@
-// What the Gallery's pages share: a page's header, a card, a stage's fill, a row of icon buttons and a summary
-// tile. Each page file reads them with `using static Parts;`.
+// What the Gallery's views share: GalleryView (the app's base view with Header, Card, IconButton, SummaryTile and
+// StageFill) and reusable Element style extensions.
 
 using System.Runtime.CompilerServices;
 using GpuCs;
 using GpuCs.Desktop;
+using GpuCs.Imaging;
 using GpuCs.UI;
 
-internal static class Parts
+/// <summary>
+/// Base view for Gallery pages: brings shared chrome (<see cref="Header"/>, <see cref="Card"/>,
+/// <see cref="IconButton"/>, <see cref="SummaryTile"/>, <see cref="StageFill"/>) directly into scope without
+/// <c>this.</c> or passing a builder around.
+/// </summary>
+public abstract class GalleryView : UiView
 {
     /// <summary>The top of a page: what kind of page, its name and what it shows, and a button that shows the
     /// page's code.</summary>
-    internal static void Header(
-        Ui<Command> ui, string kind, string title, string text, [CallerFilePath] string file = "")
+    protected void Header(string kind, string title, string text, [CallerFilePath] string file = "")
     {
-        Theme theme = ui.Theme;
         int spot = CodeBehind.SpotOf(file, 0, title);
-        using (ui.Column().Gap(10))
+        using (Column().Gap(10))
         {
-            using (ui.Row().Gap(12).AlignItems(Align.Center))
+            using (Row().Gap(12).ItemsCenter())
             {
-                ui.Text(kind).Grow().FontSize(Look.Caption).Bold().TextColor(theme.AccentText);
-                CodeButton(ui, 2, spot);
+                Text(kind).Grow().FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
+                CodeButton(2, spot);
             }
 
-            ui.Text(title).FontSize(Look.Title).Bold().LineHeight(1.1f);
-            ui.Text(text).MaxWidth(680).FontSize(Look.Lead).TextColor(theme.MutedText).Wrap().LineHeight(1.45f);
+            Text(title).FontSize(Look.Title).Bold().LineHeight(1.1f);
+            Text(text).MaxWidth(680).FontSize(Look.Lead).TextColor(Colors.MutedText).Wrap().LineHeight(1.45f);
         }
     }
 
     /// <summary>A card on a page: a title, a line on what it is for and a button that shows its code, then its
     /// stage. The code is found by the line that calls this.</summary>
-    internal static Element<Command> Card(
-        Ui<Command> ui,
+    [Opens]
+    protected Element<Command> Card(
         int key,
         string title,
         string text,
         [CallerFilePath] string file = "",
         [CallerLineNumber] int line = 0)
     {
-        Theme theme = ui.Theme;
         int spot = CodeBehind.SpotOf(file, line, title);
-        ColorF shadow = new(0, 0, 0, theme.IsDark ? 0.25f : 0.04f);
-        Element<Command> card = ui.Column(id: key)
-            .Padding(24).Gap(18)
-            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border)
-            .Shadow(new BoxShadow(0, 1, 2, shadow));
-        using (ui.Row().Gap(12).AlignItems(Align.Start))
+        Element<Command> card = Column(id: key).Pad(24).Gap(18).CardSurface(Colors);
+        using (Row().Gap(12).ItemsStart())
         {
-            using (ui.Column().Grow().Gap(4))
+            using (Column().Grow().Gap(4))
             {
-                ui.Text(title).FontSize(Look.Lead).Bold();
-                ui.Text(text).FontSize(Look.Small).TextColor(theme.MutedText).Wrap().LineHeight(1.4f);
+                Text(title).FontSize(Look.Lead).Bold();
+                Text(text).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
             }
 
-            CodeButton(ui, 2, spot);
+            CodeButton(2, spot);
         }
 
         return card;
     }
 
-    // The button that opens an example's code over the page.
-    private static void CodeButton(Ui<Command> ui, int key, int spot)
+    /// <summary>An icon button sized 36x36 with hover/pressed feedback and tooltip.</summary>
+    protected Element<Command> IconButton(int key, VectorPath icon, string tip, ColorF colour, Command click)
     {
-        Theme theme = ui.Theme;
-        string label = CodeBehind.LabelOf(spot);
-        IconButton(ui, key, Look.CodeMark, label, theme.MutedText, GalleryApp.ShowCodeCommandFor(spot));
-    }
-
-    // A faint wash for a stage, lighter in dark mode and darker in light.
-    internal static ColorF StageFill(Theme theme) =>
-        theme.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
-
-    // Formats into a buffer on the caller's stack, so a label that changes as a slider moves allocates nothing.
-    // Text that doesn't fit is cut to the buffer.
-    internal static ReadOnlySpan<char> Format(
-        Span<char> buffer,
-        [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument(nameof(buffer))]
-        ref MemoryExtensions.TryWriteInterpolatedStringHandler text)
-    {
-        return MemoryExtensions.TryWrite(buffer, ref text, out int written) ? buffer[..written] : buffer;
-    }
-
-    internal static Element<Command> IconButton(
-        Ui<Command> ui, int key, GpuCs.Imaging.VectorPath icon, string tip, ColorF colour, Command click)
-    {
-        Theme theme = ui.Theme;
-        using (Element<Command> button = ui.Column(id: key, role: Role.Button, label: tip)
+        using (Element<Command> button = Column(id: key, role: Role.Button, label: tip)
             .Size(36).Center()
-            .HoverFill(theme.Hover).PressedFill(theme.Pressed).Radius(8)
+            .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
             .Tooltip(tip).OnClick(click))
         {
-            ui.Icon(icon, role: Role.Decoration).Size(18).TextColor(colour);
+            Icon(icon, role: Role.Decoration).Size(18).TextColor(colour);
             return button;
         }
     }
 
-    internal static Element<Command> SummaryTile(Ui<Command> ui, int key, Theme theme, string title)
+    /// <summary>A grid summary tile with a muted uppercase-style title.</summary>
+    [Opens]
+    protected Element<Command> SummaryTile(int key, string title)
     {
-        // A grid cell each (Stocks three across, RMM four or two): the tile fills it.
-        Element<Command> tile = ui.Column(id: key, role: Role.Group, label: title)
-            .FillWidth().Padding(20, 18).Gap(6)
-            .Fill(theme.Surface).Radius(Look.CardRadius).Border(1, theme.Border);
-        ui.Text(title).FontSize(Look.Caption).Bold().TextColor(theme.MutedText);
+        Element<Command> tile = Column(id: key, role: Role.Group, label: title)
+            .FillWidth().Pad(20, 18).Gap(6)
+            .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
+        Text(title).FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
         return tile;
     }
+
+    /// <summary>A faint wash for a stage, lighter in dark mode and darker in light.</summary>
+    protected ColorF StageFill() => Parts.StageFill(Colors);
+
+    private void CodeButton(int key, int spot)
+    {
+        string label = CodeBehind.LabelOf(spot);
+        IconButton(key, Look.CodeMark, label, Colors.MutedText, GalleryApp.ShowCodeCommandFor(spot));
+    }
+}
+
+/// <summary>Reusable <see cref="Element{TMsg}"/> style presets shared across Gallery views.</summary>
+internal static class GalleryStyles
+{
+    /// <summary>Standard elevated card surface: fill, radius, border and subtle shadow.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Element<TMsg> CardSurface<TMsg>(this Element<TMsg> element, Theme colors) where TMsg : struct
+    {
+        ColorF shadow = new(0, 0, 0, colors.IsDark ? 0.25f : 0.04f);
+        return element
+            .Fill(colors.Surface).Radius(Look.CardRadius).Border(1, colors.Border)
+            .Shadow(new BoxShadow(0, 1, 2, shadow));
+    }
+}
+
+internal static class Parts
+{
+    // A faint wash for a stage, lighter in dark mode and darker in light.
+    internal static ColorF StageFill(Theme theme) =>
+        theme.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
 }

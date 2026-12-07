@@ -4828,6 +4828,16 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
         _provider = provider;
     }
 
+    public UiTextHandler(int literalLength, int formattedCount, IUiHost<TMsg> host)
+        : this(literalLength, formattedCount, host.CurrentUi)
+    {
+    }
+
+    public UiTextHandler(int literalLength, int formattedCount, IUiHost<TMsg> host, IFormatProvider? provider)
+        : this(literalLength, formattedCount, host.CurrentUi, provider)
+    {
+    }
+
     public readonly void AppendLiteral(string value) => _ui.AppendChars(value);
     public readonly void AppendFormatted(string? value) => _ui.AppendChars(value);
     public readonly void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);

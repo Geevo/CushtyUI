@@ -208,7 +208,7 @@ public sealed class CommandAttribute : Attribute;
 /// <summary>
 /// An app whose messages are <see cref="Command"/>s: each is called as it comes, and the window renders again.
 /// </summary>
-public abstract class UiApp : UiApp<Command>
+public abstract partial class UiApp : UiApp<Command>
 {
     protected sealed override void Update(UiContext ui, Command command) => command.Invoke(ui, this);
 }
