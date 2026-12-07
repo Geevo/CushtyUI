@@ -95,7 +95,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 }
             }
 
-            Button(SendAllPillsCommand, "Send them all").SelfStart();
+            Button("Send them all", SendAllPillsCommand).SelfStart();
             using (Row().Pad(12, 0, 0, 0).Gap(32).ItemsCenter().WrapItems())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
@@ -111,7 +111,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                             .Animate(spec);
                     }
 
-                    Button(SendBallCommand, "Send it", ButtonKind.Primary).SelfStart();
+                    Button("Send it", SendBallCommand, ButtonKind.Primary).SelfStart();
                 }
 
                 using (Column().Gap(10))
@@ -121,7 +121,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     Text(
                         $"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): "
                             + $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
             }
         }
@@ -145,7 +145,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
 
                 Text(
                     "A button becomes its own spinner while it works, then a check. It goes back by itself.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                    .FontSize(Look.Small).Muted().Wrap();
             }
 
             using (Column().Gap(14))
@@ -155,7 +155,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 {
                     Text("A round button opens into a panel and closes back into it.")
                         .Width(260).Absolute(0, 72)
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                        .FontSize(Look.Small).Muted().Wrap();
                     using (Column(role: Role.Button, label: "Open the note")
                         .Size(56).Center().Absolute(0, 0)
                         .Fill(Colors.Accent).Radius(28).Shadow(new BoxShadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f)))
@@ -176,13 +176,13 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                         using (Row().ItemsCenter())
                         {
                             Text("A quick note").Grow().FontSize(Look.Lead).Bold();
-                            Button(TogglePanelCommand, "Close");
+                            Button("Close", TogglePanelCommand);
                         }
 
                         Text(
                             "The round button opened into this panel. Close it and the panel shrinks back into "
                                 + "the button, its text fading as it goes.")
-                            .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                            .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
                     }
                 }
             }
@@ -212,7 +212,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
         }
         else
         {
-            Button(SaveCommand, "Save changes", ButtonKind.Primary).Morph(7001);
+            Button("Save changes", SaveCommand, ButtonKind.Primary).Morph(7001);
         }
     }
 
@@ -230,12 +230,12 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 {
                     for (int i = 0; i < TransitionNames.Length; i++)
                     {
-                        Segment(_transition == i, PickTransitionCommand(i), TransitionNames[i], id: i + 1);
+                        Segment(TransitionNames[i], _transition == i, PickTransitionCommand(i), id: i + 1);
                     }
                 }
 
-                Button(PreviousSlideCommand, "Previous");
-                Button(NextSlideCommand, "Next", ButtonKind.Primary);
+                Button("Previous", PreviousSlideCommand);
+                Button("Next", NextSlideCommand, ButtonKind.Primary);
             }
 
             using (Column().Width(644).Height(210).Fill(Colors.Hover).Radius(18).Clip())
@@ -296,12 +296,12 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 if (_clusterPicked < 0)
                 {
                     Text("Press + and the actions run out of it.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
                 else
                 {
                     Text($"You picked {ClusterNames[_clusterPicked]}.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
             }
         }
@@ -382,11 +382,11 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 {
                     Text("Glass").FontSize(Look.Lead).Bold();
                     Text("Its tint, blur and lens come from the theme.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
             }
 
-            Button(MoveShapesCommand, "Move the shapes").SelfStart();
+            Button("Move the shapes", MoveShapesCommand).SelfStart();
         }
     }
 
@@ -400,14 +400,14 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
         {
             using (Row().Gap(28).ItemsCenter().WrapItems())
             {
-                Switch(_app.ReducedMotion, ToggleReducedMotionCommand, "Reduce motion");
+                Switch("Reduce motion", _app.ReducedMotion, ToggleReducedMotionCommand);
                 using (Segmented(label: "Motion"))
                 {
-                    Segment(_app.Motion == MotionMode.Full, PickMotionCommand(MotionMode.Full), "Full");
-                    Segment(_app.Motion == MotionMode.Off, PickMotionCommand(MotionMode.Off), "Off");
+                    Segment("Full", _app.Motion == MotionMode.Full, PickMotionCommand(MotionMode.Full));
+                    Segment("Off", _app.Motion == MotionMode.Off, PickMotionCommand(MotionMode.Off));
                 }
 
-                Button(MoveChipsCommand, "Move them", ButtonKind.Primary);
+                Button("Move them", MoveChipsCommand, ButtonKind.Primary);
             }
 
             using (Column().Gap(10))
@@ -438,7 +438,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 }
             }
 
-            Text(LessMotionNote()).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+            Text(LessMotionNote()).FontSize(Look.Small).Muted().Wrap();
         }
     }
 
@@ -458,7 +458,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             }
 
             Text(LaneNames[lane]).FontSize(Look.Small).Bold();
-            Text(LaneNotes[lane]).FontSize(Look.Caption).TextColor(Colors.MutedText);
+            Text(LaneNotes[lane]).FontSize(Look.Caption).Muted();
         }
     }
 

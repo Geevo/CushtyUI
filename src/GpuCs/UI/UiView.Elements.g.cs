@@ -185,8 +185,8 @@ public abstract partial class UiView<TMsg>
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Button(
-        TMsg click,
         ReadOnlySpan<char> label,
+        TMsg click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
@@ -194,14 +194,14 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Button(
-            click, label, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Button(
-        TMsg click,
         GpuCs.Imaging.VectorPath icon,
-        ReadOnlySpan<char> label = default,
+        ReadOnlySpan<char> label,
+        TMsg click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
@@ -209,14 +209,29 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Button(
-            click, icon, label, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            icon, label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Button(
+        GpuCs.Imaging.VectorPath icon,
+        TMsg click,
+        ButtonKind kind = ButtonKind.Standard,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Button(
+            icon, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Tab(
+        ReadOnlySpan<char> label,
         bool selected,
         TMsg select,
-        ReadOnlySpan<char> label,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
         Role? role = null,
@@ -224,28 +239,28 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Tab(
-            selected, select, label, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, selected, select, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Segment(
+        ReadOnlySpan<char> label,
         bool selected,
         TMsg select,
-        ReadOnlySpan<char> label,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Segment(
-            selected, select, label, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Switch(
+        ReadOnlySpan<char> text,
         bool on,
         TMsg toggle,
-        ReadOnlySpan<char> text = default,
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
@@ -254,7 +269,22 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Switch(
-            on, toggle, text, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            text, on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Switch(
+        bool on,
+        TMsg toggle,
+        SwitchStyle? style = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Switch(
+            on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -601,16 +631,30 @@ public abstract partial class UiView<TMsg>
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Checkbox(
+        ReadOnlySpan<char> label,
         bool isChecked,
         TMsg toggle,
-        ReadOnlySpan<char> label = default,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Checkbox(
-            isChecked, toggle, label, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, isChecked, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Checkbox(
+        bool isChecked,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Checkbox(
+            isChecked, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [Opens]
@@ -628,16 +672,30 @@ public abstract partial class UiView<TMsg>
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Radio(
+        ReadOnlySpan<char> label,
         bool selected,
         TMsg select,
-        ReadOnlySpan<char> label = default,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Radio(
-            selected, select, label, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Radio(
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Radio(
+            selected, select, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -961,9 +1019,9 @@ public abstract partial class UiView<TMsg>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Expander(
+        ReadOnlySpan<char> title,
         bool open,
         TMsg toggle,
-        ReadOnlySpan<char> title,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -971,7 +1029,7 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Expander(
-            open, toggle, title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [Opens]
@@ -1095,16 +1153,16 @@ public abstract partial class UiView<TMsg>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuTitle(
+        ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
-        ReadOnlySpan<char> label,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.MenuTitle(
-            open, toggle, label, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [Opens]
@@ -1123,8 +1181,8 @@ public abstract partial class UiView<TMsg>
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuItem(
-        TMsg click,
         ReadOnlySpan<char> label,
+        TMsg click,
         KeyChord shortcut = default,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
@@ -1133,14 +1191,14 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.MenuItem(
-            click, label, shortcut, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, click, shortcut, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuCheck(
+        ReadOnlySpan<char> label,
         bool isChecked,
         TMsg toggle,
-        ReadOnlySpan<char> label,
         KeyChord shortcut = default,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
@@ -1149,7 +1207,7 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.MenuCheck(
-            isChecked, toggle, label, shortcut, icon, id: id, role: role, callerFile: callerFile,
+            label, isChecked, toggle, shortcut, icon, id: id, role: role, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1180,9 +1238,9 @@ public abstract partial class UiView<TMsg>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> SubMenu(
+        ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
-        ReadOnlySpan<char> label,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
         Role? role = null,
@@ -1190,7 +1248,7 @@ public abstract partial class UiView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.SubMenu(
-            open, toggle, label, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, open, toggle, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [Opens]

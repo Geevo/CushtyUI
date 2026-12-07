@@ -147,7 +147,7 @@ public class MorphTests
                 }
                 else
                 {
-                    ui.Button(Msg.Inner, "Restart").Id(5);
+                    ui.Button("Restart", Msg.Inner).Id(5);
                 }
             }
         });

@@ -16,8 +16,8 @@ public class HeadlessOutputTests
         {
             using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
             {
-                ui.Button(Msg.None, "Send").Id(1);
-                ui.Button(Msg.None, "Discard").Id(2);
+                ui.Button("Send", Msg.None).Id(1);
+                ui.Button("Discard", Msg.None).Id(2);
                 for (int i = 0; i < 6; i++)
                 {
                     ui.Text($"Row {i}").Id(10 + i);

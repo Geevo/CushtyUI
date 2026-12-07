@@ -72,14 +72,18 @@ CALLS = [
     ("Text", 'IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text',
      "provider, ref text", False),
     ("Icon", "GpuCs.Imaging.VectorPath path", "path", False),
-    ("Button", "TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard", "click, label, kind", False),
+    ("Button", "ReadOnlySpan<char> label, TMsg click, ButtonKind kind = ButtonKind.Standard", "click, label, kind", False),
     ("Button",
-     "TMsg click, GpuCs.Imaging.VectorPath icon, ReadOnlySpan<char> label = default, ButtonKind kind = ButtonKind.Standard",
+     "GpuCs.Imaging.VectorPath icon, ReadOnlySpan<char> label, TMsg click, ButtonKind kind = ButtonKind.Standard",
      "click, icon, label, kind", False),
-    ("Tab", "bool selected, TMsg select, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null",
+    ("Button",
+     "GpuCs.Imaging.VectorPath icon, TMsg click, ButtonKind kind = ButtonKind.Standard",
+     "click, icon, default, kind", False),
+    ("Tab", "ReadOnlySpan<char> label, bool selected, TMsg select, GpuCs.Imaging.VectorPath? icon = null",
      "selected, select, label, icon", False),
-    ("Segment", "bool selected, TMsg select, ReadOnlySpan<char> label", "selected, select, label", False),
-    ("Switch", "bool on, TMsg toggle, ReadOnlySpan<char> text = default, SwitchStyle? style = null", "on, toggle, text, style", False),
+    ("Segment", "ReadOnlySpan<char> label, bool selected, TMsg select", "selected, select, label", False),
+    ("Switch", "ReadOnlySpan<char> text, bool on, TMsg toggle, SwitchStyle? style = null", "on, toggle, text, style", False),
+    ("Switch", "bool on, TMsg toggle, SwitchStyle? style = null", "on, toggle, default, style", False),
     ("TextField", "TextEditor editor, string? placeholder = null", "editor, placeholder", False),
     ("PasswordField", "TextEditor editor, string? placeholder = null", "editor, placeholder", False),
     ("PasswordField", "TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal",
@@ -108,9 +112,11 @@ CALLS = [
     ("Banner", "NoticeKind kind, ReadOnlySpan<char> text, TMsg close", "kind, text, close", False),
     ("Banner", "NoticeKind kind", "kind", False),
     ("Banner", "NoticeKind kind, TMsg close", "kind, close", False),
-    ("Checkbox", "bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default", "isChecked, toggle, label", False),
+    ("Checkbox", "ReadOnlySpan<char> label, bool isChecked, TMsg toggle", "isChecked, toggle, label", False),
+    ("Checkbox", "bool isChecked, TMsg toggle", "isChecked, toggle, default", False),
     ("RadioGroup", "", "", True),
-    ("Radio", "bool selected, TMsg select, ReadOnlySpan<char> label = default", "selected, select, label", False),
+    ("Radio", "ReadOnlySpan<char> label, bool selected, TMsg select", "selected, select, label", False),
+    ("Radio", "bool selected, TMsg select", "selected, select, default", False),
     ("Slider", "SliderState state, TMsg changed", "state, changed", False),
     ("Select", "SelectState state, SelectOption[] options, TMsg changed", "state, options, changed", False),
     ("ComboBox",
@@ -144,7 +150,7 @@ CALLS = [
     ("Table", "TableState state, int count, TMsg changed", "state, count, changed", True),
     ("TableRow", "TableState state, int row", "state, row", True),
     ("Split", "SplitState state, TMsg changed", "state, changed", True),
-    ("Expander", "bool open, TMsg toggle, ReadOnlySpan<char> title", "open, toggle, title", True),
+    ("Expander", "ReadOnlySpan<char> title, bool open, TMsg toggle", "open, toggle, title", True),
     ("Accordion", "", "", True),
     ("Toasts", "ToastState state, TMsg changed", "state, changed", False),
     ("Popup", "PopupPlacement placement = PopupPlacement.Below", "placement", True),
@@ -154,18 +160,18 @@ CALLS = [
     ("DragPreview", "", "", True),
     ("DropGap", "", "", False),
     ("MenuBar", "", "", True),
-    ("MenuTitle", "bool open, TMsg toggle, ReadOnlySpan<char> label", "open, toggle, label", True),
+    ("MenuTitle", "ReadOnlySpan<char> label, bool open, TMsg toggle", "open, toggle, label", True),
     ("Menu", "PopupPlacement placement = PopupPlacement.Below", "placement", True),
     ("MenuItem",
-     "TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null",
+     "ReadOnlySpan<char> label, TMsg click, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null",
      "click, label, shortcut, icon", False),
     ("MenuCheck",
-     "bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, "
+     "ReadOnlySpan<char> label, bool isChecked, TMsg toggle, KeyChord shortcut = default, "
      "GpuCs.Imaging.VectorPath? icon = null",
      "isChecked, toggle, label, shortcut, icon", False),
     ("MenuHeading", "ReadOnlySpan<char> heading", "heading", False),
     ("MenuSeparator", "", "", False),
-    ("SubMenu", "bool open, TMsg toggle, ReadOnlySpan<char> label, GpuCs.Imaging.VectorPath? icon = null",
+    ("SubMenu", "ReadOnlySpan<char> label, bool open, TMsg toggle, GpuCs.Imaging.VectorPath? icon = null",
      "open, toggle, label, icon", True),
     ("TitleBar", "", "", True),
     ("ListBox", "", "", True),
@@ -200,15 +206,33 @@ CALLER_PARTS = ['[CallerFilePath] string callerFile = ""', '[CallerLineNumber] i
                 '[CallerMemberName] string callerMember = ""']
 
 
-def core_cref(name, declaration):
+def core_cref(name, declaration, forward):
     """The cref of a call's Core method, whose docs the generated call shows."""
-    types = []
+    by_name = {}
     for part in split_parameters(declaration):
-        part = re.sub(r"^\s*\[[^\]]*\]\s*", "", part).split("=")[0].strip()
-        type_ = part.rsplit(None, 1)[0].replace("<", "{").replace(">", "}")
-        types.append(type_)
+        clean = re.sub(r"^\s*\[[^\]]*\]\s*", "", part).split("=")[0].strip()
+        type_, pname = clean.rsplit(None, 1)
+        by_name[pname] = type_.replace("<", "{").replace(">", "}")
+    types = []
+    for arg in split_parameters(forward):
+        arg_name = arg.replace("ref ", "").strip()
+        if arg_name == "default":
+            types.append("ReadOnlySpan{char}")
+        else:
+            types.append(by_name[arg_name])
     types += ["string", "int", "string"]
     return f"{name}Core({', '.join(types)})"
+
+
+def declaration_args(declaration):
+    """Arguments matching declaration's own parameter order (for UiView/UiApp -> Ui forwarding)."""
+    args = []
+    for part in split_parameters(declaration):
+        clean = re.sub(r"^\s*\[[^\]]*\]\s*", "", part).split("=")[0].strip()
+        tokens = clean.split()
+        pname = tokens[-1]
+        args.append(f"ref {pname}" if "ref" in tokens[:-1] else pname)
+    return args
 
 
 def own_names(declaration):
@@ -280,7 +304,7 @@ def main():
         parameters += caller
         core_args = (forward + ", " if forward else "") + "callerFile, callerLine, callerMember"
         # Kept to 120 columns: the file's own usings name VectorPath, and a call made once needs no parameter types.
-        cref = core_cref(name, declaration)
+        cref = core_cref(name, declaration, forward)
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>'):
             cref = cref.replace("GpuCs.Imaging.", "")
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [call[0] for call in CALLS].count(name) == 1:
@@ -329,15 +353,16 @@ def main():
         root,
         "src/GpuCs.Desktop/UiApp.Elements.g.cs",
         "GpuCs.Desktop",
-        "public abstract partial class UiApp<TMsg>",
-        "_ui",
+        "public abstract partial class UiApp",
+        "CurrentUi",
         extra_usings=["using GpuCs.UI;"],
+        msg_type="Command",
     )
     write_host_quiet(root, "src/GpuCs.Desktop/UiView.QuietFields.g.cs", "public abstract partial class UiView", "CurrentUi")
     write_host_quiet(root, "src/GpuCs.Desktop/UiApp.QuietFields.g.cs", "public abstract partial class UiApp", "CurrentUi")
 
 
-def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usings):
+def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usings, msg_type="TMsg"):
     out = []
     w = out.append
     w("// <auto-generated/> by eng/ui-settings.py: element builders forwarded onto the active Ui<TMsg>.")
@@ -358,12 +383,11 @@ def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usi
     for name, declaration, forward, opens, *_ in CALLS:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
-        parameters = split_parameters(declaration)
-        parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}" for setting, type_, _ in settings]
+        parameters = [p.replace("TMsg", msg_type) for p in split_parameters(declaration)]
+        parameters += [f"{type_.replace('TMsg', msg_type)} {setting} = {'false' if type_ == 'bool' else 'null'}"
+                       for setting, type_, _ in settings]
         parameters += CALLER_PARTS
-        args = []
-        if forward:
-            args.extend(split_parameters(forward))
+        args = declaration_args(declaration)
         args += [f"{setting}: {setting}" for setting, _, _ in settings]
         args += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]
         if name in SETS_ID:
@@ -371,7 +395,7 @@ def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usi
         if opens:
             w("    [Opens]")
         w("    [MethodImpl(MethodImplOptions.AggressiveInlining)]")
-        w(f"    protected Element<TMsg> {name}(")
+        w(f"    protected Element<{msg_type}> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         call_line = f"        => {target}.{name}({', '.join(args)});"
         if len(call_line) > 120:

@@ -57,7 +57,7 @@ internal sealed class TreeApp : UiApp<TreeViewMsg>
         ui.Root.Fill(ui.Theme.Background);
         using (ui.Row().Id(1).Padding(8).Begin())
         {
-            ui.Button(new TreeViewMsg(9), "Before").Id(1);
+            ui.Button("Before", new TreeViewMsg(9)).Id(1);
         }
 
         ui.TreeView(Files, Rows, Count, new TreeViewMsg(1)).Id(2).Label("Files");

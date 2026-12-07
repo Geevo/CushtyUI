@@ -183,7 +183,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 .Width(250).Height(36).MinWidth(160).Shrink(true).Pad(10, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
                 TextField(_search, "Search cards", id: "board-search", label: "Search cards")
                     .Grow().Pad(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
@@ -191,10 +191,10 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
 
             using (Segmented(label: "Tag"))
             {
-                Segment(_tagFilter < 0, FilterByTagCommand(-1), "All");
+                Segment("All", _tagFilter < 0, FilterByTagCommand(-1));
                 for (int tag = 0; tag < TagNames.Length; tag++)
                 {
-                    Segment(_tagFilter == tag, FilterByTagCommand(tag), TagNames[tag], id: tag + 2);
+                    Segment(TagNames[tag], _tagFilter == tag, FilterByTagCommand(tag), id: tag + 2);
                 }
             }
 
@@ -202,7 +202,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             int done = _columnCount[DoneColumn];
             using (Column().Width(180).Gap(6))
             {
-                Text($"{done} of {_cards} done").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{done} of {_cards} done").FontSize(Look.Small).Muted();
                 Progress(_cards == 0 ? 0 : (float)done / _cards, label: "Cards done").FillWidth();
             }
 
@@ -356,7 +356,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 if (shown == 0 && gap < 0)
                 {
                     string empty = _columnCount[column] == 0 ? "Nothing here yet." : "No card matches.";
-                    Text(empty).Pad(8, 10).FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text(empty).Pad(8, 10).FontSize(Look.Small).Muted();
                 }
             }
         }
@@ -392,7 +392,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Add a card").OnClick(AddCardCommand(column)).Disabled(cannotAdd))
             {
-                Icon(Look.Plus, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Plus, role: Role.Decoration).Size(16).Muted();
             }
         }
     }
@@ -513,33 +513,33 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                     .Pad(7, 2)
                     .Fill(tagFill).Radius(6).FontSize(Look.Caption).Bold()
                     .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
-                Text($"in {ColumnNames[column]}").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"in {ColumnNames[column]}").FontSize(Look.Small).Muted();
             }
 
             DialogTitle(_cardTitle[card]);
-            Text(_cardAbout[card]).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+            Text(_cardAbout[card]).Muted().Wrap().LineHeight(1.4f);
             using (Row().Gap(10).ItemsCenter())
             {
                 Face(1, _cardWho[card], 26);
                 Text(People[_cardWho[card]]).FontSize(Look.Small);
                 Spacer();
-                Icon(Look.Clock, role: Role.Decoration).Size(15).TextColor(Colors.MutedText);
+                Icon(Look.Clock, role: Role.Decoration).Size(15).Muted();
                 Text($"Due {DueText(_cardDue[card])}").FontSize(Look.Small);
             }
 
             string[] steps = _cardSteps[card];
             using (Column(role: Role.Group, label: "Checklist").Gap(2))
             {
-                Text("Checklist").Pad(4, 4).FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
+                Text("Checklist").Pad(4, 4).FontSize(Look.Caption).Bold().Muted();
                 for (int step = 0; step < steps.Length; step++)
                 {
                     bool stepDone = (_cardDone[card] & (1 << step)) != 0;
-                    Checkbox(stepDone, ToggleStepCommand(step), steps[step], id: step + 2);
+                    Checkbox(steps[step], stepDone, ToggleStepCommand(step), id: step + 2);
                 }
 
                 if (steps.Length == 0)
                 {
-                    Text("No steps.").Pad(4, 2).FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("No steps.").Pad(4, 2).FontSize(Look.Small).Muted();
                 }
             }
 
@@ -548,7 +548,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 for (int other = 0; other < 4; other++)
                 {
                     bool refused = other != column && Refuses(other, card, _columnCount, _column);
-                    Segment(column == other, MoveOpenCardCommand(other), ColumnNames[other], id: other + 1)
+                    Segment(ColumnNames[other], column == other, MoveOpenCardCommand(other), id: other + 1)
                         .Grow()
                         .Disabled(refused);
                 }
@@ -556,9 +556,9 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
 
             using (Row().Gap(8))
             {
-                Button(DeleteOpenCardCommand, "Delete", ButtonKind.Destructive);
+                Button("Delete", DeleteOpenCardCommand, ButtonKind.Destructive);
                 Spacer();
-                Button(CloseCardCommand, "Done", ButtonKind.Primary).MinWidth(80).Default();
+                Button("Done", CloseCardCommand, ButtonKind.Primary).MinWidth(80).Default();
             }
         }
     }

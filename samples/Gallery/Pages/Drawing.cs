@@ -137,7 +137,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             using (Row().Gap(16).ItemsCenter())
             {
                 Slider(_angle, label: "Angle").Width(320);
-                Text($"{_angle.Value:0}°").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{_angle.Value:0}°").FontSize(Look.Small).Muted();
             }
 
             using (Grid().Gap(16).Columns(3))
@@ -183,12 +183,12 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     EdgeLabel("3 px dotted");
                 }
 
-                using (Edge(4).Border(new Edges(0, 0, 0, 2), Colors.Accent).Radius(0))
+                using (Edge(4).BorderBottom(2, Colors.Accent).Radius(0))
                 {
                     EdgeLabel("Along the bottom");
                 }
 
-                using (Edge(5).Border(new Edges(4, 0, 0, 0), Colors.Accent))
+                using (Edge(5).BorderLeft(4, Colors.Accent))
                 {
                     EdgeLabel("A bar at the start");
                 }
@@ -214,14 +214,14 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                         Element<Command> radius = _corner.Value >= 60
                             ? Text("60 px: a circle")
                             : Text($"{_corner.Value:0} px");
-                        radius.FontSize(Look.Small).TextColor(Colors.MutedText);
+                        radius.FontSize(Look.Small).Muted();
                     }
 
                     using (Segmented(label: "Line").SelfStart())
                     {
                         for (int i = 0; i < Lines.Length; i++)
                         {
-                            Segment(_line == i, PickLineCommand(i), Lines[i], id: i + 1);
+                            Segment(Lines[i], _line == i, PickLineCommand(i), id: i + 1);
                         }
                     }
                 }
@@ -276,7 +276,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 Text(
                     "16, 24 and 48 px, then on the accent. Each is drawn at its size, not scaled from a bitmap.")
                     .MaxWidth(300)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                    .FontSize(Look.Small).Muted().Wrap();
             }
         }
     }
@@ -305,17 +305,17 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 {
                     for (int i = 0; i < Fits.Length; i++)
                     {
-                        Segment(_fit == i, PickFitCommand(i), Fits[i], id: i + 1);
+                        Segment(Fits[i], _fit == i, PickFitCommand(i), id: i + 1);
                     }
                 }
 
-                Text(FitNote()).MaxWidth(300).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                Text(FitNote()).MaxWidth(300).FontSize(Look.Small).Muted().Wrap();
                 using (Row().Gap(10))
                 {
-                    Button(OpenPictureCommand, "Open a picture…");
+                    Button("Open a picture…", OpenPictureCommand);
                     if (_ownPicture != null)
                     {
-                        Button(BackToDrawingCommand, "Back to the drawing");
+                        Button("Back to the drawing", BackToDrawingCommand);
                     }
                 }
 
@@ -346,11 +346,11 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     _ => "Back to the middle",
                 };
                 bool untouched = _turns == 0 && _scaleStep == 0 && _nudge == 0 && _fade == 0;
-                Button(TurnCommand, "Turn 30°");
-                Button(GrowCommand, grow);
-                Button(NudgeCommand, nudge);
-                Button(FadeCommand, _fade == 0 ? "Fade" : "Unfade");
-                Button(ResetTransformCommand, "Reset").Disabled(untouched);
+                Button("Turn 30°", TurnCommand);
+                Button(grow, GrowCommand);
+                Button(nudge, NudgeCommand);
+                Button(_fade == 0 ? "Fade" : "Unfade", FadeCommand);
+                Button("Reset", ResetTransformCommand).Disabled(untouched);
             }
 
             using (Row().Height(240).Gap(16))
@@ -373,7 +373,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                         _ => Text($"Pressed {_presses} times."),
                     };
                     pressed.Wrap().FontSize(Look.Small).Bold();
-                    Button(PressCommand, "Press me", ButtonKind.Primary).SelfStart();
+                    Button("Press me", PressCommand, ButtonKind.Primary).SelfStart();
                 }
 
                 using (Column()
@@ -388,7 +388,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     }
 
                     Text("Spun by the compositor, so the app isn't woken for it.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().TextAlign(TextAlign.Center);
+                        .FontSize(Look.Small).Muted().Wrap().TextAlign(TextAlign.Center);
                 }
             }
         }

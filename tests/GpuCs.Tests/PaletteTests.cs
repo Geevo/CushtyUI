@@ -32,7 +32,7 @@ public class PaletteTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
-            ui.Button(OpenMessage, "Commands", id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
+            ui.Button("Commands", OpenMessage, id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
             ui.CommandPalette(Palette, _commands, CloseMessage, id: 2);
         }
 

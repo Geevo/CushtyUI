@@ -604,7 +604,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             .HoverFill(Colors.Track).PressedFill(Colors.Border)
             .OnClick(step).Cursor(PointerCursor.Pointer))
         {
-            Icon(Look.Chevron, role: Role.Decoration).Size(14).Rotate(turn).TextColor(Colors.MutedText);
+            Icon(Look.Chevron, role: Role.Decoration).Size(14).Rotate(turn).Muted();
         }
     }
 
@@ -678,7 +678,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 "Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and "
                     + "takes nothing.")
                 .Width(220)
-                .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
         }
     }
 
@@ -746,7 +746,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Column(role: Role.Decoration).Gap(1).ItemsCenter())
             {
                 Text(Percents[knob.Value]).Bold();
-                Text(KnobNames[index]).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(KnobNames[index]).FontSize(Look.Small).Muted();
             }
         }
     }
@@ -764,24 +764,24 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         {
             using (Column().Gap(8))
             {
-                Text("Your rating").FontSize(Look.Small).Bold().TextColor(Colors.MutedText);
+                Text("Your rating").FontSize(Look.Small).Bold().Muted();
                 StarRow(2, _rating, "Your rating", false);
                 int shown = _rating.Hovered > 0 ? _rating.Hovered : _rating.Value;
                 Text(StarWords[shown], role: Role.Decoration)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
 
             using (Column().Gap(8))
             {
-                Text("Disabled").FontSize(Look.Small).Bold().TextColor(Colors.MutedText);
+                Text("Disabled").FontSize(Look.Small).Bold().Muted();
                 StarRow(2, _ratingOff, "Rating, disabled", true);
                 Text(StarWords[_ratingOff.Value], role: Role.Decoration)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
 
             using (Column().Gap(8))
             {
-                Text("Shown only").FontSize(Look.Small).Bold().TextColor(Colors.MutedText);
+                Text("Shown only").FontSize(Look.Small).Bold().Muted();
                 using (Row(role: Role.Image, label: "4 out of 5 stars").Gap(2).ItemsCenter())
                 {
                     for (int i = 1; i <= 5; i++)
@@ -791,7 +791,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     }
                 }
 
-                Text("An image with a name").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text("An image with a name").FontSize(Look.Small).Muted();
             }
         }
     }
@@ -888,7 +888,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 Text(
                     "Warmth runs left to right and brightness bottom to top. The dot springs when a key or a "
                         + "slider moves it, and follows the pointer exactly while it's held.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                    .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
             }
         }
     }
@@ -900,7 +900,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Row(role: Role.Decoration).FillWidth())
             {
                 Text(name).Grow().FontSize(Look.Small).Bold();
-                Text(Percents[(int)state.Value]).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(Percents[(int)state.Value]).FontSize(Look.Small).Muted();
             }
 
             Slider(state, label: name).FillWidth();
@@ -924,7 +924,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 "Both are read as switches, on or off, with their names. The built-in Switch is these same "
                     + "few lines.")
                 .Width(240)
-                .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
         }
     }
 
@@ -993,7 +993,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Column(role: Role.Decoration).Gap(2))
             {
                 Text("Alarm").Bold();
-                Text(_alarm ? "7:30 tomorrow" : "Off").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(_alarm ? "7:30 tomorrow" : "Off").FontSize(Look.Small).Muted();
             }
         }
     }
@@ -1012,11 +1012,11 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         {
             using (Row().Gap(12).ItemsCenter().WrapItems())
             {
-                Button(LoadCommand(false), "Load tasks").Disabled(loading);
-                Button(LoadCommand(true), "Load, and fail").Disabled(loading);
+                Button("Load tasks", LoadCommand(false)).Disabled(loading);
+                Button("Load, and fail", LoadCommand(true)).Disabled(loading);
                 if (_loadState is 2 or 3)
                 {
-                    Button(ClearLoadCommand, "Clear");
+                    Button("Clear", ClearLoadCommand);
                 }
 
                 if (loading)

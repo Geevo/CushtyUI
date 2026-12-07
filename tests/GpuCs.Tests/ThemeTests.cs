@@ -19,11 +19,11 @@ internal static class ControlSampler
         {
             using (ui.Column().Gap(8).Begin())
             {
-                ui.Checkbox(true, Msg.Toggle, "Checked").Id(1);
-                ui.Checkbox(false, Msg.Toggle, "Unchecked").Id(2);
-                ui.Checkbox(true, Msg.Toggle, "Disabled").Id(3).Disabled();
-                ui.Switch(true, Msg.Toggle, "On").Id(4);
-                ui.Switch(false, Msg.Toggle, "Off").Id(5);
+                ui.Checkbox("Checked", true, Msg.Toggle).Id(1);
+                ui.Checkbox("Unchecked", false, Msg.Toggle).Id(2);
+                ui.Checkbox("Disabled", true, Msg.Toggle).Id(3).Disabled();
+                ui.Switch("On", true, Msg.Toggle).Id(4);
+                ui.Switch("Off", false, Msg.Toggle).Id(5);
             }
 
             using (ui.Column()
@@ -44,9 +44,9 @@ internal static class ControlSampler
         {
             using (ui.RadioGroup().Id(1).Label("Size").Begin())
             {
-                ui.Radio(false, Msg.Toggle, "Small").Id(1);
-                ui.Radio(true, Msg.Toggle, "Medium").Id(2);
-                ui.Radio(false, Msg.Toggle, "Large").Id(3).Disabled();
+                ui.Radio("Small", false, Msg.Toggle).Id(1);
+                ui.Radio("Medium", true, Msg.Toggle).Id(2);
+                ui.Radio("Large", false, Msg.Toggle).Id(3).Disabled();
             }
 
             using (ui.Column().Gap(10).Id(2).Begin())
@@ -63,10 +63,10 @@ internal static class ControlSampler
 
         using (ui.Tabs().Id(31).Width(360).Label("Folders").Begin())
         {
-            ui.Tab(true, Msg.Toggle, "Inbox").Id(1);
-            ui.Tab(false, Msg.Toggle, "Sent").Id(2);
-            ui.Tab(false, Msg.Toggle, "Spam").Id(3).Disabled();
-            ui.Tab(false, Msg.Toggle, "Archive").Id(4);
+            ui.Tab("Inbox", true, Msg.Toggle).Id(1);
+            ui.Tab("Sent", false, Msg.Toggle).Id(2);
+            ui.Tab("Spam", false, Msg.Toggle).Id(3).Disabled();
+            ui.Tab("Archive", false, Msg.Toggle).Id(4);
         }
 
         using (ui.TabPanel().Id(32).Label("Inbox").Begin())

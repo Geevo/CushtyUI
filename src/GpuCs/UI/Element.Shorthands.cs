@@ -63,4 +63,32 @@ public readonly partial struct Element<TMsg>
     /// <summary>Enables scrolling on both axes (<see cref="ScrollMode.Both"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ScrollBoth() => Scroll(ScrollMode.Both);
+
+    /// <summary>Draws a border along the top edge only.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> BorderTop(float width, ColorF color) => Border(new Edges(0, width, 0, 0), color);
+
+    /// <summary>Draws a border along the bottom edge only.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> BorderBottom(float width, ColorF color) => Border(new Edges(0, 0, 0, width), color);
+
+    /// <summary>Draws a border along the left edge only.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> BorderLeft(float width, ColorF color) => Border(new Edges(width, 0, 0, 0), color);
+
+    /// <summary>Draws a border along the right edge only.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> BorderRight(float width, ColorF color) => Border(new Edges(0, 0, width, 0), color);
+
+    /// <summary>Sets the text colour to the current theme's <see cref="Theme.MutedText"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Muted() => TextColor(_ui.Theme.MutedText);
+
+    /// <summary>Marks this element as purely decorative (<see cref="GpuCs.UI.Role.Decoration"/>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Decorative() => Role(GpuCs.UI.Role.Decoration);
+
+    /// <summary>Rounds corners into a full pill shape.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Pill() => Radius(9999);
 }

@@ -120,7 +120,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
                 ChipField(_to, _toMatches, ChangedCommand, "Name or address", label: "To").Share();
             }
 
-            using (Expander(_copies, ToggleCopiesCommand, "Cc and Bcc"))
+            using (Expander("Cc and Bcc", _copies, ToggleCopiesCommand))
             {
                 using (Field(1, "Cc"))
                 {
@@ -149,10 +149,10 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
 
             using (Row().FillWidth().Gap(12).ItemsCenter())
             {
-                Text(_status).Grow().FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(_status).Grow().FontSize(Look.Small).Muted();
                 SpellingDrop();
-                Button(DiscardCommand, "Discard");
-                Button(SendCommand, "Send", ButtonKind.Primary).Disabled(_to.Chips.Count == 0);
+                Button("Discard", DiscardCommand);
+                Button("Send", SendCommand, ButtonKind.Primary).Disabled(_to.Chips.Count == 0);
             }
         }
 
@@ -237,7 +237,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
                 {
                     if (FamilyAvailable(i))
                     {
-                        MenuCheck(_family == i, SetFamilyCommand(i), Families[i], id: i);
+                        MenuCheck(Families[i], _family == i, SetFamilyCommand(i), id: i);
                     }
                 }
             }
@@ -268,7 +268,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             {
                 for (int i = 0; i < Sizes.Length; i++)
                 {
-                    MenuCheck(_size == i, SetSizeCommand(i), Sizes[i], id: i);
+                    MenuCheck(Sizes[i], _size == i, SetSizeCommand(i), id: i);
                 }
             }
         }
@@ -287,7 +287,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             {
                 for (int i = 0; i < Colours.Length; i++)
                 {
-                    MenuCheck(_colour == i, SetColourCommand(i), Colours[i], id: i);
+                    MenuCheck(Colours[i], _colour == i, SetColourCommand(i), id: i);
                 }
             }
         }
@@ -305,7 +305,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
 
             using (Menu().OnDismiss(CloseMenuCommand))
             {
-                MenuCheck(_checkSpelling, ToggleSpellingCommand, "Check spelling");
+                MenuCheck("Check spelling", _checkSpelling, ToggleSpellingCommand);
                 MenuSeparator();
                 if (_languages.Length == 0)
                 {
@@ -318,7 +318,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
                 {
                     string language = _languages[i];
                     bool on = Array.IndexOf(checker.Languages, language) >= 0;
-                    MenuCheck(on, ToggleLanguageCommand(i), language, id: 3 + i).Disabled(!_checkSpelling);
+                    MenuCheck(language, on, ToggleLanguageCommand(i), id: 3 + i).Disabled(!_checkSpelling);
                 }
             }
         }
@@ -346,7 +346,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             Box(role: Role.Decoration).Size(14).Fill(swatch).Radius(7);
         }
 
-        Icon(Chevron, role: Role.Decoration).Size(14).TextColor(Colors.MutedText);
+        Icon(Chevron, role: Role.Decoration).Size(14).Muted();
         return drop;
     }
 
@@ -410,7 +410,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     private Element<Command> Field(int key, string label)
     {
         Element<Command> row = Row(id: key).FillWidth().Gap(12).ItemsCenter();
-        Text(label, role: Role.Decoration).Width(64).TextColor(Colors.MutedText);
+        Text(label, role: Role.Decoration).Width(64).Muted();
         return row;
     }
 
@@ -424,23 +424,23 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
                 string[] suggestions = misspelling.Suggestions;
                 for (int i = 0; i < suggestions.Length; i++)
                 {
-                    MenuItem(SuggestCommand(i), suggestions[i], id: 20 + i).Bold();
+                    MenuItem(suggestions[i], SuggestCommand(i), id: 20 + i).Bold();
                 }
 
                 if (suggestions.Length == 0)
                 {
-                    MenuItem(CloseContextMenuCommand, "No suggestions").Disabled();
+                    MenuItem("No suggestions", CloseContextMenuCommand).Disabled();
                 }
 
-                MenuItem(LearnCommand, Format($"Add “{misspelling.Word}” to dictionary"));
-                MenuItem(IgnoreCommand, "Ignore");
+                MenuItem(Format($"Add “{misspelling.Word}” to dictionary"), LearnCommand);
+                MenuItem("Ignore", IgnoreCommand);
                 MenuSeparator();
             }
 
             bool selected = _contextOnSubject ? _subject.HasSelection : _body.HasSelection;
-            MenuItem(CutCommand, "Cut", new KeyChord('x', KeyModifiers.Ctrl)).Disabled(!selected);
-            MenuItem(CopyCommand, "Copy", new KeyChord('c', KeyModifiers.Ctrl)).Disabled(!selected);
-            MenuItem(PasteCommand, "Paste", new KeyChord('v', KeyModifiers.Ctrl));
+            MenuItem("Cut", CutCommand, new KeyChord('x', KeyModifiers.Ctrl)).Disabled(!selected);
+            MenuItem("Copy", CopyCommand, new KeyChord('c', KeyModifiers.Ctrl)).Disabled(!selected);
+            MenuItem("Paste", PasteCommand, new KeyChord('v', KeyModifiers.Ctrl));
             if (_contextOnSubject)
             {
                 return;
@@ -452,10 +452,10 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             string link = _body.LinkAt(_body.Caret) != null ? "Edit link…" : "Link…";
             Command toggleBold = ToggleMarkCommand(RichMark.Bold);
             Command toggleItalic = ToggleMarkCommand(RichMark.Italic);
-            MenuCheck(bold, toggleBold, "Bold", new KeyChord('b', KeyModifiers.Ctrl));
-            MenuCheck(italic, toggleItalic, "Italic", new KeyChord('i', KeyModifiers.Ctrl));
-            MenuItem(OpenLinkCommand, link, new KeyChord('k', KeyModifiers.Ctrl));
-            MenuItem(ClearFormattingCommand, "Clear formatting");
+            MenuCheck("Bold", bold, toggleBold, new KeyChord('b', KeyModifiers.Ctrl));
+            MenuCheck("Italic", italic, toggleItalic, new KeyChord('i', KeyModifiers.Ctrl));
+            MenuItem(link, OpenLinkCommand, new KeyChord('k', KeyModifiers.Ctrl));
+            MenuItem("Clear formatting", ClearFormattingCommand);
         }
     }
 
@@ -470,17 +470,17 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         using (Dialog(label: title).OnDismiss(CancelLinkCommand))
         {
             DialogTitle(title);
-            Text(help).TextColor(Colors.MutedText).Wrap();
+            Text(help).Muted().Wrap();
             TextField(_address, "https://", label: "Address").FillWidth();
             using (Row().Gap(8).Justify(Justify.End))
             {
                 if (editing)
                 {
-                    Button(RemoveLinkCommand, "Remove link", ButtonKind.Destructive);
+                    Button("Remove link", RemoveLinkCommand, ButtonKind.Destructive);
                 }
 
-                Button(CancelLinkCommand, "Cancel");
-                Button(SaveLinkCommand, "OK", ButtonKind.Primary).MinWidth(80).Default();
+                Button("Cancel", CancelLinkCommand);
+                Button("OK", SaveLinkCommand, ButtonKind.Primary).MinWidth(80).Default();
             }
         }
     }
@@ -501,7 +501,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
                 .Fill(Colors.Hover).Radius(4).FontSize(Look.Small).Wrap().Selectable();
             using (Row().Gap(8).Justify(Justify.End))
             {
-                Button(CloseSentCommand, "Close", ButtonKind.Primary).MinWidth(80).Default();
+                Button("Close", CloseSentCommand, ButtonKind.Primary).MinWidth(80).Default();
             }
         }
     }

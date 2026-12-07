@@ -86,7 +86,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                 {
                     for (int i = 0; i < TabNames.Length; i++)
                     {
-                        Tab(i == _tab, PickTabCommand(i), TabNames[i], id: i + 1);
+                        Tab(TabNames[i], i == _tab, PickTabCommand(i), id: i + 1);
                     }
                 }
 
@@ -95,7 +95,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                 {
                     for (int i = 0; i < Looks.Length; i++)
                     {
-                        Segment(i == _look, PickLookCommand(i), Looks[i], id: i + 1).Share();
+                        Segment(Looks[i], i == _look, PickLookCommand(i), id: i + 1).Share();
                     }
                 }
             }
@@ -124,20 +124,20 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
         using (Column().FillWidth().Pad(18).Gap(10).Radius(22).Glass(look))
         {
             Text("Glass").FontSize(Look.Lead + 1).Bold();
-            Switch(_solid, ToggleSolidCommand, "Reduce transparency");
+            Switch("Reduce transparency", _solid, ToggleSolidCommand);
             // On glass a segmented control's selection is a droplet.
             using (Segmented(label: "Tabs").FillWidth())
             {
                 for (int i = 0; i < TabLooks.Length; i++)
                 {
                     bool selected = _droplet == (i == 1);
-                    Segment(selected, PickTabLookCommand(i), TabLooks[i], id: i + 1).Share();
+                    Segment(TabLooks[i], selected, PickTabLookCommand(i), id: i + 1).Share();
                 }
             }
 
             LookSlider(4, "Blur", _blur);
             LookSlider(5, "Bend", _bend);
-            Button(NotifyCommand(0), "Notify", ButtonKind.Primary).SelfStart().Radius(16);
+            Button("Notify", NotifyCommand(0), ButtonKind.Primary).SelfStart().Radius(16);
         }
     }
 
@@ -183,7 +183,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             using (Row().Gap(12).ItemsCenter())
             {
                 string play = _playing ? "Pause" : "Play";
-                Button(TogglePlayingCommand, play, ButtonKind.Primary).Pad(18, 8).Radius(18);
+                Button(play, TogglePlayingCommand, ButtonKind.Primary).Pad(18, 8).Radius(18);
                 Slider(_volume, label: "Volume").Grow();
             }
         }

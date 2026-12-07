@@ -620,9 +620,9 @@ public class RichEditorTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
-            ui.Button(new SubMsg(1), "Find").Id(1);
-            ui.Button(new SubMsg(2), "Top").Id(2);
-            ui.Button(new SubMsg(3), "Last").Id(3);
+            ui.Button("Find", new SubMsg(1)).Id(1);
+            ui.Button("Top", new SubMsg(2)).Id(2);
+            ui.Button("Last", new SubMsg(3)).Id(3);
             ui.RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Id("doc").Label("Doc").Height(200).FillWidth();
         }
 

@@ -22,8 +22,8 @@ public class UiContextTests
         {
             using (ui.Row().Gap(8))
             {
-                ui.Button(Msg.Copy, "Copy");
-                ui.Button(Msg.Paste, "Paste");
+                ui.Button("Copy", Msg.Copy);
+                ui.Button("Paste", Msg.Paste);
             }
         }
 

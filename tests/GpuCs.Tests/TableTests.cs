@@ -28,7 +28,7 @@ internal sealed class TableApp : UiApp<TableMsg>
         ui.Root.Fill(ui.Theme.Background);
         using (ui.Row().Id(1).Padding(8).Begin())
         {
-            ui.Button(new TableMsg(9), "Before").Id(1);
+            ui.Button("Before", new TableMsg(9)).Id(1);
         }
 
         using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1)).Id(2).Label("Files").Begin())
@@ -91,7 +91,7 @@ internal sealed class KeyedTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        ui.Button(new TableMsg(2), "Last").Id("last");
+        ui.Button("Last", new TableMsg(2)).Id("last");
         using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Id("files").Label("Files").Begin())
         {
             for (int row = rows.First; row < rows.End; row++)

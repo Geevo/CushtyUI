@@ -33,7 +33,7 @@ public class FocusChangeTests
                 ui.Text("docs / notes").Id("crumbs");
             }
 
-            ui.Button(new SubMsg(2), "List").Id("list");
+            ui.Button("List", new SubMsg(2)).Id("list");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

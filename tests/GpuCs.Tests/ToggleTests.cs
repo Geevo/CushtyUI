@@ -89,8 +89,8 @@ public class ToggleTests
         void Describe(bool on)
         {
             ui.Reset(400, 300);
-            ui.Checkbox(on, Msg.Toggle, "Wrap").Id(1);
-            ui.Switch(on, Msg.Inner, "Dark").Id(2);
+            ui.Checkbox("Wrap", on, Msg.Toggle).Id(1);
+            ui.Switch("Dark", on, Msg.Inner).Id(2);
         }
 
         Describe(false);
@@ -120,9 +120,9 @@ public class ToggleTests
             ColorF warning = ColorF.FromRgb(0xff0000);
             using (ui.Column(id: "column").Padding(20).Gap(8))
             {
-                ui.Checkbox(true, new SwitchMsg(1), id: "replace", label: "Replace the file").TextColor(warning);
-                ui.Radio(true, new SwitchMsg(2), id: "radio", label: "Replace the file").TextColor(warning);
-                ui.Switch(true, new SwitchMsg(3), "Replace the file", id: "switch").TextColor(warning);
+                ui.Checkbox("Replace the file", true, new SwitchMsg(1), id: "replace").TextColor(warning);
+                ui.Radio("Replace the file", true, new SwitchMsg(2), id: "radio").TextColor(warning);
+                ui.Switch("Replace the file", true, new SwitchMsg(3), id: "switch").TextColor(warning);
             }
         }
 

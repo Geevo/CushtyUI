@@ -36,7 +36,7 @@ public class LiveScriptTests
             using (ui.Column().Id(1).Height(300).Scroll().Begin())
             {
                 ui.Box().Id(1).Height(1500).Role(Role.Decoration);
-                ui.Button(new LMsg(1), "Far").Id(2);
+                ui.Button("Far", new LMsg(1)).Id(2);
             }
         }
         protected override void Update(UiContext ui, LMsg msg) => Clicks++;
@@ -212,7 +212,7 @@ internal sealed partial class SlowWorkPage : UiApp
             Thread.Sleep(30);
         }
 
-        ui.Button(QuickOneCommand, "Quick", id: 1);
-        ui.Button(SlowCommand, "Slow", id: 2);
+        ui.Button("Quick", QuickOneCommand, id: 1);
+        ui.Button("Slow", SlowCommand, id: 2);
     }
 }

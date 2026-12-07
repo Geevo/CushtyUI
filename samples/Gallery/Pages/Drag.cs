@@ -187,14 +187,14 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                     "The list is the drop target. Drag.Slot says where the row would land, from the rows' own "
                         + "sizes, and DropGap draws the gap there. The row and its Lifted preview share a Morph key, "
                         + "so it lifts out of the list and settles back in.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                    .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
                 if (_taskMoved >= 0)
                 {
                     int place = Array.IndexOf(_order, _taskMoved) + 1;
                     Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.").FontSize(Look.Small).Wrap();
                 }
 
-                Button(ResetTasksCommand, "Put them back").SelfStart();
+                Button("Put them back", ResetTasksCommand).SelfStart();
             }
         }
     }
@@ -213,7 +213,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
         {
             Grip(1, Colors.MutedText.WithAlpha(0.7f));
             Text(TaskNames[id]).Grow().Ellipsis();
-            Text($"{shown + 1}").FontSize(Look.Small).TextColor(Colors.MutedText);
+            Text($"{shown + 1}").FontSize(Look.Small).Muted();
         }
     }
 
@@ -262,7 +262,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             {
                 if (placed == SortFiles.Length)
                 {
-                    Text("Nothing left to sort.").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Nothing left to sort.").FontSize(Look.Small).Muted();
                 }
 
                 for (int i = 0; i < SortFiles.Length; i++)
@@ -286,7 +286,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             {
                 if (placed == 0)
                 {
-                    Text("Seven files to sort.").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Seven files to sort.").FontSize(Look.Small).Muted();
                 }
                 else
                 {
@@ -295,7 +295,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                         .FontSize(Look.Small).TextColor(scoreColor);
                 }
 
-                Button(ResetFilesCommand, "Start again");
+                Button("Start again", ResetFilesCommand);
             }
         }
     }
@@ -321,7 +321,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 Text(BucketNames[bucket]).Grow().Bold();
                 if (closed)
                 {
-                    Text("Closed").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                    Text("Closed").FontSize(Look.Caption).Muted();
                 }
             }
 
@@ -348,11 +348,11 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border).Opacity(opacity).Morph(8100 + file)
             .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
-            Icon(BucketIcons[SortKinds[file]], role: Role.Decoration).Size(14).TextColor(Colors.MutedText);
+            Icon(BucketIcons[SortKinds[file]], role: Role.Decoration).Size(14).Muted();
             Text(SortFiles[file]).FontSize(Look.Small);
             if (locked)
             {
-                Text("locked").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text("locked").FontSize(Look.Caption).Muted();
             }
         }
     }
@@ -379,7 +379,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 {
                     Text("Drop stickers here.")
                         .FillWidth().Absolute(0, BoardHeight / 2 - 10)
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).TextAlign(TextAlign.Center);
+                        .FontSize(Look.Small).Muted().TextAlign(TextAlign.Center);
                 }
 
                 for (int sticker = 0; sticker < _stickers; sticker++)
@@ -405,15 +405,15 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 if (_stickers == MaxStickers)
                 {
                     Text("The board is full: it holds twelve.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
                 else
                 {
                     Text($"{_stickers} of {MaxStickers} on the board.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
 
-                Button(ClearBoardCommand, "Clear the board").SelfStart();
+                Button("Clear the board", ClearBoardCommand).SelfStart();
             }
         }
     }
@@ -430,7 +430,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnDrop(DropInBinCommand))
         {
             Icon(Look.Trash, role: Role.Decoration).Size(22).TextColor(iconColor);
-            Text("Bin").FontSize(Look.Small).TextColor(Colors.MutedText);
+            Text("Bin").FontSize(Look.Small).Muted();
         }
     }
 
@@ -482,14 +482,14 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             {
                 if (left == 0)
                 {
-                    Text("All clear.").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("All clear.").FontSize(Look.Small).Muted();
                 }
                 else
                 {
-                    Text($"{left} left.").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text($"{left} left.").FontSize(Look.Small).Muted();
                 }
 
-                Button(ResetSwipesCommand, "Bring them back");
+                Button("Bring them back", ResetSwipesCommand);
             }
         }
     }
@@ -523,7 +523,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 using (Column().Grow().Gap(2))
                 {
                     Text(SwipeTitles[notice]).Bold().Ellipsis();
-                    Text(SwipeTexts[notice]).FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
+                    Text(SwipeTexts[notice]).FontSize(Look.Small).Muted().Ellipsis();
                 }
             }
         }
@@ -572,26 +572,26 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                 {
                     Text(_droppedText)
                         .MaxWidth(560)
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().TextAlign(TextAlign.Center);
+                        .FontSize(Look.Small).Muted().Wrap().TextAlign(TextAlign.Center);
                 }
 
                 for (int i = 0; i < _droppedFiles.Count && i < MaxFilesShown; i++)
                 {
                     Text(_droppedFiles[i], id: 10 + i)
                         .MaxWidth(560)
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
+                        .FontSize(Look.Small).Muted().Ellipsis();
                 }
 
                 if (_droppedFiles.Count > MaxFilesShown)
                 {
                     Text($"and {_droppedFiles.Count - MaxFilesShown} more.")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
             }
 
             if (_droppedFiles.Count > 0 || _droppedText is not null)
             {
-                Button(ClearFilesCommand, "Clear").SelfStart();
+                Button("Clear", ClearFilesCommand).SelfStart();
             }
         }
     }
@@ -613,7 +613,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
                         .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border)
                         .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
-                        Icon(icon, role: Role.Decoration).Size(14).TextColor(Colors.MutedText);
+                        Icon(icon, role: Role.Decoration).Size(14).Muted();
                         Text(OutNames[chip]).FontSize(Look.Small);
                     }
                 }
@@ -623,11 +623,11 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             {
                 // Asked before the drag, so a file manager needn't prepare files the system can't take.
                 Text("This system can't drag out to other apps yet.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
             else if (_outcome.Length > 0)
             {
-                Text(_outcome).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(_outcome).FontSize(Look.Small).Muted();
             }
         }
     }

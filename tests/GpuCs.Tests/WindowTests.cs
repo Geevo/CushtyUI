@@ -116,7 +116,7 @@ internal sealed class SettingsWindowApp(MainWindowApp main) : UiApp<SetMsg>
     protected override void Render(Ui<SetMsg> ui)
     {
         ui.Root.Padding(8).Gap(4);
-        ui.Switch(On, new SetMsg(SetAct.Toggle), "Dark mode");
+        ui.Switch("Dark mode", On, new SetMsg(SetAct.Toggle));
         ui.Text("Apply").Height(24).OnClick(new SetMsg(SetAct.Apply));
         ui.Text("About").Height(24).OnClick(new SetMsg(SetAct.About));
         ui.Text("Close").Height(24).OnClick(new SetMsg(SetAct.Close));
@@ -175,8 +175,8 @@ internal sealed class OneButtonMainApp : UiApp<WMsg>
 
     protected override void Render(Ui<WMsg> ui)
     {
-        ui.Button(new WMsg(WAct.OpenSettings), "Open Preview").Id(1);
-        ui.Button(new WMsg(WAct.OpenDialog), "Open Discard").Id(2);
+        ui.Button("Open Preview", new WMsg(WAct.OpenSettings)).Id(1);
+        ui.Button("Open Discard", new WMsg(WAct.OpenDialog)).Id(2);
     }
 
     protected override void Update(UiContext ui, WMsg message)
@@ -188,7 +188,7 @@ internal sealed class OneButtonMainApp : UiApp<WMsg>
 
 internal sealed class OneButtonApp(OneButtonMainApp main, string name) : UiApp<SetMsg>
 {
-    protected override void Render(Ui<SetMsg> ui) => ui.Button(new SetMsg(SetAct.Apply), name).Id(1);
+    protected override void Render(Ui<SetMsg> ui) => ui.Button(name, new SetMsg(SetAct.Apply)).Id(1);
 
     protected override void Update(UiContext ui, SetMsg message) =>
         main.Presses[name] = main.Presses.GetValueOrDefault(name) + 1;
@@ -212,7 +212,7 @@ internal sealed class SwapButtonApp : UiApp<SetMsg>
         int key = Shown == "Preview" ? 1 : 2;
         if (Shown != null)
         {
-            ui.Button(new SetMsg(SetAct.Apply), Shown).Id(key);
+            ui.Button(Shown, new SetMsg(SetAct.Apply)).Id(key);
         }
     }
 

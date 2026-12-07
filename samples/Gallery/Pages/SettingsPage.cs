@@ -82,14 +82,13 @@ public sealed partial class SettingsPage : GalleryView
     private void SectionTabs()
     {
         float width = Below(GalleryApp.Wide) ? 196 : 228;
-        Outline rightEdge = (new Edges(0, 0, 1, 0), Colors.Border);
-        using (Tabs(TabLook.Sidebar, label: "Sections").Width(width).FillHeight().Pad(12).Border(rightEdge))
+        using (Tabs(TabLook.Sidebar, label: "Sections").Width(width).FillHeight().Pad(12).BorderRight(1, Colors.Border))
         {
             Avatar();
             for (int i = 0; i < SectionNames.Length; i++)
             {
                 var section = (Section)i;
-                Tab(_section == section, SelectSectionCommand(section), SectionNames[i], SectionIcons[i], id: i);
+                Tab(SectionNames[i], _section == section, SelectSectionCommand(section), SectionIcons[i], id: i);
             }
         }
     }
@@ -129,8 +128,8 @@ public sealed partial class SettingsPage : GalleryView
         {
             StatusDot(dotColor);
             Text(message).Grow().FontSize(Look.Small).TextColor(messageColor).Wrap();
-            Button(DiscardCommand, "Discard");
-            Button(SaveCommand, "Save changes", ButtonKind.Primary).Disabled(passwordsDiffer);
+            Button("Discard", DiscardCommand);
+            Button("Save changes", SaveCommand, ButtonKind.Primary).Disabled(passwordsDiffer);
         }
     }
 
@@ -230,19 +229,18 @@ public sealed partial class SettingsPage : GalleryView
 
     private void Notifications()
     {
-        Outline underline = (new Edges(0, 0, 0, 1), Colors.Border);
         using (SettingsGroup("Notifications", "What reaches you while you're working."))
         {
             for (int i = 0; i < NotificationNames.Length; i++)
             {
                 using (Row(id: i)
                     .FillWidth().Pad(0, 4, 0, 12).Gap(16).ItemsCenter()
-                    .Border(underline))
+                    .BorderBottom(1, Colors.Border))
                 {
                     using (Column().Grow().Gap(2))
                     {
                         Text(NotificationNames[i], role: Role.Decoration).FontSize(Look.Body);
-                        Text(NotificationDescriptions[i]).FontSize(Look.Caption).TextColor(Colors.MutedText).Wrap();
+                        Text(NotificationDescriptions[i]).FontSize(Look.Caption).Muted().Wrap();
                     }
 
                     Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
@@ -256,7 +254,7 @@ public sealed partial class SettingsPage : GalleryView
             {
                 for (int i = 0; i < DigestFrequencies.Length; i++)
                 {
-                    Segment(_digestFrequency == i, SetDigestFrequencyCommand(i), DigestFrequencies[i], id: i);
+                    Segment(DigestFrequencies[i], _digestFrequency == i, SetDigestFrequencyCommand(i), id: i);
                 }
             }
         }
@@ -271,7 +269,7 @@ public sealed partial class SettingsPage : GalleryView
         using (Column().Gap(3))
         {
             Text(heading).FontSize(Look.Heading).Bold();
-            Text(description).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+            Text(description).FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
         }
 
         return group;
@@ -284,7 +282,7 @@ public sealed partial class SettingsPage : GalleryView
         Text(label, role: Role.Decoration).FontSize(Look.Small).Bold();
         if (hint.Length > 0)
         {
-            Text(hint).FontSize(Look.Caption).TextColor(Colors.MutedText).Wrap();
+            Text(hint).FontSize(Look.Caption).Muted().Wrap();
         }
 
         return field;
@@ -311,7 +309,7 @@ public sealed partial class SettingsPage : GalleryView
             using (Column().Grow().Gap(1))
             {
                 Text(name).FontSize(Look.Small).Bold().Ellipsis();
-                Text(_jobRole.Text).FontSize(Look.Caption).TextColor(Colors.MutedText).Ellipsis();
+                Text(_jobRole.Text).FontSize(Look.Caption).Muted().Ellipsis();
             }
         }
     }

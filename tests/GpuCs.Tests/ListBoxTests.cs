@@ -22,7 +22,7 @@ public class ListBoxTests
         protected override void Render(Ui<PickMsg> ui)
         {
             ui.Root.Padding(20).Gap(8);
-            ui.Button(new PickMsg(-2), "Before").Id(1);
+            ui.Button("Before", new PickMsg(-2)).Id(1);
             Element<PickMsg> list = ui.ListBox().Id(2).Label("Orders").Height(200);
             if (virtualize)
             {
@@ -43,7 +43,7 @@ public class ListBoxTests
                 }
             }
 
-            ui.Button(new PickMsg(-1), "After").Id(3);
+            ui.Button("After", new PickMsg(-1)).Id(3);
         }
 
         protected override void Update(UiContext ui, PickMsg message)

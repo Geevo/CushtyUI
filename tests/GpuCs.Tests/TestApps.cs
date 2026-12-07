@@ -180,10 +180,10 @@ internal static class Scenes
     public static void Controls(Ui<Msg> ui)
     {
         ui.Root.Padding(16).Gap(10);
-        ui.Checkbox(true, Msg.Toggle, "Checked box").Id(1);
-        ui.Checkbox(false, Msg.Toggle, "Unchecked box").Id(2);
-        ui.Switch(true, Msg.Toggle, "Switch on").Id(3);
-        ui.Switch(false, Msg.Toggle, "Switch off").Id(4);
+        ui.Checkbox("Checked box", true, Msg.Toggle).Id(1);
+        ui.Checkbox("Unchecked box", false, Msg.Toggle).Id(2);
+        ui.Switch("Switch on", true, Msg.Toggle).Id(3);
+        ui.Switch("Switch off", false, Msg.Toggle).Id(4);
         ui.Slider(Volume, Msg.Inner).Id(5).Width(240);
         ui.TextField(Field).Id(6).Width(240);
         ui.TextField(Empty, "Placeholder").Id(7).Width(240);
@@ -226,9 +226,9 @@ internal sealed class BarApp : UiApp<BMsg>
             for (int menu = 0; menu < Titles.Length; menu++)
             {
                 using (ui.MenuTitle(
+                        Titles[menu],
                         Menu == menu,
-                        new BMsg(Menu == menu ? BAct.CloseMenu : BAct.OpenMenu, menu),
-                        Titles[menu])
+                        new BMsg(Menu == menu ? BAct.CloseMenu : BAct.OpenMenu, menu))
                     .Id(menu)
                     .Begin())
                 {
@@ -242,16 +242,16 @@ internal sealed class BarApp : UiApp<BMsg>
 
         using (ui.Row().Id(2).Padding(12).Gap(12).AlignItems(Align.Center).Begin())
         {
-            ui.Button(new BMsg(BAct.Behind), "Behind").Id(1).OnContextMenu(new BMsg(BAct.BehindMenu));
+            ui.Button("Behind", new BMsg(BAct.Behind)).Id(1).OnContextMenu(new BMsg(BAct.BehindMenu));
             using (ui.Segmented().Id(2).Label("View").Begin())
             {
                 for (int view = 0; view < Views.Length; view++)
                 {
-                    ui.Segment(View == view, new BMsg(BAct.View, view), Views[view]).Id(view);
+                    ui.Segment(Views[view], View == view, new BMsg(BAct.View, view)).Id(view);
                 }
             }
 
-            ui.Button(new BMsg(BAct.Behind, 1), "After").Id(3);
+            ui.Button("After", new BMsg(BAct.Behind, 1)).Id(3);
         }
 
         switch (Asking)
@@ -275,8 +275,8 @@ internal sealed class BarApp : UiApp<BMsg>
                     ui.TextField(Note).Id(1).Height(80).Label("Text");
                     using (ui.Row().Id(2).Gap(8).Begin())
                     {
-                        ui.Button(new BMsg(BAct.Save), "Add", ButtonKind.Primary).Id(1).Default();
-                        ui.Button(new BMsg(BAct.Close), "Cancel").Id(2);
+                        ui.Button("Add", new BMsg(BAct.Save), ButtonKind.Primary).Id(1).Default();
+                        ui.Button("Cancel", new BMsg(BAct.Close)).Id(2);
                     }
                 }
 
@@ -301,20 +301,20 @@ internal sealed class BarApp : UiApp<BMsg>
             switch (menu)
             {
                 case 0:
-                    ui.MenuItem(new BMsg(BAct.New), "New", new KeyChord(Keys.N, KeyModifiers.Ctrl)).Id(1);
-                    ui.MenuItem(new BMsg(BAct.Save), "Save", new KeyChord(Keys.S, KeyModifiers.Ctrl)).Id(2);
+                    ui.MenuItem("New", new BMsg(BAct.New), new KeyChord(Keys.N, KeyModifiers.Ctrl)).Id(1);
+                    ui.MenuItem("Save", new BMsg(BAct.Save), new KeyChord(Keys.S, KeyModifiers.Ctrl)).Id(2);
                     ui.MenuSeparator();
-                    ui.MenuItem(new BMsg(BAct.Quit), "Quit").Id(3);
+                    ui.MenuItem("Quit", new BMsg(BAct.Quit)).Id(3);
                     break;
                 case 1:
-                    ui.MenuItem(new BMsg(BAct.None), "Undo").Id(1).Disabled();
-                    ui.MenuItem(new BMsg(BAct.None, 1), "Redo").Id(2);
-                    ui.MenuItem(new BMsg(BAct.None, 2), "Replace").Id(3);
-                    ui.MenuItem(new BMsg(BAct.None, 3), "Reformat").Id(4);
+                    ui.MenuItem("Undo", new BMsg(BAct.None)).Id(1).Disabled();
+                    ui.MenuItem("Redo", new BMsg(BAct.None, 1)).Id(2);
+                    ui.MenuItem("Replace", new BMsg(BAct.None, 2)).Id(3);
+                    ui.MenuItem("Reformat", new BMsg(BAct.None, 3)).Id(4);
                     break;
                 case 2:
-                    ui.MenuCheck(Wrap, new BMsg(BAct.Wrap), "Wrap").Id(1);
-                    using (ui.SubMenu(Sub == 0, new BMsg(Sub == 0 ? BAct.CloseSub : BAct.OpenSub, 0), "Theme")
+                    ui.MenuCheck("Wrap", Wrap, new BMsg(BAct.Wrap)).Id(1);
+                    using (ui.SubMenu("Theme", Sub == 0, new BMsg(Sub == 0 ? BAct.CloseSub : BAct.OpenSub, 0))
                         .Id(2)
                         .Begin())
                     {
@@ -324,14 +324,14 @@ internal sealed class BarApp : UiApp<BMsg>
                             {
                                 for (int theme = 0; theme < ThemeNames.Length; theme++)
                                 {
-                                    ui.MenuCheck(ThemeIndex == theme, new BMsg(BAct.Theme, theme), ThemeNames[theme])
+                                    ui.MenuCheck(ThemeNames[theme], ThemeIndex == theme, new BMsg(BAct.Theme, theme))
                                         .Id(theme);
                                 }
                             }
                         }
                     }
 
-                    ui.MenuItem(new BMsg(BAct.About), "About").Id(3);
+                    ui.MenuItem("About", new BMsg(BAct.About)).Id(3);
                     break;
             }
         }

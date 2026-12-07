@@ -53,11 +53,11 @@ public sealed partial class NotesApp : UiApp
                 using (Row(id: id).Pad(12, 8).Gap(8).Fill(Colors.Surface).Radius(8))
                 {
                     Text(text).Grow();
-                    Button(RemoveCommand(id), "Remove", ButtonKind.Link);
+                    Button("Remove", RemoveCommand(id), ButtonKind.Link);
                 }
             }
 
-            Button(AddCommand, "Add note", ButtonKind.Primary).SelfStart(); // not column-wide
+            Button("Add note", AddCommand, ButtonKind.Primary).SelfStart(); // not column-wide
         }
     }
 
@@ -127,7 +127,7 @@ means the dialog's element (`click "Refund" button`).
   `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks).Wrap()` with
   `ReadOnlySpan<SpanLook> looks = [new(t.Text), new(t.Accent, Bold: true), ...]` a kind each; the same text costs
   a render nothing.
-- Controls: `Button(SaveCommand, "text", ButtonKind.Standard|Primary|Destructive|Link)`, `Button(BackCommand, Icons.Back, "Orders")`
+- Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox CommandPalette TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab

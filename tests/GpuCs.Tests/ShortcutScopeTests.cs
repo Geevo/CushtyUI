@@ -32,7 +32,7 @@ public class ShortcutScopeTests
         {
             using (ui.Card(id: (int)pane).Grow().Padding(12).Gap(8))
             {
-                ui.Button(pane, "Find").Shortcut(Keys.F, KeyModifiers.Ctrl);
+                ui.Button("Find", pane).Shortcut(Keys.F, KeyModifiers.Ctrl);
                 ui.Text(notes);
                 if (pane == Pane.Right)
                 {
@@ -71,9 +71,9 @@ public class ShortcutScopeTests
         {
             using (ui.Row().Padding(8).Gap(8))
             {
-                ui.Button(1, "Save").Shortcut(Keys.S, KeyModifiers.Ctrl);
-                ui.Button(2, "Save all").Shortcut(Keys.S, KeyModifiers.Ctrl);
-                ui.Button(3, "Find").Shortcut(Keys.F, KeyModifiers.Ctrl);
+                ui.Button("Save", 1).Shortcut(Keys.S, KeyModifiers.Ctrl);
+                ui.Button("Save all", 2).Shortcut(Keys.S, KeyModifiers.Ctrl);
+                ui.Button("Find", 3).Shortcut(Keys.F, KeyModifiers.Ctrl);
             }
         }
 

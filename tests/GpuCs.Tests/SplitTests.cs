@@ -21,7 +21,7 @@ internal sealed class SplitApp : UiApp<SplitMsg>
         ui.Root.Fill(ui.Theme.Background);
         using (ui.Row().Id(1).Padding(8).Begin())
         {
-            ui.Button(new SplitMsg(9), "Before").Id(1);
+            ui.Button("Before", new SplitMsg(9)).Id(1);
         }
 
         using (ui.Split(Split, new SplitMsg(1)).Id(2).Label("Panes").Begin())

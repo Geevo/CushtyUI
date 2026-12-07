@@ -41,10 +41,10 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
         {
             using (Row().Gap(12).ItemsCenter().WrapItems())
             {
-                Button(PressCommand(0), ButtonNames[0], ButtonKind.Primary);
-                Button(PressCommand(1), ButtonNames[1]);
-                Button(PressCommand(2), ButtonNames[2], ButtonKind.Destructive);
-                Button(default, "Disabled", ButtonKind.Primary).Disabled();
+                Button(ButtonNames[0], PressCommand(0), ButtonKind.Primary);
+                Button(ButtonNames[1], PressCommand(1));
+                Button(ButtonNames[2], PressCommand(2), ButtonKind.Destructive);
+                Button("Disabled", default, ButtonKind.Primary).Disabled();
                 Box(role: Role.Decoration).Width(1).Height(28).Fill(Colors.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
                 ColorF tint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
@@ -79,11 +79,11 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
             using (Card(1, "Checkboxes", "Any number at once."))
             using (Column().Gap(12))
             {
-                Checkbox(_checks[0], CheckCommand(0), "Email me a receipt");
-                Checkbox(_checks[1], CheckCommand(1), "Gift wrap it");
-                Checkbox(_checks[2], CheckCommand(2), "Remember me");
-                Checkbox(true, default, "Disabled, on").Disabled();
-                Checkbox(false, default, "Disabled, off").Disabled();
+                Checkbox("Email me a receipt", _checks[0], CheckCommand(0));
+                Checkbox("Gift wrap it", _checks[1], CheckCommand(1));
+                Checkbox("Remember me", _checks[2], CheckCommand(2));
+                Checkbox("Disabled, on", true, default).Disabled();
+                Checkbox("Disabled, off", false, default).Disabled();
             }
 
             using (Card(2, "Radio buttons", "One of a few, all in view."))
@@ -91,18 +91,18 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
             {
                 for (int i = 0; i < Deliveries.Length; i++)
                 {
-                    Radio(_delivery == i, DeliverCommand(i), Deliveries[i], id: i + 1);
+                    Radio(Deliveries[i], _delivery == i, DeliverCommand(i), id: i + 1);
                 }
 
-                Radio(false, default, "By drone, disabled").Disabled();
+                Radio("By drone, disabled", false, default).Disabled();
             }
 
             using (Card(3, "Switches", "On and off, taking effect at once."))
             using (Column().Gap(14))
             {
-                Switch(_switches[0], SwitchCommand(0), "Wi-Fi");
-                Switch(_switches[1], SwitchCommand(1), "Bluetooth");
-                Switch(true, default, "Location, disabled").Disabled();
+                Switch("Wi-Fi", _switches[0], SwitchCommand(0));
+                Switch("Bluetooth", _switches[1], SwitchCommand(1));
+                Switch("Location, disabled", true, default).Disabled();
                 string radios = (_switches[0], _switches[1]) switch
                 {
                     (true, true) => "Both radios on.",
@@ -110,7 +110,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                     (false, true) => "Bluetooth only.",
                     _ => "Both radios off.",
                 };
-                Text(radios).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(radios).FontSize(Look.Small).Muted();
             }
         }
 
@@ -125,7 +125,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                 {
                     for (int i = 0; i < Ranges.Length; i++)
                     {
-                        Segment(_range == i, PickRangeCommand(i), Ranges[i], id: i + 1);
+                        Segment(Ranges[i], _range == i, PickRangeCommand(i), id: i + 1);
                     }
                 }
 
@@ -153,7 +153,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
 
                     if (left < Toppings.Length)
                     {
-                        Button(PutToppingsBackCommand, "Put them back");
+                        Button("Put them back", PutToppingsBackCommand);
                     }
                 }
 
@@ -168,7 +168,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                         ColorF text = on ? Colors.OnAccent : Colors.Text;
                         using (Row(id: i + 1, label: Topics[i])
                             .Pad(12, 6).Gap(6).ItemsCenter()
-                            .Fill(fill).HoverFill(hoverFill).Radius(99).Border(1, border).Animate(Colors.Spring)
+                            .Fill(fill).HoverFill(hoverFill).Pill().Border(1, border).Animate(Colors.Spring)
                             .OnClick(ToggleTopicCommand(i)).Role(Role.Checkbox, on))
                         {
                             if (on)
@@ -198,12 +198,12 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
             Box(role: Role.Decoration).Size(8).Fill(dot).Radius(4);
             if (empty != null)
             {
-                Text(empty).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(empty).FontSize(Look.Small).Muted();
             }
             else
             {
                 Text($"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
         }
     }

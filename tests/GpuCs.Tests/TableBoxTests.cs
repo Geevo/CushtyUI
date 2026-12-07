@@ -48,7 +48,7 @@ public class TableBoxTests
             {
                 using (ui.Dialog(id: 2, label: "Copying").Begin())
                 {
-                    ui.Button(new TableMsg(3), "Done").Id(1);
+                    ui.Button("Done", new TableMsg(3)).Id(1);
                 }
             }
         }

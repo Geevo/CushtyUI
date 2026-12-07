@@ -58,7 +58,7 @@ public class HeadlessScriptTests
             using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
             {
                 ui.TextField(email, "name@example.com").Id(1).Width(240).Label("Email address");
-                ui.Button(Msg.None, "Send invite").Id(2);
+                ui.Button("Send invite", Msg.None).Id(2);
             }
         })
         { Theme = Theme.Light };
@@ -115,7 +115,7 @@ public class HeadlessScriptTests
     public async Task APipedSessionEchoesEachCommandAndGoesOnAfterAnError()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SceneApp(ui => ui.Button(Msg.None, "Save").Id(1));
+        var app = new SceneApp(ui => ui.Button("Save", Msg.None).Id(1));
         using var host = new HeadlessHost(app,
             new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
         var output = new StringWriter();

@@ -27,11 +27,11 @@ public class MenuTests
             using (ui.Box().Id(1).Absolute(20, 20).Size(80, 28).Begin())
             using (ui.Menu().Id(2).OnDismiss(Msg.None).Begin())
             {
-                ui.MenuItem(Msg.Toggle, "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Id(1);
-                ui.MenuItem(Msg.Remove, "Quit", new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Id(2);
-                ui.MenuCheck(true, Msg.Inner, "Wrap lines",
+                ui.MenuItem("New", Msg.Toggle, new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Id(1);
+                ui.MenuItem("Quit", Msg.Remove, new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Id(2);
+                ui.MenuCheck("Wrap lines", true, Msg.Inner,
                     new KeyChord(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift)).Id(3);
-                using (ui.SubMenu(false, Msg.Toggle, "Theme", icons ? Plus : null).Id(4))
+                using (ui.SubMenu("Theme", false, Msg.Toggle, icons ? Plus : null).Id(4))
                 {
                 }
             }

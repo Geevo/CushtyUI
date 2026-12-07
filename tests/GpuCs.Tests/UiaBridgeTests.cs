@@ -57,7 +57,7 @@ public class UiaBridgeTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         int version = 0;
-        var app = new SceneApp(ui => ui.Button(Msg.Toggle, "Save").Id(version));
+        var app = new SceneApp(ui => ui.Button("Save", Msg.Toggle).Id(version));
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
         host.Settle();
         using UiaBridge bridge = Bridge(host);
@@ -240,7 +240,7 @@ public class UiaBridgeTests
         bool open = false;
         var app = new SceneApp(ui =>
         {
-            using (ui.Expander(open, Msg.Toggle, "More").Id(1).Begin())
+            using (ui.Expander("More", open, Msg.Toggle).Id(1).Begin())
             {
                 ui.Text("Inside").Id(1);
             }

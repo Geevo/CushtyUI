@@ -35,7 +35,7 @@ internal sealed class CommandApp : UiApp
         {
             for (int tab = 0; tab < 3; tab++)
             {
-                ui.Tab(tab == Shown, ShowCommand(tab), Names[tab]).Id(tab);
+                ui.Tab(Names[tab], tab == Shown, ShowCommand(tab)).Id(tab);
             }
         }
 
@@ -44,8 +44,8 @@ internal sealed class CommandApp : UiApp
             ui.Text("The passwords don't match.");
         }
 
-        ui.Button(ToggleErrorCommand, "Check");
-        ui.Button(SaveCommand, "Save");
+        ui.Button("Check", ToggleErrorCommand);
+        ui.Button("Save", SaveCommand);
     }
 
     private static readonly string[] Names = ["Profile", "Security", "Alerts"];
@@ -174,13 +174,13 @@ internal sealed class BackgroundWorkApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         ui.Root.Padding(16).Gap(8);
-        ui.Button(OpenCommand, "Open");
-        ui.Button(RefreshCommand, "Refresh");
-        ui.Button(HangCommand, "Hang");
-        ui.Button(CopyCommand, "Copy");
+        ui.Button("Open", OpenCommand);
+        ui.Button("Refresh", RefreshCommand);
+        ui.Button("Hang", HangCommand);
+        ui.Button("Copy", CopyCommand);
         if (Question != null)
         {
-            ui.Button(ReplaceCommand, "Replace");
+            ui.Button("Replace", ReplaceCommand);
         }
 
         ui.Text(Status);
@@ -216,7 +216,7 @@ internal sealed class AsyncCommandApp : UiApp
     {
         Shown = _status;
         ui.Root.Padding(16).Gap(8);
-        ui.Button(LoadCommand, "Load");
+        ui.Button("Load", LoadCommand);
         ui.Text(_status);
     }
 }
@@ -275,7 +275,7 @@ internal sealed class InvitePage(UiApp app)
 
     public void Render(Ui<Command> ui)
     {
-        ui.Button(InviteCommand, "Invite").Id("invite");
+        ui.Button("Invite", InviteCommand).Id("invite");
         if (_inviting)
         {
             ui.TextField(_email).Id("email").Label("Email");

@@ -96,7 +96,7 @@ internal sealed class DragApp : UiApp<DMsg>
         {
             using (ui.Dialog(id: 4, label: "Saving").Begin())
             {
-                ui.Button(new DMsg(DAct.None), "Done").Id(1);
+                ui.Button("Done", new DMsg(DAct.None)).Id(1);
             }
         }
 
@@ -615,7 +615,7 @@ internal sealed class DropHintApp : UiApp<HintMsg>
         ui.Text("Archive");
         if (Twin)
         {
-            ui.Button(new HintMsg(HintAct.Leave), "Drop to extract", id: "twin");
+            ui.Button("Drop to extract", new HintMsg(HintAct.Leave), id: "twin");
         }
 
         if (Hinting)

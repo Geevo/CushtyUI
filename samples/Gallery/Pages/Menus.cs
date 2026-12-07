@@ -168,14 +168,14 @@ public sealed partial class MenusPage : GalleryView
             {
                 using (Row()
                     .FillWidth().Pad(6, 4)
-                    .Fill(StageFill()).Border(new Edges(0, 0, 0, 1), Colors.Border))
+                    .Fill(StageFill()).BorderBottom(1, Colors.Border))
                 using (MenuBar(label: "Note").Pad(0).Fill(ColorF.Transparent))
                 {
                     for (int menu = 0; menu < MenuNames.Length; menu++)
                     {
                         bool open = _menuOpen == menu;
                         Command toggle = open ? CloseMenuCommand : OpenMenuCommand(menu);
-                        using (MenuTitle(open, toggle, MenuNames[menu], id: menu + 1))
+                        using (MenuTitle(MenuNames[menu], open, toggle, id: menu + 1))
                         {
                             if (open)
                             {
@@ -193,7 +193,7 @@ public sealed partial class MenusPage : GalleryView
                 bool picked = _lastCommand.Length > 0;
                 Box(role: Role.Decoration).Size(8).Fill(picked ? Colors.Success : Colors.Track).Radius(4);
                 Text(picked ? _lastCommand : "Nothing picked yet.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
         }
     }
@@ -219,16 +219,16 @@ public sealed partial class MenusPage : GalleryView
 
     private void FileMenuItems()
     {
-        MenuItem(NewNoteCommand, "New note", NewChord, Look.Plus);
-        MenuItem(RevertCommand, "Revert to the sample", icon: Look.Revert).Disabled(!_note.Blank);
+        MenuItem("New note", NewNoteCommand, NewChord, Look.Plus);
+        MenuItem("Revert to the sample", RevertCommand, icon: Look.Revert).Disabled(!_note.Blank);
         MenuSeparator();
-        MenuItem(UndoCommand, "Undo the last change", UndoChord, Look.Undo).Disabled(_noteUndo == 0);
+        MenuItem("Undo the last change", UndoCommand, UndoChord, Look.Undo).Disabled(_noteUndo == 0);
     }
 
     private void FormatMenuItems()
     {
-        MenuCheck(_note.Bold, ToggleBoldCommand, "Bold", BoldChord, Look.Bold);
-        MenuCheck(_note.Italic, ToggleItalicCommand, "Italic", ItalicChord, Look.Italic);
+        MenuCheck("Bold", _note.Bold, ToggleBoldCommand, BoldChord, Look.Bold);
+        MenuCheck("Italic", _note.Italic, ToggleItalicCommand, ItalicChord, Look.Italic);
         MenuSeparator();
         using (NoteSubMenu(0, "Size", Look.TextSize))
         {
@@ -238,7 +238,7 @@ public sealed partial class MenusPage : GalleryView
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
                     {
-                        MenuCheck(_note.Size == i, PickSizeCommand(i), NoteSizes[i], id: i + 1);
+                        MenuCheck(NoteSizes[i], _note.Size == i, PickSizeCommand(i), id: i + 1);
                     }
                 }
             }
@@ -252,7 +252,7 @@ public sealed partial class MenusPage : GalleryView
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
                     {
-                        MenuCheck(_note.Align == i, PickAlignCommand(i), NoteAligns[i], id: i + 1);
+                        MenuCheck(NoteAligns[i], _note.Align == i, PickAlignCommand(i), id: i + 1);
                     }
                 }
             }
@@ -269,13 +269,13 @@ public sealed partial class MenusPage : GalleryView
                 {
                     for (int i = 0; i < Papers.Length; i++)
                     {
-                        MenuCheck(_note.Paper == i, PickPaperCommand(i), Papers[i], id: i + 1);
+                        MenuCheck(Papers[i], _note.Paper == i, PickPaperCommand(i), id: i + 1);
                     }
                 }
             }
         }
 
-        MenuCheck(_wordCount, ToggleWordCountCommand, "Word count", CountChord, Look.Hash);
+        MenuCheck("Word count", _wordCount, ToggleWordCountCommand, CountChord, Look.Hash);
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
@@ -283,7 +283,7 @@ public sealed partial class MenusPage : GalleryView
     {
         bool open = _subOpen == sub;
         Command toggle = open ? CloseSubMenuCommand : OpenSubMenuCommand(sub);
-        return SubMenu(open, toggle, text, icon);
+        return SubMenu(text, open, toggle, icon);
     }
 
     private void Note(int key)
@@ -363,9 +363,9 @@ public sealed partial class MenusPage : GalleryView
 
             using (Row().Gap(12).ItemsCenter())
             {
-                Button(ResetFilesCommand, "Put them back");
+                Button("Put them back", ResetFilesCommand);
                 Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
         }
     }
@@ -408,11 +408,11 @@ public sealed partial class MenusPage : GalleryView
         using (Menu(label: _files[file])
             .OnDismiss(CloseFileMenuCommand).At(ContextPoint.X, ContextPoint.Y))
         {
-            MenuItem(OpenFileCommand(file), "Open", OpenChord, Look.Open);
-            MenuCheck(_fileStar[file], ToggleStarCommand(file), "Starred", StarChord, Look.Star);
+            MenuItem("Open", OpenFileCommand(file), OpenChord, Look.Open);
+            MenuCheck("Starred", _fileStar[file], ToggleStarCommand(file), StarChord, Look.Star);
             bool colourOpen = _fileSub == 0;
             Command colourToggle = colourOpen ? CloseFileSubMenuCommand : OpenFileSubMenuCommand(0);
-            using (SubMenu(colourOpen, colourToggle, "Colour", Look.Palette))
+            using (SubMenu("Colour", colourOpen, colourToggle, Look.Palette))
             {
                 if (colourOpen)
                 {
@@ -422,19 +422,19 @@ public sealed partial class MenusPage : GalleryView
                         {
                             bool isColour = _fileColour[file] == colour;
                             MenuCheck(
+                                ColourNames[colour],
                                 isColour,
                                 PickColourCommand(colour),
-                                ColourNames[colour],
                                 id: colour + 1);
                         }
                     }
                 }
             }
 
-            MenuItem(DuplicateFileCommand(file), "Duplicate", DuplicateChord, Look.Copy)
+            MenuItem("Duplicate", DuplicateFileCommand(file), DuplicateChord, Look.Copy)
                 .Disabled(_fileCount == _files.Length);
             MenuSeparator();
-            MenuItem(DeleteFileCommand(file), "Delete", DeleteChord, Look.Trash);
+            MenuItem("Delete", DeleteFileCommand(file), DeleteChord, Look.Trash);
         }
     }
 
@@ -459,7 +459,7 @@ public sealed partial class MenusPage : GalleryView
                     };
                     bool open = _sidePopup == i;
                     Command toggle = open ? CloseSideCommand : OpenSideCommand(i);
-                    using (Button(toggle, Sides[i], id: i + 1).Cell(column, row).Begin())
+                    using (Button(Sides[i], toggle, id: i + 1).Cell(column, row).Begin())
                     {
                         if (open)
                         {
@@ -470,7 +470,7 @@ public sealed partial class MenusPage : GalleryView
                                 Text(Sides[i]).Bold();
                                 Text("Opened on this side of its button.")
                                     .MaxWidth(200)
-                                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                                    .FontSize(Look.Small).Muted().Wrap();
                             }
                         }
                     }
@@ -495,7 +495,7 @@ public sealed partial class MenusPage : GalleryView
                         {
                             for (int i = 0; i < Reminders.Length; i++)
                             {
-                                MenuCheck(_reminder == i, PickReminderCommand(i), Reminders[i], id: i + 1);
+                                MenuCheck(Reminders[i], _reminder == i, PickReminderCommand(i), id: i + 1);
                             }
                         }
                     }
@@ -503,7 +503,7 @@ public sealed partial class MenusPage : GalleryView
 
                 if (_reminder >= 0)
                 {
-                    Button(PickReminderCommand(-1), "Clear");
+                    Button("Clear", PickReminderCommand(-1));
                 }
             }
         }
@@ -519,13 +519,13 @@ public sealed partial class MenusPage : GalleryView
         {
             using (Row().Gap(12).ItemsCenter())
             {
-                Button(OpenPaletteCommand, Look.Search, "Run a command");
+                Button(Look.Search, "Run a command", OpenPaletteCommand);
                 Span<char> keys = stackalloc char[32];
-                Text(keys[..PaletteChord.Format(keys)]).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(keys[..PaletteChord.Format(keys)]).FontSize(Look.Small).Muted();
             }
 
             string last = _palette.LastTaken ?? "Nothing run from the palette yet.";
-            Text(last).FontSize(Look.Small).TextColor(Colors.MutedText);
+            Text(last).FontSize(Look.Small).Muted();
             CommandPalette(_palette, _paletteCommands, ClosePaletteCommand, "Search the note's commands");
         }
     }
@@ -555,7 +555,7 @@ public sealed partial class MenusPage : GalleryView
 
             string watching = _watching ? "Watching." : "Not watching.";
             Text($"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}")
-                .FontSize(Look.Small).TextColor(Colors.MutedText);
+                .FontSize(Look.Small).Muted();
         }
     }
 

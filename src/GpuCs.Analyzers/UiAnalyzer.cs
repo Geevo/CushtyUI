@@ -372,11 +372,11 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(NoIdInLoop, syntax.GetLocation(), method.Name));
         }
 
-        // GPUCS005: ui.Button(click, "") with no name in its chain.
+        // GPUCS005: Button("", click) or icon-only Button(icon, click) with no name in its chain.
         if (types.IsUi(method.ContainingType) && method.Name == "Button"
             && call.Syntax is InvocationExpressionSyntax button
             && call.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "label") is { } label
-            && Unwrap(label.Value).ConstantValue is { HasValue: true, Value: "" }
+            && Unwrap(label.Value).ConstantValue is { HasValue: true, Value: "" or null }
             && !ChainHas(button, "Label", "Tooltip"))
         {
             context.ReportDiagnostic(Diagnostic.Create(UnnamedIconButton, button.GetLocation(), "This button"));

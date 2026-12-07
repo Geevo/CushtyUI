@@ -25,7 +25,7 @@ internal sealed class RadioApp : UiApp<Pick>
         {
             for (int i = 0; i < Sizes.Length; i++)
             {
-                ui.Radio(Selected == i, new Pick(i), Sizes[i]).Id(10 + i).Disabled(i == 1);
+                ui.Radio(Sizes[i], Selected == i, new Pick(i)).Id(10 + i).Disabled(i == 1);
             }
         }
 
@@ -102,7 +102,7 @@ internal sealed class TabsApp : UiApp<Pick>
         {
             for (int i = 0; i < Names.Length; i++)
             {
-                ui.Tab(i == Selected, new Pick(i), Names[i]).Id(i + 1).Disabled(i == 3);
+                ui.Tab(Names[i], i == Selected, new Pick(i)).Id(i + 1).Disabled(i == 3);
             }
         }
 
@@ -138,16 +138,16 @@ internal sealed class ChoicesApp : UiApp<Pick>
         ui.Root.Padding(12).Gap(8);
         using (ui.RadioGroup().Id(1).Label("Size").Begin())
         {
-            ui.Radio(_size == 0, new Pick(0), "Small").Id(1);
-            ui.Radio(_size == 1, new Pick(1), "Medium").Id(2);
-            ui.Radio(_size == 2, new Pick(2), "Large").Id(3);
+            ui.Radio("Small", _size == 0, new Pick(0)).Id(1);
+            ui.Radio("Medium", _size == 1, new Pick(1)).Id(2);
+            ui.Radio("Large", _size == 2, new Pick(2)).Id(3);
         }
 
         ui.Select(_country, Countries, new Pick(-1)).Id(2).Width(160).Label("Country");
         using (ui.Tabs().Id(3).Label("Folders").Begin())
         {
-            ui.Tab(_tab == 0, new Pick(10), "Inbox").Id(1);
-            ui.Tab(_tab == 1, new Pick(11), "Sent").Id(2);
+            ui.Tab("Inbox", _tab == 0, new Pick(10)).Id(1);
+            ui.Tab("Sent", _tab == 1, new Pick(11)).Id(2);
         }
 
         using (ui.TabPanel().Id(4).Label(_tab == 0 ? "Inbox" : "Sent").Begin())

@@ -39,27 +39,27 @@ public class StockControlsCheckTests
             {
                 using (ui.Row().Id(1).Gap(8).Wrap().Begin())
                 {
-                    ui.Button(Msg.None, "Standard").Id(1);
-                    ui.Button(Msg.None, "Primary", ButtonKind.Primary).Id(2);
-                    ui.Button(Msg.None, "Delete", ButtonKind.Destructive).Id(3);
-                    ui.Button(Msg.None, "Link", ButtonKind.Link).Id(4);
-                    ui.Button(Msg.None, "Disabled").Id(5).Disabled();
-                    ui.Button(Msg.None, GpuCs.UI.Icons.Back, "Orders").Id(6);
-                    ui.Button(Msg.None, GpuCs.UI.Icons.Plus, "New", ButtonKind.Primary).Id(7);
-                    ui.Button(Msg.None, GpuCs.UI.Icons.Close, kind: ButtonKind.Link).Id(8).Label("Close");
-                    ui.Button(Msg.None, GpuCs.UI.Icons.More).Id(9).Label("More actions");
+                    ui.Button("Standard", Msg.None).Id(1);
+                    ui.Button("Primary", Msg.None, ButtonKind.Primary).Id(2);
+                    ui.Button("Delete", Msg.None, ButtonKind.Destructive).Id(3);
+                    ui.Button("Link", Msg.None, ButtonKind.Link).Id(4);
+                    ui.Button("Disabled", Msg.None).Id(5).Disabled();
+                    ui.Button(GpuCs.UI.Icons.Back, "Orders", Msg.None).Id(6);
+                    ui.Button(GpuCs.UI.Icons.Plus, "New", Msg.None, ButtonKind.Primary).Id(7);
+                    ui.Button(GpuCs.UI.Icons.Close, Msg.None, kind: ButtonKind.Link).Id(8).Label("Close");
+                    ui.Button(GpuCs.UI.Icons.More, Msg.None).Id(9).Label("More actions");
                 }
 
                 using (ui.Row().Id(2).Gap(16).Wrap().Begin())
                 {
-                    ui.Checkbox(true, Msg.None, "On").Id(1);
-                    ui.Checkbox(false, Msg.None, "Off").Id(2);
-                    ui.Switch(true, Msg.None, "Wi-Fi").Id(3);
-                    ui.Switch(false, Msg.None, "Bluetooth").Id(4);
+                    ui.Checkbox("On", true, Msg.None).Id(1);
+                    ui.Checkbox("Off", false, Msg.None).Id(2);
+                    ui.Switch("Wi-Fi", true, Msg.None).Id(3);
+                    ui.Switch("Bluetooth", false, Msg.None).Id(4);
                     using (ui.RadioGroup().Id(5).Label("Size").Begin())
                     {
-                        ui.Radio(true, Msg.None, "Small").Id(1);
-                        ui.Radio(false, Msg.None, "Large").Id(2);
+                        ui.Radio("Small", true, Msg.None).Id(1);
+                        ui.Radio("Large", false, Msg.None).Id(2);
                     }
                 }
 
@@ -74,7 +74,7 @@ public class StockControlsCheckTests
                             2 => "Shipped",
                             _ => "Refunded",
                         };
-                        ui.Segment(i == 0, Msg.None, status).Id(i);
+                        ui.Segment(status, i == 0, Msg.None).Id(i);
                     }
                 }
 
@@ -82,7 +82,7 @@ public class StockControlsCheckTests
                 {
                     for (int i = 0; i < 3; i++)
                     {
-                        ui.Tab(i == 1, Msg.None, i switch { 0 => "Orders", 1 => "Customers", _ => "Stock" }).Id(i);
+                        ui.Tab(i switch { 0 => "Orders", 1 => "Customers", _ => "Stock" }, i == 1, Msg.None).Id(i);
                     }
                 }
 
@@ -109,7 +109,7 @@ public class StockControlsCheckTests
 
                 ui.Banner(NoticeKind.Warning, "Stock is low").Id(8);
                 ui.Progress(0.4f).Id(9).Width(200).Label("Upload");
-                using (ui.Expander(false, Msg.None, "More").Id(10).Begin())
+                using (ui.Expander("More", false, Msg.None).Id(10).Begin())
                 {
                     ui.Text("Hidden").Id(1);
                 }

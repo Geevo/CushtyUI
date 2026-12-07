@@ -188,11 +188,11 @@ public sealed partial class GalleryApp : UiApp
                     ReadOnlySpan<char> where = spot.Line > 0
                         ? Format($"Pages/{spot.File}, from line {spot.Line}")
                         : Format($"Pages/{spot.File}, the whole page");
-                    Text(where).FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text(where).FontSize(Look.Small).Muted();
                 }
 
-                Button(CopyCodeCommand, "Copy");
-                Button(CloseCodeCommand, "Close", ButtonKind.Primary).Default();
+                Button("Copy", CopyCodeCommand);
+                Button("Close", CloseCodeCommand, ButtonKind.Primary).Default();
             }
 
             // The block scrolls both ways itself, so its sideways bar is at the foot of what shows, not of the code,
@@ -347,7 +347,7 @@ public sealed partial class GalleryApp : UiApp
                 using (Column().Gap(1))
                 {
                     Text("gpu-cs").FontSize(Look.Lead).Bold();
-                    Text("Gallery").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                    Text("Gallery").FontSize(Look.Caption).Muted();
                 }
             }
 
@@ -358,7 +358,7 @@ public sealed partial class GalleryApp : UiApp
                 .Height(36).PadX(10).Gap(8).ItemsCenter()
                 .Fill(searchFill).Radius(Look.ControlRadius).Border(1, Colors.Border).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
                 TextField(_search, "Search pages", id: "search", label: "Search pages")
                     .Grow().PadY(6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
@@ -366,7 +366,7 @@ public sealed partial class GalleryApp : UiApp
                 {
                     Text("Ctrl K", role: Role.Decoration)
                         .Pad(6, 2)
-                        .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).TextColor(Colors.MutedText);
+                        .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).Muted();
                 }
             }
 
@@ -389,7 +389,7 @@ public sealed partial class GalleryApp : UiApp
                         group = entry.Group;
                         Text(group, id: 500 + i, role: Role.Decoration)
                             .Pad(10, 14, 10, 6)
-                            .FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
+                            .FontSize(Look.Caption).Bold().Muted();
                     }
 
                     NavItem(i, entry);
@@ -400,20 +400,20 @@ public sealed partial class GalleryApp : UiApp
                 {
                     Text("No page matches.")
                         .Pad(10, 8)
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
             }
 
             // Look: light, dark or system, and the accent.
             using (Column()
                 .Pad(4, 12, 4, 4).Gap(12)
-                .Border(new Edges(0, 1, 0, 0), Colors.Border))
+                .BorderTop(1, Colors.Border))
             {
                 using (Segmented(label: "Appearance"))
                 {
                     for (int i = 0; i < Modes.Length; i++)
                     {
-                        Segment(_mode == i, PickModeCommand(i), Modes[i], id: i + 1).Grow();
+                        Segment(Modes[i], _mode == i, PickModeCommand(i), id: i + 1).Grow();
                     }
                 }
 
@@ -421,7 +421,7 @@ public sealed partial class GalleryApp : UiApp
                 {
                     for (int i = 0; i < Motions.Length; i++)
                     {
-                        Segment(_motion == i, PickMotionCommand(i), Motions[i], id: i + 1).Grow();
+                        Segment(Motions[i], _motion == i, PickMotionCommand(i), id: i + 1).Grow();
                     }
                 }
 

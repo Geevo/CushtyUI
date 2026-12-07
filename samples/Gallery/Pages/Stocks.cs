@@ -771,7 +771,7 @@ public sealed partial class StocksPage : GalleryView
             using (SummaryTile(2, "Buying power"))
             {
                 Text($"${_cash:N2}").FontSize(28).Bold();
-                Text($"{_openOrders} open {orders}").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{_openOrders} open {orders}").FontSize(Look.Small).Muted();
             }
 
             using (SummaryTile(3, "Market"))
@@ -789,7 +789,7 @@ public sealed partial class StocksPage : GalleryView
                 }
 
                 Text("Five minutes go by every six seconds")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                    .FontSize(Look.Small).Muted().Wrap();
             }
         }
     }
@@ -814,7 +814,7 @@ public sealed partial class StocksPage : GalleryView
             using (Row().Pad(8, 0).ItemsCenter())
             {
                 Text("Watchlist").Grow().FontSize(Look.Lead).Bold();
-                Text("8 stocks").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text("8 stocks").FontSize(Look.Caption).Muted();
             }
 
             using (Column(role: Role.List, label: "Watchlist").FillWidth().Gap(2).OnDrop(DropCommand))
@@ -853,13 +853,13 @@ public sealed partial class StocksPage : GalleryView
         ColorF tone = UpDown(change);
         using (Column(id: key, role: Role.Group, label: "Market index")
             .FillWidth().Pad(8, 14, 8, 6).Gap(8)
-            .Border(new Edges(0, 1, 0, 0), Colors.Border))
+            .BorderTop(1, Colors.Border))
         {
             using (Row().FillWidth().ItemsEnd())
             {
                 using (Column().Grow().Gap(2))
                 {
-                    Text("Gallery 8 index").FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
+                    Text("Gallery 8 index").FontSize(Look.Caption).Bold().Muted();
                     Text($"{now:N2}").FontSize(Look.Heading).Bold();
                 }
 
@@ -908,7 +908,7 @@ public sealed partial class StocksPage : GalleryView
             using (Column().Share().Gap(2))
             {
                 Text(Symbols[stock]).Bold();
-                Text(Names[stock]).FontSize(Look.Caption).TextColor(Colors.MutedText).Ellipsis();
+                Text(Names[stock]).FontSize(Look.Caption).Muted().Ellipsis();
             }
 
             Plot(_spark[stock], 1.5f, 0.22f, label: SparkLabels[stock])
@@ -992,7 +992,7 @@ public sealed partial class StocksPage : GalleryView
                     else
                     {
                         Text($"{Sectors[stock]} · {RangeSpans[_range]}")
-                            .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                            .FontSize(Look.Small).Muted().Wrap();
                     }
                 }
 
@@ -1000,7 +1000,7 @@ public sealed partial class StocksPage : GalleryView
                 {
                     for (int range = 0; range < RangeNames.Length; range++)
                     {
-                        Segment(_range == range, PickRangeCommand(range), RangeNames[range], id: range + 1)
+                        Segment(RangeNames[range], _range == range, PickRangeCommand(range), id: range + 1)
                             .Tooltip(RangeLabels[range]);
                     }
                 }
@@ -1049,7 +1049,7 @@ public sealed partial class StocksPage : GalleryView
                     .Fill(Colors.Border.WithAlpha(0.7f));
                 Text($"{price:N2}", id: 20 + line, role: Role.Decoration)
                     .Absolute(plotW + 10, y - 9)
-                    .Opacity(covered ? 0 : 1).FontSize(Look.Caption).TextColor(Colors.MutedText);
+                    .Opacity(covered ? 0 : 1).FontSize(Look.Caption).Muted();
             }
 
             if (_range == 0)
@@ -1058,12 +1058,12 @@ public sealed partial class StocksPage : GalleryView
                 float y = PriceY(_prevClose[stock]);
                 Box(role: Role.Decoration)
                     .Width(plotW).Height(1).Absolute(0, y)
-                    .Border(new Edges(0, 1, 0, 0), Colors.MutedText.WithAlpha(0.8f)).BorderLine(BorderLine.Dashed);
+                    .BorderTop(1, Colors.MutedText.WithAlpha(0.8f)).BorderLine(BorderLine.Dashed);
                 bool covered = MathF.Abs(y - hoverY) < 22;
                 Text($"{_prevClose[stock]:N2}", role: Role.Decoration)
                     .Pad(6, 3).Absolute(plotW + 4, y - 11)
                     .Fill(Colors.Surface).Radius(5).Border(1, Colors.MutedText.WithAlpha(0.6f)).Opacity(covered ? 0 : 1)
-                    .FontSize(Look.Caption).Bold().TextColor(Colors.MutedText)
+                    .FontSize(Look.Caption).Bold().Muted()
                     .Tooltip("Previous close");
             }
 
@@ -1115,7 +1115,7 @@ public sealed partial class StocksPage : GalleryView
             for (int i = 0; i < axis.Length; i++)
             {
                 float x = (axis[i].At / (float)(slots - 1) * plotW) - 16; // about centred on its point
-                Text(axis[i].Text, id: i + 1).Absolute(x, 0).FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text(axis[i].Text, id: i + 1).Absolute(x, 0).FontSize(Look.Caption).Muted();
             }
         }
     }
@@ -1161,7 +1161,7 @@ public sealed partial class StocksPage : GalleryView
                 }
         }
 
-        text.Id(key).FontSize(Look.Small).TextColor(Colors.MutedText);
+        text.Id(key).FontSize(Look.Small).Muted();
     }
 
     // A round step for price lines about `raw` apart: 1, 2 or 5 times a power of ten.
@@ -1256,7 +1256,7 @@ public sealed partial class StocksPage : GalleryView
             {
                 using (Row().FillWidth())
                 {
-                    Text("52-week range").Grow().FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("52-week range").Grow().FontSize(Look.Small).Muted();
                     Text($"{low:N2} – {high:N2}").FontSize(Look.Small);
                 }
 
@@ -1277,7 +1277,7 @@ public sealed partial class StocksPage : GalleryView
     private Element<Command> Stat(int key, string name)
     {
         Element<Command> cell = Column(id: key).Gap(3);
-        Text(name).FontSize(Look.Small).TextColor(Colors.MutedText);
+        Text(name).FontSize(Look.Small).Muted();
         return cell;
     }
 
@@ -1301,8 +1301,8 @@ public sealed partial class StocksPage : GalleryView
                 Text($"Trade {Symbols[stock]}").Grow().FontSize(Look.Lead).Bold();
                 using (Segmented(label: "Side"))
                 {
-                    Segment(!_sell, PickSideCommand(false), "Buy");
-                    Segment(_sell, PickSideCommand(true), "Sell");
+                    Segment("Buy", !_sell, PickSideCommand(false));
+                    Segment("Sell", _sell, PickSideCommand(true));
                 }
             }
 
@@ -1310,17 +1310,17 @@ public sealed partial class StocksPage : GalleryView
             {
                 using (Column().Gap(6))
                 {
-                    Text("Shares").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Shares").FontSize(Look.Small).Muted();
                     NumberField(_orderShares, label: "Shares").Width(110);
                 }
 
                 using (Column().Gap(6))
                 {
-                    Text("Order type").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Order type").FontSize(Look.Small).Muted();
                     using (Segmented(label: "Order type"))
                     {
-                        Segment(!_limitOrder, PickLimitOrderCommand(false), "Market");
-                        Segment(_limitOrder, PickLimitOrderCommand(true), "Limit");
+                        Segment("Market", !_limitOrder, PickLimitOrderCommand(false));
+                        Segment("Limit", _limitOrder, PickLimitOrderCommand(true));
                     }
                 }
             }
@@ -1330,7 +1330,7 @@ public sealed partial class StocksPage : GalleryView
                 using (Column().Gap(6))
                 {
                     string limitName = _sell ? "Sell at or above" : "Buy at or below";
-                    Text(limitName).FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text(limitName).FontSize(Look.Small).Muted();
                     NumberField(_orderLimit, label: "Limit price").Width(140);
                 }
             }
@@ -1370,7 +1370,7 @@ public sealed partial class StocksPage : GalleryView
             }
 
             string review = _sell ? "Review sale" : "Review purchase";
-            Button(ReviewCommand, review, ButtonKind.Primary).FillWidth().Disabled(!canPlace || qty < 1);
+            Button(review, ReviewCommand, ButtonKind.Primary).FillWidth().Disabled(!canPlace || qty < 1);
             if (_openOrders > 0)
             {
                 OpenOrders();
@@ -1382,7 +1382,7 @@ public sealed partial class StocksPage : GalleryView
     {
         using (Column(role: Role.List, label: "Open orders").FillWidth().Gap(6))
         {
-            Text("Open orders").FontSize(Look.Small).Bold().TextColor(Colors.MutedText);
+            Text("Open orders").FontSize(Look.Small).Bold().Muted();
             for (int order = 0; order < _openOrders; order++)
             {
                 string side = _ordSell[order] ? "Sell" : "Buy";
@@ -1394,7 +1394,7 @@ public sealed partial class StocksPage : GalleryView
                     Text($"{side} {_ordQty[order]} {symbol} at {_ordLimit[order]:N2}")
                         .Grow()
                         .FontSize(Look.Small);
-                    Button(CancelOrderCommand(order), "Cancel");
+                    Button("Cancel", CancelOrderCommand(order));
                 }
             }
         }
@@ -1404,7 +1404,7 @@ public sealed partial class StocksPage : GalleryView
     private Element<Command> TicketLine(int key, string name)
     {
         Element<Command> line = Row(id: key).FillWidth();
-        Text(name).Grow().FontSize(Look.Small).TextColor(Colors.MutedText);
+        Text(name).Grow().FontSize(Look.Small).Muted();
         return line;
     }
 
@@ -1445,12 +1445,12 @@ public sealed partial class StocksPage : GalleryView
             string when = _limitOrder
                 ? "It waits until the price gets there, and fills then."
                 : "It fills now, at the price when you place it.";
-            Text(when).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+            Text(when).FontSize(Look.Small).Muted().Wrap();
             using (Row().FillWidth().Gap(8).Justify(Justify.End))
             {
-                Button(CloseReviewCommand, "Cancel");
+                Button("Cancel", CloseReviewCommand);
                 string place = _sell ? "Place sale" : "Place purchase";
-                Button(PlaceCommand, place, ButtonKind.Primary).Default();
+                Button(place, PlaceCommand, ButtonKind.Primary).Default();
             }
         }
     }
@@ -1471,7 +1471,7 @@ public sealed partial class StocksPage : GalleryView
                     TextAlign align = column == 0 ? TextAlign.Start : TextAlign.End;
                     Text(HoldingHeads[column], id: column + 1)
                         .Share()
-                        .FontSize(Look.Caption).Bold().TextColor(Colors.MutedText).TextAlign(align);
+                        .FontSize(Look.Caption).Bold().Muted().TextAlign(align);
                 }
             }
 
@@ -1498,7 +1498,7 @@ public sealed partial class StocksPage : GalleryView
                     using (Row().Share().Gap(8).ItemsCenter())
                     {
                         Text(Symbols[stock]).Bold();
-                        Text(Names[stock]).FontSize(Look.Caption).TextColor(Colors.MutedText).Ellipsis();
+                        Text(Names[stock]).FontSize(Look.Caption).Muted().Ellipsis();
                     }
 
                     HoldingCell(2, Text($"{_held[stock]}"));
@@ -1516,7 +1516,7 @@ public sealed partial class StocksPage : GalleryView
             {
                 Text("Nothing yet. Buy a stock and it shows here.")
                     .Pad(12, 10)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
         }
     }

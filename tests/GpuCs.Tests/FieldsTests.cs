@@ -72,7 +72,7 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
         {
             using (ui.Dialog(id: 2, label: "Saving").Begin())
             {
-                ui.Button(new FieldsMsg(6), "Done").Id(1);
+                ui.Button("Done", new FieldsMsg(6)).Id(1);
             }
         }
     }
@@ -752,7 +752,7 @@ public class FieldsTests
         {
             using (ui.Column().Id(1).Grow().Scroll().Padding(16).Gap(12).Begin())
             {
-                ui.Button(Msg.Toggle, "Send invite", ButtonKind.Primary).Id(1);
+                ui.Button("Send invite", Msg.Toggle, ButtonKind.Primary).Id(1);
                 ui.Box().Id(2).Height(170);
                 using (ui.Field("Email address", error, "They get a link to join.").Id("email").Width(260).Begin())
                 {
@@ -811,7 +811,7 @@ internal sealed class AskPasswordApp : UiApp<FieldsMsg>
     protected override void Render(Ui<FieldsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(12);
-        ui.Button(new FieldsMsg(1), "Ask", id: "ask");
+        ui.Button("Ask", new FieldsMsg(1), id: "ask");
         string? error = Wrong ? "Wrong password" : null;
         ui.PasswordField(Password, id: "password", label: "Password")
             .Width(220)

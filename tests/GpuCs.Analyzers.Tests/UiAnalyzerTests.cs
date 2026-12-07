@@ -98,8 +98,8 @@ public class UiAnalyzerTests
         ui.Text($"{_count} items").Id(1);
         ui.Text(_busy ? "Saving" : $"{_count} saved").Id(2); // GPUCS001
         ui.Box().Id(3).Label($"Item {_count}"); // GPUCS001
-        ui.MenuItem(default, $"Add {_word} to the dictionary").Id(4); // GPUCS001
-        ui.MenuItem(default, ui.Format($"Add {_word} to the dictionary")).Id(5);
+        ui.MenuItem($"Add {_word} to the dictionary", default).Id(4); // GPUCS001
+        ui.MenuItem(ui.Format($"Add {_word} to the dictionary"), default).Id(5);
         ui.Box().Id(6).Label("Plain");
         const string Name = "Ada";
         ui.Box().Id(7).Label($"Hello {Name}");
@@ -192,15 +192,17 @@ public class UiAnalyzerTests
             ui.Icon(Gear).Id(1);
             ui.Text("Settings").Id(2);
         }
-        ui.Button(default, "").Id(4); // GPUCS005
-        ui.Button(default, "").Id(5).Label("Close");
-        ui.Button(default, "Save").Id(6);
+        ui.Button("", default).Id(4); // GPUCS005
+        ui.Button("", default).Id(5).Label("Close");
+        ui.Button("Save", default).Id(6);
         using (ui.Row(id: 7).OnClick(default)) // GPUCS005
             ui.Icon(Gear).Id(1);
         using (ui.Row(id: 8, label: "Settings").OnClick(default))
             ui.Icon(Gear).Id(1);
-        ui.Button(default, "", id: 9); // GPUCS005
-        ui.Button(default, "", id: 10).Tooltip("Close");
+        ui.Button("", default, id: 9); // GPUCS005
+        ui.Button("", default, id: 10).Tooltip("Close");
+        ui.Button(Gear, default, id: 11); // GPUCS005
+        ui.Button(Gear, default, id: 12, label: "Settings");
         """);
 
     // A lambda capturing a local makes its closure where the local's scope starts, every render, even when the line

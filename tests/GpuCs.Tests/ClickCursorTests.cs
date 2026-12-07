@@ -24,8 +24,8 @@ internal sealed partial class ClickCursorApp : UiApp
     {
         using (ui.Column(id: 1).Padding(16).Gap(8))
         {
-            ui.Button(SaveCommand, "Save", id: 2);
-            ui.Button(SaveCommand, "Sent", id: 3).Disabled();
+            ui.Button("Save", SaveCommand, id: 2);
+            ui.Button("Sent", SaveCommand, id: 3).Disabled();
             using (ui.Row(id: 4, role: Role.Button, label: "Thread").Padding(8).OnClick(SaveCommand))
             {
                 ui.Text("Plan the invoice export", id: 5);
@@ -33,7 +33,7 @@ internal sealed partial class ClickCursorApp : UiApp
 
             ui.Text("Just words", id: 6);
             ui.TextField(_name, "Name", id: 7, label: "Name").Width(200);
-            ui.Button(SaveCommand, "Drag me", id: 8).Cursor(PointerCursor.Grab);
+            ui.Button("Drag me", SaveCommand, id: 8).Cursor(PointerCursor.Grab);
         }
     }
 }

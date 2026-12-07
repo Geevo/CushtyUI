@@ -17,7 +17,7 @@ public class TextFormatTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         int files = 3;
-        var app = new SceneApp(ui => ui.Button(Msg.Inner, ui.Format($"Save {files} files")).Id(1));
+        var app = new SceneApp(ui => ui.Button(ui.Format($"Save {files} files"), Msg.Inner).Id(1));
         using var host = new HeadlessHost(
             app,
             new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
@@ -62,7 +62,7 @@ public class TextFormatTests
         var app = new SceneApp(ui =>
         {
             ui.Text(french, $"{date:dddd d MMMM}, {1234.5:N1}").Id(1);
-            ui.Button(Msg.Inner, ui.Format(french, $"Le {date:d MMMM}")).Id(2);
+            ui.Button(ui.Format(french, $"Le {date:d MMMM}"), Msg.Inner).Id(2);
         });
         using var host = new HeadlessHost(
             app,

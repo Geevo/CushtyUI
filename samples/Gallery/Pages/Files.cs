@@ -500,7 +500,7 @@ public sealed partial class FilesPage : GalleryView
         if (_count == 0)
         {
             string empty = _filter.Text.Length > 0 ? "Nothing here matches." : "This folder is empty.";
-            Text(empty).FillWidth().Absolute(0, 60).TextColor(Colors.MutedText).TextAlign(TextAlign.Center);
+            Text(empty).FillWidth().Absolute(0, 60).Muted().TextAlign(TextAlign.Center);
         }
     }
 
@@ -519,7 +519,7 @@ public sealed partial class FilesPage : GalleryView
                 .Width(220).Height(36).Pad(10, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
                 TextField(_filter, "Filter this folder", id: "fb-filter", label: "Filter this folder")
                     .Grow().Pad(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
@@ -560,7 +560,7 @@ public sealed partial class FilesPage : GalleryView
                 {
                     Icon(Look.Chevron, id: 11 + (level * 2), role: Role.Decoration)
                         .Size(12)
-                        .TextColor(Colors.MutedText);
+                        .Muted();
                 }
             }
         }
@@ -584,7 +584,7 @@ public sealed partial class FilesPage : GalleryView
 
                 ItemCount(child.Children.Count + child.Files);
                 When(child.MinutesAgo);
-                Text("Folder").TextColor(Colors.MutedText);
+                Text("Folder").Muted();
                 return;
             }
 
@@ -592,13 +592,13 @@ public sealed partial class FilesPage : GalleryView
             int extension = Extension(folder, file);
             using (Row().Gap(8).ItemsCenter())
             {
-                Icon(Look.FileIcon, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.FileIcon, role: Role.Decoration).Size(16).Muted();
                 Text($"{folder.Prefix}-{file + 1:D5}.{Extensions[extension]}").Grow().Ellipsis();
             }
 
             SizeText(Bytes(folder, file), 2);
             When(FileMinutesAgo(folder, file));
-            Text(Kinds[extension]).TextColor(Colors.MutedText);
+            Text(Kinds[extension]).Muted();
         }
     }
 
@@ -627,18 +627,18 @@ public sealed partial class FilesPage : GalleryView
     {
         if (items == 1)
         {
-            Text("1 item").TextColor(Colors.MutedText);
+            Text("1 item").Muted();
         }
         else
         {
-            Text($"{items:N0} items").TextColor(Colors.MutedText);
+            Text($"{items:N0} items").Muted();
         }
     }
 
     private void When(int minutesAgo)
     {
         DateTime when = DiskNow.AddMinutes(-minutesAgo);
-        Text($"{when:d MMM yyyy, HH:mm}").TextColor(Colors.MutedText);
+        Text($"{when:d MMM yyyy, HH:mm}").Muted();
     }
 
     private void StatusBar()
@@ -650,20 +650,20 @@ public sealed partial class FilesPage : GalleryView
             if (_table.SelectedCount > 0)
             {
                 Text($"{_table.SelectedCount:N0} of {_count:N0} selected")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
                 if (_selectedBytes > 0)
                 {
-                    SizeText(_selectedBytes, 2).FontSize(Look.Small).TextColor(Colors.MutedText);
+                    SizeText(_selectedBytes, 2).FontSize(Look.Small).Muted();
                 }
             }
             else if (_count < folders + files)
             {
                 Text($"{_count:N0} of {folders + files:N0} match")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
             else
             {
-                Text($"{folders} folders, {files:N0} files").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{folders} folders, {files:N0} files").FontSize(Look.Small).Muted();
             }
         }
     }
@@ -680,10 +680,10 @@ public sealed partial class FilesPage : GalleryView
         bool folder = entry < _shown.Children.Count && _table.SelectedCount == 1;
         using (Menu(label: "Actions").OnDismiss(CloseMenuCommand).At(ContextPoint.X, ContextPoint.Y))
         {
-            MenuItem(OpenRowCommand(_menuRow), "Open", default, Look.Open).Disabled(!folder);
-            MenuItem(SelectAllCommand, "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl));
+            MenuItem("Open", OpenRowCommand(_menuRow), default, Look.Open).Disabled(!folder);
+            MenuItem("Select all", SelectAllCommand, new KeyChord(Keys.A, KeyModifiers.Ctrl));
             MenuSeparator();
-            MenuItem(DeleteCommand, "Delete", new KeyChord(Keys.Delete), Look.Trash);
+            MenuItem("Delete", DeleteCommand, new KeyChord(Keys.Delete), Look.Trash);
         }
     }
 

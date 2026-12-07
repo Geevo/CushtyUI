@@ -118,21 +118,21 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                     }
 
                     Text(title).Bold().TextColor(titleColor);
-                    Text(state).FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text(state).FontSize(Look.Small).Muted();
                 }
 
                 if (_docGone)
                 {
-                    Button(RestoreDocumentCommand, "Bring it back");
+                    Button("Bring it back", RestoreDocumentCommand);
                 }
                 else
                 {
-                    Button(ShowDialogCommand(RenameDialog), "Rename");
-                    Button(ShowDialogCommand(DiscardDialog), "Discard changes").Disabled(!_docEdited);
-                    Button(ShowDialogCommand(DeleteDialog), "Delete", ButtonKind.Destructive);
+                    Button("Rename", ShowDialogCommand(RenameDialog));
+                    Button("Discard changes", ShowDialogCommand(DiscardDialog)).Disabled(!_docEdited);
+                    Button("Delete", ShowDialogCommand(DeleteDialog), ButtonKind.Destructive);
                 }
 
-                Button(ShowDialogCommand(AboutDialog), "About");
+                Button("About", ShowDialogCommand(AboutDialog));
             }
 
             bool answered = _dialogStatus.Length > 0;
@@ -180,7 +180,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         using (Dialog().OnDismiss(CancelDialogCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             DialogTitle("Rename the document");
-            Text("A name shows in the list and on the tab.").TextColor(Colors.MutedText).Wrap();
+            Text("A name shows in the list and on the tab.").Muted().Wrap();
             TextField(_rename, "A name", id: "rename", label: "Name").FillWidth();
             bool empty = _rename.Text.Trim().Length == 0;
             if (empty)
@@ -190,8 +190,8 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
             using (Row().Gap(8).Justify(Justify.End))
             {
-                Button(CancelDialogCommand, "Cancel").MinWidth(80);
-                Button(SaveNameCommand, "Rename", ButtonKind.Primary).MinWidth(80).Disabled(empty).Default();
+                Button("Cancel", CancelDialogCommand).MinWidth(80);
+                Button("Rename", SaveNameCommand, ButtonKind.Primary).MinWidth(80).Disabled(empty).Default();
             }
         }
     }
@@ -217,7 +217,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                         "Storage is 92% full.",
                         CloseBannerCommand(1)).Begin())
                     {
-                        Button(BannerActionCommand(1), "Free up space");
+                        Button("Free up space", BannerActionCommand(1));
                     }
                 }
 
@@ -242,7 +242,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
             if (any || _update != 0 || _retry != 0)
             {
-                Button(ResetBannersCommand, "Bring them back");
+                Button("Bring them back", ResetBannersCommand);
             }
         }
     }
@@ -267,7 +267,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             }
             else
             {
-                Button(BannerActionCommand(0), "Restart");
+                Button("Restart", BannerActionCommand(0));
             }
         }
     }
@@ -292,7 +292,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             }
             else
             {
-                Button(BannerActionCommand(2), "Retry");
+                Button("Retry", BannerActionCommand(2));
             }
         }
     }
@@ -306,14 +306,14 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             using (Row().Gap(8).WrapItems())
             {
-                Button(SaveToastCommand, "Save");
-                Button(ArchiveToastCommand, "Archive", ButtonKind.Primary);
-                Button(OfflineToastCommand, "Send offline");
-                Button(BurstToastsCommand, "Five at once");
+                Button("Save", SaveToastCommand);
+                Button("Archive", ArchiveToastCommand, ButtonKind.Primary);
+                Button("Send offline", OfflineToastCommand);
+                Button("Five at once", BurstToastsCommand);
             }
 
             Text($"{_archived} archived. {toasts.Count} toasts held; three show at once.")
-                .FontSize(Look.Small).TextColor(Colors.MutedText);
+                .FontSize(Look.Small).Muted();
             bool closed = _toastLog.Length > 0;
             Status(3, closed ? _toastLog : "No toast has closed yet.", closed);
         }
@@ -350,13 +350,13 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 // The figure on the ring's centre, and what it counts under it, out of the flow.
                 Text("used")
                     .Pin(Align.Center, Align.Center, 0, 26)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
 
             using (Row().Gap(8))
             {
-                Button(StorageCommand(-10), "Less").Disabled(_storage == 0);
-                Button(StorageCommand(10), "More").Disabled(_storage == 100);
+                Button("Less", StorageCommand(-10)).Disabled(_storage == 0);
+                Button("More", StorageCommand(10)).Disabled(_storage == 100);
             }
         }
     }
@@ -375,12 +375,12 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             using (Row().FillWidth().Gap(10).ItemsCenter())
             {
-                Icon(Look.Doc, role: Role.Decoration).Size(18).TextColor(Colors.MutedText);
+                Icon(Look.Doc, role: Role.Decoration).Size(18).Muted();
                 Text("holiday-photos.zip").Grow().Bold();
                 ReadOnlySpan<char> sent = _upload >= 1
                     ? "Uploaded"
                     : Format($"{_upload * UploadMb:0.0} of {UploadMb:0.0} MB");
-                Text(sent).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(sent).FontSize(Look.Small).Muted();
             }
 
             Progress(_upload, label: "Upload").FillWidth();
@@ -388,7 +388,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             {
                 if (_upload >= 1)
                 {
-                    Button(ResetUploadCommand, "Upload again");
+                    Button("Upload again", ResetUploadCommand);
                 }
                 else
                 {
@@ -403,8 +403,8 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                     }
 
                     ButtonKind kind = _uploading ? ButtonKind.Standard : ButtonKind.Primary;
-                    Button(RunUploadCommand, label, kind);
-                    Button(ResetUploadCommand, "Cancel").Disabled(_upload == 0);
+                    Button(label, RunUploadCommand, kind);
+                    Button("Cancel", ResetUploadCommand).Disabled(_upload == 0);
                 }
             }
         }
@@ -428,7 +428,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 }
 
                 Text("Mail").Grow().Bold();
-                Text(_syncing ? "Syncing..." : _syncStatus).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(_syncing ? "Syncing..." : _syncStatus).FontSize(Look.Small).Muted();
             }
 
             if (_syncing)
@@ -442,7 +442,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
             using (Row().Gap(8))
             {
-                Button(RunSyncCommand, _syncing ? "Stop" : "Sync now");
+                Button(_syncing ? "Stop" : "Sync now", RunSyncCommand);
             }
         }
     }
@@ -459,7 +459,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
         {
             string action = _profileLoading ? "Finish loading" : "Load again";
-            Button(ProfileLoadCommand, action).SelfStart();
+            Button(action, ProfileLoadCommand).SelfStart();
             using (Column(label: "Profile").MaxWidth(460).FillWidth().Gap(14).Busy(_profileLoading))
             {
                 if (_profileLoading)
@@ -511,7 +511,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             using (Column().Gap(2))
             {
                 Text("Mara Okafor").Bold();
-                Text("Design lead at Maple & Oak").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text("Design lead at Maple & Oak").FontSize(Look.Small).Muted();
             }
         }
 
@@ -573,9 +573,9 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             using (Row().Gap(8).WrapItems())
             {
-                Button(PickFileCommand(FileDialogKind.Open), "Open images");
-                Button(PickFileCommand(FileDialogKind.Save), "Save as");
-                Button(PickFileCommand(FileDialogKind.Folder), "Pick a folder");
+                Button("Open images", PickFileCommand(FileDialogKind.Open));
+                Button("Save as", PickFileCommand(FileDialogKind.Save));
+                Button("Pick a folder", PickFileCommand(FileDialogKind.Folder));
             }
 
             using (Column()
@@ -590,7 +590,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 {
                     using (Row(id: 10 + i).Gap(8).ItemsCenter())
                     {
-                        Icon(icon, role: Role.Decoration).Size(15).TextColor(Colors.MutedText);
+                        Icon(icon, role: Role.Decoration).Size(15).Muted();
                         Text(_picked[i]).Grow().FontSize(Look.Small).Ellipsis();
                     }
                 }
@@ -598,7 +598,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 if (_picked.Length > shown)
                 {
                     Text($"and {_picked.Length - shown} more")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText);
+                        .FontSize(Look.Small).Muted();
                 }
             }
         }
@@ -614,8 +614,8 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             using (Row().Gap(8).WrapItems())
             {
-                Button(TogglePaletteCommand, paletteOpen ? "Close the palette" : "Open a palette");
-                Button(OpenExportCommand, "Export...", ButtonKind.Primary).Disabled(exportOpen);
+                Button(paletteOpen ? "Close the palette" : "Open a palette", TogglePaletteCommand);
+                Button("Export...", OpenExportCommand, ButtonKind.Primary).Disabled(exportOpen);
             }
 
             string palette = paletteOpen
@@ -632,7 +632,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         using (Row(id: key).Gap(8).ItemsCenter())
         {
             Box(role: Role.Decoration).Size(8).Fill(lit ? Colors.Success : Colors.Track).Radius(4);
-            Text(text).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+            Text(text).FontSize(Look.Small).Muted().Wrap();
         }
     }
 
@@ -1003,7 +1003,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<W
         Theme theme = ui.Theme;
         ui.Root.Fill(theme.Background).Padding(18).Gap(14);
         ui.Text("Accent").FontSize(Look.Lead).Bold();
-        ui.Text("Changes the gallery behind.").FontSize(Look.Small).TextColor(theme.MutedText);
+        ui.Text("Changes the gallery behind.").FontSize(Look.Small).Muted();
         using (ui.RadioGroup(label: "Accent").Gap(4))
         {
             for (int i = 0; i < Look.AccentNames.Length; i++)
@@ -1049,21 +1049,21 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<Wi
         Theme theme = ui.Theme;
         ui.Root.Fill(theme.Background).Padding(20).Gap(14);
         ui.Text("Export the note").FontSize(Look.Lead).Bold();
-        ui.Text("The gallery waits until this window closes.").FontSize(Look.Small).TextColor(theme.MutedText);
+        ui.Text("The gallery waits until this window closes.").FontSize(Look.Small).Muted();
         using (ui.RadioGroup(label: "Format").Gap(6))
         {
             for (int i = 0; i < Formats.Length; i++)
             {
-                ui.Radio(_format == i, new WinMsg(PickFormat, i), Formats[i], id: i + 1);
+                ui.Radio(Formats[i], _format == i, new WinMsg(PickFormat, i), id: i + 1);
             }
         }
 
-        ui.Checkbox(_images, new WinMsg(ToggleImages), "Include images");
+        ui.Checkbox("Include images", _images, new WinMsg(ToggleImages));
         ui.Spacer();
         using (ui.Row().Gap(8).Justify(Justify.End))
         {
-            ui.Button(new WinMsg(CancelExport), "Cancel").MinWidth(80);
-            ui.Button(new WinMsg(ConfirmExport), "Export", ButtonKind.Primary).MinWidth(80).Default();
+            ui.Button("Cancel", new WinMsg(CancelExport)).MinWidth(80);
+            ui.Button("Export", new WinMsg(ConfirmExport), ButtonKind.Primary).MinWidth(80).Default();
         }
 
         ui.Shortcut(Keys.Escape, KeyModifiers.None, new WinMsg(CancelExport));

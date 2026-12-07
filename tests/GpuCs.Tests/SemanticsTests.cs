@@ -24,8 +24,8 @@ internal sealed class SettingsApp : UiApp<SMsg>
     {
         ui.Root.Padding(16).Gap(8);
         ui.Text("Settings").FontSize(18).Bold();
-        ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Id(1);
-        ui.Switch(Dark, new SMsg(Act.Dark), "Dark mode").Id(2);
+        ui.Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(1);
+        ui.Switch("Dark mode", Dark, new SMsg(Act.Dark)).Id(2);
         ui.Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
         ui.TextField(Name, "Your name").Id(4).Width(200);
         using (ui.Row().Id(5).Width(200).Padding(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")

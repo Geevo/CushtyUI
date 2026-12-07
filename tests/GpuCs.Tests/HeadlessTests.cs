@@ -171,7 +171,7 @@ public class HeadlessTests
             ui.Root.Padding(16);
             using (ui.Column().Opacity(hidden ? 0 : 1).Animate(GpuCs.Motion.SpringSpec.Snappy).Begin())
             {
-                ui.Checkbox(false, Msg.Toggle, "Hidden box").Id(1);
+                ui.Checkbox("Hidden box", false, Msg.Toggle).Id(1);
             }
         }, message =>
         {
@@ -204,7 +204,7 @@ public class HeadlessTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Padding(16).Gap(10);
-            ui.Checkbox(on, Msg.Toggle, "Grow").Id(1);
+            ui.Checkbox("Grow", on, Msg.Toggle).Id(1);
             ui.Box().Id(2)
                 .Size(on ? 300 : 40, 40)
                 .Fill(Scenes.Accent).Radius(8).Animate(GpuCs.Motion.SpringSpec.Snappy);

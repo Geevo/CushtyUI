@@ -27,11 +27,11 @@ internal sealed class InspectedApp : UiApp<InsMsg>
         using (ui.Row().Id(1).Gap(8).Begin())
         {
             SaveLine = NextLine();
-            ui.Button(new InsMsg(InsAct.Save), "Save").Id(1).Width(120).Height(40);
+            ui.Button("Save", new InsMsg(InsAct.Save)).Id(1).Width(120).Height(40);
             TextLine = NextLine();
             ui.Text("Plain words").Id(2);
             CheckLine = NextLine();
-            ui.Checkbox(false, new InsMsg(InsAct.None), "Remember").Id(3);
+            ui.Checkbox("Remember", false, new InsMsg(InsAct.None)).Id(3);
         }
 
         CountLine = NextLine();

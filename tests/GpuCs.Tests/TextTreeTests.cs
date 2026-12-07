@@ -874,11 +874,11 @@ public class TextTreeTests
         {
             using (ui.Column().Id(1).Padding(16).Gap(8).Begin())
             {
-                ui.Button(Msg.Toggle, "Refresh").Id(1);
+                ui.Button("Refresh", Msg.Toggle).Id(1);
                 ui.Text($"{renders++} renders").Id(2);
                 for (int i = 0; i < names.Length; i++)
                 {
-                    ui.Button(Msg.None, "Remove", ButtonKind.Link).Id(10 + i).Label(ui.Format($"Remove {names[i]}"));
+                    ui.Button("Remove", Msg.None, ButtonKind.Link).Id(10 + i).Label(ui.Format($"Remove {names[i]}"));
                 }
             }
         })

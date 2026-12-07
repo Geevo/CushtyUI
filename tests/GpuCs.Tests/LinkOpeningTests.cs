@@ -60,7 +60,7 @@ public class LinkOpeningTests
     {
         public int Opened;
 
-        protected override void Render(Ui<Msg> ui) => ui.Button(Msg.Open, "Open");
+        protected override void Render(Ui<Msg> ui) => ui.Button("Open", Msg.Open);
 
         protected override void Update(UiContext ui, Msg message)
         {

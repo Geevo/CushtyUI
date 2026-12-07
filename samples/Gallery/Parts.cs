@@ -28,7 +28,7 @@ public abstract class GalleryView : UiView
             }
 
             Text(title).FontSize(Look.Title).Bold().LineHeight(1.1f);
-            Text(text).MaxWidth(680).FontSize(Look.Lead).TextColor(Colors.MutedText).Wrap().LineHeight(1.45f);
+            Text(text).MaxWidth(680).FontSize(Look.Lead).Muted().Wrap().LineHeight(1.45f);
         }
     }
 
@@ -49,7 +49,7 @@ public abstract class GalleryView : UiView
             using (Column().Grow().Gap(4))
             {
                 Text(title).FontSize(Look.Lead).Bold();
-                Text(text).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                Text(text).FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
             }
 
             CodeButton(2, spot);
@@ -78,7 +78,7 @@ public abstract class GalleryView : UiView
         Element<Command> tile = Column(id: key, role: Role.Group, label: title)
             .FillWidth().Pad(20, 18).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
-        Text(title).FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
+        Text(title).FontSize(Look.Caption).Bold().Muted();
         return tile;
     }
 

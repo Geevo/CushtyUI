@@ -240,7 +240,7 @@ public sealed partial class EditorPage : GalleryView
                 {
                     Icon(Look.Open).Size(32).TextColor(Colors.AccentText);
                     Text("Drop to open it in a new tab").FontSize(Look.Lead).Bold();
-                    Text("Markdown, HTML or plain text").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Markdown, HTML or plain text").FontSize(Look.Small).Muted();
                 }
             }
         }
@@ -306,7 +306,7 @@ public sealed partial class EditorPage : GalleryView
             {
                 bool open = _menu == menu;
                 Command click = open ? CloseMenuCommand : OpenMenuCommand(menu);
-                using (MenuTitle(open, click, Menus[menu], id: menu + 1))
+                using (MenuTitle(Menus[menu], open, click, id: menu + 1))
                 {
                     if (open)
                     {
@@ -338,8 +338,8 @@ public sealed partial class EditorPage : GalleryView
                     ViewMenu();
                     break;
                 case 4:
-                    MenuItem(ShowKeysCommand, "Keyboard shortcuts");
-                    MenuItem(ShowAboutCommand, "About Editor");
+                    MenuItem("Keyboard shortcuts", ShowKeysCommand);
+                    MenuItem("About Editor", ShowAboutCommand);
                     break;
             }
         }
@@ -348,47 +348,47 @@ public sealed partial class EditorPage : GalleryView
     private void FileMenu(bool open)
     {
         var saveAsChord = new KeyChord(Keys.S, KeyModifiers.Ctrl | KeyModifiers.Shift);
-        MenuItem(NewCommand, "New", new KeyChord(Keys.N, KeyModifiers.Ctrl), Look.Plus);
-        MenuItem(OpenFilesCommand, "Open…", new KeyChord(Keys.O, KeyModifiers.Ctrl), Look.Open);
+        MenuItem("New", NewCommand, new KeyChord(Keys.N, KeyModifiers.Ctrl), Look.Plus);
+        MenuItem("Open…", OpenFilesCommand, new KeyChord(Keys.O, KeyModifiers.Ctrl), Look.Open);
         MenuSeparator();
-        MenuItem(SaveCommand, "Save", new KeyChord(Keys.S, KeyModifiers.Ctrl)).Disabled(!open);
-        MenuItem(SaveAsCommand, "Save as…", saveAsChord).Disabled(!open);
+        MenuItem("Save", SaveCommand, new KeyChord(Keys.S, KeyModifiers.Ctrl)).Disabled(!open);
+        MenuItem("Save as…", SaveAsCommand, saveAsChord).Disabled(!open);
         bool exportOpen = _subMenu == 0;
         Command exportClick = exportOpen ? CloseSubMenuCommand : OpenSubMenuCommand(0);
-        using (SubMenu(exportOpen, exportClick, "Export").Disabled(!open))
+        using (SubMenu("Export", exportOpen, exportClick).Disabled(!open))
         {
             if (exportOpen)
             {
                 using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
-                    MenuItem(ExportCommand(MarkdownFormat), "Markdown…");
-                    MenuItem(ExportCommand(Html), "HTML…");
-                    MenuItem(ExportCommand(PlainText), "Plain text…");
+                    MenuItem("Markdown…", ExportCommand(MarkdownFormat));
+                    MenuItem("HTML…", ExportCommand(Html));
+                    MenuItem("Plain text…", ExportCommand(PlainText));
                 }
             }
         }
 
         MenuSeparator();
-        MenuItem(CloseCommand(-1), "Close", new KeyChord(Keys.W, KeyModifiers.Ctrl)).Disabled(!open);
+        MenuItem("Close", CloseCommand(-1), new KeyChord(Keys.W, KeyModifiers.Ctrl)).Disabled(!open);
     }
 
     private void EditMenu(RichTextState state, bool open)
     {
         bool noMatches = state.MatchCount == 0;
-        MenuItem(UndoCommand, "Undo", new KeyChord(Keys.Z, KeyModifiers.Ctrl), Look.Undo)
+        MenuItem("Undo", UndoCommand, new KeyChord(Keys.Z, KeyModifiers.Ctrl), Look.Undo)
             .Disabled(!state.CanUndo);
-        MenuItem(RedoCommand, "Redo", new KeyChord(Keys.Y, KeyModifiers.Ctrl), Look.Redo)
+        MenuItem("Redo", RedoCommand, new KeyChord(Keys.Y, KeyModifiers.Ctrl), Look.Redo)
             .Disabled(!state.CanRedo);
         MenuSeparator();
-        MenuItem(CutCommand, "Cut", new KeyChord(Keys.X, KeyModifiers.Ctrl)).Disabled(!state.HasSelection);
-        MenuItem(CopyCommand, "Copy", new KeyChord(Keys.C, KeyModifiers.Ctrl), Look.Copy)
+        MenuItem("Cut", CutCommand, new KeyChord(Keys.X, KeyModifiers.Ctrl)).Disabled(!state.HasSelection);
+        MenuItem("Copy", CopyCommand, new KeyChord(Keys.C, KeyModifiers.Ctrl), Look.Copy)
             .Disabled(!state.HasSelection);
-        MenuItem(PasteCommand, "Paste", new KeyChord(Keys.V, KeyModifiers.Ctrl)).Disabled(!open);
-        MenuItem(SelectAllCommand, "Select all", new KeyChord(Keys.A, KeyModifiers.Ctrl)).Disabled(!open);
+        MenuItem("Paste", PasteCommand, new KeyChord(Keys.V, KeyModifiers.Ctrl)).Disabled(!open);
+        MenuItem("Select all", SelectAllCommand, new KeyChord(Keys.A, KeyModifiers.Ctrl)).Disabled(!open);
         MenuSeparator();
-        MenuItem(FindCommand, "Find…", new KeyChord(Keys.F, KeyModifiers.Ctrl), Look.Search).Disabled(!open);
-        MenuItem(FindNextCommand, "Find next", new KeyChord(Keys.F3)).Disabled(noMatches);
-        MenuItem(FindPreviousCommand, "Find previous", new KeyChord(Keys.F3, KeyModifiers.Shift))
+        MenuItem("Find…", FindCommand, new KeyChord(Keys.F, KeyModifiers.Ctrl), Look.Search).Disabled(!open);
+        MenuItem("Find next", FindNextCommand, new KeyChord(Keys.F3)).Disabled(noMatches);
+        MenuItem("Find previous", FindPreviousCommand, new KeyChord(Keys.F3, KeyModifiers.Shift))
             .Disabled(noMatches);
     }
 
@@ -402,7 +402,7 @@ public sealed partial class EditorPage : GalleryView
         MenuSeparator();
         bool stylesOpen = _subMenu == 1;
         Command stylesClick = stylesOpen ? CloseSubMenuCommand : OpenSubMenuCommand(1);
-        using (SubMenu(stylesOpen, stylesClick, "Paragraph style").Disabled(!open))
+        using (SubMenu("Paragraph style", stylesOpen, stylesClick).Disabled(!open))
         {
             if (stylesOpen)
             {
@@ -411,7 +411,7 @@ public sealed partial class EditorPage : GalleryView
                     int style = StyleOf(state);
                     for (int i = 0; i < Styles.Length; i++)
                     {
-                        MenuCheck(style == i, SetStyleCommand(i), Styles[i].Label, id: i + 1);
+                        MenuCheck(Styles[i].Label, style == i, SetStyleCommand(i), id: i + 1);
                     }
                 }
             }
@@ -419,37 +419,37 @@ public sealed partial class EditorPage : GalleryView
 
         MenuSeparator();
         string linkLabel = state.LinkAt(state.Caret) != null ? "Edit link…" : "Link…";
-        MenuItem(OpenLinkCommand, linkLabel, new KeyChord(Keys.K, KeyModifiers.Ctrl), Look.Link)
+        MenuItem(linkLabel, OpenLinkCommand, new KeyChord(Keys.K, KeyModifiers.Ctrl), Look.Link)
             .Disabled(!open);
-        MenuItem(ClearFormattingCommand, "Clear formatting", default, Look.Eraser).Disabled(!open);
+        MenuItem("Clear formatting", ClearFormattingCommand, default, Look.Eraser).Disabled(!open);
     }
 
     private void ViewMenu()
     {
-        MenuCheck(_outline, ToggleOutlineCommand, "Outline");
-        MenuCheck(_statusBar, ToggleStatusBarCommand, "Status bar");
+        MenuCheck("Outline", _outline, ToggleOutlineCommand);
+        MenuCheck("Status bar", _statusBar, ToggleStatusBarCommand);
         MenuSeparator();
         bool zoomOpen = _subMenu == 2;
         Command zoomClick = zoomOpen ? CloseSubMenuCommand : OpenSubMenuCommand(2);
-        using (SubMenu(zoomOpen, zoomClick, "Zoom"))
+        using (SubMenu("Zoom", zoomOpen, zoomClick))
         {
             if (zoomOpen)
             {
                 using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
                 {
-                    MenuItem(ZoomCommand(1), "Zoom in", new KeyChord('=', KeyModifiers.Ctrl))
+                    MenuItem("Zoom in", ZoomCommand(1), new KeyChord('=', KeyModifiers.Ctrl))
                         .Disabled(_zoom == Zooms.Length - 1);
-                    MenuItem(ZoomCommand(-1), "Zoom out", new KeyChord('-', KeyModifiers.Ctrl))
+                    MenuItem("Zoom out", ZoomCommand(-1), new KeyChord('-', KeyModifiers.Ctrl))
                         .Disabled(_zoom == 0);
                     MenuItem(
-                        ZoomCommand(0),
                         "Actual size",
+                        ZoomCommand(0),
                         new KeyChord(Keys.D0, KeyModifiers.Ctrl));
                     MenuSeparator();
                     for (int i = 0; i < Zooms.Length; i++)
                     {
                         ReadOnlySpan<char> zoomLabel = Format($"{Zooms[i]}%");
-                        MenuCheck(_zoom == i, ZoomToCommand(i), zoomLabel, id: 10 + i);
+                        MenuCheck(zoomLabel, _zoom == i, ZoomToCommand(i), id: 10 + i);
                     }
                 }
             }
@@ -459,7 +459,7 @@ public sealed partial class EditorPage : GalleryView
     private void MarkCheck(int key, RichMark mark, string label, KeyChord chord)
     {
         bool on = CurrentState.MarkState(mark) == RichMarkState.On;
-        MenuCheck(on, ToggleMarkCommand(mark), label, chord, id: key).Disabled(Current == null);
+        MenuCheck(label, on, ToggleMarkCommand(mark), chord, id: key).Disabled(Current == null);
     }
 
     // A tab's drag payload is TabPayload + its document's id, and its morph id TabMorph + the same.
@@ -540,7 +540,7 @@ public sealed partial class EditorPage : GalleryView
                 .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("New document (Ctrl+N)").OnClick(NewCommand))
             {
-                Icon(Look.Plus, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Plus, role: Role.Decoration).Size(16).Muted();
             }
         }
     }
@@ -566,7 +566,7 @@ public sealed partial class EditorPage : GalleryView
             }
             else
             {
-                Icon(Look.Plus, role: Role.Decoration).Size(14).TextColor(Colors.MutedText).Rotate(45);
+                Icon(Look.Plus, role: Role.Decoration).Size(14).Muted().Rotate(45);
             }
         }
     }
@@ -637,7 +637,7 @@ public sealed partial class EditorPage : GalleryView
                 .Width(300).Height(32).Pad(10, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, fieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(15).TextColor(Colors.MutedText);
+                Icon(Look.Search, role: Role.Decoration).Size(15).Muted();
                 TextField(_find, "Find in document", id: "ed-find", label: "Find in document")
                     .Grow().Pad(0, 4)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
@@ -658,11 +658,11 @@ public sealed partial class EditorPage : GalleryView
             {
                 Text($"{current + 1} of {matches}")
                     .Width(110)
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
             else
             {
-                Text($"{matches} matches").Width(110).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{matches} matches").Width(110).FontSize(Look.Small).Muted();
             }
 
             bool none = matches == 0;
@@ -706,7 +706,7 @@ public sealed partial class EditorPage : GalleryView
         {
             Text("OUTLINE", role: Role.Decoration)
                 .Pad(16, 14, 12, 8)
-                .FontSize(Look.Caption - 1).Bold().TextColor(Colors.MutedText);
+                .FontSize(Look.Caption - 1).Bold().Muted();
             using (Column(role: Role.Tree, label: "Outline")
                 .FillWidth().Grow().Pad(8, 0, 8, 12).Gap(1).ScrollY())
             {
@@ -748,7 +748,7 @@ public sealed partial class EditorPage : GalleryView
                 {
                     Text("Headings show here. Start a line with # and a space to add one.", id: -1)
                         .Pad(8, 6)
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.4f);
+                        .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
                 }
             }
         }
@@ -779,11 +779,11 @@ public sealed partial class EditorPage : GalleryView
             Icon(Look.Doc, role: Role.Decoration).Size(40).TextColor(Colors.MutedText.WithAlpha(0.6f));
             Text("No document open").FontSize(Look.Lead).Bold();
             Text("Start a new one, open a file, or drop one here.")
-                .FontSize(Look.Small).TextColor(Colors.MutedText);
+                .FontSize(Look.Small).Muted();
             using (Row().Gap(8))
             {
-                Button(NewCommand, "New document", ButtonKind.Primary);
-                Button(OpenFilesCommand, "Open…");
+                Button("New document", NewCommand, ButtonKind.Primary);
+                Button("Open…", OpenFilesCommand);
             }
         }
     }
@@ -794,7 +794,7 @@ public sealed partial class EditorPage : GalleryView
         {
             if (Current is not { } doc)
             {
-                Text("Ready").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text("Ready").FontSize(Look.Caption).Muted();
                 return;
             }
 
@@ -808,27 +808,27 @@ public sealed partial class EditorPage : GalleryView
             string kind = RichToolbar.BlockNames[(int)block.Kind];
             if (block.IsList)
             {
-                Text($"{kind}, level {block.Level + 1}").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text($"{kind}, level {block.Level + 1}").FontSize(Look.Caption).Muted();
             }
             else
             {
-                Text(kind).FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text(kind).FontSize(Look.Caption).Muted();
             }
 
             if (doc.Words == 1)
             {
-                Text("1 word").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text("1 word").FontSize(Look.Caption).Muted();
             }
             else
             {
-                Text($"{doc.Words:N0} words").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text($"{doc.Words:N0} words").FontSize(Look.Caption).Muted();
             }
 
-            Text($"{doc.Chars:N0} characters").FontSize(Look.Caption).TextColor(Colors.MutedText);
+            Text($"{doc.Chars:N0} characters").FontSize(Look.Caption).Muted();
             Box().Grow();
             Text($"{Zooms[_zoom]}%", role: Role.Button, label: "Actual size")
                 .Pad(6, 2)
-                .HoverFill(Colors.Hover).Radius(5).FontSize(Look.Caption).TextColor(Colors.MutedText)
+                .HoverFill(Colors.Hover).Radius(5).FontSize(Look.Caption).Muted()
                 .Tooltip("Actual size (Ctrl+0)").OnClick(ZoomCommand(0));
 
             // A dot and a word for where the document stands: edited, saved to its file, or never saved.
@@ -842,7 +842,7 @@ public sealed partial class EditorPage : GalleryView
             using (Row().MaxWidth(420).Gap(6).ItemsCenter())
             {
                 Box(role: Role.Decoration).Size(7).Fill(dot).Radius(4);
-                Text(status).FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text(status).FontSize(Look.Caption).Muted();
                 if (onDisk)
                 {
                     Text(doc.Shown!)
@@ -863,36 +863,36 @@ public sealed partial class EditorPage : GalleryView
             {
                 for (int i = 0; i < misspelling.Suggestions.Length && i < MaxSuggestions; i++)
                 {
-                    MenuItem(SuggestCommand(i), misspelling.Suggestions[i], id: 20 + i).Bold();
+                    MenuItem(misspelling.Suggestions[i], SuggestCommand(i), id: 20 + i).Bold();
                 }
 
                 if (misspelling.Suggestions.Length == 0)
                 {
-                    MenuItem(CloseContextMenuCommand, "No suggestions").Disabled();
+                    MenuItem("No suggestions", CloseContextMenuCommand).Disabled();
                 }
 
                 MenuItem(
-                    LearnCommand,
-                    Format($"Add “{misspelling.Word}” to the dictionary"));
-                MenuItem(IgnoreCommand, "Ignore");
+                    Format($"Add “{misspelling.Word}” to the dictionary"),
+                    LearnCommand);
+                MenuItem("Ignore", IgnoreCommand);
                 MenuSeparator();
             }
 
-            MenuItem(CutCommand, "Cut", new KeyChord(Keys.X, KeyModifiers.Ctrl))
+            MenuItem("Cut", CutCommand, new KeyChord(Keys.X, KeyModifiers.Ctrl))
                 .Disabled(!state.HasSelection);
-            MenuItem(CopyCommand, "Copy", new KeyChord(Keys.C, KeyModifiers.Ctrl), Look.Copy)
+            MenuItem("Copy", CopyCommand, new KeyChord(Keys.C, KeyModifiers.Ctrl), Look.Copy)
                 .Disabled(!state.HasSelection);
-            MenuItem(PasteCommand, "Paste", new KeyChord(Keys.V, KeyModifiers.Ctrl));
+            MenuItem("Paste", PasteCommand, new KeyChord(Keys.V, KeyModifiers.Ctrl));
             MenuSeparator();
             MarkCheck(5, RichMark.Bold, "Bold", new KeyChord(Keys.B, KeyModifiers.Ctrl));
             MarkCheck(6, RichMark.Italic, "Italic", new KeyChord(Keys.I, KeyModifiers.Ctrl));
             string linkLabel = state.LinkAt(state.Caret) != null ? "Edit link…" : "Link…";
             MenuItem(
-                OpenLinkCommand,
                 linkLabel,
+                OpenLinkCommand,
                 new KeyChord(Keys.K, KeyModifiers.Ctrl),
                 Look.Link);
-            MenuItem(ClearFormattingCommand, "Clear formatting", default, Look.Eraser);
+            MenuItem("Clear formatting", ClearFormattingCommand, default, Look.Eraser);
         }
     }
 
@@ -902,13 +902,13 @@ public sealed partial class EditorPage : GalleryView
         using (Dialog().OnDismiss(CancelCloseCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             DialogTitle(Format($"Save changes to {doc.Name}?"));
-            Text("Your changes are lost if you don't save them.").TextColor(Colors.MutedText).Wrap();
+            Text("Your changes are lost if you don't save them.").Muted().Wrap();
             using (Row().Gap(8))
             {
-                Button(DiscardAndCloseCommand, "Don't save").MinWidth(96);
+                Button("Don't save", DiscardAndCloseCommand).MinWidth(96);
                 Box().Grow();
-                Button(CancelCloseCommand, "Cancel").MinWidth(80);
-                Button(SaveAndCloseCommand, "Save", ButtonKind.Primary).MinWidth(80).Default();
+                Button("Cancel", CancelCloseCommand).MinWidth(80);
+                Button("Save", SaveAndCloseCommand, ButtonKind.Primary).MinWidth(80).Default();
             }
         }
     }
@@ -927,7 +927,7 @@ public sealed partial class EditorPage : GalleryView
                         Text(Shortcuts[i].Keys)
                             .Pad(6, 2)
                             .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).FontSize(Look.Caption).Bold();
-                        Text(Shortcuts[i].Does).FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
+                        Text(Shortcuts[i].Does).FontSize(Look.Small).Muted().Ellipsis();
                     }
                 }
             }
@@ -935,7 +935,7 @@ public sealed partial class EditorPage : GalleryView
             using (Row())
             {
                 Box().Grow();
-                Button(CloseDialogsCommand, "Done", ButtonKind.Primary).MinWidth(80).Default();
+                Button("Done", CloseDialogsCommand, ButtonKind.Primary).MinWidth(80).Default();
             }
         }
     }

@@ -482,7 +482,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             {
                 string pickLabel = Picking ? "Picking…" : "Pick";
                 ButtonKind pickKind = Picking ? ButtonKind.Primary : ButtonKind.Standard;
-                ui.Button(new InspectorMsg(InspectorAct.Pick), pickLabel, pickKind)
+                ui.Button(pickLabel, new InspectorMsg(InspectorAct.Pick), pickKind)
                     .Id(1)
                     .Tooltip("Point at the window to pick what's under the pointer (Esc stops)");
                 ui.Text($"{_elements} elements").Id(2).TextColor(theme.MutedText);
@@ -504,8 +504,8 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     {
                         using (ui.Row().Id(2).Gap(8).Begin())
                         {
-                            ui.Button(new InspectorMsg(InspectorAct.CopySource), "Copy source line").Id(1);
-                            ui.Button(new InspectorMsg(InspectorAct.Parent), "Parent").Id(2);
+                            ui.Button("Copy source line", new InspectorMsg(InspectorAct.CopySource)).Id(1);
+                            ui.Button("Parent", new InspectorMsg(InspectorAct.Parent)).Id(2);
                         }
                     }
 

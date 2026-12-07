@@ -168,10 +168,10 @@ public class ShowOnHoverTests
             using (ui.Column(id: "panel").Width(200).Padding(12).Fill(ui.Theme.Surface))
             {
                 ui.Text("Operations", id: 1);
-                ui.Button(new SubMsg(1), "Show in folder", id: 2);
+                ui.Button("Show in folder", new SubMsg(1), id: 2);
             }
 
-            ui.Button(new SubMsg(2), "Elsewhere", id: "elsewhere");
+            ui.Button("Elsewhere", new SubMsg(2), id: "elsewhere");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

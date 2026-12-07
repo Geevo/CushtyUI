@@ -19,7 +19,7 @@ public class AppearMotionTests
         {
             using (ui.Column().Id(1).Width(300).Padding(16).Gap(8).Begin())
             {
-                ui.Button(new SMsg(Act.Save), "Toggle").Id(1);
+                ui.Button("Toggle", new SMsg(Act.Save)).Id(1);
                 if (Shown)
                 {
                     using (ui.Column().Id(2).Padding(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra").Begin())

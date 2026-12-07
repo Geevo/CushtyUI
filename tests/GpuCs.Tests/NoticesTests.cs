@@ -38,7 +38,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
                 using (ui.Banner(NoticeKind.Info, "A new version is ready to install.", new NoticeMsg(BannerClosed))
                     .Id(1).Begin())
                 {
-                    ui.Button(new NoticeMsg(Restart), "Restart").Id(1).Padding(10, 5);
+                    ui.Button("Restart", new NoticeMsg(Restart)).Id(1).Padding(10, 5);
                 }
             }
 
@@ -47,31 +47,31 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
                 ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Id(2);
             }
 
-            using (ui.Expander(Advanced, new NoticeMsg(Toggle), "Advanced").Id(3).Begin())
+            using (ui.Expander("Advanced", Advanced, new NoticeMsg(Toggle)).Id(3).Begin())
             {
-                ui.Checkbox(UseProxy, new NoticeMsg(Proxy), "Use a proxy").Id(1);
+                ui.Checkbox("Use a proxy", UseProxy, new NoticeMsg(Proxy)).Id(1);
                 ui.TextField(Host, "Proxy host").Id(2).Width(240).Label("Proxy host");
             }
 
             using (ui.Accordion().Id(4).Animate(ui.Theme.Spring).Begin())
             {
-                using (ui.Expander(OpenSection == 1, new NoticeMsg(Section, 1), "General").Id(1).Begin())
+                using (ui.Expander("General", OpenSection == 1, new NoticeMsg(Section, 1)).Id(1).Begin())
                 {
                     ui.Text("Start at login, language and updates.").Id(1).Wrap();
                 }
 
-                using (ui.Expander(OpenSection == 2, new NoticeMsg(Section, 2), "Privacy").Id(2).Begin())
+                using (ui.Expander("Privacy", OpenSection == 2, new NoticeMsg(Section, 2)).Id(2).Begin())
                 {
                     ui.Text("What is shared, and with whom.").Id(1).Wrap();
                 }
 
-                using (ui.Expander(OpenSection == 3, new NoticeMsg(Section, 3), "About").Id(3).Begin())
+                using (ui.Expander("About", OpenSection == 3, new NoticeMsg(Section, 3)).Id(3).Begin())
                 {
                     ui.Text("Version 23.").Id(1);
                 }
             }
 
-            ui.Button(new NoticeMsg(ShowToast), "Show toast").Id(5);
+            ui.Button("Show toast", new NoticeMsg(ShowToast)).Id(5);
         }
 
         ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Id(9);
@@ -79,7 +79,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
         {
             using (ui.Dialog(id: 10, label: "Sending").Begin())
             {
-                ui.Button(new NoticeMsg(Done), "Done").Id(1);
+                ui.Button("Done", new NoticeMsg(Done)).Id(1);
             }
         }
     }
@@ -117,8 +117,8 @@ internal sealed class KeyedExpanderApp : UiApp<NoticeMsg>
     protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        ui.Button(new NoticeMsg(1), "Go to advanced").Id("go");
-        using (ui.Expander(false, new NoticeMsg(2), "Advanced").Id("advanced").Begin())
+        ui.Button("Go to advanced", new NoticeMsg(1)).Id("go");
+        using (ui.Expander("Advanced", false, new NoticeMsg(2)).Id("advanced").Begin())
         {
             ui.Text("Proxy settings.").Id(1);
         }
@@ -602,7 +602,7 @@ internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
                 ui.Span(" It could not be read as an archive.", id: 2);
             }
 
-            ui.Button(new NoticeMsg(NoticesApp.Restart), "Retry", id: 2);
+            ui.Button("Retry", new NoticeMsg(NoticesApp.Restart), id: 2);
         }
     }
 

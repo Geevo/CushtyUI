@@ -320,16 +320,16 @@ public class ScrollAndFocusTests
         {
             using (ui.Row().Id(1).Gap(8).Begin())
             {
-                ui.Button(Msg.None, "Print").Id(1);
-                ui.Button(Msg.Toggle, "Refund").Id(2);
-                ui.Button(Msg.None, "Archive").Id(3);
+                ui.Button("Print", Msg.None).Id(1);
+                ui.Button("Refund", Msg.Toggle).Id(2);
+                ui.Button("Archive", Msg.None).Id(3);
             }
 
             if (open)
             {
                 using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
                 {
-                    ui.Button(Msg.Toggle, "Cancel").Id(1);
+                    ui.Button("Cancel", Msg.Toggle).Id(1);
                 }
             }
         }, message =>
@@ -363,7 +363,7 @@ public class ScrollAndFocusTests
         var name = new TextEditor();
         var app = new SceneApp(ui =>
         {
-            ui.Button(Msg.None, "Help").Id(1);
+            ui.Button("Help", Msg.None).Id(1);
             using (ui.Column().Id(2).Gap(8).Label("Wizard").Begin())
             {
                 ui.Text(step == 0 ? "Step one" : "Step two").Id(1);
@@ -371,13 +371,13 @@ public class ScrollAndFocusTests
                 {
                     using (ui.Row().Id(2).Begin())
                     {
-                        ui.Button(Msg.Toggle, "Next").Id(1);
+                        ui.Button("Next", Msg.Toggle).Id(1);
                     }
                 }
                 else
                 {
                     ui.TextField(name, "Name").Id(3);
-                    ui.Button(Msg.Toggle, "Back").Id(4);
+                    ui.Button("Back", Msg.Toggle).Id(4);
                 }
             }
         }, message =>
@@ -457,10 +457,10 @@ public class ScrollAndFocusTests
         {
             using (ui.Row(id: 1).Padding(20).Gap(20))
             {
-                ui.Button(new PanelMsg(false), "Details").Id(1);
+                ui.Button("Details", new PanelMsg(false)).Id(1);
                 if (!Open)
                 {
-                    ui.Button(new PanelMsg(true), "Diff").Id(2);
+                    ui.Button("Diff", new PanelMsg(true)).Id(2);
                 }
             }
         }

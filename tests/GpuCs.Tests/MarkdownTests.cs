@@ -413,7 +413,7 @@ public class MarkdownTests
             using (ui.Column(id: 1).FillWidth().Padding(20))
             {
                 ui.MarkdownTable(Table, id: 2);
-                ui.Button(new PickMsg(0), "Again", id: 3);
+                ui.Button("Again", new PickMsg(0), id: 3);
             }
         }
 
@@ -435,7 +435,7 @@ public class MarkdownTests
         {
             using (ui.Column(id: 1).FillWidth().Padding(20))
             {
-                ui.Button(new PickMsg(0), "Before", id: 1);
+                ui.Button("Before", new PickMsg(0), id: 1);
                 ui.Markdown(Document, new PickMsg(1), id: 2);
             }
         }

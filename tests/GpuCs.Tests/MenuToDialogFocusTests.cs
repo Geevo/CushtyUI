@@ -17,14 +17,14 @@ public class MenuToDialogFocusTests
         protected override void Render(Ui<Act> ui)
         {
             ui.Root.Padding(16).Gap(8).AlignItems(Align.Start);
-            ui.Button(Act.Close, "Before", id: 1);
-            using (ui.Button(Act.Toggle, "Actions", id: 2).Begin())
+            ui.Button("Before", Act.Close, id: 1);
+            using (ui.Button("Actions", Act.Toggle, id: 2).Begin())
             {
                 if (MenuOpen)
                 {
                     using (ui.Menu(id: "menu").OnDismiss(Act.Toggle))
                     {
-                        ui.MenuItem(Act.Rename, "Rename", id: 1);
+                        ui.MenuItem("Rename", Act.Rename, id: 1);
                     }
                 }
             }
@@ -34,7 +34,7 @@ public class MenuToDialogFocusTests
                 using (ui.Dialog(id: "dialog", label: "Rename").Padding(16).Gap(8).OnDismiss(Act.Close))
                 {
                     ui.Text("A new name");
-                    ui.Button(Act.Close, "Done", id: 1);
+                    ui.Button("Done", Act.Close, id: 1);
                 }
             }
         }

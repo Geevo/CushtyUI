@@ -53,7 +53,7 @@ public class DialogTests
             {
                 using (ui.Dialog(id: 2, label: "Saving").Begin())
                 {
-                    ui.Button(Msg.Inner, "Done").Id(1);
+                    ui.Button("Done", Msg.Inner).Id(1);
                 }
             }
         });
@@ -287,13 +287,13 @@ public class DialogTests
         int refunded = 0;
         var app = new SceneApp(ui =>
         {
-            ui.Button(Msg.Toggle, "Refund").Id(1);
+            ui.Button("Refund", Msg.Toggle).Id(1);
             if (open)
             {
                 using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
                 {
                     ui.Text("Refund $40 to the card it came from?").Id(1);
-                    ui.Button(Msg.Remove, "Refund").Id(2);
+                    ui.Button("Refund", Msg.Remove).Id(2);
                 }
             }
         }, message =>
@@ -404,19 +404,19 @@ public class DialogTests
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
             ui.TextField(_name).Id("name").Label("Name");
             ui.TextField(_note).Id("note").Label("Note").Height(60);
-            using (ui.Button(new SubMsg(3), "Menu").Id(3).Begin())
+            using (ui.Button("Menu", new SubMsg(3)).Id(3).Begin())
             {
                 if (MenuOpen)
                 {
                     using (ui.Menu().OnDismiss(new SubMsg(4)).Begin())
                     {
-                        ui.MenuItem(new SubMsg(4), "Close").Id(1);
+                        ui.MenuItem("Close", new SubMsg(4)).Id(1);
                     }
                 }
             }
 
-            ui.Button(new SubMsg(1), "Cancel").Id(4);
-            ui.Button(new SubMsg(2), "Export", ButtonKind.Primary).Id(5).Default();
+            ui.Button("Cancel", new SubMsg(1)).Id(4);
+            ui.Button("Export", new SubMsg(2), ButtonKind.Primary).Id(5).Default();
         }
         protected override void Update(UiContext ui, SubMsg message)
         {
@@ -445,8 +445,8 @@ public class DialogTests
         {
             using (ui.Dialog(id: 1, label: "Replace notes.txt?").OnDismiss(new SubMsg(0)))
             {
-                ui.Checkbox(ForAll, new SubMsg(1), "Do this for every other item").Id(1);
-                ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary).Id(2).Default();
+                ui.Checkbox("Do this for every other item", ForAll, new SubMsg(1)).Id(1);
+                ui.Button("Keep both", new SubMsg(2), ButtonKind.Primary).Id(2).Default();
             }
         }
 
@@ -504,12 +504,12 @@ public class DialogTests
                 }
 
                 ui.Text("Same size and date: these are probably the same file.", id: 4);
-                ui.Checkbox(false, new SubMsg(1), "Do this for every other item", id: 5);
+                ui.Checkbox("Do this for every other item", false, new SubMsg(1), id: 5);
                 using (ui.Row(id: 6).FillWidth().Gap(8))
                 {
-                    ui.Button(new SubMsg(0), "Cancel", id: 1);
+                    ui.Button("Cancel", new SubMsg(0), id: 1);
                     ui.Spacer(id: 2);
-                    ui.Button(new SubMsg(2), "Keep both", ButtonKind.Primary, id: 3).Default();
+                    ui.Button("Keep both", new SubMsg(2), ButtonKind.Primary, id: 3).Default();
                 }
             }
         }
@@ -585,13 +585,13 @@ public class DialogTests
             // Two small buttons side by side, crowding each other: under a dialog, they can't be clicked.
             using (ui.Row(id: 1).Padding(20).Gap(2))
             {
-                ui.Button(new PaletteMsg(1), "A").Id(1).Size(16, 16).Padding(0);
-                ui.Button(new PaletteMsg(2), "B").Id(2).Size(16, 16).Padding(0);
+                ui.Button("A", new PaletteMsg(1)).Id(1).Size(16, 16).Padding(0);
+                ui.Button("B", new PaletteMsg(2)).Id(2).Size(16, 16).Padding(0);
             }
 
             using (ui.Dialog(id: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
             {
-                ui.Button(new PaletteMsg(3), "Close").Id(1);
+                ui.Button("Close", new PaletteMsg(3)).Id(1);
             }
         }
 
@@ -832,16 +832,16 @@ public class DialogTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
-            ui.Button(new SubMsg(1, 1), "Rename").Id(1);
-            ui.Button(new SubMsg(1, 2), "Delete").Id(2);
-            ui.Button(new SubMsg(1, 3), "About").Id(3);
+            ui.Button("Rename", new SubMsg(1, 1)).Id(1);
+            ui.Button("Delete", new SubMsg(1, 2)).Id(2);
+            ui.Button("About", new SubMsg(1, 3)).Id(3);
             switch (Open)
             {
                 case 1:
                     using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Rename").Begin())
                     {
                         ui.TextField(_name).Id("name").Label("Name");
-                        ui.Button(new SubMsg(0), "Save", ButtonKind.Primary).Id(2).Default();
+                        ui.Button("Save", new SubMsg(0), ButtonKind.Primary).Id(2).Default();
                     }
 
                     break;
@@ -925,7 +925,7 @@ public class DialogTests
         int archived = 0;
         var app = new SceneApp(ui =>
         {
-            ui.Button(Msg.Inner, "Archive").Id(1);
+            ui.Button("Archive", Msg.Inner).Id(1);
             if (open)
             {
                 using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Loading").Begin())
@@ -987,7 +987,7 @@ public class DialogFileDropTests
                 }
 
                 ui.Text("Drop files here or choose them.").Id(1);
-                ui.Button(new SubMsg(2), "Add", ButtonKind.Primary).Id(2).Default();
+                ui.Button("Add", new SubMsg(2), ButtonKind.Primary).Id(2).Default();
             }
         }
 
@@ -1041,7 +1041,7 @@ public class DialogFileDropTests
                 {
                     using (ui.Dialog(id: 2, label: "Sending"))
                     {
-                        ui.Button(new SubMsg(4), "Done").Id(1);
+                        ui.Button("Done", new SubMsg(4)).Id(1);
                     }
                 }
             }
@@ -1094,7 +1094,7 @@ public class DialogFileDropTests
             {
                 ui.DialogTitle("Extract files");
                 ui.Text("To the folder beside the archive.", id: 2);
-                ui.Button(new SubMsg(1), "Extract", ButtonKind.Primary, id: 3).Default();
+                ui.Button("Extract", new SubMsg(1), ButtonKind.Primary, id: 3).Default();
             }
 
             if (Second)
@@ -1102,7 +1102,7 @@ public class DialogFileDropTests
                 using (ui.Dialog(id: 2).OnDismiss(new SubMsg(0)))
                 {
                     ui.Text("Working…", id: 1);
-                    ui.Button(new SubMsg(0), "Stop", id: 2);
+                    ui.Button("Stop", new SubMsg(0), id: 2);
                 }
             }
         }

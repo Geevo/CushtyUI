@@ -582,7 +582,7 @@ internal sealed class TallMenuApp : UiApp<MMsg>
                 }
 
                 VectorPath? icon = Icons && i == 0 ? GpuCs.Tests.Icons.Star : null;
-                ui.MenuItem(new MMsg(MAct.Archive, i), Items[i], icon: icon, id: i);
+                ui.MenuItem(Items[i], new MMsg(MAct.Archive, i), icon: icon, id: i);
             }
         }
     }

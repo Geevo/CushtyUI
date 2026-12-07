@@ -16,9 +16,9 @@ internal sealed class ButtonApp : UiApp<Pick>
         ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
         using (ui.Row().Id(1).Gap(8).Begin())
         {
-            ui.Button(new Pick(0), "Cancel").Id(1);
-            ui.Button(new Pick(1), "Save", ButtonKind.Primary).Id(2);
-            ui.Button(new Pick(2), "Delete", ButtonKind.Destructive).Id(3);
+            ui.Button("Cancel", new Pick(0)).Id(1);
+            ui.Button("Save", new Pick(1), ButtonKind.Primary).Id(2);
+            ui.Button("Delete", new Pick(2), ButtonKind.Destructive).Id(3);
         }
     }
 
@@ -42,12 +42,12 @@ public class ButtonTests
         protected override void Render(Ui<Pick> ui)
         {
             ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
-            ui.Button(new Pick(0), Caption, id: 1)
+            ui.Button(Caption, new Pick(0), id: 1)
                 .Width(150)
                 .Ellipsis()
                 .TextDirection(TextDirection.RightToLeft)
                 .HoverTextColor(Green);
-            ui.Button(new Pick(1), Icons.Plus, IconCaption, id: 2)
+            ui.Button(Icons.Plus, IconCaption, new Pick(1), id: 2)
                 .Width(150)
                 .Ellipsis()
                 .TextDirection(TextDirection.RightToLeft)
@@ -66,7 +66,7 @@ public class ButtonTests
         // right, and kept its colour under the pointer.
         var ui = new Ui<Pick>();
         ui.Reset(400, 300);
-        Element<Pick> iconed = ui.Button(new Pick(1), Icons.Plus, "Save")
+        Element<Pick> iconed = ui.Button(Icons.Plus, "Save", new Pick(1))
             .Ellipsis()
             .TextDirection(TextDirection.RightToLeft)
             .HoverTextColor(CaptionApp.Green);
@@ -123,8 +123,8 @@ public class ButtonTests
         var colour = new ColorF(0.9f, 0.2f, 0.1f, 1);
         var ui = new Ui<Pick>();
         ui.Reset(400, 300);
-        Element<Pick> plain = ui.Button(new Pick(0), "Save").FontSize(35).TextColor(colour).Bold();
-        Element<Pick> iconed = ui.Button(new Pick(1), Icons.Plus, "Save").FontSize(35).TextColor(colour).Bold();
+        Element<Pick> plain = ui.Button("Save", new Pick(0)).FontSize(35).TextColor(colour).Bold();
+        Element<Pick> iconed = ui.Button(Icons.Plus, "Save", new Pick(1)).FontSize(35).TextColor(colour).Bold();
         ElementDesc<Pick> words = ui.Items[ui.Items[iconed.Index].LastChild];
         ElementDesc<Pick> mark = ui.Items[ui.Items[iconed.Index].FirstChild];
         ElementDesc<Pick> alone = ui.Items[plain.Index];
@@ -226,9 +226,9 @@ public class ButtonTests
         {
             using (ui.Row().Id(1).Padding(20).Gap(8).Begin())
             {
-                ui.Button(Msg.None, "Change plan", ButtonKind.Primary).Id(1);
-                ui.Button(Msg.None, "Cancel plan", ButtonKind.Destructive).Id(2);
-                ui.Button(Msg.None, "Manage billing", ButtonKind.Link).Id(3).Padding(6, 4, 6, 4);
+                ui.Button("Change plan", Msg.None, ButtonKind.Primary).Id(1);
+                ui.Button("Cancel plan", Msg.None, ButtonKind.Destructive).Id(2);
+                ui.Button("Manage billing", Msg.None, ButtonKind.Link).Id(3).Padding(6, 4, 6, 4);
             }
         })
         { Theme = dark ? Theme.Dark : Theme.Light };

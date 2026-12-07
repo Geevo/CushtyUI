@@ -281,7 +281,7 @@ public sealed partial class ListsPage : GalleryView
             PeopleList();
             if (_shownCount == 0)
             {
-                Text("No one by that name.").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text("No one by that name.").FontSize(Look.Small).Muted();
             }
         }
 
@@ -298,12 +298,12 @@ public sealed partial class ListsPage : GalleryView
                     for (int i = 0; i < Densities.Length; i++)
                     {
                         bool picked = _orderTable.Density == Densities[i];
-                        Segment(picked, PickDensityCommand(i), DensityNames[i], id: i + 1);
+                        Segment(DensityNames[i], picked, PickDensityCommand(i), id: i + 1);
                     }
                 }
 
-                Switch(_orderTable.Striped, StripeOrdersCommand, "Striped rows");
-                Switch(_orderTable.CellSelection, ChooseCellsCommand, "Choose cells");
+                Switch("Striped rows", _orderTable.Striped, StripeOrdersCommand);
+                Switch("Choose cells", _orderTable.CellSelection, ChooseCellsCommand);
             }
 
             using (Column().Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
@@ -320,7 +320,7 @@ public sealed partial class ListsPage : GalleryView
                 }
             }
 
-            OrderStatus().FontSize(Look.Small).TextColor(Colors.MutedText);
+            OrderStatus().FontSize(Look.Small).Muted();
         }
 
         using (Card(6, "A table read as it scrolls",
@@ -341,7 +341,7 @@ public sealed partial class ListsPage : GalleryView
                 }
             }
 
-            EventStatus().FontSize(Look.Small).TextColor(Colors.MutedText);
+            EventStatus().FontSize(Look.Small).Muted();
         }
 
         using (Grid().Gap(16).Columns(Track.Fr(2), Track.Fr(3)))
@@ -356,7 +356,7 @@ public sealed partial class ListsPage : GalleryView
                     TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, label: "Project");
                 }
 
-                FolderStatus().FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
+                FolderStatus().FontSize(Look.Small).Muted().Ellipsis();
             }
 
             using (Card(2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
@@ -369,7 +369,7 @@ public sealed partial class ListsPage : GalleryView
                     }
                 }
 
-                TileStatus().FontSize(Look.Small).TextColor(Colors.MutedText);
+                TileStatus().FontSize(Look.Small).Muted();
             }
         }
     }
@@ -383,14 +383,14 @@ public sealed partial class ListsPage : GalleryView
                 .Width(320).Height(38).Pad(12, 0).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
-                Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
                 TextField(_peopleSearch, "Search people", label: "Search people")
                     .Grow().Pad(0)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
                     .OnChange(FilterPeopleCommand);
             }
 
-            Text($"{_shownCount:N0} of {PeopleCount:N0}").FontSize(Look.Small).TextColor(Colors.MutedText);
+            Text($"{_shownCount:N0} of {PeopleCount:N0}").FontSize(Look.Small).Muted();
             Spacer();
             if (_person >= 0)
             {
@@ -469,12 +469,12 @@ public sealed partial class ListsPage : GalleryView
                     char initial = (char)('A' + person.Initial);
                     Text($"{first} {initial}. {last}").Bold().Ellipsis();
                     Text($"{Roles[person.Role]} · {SampleData.Cities[person.City]}")
-                        .FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
+                        .FontSize(Look.Small).Muted().Ellipsis();
                 }
 
                 int joinedYear = 2015 + (person.Joined / 12);
                 Text($"Joined {Months[person.Joined % 12]} {joinedYear}")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
         }
     }
@@ -485,7 +485,7 @@ public sealed partial class ListsPage : GalleryView
         ref Person customer = ref _people[order.Customer];
         using (TableRow(_orderTable, row))
         {
-            Text($"#{order.Number}").TextColor(Colors.MutedText);
+            Text($"#{order.Number}").Muted();
             Text($"{FirstNames[customer.First]} {LastNames[customer.Last]}");
             ColorF tone = order.Status switch
             {
@@ -504,7 +504,7 @@ public sealed partial class ListsPage : GalleryView
             int month = order.Day / 28;
             int day = (order.Day % 28) + 1;
             int year = 2016 + (month / 12);
-            Text($"{day} {Months[month % 12]} {year}").TextColor(Colors.MutedText);
+            Text($"{day} {Months[month % 12]} {year}").Muted();
             Text($"£{order.Pence / 100}.{order.Pence % 100:D2}");
         }
     }
@@ -542,7 +542,7 @@ public sealed partial class ListsPage : GalleryView
 
             Spacer();
             Text(TileNames[tile]).Bold().Ellipsis();
-            Text($"{items} items").FontSize(Look.Caption).TextColor(Colors.MutedText);
+            Text($"{items} items").FontSize(Look.Caption).Muted();
         }
     }
 

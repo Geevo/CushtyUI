@@ -57,7 +57,7 @@ public sealed partial class TextPage : GalleryView
                 using (Row(id: i + 1).Gap(16).ItemsCenter())
                 {
                     Text(step.Name).Grow().FontSize(step.Size).Ellipsis().LineHeight(1.15f).Bold(step.Bold);
-                    Text($"{step.Size:0} px").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                    Text($"{step.Size:0} px").FontSize(Look.Caption).Muted();
                 }
             }
         }
@@ -71,14 +71,14 @@ public sealed partial class TextPage : GalleryView
                 Text("Semibold, for what matters").Bold();
                 Text("Italic, for a word of emphasis").Italic();
                 Text("Underlined, at the font's own line").Underline();
-                Text("Struck out, but still there").TextColor(Colors.MutedText).Strikethrough();
+                Text("Struck out, but still there").Muted().Strikethrough();
                 using (Row().Gap(14).WrapItems())
                 {
                     Text("Accent").Bold().TextColor(Colors.AccentText);
                     Text("Success").Bold().TextColor(Colors.Success);
                     Text("Warning").Bold().TextColor(Colors.Warning);
                     Text("Error").Bold().TextColor(Colors.Error);
-                    Text("Muted").Bold().TextColor(Colors.MutedText);
+                    Text("Muted").Bold().Muted();
                 }
             }
 
@@ -120,7 +120,7 @@ public sealed partial class TextPage : GalleryView
                     clicks = Text($"The link was pressed {_linkClicks} times.");
                 }
 
-                clicks.FontSize(Look.Small).TextColor(Colors.MutedText);
+                clicks.FontSize(Look.Small).Muted();
             }
         }
 
@@ -129,7 +129,7 @@ public sealed partial class TextPage : GalleryView
             using (Row().Gap(16).ItemsCenter())
             {
                 Slider(_textWidth, label: "Width").Width(320);
-                Text($"{_textWidth.Value:0} px wide").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{_textWidth.Value:0} px wide").FontSize(Look.Small).Muted();
             }
 
             ColorF boxFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.08f : 0.05f);
@@ -170,7 +170,7 @@ public sealed partial class TextPage : GalleryView
                 Text("Start dragging in this line and carry on into the next one: both are selected, " +
                         "and copying takes the text of each, in order.")
                     .Wrap()
-                    .LineHeight(1.5f).TextColor(Colors.MutedText);
+                    .LineHeight(1.5f).Muted();
             }
         }
 

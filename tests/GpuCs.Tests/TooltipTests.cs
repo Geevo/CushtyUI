@@ -145,7 +145,7 @@ public class TooltipTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Padding(20).AlignItems(Align.Start).Fill(ui.Theme.Background);
-            ui.Button(1, "Sound", id: 1).Tooltip(Tip);
+            ui.Button("Sound", 1, id: 1).Tooltip(Tip);
         }
 
         protected override void Update(UiContext ui, int message)

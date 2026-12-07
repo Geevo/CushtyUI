@@ -1586,7 +1586,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             Text(text).Id(DialogTextKey).Wrap().TextColor(Theme.MutedText);
             using (RowCore().Id("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
             {
-                Button(ok, "OK", ButtonKind.Primary).Id(1).Default().MinWidth(80);
+                Button("OK", ok, ButtonKind.Primary).Id(1).Default().MinWidth(80);
             }
         }
 
@@ -1614,8 +1614,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             Text(text).Id(DialogTextKey).Wrap().TextColor(Theme.MutedText);
             using (RowCore().Id("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
             {
-                Button(cancel, "Cancel").Id(1).Default(destructive).MinWidth(80);
-                Button(confirm, confirmLabel, kind).Id(2).Default(!destructive).MinWidth(80);
+                Button("Cancel", cancel).Id(1).Default(destructive).MinWidth(80);
+                Button(confirmLabel, confirm, kind).Id(2).Default(!destructive).MinWidth(80);
             }
         }
 

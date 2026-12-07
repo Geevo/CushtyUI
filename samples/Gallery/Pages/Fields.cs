@@ -91,7 +91,7 @@ public sealed partial class FieldsPage : GalleryView
             using (Card(2, "Several lines", "Enter starts a new line; the field scrolls when it is full."))
             {
                 TextField(_notes, "Notes", label: "Notes").Height(118).FillWidth();
-                Text($"{_notes.Text.Length} characters").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{_notes.Text.Length} characters").FontSize(Look.Small).Muted();
             }
         }
 
@@ -119,7 +119,7 @@ public sealed partial class FieldsPage : GalleryView
                     }
                 }
 
-                Text(StrengthText[score]).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(StrengthText[score]).FontSize(Look.Small).Muted();
             }
 
             using (Card(2, "Numbers", "Type, use Up and Down, or hold a stepper. Values stay in range."))
@@ -141,7 +141,7 @@ public sealed partial class FieldsPage : GalleryView
 
                 using (Row().Gap(8).ItemsEnd())
                 {
-                    Text("Total").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Total").FontSize(Look.Small).Muted();
                     Text($"£{_quantity.Value * _price.Value:N2}").FontSize(Look.Heading + 4).Bold();
                 }
             }
@@ -154,7 +154,7 @@ public sealed partial class FieldsPage : GalleryView
                 DateField(_date, label: "Arrival").Width(200);
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
                 Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.")
-                    .FontSize(Look.Small).TextColor(Colors.MutedText);
+                    .FontSize(Look.Small).Muted();
             }
 
             using (Card(2, "Colour", "Drag in the square, or type a hex value."))
@@ -179,7 +179,7 @@ public sealed partial class FieldsPage : GalleryView
             {
                 FieldLabel(1, "Plan");
                 Select(_plan, Plans, label: "Plan").FillWidth();
-                Text(Plans[_plan.Selected].Secondary ?? "").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(Plans[_plan.Selected].Secondary ?? "").FontSize(Look.Small).Muted();
             }
 
             using (Column().Gap(6))
@@ -188,7 +188,7 @@ public sealed partial class FieldsPage : GalleryView
                 ComboBox(_city, _cityMatches, CityChangedCommand, "Start typing a city", label: "City")
                     .FillWidth();
                 string city = _city.Value.Length == 0 ? "None picked yet." : _city.Value;
-                Text(city).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(city).FontSize(Look.Small).Muted();
             }
 
             using (Column().Gap(6))
@@ -196,13 +196,13 @@ public sealed partial class FieldsPage : GalleryView
                 FieldLabel(1, "Labels");
                 ChipField(_labels, _labelMatches, LabelsChangedCommand, "Add a label", label: "Labels")
                     .FillWidth();
-                Text($"{_labels.Chips.Count} labels").FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text($"{_labels.Chips.Count} labels").FontSize(Look.Small).Muted();
             }
         }
     }
 
     private void FieldLabel(int key, string text) =>
-        Text(text, id: key, role: Role.Decoration).FontSize(Look.Small).Bold().TextColor(Colors.MutedText);
+        Text(text, id: key, role: Role.Decoration).FontSize(Look.Small).Bold().Muted();
 
     // Something before an @, and a dot in what follows it that isn't the last character.
     private static bool LooksLikeEmail(ReadOnlySpan<char> text)

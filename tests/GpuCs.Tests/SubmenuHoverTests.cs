@@ -21,19 +21,19 @@ public class SubmenuHoverTests
             {
                 for (int i = 0; i < Subs.Length; i++)
                 {
-                    using (ui.SubMenu(Sub == i, new SubMsg(Sub == i ? 0 : 1, i), Subs[i]).Id(i + 1).Begin())
+                    using (ui.SubMenu(Subs[i], Sub == i, new SubMsg(Sub == i ? 0 : 1, i)).Id(i + 1).Begin())
                     {
                         if (Sub == i)
                         {
                             using (ui.Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)).Begin())
                             {
-                                ui.MenuItem(new SubMsg(2), Inside).Id(1);
+                                ui.MenuItem(Inside, new SubMsg(2)).Id(1);
                             }
                         }
                     }
                 }
 
-                ui.MenuItem(new SubMsg(2), "Plain").Id(9);
+                ui.MenuItem("Plain", new SubMsg(2)).Id(9);
             }
         }
         protected override void Update(UiContext ui, SubMsg message)

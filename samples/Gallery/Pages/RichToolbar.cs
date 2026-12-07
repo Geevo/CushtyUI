@@ -115,7 +115,6 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
 
     public void LinkDialog(Ui<Command> ui)
     {
-        Theme theme = ui.Theme;
         RichTextState document = Document;
         bool editing = document.LinkAt(document.Caret) != null
             || document.LinkAt(document.SelectionStart) != null;
@@ -136,19 +135,19 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         using (ui.Dialog().OnDismiss(CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(explanation).TextColor(theme.MutedText).Wrap();
+            ui.Text(explanation).Muted().Wrap();
             ui.TextField(_address, "https://", id: "address", label: "Address").FillWidth();
             bool empty = _address.Text.Trim().Length == 0;
             using (ui.Row().Gap(8))
             {
                 if (editing)
                 {
-                    ui.Button(RemoveLinkCommand, "Remove").MinWidth(80);
+                    ui.Button("Remove", RemoveLinkCommand).MinWidth(80);
                 }
 
                 ui.Box().Grow();
-                ui.Button(CancelLinkCommand, "Cancel").MinWidth(80);
-                ui.Button(SaveLinkCommand, editing ? "Save" : "Add", ButtonKind.Primary)
+                ui.Button("Cancel", CancelLinkCommand).MinWidth(80);
+                ui.Button(editing ? "Save" : "Add", SaveLinkCommand, ButtonKind.Primary)
                     .MinWidth(80)
                     .Disabled(empty).Default();
             }

@@ -39,7 +39,7 @@ internal sealed class DisabledApp : UiApp<SMsg>
 
         using (ui.Column().Id(3).Gap(6).Disabled(GroupOff).Begin())
         {
-            ui.Checkbox(Wifi, new SMsg(Act.Wifi), "Wi-Fi").Id(4);
+            ui.Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(4);
             ui.Slider(Volume, new SMsg(Act.Volume)).Id(5).Width(160).Label("Volume");
             ui.TextField(Name).Id(6).Width(160).Label("Name");
         }

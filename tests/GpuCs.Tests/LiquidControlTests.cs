@@ -102,7 +102,7 @@ public class LiquidControlTests
                         2 => "Three",
                         _ => "Four",
                     };
-                    ui.Tab(i == state.Selected, Msg.None, name).Id(i + 1);
+                    ui.Tab(name, i == state.Selected, Msg.None).Id(i + 1);
                 }
             }
         })

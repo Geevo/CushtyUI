@@ -20,15 +20,15 @@ public class KeyboardHoverTests
         protected override void Render(Ui<Act> ui)
         {
             ui.Root.Padding(16).Gap(8).AlignItems(Align.Start);
-            using (ui.Button(Act.Toggle, "Font", id: 1).Begin())
+            using (ui.Button("Font", Act.Toggle, id: 1).Begin())
             {
                 if (MenuOpen)
                 {
                     using (ui.Menu(id: "menu").OnDismiss(Act.Toggle))
                     {
-                        ui.MenuItem(Act.Pick, "Sans", id: 1);
-                        ui.MenuItem(Act.Pick, "Serif", id: 2);
-                        ui.MenuItem(Act.Pick, "Mono", id: 3);
+                        ui.MenuItem("Sans", Act.Pick, id: 1);
+                        ui.MenuItem("Serif", Act.Pick, id: 2);
+                        ui.MenuItem("Mono", Act.Pick, id: 3);
                     }
                 }
             }

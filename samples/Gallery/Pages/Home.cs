@@ -60,7 +60,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 {
                     Text("What it does well").FontSize(Look.Heading + 4).Bold();
                     Text("Each card opens a page that shows it working.")
-                        .FontSize(Look.Body).TextColor(Colors.MutedText);
+                        .FontSize(Look.Body).Muted();
                 }
             }
 
@@ -105,7 +105,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             {
                 using (Row()
                     .Pad(10, 5).Gap(6).ItemsCenter().SelfStart()
-                    .Fill(white.WithAlpha(0.18f)).Radius(99).Border(1, white.WithAlpha(0.25f)))
+                    .Fill(white.WithAlpha(0.18f)).Pill().Border(1, white.WithAlpha(0.25f)))
                 {
                     Icon(Look.Sparkle, role: Role.Decoration).Size(13).TextColor(white);
                     Text("The gpu-cs gallery").FontSize(Look.Caption).Bold().TextColor(white);
@@ -189,7 +189,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         float borderWidth = border.A > 0 ? 1 : 0;
         using (Row(id: key, role: Role.Button, label: label)
             .Pad(20, 11).Gap(8).ItemsCenter()
-            .Fill(fill).HoverFill(fill.Mix(text, 0.08f)).PressedFill(fill.Mix(text, 0.16f)).Radius(99)
+            .Fill(fill).HoverFill(fill.Mix(text, 0.08f)).PressedFill(fill.Mix(text, 0.16f)).Pill()
             .Border(borderWidth, border)
             .OnClick(click))
         {
@@ -232,7 +232,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(key, icon))
         {
             Text($"{value}").Pad(0, 8, 0, 0).FontSize(28).Bold();
-            Text(caption).FontSize(Look.Small).TextColor(Colors.MutedText);
+            Text(caption).FontSize(Look.Small).Muted();
         }
     }
 
@@ -241,7 +241,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(2, Look.Wave))
         {
             Text($"{_app.RenderStats.RenderCount + 1}").Pad(0, 8, 0, 0).FontSize(28).Bold();
-            Text("renders so far, this one too").FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+            Text("renders so far, this one too").FontSize(Look.Small).Muted().Wrap();
         }
     }
 
@@ -253,7 +253,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 .Pad(0, 8, 0, 0)
                 .FontSize(28).Bold();
             Text("to build and lay out the last one")
-                .FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+                .FontSize(Look.Small).Muted().Wrap();
         }
     }
 
@@ -264,7 +264,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B")
                 .Pad(0, 8, 0, 0)
                 .FontSize(28).Bold();
-            Text("allocated by the last one").FontSize(Look.Small).TextColor(Colors.MutedText).Wrap();
+            Text("allocated by the last one").FontSize(Look.Small).Muted().Wrap();
         }
     }
 
@@ -287,11 +287,11 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 }
 
                 Spacer();
-                Icon(Look.Arrow, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                Icon(Look.Arrow, role: Role.Decoration).Size(16).Muted();
             }
 
             Text(feature.Title).Pad(0, 6, 0, 0).FontSize(Look.Lead).Bold();
-            Text(feature.Text).FontSize(Look.Small).TextColor(Colors.MutedText).Wrap().LineHeight(1.45f);
+            Text(feature.Text).FontSize(Look.Small).Muted().Wrap().LineHeight(1.45f);
         }
     }
 

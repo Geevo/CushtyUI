@@ -35,7 +35,7 @@ internal sealed class TouchApp : UiApp<TouchMsg>
         {
             using (ui.Dialog(id: 2, label: "Unsaved").Begin())
             {
-                ui.Button(new TouchMsg(Discard), "Discard").Id(1);
+                ui.Button("Discard", new TouchMsg(Discard)).Id(1);
             }
         }
     }
@@ -67,7 +67,7 @@ internal sealed class SwapApp : UiApp<TouchMsg>
         string name = Shown == Preview ? "Preview" : "Discard";
         if (Shown != 0)
         {
-            ui.Button(new TouchMsg(Shown), name).Id(Shown).Absolute(40, 40).Size(120, 40);
+            ui.Button(name, new TouchMsg(Shown)).Id(Shown).Absolute(40, 40).Size(120, 40);
         }
     }
 

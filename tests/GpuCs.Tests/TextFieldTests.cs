@@ -460,7 +460,7 @@ public class TextFieldTests
         {
             ui.Root.Padding(10).Gap(10);
             ui.TextField(editor).Width(200).Label("Name").OnChange(Msg.Toggle);
-            ui.Button(Msg.Inner, "Open");
+            ui.Button("Open", Msg.Inner);
         }
 
         protected override void Update(UiContext ui, Msg message)
@@ -603,7 +603,7 @@ public class TextFieldTests
             using (ui.Column(id: 1).Padding(20).Gap(8))
             {
                 ui.TextField(Prompt, "Message", id: 1).Width(300).OnKey(Pressed, new PickMsg(0));
-                ui.Button(new PickMsg(1), "After", id: 2);
+                ui.Button("After", new PickMsg(1), id: 2);
             }
         }
 

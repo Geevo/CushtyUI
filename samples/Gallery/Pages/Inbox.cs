@@ -235,7 +235,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
         {
             if (!narrow)
             {
-                Text("Folders").Pad(10, 6).FontSize(Look.Caption).Bold().TextColor(Colors.MutedText);
+                Text("Folders").Pad(10, 6).FontSize(Look.Caption).Bold().Muted();
             }
 
             for (int folder = 0; folder < MailFolders.Length; folder++)
@@ -295,7 +295,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                     .Height(36).Grow().Pad(10, 0).Gap(8).ItemsCenter()
                     .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
                 {
-                    Icon(Look.Search, role: Role.Decoration).Size(16).TextColor(Colors.MutedText);
+                    Icon(Look.Search, role: Role.Decoration).Size(16).Muted();
                     TextField(_search, "Search mail", id: "mail-search", label: "Search mail")
                         .Grow().Pad(0, 6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
@@ -303,12 +303,12 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
 
                 using (Segmented(label: "Show"))
                 {
-                    Segment(!_unreadOnly, ShowUnreadOnlyCommand(false), "All");
-                    Segment(_unreadOnly, ShowUnreadOnlyCommand(true), "Unread");
+                    Segment("All", !_unreadOnly, ShowUnreadOnlyCommand(false));
+                    Segment("Unread", _unreadOnly, ShowUnreadOnlyCommand(true));
                 }
             }
 
-            Text($"{_shown:N0} shown").Pad(18, 0).FontSize(Look.Caption).TextColor(Colors.MutedText);
+            Text($"{_shown:N0} shown").Pad(18, 0).FontSize(Look.Caption).Muted();
             using (Element<Command> list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Pad(8, 6, 8, 8).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
@@ -336,7 +336,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                     empty = "Nothing here.";
                 }
 
-                Text(empty).Pad(18, 0).FontSize(Look.Small).TextColor(Colors.MutedText);
+                Text(empty).Pad(18, 0).FontSize(Look.Small).Muted();
             }
         }
     }
@@ -442,7 +442,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                     Icon(Look.Mail, role: Role.Decoration)
                         .Size(40)
                         .TextColor(Colors.MutedText.WithAlpha(0.6f));
-                    Text("Pick a message to read it.").FontSize(Look.Small).TextColor(Colors.MutedText);
+                    Text("Pick a message to read it.").FontSize(Look.Small).Muted();
                 }
 
                 return;
@@ -465,7 +465,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                 IconButton(2, star, starred ? "Unstar" : "Star", starColor, ToggleStarCommand(mail));
                 IconButton(3, Look.Mail, "Mark as unread", Colors.MutedText, MarkUnreadCommand(mail));
                 Spacer();
-                Text($"{mail + 1:N0} of {MailCount:N0}").FontSize(Look.Caption).TextColor(Colors.MutedText);
+                Text($"{mail + 1:N0} of {MailCount:N0}").FontSize(Look.Caption).Muted();
             }
 
             Box(role: Role.Decoration).Height(1).FillWidth().Fill(Colors.Border);
@@ -489,8 +489,8 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                     {
                         Text($"{MailFirst[first]} {MailLast[last]}").Bold().Ellipsis();
                         Text($"{MailFirstLow[first]}@{MailLastLow[last]}.example, to me")
-                            .FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
-                        FullDate(mail, 3).FontSize(Look.Small).TextColor(Colors.MutedText).Ellipsis();
+                            .FontSize(Look.Small).Muted().Ellipsis();
+                        FullDate(mail, 3).FontSize(Look.Small).Muted().Ellipsis();
                     }
                 }
 

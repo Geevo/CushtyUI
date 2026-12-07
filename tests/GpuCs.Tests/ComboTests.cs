@@ -53,7 +53,7 @@ internal sealed class ComboApp : UiApp<ComboMsg>
                 .Width(260)
                 .Label("Country");
             ui.ComboBox(Fruit, FruitList, new ComboMsg(FruitChanged), "Fruit").Id(3).Width(260).Label("Fruit");
-            ui.Button(new ComboMsg(Other), "Other").Id(4);
+            ui.Button("Other", new ComboMsg(Other)).Id(4);
         }
     }
 

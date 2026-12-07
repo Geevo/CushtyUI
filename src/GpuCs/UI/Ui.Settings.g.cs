@@ -406,8 +406,8 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="ButtonCore(TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
     public Element<TMsg> Button(
-        TMsg click,
         ReadOnlySpan<char> label,
+        TMsg click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
@@ -432,9 +432,9 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="ButtonCore(TMsg, VectorPath, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
     public Element<TMsg> Button(
-        TMsg click,
         GpuCs.Imaging.VectorPath icon,
-        ReadOnlySpan<char> label = default,
+        ReadOnlySpan<char> label,
+        TMsg click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
@@ -457,11 +457,43 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
+    /// <inheritdoc cref="ButtonCore(TMsg, VectorPath, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
+    public Element<TMsg> Button(
+        GpuCs.Imaging.VectorPath icon,
+        TMsg click,
+        ButtonKind kind = ButtonKind.Standard,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = ButtonCore(click, icon, default, kind, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="TabCore(bool, TMsg, ReadOnlySpan{char}, GpuCs.Imaging.VectorPath?, string, int, string)"/>
     public Element<TMsg> Tab(
+        ReadOnlySpan<char> label,
         bool selected,
         TMsg select,
-        ReadOnlySpan<char> label,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
         Role? role = null,
@@ -486,9 +518,9 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="SegmentCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Segment(
+        ReadOnlySpan<char> label,
         bool selected,
         TMsg select,
-        ReadOnlySpan<char> label,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
@@ -512,9 +544,9 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="SwitchCore(bool, TMsg, ReadOnlySpan{char}, SwitchStyle?, string, int, string)"/>
     public Element<TMsg> Switch(
+        ReadOnlySpan<char> text,
         bool on,
         TMsg toggle,
-        ReadOnlySpan<char> text = default,
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
@@ -524,6 +556,38 @@ public sealed partial class Ui<TMsg>
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = SwitchCore(on, toggle, text, style, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="SwitchCore(bool, TMsg, ReadOnlySpan{char}, SwitchStyle?, string, int, string)"/>
+    public Element<TMsg> Switch(
+        bool on,
+        TMsg toggle,
+        SwitchStyle? style = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = SwitchCore(on, toggle, default, style, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -1313,9 +1377,9 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="CheckboxCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Checkbox(
+        ReadOnlySpan<char> label,
         bool isChecked,
         TMsg toggle,
-        ReadOnlySpan<char> label = default,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
@@ -1332,6 +1396,37 @@ public sealed partial class Ui<TMsg>
         if (role.HasValue)
         {
             element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="CheckboxCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Checkbox(
+        bool isChecked,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = CheckboxCore(isChecked, toggle, default, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
         }
 
         return element;
@@ -1369,9 +1464,9 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="RadioCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     public Element<TMsg> Radio(
+        ReadOnlySpan<char> label,
         bool selected,
         TMsg select,
-        ReadOnlySpan<char> label = default,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
@@ -1388,6 +1483,37 @@ public sealed partial class Ui<TMsg>
         if (role.HasValue)
         {
             element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="RadioCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    public Element<TMsg> Radio(
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = RadioCore(selected, select, default, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
         }
 
         return element;
@@ -2068,9 +2194,9 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ExpanderCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [Opens]
     public Element<TMsg> Expander(
+        ReadOnlySpan<char> title,
         bool open,
         TMsg toggle,
-        ReadOnlySpan<char> title,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -2372,9 +2498,9 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="MenuTitleCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [Opens]
     public Element<TMsg> MenuTitle(
+        ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
-        ReadOnlySpan<char> label,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
@@ -2429,8 +2555,8 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="MenuItemCore(TMsg, ReadOnlySpan{char}, KeyChord, VectorPath?, string, int, string)"/>
     public Element<TMsg> MenuItem(
-        TMsg click,
         ReadOnlySpan<char> label,
+        TMsg click,
         KeyChord shortcut = default,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
@@ -2456,9 +2582,9 @@ public sealed partial class Ui<TMsg>
 
     /// <inheritdoc cref="MenuCheckCore(bool, TMsg, ReadOnlySpan{char}, KeyChord, VectorPath?, string, int, string)"/>
     public Element<TMsg> MenuCheck(
+        ReadOnlySpan<char> label,
         bool isChecked,
         TMsg toggle,
-        ReadOnlySpan<char> label,
         KeyChord shortcut = default,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
@@ -2545,9 +2671,9 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="SubMenuCore(bool, TMsg, ReadOnlySpan{char}, GpuCs.Imaging.VectorPath?, string, int, string)"/>
     [Opens]
     public Element<TMsg> SubMenu(
+        ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
-        ReadOnlySpan<char> label,
         GpuCs.Imaging.VectorPath? icon = null,
         ElementId? id = null,
         Role? role = null,

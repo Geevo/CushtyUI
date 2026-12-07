@@ -20,7 +20,7 @@ public class VirtualRowMotionTests
         {
             using (ui.Column().Id(1).Width(300).Height(260).Padding(8).Begin())
             {
-                ui.Button(new SMsg(Act.Save), "Archive").Id(1);
+                ui.Button("Archive", new SMsg(Act.Save)).Id(1);
                 using (var rows = ui.Column().Id(2)
                     .Grow().Virtualize(Ids.Count, 40)
                     .Role(Role.List).Label("Mail").Begin())

@@ -159,7 +159,7 @@ public class LayoutChecksTests
             {
                 foreach (int section in state.Open ? (int[])[2, 3] : [1, 2, 3])
                 {
-                    using (ui.Expander(section == 2, Msg.Inner, $"Section {section}").Id(section).Begin())
+                    using (ui.Expander($"Section {section}", section == 2, Msg.Inner).Id(section).Begin())
                     {
                         ui.Text($"Body {section}").Id(1);
                     }
@@ -525,8 +525,8 @@ internal sealed partial class MovedReaderApp : UiApp
     {
         using (ui.Column(id: 1).Padding(16).Gap(8))
         {
-            ui.Button(DownCommand, "Down", id: 1);
-            ui.Button(RightCommand, "Right", id: 2);
+            ui.Button("Down", DownCommand, id: 1);
+            ui.Button("Right", RightCommand, id: 2);
             using (ui.Column(id: 3, label: "Reader").Width(300).Height(200).ScrollsItself(ScrollMode.Both).Clip())
             {
                 using (ui.Column(id: 1).Translate(0, -_shift))
