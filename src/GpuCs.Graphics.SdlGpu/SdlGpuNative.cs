@@ -571,6 +571,12 @@ internal static unsafe partial class SdlGpu
     public static partial void SDL_DestroyProperties(uint props);
 
     [LibraryImport(Lib)]
+    public static partial uint SDL_GetWindowProperties(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetNumberProperty(uint props, byte* name, long value);
+
+    [LibraryImport(Lib)]
     public static partial byte SDL_SetBooleanProperty(uint props, byte* name, byte value);
 
     [LibraryImport(Lib)]

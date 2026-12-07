@@ -37,6 +37,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
     private readonly NativeSurface _native;
     private readonly PresentPacing _pacing;
     private nint _window;
+    private uint _windowProps;
     private nint _device;
     private SdlGpuShaderFormat _shaderFormat;
     private SdlGpuTextureFormat _format;
@@ -288,6 +289,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
             }
 
             _windowClaimed = true;
+            _windowProps = SdlGpu.SDL_GetWindowProperties(_window);
             _presentMode = PickPresentMode(_pacing);
             if (_presentMode != SdlGpuPresentMode.Vsync)
             {
@@ -726,6 +728,16 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         _height = Math.Min(_wantHeight, MaxTextureSide);
         if (!IsOffscreen)
         {
+            if (OperatingSystem.IsWindows() && _windowProps != 0 && _width > 0 && _height > 0)
+            {
+                fixed (byte* widthKey = "SDL.gpu.d3d12.swapchain.width\0"u8)
+                fixed (byte* heightKey = "SDL.gpu.d3d12.swapchain.height\0"u8)
+                {
+                    SdlGpu.SDL_SetNumberProperty(_windowProps, widthKey, _width);
+                    SdlGpu.SDL_SetNumberProperty(_windowProps, heightKey, _height);
+                }
+            }
+
             return;
         }
 
