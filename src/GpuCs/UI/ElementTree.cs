@@ -4325,7 +4325,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int at = (node.VHeaderCount > 0 ? RowAt(ref node, offset, stride) : (int)(offset / stride)) / page;
         int end = Math.Min(count, (at + 3) * page);
         int first = Math.Min(end, Math.Max(0, (at - 1) * page));
-        return new VirtualWindow(first, end);
+        return new VirtualWindow(first, end, offset, viewport);
     }
 
     // Rows of their own heights: the screens around the one holding the top of the view, by pixels.
@@ -4348,7 +4348,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         long at = (long)(offset / viewport);
         int first = at < 1 ? 0 : rows.RowAt((at - 1) * viewport, gap);
         int end = Math.Min(count, rows.RowAt((at + 3) * viewport, gap) + 1);
-        return new VirtualWindow(Math.Min(first, end), end);
+        return new VirtualWindow(Math.Min(first, end), end, (float)offset, (float)viewport);
     }
 
     private static VirtualWindow ReturnWindow(ListRows rows, float viewport)
@@ -4359,7 +4359,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         double top = atEnd ? rows.Total - viewport : rows.TopOf(rows.AnchorRow);
         int first = rows.RowAt(Math.Max(0, top - viewport));
         int end = Math.Min(count, rows.RowAt(top + (3 * viewport)) + 1);
-        return new VirtualWindow(Math.Min(first, end), end);
+        return new VirtualWindow(Math.Min(first, end), end, (float)Math.Max(0, top), viewport);
     }
 
     VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)

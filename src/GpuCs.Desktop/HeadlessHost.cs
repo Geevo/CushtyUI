@@ -1546,9 +1546,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>
     /// A wheel or trackpad scroll at (x, y) by (dx, dy) logical px; positive dy scrolls down (content moves up).
     /// </summary>
-    public void Wheel(float x, float y, float dx, float dy)
+    public void Wheel(float x, float y, float dx, float dy, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.Wheel, X = x, Y = y, DeltaX = dx, DeltaY = dy });
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.Wheel,
+            X = x,
+            Y = y,
+            DeltaX = dx,
+            DeltaY = dy,
+            Modifiers = modifiers,
+        });
         Pump();
     }
 

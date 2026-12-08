@@ -71,6 +71,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
     public bool Droplet;            // a tab list whose indicator is a droplet over the whole tab, not an underline
+    public bool AccentPill;         // a segmented control whose active pill uses AccentFill and OnAccent text
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
     public bool NoFocusRing;        // shows its focus some other way (a caret): no ring
     public Transition Transition;   // how it replaces the element with the same morph key
@@ -179,8 +180,11 @@ public enum PopupPlacement : byte
     AboveEnd,
 }
 
-/// <summary>Rows of a virtualised list to describe in this pass: indices [First, End).</summary>
-public readonly record struct VirtualWindow(int First, int End);
+/// <summary>
+/// Rows of a virtualised list to describe in this pass: indices [First, End), with the list's current pixel
+/// <see cref="ScrollOffset"/> and <see cref="ViewportSize"/> for syncing overlays.
+/// </summary>
+public readonly record struct VirtualWindow(int First, int End, float ScrollOffset = 0, float ViewportSize = 0);
 
 /// <summary>Identity paths shared by the builder and the tree: (parent path, sibling key) mixed into 64 bits.</summary>
 internal static class ElementPath
@@ -1263,9 +1267,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
         else if (parent.Roving == Roving.Segments && parent.ChildCount == 0)
         {
+            ColorF pillFill = parent.AccentPill
+                ? Theme.AccentFill
+                : (Theme.IsDark ? Theme.Track : Theme.RaisedSurface);
             Element<TMsg> pill = BoxCore().Absolute(0, 0).Radius(Theme.Radius)
-                .Fill(Theme.IsDark ? Theme.Track : Theme.RaisedSurface).Animate(Theme.Spring).Role(Role.Decoration);
-            if (Theme.KnobShadow.A > 0)
+                .Fill(pillFill).Animate(Theme.Spring).Role(Role.Decoration);
+            if (!parent.AccentPill && Theme.KnobShadow.A > 0)
             {
                 pill.Shadow(0, 1, 2.5f, Theme.KnobShadow);
             }
@@ -1276,9 +1283,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Element<TMsg> segment = BoxCore().Padding(12, 5).Radius(Theme.Radius).HoverFill(Theme.Hover).OnClick(select)
             .AlignItems(Align.Center).Role(Role.RadioButton, selected);
         // On glass the droplet shows which is selected, and muted text over the shaded track fell under 4.5:1.
+        ColorF labelColor = selected
+            ? (parent.AccentPill && !glass ? Theme.OnAccent : Theme.Text)
+            : (glass ? Theme.Text : Theme.MutedText);
         using (segment.Begin())
         {
-            Text(label).TextColor(selected || glass ? Theme.Text : Theme.MutedText).Animate(Theme.Spring);
+            Text(label).TextColor(labelColor).Animate(Theme.Spring);
         }
 
         return segment;
@@ -2680,7 +2690,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         int end = Math.Min(window.End, loading.Count);
-        return new VirtualWindow(Math.Min(window.First, end), end);
+        return new VirtualWindow(Math.Min(window.First, end), end, window.ScrollOffset, window.ViewportSize);
     }
 
     // The rows on screen of a virtual list that is the open element: worked out as Begin() does, with the key and the
@@ -3714,6 +3724,16 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> Morph(string key)
     {
         Desc.Paint.Morph = ElementIds.Of(key);
+        return this;
+    }
+
+    /// <summary>
+    /// On a <see cref="Ui{TMsg}.Segmented"/> control: fills the sliding active pill with <see cref="Theme.AccentFill"/>
+    /// and its label with <see cref="Theme.OnAccent"/> instead of the neutral surface pill.
+    /// </summary>
+    public Element<TMsg> Accent(bool accent = true)
+    {
+        Desc.AccentPill = accent;
         return this;
     }
 

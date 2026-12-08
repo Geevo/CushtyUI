@@ -356,9 +356,10 @@ public sealed partial class ElementTree<TMsg>
         deliver = false;
         message = default;
         int hit = NodeOf(hitVisualId);
-        if (!LatchedWheel(hit, now, out int latch))
+        int latch = -1;
+        if (modifiers == KeyModifiers.None && LatchedWheel(hit, now, out int latched))
         {
-            latch = -1;
+            latch = latched;
         }
 
         for (int node = HandlerAbove(hit, InputKind.Wheel);

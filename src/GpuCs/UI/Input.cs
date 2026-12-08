@@ -221,8 +221,12 @@ public class PointerState
     internal bool Fire() => OnPointerMove();
 }
 
-/// <summary>A mouse wheel or touchpad scroll over an element with <c>OnWheel</c>.</summary>
-public class WheelState
+/// <summary>
+/// A mouse wheel or touchpad scroll over an element with <c>OnWheel</c>. Pass <paramref name="accept"/> to take only
+/// matching wheel events (for example, <c>Ctrl+wheel</c> for zoom or horizontal deltas for pan) and let the rest bubble
+/// to the scroll container around the element.
+/// </summary>
+public class WheelState(Func<WheelState, bool>? accept = null)
 {
     /// <summary>The scroll in logical px (positive: content moves up, as for a scroll container).</summary>
     public Vector2 Delta { get; internal set; }
@@ -236,7 +240,7 @@ public class WheelState
     /// Runs before the message goes to <c>Update</c>. Return false to leave the wheel to the scroll container
     /// around the element (no message is sent).
     /// </summary>
-    protected virtual bool OnWheel() => true;
+    protected virtual bool OnWheel() => accept is null || accept(this);
 
     internal bool Fire() => OnWheel();
 }
