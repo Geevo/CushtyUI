@@ -67,6 +67,12 @@ public sealed record Theme
     /// </summary>
     public ColorF AccentFill => Accent.ReadableOn(OnAccent);
 
+    /// <summary>
+    /// The fill of a success badge or button, under <see cref="OnAccent"/> text: <see cref="Success"/> made dark or
+    /// light enough for the text and icon to read at 4.5:1.
+    /// </summary>
+    public ColorF SuccessFill => Success.ReadableOn(OnAccent);
+
     /// <summary>Background and border of text fields, unchecked boxes and select buttons.</summary>
     public ColorF Field { get; init; }
     public ColorF FieldBorder { get; init; }

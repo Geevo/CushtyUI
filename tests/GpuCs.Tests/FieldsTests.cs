@@ -312,7 +312,7 @@ public class FieldsTests
         return culture;
     }
 
-    private static CultureInfo UmAlQura() => CultureWith(new UmAlQuraCalendar());
+    private static CultureInfo HijriUmAlQura() => CultureWith(new UmAlQuraCalendar());
 
     // Shift+Page Down went 12 months on, which from a Hebrew year of 12 into a leap year of 13 lands on the month
     // before the same one: 23 Nisan 5786 went to 23 Adar II 5787. A year on is the same month by name, and from a
@@ -384,7 +384,7 @@ public class FieldsTests
     public async Task ACalendarShowsTheMonthOfItsCulturesCalendar()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new CalendarApp(new DateState(new DateOnly(2026, 1, 1), culture: UmAlQura()));
+        var app = new CalendarApp(new DateState(new DateOnly(2026, 1, 1), culture: HijriUmAlQura()));
         using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 480, Fonts = fonts });
         host.Settle();
         host.Focus("Day", Role.ComboBox);
@@ -405,7 +405,7 @@ public class FieldsTests
     public async Task ADatePastTheCulturesCalendarIsHeldAtItsEnd()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new CalendarApp(new DateState(new DateOnly(2090, 1, 1), culture: UmAlQura()));
+        var app = new CalendarApp(new DateState(new DateOnly(2090, 1, 1), culture: HijriUmAlQura()));
         using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 480, Fonts = fonts });
         host.Settle();
         await Assert.That(app.Date.Value).IsEqualTo(new DateOnly(2077, 11, 16));

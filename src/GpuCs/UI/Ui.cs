@@ -897,6 +897,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             return button.Padding(6, 4).TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
         }
 
+        if (kind == ButtonKind.Ghost)
+        {
+            return button.Padding(8, 6).TextColor(Theme.Text).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
+        }
+
         ColorF fill = kind switch
         {
             ButtonKind.Primary => Theme.AccentFill,
@@ -935,6 +940,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         {
             button.Padding(bare ? 4 : 6, 4).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
             text = Theme.AccentText;
+        }
+        else if (kind == ButtonKind.Ghost)
+        {
+            button.Padding(bare ? 6 : 8, 6).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
         }
         else
         {

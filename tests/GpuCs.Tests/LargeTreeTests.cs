@@ -98,9 +98,9 @@ public class LargeTreeTests
                 {
                     result = work();
                 }
-                catch (Exception e)
+                catch (Exception error)
                 {
-                    failed = e;
+                    failed = error;
                 }
             },
             64 * 1024 * 1024);

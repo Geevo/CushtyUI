@@ -203,11 +203,11 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
         {
             using (Row(role: Role.Button, label: "Saved")
                 .Height(44).Pad(18, 0).Gap(8).ItemsCenter()
-                .Fill(Colors.Success).Radius(22).Morph(7001)
+                .Fill(Colors.SuccessFill).Radius(22).Morph(7001)
                 .OnClick(ResetSaveCommand))
             {
-                Icon(Look.Check).Size(18).TextColor(new ColorF(1, 1, 1));
-                Text("Saved").Bold().TextColor(new ColorF(1, 1, 1));
+                Icon(Look.Check).Decorative().Size(18).TextColor(Colors.OnAccent);
+                Text("Saved").Decorative().Bold().TextColor(Colors.OnAccent);
             }
         }
         else

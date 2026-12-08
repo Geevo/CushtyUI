@@ -127,7 +127,7 @@ means the dialog's element (`click "Refund" button`).
   `new StyledRun(start, length, (int)kind)`, then `ui.Paragraph(_code, looks).Wrap()` with
   `ReadOnlySpan<SpanLook> looks = [new(t.Text), new(t.Accent, Bold: true), ...]` a kind each; the same text costs
   a render nothing.
-- Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link)`, `Button(Icons.Back, "Orders", BackCommand)`
+- Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text add
   `.Label("Close")`), `Checkbox Switch Radio RadioGroup
   Segmented Slider Select ComboBox CommandPalette TextField PasswordField NumberField DateField ColorField Chip ChipField Tabs Tab
@@ -213,8 +213,8 @@ means the dialog's element (`click "Refund" button`).
   cells rather than rows, the arrow keys moving across and down; read the cell from `FocusRow` and `FocusColumn`.
   A list read a page at a time: `MoreToLoad = true`, and on `TableAction.LoadMore` fetch the next rows (`Run`),
   then raise the count and set `MoreToLoad` and `Loading = false`; a row with a spinner shows while they come.
-- Theme colours (`ui.Theme`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
-  OnAccent Error ErrorFill Success Warning Field FieldBorder Hover Pressed Stripe Selection FocusRing
+- Theme colours (`Colors`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
+  OnAccent Error ErrorFill Success SuccessFill Warning Field FieldBorder Hover Pressed Stripe Selection FocusRing
   Scrim`;
   `theme.Readable(text, fill, under)` for a colour of your own that has to read. A scrollbar easier to grab:
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;

@@ -248,7 +248,7 @@ public enum GradientKind : byte
 /// How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent
 /// text, no fill until hovered: "Manage billing", "Forgot password?").
 /// </summary>
-public enum ButtonKind : byte { Standard, Primary, Destructive, Link }
+public enum ButtonKind : byte { Standard, Primary, Destructive, Link, Ghost }
 
 /// <summary>
 /// The look of glass (<c>.Glass()</c>): what is behind the element shows through, blurred, saturated and tinted, bent
