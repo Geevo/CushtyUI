@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Text.FreeType\GpuCs.Text.FreeType.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>

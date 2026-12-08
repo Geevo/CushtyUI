@@ -5,5 +5,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GpuCs.Tests" />
     <InternalsVisibleTo Include="GpuCs.Desktop" />
+    <InternalsVisibleTo Include="GpuCs.Web" />
   </ItemGroup>
 </Project>

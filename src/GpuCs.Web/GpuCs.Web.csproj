@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>GpuCs.Web</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <InternalsVisibleTo Include="GpuCs.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="wwwroot\gpucs-web.mjs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

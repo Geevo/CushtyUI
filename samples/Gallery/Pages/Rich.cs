@@ -298,6 +298,7 @@ public static class GalleryFonts
     public static FontId? SerifItalic;
     public static FontId? SerifBoldItalic;
 
+#if !BROWSER
     private static readonly string[] SerifFiles =
     [
         "/usr/share/fonts/google-noto/NotoSerif-{0}.ttf",
@@ -330,4 +331,5 @@ public static class GalleryFonts
         string path = string.Format(pattern, face);
         return File.Exists(path) ? fonts.Add(path) : null;
     }
+#endif
 }

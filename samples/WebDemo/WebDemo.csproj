@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmMainJSPath>wwwroot\main.mjs</WasmMainJSPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Web.BrowserWasm\GpuCs.Web.BrowserWasm.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\src\GpuCs.Web\wwwroot\gpucs-web.mjs" Link="wwwroot\gpucs-web.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\GpuCs.Web.BrowserWasm\wwwroot\browserwasm-bridge.mjs" Link="wwwroot\browserwasm-bridge.mjs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,324 @@
+using GpuCs.Compositing;
+using GpuCs.Desktop;
+using GpuCs.Motion;
+using GpuCs.Platform;
+using GpuCs.Rendering;
+using GpuCs.Text;
+using GpuCs.UI;
+
+namespace GpuCs.Web;
+
+/// <summary>
+/// Single-threaded cooperative <c>requestAnimationFrame</c> host that runs any standard <see cref="DesktopApp"/> /
+/// <see cref="UiApp"/> (such as the full 24-page Gallery) unmodified on WebAssembly + WebGPU through any
+/// <see cref="IWebBridge"/> provider. Idle = 0 <c>rAF</c> ticks.
+/// </summary>
+public sealed class WebAppHost : IDisposable
+{
+    private sealed class WebClock : AnimationClock
+    {
+        public double Current { get; set; }
+        public override double Now => Current;
+        public override double FromStopwatchTimestamp(long timestamp) => Current;
+    }
+
+    private sealed class WebTextInput(IWebBridge bridge) : ITextInputHost
+    {
+        private string _clipboard = "";
+
+        public void StartTextInput()
+        {
+        }
+
+        public void StopTextInput()
+        {
+        }
+
+        public void SetTextInputArea(RectF area, float caretX)
+        {
+        }
+
+        public void SetClipboardText(ReadOnlySpan<char> text)
+        {
+            _clipboard = text.ToString();
+            bridge.SetClipboardText(_clipboard);
+        }
+
+        public int GetClipboardText(ref char[] buffer)
+        {
+            if (_clipboard.Length == 0)
+            {
+                return 0;
+            }
+
+            if (buffer.Length < _clipboard.Length)
+            {
+                buffer = new char[_clipboard.Length];
+            }
+
+            _clipboard.CopyTo(0, buffer, 0, _clipboard.Length);
+            return _clipboard.Length;
+        }
+
+        public void SetCursor(PointerCursor cursor) => bridge.SetCursor(cursor);
+    }
+
+    private readonly DesktopApp _app;
+    private readonly IWebBridge _bridge;
+    private readonly WebClock _clock = new();
+    private readonly CommandQueue _queue = new(16384, growable: true);
+    private readonly PresentationSnapshot _snapshot = new();
+    private readonly WebTextEngine _textEngine;
+    private readonly GlyphCache _glyphs;
+    private readonly Compositor _compositor;
+    private readonly Scene.Scene _scene = new();
+    private readonly UiContext _ui;
+    private readonly WebGpuRenderer _renderer;
+
+    private bool _started;
+    private bool _animating;
+    private bool _rafScheduled;
+
+    public WebAppHost(
+        DesktopApp app,
+        IWebBridge bridge,
+        float logicalWidth,
+        float logicalHeight,
+        float scale = 1f,
+        bool darkMode = true)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(bridge);
+
+        _app = app;
+        _bridge = bridge;
+        _clock.Current = _bridge.NowSeconds();
+
+        float width = MathF.Max(1f, logicalWidth);
+        float height = MathF.Max(1f, logicalHeight);
+        float dpr = MathF.Max(0.5f, scale);
+        int pixelW = (int)MathF.Round(width * dpr);
+        int pixelH = (int)MathF.Round(height * dpr);
+
+        _textEngine = new WebTextEngine(_bridge);
+        _glyphs = new GlyphCache(_textEngine, initialSize: 512, maxSize: 4096);
+        _compositor = new Compositor(_glyphs);
+        _compositor.Apply(CompositorCommand.Viewport(pixelW, pixelH, dpr, _clock.Current));
+
+        _ui = new UiContext(_queue, _snapshot, _clock)
+        {
+            Width = width,
+            Height = height,
+            Scale = dpr,
+            Shaper = _textEngine,
+            TextInput = new WebTextInput(_bridge),
+            SystemTheme = darkMode ? SystemTheme.Dark : SystemTheme.Light,
+        };
+
+        _renderer = new WebGpuRenderer(_bridge, pixelW, pixelH);
+        ScheduleFrame();
+    }
+
+    public int FramesRendered { get; private set; }
+    public bool IsFrameScheduled => _rafScheduled;
+
+    public void OnFrame(double nowSeconds)
+    {
+        _rafScheduled = false;
+        _clock.Current = nowSeconds;
+
+        if (!_started)
+        {
+            _started = true;
+            _app.OnStart(_ui);
+            _ui.Commit();
+        }
+        else if (nowSeconds >= _app.NextTimer(_ui))
+        {
+            _app.OnTimer(_ui);
+            _ui.Commit();
+        }
+
+        DrainCommands();
+        _animating = _compositor.Tick(nowSeconds);
+        _compositor.WriteSnapshot(_snapshot, nowSeconds);
+        _compositor.BuildScene(_scene, nowSeconds);
+
+        FrameStatus status = _renderer.BeginFrame();
+        if (status == FrameStatus.SurfaceReconfigured)
+        {
+            _renderer.BeginFrame();
+        }
+
+        if (status != FrameStatus.DeviceLost)
+        {
+            _renderer.EndFrame(_scene, _compositor.Background, _ui.Scale, _glyphs);
+            FramesRendered++;
+        }
+
+        if (_animating || !double.IsPositiveInfinity(_app.NextTimer(_ui)))
+        {
+            ScheduleFrame();
+        }
+    }
+
+    public void OnResize(float logicalWidth, float logicalHeight, float scale)
+    {
+        _clock.Current = _bridge.NowSeconds();
+        float width = MathF.Max(1f, logicalWidth);
+        float height = MathF.Max(1f, logicalHeight);
+        float dpr = MathF.Max(0.5f, scale);
+        int pixelW = (int)MathF.Round(width * dpr);
+        int pixelH = (int)MathF.Round(height * dpr);
+
+        _ui.Width = width;
+        _ui.Height = height;
+        _ui.Scale = dpr;
+        _compositor.Apply(CompositorCommand.Viewport(pixelW, pixelH, dpr, _clock.Current));
+        _renderer.Resize(pixelW, pixelH);
+
+        if (_started)
+        {
+            _app.OnResize(_ui);
+            _ui.Commit();
+            DrainCommands();
+            _compositor.WriteSnapshot(_snapshot, _clock.Current);
+        }
+
+        ScheduleFrame();
+    }
+
+    public void OnPointerMove(float x, float y)
+    {
+        var ev = new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y };
+        DispatchEvent(in ev);
+    }
+
+    public void OnPointerDown(float x, float y, int button, int clicks, KeyModifiers modifiers)
+    {
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            X = x,
+            Y = y,
+            Button = button switch
+            {
+                0 => PointerButton.Left,
+                1 => PointerButton.Middle,
+                2 => PointerButton.Right,
+                _ => PointerButton.Left,
+            },
+            Clicks = (byte)Math.Clamp(clicks, 1, 255),
+            Modifiers = modifiers,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnPointerUp(float x, float y, int button, KeyModifiers modifiers)
+    {
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerUp,
+            X = x,
+            Y = y,
+            Button = button switch
+            {
+                0 => PointerButton.Left,
+                1 => PointerButton.Middle,
+                2 => PointerButton.Right,
+                _ => PointerButton.Left,
+            },
+            Modifiers = modifiers,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnWheel(float x, float y, float dx, float dy, KeyModifiers modifiers)
+    {
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.Wheel,
+            X = x,
+            Y = y,
+            DeltaX = dx,
+            DeltaY = dy,
+            Modifiers = modifiers,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnKeyDown(int key, KeyModifiers modifiers, bool repeat)
+    {
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.KeyDown,
+            Key = key,
+            Modifiers = modifiers,
+            Repeat = repeat,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnKeyUp(int key, KeyModifiers modifiers)
+    {
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.KeyUp,
+            Key = key,
+            Modifiers = modifiers,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnTextInput(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
+        ev.SetText(text);
+        DispatchEvent(in ev);
+    }
+
+    public void Dispose()
+    {
+        _renderer.Dispose();
+        _queue.Dispose();
+    }
+
+    private void DispatchEvent(in PlatformEvent platformEvent)
+    {
+        if (!_started)
+        {
+            ScheduleFrame();
+            return;
+        }
+
+        _clock.Current = _bridge.NowSeconds();
+        _app.OnEvent(_ui, in platformEvent);
+        _app.OnEventsHandled(_ui);
+        _ui.Commit();
+        DrainCommands();
+        _compositor.WriteSnapshot(_snapshot, _clock.Current);
+        ScheduleFrame();
+    }
+
+    private void DrainCommands()
+    {
+        while (_queue.TryDequeue(out CompositorCommand command))
+        {
+            _compositor.Apply(in command);
+        }
+    }
+
+    private void ScheduleFrame()
+    {
+        if (!_rafScheduled)
+        {
+            _rafScheduled = true;
+            _bridge.RequestAnimationFrame();
+        }
+    }
+}

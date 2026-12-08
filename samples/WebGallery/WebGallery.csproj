@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmMainJSPath>wwwroot\main.mjs</WasmMainJSPath>
+    <RootNamespace>Gallery</RootNamespace>
+    <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="GpuCs" />
+    <Using Include="GpuCs.Desktop" />
+    <Using Include="GpuCs.Imaging" />
+    <Using Include="GpuCs.Motion" />
+    <Using Include="GpuCs.Platform" />
+    <Using Include="GpuCs.Text" />
+    <Using Include="GpuCs.UI" />
+    <Using Include="GpuCs.UI.Element&lt;GpuCs.Desktop.Command&gt;" Alias="Element" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Web.BrowserWasm\GpuCs.Web.BrowserWasm.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Gallery\GalleryApp.cs" Link="GalleryApp.cs" />
+    <Compile Include="..\Gallery\Look.cs" Link="Look.cs" />
+    <Compile Include="..\Gallery\Parts.cs" Link="Parts.cs" />
+    <Compile Include="..\Gallery\SampleData.cs" Link="SampleData.cs" />
+    <Compile Include="..\Gallery\CodeBehind.cs" Link="CodeBehind.cs" />
+    <Compile Include="..\Gallery\Pages\*.cs" Link="Pages\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Pages\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\src\GpuCs.Web\wwwroot\gpucs-web.mjs" Link="wwwroot\gpucs-web.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\GpuCs.Web.BrowserWasm\wwwroot\browserwasm-bridge.mjs" Link="wwwroot\browserwasm-bridge.mjs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
