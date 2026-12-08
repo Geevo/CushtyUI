@@ -1,0 +1,43 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct BlurPass {
+    float2 inv_src;
+    float2 dir;
+    float sigma;
+    float radius;
+    float2 max_uv;
+};
+
+struct VsOut {
+    float4 position [[position]];
+};
+
+fragment float4 fs_main(
+    VsOut input [[stage_in]],
+    constant BlurPass& pass_data [[buffer(0)]],
+    texture2d<float> src [[texture(0)]],
+    sampler samp [[sampler(0)]])
+{
+    BlurPass p = pass_data;
+    if (p.sigma <= 0.0) {
+        return src.sample(samp, min(input.position.xy * 2.0 * p.inv_src, p.max_uv), level(0.0));
+    }
+
+    float2 uv = input.position.xy * p.inv_src;
+    float2 step_uv = p.dir * p.inv_src;
+    float k = -0.5 / (p.sigma * p.sigma);
+    float4 sum = src.sample(samp, min(uv, p.max_uv), level(0.0));
+    float total = 1.0;
+    for (float i = 1.0; i <= p.radius; i += 2.0) {
+        float w0 = exp(i * i * k);
+        float w1 = exp((i + 1.0) * (i + 1.0) * k);
+        float w = w0 + w1;
+        float o = (i * w0 + (i + 1.0) * w1) / w;
+        sum += (src.sample(samp, min(uv + step_uv * o, p.max_uv), level(0.0))
+            + src.sample(samp, min(uv - step_uv * o, p.max_uv), level(0.0))) * w;
+        total += 2.0 * w;
+    }
+
+    return sum / total;
+}

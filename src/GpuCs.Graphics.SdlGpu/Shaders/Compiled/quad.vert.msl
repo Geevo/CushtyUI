@@ -1,0 +1,86 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Globals {
+    float2 viewport;
+    float scale;
+    uint first_quad;
+    float2 origin;
+    float2 _pad2;
+};
+
+struct Quad {
+    float4 bounds;
+    float4 radii;
+    float4 background;
+    float4 border_color;
+    float4 clip;
+    float4 params;
+    float4 extra;
+    float4 clip_radii;
+};
+
+struct Transform {
+    float4 linear_part;
+    float4 translation;
+    float4 screen_clip;
+};
+
+struct VsOut {
+    float4 position [[position]];
+    float2 pixel;
+    uint instance [[flat]];
+    float2 local;
+};
+
+vertex VsOut vs_main(
+    uint vi [[vertex_id]],
+    uint ii [[instance_id]],
+    constant Globals& globals [[buffer(0)]],
+    device const Quad* quads [[buffer(1)]],
+    device const Transform* transforms [[buffer(2)]])
+{
+    uint qi = globals.first_quad + ii;
+    Quad q = quads[qi];
+    float s = globals.scale;
+    float2 corner = float2(float(vi & 1u), float(vi >> 1u));
+    bool glyph = q.params.z > 0.5 && q.params.z < 2.5 && q.params.w == 0.0;
+    float fringe = glyph ? 0.0 : 1.0;
+    if (q.params.z > 3.5 && q.params.z < 4.5) {
+        fringe = ceil(3.0 * q.params.x * s) + 1.0;
+    }
+
+    uint ti = uint(q.extra.x);
+    VsOut output;
+    float2 pixel;
+    if (ti == 0u) {
+        float2 p0 = (glyph ? round(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
+        float2 p1 = p0 + (glyph ? round(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
+        float2 c0 = floor(q.clip.xy * s);
+        float2 c1 = ceil((q.clip.xy + q.clip.zw) * s);
+        p0 = max(p0, c0);
+        p1 = max(p0, min(p1, c1));
+        pixel = mix(p0, p1, corner);
+        output.local = pixel;
+    } else {
+        Transform t = transforms[ti];
+        float2 stretch = max(float2(length(t.linear_part.xy), length(t.linear_part.zw)), float2(1e-4, 1e-4));
+        float2 reach = float2(0.0, 0.0);
+        if (q.params.z > 3.5 && q.params.z < 4.5) {
+            float r = ceil(3.0 * q.params.x * s);
+            reach = float2(r, r);
+        }
+
+        float2 f = reach + float2(1.0, 1.0) / stretch;
+        float2 local = q.bounds.xy * s - f + corner * (q.bounds.zw * s + 2.0 * f);
+        float2 l = local / s;
+        pixel = (l.x * t.linear_part.xy + l.y * t.linear_part.zw + t.translation.xy) * s;
+        output.local = local;
+    }
+
+    float2 ndc = (pixel + globals.origin) / globals.viewport * 2.0 - 1.0;
+    output.position = float4(ndc.x, -ndc.y, 0.0, 1.0);
+    output.pixel = pixel;
+    output.instance = qi;
+    return output;
+}

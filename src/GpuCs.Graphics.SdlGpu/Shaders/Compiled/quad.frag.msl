@@ -1,0 +1,771 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Globals {
+    float2 viewport;
+    float scale;
+    uint first_quad;
+    float2 origin;
+    float2 _pad2;
+};
+
+struct Quad {
+    float4 bounds;
+    float4 radii;
+    float4 background;
+    float4 border_color;
+    float4 clip;
+    float4 params;
+    float4 extra;
+    float4 clip_radii;
+};
+
+struct Transform {
+    float4 linear_part;
+    float4 translation;
+    float4 screen_clip;
+};
+
+struct Glass {
+    float4 lens;
+    float4 look;
+    float4 text;
+    float4 rim;
+    float4 surface;
+};
+
+struct Liquid {
+    float4 rect;
+    float4 fill;
+    float4 params;
+};
+
+struct VsOut {
+    float4 position [[position]];
+    float2 pixel;
+    uint instance [[flat]];
+    float2 local;
+};
+
+static float rounded_box_sdf(float2 p, float2 half_size, float radius) {
+    float2 d = abs(p) - half_size + float2(radius, radius);
+    return length(max(d, float2(0.0, 0.0))) + min(max(d.x, d.y), 0.0) - radius;
+}
+
+static float4 glyph_texel(texture2d<float> t, int2 base_coord, int2 size, int2 i) {
+    if (any(i < int2(0, 0)) || any(i >= size)) {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+
+    return t.read(uint2(base_coord + i), 0);
+}
+
+static float4 glyph_bilinear(texture2d<float> t, int2 base_coord, int2 size, float2 uv) {
+    float2 p = uv - float2(0.5, 0.5);
+    int2 i = int2(floor(p));
+    float2 f = p - floor(p);
+    float4 top = mix(glyph_texel(t, base_coord, size, i), glyph_texel(t, base_coord, size, i + int2(1, 0)), f.x);
+    float4 bottom = mix(glyph_texel(t, base_coord, size, i + int2(0, 1)), glyph_texel(t, base_coord, size, i + int2(1, 1)), f.x);
+    return mix(top, bottom, f.y);
+}
+
+static float corner_radius(Quad q, float2 p, float2 half_size, float s) {
+    float r = (p.x >= 0.0) ? q.radii.z : q.radii.w;
+    if (p.y < 0.0) {
+        r = (p.x >= 0.0) ? q.radii.y : q.radii.x;
+    }
+
+    return min(r * s, min(half_size.x, half_size.y));
+}
+
+static float4 image_sample(texture2d<float> image_atlas, float4 src, float2 uv) {
+    float2 lo = src.xy + float2(0.5, 0.5);
+    float2 hi = max(lo, src.xy + src.zw - float2(0.5, 0.5));
+    float2 p = clamp(uv, lo, hi) - float2(0.5, 0.5);
+    int2 i = int2(floor(p));
+    float2 f = p - floor(p);
+    int2 last = int2(floor(hi - float2(0.5, 0.5)));
+    int2 j = min(i + int2(1, 1), last);
+    float4 top = mix(image_atlas.read(uint2(i), 0), image_atlas.read(uint2(j.x, i.y), 0), f.x);
+    float4 bottom = mix(image_atlas.read(uint2(i.x, j.y), 0), image_atlas.read(uint2(j), 0), f.x);
+    return mix(top, bottom, f.y);
+}
+
+static float2 erf2(float2 x) {
+    float2 s = sign(x);
+    float2 a = abs(x);
+    float2 r = 1.0 + (0.278393 + (0.230389 + 0.078108 * (a * a)) * a) * a;
+    r = r * r;
+    return s - s / (r * r);
+}
+
+static float gaussian(float x, float sigma) {
+    return exp(-(x * x) / (2.0 * sigma * sigma)) / (2.50662827 * sigma);
+}
+
+static float shadow_x(float x, float y, float sigma, float corner, float2 half_size) {
+    float delta = min(half_size.y - corner - abs(y), 0.0);
+    float curved = half_size.x - corner + sqrt(max(0.0, corner * corner - delta * delta));
+    float2 integral = 0.5 + 0.5 * erf2((x + float2(-curved, curved)) * (0.70710678 / sigma));
+    return integral.y - integral.x;
+}
+
+static float box_shadow(float2 p, float2 half_size, float sigma, float corner) {
+    float2 d = abs(p);
+    float margin = corner + 3.0 * sigma;
+    if (d.x + margin < half_size.x || d.y + margin < half_size.y) {
+        float inv = 0.70710678 / sigma;
+        float2 ix = 0.5 + 0.5 * erf2((p.x + float2(-half_size.x, half_size.x)) * inv);
+        float2 iy = 0.5 + 0.5 * erf2((p.y + float2(-half_size.y, half_size.y)) * inv);
+        return (ix.y - ix.x) * (iy.y - iy.x);
+    }
+
+    float low = p.y - half_size.y;
+    float high = p.y + half_size.y;
+    float start = clamp(-3.0 * sigma, low, high);
+    float end_y = clamp(3.0 * sigma, low, high);
+    float step = (end_y - start) / 6.0;
+    float y = start + step * 0.5;
+    float value = 0.0;
+    for (int i = 0; i < 6; i++) {
+        value += shadow_x(p.x, p.y - y, sigma, corner, half_size) * gaussian(y, sigma) * step;
+        y += step;
+    }
+
+    return value;
+}
+
+static float dither(float2 pixel) {
+    return (fract(52.9829189 * fract(dot(floor(pixel), float2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+
+static float3 to_linear(float3 c) {
+    float3 lo = c / 12.92;
+    float3 hi = pow(max((c + float3(0.055, 0.055, 0.055)) / 1.055, float3(0.0, 0.0, 0.0)), float3(2.4, 2.4, 2.4));
+    return select(lo, hi, c > float3(0.04045, 0.04045, 0.04045));
+}
+
+static float3 to_srgb(float3 c) {
+    float3 lo = c * 12.92;
+    float3 hi = 1.055 * pow(max(c, float3(0.0, 0.0, 0.0)), float3(1.0 / 2.4, 1.0 / 2.4, 1.0 / 2.4)) - float3(0.055, 0.055, 0.055);
+    return select(lo, hi, c > float3(0.0031308, 0.0031308, 0.0031308));
+}
+
+static float luminance(float3 lin) {
+    return dot(lin, float3(0.2126, 0.7152, 0.0722));
+}
+
+static float4 sample_backdrop(
+    constant Globals& globals,
+    texture2d_array<float> backdrop,
+    sampler backdrop_sampler,
+    float2 window_px,
+    int layer_idx)
+{
+    float2 size = float2(backdrop.get_width(), backdrop.get_height());
+    float2 last = (ceil(globals.viewport * 0.5) - 0.5) / size;
+    float2 uv = min((window_px + globals.origin) / (2.0 * size), last);
+    return backdrop.sample(backdrop_sampler, uv, uint(layer_idx), level(0.0));
+}
+
+static float bump_hash(float2 p) {
+    float2 q = fract(p * float2(123.34, 456.21));
+    q += dot(q, q + 45.32);
+    return fract(q.x * q.y);
+}
+
+static float bump_noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(bump_hash(i), bump_hash(i + float2(1.0, 0.0)), u.x),
+        mix(bump_hash(i + float2(0.0, 1.0)), bump_hash(i + float2(1.0, 1.0)), u.x),
+        u.y);
+}
+
+static float bump_height(float2 p) {
+    return bump_noise(p) * 0.65 + bump_noise(p * 2.3 + float2(17.0, 9.0)) * 0.35;
+}
+
+static float4 glass_body(
+    constant Globals& globals,
+    device const Transform* transforms,
+    texture2d_array<float> backdrop,
+    sampler backdrop_sampler,
+    Glass g, float4 tint, float2 pixel, float dist, float2 n, float2 from_centre, float s, uint ti)
+{
+    float inside = max(-dist, 0.0);
+    float x = clamp(1.0 - inside / max(g.lens.z * s, 1.0), 0.0, 1.0);
+    float bend = g.lens.y * s * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+    float slope = x / sqrt(max(1.0 - x * x, 0.04));
+    float3 normal3 = normalize(float3(n * slope, 1.0));
+    float2 off = n * bend - from_centre * g.look.w;
+    if (ti != 0u) {
+        Transform t = transforms[ti];
+        off = off.x * t.linear_part.xy + off.y * t.linear_part.zw;
+    }
+
+    float facet = 0.0;
+    if (g.surface.y > 0.0) {
+        float2 bp = pixel / max(g.surface.z * s, 2.0);
+        float e = 0.3;
+        float2 slope2 = float2(
+            bump_height(bp + float2(e, 0.0)) - bump_height(bp - float2(e, 0.0)),
+            bump_height(bp + float2(0.0, e)) - bump_height(bp - float2(0.0, e))) / (2.0 * e);
+        off += slope2 * g.surface.y * s;
+        float3 bump_normal = normalize(float3(-slope2 * 1.2, 1.0));
+        facet = pow(max(dot(bump_normal, normalize(float3(-0.45, -0.45, 0.77))), 0.0), 16.0);
+    }
+
+    float4 b;
+    int layer_idx = int(g.look.z);
+    if (layer_idx < 0) {
+        b = float4(0.0, 0.0, 0.0, 0.0);
+    } else if (g.lens.w > 0.0 && bend > 0.01) {
+        float2 split = off * g.lens.w;
+        float4 red = sample_backdrop(globals, backdrop, backdrop_sampler, pixel + off + split, layer_idx);
+        float4 green = sample_backdrop(globals, backdrop, backdrop_sampler, pixel + off, layer_idx);
+        float4 blue = sample_backdrop(globals, backdrop, backdrop_sampler, pixel + off - split, layer_idx);
+        b = float4(red.r, green.g, blue.b, green.a);
+    } else {
+        b = sample_backdrop(globals, backdrop, backdrop_sampler, pixel + off, layer_idx);
+    }
+
+    float lum = dot(b.rgb, float3(0.2126, 0.7152, 0.0722));
+    b = float4(clamp(mix(float3(lum, lum, lum), b.rgb, g.look.x), float3(0.0, 0.0, 0.0), float3(b.a, b.a, b.a)), b.a);
+    b = float4(mix(b.rgb, g.rim.rgb * b.a, g.surface.x), b.a);
+    float4 color = tint + b * (1.0 - tint.a);
+    if (layer_idx < 0) {
+        color = float4(tint.rgb / max(tint.a, 1e-4), 1.0);
+    }
+
+    if (g.surface.y > 0.0) {
+        color = float4(mix(color.rgb, g.rim.rgb * color.a, clamp(facet * 0.45 * g.rim.a, 0.0, 1.0)), color.a);
+    }
+
+    if (g.surface.w > 0.0) {
+        float grain = (bump_hash(pixel + float2(7.0, 3.0)) - 0.5) * g.surface.w;
+        color = float4(clamp(color.rgb + float3(grain, grain, grain) * color.a, float3(0.0, 0.0, 0.0), float3(color.a, color.a, color.a)), color.a);
+    }
+
+    float facing = dot(n, float2(-0.70710678, -0.70710678));
+    float corner = pow(abs(facing), 6.0);
+    float3 half_v = float3(-0.343, -0.343, 0.874);
+    float spec = pow(max(dot(normal3, half_v), 0.0), 24.0);
+    float back = pow(max(dot(normal3 * float3(-1.0, -1.0, 1.0), half_v), 0.0), 24.0) * 0.5;
+    float sheen = g.rim.a * (0.9 * (spec + back) * corner * x + 0.22 * x * x * x);
+    color = float4(mix(color.rgb, g.rim.rgb * color.a, clamp(sheen, 0.0, 1.0)), color.a);
+
+    float keep = (g.lens.y > 0.0) ? smoothstep(2.0 * s, 10.0 * s, inside) : 1.0;
+    if (g.look.y > 0.0 && g.text.a > 0.0 && color.a > 0.0 && keep > 0.0) {
+        float4 before = color;
+        float tl = luminance(to_linear(g.text.rgb));
+        float3 lin = to_linear(color.rgb / color.a);
+        float l = luminance(lin);
+        float k = g.look.y * 1.02;
+        if ((tl + 0.05) / 0.05 >= 1.05 / (tl + 0.05)) {
+            float lmax = max((tl + 0.05) / k - 0.05, 0.0);
+            if (l > lmax) {
+                lin = lin * (lmax / l);
+            }
+        } else {
+            float lmin = min((tl + 0.05) * k - 0.05, 1.0);
+            if (l < lmin) {
+                lin = float3(1.0, 1.0, 1.0) - (float3(1.0, 1.0, 1.0) - lin) * ((1.0 - lmin) / max(1.0 - l, 1e-4));
+            }
+        }
+
+        color = mix(before, float4(to_srgb(clamp(lin, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0))) * color.a, color.a), keep);
+    }
+
+    float rim_t = clamp(1.0 - inside / (1.25 * s), 0.0, 1.0);
+    float rim = g.rim.a * rim_t * rim_t * (0.3 + 0.7 * corner);
+    return float4(mix(color.rgb, g.rim.rgb * color.a, clamp(rim, 0.0, 1.0)), color.a);
+}
+
+static float4 shade_glass(
+    constant Globals& globals,
+    device const Transform* transforms,
+    device const Glass* glasses,
+    texture2d_array<float> backdrop,
+    sampler backdrop_sampler,
+    Quad q, float2 pixel, float2 at, float aa, float s, uint ti)
+{
+    float2 half_size = q.bounds.zw * s * 0.5;
+    float2 p = at - (q.bounds.xy * s + half_size);
+    float r = corner_radius(q, p, half_size, s);
+    float dist = rounded_box_sdf(p, half_size, r);
+    float coverage = clamp(0.5 - dist * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard_fragment();
+    }
+
+    Glass g = glasses[uint(q.extra.y)];
+    float e = 0.5;
+    float2 grad = float2(
+        rounded_box_sdf(p + float2(e, 0.0), half_size, r) - rounded_box_sdf(p - float2(e, 0.0), half_size, r),
+        rounded_box_sdf(p + float2(0.0, e), half_size, r) - rounded_box_sdf(p - float2(0.0, e), half_size, r));
+    float2 n = grad / max(length(grad), 1e-6);
+    float4 tint = float4(q.background.rgb * q.background.a, q.background.a);
+    float4 color = glass_body(globals, transforms, backdrop, backdrop_sampler, g, tint, pixel, dist, n, p, s, ti);
+
+    float border_width = q.params.x * s;
+    if (border_width > 0.0) {
+        float inner = rounded_box_sdf(p, half_size - float2(border_width, border_width), max(r - border_width, 0.0));
+        float border_t = clamp(0.5 + inner * aa, 0.0, 1.0);
+        float4 border = float4(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+    }
+
+    float d = dither(pixel);
+    color = float4(clamp(color.rgb + float3(d, d, d) * color.a, float3(0.0, 0.0, 0.0), float3(color.a, color.a, color.a)), color.a);
+    return color * (coverage * q.params.y);
+}
+
+static float smin(float a, float b, float k) {
+    if (k <= 0.0) {
+        return min(a, b);
+    }
+
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+static float liquid_shape_sdf(Liquid l, float2 at, float s) {
+    float2 half_size = l.rect.zw * s * 0.5;
+    float r = min(l.params.x * s, min(half_size.x, half_size.y));
+    return rounded_box_sdf(at - (l.rect.xy * s + half_size), half_size, r);
+}
+
+static float liquid_sdf(device const Liquid* liquids, Quad q, float2 at, float s) {
+    uint start = uint(q.extra.z);
+    uint count = uint(q.extra.w);
+    float k = q.radii.x * s;
+    float d = liquid_shape_sdf(liquids[start], at, s);
+    for (uint i = 1u; i < count; i++) {
+        d = smin(d, liquid_shape_sdf(liquids[start + i], at, s), k);
+    }
+
+    return d;
+}
+
+static float4 shade_liquid(
+    constant Globals& globals,
+    device const Transform* transforms,
+    device const Glass* glasses,
+    device const Liquid* liquids,
+    texture2d_array<float> backdrop,
+    sampler backdrop_sampler,
+    Quad q, float2 pixel, float2 at, float aa, float s, uint ti)
+{
+    uint start = uint(q.extra.z);
+    uint count = uint(q.extra.w);
+    float k = q.radii.x * s;
+    float d = 1e9;
+    float dmin = 1e9;
+    for (uint i = 0u; i < count; i++) {
+        float di = liquid_shape_sdf(liquids[start + i], at, s);
+        d = (i == 0u) ? di : smin(d, di, k);
+        dmin = min(dmin, di);
+    }
+
+    float coverage = clamp(0.5 - d * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard_fragment();
+    }
+
+    float falloff = max(k * 0.3, s);
+    float4 fill = float4(0.0, 0.0, 0.0, 0.0);
+    float total = 0.0;
+    for (uint i = 0u; i < count; i++) {
+        Liquid l = liquids[start + i];
+        float w = exp2(-(liquid_shape_sdf(l, at, s) - dmin) / falloff);
+        float a = l.fill.a * l.params.y;
+        fill += float4(l.fill.rgb * a, a) * w;
+        total += w;
+    }
+
+    fill = fill / max(total, 1e-6);
+    float4 color = fill;
+    if (q.extra.y >= 0.0) {
+        float e = 0.5;
+        float2 grad = float2(
+            liquid_sdf(liquids, q, at + float2(e, 0.0), s) - liquid_sdf(liquids, q, at - float2(e, 0.0), s),
+            liquid_sdf(liquids, q, at + float2(0.0, e), s) - liquid_sdf(liquids, q, at - float2(0.0, e), s));
+        float2 n = grad / max(length(grad), 1e-6);
+        color = glass_body(globals, transforms, backdrop, backdrop_sampler, glasses[uint(q.extra.y)], fill, pixel, d, n, float2(0.0, 0.0), s, ti);
+    }
+
+    float dth = dither(pixel);
+    color = float4(clamp(color.rgb + float3(dth, dth, dth) * color.a, float3(0.0, 0.0, 0.0), float3(color.a, color.a, color.a)), color.a);
+    return color * (coverage * q.params.y);
+}
+
+static float4 shade_plot(Quad q, float2 at, float aa, float s) {
+    float2 a = q.radii.xy * s;
+    float2 b = q.radii.zw * s;
+    float2 ab = b - a;
+    float h = clamp(dot(at - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    float d = length(at - a - ab * h) - q.params.x * s * 0.5;
+    float line_cov = clamp(0.5 - d * aa, 0.0, 1.0) * q.background.a;
+    float area = 0.0;
+    float column = floor(at.x);
+    if (q.border_color.a > 0.0 && column >= ceil(a.x - 0.5) && column < ceil(b.x - 0.5)) {
+        float y = mix(a.y, b.y, (at.x - a.x) / max(ab.x, 1e-6));
+        float base_y = q.extra.y * s;
+        float under = clamp((at.y - y) * aa + 0.5, 0.0, 1.0) * clamp((base_y - at.y) * aa + 0.5, 0.0, 1.0);
+        float fade = clamp((base_y - at.y) / max(base_y - q.params.w * s, 1e-4), 0.0, 1.0);
+        area = under * fade * q.border_color.a;
+    }
+
+    float4 c = float4(q.background.rgb * line_cov, line_cov) + float4(q.border_color.rgb * area, area) * (1.0 - line_cov);
+    if (c.a <= 0.0) {
+        discard_fragment();
+    }
+
+    return c * q.params.y;
+}
+
+static float4 shade_arc(Quad q, float2 at, float aa, float s, float2 pixel) {
+    const float tau = 6.28318531;
+    float2 half_size = q.bounds.zw * s * 0.5;
+    float2 p = at - (q.bounds.xy * s + half_size);
+    float width = min(q.params.x * s, min(half_size.x, half_size.y));
+    float radius = min(half_size.x, half_size.y) - width * 0.5;
+    float sweep = q.radii.y;
+    float angle = atan2(p.x, -p.y) - q.radii.x;
+    angle = angle - floor(angle / tau) * tau;
+    float dist;
+    float t;
+    if (sweep >= tau || angle <= sweep) {
+        dist = abs(length(p) - radius) - width * 0.5;
+        t = angle / max(sweep, 1e-4);
+    } else {
+        float2 start_pt = float2(sin(q.radii.x), -cos(q.radii.x)) * radius;
+        float2 end_pt = float2(sin(q.radii.x + sweep), -cos(q.radii.x + sweep)) * radius;
+        float to_start = length(p - start_pt);
+        float to_end = length(p - end_pt);
+        dist = min(to_start, to_end) - width * 0.5;
+        t = (to_end < to_start) ? 1.0 : 0.0;
+    }
+
+    float coverage = clamp(0.5 - dist * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard_fragment();
+    }
+
+    float4 a = float4(q.background.rgb * q.background.a, q.background.a);
+    float4 b = float4(q.border_color.rgb * q.border_color.a, q.border_color.a);
+    float4 c = mix(a, b, clamp(t, 0.0, 1.0));
+    float dth = dither(pixel);
+    c = float4(clamp(c.rgb + float3(dth, dth, dth) * c.a, float3(0.0, 0.0, 0.0), float3(c.a, c.a, c.a)), c.a);
+    return c * (coverage * q.params.y);
+}
+
+static float sided_border(Quad q, float2 p, float2 half_size, float r, float s, float aa) {
+    float4 w = float4(q.params.x, q.extra.y, q.extra.z, q.extra.w) * s;
+    float4 e = float4(
+        w.x <= 0.0 ? -1.0 : w.x,
+        w.y <= 0.0 ? -1.0 : w.y,
+        w.z <= 0.0 ? -1.0 : w.z,
+        w.w <= 0.0 ? -1.0 : w.w);
+    float2 inner_half = max(half_size - float2((e.w + e.y) * 0.5, (e.x + e.z) * 0.5), float2(0.0, 0.0));
+    float2 inner_centre = float2((e.w - e.y) * 0.5, (e.x - e.z) * 0.5);
+    float inner_r = max(r - max(max(w.x, w.z), max(w.y, w.w)), 0.0);
+    float inner = rounded_box_sdf(p - inner_centre, inner_half, inner_r);
+    float t = clamp(0.5 + inner * aa, 0.0, 1.0);
+    float line_kind = q.params.w;
+    if (line_kind < 1.5 || t <= 0.0) {
+        return t;
+    }
+
+    float4 d = float4(p.y + half_size.y, half_size.x - p.x, half_size.y - p.y, p.x + half_size.x);
+    float4 k = float4(
+        w.x <= 0.0 ? 1e9 : d.x / max(w.x, 1e-4),
+        w.y <= 0.0 ? 1e9 : d.y / max(w.y, 1e-4),
+        w.z <= 0.0 ? 1e9 : d.z / max(w.z, 1e-4),
+        w.w <= 0.0 ? 1e9 : d.w / max(w.w, 1e-4));
+    int side = 0;
+    float depth = k.x;
+    if (k.y < depth) { side = 1; depth = k.y; }
+    if (k.z < depth) { side = 2; depth = k.z; }
+    if (k.w < depth) { side = 3; }
+
+    float width = (side == 0) ? w.x : ((side == 1) ? w.y : ((side == 2) ? w.z : w.w));
+    float d_side = (side == 0) ? d.x : ((side == 1) ? d.y : ((side == 2) ? d.z : d.w));
+    bool horizontal = (side == 0 || side == 2);
+    float along = horizontal ? (p.x + half_size.x) : (p.y + half_size.y);
+    float span = horizontal ? (2.0 * half_size.x) : (2.0 * half_size.y);
+    float dash = (line_kind < 2.5) ? (3.0 * width) : width;
+    float n = max(1.0, round((span / dash + 1.0) * 0.5));
+    float period = 2.0 * span / (2.0 * n - 1.0);
+    float f = fract(along / period) * period;
+    float half_period = period * 0.5;
+    if (line_kind < 2.5) {
+        return t * clamp(min(f, half_period - f) + 0.5, 0.0, 1.0);
+    }
+
+    float across = d_side - width * 0.5;
+    float dist = length(float2(f - half_period * 0.5, across));
+    return t * clamp(min(half_period, width) * 0.5 - dist + 0.5, 0.0, 1.0);
+}
+
+static float4 shade(
+    VsOut input,
+    constant Globals& globals,
+    device const Quad* quads,
+    device const Transform* transforms,
+    device const Glass* glasses,
+    device const Liquid* liquids,
+    texture2d<float> atlas,
+    texture2d<float> color_atlas,
+    texture2d<float> image_atlas,
+    texture2d_array<float> backdrop,
+    sampler backdrop_sampler,
+    texture2d<float> layer_tex)
+{
+    Quad q = quads[input.instance];
+    float s = globals.scale;
+    uint ti = uint(q.extra.x);
+    float2 at = input.local;
+    float aa = 1.0;
+
+    float2 clip_min = q.clip.xy * s;
+    float2 clip_max = clip_min + q.clip.zw * s;
+    if (any(at < clip_min) || any(at >= clip_max)) {
+        discard_fragment();
+    }
+
+    if (ti != 0u) {
+        Transform t = transforms[ti];
+        aa = t.translation.z;
+        float2 screen_min = t.screen_clip.xy * s;
+        float2 screen_max = screen_min + t.screen_clip.zw * s;
+        if (any(input.pixel < screen_min) || any(input.pixel >= screen_max)) {
+            discard_fragment();
+        }
+    }
+
+    if (q.params.z > 9.5) {
+        return shade_arc(q, at, aa, s, input.pixel);
+    }
+
+    if (q.params.z > 8.5) {
+        return layer_tex.read(uint2(input.position.xy), 0) * q.params.y;
+    }
+
+    if (q.params.z > 7.5) {
+        return shade_plot(q, at, aa, s);
+    }
+
+    if (q.params.z > 6.5) {
+        return shade_liquid(globals, transforms, glasses, liquids, backdrop, backdrop_sampler, q, input.pixel, at, aa, s, ti);
+    }
+
+    if (q.params.z > 5.5) {
+        return shade_glass(globals, transforms, glasses, backdrop, backdrop_sampler, q, input.pixel, at, aa, s, ti);
+    }
+
+    if (q.params.z > 3.5) {
+        float2 half_size = q.bounds.zw * s * 0.5;
+        float2 p = at - (q.bounds.xy * s + half_size);
+        if (q.params.z > 4.5) {
+            float coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
+            if (coverage <= 0.0) {
+                discard_fragment();
+            }
+
+            float t;
+            if (q.params.w < -0.1) {
+                float2 cell = floor((p + half_size) / (-q.params.w * s));
+                t = (abs(fmod(cell.x + cell.y, 2.0)) > 0.5) ? 1.0 : 0.0;
+            } else if (q.params.w > 2.5) {
+                float2 dir = float2(sin(q.params.x), -cos(q.params.x));
+                float from_start = dot(p, dir) + abs(half_size.x * dir.x) + abs(half_size.y * dir.y);
+                float band = (q.params.w - 2.0) * s;
+                t = (fmod(floor(from_start / band), 2.0) > 0.5) ? 1.0 : 0.0;
+            } else if (q.params.w > 0.5) {
+                float scale_rad = (q.params.w > 1.5) ? 1.0 : 1.41421356;
+                t = length(p / max(half_size * scale_rad, float2(1e-4, 1e-4)));
+            } else {
+                float2 dir = float2(sin(q.params.x), -cos(q.params.x));
+                float len = abs(2.0 * half_size.x * dir.x) + abs(2.0 * half_size.y * dir.y);
+                t = dot(p, dir) / max(len, 1e-4) + 0.5;
+            }
+
+            t = clamp(t, 0.0, 1.0);
+            float4 a = float4(q.background.rgb * q.background.a, q.background.a);
+            float4 b = float4(q.border_color.rgb * q.border_color.a, q.border_color.a);
+            float4 c = mix(a, b, t);
+            float dth = dither(input.pixel);
+            c = float4(clamp(c.rgb + float3(dth, dth, dth) * c.a, float3(0.0, 0.0, 0.0), float3(c.a, c.a, c.a)), c.a);
+            return c * (coverage * q.params.y);
+        }
+
+        float corner = corner_radius(q, p, half_size, s);
+        float spread = q.border_color.z * s;
+        float2 box_half = max(half_size - float2(spread, spread), float2(0.0, 0.0));
+        float2 bp = p + q.border_color.xy * s;
+        float box_corner = max(corner - spread, 0.0);
+        float inside = clamp(
+            0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))) * aa,
+            0.0,
+            1.0);
+        if (inside >= 1.0) {
+            discard_fragment();
+        }
+
+        float sigma = q.params.x * s;
+        float a;
+        if (sigma < 0.05) {
+            a = clamp(0.5 - rounded_box_sdf(p, half_size, corner) * aa, 0.0, 1.0);
+        } else {
+            a = box_shadow(p, half_size, sigma, corner);
+        }
+
+        a = a * (1.0 - inside) * q.background.a * q.params.y;
+        if (a <= 0.0) {
+            discard_fragment();
+        }
+
+        return float4(q.background.rgb * a, a);
+    }
+
+    if (q.params.z > 2.5) {
+        float2 half_size = q.bounds.zw * s * 0.5;
+        float2 p = at - (q.bounds.xy * s + half_size);
+        float coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
+        if (coverage <= 0.0) {
+            discard_fragment();
+        }
+
+        float2 t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
+        float4 c = image_sample(image_atlas, q.border_color, q.border_color.xy + t * q.border_color.zw);
+        return c * (coverage * q.params.y * q.background.a);
+    }
+
+    if (q.params.z > 0.5 && (q.params.w != 0.0 || ti != 0u)) {
+        float2 uv = (at - q.bounds.xy * s) * q.radii.zw / (q.bounds.zw * s);
+        int2 base_coord = int2(q.radii.xy);
+        int2 size = int2(q.radii.zw);
+        if (q.params.z > 1.5) {
+            float4 c = glyph_bilinear(color_atlas, base_coord, size, uv) * (q.background.a * q.params.y);
+            if (c.a <= 0.0) {
+                discard_fragment();
+            }
+
+            return c;
+        }
+
+        float a = glyph_bilinear(atlas, base_coord, size, uv).r * q.background.a * q.params.y;
+        if (a <= 0.0) {
+            discard_fragment();
+        }
+
+        return float4(q.background.rgb * a, a);
+    }
+
+    if (q.params.z > 0.5) {
+        int2 local_coord = clamp(
+            int2(input.position.xy) - int2(round(globals.origin)) - int2(round(q.bounds.xy * s)),
+            int2(0, 0),
+            int2(q.radii.zw) - int2(1, 1));
+        if (q.params.z > 1.5) {
+            float4 c = color_atlas.read(uint2(int2(q.radii.xy) + local_coord), 0) * (q.background.a * q.params.y);
+            if (c.a <= 0.0) {
+                discard_fragment();
+            }
+
+            return c;
+        }
+
+        float a = atlas.read(uint2(int2(q.radii.xy) + local_coord), 0).r * q.background.a * q.params.y;
+        if (a <= 0.0) {
+            discard_fragment();
+        }
+
+        return float4(q.background.rgb * a, a);
+    }
+
+    float2 half_size = q.bounds.zw * s * 0.5;
+    float2 p = at - (q.bounds.xy * s + half_size);
+    float r = corner_radius(q, p, half_size, s);
+    float outer = rounded_box_sdf(p, half_size, r) * aa;
+    float coverage = clamp(0.5 - outer, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard_fragment();
+    }
+
+    float4 color = float4(q.background.rgb * q.background.a, q.background.a);
+    if (q.params.w > 0.5) {
+        float border_t = sided_border(q, p, half_size, r, s, aa);
+        float4 border = float4(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+        return color * (coverage * q.params.y);
+    }
+
+    float border_width = q.params.x * s;
+    if (border_width > 0.0) {
+        float inner = rounded_box_sdf(p, half_size - float2(border_width, border_width), max(r - border_width, 0.0));
+        float border_t = clamp(0.5 + inner * aa, 0.0, 1.0);
+        float4 border = float4(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+    }
+
+    return color * (coverage * q.params.y);
+}
+
+fragment float4 fs_main(
+    VsOut input [[stage_in]],
+    constant Globals& globals [[buffer(0)]],
+    device const Quad* quads [[buffer(1)]],
+    device const Transform* transforms [[buffer(2)]],
+    device const Glass* glasses [[buffer(3)]],
+    device const Liquid* liquids [[buffer(4)]],
+    texture2d<float> atlas [[texture(0)]],
+    sampler atlas_sampler [[sampler(0)]],
+    texture2d<float> color_atlas [[texture(1)]],
+    sampler color_atlas_sampler [[sampler(1)]],
+    texture2d<float> image_atlas [[texture(2)]],
+    sampler image_atlas_sampler [[sampler(2)]],
+    texture2d_array<float> backdrop [[texture(3)]],
+    sampler backdrop_sampler [[sampler(3)]],
+    texture2d<float> layer_tex [[texture(4)]],
+    sampler layer_sampler [[sampler(4)]])
+{
+    (void)atlas_sampler;
+    (void)color_atlas_sampler;
+    (void)image_atlas_sampler;
+    (void)layer_sampler;
+
+    float4 color = shade(
+        input, globals, quads, transforms, glasses, liquids,
+        atlas, color_atlas, image_atlas, backdrop, backdrop_sampler, layer_tex);
+    Quad q = quads[input.instance];
+    if (all(q.clip_radii == float4(0.0, 0.0, 0.0, 0.0))) {
+        return color;
+    }
+
+    float s = globals.scale;
+    float aa = 1.0;
+    uint ti = uint(q.extra.x);
+    if (ti != 0u) {
+        aa = transforms[ti].translation.z;
+    }
+
+    float2 half_size = q.clip.zw * s * 0.5;
+    float2 p = input.local - (q.clip.xy * s + half_size);
+    float r = (p.x >= 0.0) ? q.clip_radii.z : q.clip_radii.w;
+    if (p.y < 0.0) {
+        r = (p.x >= 0.0) ? q.clip_radii.y : q.clip_radii.x;
+    }
+
+    r = min(r * s, min(half_size.x, half_size.y));
+    float coverage = clamp(0.5 - rounded_box_sdf(p, half_size, r) * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard_fragment();
+    }
+
+    return color * coverage;
+}
