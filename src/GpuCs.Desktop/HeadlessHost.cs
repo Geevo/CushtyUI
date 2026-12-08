@@ -26,12 +26,12 @@ public sealed record HeadlessOptions
     public FontLibrary? Fonts { get; init; }
 
     /// <summary>
-    /// Render frames through Dawn into an offscreen texture (needed for <see cref="HeadlessHost.Capture"/>).
+    /// Render frames through SDL_GPU into an offscreen texture (needed for <see cref="HeadlessHost.Capture"/>).
     /// False runs the compositor only: layout, motion, hit testing and semantics, with no GPU at all.
     /// </summary>
     public bool Render { get; init; } = true;
 
-    /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdlgpu|webgpu</c> when Auto).</summary>
+    /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdlgpu</c> when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
 
     /// <summary>Clock time at start (seconds).</summary>
@@ -347,7 +347,7 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
 /// same dispatch the desktop host uses, and each <see cref="Pump"/> applies the app's commands to the
 /// compositor and produces a frame at the manual clock's time. Time only moves when the caller moves
 /// it, so runs are deterministic. With <see cref="HeadlessOptions.Render"/> frames go through the real
-/// Dawn pipeline into an offscreen texture that <see cref="Capture"/> reads back.
+/// GPU pipeline into an offscreen texture that <see cref="Capture"/> reads back.
 /// <para>For tests, benchmarks and agents that drive and inspect an app.</para>
 /// </summary>
 public sealed class HeadlessHost : IDisposable, IWindowSystem

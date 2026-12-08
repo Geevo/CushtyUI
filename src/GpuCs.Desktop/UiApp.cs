@@ -16,7 +16,8 @@ namespace GpuCs.Desktop;
 /// A message value type (an enum or a small struct). It may hold references the app already keeps, such as an id
 /// string, without allocating; build no new strings for messages in <see cref="Render"/>.
 /// </typeparam>
-public abstract partial class UiApp<TMsg> : DesktopApp, IUiHost<TMsg>, ISemanticActions, IInspected, IReloadable where TMsg : struct
+public abstract partial class UiApp<TMsg> : DesktopApp, IUiHost<TMsg>, ISemanticActions, IInspected, IReloadable
+    where TMsg : struct
 {
     private UiContext? _context;
     private readonly Ui<TMsg> _ui = new();

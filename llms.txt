@@ -1,7 +1,7 @@
 # gpu-cs
 
-> A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. SDL3 for windows and input, Dawn
-> (WebGPU) for drawing, springs on a render thread. Apps describe the window from state in `Render(ui)`, a
+> A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. SDL3 for windows, input and
+> drawing (SDL_GPU), springs on a render thread. Apps describe the window from state in `Render(ui)`, a
 > container's children nested in its `using` block and its settings chained after the call, and change state in
 > `[Command]` methods; steady frames allocate nothing.
 

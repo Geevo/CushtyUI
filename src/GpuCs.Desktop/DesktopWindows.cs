@@ -29,7 +29,7 @@ internal sealed class DesktopWindow
 
 /// <summary>
 /// The desktop host's windows. Opening and closing happen between batches (<see cref="ApplyPending"/>), so the
-/// list never changes while the loop walks it. Each window has its own render thread and Dawn device; fonts and
+/// list never changes while the loop walks it. Each window has its own render thread and GPU device; fonts and
 /// the shaper are shared on the app thread, each render thread rasterizes with its own FreeType instance.
 /// </summary>
 internal sealed class DesktopWindows(

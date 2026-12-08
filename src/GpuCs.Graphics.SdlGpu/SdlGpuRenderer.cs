@@ -78,7 +78,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
     private nint _sceneTexture;  // Windowed glass scratch target (swapchain is write-only in SDL_GPU)
     private uint _sceneWidth, _sceneHeight;
 
-    // Offscreen in-flight fence ring (caps queued frames to 2, matching Dawn's memory cap)
+    // Offscreen in-flight fence ring (caps queued frames to 2, bounding memory)
     private readonly nint[] _offscreenFences = new nint[OffscreenFramesInFlight];
     private int _offscreenFenceCursor;
 
@@ -163,7 +163,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
     private static readonly Stack<nint> FreeOffscreenDevices = new();
     private static int s_offscreenDevicesCreated;
 
-    /// <summary>Offscreen SDL_GPU devices created in this process (reused across disposed offscreen renderers).</summary>
+    /// <summary>Offscreen SDL_GPU devices made in this process (reused across disposed offscreen renderers).</summary>
     public static int OffscreenDeviceCount => Volatile.Read(ref s_offscreenDevicesCreated);
 
     private static void EnsureSdlVideoLocked()
@@ -869,12 +869,6 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
                 _glassUpload[i].Look.Z = -1;
             }
 
-            if (!IsOffscreen)
-            {
-                EnsureSceneTexture();
-                useSceneTarget = true;
-            }
-
             EnsureBackdropTextures();
             segments = PlanBackdrops(quads, transforms, glasses);
             for (int segmentIndex = 0; segmentIndex < segments; segmentIndex++)
@@ -887,6 +881,12 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
                 _layerValid[segment.Layer] = true;
                 if (!segment.Reused)
                 {
+                    if (!IsOffscreen && !useSceneTarget)
+                    {
+                        EnsureSceneTexture();
+                        useSceneTarget = true;
+                    }
+
                     PrepareBlur(segmentIndex, regions);
                     LastBackdropBlurs++;
                 }
@@ -1050,15 +1050,16 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
                 continue;
             }
 
+            bool clearMain = planned.Target == 0 && planned.Clear;
             var colorTarget = new SdlGpuColorTargetInfo
             {
                 Texture = planned.Target == 0 ? mainTarget : _layerTextures[planned.Target],
                 MipLevel = 0,
                 LayerOrDepthPlane = 0,
                 ClearColor = clearColor,
-                LoadOp = planned.Target == 0 && planned.Clear ? SdlGpuLoadOp.Clear : SdlGpuLoadOp.Load,
+                LoadOp = clearMain ? SdlGpuLoadOp.Clear : SdlGpuLoadOp.Load,
                 StoreOp = SdlGpuStoreOp.Store,
-                Cycle = 0,
+                Cycle = clearMain && useSceneTarget ? (byte)1 : (byte)0,
             };
 
             nint renderPass = SdlGpu.SDL_BeginGPURenderPass(cmd, &colorTarget, 1, null);

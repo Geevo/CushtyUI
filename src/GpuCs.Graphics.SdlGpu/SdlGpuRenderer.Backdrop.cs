@@ -225,7 +225,7 @@ public sealed unsafe partial class SdlGpuRenderer
         }
     }
 
-    // ---- Planning (identical to WebGpuRenderer.Backdrop.cs) ----------------------------------
+    // ---- Planning ----------------------------------
 
     private static bool ScreenRect(
         in QuadPrimitive quad, ReadOnlySpan<TransformPrimitive> transforms, float pad, out float x0, out float y0,

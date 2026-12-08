@@ -4,7 +4,7 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public class DawnInstanceTests
+public class OffscreenDeviceTests
 {
     private sealed class TestApp : UiApp<Msg>
     {

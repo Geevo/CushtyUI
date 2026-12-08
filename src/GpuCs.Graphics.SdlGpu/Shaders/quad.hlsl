@@ -85,9 +85,13 @@ VsOut vs_main(uint vi : SV_VertexID, uint ii : SV_InstanceID) {
     VsOut output;
     float2 pixel;
     if (ti == 0u) {
-        float2 origin = (glyph ? round(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
-        float2 size = (glyph ? round(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
-        pixel = origin + corner * size;
+        float2 p0 = (glyph ? round(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
+        float2 p1 = p0 + (glyph ? round(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
+        float2 c0 = floor(q.clip.xy * s);
+        float2 c1 = ceil((q.clip.xy + q.clip.zw) * s);
+        p0 = max(p0, c0);
+        p1 = max(p0, min(p1, c1));
+        pixel = lerp(p0, p1, corner);
         output.local = pixel;
     } else {
         Transform t = transforms[ti];
@@ -205,6 +209,15 @@ float shadow_x(float x, float y, float sigma, float corner, float2 half_size) {
 }
 
 float box_shadow(float2 p, float2 half_size, float sigma, float corner) {
+    float2 d = abs(p);
+    float margin = corner + 3.0 * sigma;
+    if (d.x + margin < half_size.x || d.y + margin < half_size.y) {
+        float inv = 0.70710678 / sigma;
+        float2 ix = 0.5 + 0.5 * erf2((p.x + float2(-half_size.x, half_size.x)) * inv);
+        float2 iy = 0.5 + 0.5 * erf2((p.y + float2(-half_size.y, half_size.y)) * inv);
+        return (ix.y - ix.x) * (iy.y - iy.x);
+    }
+
     float low = p.y - half_size.y;
     float high = p.y + half_size.y;
     float start = clamp(-3.0 * sigma, low, high);
@@ -651,15 +664,7 @@ float4 shade(VsOut input) {
             return c * (coverage * q.params.y);
         }
 
-        float sigma = q.params.x * s;
         float corner = corner_radius(q, p, half_size, s);
-        float a;
-        if (sigma < 0.05) {
-            a = clamp(0.5 - rounded_box_sdf(p, half_size, corner) * aa, 0.0, 1.0);
-        } else {
-            a = box_shadow(p, half_size, sigma, corner);
-        }
-
         float spread = q.border_color.z * s;
         float2 box_half = max(half_size - float2(spread, spread), float2(0.0, 0.0));
         float2 bp = p + q.border_color.xy * s;
@@ -668,6 +673,18 @@ float4 shade(VsOut input) {
             0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))) * aa,
             0.0,
             1.0);
+        if (inside >= 1.0) {
+            discard;
+        }
+
+        float sigma = q.params.x * s;
+        float a;
+        if (sigma < 0.05) {
+            a = clamp(0.5 - rounded_box_sdf(p, half_size, corner) * aa, 0.0, 1.0);
+        } else {
+            a = box_shadow(p, half_size, sigma, corner);
+        }
+
         a = a * (1.0 - inside) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;

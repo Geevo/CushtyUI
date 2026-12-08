@@ -10,7 +10,7 @@ using GpuCs.Text.FreeType;
 
 namespace GpuCs.Desktop;
 
-/// <summary>Runs a <see cref="DesktopApp"/> in an SDL3 window rendered with Dawn.</summary>
+/// <summary>Runs a <see cref="DesktopApp"/> in an SDL3 window rendered with SDL_GPU.</summary>
 public static class DesktopHost
 {
     /// <summary>

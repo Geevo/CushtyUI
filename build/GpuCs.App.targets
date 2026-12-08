@@ -4,7 +4,7 @@
     Directory.Build.targets imports it; an app elsewhere imports it too (MSBuild doesn't carry a referenced
     project's targets over):
       <Import Project="path/to/gpu-cs/build/GpuCs.App.targets" />
-    Without it an app still builds and runs, but on WebGPUSharp's Dawn and the system's SDL, HarfBuzz and
+    Without it an app still builds and runs, but on the system's SDL, HarfBuzz and
     FreeType, and -p:GpuCsStaticNative=true links nothing in.
   -->
   <!-- NativeAOT executables on .NET 10: use the patched ILCompiler and NativeAOT runtime pack instead of the
@@ -81,10 +81,10 @@
   </ItemGroup>
 
   <!-- gpu-cs's own native build (native/build-linux.sh), in native/out/<rid>.
-       Executables get it as libgpucs-native plus webgpu_dawn next to them (JIT dev loop and tests), in place
-       of WebGPUSharp's Dawn and the system libraries. NativeAOT with -p:GpuCsStaticNative=true links it into
+       Executables get it as libgpucs-native next to them (JIT dev loop and tests), in place of the system
+       libraries. NativeAOT with -p:GpuCsStaticNative=true links it into
        the executable instead (opt in until every library is covered). Without native/out the system
-       libraries and WebGPUSharp's Dawn are used, as before. -->
+       libraries are used, as before. -->
   <PropertyGroup>
     <!-- An executable, console or not: a Windows app is a WinExe, and was given the system's libraries unwarned. -->
     <GpuCsIsExecutable Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">true</GpuCsIsExecutable>
@@ -103,7 +103,7 @@
   <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on WebGPUSharp's Dawn and the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">
@@ -230,10 +230,4 @@
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsLinkMap)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <LinkerArg Include="/MAP:$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
   </ItemGroup>
-  <Target Name="GpuCsDropLinkedNative" AfterTargets="ComputeResolvedFilesToPublishList"
-          Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'webgpu_dawn'" />
-    </ItemGroup>
-  </Target>
 </Project>

@@ -4253,6 +4253,25 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         Span<FrameShadow> shadows = stackalloc FrameShadow[4];
         int count = style.ShadowsAt(FrameActiveAt(time, out _), shadows);
         float corner = style.CornerAt(style.TopCorner, scale) + style.ShadowCornerExtra;
+        // Split the window's shadow and outer outline into four perimeter strips around the opaque interior so the
+        // GPU never rasterises the millions of hidden pixels behind the window background.
+        float maxRadius = MathF.Max(corner, MathF.Max(MathF.Max(radii.X, radii.Y), MathF.Max(radii.Z, radii.W)));
+        float cut = maxRadius + 2;
+        Span<Vector4> strips = stackalloc Vector4[4];
+        int stripCount = 1;
+        if (width > (2 * cut) && height > (2 * cut))
+        {
+            strips[0] = new Vector4(-inset, -inset, width + (2 * inset), inset + cut);
+            strips[1] = new Vector4(-inset, height - cut, width + (2 * inset), inset + cut);
+            strips[2] = new Vector4(-inset, cut, inset + cut, height - (2 * cut));
+            strips[3] = new Vector4(width - cut, cut, inset + cut, height - (2 * cut));
+            stripCount = 4;
+        }
+        else
+        {
+            strips[0] = surface;
+        }
+
         for (int i = 0; i < count; i++)
         {
             FrameShadow shadow = shadows[i];
@@ -4268,28 +4287,41 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 continue;
             }
 
-            ref QuadPrimitive quad = ref scene.AddQuad();
-            quad.Bounds = new Vector4(shadow.X - shadow.Spread, shadow.Y - shadow.Spread, castWidth, castHeight);
-            quad.CornerRadii = new Vector4(MathF.Max(0, corner + (style.ShadowCornerGrows ? shadow.Spread : 0)));
-            quad.Background = style.ShadowColor.ToVector4() with { W = alpha };
-            quad.BorderColor = new Vector4(shadow.X, shadow.Y, shadow.Spread, 0); // cut out under the window
-            quad.BorderWidth = shadow.Sigma;
-            quad.Opacity = 1;
-            quad.Clip = surface;
-            quad.Kind = QuadPrimitive.KindShadow;
+            var bounds = new Vector4(shadow.X - shadow.Spread, shadow.Y - shadow.Spread, castWidth, castHeight);
+            var shadowRadii = new Vector4(MathF.Max(0, corner + (style.ShadowCornerGrows ? shadow.Spread : 0)));
+            Vector4 shadowColor = style.ShadowColor.ToVector4() with { W = alpha };
+            var cutout = new Vector4(shadow.X, shadow.Y, shadow.Spread, 0); // cut out under the window
+            for (int strip = 0; strip < stripCount; strip++)
+            {
+                ref QuadPrimitive quad = ref scene.AddQuad();
+                quad.Bounds = bounds;
+                quad.CornerRadii = shadowRadii;
+                quad.Background = shadowColor;
+                quad.BorderColor = cutout;
+                quad.BorderWidth = shadow.Sigma;
+                quad.Opacity = 1;
+                quad.Clip = strips[strip];
+                quad.Kind = QuadPrimitive.KindShadow;
+            }
         }
 
         if (style.OutlineContrast > 0)
         {
             // Outside the window, so under its background: a ring the outline's width round it.
             float outline = FrameStyle.OutlineWidth(scale);
-            ref QuadPrimitive quad = ref scene.AddQuad();
-            quad.Bounds = new Vector4(-outline, -outline, width + (2 * outline), height + (2 * outline));
-            quad.CornerRadii = new Vector4(radii.X + outline, radii.Y + outline, radii.Z + outline, radii.W + outline);
-            quad.Background = Background.Mix(WindowTextColor, style.OutlineContrast).ToVector4() with { W = 1 };
-            quad.Opacity = 1;
-            quad.Clip = surface;
-            quad.Kind = QuadPrimitive.KindRect;
+            var outlineBounds = new Vector4(-outline, -outline, width + (2 * outline), height + (2 * outline));
+            var outlineRadii = new Vector4(radii.X + outline, radii.Y + outline, radii.Z + outline, radii.W + outline);
+            Vector4 outlineColor = Background.Mix(WindowTextColor, style.OutlineContrast).ToVector4() with { W = 1 };
+            for (int strip = 0; strip < stripCount; strip++)
+            {
+                ref QuadPrimitive quad = ref scene.AddQuad();
+                quad.Bounds = outlineBounds;
+                quad.CornerRadii = outlineRadii;
+                quad.Background = outlineColor;
+                quad.Opacity = 1;
+                quad.Clip = strips[strip];
+                quad.Kind = QuadPrimitive.KindRect;
+            }
         }
 
         ref QuadPrimitive background = ref scene.AddQuad();

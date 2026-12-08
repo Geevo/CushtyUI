@@ -9,8 +9,6 @@ public enum RendererBackend : byte
 {
     /// <summary>Selects the default backend (or <c>GPUCS_RENDERER</c> if set).</summary>
     Auto,
-    /// <summary>Dawn/WebGPU backend.</summary>
-    WebGpu,
     /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
     SdlGpu,
 }
