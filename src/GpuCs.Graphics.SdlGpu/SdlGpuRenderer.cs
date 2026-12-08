@@ -996,7 +996,19 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
         // Main target for depth 0: offscreen _targetTexture, windowed _sceneTexture (when glass is present),
         // or the swapchain texture directly (zero-copy fast path when there is no glass).
-        nint mainTarget = IsOffscreen ? _targetTexture : (useSceneTarget ? _sceneTexture : swapchain);
+        nint mainTarget;
+        if (IsOffscreen)
+        {
+            mainTarget = _targetTexture;
+        }
+        else if (useSceneTarget)
+        {
+            mainTarget = _sceneTexture;
+        }
+        else
+        {
+            mainTarget = swapchain;
+        }
 
         ReadOnlySpan<LayerSpan> layers = scene.Layers;
         int passes = PlanPasses(quads, layers, segments);

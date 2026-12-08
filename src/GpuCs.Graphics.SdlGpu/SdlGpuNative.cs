@@ -525,10 +525,19 @@ internal static unsafe partial class SdlGpu
             return bundled;
         }
 
-        string[] candidates =
-            OperatingSystem.IsWindows() ? ["SDL3.dll"] :
-            OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"] :
-            ["libSDL3.so.0", "libSDL3.so"];
+        string[] candidates;
+        if (OperatingSystem.IsWindows())
+        {
+            candidates = ["SDL3.dll"];
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            candidates = ["libSDL3.dylib", "libSDL3.0.dylib"];
+        }
+        else
+        {
+            candidates = ["libSDL3.so.0", "libSDL3.so"];
+        }
 
         foreach (string candidate in candidates)
         {
