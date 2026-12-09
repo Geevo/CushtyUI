@@ -134,7 +134,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Padding(4)
-            .Virtualize(rows, rowHeight)
+            .Virtualize(rows, rowHeight, state.Count)
             .Scrollbars()
             .Part(ControlPart.TableBody, state)
             .ClickMessage(changed)

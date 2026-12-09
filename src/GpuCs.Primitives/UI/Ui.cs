@@ -48,6 +48,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public float WidthAnswered;     // the width those answers were given from
     public bool Virtual;
     public int VirtualCount;
+    public int VirtualDataCount;
     public float RowHeight;
     public int[]? HeaderRows;       // VirtualHeaders(): rows with a header above them, ascending
     public int HeaderCount;
@@ -1647,15 +1648,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return AppRows(ref desc, window);
     }
 
-    // The rows the app describes: a loading table's last row is its own (LoadingRow), added as the body closes.
+    // Caps the caller's virtual window to VirtualDataCount when a composite control reserves trailing virtual rows
+    // (such as a loading row added on close).
     private static VirtualWindow AppRows(ref ElementDesc<TMsg> desc, VirtualWindow window)
     {
-        if (desc.Part != ControlPart.TableBody || desc.Control is not TableState { Loading: true } loading)
+        if (desc.VirtualDataCount >= desc.VirtualCount)
         {
             return window;
         }
 
-        int end = Math.Min(window.End, loading.Count);
+        int end = Math.Min(window.End, desc.VirtualDataCount);
         return new VirtualWindow(Math.Min(window.First, end), end, window.ScrollOffset, window.ViewportSize);
     }
 
@@ -3179,11 +3181,20 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     ///         ui.Text(items[i]).Id(i);
     /// </code>
     /// </example>
-    public Element<TMsg> Virtualize(int count, float rowHeight)
+    public Element<TMsg> Virtualize(int count, float rowHeight) => Virtualize(count, rowHeight, count);
+
+    /// <summary>
+    /// As <see cref="Virtualize(int, float)"/>, reserving trailing rows past <paramref name="dataCount"/> for the
+    /// container itself (such as a loading row added on close) while capping the caller's window to
+    /// <paramref name="dataCount"/>.
+    /// </summary>
+    public Element<TMsg> Virtualize(int count, float rowHeight, int dataCount)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
+        int total = Math.Max(0, count);
         desc.Virtual = true;
-        desc.VirtualCount = Math.Max(0, count);
+        desc.VirtualCount = total;
+        desc.VirtualDataCount = Math.Clamp(dataCount, 0, total);
         desc.RowHeight = MathF.Max(1, rowHeight);
         desc.Layout.Scroll = ScrollMode.Vertical;
         desc.Layout.Clip = true;
