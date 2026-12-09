@@ -41,7 +41,7 @@ public class KeptTextureTests
         }
 
         ui.Box().Id(100).Absolute(60, 50).Size(100, 110).Radius(12).Glass(Theme.Dark.Glass);
-        using (ui.Box().Id(101).Absolute(0, 110).Size(50, 50).Fill(new ColorF(1, 0, 0)).Opacity(0.5f).Begin())
+        using (ui.Column().Id(101).Absolute(0, 110).Size(50, 50).Fill(new ColorF(1, 0, 0)).Opacity(0.5f))
         {
             ui.Box().Id(102).Size(50, 50).Fill(new ColorF(0, 0, 1));
         }

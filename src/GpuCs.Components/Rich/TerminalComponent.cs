@@ -133,8 +133,9 @@ public static partial class UiComponents
             .Virtualize(buffer.LineCount, rowHeight)
             .StickToEnd()
             .Selectable();
-        using (ChildScope<TMsg> rows = root.Begin())
+        using (ui.Open(root))
         {
+            VirtualWindow rows = root.RowsOnScreen;
             for (int line = rows.First; line < rows.End; line++)
             {
                 TerminalRow(ui, buffer, colors, font, bold, fontSize, rowHeight, line, cursor);

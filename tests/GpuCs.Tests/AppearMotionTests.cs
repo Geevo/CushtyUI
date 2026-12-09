@@ -17,12 +17,12 @@ public class AppearMotionTests
         public bool Shown;
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Id(1).Width(300).Pad(16).Gap(8).Begin())
+            using (ui.Column().Id(1).Width(300).Pad(16).Gap(8))
             {
                 ui.Button("Toggle", new SMsg(Act.Save)).Id(1);
                 if (Shown)
                 {
-                    using (ui.Column().Id(2).Pad(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra").Begin())
+                    using (ui.Column().Id(2).Pad(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra"))
                     {
                         ui.Text("More options").Id(1);
                     }

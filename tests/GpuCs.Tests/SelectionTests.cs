@@ -24,10 +24,10 @@ public class SelectionTests
     private static void Render(Ui<Msg> ui)
     {
         ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
-        using (ui.Column().Id(1).Gap(6).Selectable().Begin())
+        using (ui.Column().Id(1).Gap(6).Selectable())
         {
             ui.Text(First).Id(10);
-            using (ui.Paragraph().Id(11).Width(160).Wrap().Begin())
+            using (ui.Paragraph().Id(11).Width(160).Wrap())
             {
                 ui.Span("Read the ");
                 ui.Span("release notes").Underline().OnClick(Msg.Toggle);
@@ -203,10 +203,10 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Id(1).Selectable().OnSelectAll(Msg.Toggle).OnCopy(Msg.Inner).Begin())
+            using (ui.Column().Id(1).Selectable().OnSelectAll(Msg.Toggle).OnCopy(Msg.Inner))
             {
                 ui.Text(First).Id(10);
-                using (ui.Column().Id(11).Selectable().Begin())
+                using (ui.Column().Id(11).Selectable())
                 {
                     ui.Text(Last).Id(12);
                 }
@@ -245,9 +245,9 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Id(5).Pad(8).Focusable().OnKey(ViewKeys, Msg.Remove).Begin())
+            using (ui.Column().Id(5).Pad(8).Focusable().OnKey(ViewKeys, Msg.Remove))
             {
-                using (ui.Column().Id(1).Selectable().Begin())
+                using (ui.Column().Id(1).Selectable())
                 {
                     ui.Text(First).Id(10);
                 }
@@ -287,12 +287,12 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Id(1).Selectable().OnContextMenu(Msg.Remove).Begin())
+            using (ui.Column().Id(1).Selectable().OnContextMenu(Msg.Remove))
             {
                 ui.Text(First).Id(10);
                 if (s_menuShown)
                 {
-                    using (ui.ContextMenu().Id("menu").Begin())
+                    using (ui.ContextMenu().Id("menu"))
                     {
                         ui.Text("Copy").Id(1).Pad(8, 4).OnClick(Msg.Inner);
                         ui.Text("Not an item").Id(2).Pad(8, 4);
@@ -376,7 +376,7 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Pad(8);
-            using (ui.Column().Id(1).Selectable().Begin())
+            using (ui.Column().Id(1).Selectable())
             {
                 ui.Text(Mixed).Id(10);
             }
@@ -498,7 +498,7 @@ public class SelectionTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.Pad(8);
-            using (ui.Column().Id(1).Selectable().Begin())
+            using (ui.Column().Id(1).Selectable())
             {
                 ui.Text(first).Id(10);
             }
@@ -523,10 +523,10 @@ public class SelectionTests
         var ui = new Ui<Msg>();
         ui.Reset(400, 200);
         ui.Text("Above").Id(9);
-        using (ui.Column().Id("body").Selectable().Begin())
+        using (ui.Column().Id("body").Selectable())
         {
             ui.Text("First line").Id(1);
-            using (ui.Box().Id(2).Begin())
+            using (ui.Column().Id(2))
             {
                 ui.Text("Second line").Id(1);
             }
@@ -556,7 +556,7 @@ public class SelectionTests
         ui.Reset(400, 200);
         ui.TextField(name).Id("name").Width(200).Label("Name");
         ui.RichTextEditor(notes, Msg.Toggle).Id("notes").Size(200, 60).Label("Notes");
-        using (ui.Row().Id("path-row").Begin())
+        using (ui.Row().Id("path-row"))
         {
             ui.TextField(path).Id(1).Width(200).Label("Path");
         }

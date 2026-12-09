@@ -746,7 +746,7 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).FillWidth().Pad(20).Selectable().Begin())
+            using (ui.Column(id: 1).FillWidth().Pad(20).Selectable())
             {
                 ui.Markdown(_document, id: 2);
             }

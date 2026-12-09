@@ -27,11 +27,12 @@ public class TableBoxTests
         protected override void Render(Ui<TableMsg> ui)
         {
             Element<TableMsg> table = ui.Table(Table, Count, new TableMsg(1)).Id(1).Label("Files").Disabled(Off);
-            using (ChildScope<TableMsg> rows = table.Begin())
+            using (ui.Open(table))
             {
+                VirtualWindow rows = table.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         Element<TableMsg> name = ui.Text(TableApp.Name(row)).Id(1);
                         if (NameDrags)
@@ -46,7 +47,7 @@ public class TableBoxTests
 
             if (Asking)
             {
-                using (ui.Dialog(id: 2, label: "Copying").Begin())
+                using (ui.Dialog(id: 2, label: "Copying"))
                 {
                     ui.Button("Done", new TableMsg(3)).Id(1);
                 }

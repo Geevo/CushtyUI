@@ -18,11 +18,11 @@ public class ShowOnHoverTests
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
             for (int row = 0; row < 2; row++)
             {
-                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Begin())
+                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
                 {
                     ui.Box().Id(1).Grow();
                     // The actions: a group, so the box itself has no hover fill of its own; the button inside does.
-                    using (ui.Row().Id(2).Pad(4).ShowOnHover().Begin())
+                    using (ui.Row().Id(2).Pad(4).ShowOnHover())
                     {
                         ui.Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
                             .OnClick(new SubMsg(row + 1)).Role(Role.Button).Label(row == 0 ? "First" : "Second");
@@ -30,7 +30,7 @@ public class ShowOnHoverTests
                 }
             }
             // Pinned to the bottom middle of a 300 by 200 box, 10 up.
-            using (ui.Box().Id(9).Absolute(0, 100).Size(300, 200).Begin())
+            using (ui.Column().Id(9).Absolute(0, 100).Size(300, 200))
             {
                 ui.Box().Id(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
             }
@@ -100,7 +100,7 @@ public class ShowOnHoverTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Pad(10).Gap(10);
-            using (ui.Box().Id(1).Size(40, 40).Fill(under).Begin())
+            using (ui.Column().Id(1).Size(40, 40).Fill(under))
             {
                 ui.Box().Id(1).Size(40, 40).Fill(top);
             }

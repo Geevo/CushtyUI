@@ -200,7 +200,7 @@ public static partial class UiComponents
         button.Fill(ColorF.Transparent)
             .HoverFill(close ? red : text.WithAlpha(text.A * hover))
             .PressedFill(close ? red.WithAlpha(0.9f) : text.WithAlpha(text.A * hover * 0.7f));
-        using (button.Begin())
+        using (ui.Open(button))
         {
             ui.Icon(glyph, id: 1).Size(10, 10).Absolute(glyphX, glyphY).TextColor(text).Role(Role.Decoration);
             if (close)
@@ -214,7 +214,7 @@ public static partial class UiComponents
     private static void MenuCaptionButton<TMsg>(Ui<TMsg> ui, FrameStyle style) where TMsg : struct
     {
         float size = style.ButtonSize;
-        using (CaptionButton(ui, WindowPart.Menu, size).InstantFeedback().Begin())
+        using (ui.Open(CaptionButton(ui, WindowPart.Menu, size).InstantFeedback()))
         {
             ui.Image(ui.AppIcon!, id: 1).Size(size, size).Absolute(0, 0).Role(Role.Decoration);
         }
@@ -246,7 +246,7 @@ public static partial class UiComponents
             hover = ui.WindowActive ? FrameStyle.QtLighter(red, 1.5f) : red;
         }
 
-        using (CaptionButton(ui, part, size).InstantFeedback().Begin())
+        using (ui.Open(CaptionButton(ui, part, size).InstantFeedback()))
         {
             ui.Icon(mark, id: 1).Size(size, size).Absolute(0, 0).TextColor(text).Role(Role.Decoration);
             ui.Box(id: 2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover()
@@ -272,7 +272,7 @@ public static partial class UiComponents
             _ => AdwaitaClose,
         };
         ColorF text = ui.Theme.Text;
-        using (CaptionButton(ui, part, size).Begin())
+        using (ui.Open(CaptionButton(ui, part, size)))
         {
             ui.Box(id: 1).Size(24, 24).Absolute((size - 24) / 2, (size - 24) / 2).Radius(12).SharesHover()
                 .PaintSpring(AdwaitaFeedback).Fill(text.WithAlpha(text.A * 0.10f))

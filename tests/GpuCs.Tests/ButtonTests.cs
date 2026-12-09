@@ -14,7 +14,7 @@ internal sealed class ButtonApp : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Pad(12).Gap(8).Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Gap(8).Begin())
+        using (ui.Row().Id(1).Gap(8))
         {
             ui.Button("Cancel", new Pick(0)).Id(1);
             ui.Button("Save", new Pick(1), ButtonKind.Primary).Id(2);
@@ -224,7 +224,7 @@ public class ButtonTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Pad(20).Gap(8).Begin())
+            using (ui.Row().Id(1).Pad(20).Gap(8))
             {
                 ui.Button("Change plan", Msg.None, ButtonKind.Primary).Id(1);
                 ui.Button("Cancel plan", Msg.None, ButtonKind.Destructive).Id(2);

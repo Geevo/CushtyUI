@@ -26,12 +26,13 @@ public class TableLoadTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, Count, Changed).Id(1).Label("Orders").Begin())
+            using (Element<int> grid = ui.Table(Table, Count, Changed).Id(1).Label("Orders"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     MostDescribed = Math.Max(MostDescribed, row);
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text("Order").Id(1);
                         ui.Text("Customer").Id(2);
@@ -146,11 +147,12 @@ public class TableLoadTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Id(1).Label("Orders").Begin())
+            using (Element<int> grid = ui.Table(Table, Count, 1).Id(1).Label("Orders"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text("Order").Id(1);
                     }
@@ -284,12 +286,13 @@ public class TableLoadTests
 
         private void Orders(Ui<int> ui, int key)
         {
-            using (ChildScope<int> rows = ui.Table(Table, Count, 1).Id(key).Width(300).Shrink(false)
-                .Label("Orders").Begin())
+            using (Element<int> grid = ui.Table(Table, Count, 1).Id(key).Width(300).Shrink(false)
+                .Label("Orders"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text("Order").Id(1);
                     }

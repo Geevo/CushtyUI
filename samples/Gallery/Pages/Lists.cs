@@ -622,7 +622,7 @@ public sealed partial class ListsPage : GalleryView
     {
         const int MinutesApart = 3, MinutesInADay = 24 * 60;
         int minutes = MinutesInADay - 1 - (row * MinutesApart % MinutesInADay);
-        using (TableRow(_eventTable, row).Begin())
+        using (TableRow(_eventTable, row))
         {
             Text($"{minutes / 60:00}:{minutes % 60:00}");
             Text($"{FirstNames[row * 7 % FirstNames.Length]} {LastNames[row * 13 % LastNames.Length]}");

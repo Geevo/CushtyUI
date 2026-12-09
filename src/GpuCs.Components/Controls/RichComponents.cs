@@ -59,7 +59,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .Selectable()
             .FillWidth();
-        using (root.Begin())
+        using (ui.Open(root))
         {
             var lists = new ElementStack<TMsg>();
             int listsOpen = 0;
@@ -155,7 +155,7 @@ public static partial class UiComponents
             .Radius(6)
             .Pad(12, 10)
             .Selectable();
-        using (root.Begin())
+        using (ui.Open(root))
         {
             using (ui.Paragraph()
                 .Font(style.Code ?? style.Regular)
@@ -238,7 +238,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Selectable();
-        using (root.Begin())
+        using (ui.Open(root))
         {
             MarkdownTableLine(
                 ui, table.Header, -1, table, tracks, in style, size, color, linkColor, rule, header: true, links);
@@ -353,7 +353,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Gap(MathF.Round(size * 0.75f));
-        using (root.Begin())
+        using (ui.Open(root))
         {
             IReadOnlyList<MarkdownPart> parts = document.Parts;
             for (int i = 0; i < parts.Count; i++)
@@ -437,7 +437,7 @@ public static partial class UiComponents
             .FallbackLabel(placeholder)
             .RichEditor(state, changed, link, hasLink);
         bool showPlaceholder = state.IsEmpty && state.Preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
-        using (root.Begin())
+        using (ui.Open(root))
         {
             var before = (RichBlockKind)255;
             string? shownPlaceholder = showPlaceholder ? placeholder : null;
@@ -503,7 +503,7 @@ public static partial class UiComponents
             row.Role(Role.ListItem);
         }
 
-        using (row.Begin())
+        using (ui.Open(row))
         {
             if (block.Kind == RichBlockKind.Numbered)
             {
@@ -743,7 +743,7 @@ public static partial class UiComponents
                 .Role(Role.Checkbox, done)
                 .LabelledBy(4)
                 .Disabled();
-            using (check.Begin())
+            using (ui.Open(check))
             {
                 if (done)
                 {

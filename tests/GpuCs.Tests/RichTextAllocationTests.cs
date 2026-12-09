@@ -19,10 +19,10 @@ public class RichTextAllocationTests
     private static void Paragraphs(Ui<Msg> ui)
     {
         ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
-        using (ui.Column().Id(1).Gap(6).Selectable().Begin())
+        using (ui.Column().Id(1).Gap(6).Selectable())
         {
             ui.Text("Alpha beta gamma").Id(10);
-            using (ui.Paragraph().Id(11).Width(200).Wrap().Begin())
+            using (ui.Paragraph().Id(11).Width(200).Wrap())
             {
                 ui.Span("Read the ");
                 ui.Span("release notes").Underline().TextColor(Link).HoverFill(LinkHover).Radius(3).OnClick(Msg.Toggle);
@@ -151,11 +151,12 @@ public class RichTextAllocationTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (var rows = ui.Column().Id(1).Grow().Virtualize(400, 64).Selectable().Begin())
+            using (var list = ui.Column().Id(1).Grow().Virtualize(400, 64).Selectable())
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Paragraph().Id(i).Height(64).Wrap().Pad(4).Begin())
+                    using (ui.Paragraph().Id(i).Height(64).Wrap().Pad(4))
                     {
                         ui.Span($"Message {i} from ");
                         ui.Span("Ada").Bold();

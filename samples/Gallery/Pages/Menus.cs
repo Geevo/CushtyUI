@@ -458,7 +458,7 @@ public sealed partial class MenusPage : GalleryView
                     };
                     bool open = _sidePopup == i;
                     Command toggle = open ? CloseSideCommand : OpenSideCommand(i);
-                    using (Button(Sides[i], toggle, id: i + 1).Cell(column, row).Begin())
+                    using (Within(Button(Sides[i], toggle, id: i + 1).Cell(column, row)))
                     {
                         if (open)
                         {

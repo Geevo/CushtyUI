@@ -52,22 +52,22 @@ internal sealed class ListsApp : UiApp<ListsMsg>
     protected override void Render(Ui<ListsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Split(Split, new ListsMsg(1)).Id(1).Grow(1).Label("Panes").Begin())
+        using (ui.Split(Split, new ListsMsg(1)).Id(1).Grow(1).Label("Panes"))
         {
-            using (ui.Column().Id(1).Fill(ui.Theme.Surface).Begin())
+            using (ui.Column().Id(1).Fill(ui.Theme.Surface))
             {
                 ui.TreeView(Folders, Rows, Count, new ListsMsg(2)).Id(1).Label("Folders");
             }
 
-            using (ui.Column().Id(2).Begin())
-            using (ChildScope<ListsMsg> rows = ui.Table(Table, TableApp.Rows, new ListsMsg(3))
+            using (ui.Column().Id(2))
+            using (Element<ListsMsg> grid = ui.Table(Table, TableApp.Rows, new ListsMsg(3))
                 .Id(1)
-                .Label("Files")
-                .Begin())
+                .Label("Files"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text(TableApp.Name(row)).Id(1);
                         ui.Text(TableApp.Size(row)).Id(2);

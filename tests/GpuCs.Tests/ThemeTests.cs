@@ -15,9 +15,9 @@ internal static class ControlSampler
     public static void Render(Ui<Msg> ui, ControlSamplerState state)
     {
         ui.Root.Pad(16).Gap(10).Fill(ui.Theme.Background);
-        using (ui.Row().Gap(16).Begin())
+        using (ui.Row().Gap(16))
         {
-            using (ui.Column().Gap(8).Begin())
+            using (ui.Column().Gap(8))
             {
                 ui.Checkbox("Checked", true, Msg.Toggle).Id(1);
                 ui.Checkbox("Unchecked", false, Msg.Toggle).Id(2);
@@ -29,7 +29,7 @@ internal static class ControlSampler
             using (ui.Column()
                 .Gap(8).Pad(10)
                 .Fill(ui.Theme.Surface).Radius(ui.Theme.Radius).Border(1, ui.Theme.Border)
-                .Id(6).Begin())
+                .Id(6))
             {
                 ui.Text("Surface").Id(7);
                 ui.Text("Muted secondary text").TextColor(ui.Theme.MutedText).FontSize(12).Id(8);
@@ -40,16 +40,16 @@ internal static class ControlSampler
         ui.Slider(state.Volume, Msg.Inner).Id(20).Width(240);
         ui.TextField(state.Field).Id(21).Width(240);
         ui.TextField(state.Empty, "Placeholder").Id(22).Width(240);
-        using (ui.Row().Gap(24).Id(30).Begin())
+        using (ui.Row().Gap(24).Id(30))
         {
-            using (ui.RadioGroup().Id(1).Label("Size").Begin())
+            using (ui.RadioGroup().Id(1).Label("Size"))
             {
                 ui.Radio("Small", false, Msg.Toggle).Id(1);
                 ui.Radio("Medium", true, Msg.Toggle).Id(2);
                 ui.Radio("Large", false, Msg.Toggle).Id(3).Disabled();
             }
 
-            using (ui.Column().Gap(10).Id(2).Begin())
+            using (ui.Column().Gap(10).Id(2))
             {
                 ui.Select(state.Country, Countries, Msg.Inner).Id(1).Width(180).Label("Country");
                 ui.Progress(0.6f).Id(2).Width(180).Label("Upload");
@@ -61,7 +61,7 @@ internal static class ControlSampler
             }
         }
 
-        using (ui.Tabs().Id(31).Width(360).Label("Folders").Begin())
+        using (ui.Tabs().Id(31).Width(360).Label("Folders"))
         {
             ui.Tab("Inbox", true, Msg.Toggle).Id(1);
             ui.Tab("Sent", false, Msg.Toggle).Id(2);
@@ -69,7 +69,7 @@ internal static class ControlSampler
             ui.Tab("Archive", false, Msg.Toggle).Id(4);
         }
 
-        using (ui.TabPanel().Id(32).Label("Inbox").Begin())
+        using (ui.TabPanel().Id(32).Label("Inbox"))
         {
             ui.Text("Inbox panel").Id(1);
         }

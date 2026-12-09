@@ -53,8 +53,9 @@ public static class TreeRenderer
             list.Snap();
         }
 
-        using (ChildScope<TMsg> window = list.Begin())
+        using (ui.Open(list))
         {
+            VirtualWindow window = list.RowsOnScreen;
             for (int i = window.First; i < window.End; i++)
             {
                 RenderItem(ui, state, in rows[i], i, changed);
@@ -85,7 +86,7 @@ public static class TreeRenderer
             item.Expanded(row.Expanded);
         }
 
-        using (item.Begin())
+        using (ui.Open(item))
         {
             Element<TMsg> chevron = ui.Box(id: 1, role: Role.Decoration)
                 .Direction(Axis.Row)
@@ -96,7 +97,7 @@ public static class TreeRenderer
                 .Part(ControlPart.TreeChevron, state, index);
             if (row.HasChildren)
             {
-                using (chevron.Begin())
+                using (ui.Open(chevron))
                 {
                     if (row.Id >= 0)
                     {

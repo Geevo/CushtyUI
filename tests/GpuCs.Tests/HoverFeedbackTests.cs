@@ -27,10 +27,10 @@ public class HoverFeedbackTests
 
             for (int row = 0; row < 3; row++)
             {
-                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
+                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)))
                 {
                     ui.Box().Id(1).Grow();
-                    using (ui.Row().Id(2).Pad(4).ShowOnHover().Begin())
+                    using (ui.Row().Id(2).Pad(4).ShowOnHover())
                     {
                         ui.Box()
                             .Id(1)
@@ -253,11 +253,10 @@ public class HoverFeedbackTests
                 .Pad(10, 0)
                 .HoverFill(new ColorF(0.2f, 0.2f, 0.2f))
                 .OnClick(Msg.Inner)
-                .Tooltip("Font")
-                .Begin())
+                .Tooltip("Font"))
             {
                 ui.Text("Fira Sans").Grow();
-                using (ui.Popup().Id(3).OnDismiss(Msg.Remove).Begin())
+                using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
                 {
                     for (int i = 0; i < 5; i++)
                     {
@@ -279,7 +278,7 @@ public class HoverFeedbackTests
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
             for (int row = 0; row < 2; row++)
             {
-                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
+                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)))
                 {
                     ui.Box()
                         .Id(1)

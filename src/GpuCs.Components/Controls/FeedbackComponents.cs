@@ -31,7 +31,7 @@ public static partial class UiComponents
     {
         float clamped = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
         Element<TMsg> track = ProgressTrack(ui, clamped, callerFile, callerLine, callerMember);
-        using (track.Begin())
+        using (ui.Open(track))
         {
             ui.Box(id: 1).Grow(clamped).Radius(3).Fill(ui.Theme.Accent).Animate(ui.Theme.Spring).Role(Role.Decoration);
             ui.Box(id: 2).Grow(1 - clamped).Role(Role.Decoration);
@@ -50,7 +50,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> track = ProgressTrack(ui, -1, callerFile, callerLine, callerMember);
-        using (track.Begin())
+        using (ui.Open(track))
         {
             Element<TMsg> slider = ui.Box(id: 3)
                 .Direction(Axis.Row)
@@ -59,7 +59,7 @@ public static partial class UiComponents
                 .FillHeight()
                 .Role(Role.Decoration)
                 .Loop(LoopKind.Slide, 1.6f, -0.4f, 1.4f);
-            using (slider.Begin())
+            using (ui.Open(slider))
             {
                 ui.Box().Grow(0.4f).Radius(3).Fill(ui.Theme.Accent);
                 ui.Box().Grow(0.6f);
@@ -145,7 +145,7 @@ public static partial class UiComponents
             .Role(Role.Decoration);
         ColorF light = theme.IsDark ? new ColorF(1, 1, 1, 0.08f) : new ColorF(1, 1, 1, 0.6f);
         ColorF none = light.WithAlpha(0);
-        using (block.Begin())
+        using (ui.Open(block))
         {
             Element<TMsg> band = ui.Box(id: 1)
                 .Direction(Axis.Row)
@@ -154,7 +154,7 @@ public static partial class UiComponents
                 .FillHeight()
                 .Role(Role.Decoration)
                 .Loop(LoopKind.Sweep, SkeletonRest);
-            using (band.Begin())
+            using (ui.Open(band))
             {
                 ui.Box(id: 1).Grow().FillHeight().Gradient(GradientFill.Linear(none, light, 90));
                 ui.Box(id: 2).Grow().FillHeight().Gradient(GradientFill.Linear(light, none, 90));

@@ -153,8 +153,8 @@ public class PopupPlacementTests
         ui.Reset(400, 300);
         ui.Root.Pad(10).AlignItems(Align.End);
         ui.Spacer();
-        using (ui.Box().Id(2).Width(60).Height(30).Begin())
-        using (ui.Popup().Id(3).Width(200).Begin())
+        using (ui.Column().Id(2).Width(60).Height(30))
+        using (ui.Popup().Id(3).Width(200))
         {
             ui.Box().Height(80);
         }

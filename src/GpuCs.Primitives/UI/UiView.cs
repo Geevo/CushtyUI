@@ -39,6 +39,13 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <summary>The monotonic clock time of this render pass, in seconds.</summary>
     protected double Now => CurrentUi.Now;
 
+    /// <summary>
+    /// Puts what follows in the <c>using</c> round it in an element that doesn't open as it's made: a popup anchored
+    /// to a button, <c>using (Within(Button("Sort", ToggleSortCommand))) { ... }</c>.
+    /// </summary>
+    [Opens]
+    protected Element<TMsg> Within(Element<TMsg> element) => CurrentUi.Open(element);
+
     /// <summary>The system text scale factor.</summary>
     protected float TextScale => CurrentUi.TextScale;
 

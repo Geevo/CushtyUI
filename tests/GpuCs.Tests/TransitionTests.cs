@@ -24,10 +24,10 @@ public class TransitionTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().FillWidth().Clip().Begin())
+            using (ui.Column().Id(1).Grow().FillWidth().Clip())
             using (ui.Column().Id(10 + pages.Page).Morph("page").Transition(pages.By)
                 .Grow().FillWidth().Pad(20)
-                .Fill(new ColorF(0.1f, 0.1f, 0.12f)).Begin())
+                .Fill(new ColorF(0.1f, 0.1f, 0.12f)))
             {
                 if (pages.Card)
                 {

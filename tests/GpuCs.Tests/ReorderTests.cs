@@ -23,7 +23,7 @@ public class ReorderTests
             int gap = dragged < 0 ? -1 : ui.DropSlot(drop, Order.IndexOf(dragged));
             using (ui.Row().Id(1)
                 .Width(500).Height(40).Gap(4)
-                .OnDrop(drop).Animate(SpringSpec.Snappy).Label("Strip").Begin())
+                .OnDrop(drop).Animate(SpringSpec.Snappy).Label("Strip"))
             {
                 int shown = 0;
                 for (int i = 0; i <= Order.Count; i++)
@@ -53,7 +53,7 @@ public class ReorderTests
 
             if (dragged >= 0)
             {
-                using (ui.DragPreview().Id(99).Begin())
+                using (ui.DragPreview().Id(99))
                 {
                     ui.Box().Id(1)
                         .Size(Drag.SourceSize.X, Drag.SourceSize.Y)

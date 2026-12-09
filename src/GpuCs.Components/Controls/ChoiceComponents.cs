@@ -105,7 +105,7 @@ public static partial class UiComponents
             .Role(Role.Button);
         ColorF text = ApplyButtonLook(button, theme, kind);
 
-        using (button.Begin())
+        using (ui.Open(button))
         {
             Element<TMsg> mark = ui.Icon(icon).Size(16, 16).TextColor(text).Role(Role.Decoration);
             button.ForwardIconTo(mark);
@@ -138,12 +138,12 @@ public static partial class UiComponents
             .HoverFill(theme.Hover)
             .OnClick(toggle)
             .Role(Role.Checkbox, isChecked);
-        using (row.Begin())
+        using (ui.Open(row))
         {
-            using (ui.Box().Size(18, 18).Radius(5).Animate(theme.Spring)
+            using (ui.Column().Size(18, 18).Radius(5).Animate(theme.Spring)
                 .Fill(isChecked ? theme.Accent : theme.Field)
                 .Border(isChecked ? 0 : 1.5f, isChecked ? theme.Accent : theme.FieldBorder)
-                .Justify(Justify.Center).AlignItems(Align.Center).Begin())
+                .Justify(Justify.Center).AlignItems(Align.Center))
             {
                 ui.Icon(CheckBoxTick).Size(14, 14).TextColor(isChecked ? theme.OnAccent : ColorF.Transparent)
                     .Role(Role.Decoration);
@@ -190,12 +190,12 @@ public static partial class UiComponents
             .HoverFill(theme.Hover)
             .OnClick(select)
             .Role(Role.RadioButton, selected);
-        using (row.Begin())
+        using (ui.Open(row))
         {
-            using (ui.Box().Size(18, 18).Radius(9).Animate(theme.Spring)
+            using (ui.Column().Size(18, 18).Radius(9).Animate(theme.Spring)
                 .Fill(selected ? theme.Accent : theme.Field)
                 .Border(selected ? 0 : 1.5f, selected ? theme.Accent : theme.FieldBorder)
-                .Justify(Justify.Center).AlignItems(Align.Center).Begin())
+                .Justify(Justify.Center).AlignItems(Align.Center))
             {
                 ui.Box().Size(8, 8).Radius(4).Fill(theme.OnAccent).Scale(selected ? 1 : 0).Animate(theme.Spring)
                     .Role(Role.Decoration);
@@ -239,11 +239,11 @@ public static partial class UiComponents
             .HoverFill(hover)
             .OnClick(toggle)
             .Role(Role.Switch, on);
-        using (row.Begin())
+        using (ui.Open(row))
         {
             float knobX = on ? width - inset - knob : inset;
             float knobY = (height - knob) / 2;
-            using (ui.Box().Size(width, height).Radius(height / 2).Fill(track).Animate(theme.Spring).Begin())
+            using (ui.Column().Size(width, height).Radius(height / 2).Fill(track).Animate(theme.Spring))
             {
                 Knob(ui, ui.Box().Absolute(knobX, knobY).Size(knob, knob).Radius(knob / 2).Fill(knobFill)
                     .Animate(theme.Spring));

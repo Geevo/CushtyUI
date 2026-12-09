@@ -24,10 +24,10 @@ internal static class MorphScene
             theme.IsDark ? new ColorF(0.30f, 0.10f, 0.28f) : new ColorF(1f, 0.88f, 0.80f), 135);
         if (!state.Open)
         {
-            using (ui.Box().Id(1)
+            using (ui.Column().Id(1)
                 .Absolute(Button.X, Button.Y).Size(Button.Width, Button.Height)
                 .Radius(28).Fill(theme.Accent)
-                .Center().Morph("player").Begin())
+                .Center().Morph("player"))
             {
                 ui.Text("+").Id(1).FontSize(26).TextColor(theme.OnAccent);
             }
@@ -36,8 +36,7 @@ internal static class MorphScene
         {
             using (ui.Column().Id(2)
                 .Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Pad(18).Gap(8)
-                .Fill(theme.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player")
-                .Begin())
+                .Fill(theme.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player"))
             {
                 ui.Text("Now playing").Id(1).FontSize(20);
                 ui.Text("The button opened into this panel and closes back into it.").Id(2).Wrap();
@@ -138,7 +137,7 @@ public class MorphTests
         var state = new MorphState();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Width(400).Height(40).Animate(ElementTree<Msg>.MorphSpring).Begin())
+            using (ui.Row().Id(1).Width(400).Height(40).Animate(ElementTree<Msg>.MorphSpring))
             {
                 ui.Text("A new version is ready.").Id(1).Grow();
                 if (state.Open)

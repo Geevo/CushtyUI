@@ -31,14 +31,14 @@ internal static class ControlFixtures
     {
         ui.Reset(400, 300);
         ui.Root.Pad(10);
-        using (ui.Column().Id(1).Height(100).Scroll().Begin())
+        using (ui.Column().Id(1).Height(100).Scroll())
         {
             ui.Box().Id(9).Height(50);
-            using (ui.Box().Id(2).Width(120).Height(30).Begin())
+            using (ui.Column().Id(2).Width(120).Height(30))
             {
                 if (open)
                 {
-                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove).Begin())
+                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
                     {
                         ui.Box().Id(4).Height(80).OnClick(Msg.Inner);
                     }
@@ -61,11 +61,11 @@ internal static class ControlFixtures
         {
             ui.Root.Pad(10).Gap(10).AlignItems(Align.Start);
             ui.Slider(Volume, Msg.None).Id(1).Width(216);
-            using (ui.Box().Id(2).Width(120).Height(30).OnClick(Msg.Inner).Tooltip("Opens the menu").Begin())
+            using (ui.Column().Id(2).Width(120).Height(30).OnClick(Msg.Inner).Tooltip("Opens the menu"))
             {
                 if (Open)
                 {
-                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove).Begin())
+                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
                     {
                         ui.Box().Id(4).Height(80);
                     }
@@ -150,12 +150,12 @@ internal static class ControlFixtures
         protected override void Render(Ui<Msg> ui)
         {
             ui.Root.Pad(20).Gap(8).AlignItems(Align.Start);
-            using (ui.Row().Id(2).Width(200).Height(30).OnClick(Msg.Toggle).Begin())
+            using (ui.Row().Id(2).Width(200).Height(30).OnClick(Msg.Toggle))
             {
                 ui.Text("Font").Grow();
                 if (Open)
                 {
-                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove).Begin())
+                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
                     {
                         for (int i = 0; i < 5; i++)
                         {

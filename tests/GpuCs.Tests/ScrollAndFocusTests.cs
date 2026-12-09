@@ -28,7 +28,7 @@ public class ScrollAndFocusTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
             for (int i = 0; i < 100; i++)
             {
@@ -121,7 +121,7 @@ public class ScrollAndFocusTests
         var ui = new Ui<Msg>();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
             for (int i = 0; i < 20; i++)
             {
@@ -266,8 +266,8 @@ public class ScrollAndFocusTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(100, 100).Clip().Begin())
-        using (ui.Column().Id(1).Size(300, 50).Clip().Begin())
+        using (ui.Column().Id(1).Size(100, 100).Clip())
+        using (ui.Column().Id(1).Size(300, 50).Clip())
         {
             ui.Box().Id(1).Size(500, 500);
         }
@@ -318,7 +318,7 @@ public class ScrollAndFocusTests
         bool open = false;
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8))
             {
                 ui.Button("Print", Msg.None).Id(1);
                 ui.Button("Refund", Msg.Toggle).Id(2);
@@ -327,7 +327,7 @@ public class ScrollAndFocusTests
 
             if (open)
             {
-                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order"))
                 {
                     ui.Button("Cancel", Msg.Toggle).Id(1);
                 }
@@ -364,12 +364,12 @@ public class ScrollAndFocusTests
         var app = new SceneApp(ui =>
         {
             ui.Button("Help", Msg.None).Id(1);
-            using (ui.Column().Id(2).Gap(8).Label("Wizard").Begin())
+            using (ui.Column().Id(2).Gap(8).Label("Wizard"))
             {
                 ui.Text(step == 0 ? "Step one" : "Step two").Id(1);
                 if (step == 0)
                 {
-                    using (ui.Row().Id(2).Begin())
+                    using (ui.Row().Id(2))
                     {
                         ui.Button("Next", Msg.Toggle).Id(1);
                     }
@@ -493,7 +493,7 @@ public class ScrollAndFocusTests
         var (tree, ui, sink) = ScrollChainAndHoverTests.Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Row().Id(1).Width(240).Pad(10, 0).Border(1, ColorF.White).RingsFocus().Begin())
+        using (ui.Row().Id(1).Width(240).Pad(10, 0).Border(1, ColorF.White).RingsFocus())
         {
             ui.Box().Id(1).Size(16, 16);
             ui.TextField(new TextEditor(), "Search").Id(2).Grow().Border(0, ColorF.Transparent);

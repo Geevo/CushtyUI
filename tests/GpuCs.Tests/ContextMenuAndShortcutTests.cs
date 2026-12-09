@@ -32,7 +32,7 @@ internal sealed class MenuApp : UiApp<MMsg>
         ui.Root.Pad(8).Gap(6);
         ui.Shortcut(Keys.N, KeyModifiers.Ctrl, new MMsg(MAct.New));
         ui.Shortcut(Keys.A, KeyModifiers.Ctrl, new MMsg(MAct.SelectAll)); // a text field's own Ctrl+A wins
-        using (ui.Row().Gap(8).Begin())
+        using (ui.Row().Gap(8))
         {
             ui.Text("Save")
                 .Id(1)
@@ -51,17 +51,17 @@ internal sealed class MenuApp : UiApp<MMsg>
                 .Shortcut(Keys.F3);
         }
 
-        using (ui.Column().Id(5).Grow().Scroll().Gap(2).Begin())
+        using (ui.Column().Id(5).Grow().Scroll().Gap(2))
         {
             for (int i = 0; i < Rows; i++)
             {
                 using (ui.Row().Id(i).Height(28).Pad(8, 4).Fill(Scenes.Panel)
-                    .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3).Begin())
+                    .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3))
                 {
                     ui.Text(Names[i]);
                     if (MenuFor == i)
                     {
-                        using (ui.ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)).Begin())
+                        using (ui.ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)))
                         {
                             ui.Text("Archive").Id(1).Pad(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
                             ui.Text("Delete")
@@ -554,8 +554,8 @@ internal sealed class TallMenuApp : UiApp<MMsg>
     protected override void Render(Ui<MMsg> ui)
     {
         ui.Root.Pad(8);
-        using (ui.Box().Id("files").Role(Role.Group).Label("Files").FillWidth().Grow()
-            .OnContextMenu(new MMsg(MAct.Menu)).Begin())
+        using (ui.Column().Id("files").Role(Role.Group).Label("Files").FillWidth().Grow()
+            .OnContextMenu(new MMsg(MAct.Menu)))
         {
             if (Open)
             {

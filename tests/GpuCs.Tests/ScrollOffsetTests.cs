@@ -20,12 +20,13 @@ public class ScrollOffsetTests
         protected override void Render(Ui<TableMsg> ui)
         {
             ui.Root.AlignItems(Align.Stretch);
-            using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1))
-                .Id("files").Label("Files").Height(300).Begin())
+            using (Element<TableMsg> grid = ui.Table(Table, Count, new TableMsg(1))
+                .Id("files").Label("Files").Height(300))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text(TableApp.Name(row)).Id(1);
                         ui.Text(TableApp.Size(row)).Id(2);

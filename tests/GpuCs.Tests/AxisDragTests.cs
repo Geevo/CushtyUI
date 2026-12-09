@@ -22,8 +22,7 @@ public class AxisDragTests
                 .Height(40)
                 .Fill(new ColorF(0.1f, 0.1f, 0.1f, 1))
                 .OnDrop(new SubMsg(1))
-                .Label("Strip")
-                .Begin())
+                .Label("Strip"))
             {
                 for (int i = 0; i < 3; i++)
                 {
@@ -39,7 +38,7 @@ public class AxisDragTests
 
             if (ui.Drag.Active)
             {
-                using (ui.DragPreview().Id(99).Begin())
+                using (ui.DragPreview().Id(99))
                 {
                     ui.Box()
                         .Id(1)

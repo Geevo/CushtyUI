@@ -82,7 +82,7 @@ public class HeadlessTests
         static void Both(Ui<Msg> ui, float ox, float oy)
         {
             Scenes.Shapes(ui, ox, oy);
-            using (ui.Box().Absolute(220, 120).Begin()) // text drawn over the shapes' empty corner
+            using (ui.Column().Absolute(220, 120)) // text drawn over the shapes' empty corner
             {
                 ui.Text("Translated text 0123 Ωμέγα").FontSize(13);
             }
@@ -130,7 +130,7 @@ public class HeadlessTests
         using var covered = Host(ui =>
         {
             Scenes.Controls(ui);
-            using (ui.Box().Absolute(0, 0).Size(400, 300).Fill(new ColorF(1, 0, 0)).Opacity(0).Begin())
+            using (ui.Column().Absolute(0, 0).Size(400, 300).Fill(new ColorF(1, 0, 0)).Opacity(0))
             {
                 ui.Text("invisible").FontSize(40);
             }
@@ -169,7 +169,7 @@ public class HeadlessTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Pad(16);
-            using (ui.Column().Opacity(hidden ? 0 : 1).Animate(GpuCs.Motion.SpringSpec.Snappy).Begin())
+            using (ui.Column().Opacity(hidden ? 0 : 1).Animate(GpuCs.Motion.SpringSpec.Snappy))
             {
                 ui.Checkbox("Hidden box", false, Msg.Toggle).Id(1);
             }

@@ -23,11 +23,12 @@ public class DragOutTests
 
         protected override void Render(Ui<TableMsg> ui)
         {
-            using (ChildScope<TableMsg> rows = ui.Table(Table, 6, new TableMsg(1)).Id(1).Label("Files").Begin())
+            using (Element<TableMsg> grid = ui.Table(Table, 6, new TableMsg(1)).Id(1).Label("Files"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text(TableApp.Name(row)).Id(1).OnDrag(NameDrag, new TableMsg(2));
                         ui.Text(TableApp.Size(row)).Id(2);

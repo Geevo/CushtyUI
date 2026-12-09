@@ -18,7 +18,7 @@ public class MenuToDialogFocusTests
         {
             ui.Root.Pad(16).Gap(8).AlignItems(Align.Start);
             ui.Button("Before", Act.Close, id: 1);
-            using (ui.Button("Actions", Act.Toggle, id: 2).Begin())
+            using (ui.Open(ui.Button("Actions", Act.Toggle, id: 2)))
             {
                 if (MenuOpen)
                 {

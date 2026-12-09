@@ -51,8 +51,9 @@ public class ScrollbarTests
         for (int pass = 0; pass < 2; pass++)
         {
             ui.Reset(400, 600);
-            using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(Rows, Row).Scrollbars().Begin())
+            using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(Rows, Row).Scrollbars())
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text("Row").Id(i).HoverFill(ColorF.Black);
@@ -158,9 +159,9 @@ public class ScrollbarTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 600);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Scrollbars().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll().Scrollbars())
         {
-            using (ui.Column().Id(1).Size(200, 400).Scroll().Scrollbars().Begin())
+            using (ui.Column().Id(1).Size(200, 400).Scroll().Scrollbars())
             {
                 ui.Box().Id(1).Height(20).FillWidth().Fill(ColorF.White);
             }
@@ -385,7 +386,8 @@ public class ScrollbarTests
         public ElementTree<Msg> AppTree => Tree;
         protected override void Render(Ui<Msg> ui)
         {
-            using var rows = ui.Column().Id(2).Height(ListHeight).Virtualize(ManyRows, Row).Scrollbars().Begin();
+            using var list = ui.Column().Id(2).Height(ListHeight).Virtualize(ManyRows, Row).Scrollbars();
+            VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
                 ui.Text("Row").Id(i).HoverFill(ColorF.Black);

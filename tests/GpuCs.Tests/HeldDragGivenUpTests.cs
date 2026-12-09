@@ -39,7 +39,7 @@ public class HeldDragGivenUpTests
 
             if (DialogOpen)
             {
-                using (ui.Dialog().Id(2).OnDismiss(Act.Close).Label("Note").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Act.Close).Label("Note"))
                 {
                     ui.Button("Close", Act.Close, id: 1);
                 }

@@ -180,11 +180,12 @@ public class TableCellTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, 5, 1).Id(1).Label("Nothing").Begin())
+            using (Element<int> grid = ui.Table(Table, 5, 1).Id(1).Label("Nothing"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                     }
                 }

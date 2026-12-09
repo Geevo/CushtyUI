@@ -31,7 +31,7 @@ internal sealed class CommandApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         ui.Root.Pad(16).Gap(8);
-        using (ui.Tabs().Label("Sections").Begin())
+        using (ui.Tabs().Label("Sections"))
         {
             for (int tab = 0; tab < 3; tab++)
             {

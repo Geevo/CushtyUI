@@ -25,7 +25,7 @@ internal sealed class DisabledApp : UiApp<SMsg>
     protected override void Render(Ui<SMsg> ui)
     {
         ui.Root.Pad(8).Gap(6).AlignItems(Align.Start);
-        using (ui.Row().Gap(8).Begin())
+        using (ui.Row().Gap(8))
         {
             ui.Text("Save")
                 .Id(1)
@@ -37,7 +37,7 @@ internal sealed class DisabledApp : UiApp<SMsg>
             ui.Text("Cancel").Id(2).Pad(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
         }
 
-        using (ui.Column().Id(3).Gap(6).Disabled(GroupOff).Begin())
+        using (ui.Column().Id(3).Gap(6).Disabled(GroupOff))
         {
             ui.Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(4);
             ui.Slider(Volume, new SMsg(Act.Volume)).Id(5).Width(160).Label("Volume");

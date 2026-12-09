@@ -116,7 +116,7 @@ public class EffectsTests
         static void Both(Ui<Msg> ui, float ox, float oy)
         {
             Scenes.Effects(ui, ox, oy);
-            using (ui.Row().Absolute(0, 166).Gap(8).Begin()) // placed in the padded root: it moves with it
+            using (ui.Row().Absolute(0, 166).Gap(8)) // placed in the padded root: it moves with it
             {
                 foreach (VectorPath path in Icons.All)
                 {
@@ -232,7 +232,7 @@ public class EffectsTests
         var app = new SceneApp(ui =>
         {
             ui.Root.Pad(24).Gap(16).Fill(new ColorF(0.93f, 0.94f, 0.96f));
-            using (ui.Row().Gap(16).Begin())
+            using (ui.Row().Gap(16))
             {
                 for (int i = 0; i < 6; i++)
                 {
@@ -245,7 +245,7 @@ public class EffectsTests
                 }
             }
 
-            using (ui.Row().Gap(8).Begin())
+            using (ui.Row().Gap(8))
             {
                 foreach (VectorPath path in Icons.All)
                 {
@@ -294,11 +294,12 @@ public class EffectsTests
     {
         using var host = Host(ui =>
         {
-            using (var rows = ui.Column().Id(1).Grow().Virtualize(500, 32).Begin())
+            using (var list = ui.Column().Id(1).Grow().Virtualize(500, 32))
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Row().Id(i).Height(32).Gap(8).Pad(4).Begin())
+                    using (ui.Row().Id(i).Height(32).Gap(8).Pad(4))
                     {
                         ui.Icon(Icons.All[i % Icons.All.Length])
                             .Size(24, 24)
@@ -499,7 +500,7 @@ public class EffectsTests
         // A black child fills a 100x60 box at (20, 20) that clips with a 20 px radius.
         RgbaImage img = Draw(ui =>
         {
-            using (ui.Box().Size(100, 60).Radius(20).Clip().Begin())
+            using (ui.Column().Size(100, 60).Radius(20).Clip())
             {
                 ui.Box().Size(100, 60).Fill(ColorF.Black);
             }

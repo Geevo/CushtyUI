@@ -124,17 +124,18 @@ public class ListRowsTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row().Id(1).Height(Top).Begin())
+            using (ui.Row().Id(1).Height(Top))
             {
                 ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1, 9_000_000)).Role(Role.Button).Label("Go deep");
                 ui.Box().Id(2).Size(30, 30).OnClick(new SubMsg(2, 7_500_000)).Role(Role.Button).Label("Reveal");
             }
 
             ShownTop = Rows.TopRow;
-            using (var rows = ui.Column().Id("reader")
+            using (var list = ui.Column().Id("reader")
                 .Width(300).Height(ListHeight).Gap(2).Scrollbars()
-                .Virtualize(Rows, new SubMsg(3)).Begin())
+                .Virtualize(Rows, new SubMsg(3)))
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text(Line(i)).Id(i);
@@ -275,16 +276,17 @@ public class ListRowsTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row().Id(1).Height(Top).Begin())
+            using (ui.Row().Id(1).Height(Top))
             {
                 ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1)).Role(Role.Button).Label("Add");
                 ui.Box().Id(2).Size(30, 30).OnClick(new SubMsg(2)).Role(Role.Button).Label("Older");
             }
 
-            using (var rows = ui.Column().Id("chat")
+            using (var list = ui.Column().Id("chat")
                 .Width(300).Height(ListHeight).Gap(4)
-                .Virtualize(Rows, new SubMsg(3)).StickToEnd().Begin())
+                .Virtualize(Rows, new SubMsg(3)).StickToEnd())
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
@@ -422,17 +424,18 @@ public class ListRowsTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row().Id(1).Height(Top).Begin())
+            using (ui.Row().Id(1).Height(Top))
             {
                 ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1, 250)).Role(Role.Button).Label("Go to 250");
                 ui.Box().Id(2).Size(30, 30).OnClick(new SubMsg(1, 499)).Role(Role.Button).Label("Go to the end");
             }
 
             ShownTop = Rows.TopRow;
-            using (var rows = ui.Column().Id("reader")
+            using (var list = ui.Column().Id("reader")
                 .Width(300).Height(ListHeight)
-                .Virtualize(Rows, new SubMsg(2), new SubMsg(3)).Begin())
+                .Virtualize(Rows, new SubMsg(2), new SubMsg(3)))
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text(Lines[i]).Id(i).Wrap();
@@ -522,10 +525,11 @@ public class ListRowsTests
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
             ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1)).Role(Role.Button).Label("Switch");
             List<string> messages = Messages[Chat];
-            using (var rows = ui.Column().Id("chat")
+            using (var list = ui.Column().Id("chat")
                 .Width(300).Height(ChatApp.ListHeight).Gap(4)
-                .Virtualize(Rows[Chat], new SubMsg(3)).StickToEnd().Begin())
+                .Virtualize(Rows[Chat], new SubMsg(3)).StickToEnd())
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text(messages[i]).Id(messages[i].GetHashCode()).Wrap();
@@ -620,12 +624,13 @@ public class ListRowsTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Column().Id(1).Width(300).Height(Height).Begin())
+            using (ui.Column().Id(1).Width(300).Height(Height))
             {
-                using (var rows = ui.Column().Id("chat")
+                using (var list = ui.Column().Id("chat")
                     .FillWidth().Grow().Pad(8).Gap(4)
-                    .Virtualize(Rows, new SubMsg(0)).StickToEnd().Begin())
+                    .Virtualize(Rows, new SubMsg(0)).StickToEnd())
                 {
+                    VirtualWindow rows = list.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
                     {
                         ui.Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();

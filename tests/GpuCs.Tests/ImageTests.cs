@@ -205,7 +205,7 @@ public class ImageTests
     {
         ColorF frame = new(0.2f, 0.21f, 0.26f);
         ui.Root.Pad(12).Gap(10);
-        using (ui.Row().Gap(10).Begin())
+        using (ui.Row().Gap(10))
         {
             ui.Image(TestImages.Photo).Size(120, 60).Fill(frame).Fit(ImageFit.Contain);
             ui.Image(TestImages.Photo).Size(120, 60).Fill(frame).Fit(ImageFit.Cover);
@@ -213,11 +213,11 @@ public class ImageTests
             ui.Image(TestImages.Photo).Size(120, 60).Fill(frame).Fit(ImageFit.None);
         }
 
-        using (ui.Row().Gap(10).AlignItems(Align.Center).Begin())
+        using (ui.Row().Gap(10).AlignItems(Align.Center))
         {
             ui.Image(TestImages.Photo).Size(150, 100).Fit(ImageFit.Cover).Radius(20);
             ui.Image(TestImages.Photo).Width(150); // a quarter: mip level 2, the stripes average to grey
-            using (ui.Box().Size(80, 80).Fill(new ColorF(0.1f, 0.6f, 0.4f)).Center().Begin())
+            using (ui.Column().Size(80, 80).Fill(new ColorF(0.1f, 0.6f, 0.4f)).Center())
             {
                 ui.Image(TestImages.Badge);
             }
@@ -297,11 +297,12 @@ public class ImageTests
     {
         using var host = Host(ui =>
         {
-            using (var rows = ui.Column().Id(1).Grow().Virtualize(200, 60).Gap(4).Begin())
+            using (var list = ui.Column().Id(1).Grow().Virtualize(200, 60).Gap(4))
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Row().Id(i).Height(60).Gap(8).Begin())
+                    using (ui.Row().Id(i).Height(60).Gap(8))
                     {
                         ui.Image(i % 2 == 0 ? TestImages.Photo : TestImages.Badge)
                             .Size(90, 60)
@@ -351,7 +352,7 @@ public class ImageTests
     private static void Banner(Ui<Msg> ui, float width)
     {
         ui.Reset(400, 400);
-        using (ui.Column().Id(1).Width(width).Begin())
+        using (ui.Column().Id(1).Width(width))
         {
             ui.Icon(Wide).Id(1).FillWidth().Role(Role.Decoration);
             ui.Box().Id(2).Size(10, 10);

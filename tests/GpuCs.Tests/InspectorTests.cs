@@ -24,7 +24,7 @@ internal sealed class InspectedApp : UiApp<InsMsg>
     {
         ui.Root.Pad(20).Gap(10).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1));
         RowLine = NextLine();
-        using (ui.Row().Id(1).Gap(8).Begin())
+        using (ui.Row().Id(1).Gap(8))
         {
             SaveLine = NextLine();
             ui.Button("Save", new InsMsg(InsAct.Save)).Id(1).Width(120).Height(40);

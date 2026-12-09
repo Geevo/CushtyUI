@@ -25,7 +25,7 @@ internal sealed class RichApp(RichTextState? body = null) : UiApp<RichMsg>
     protected override void Render(Ui<RichMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight().Begin())
+        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight())
         {
             ui.TextField(Other, "Subject").Id(1).Width(300);
             ui.RichTextEditor(

@@ -83,6 +83,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>The active builder for the current render pass.</summary>
     protected Ui<TMsg> CurrentUi => _ui;
 
+    /// <summary>
+    /// Puts what follows in the <c>using</c> round it in an element that doesn't open as it's made: a popup anchored
+    /// to a button, <c>using (Within(Button("Sort", ToggleSortCommand))) { ... }</c>.
+    /// </summary>
+    [Opens]
+    protected Element<TMsg> Within(Element<TMsg> element) => _ui.Open(element);
+
     /// <summary>Describes the whole UI from current state. Called after state changes, never per frame.</summary>
     protected virtual void Render(Ui<TMsg> ui) => Render();
 

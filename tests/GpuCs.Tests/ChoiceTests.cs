@@ -21,7 +21,7 @@ internal sealed class RadioApp : UiApp<Pick>
     {
         ui.Root.Pad(12).Gap(8);
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
-        using (ui.RadioGroup().Label("Size").Id(1).Begin())
+        using (ui.RadioGroup().Label("Size").Id(1))
         {
             for (int i = 0; i < Sizes.Length; i++)
             {
@@ -98,7 +98,7 @@ internal sealed class TabsApp : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Pad(12).Gap(8);
-        using (ui.Tabs().Id(1).Label("Folders").Begin())
+        using (ui.Tabs().Id(1).Label("Folders"))
         {
             for (int i = 0; i < Names.Length; i++)
             {
@@ -106,7 +106,7 @@ internal sealed class TabsApp : UiApp<Pick>
             }
         }
 
-        using (ui.TabPanel().Id(2).Label(Names[Selected]).Begin())
+        using (ui.TabPanel().Id(2).Label(Names[Selected]))
         {
             ui.Text(Names[Selected]);
         }
@@ -136,7 +136,7 @@ internal sealed class ChoicesApp : UiApp<Pick>
     protected override void Render(Ui<Pick> ui)
     {
         ui.Root.Pad(12).Gap(8);
-        using (ui.RadioGroup().Id(1).Label("Size").Begin())
+        using (ui.RadioGroup().Id(1).Label("Size"))
         {
             ui.Radio("Small", _size == 0, new Pick(0)).Id(1);
             ui.Radio("Medium", _size == 1, new Pick(1)).Id(2);
@@ -144,13 +144,13 @@ internal sealed class ChoicesApp : UiApp<Pick>
         }
 
         ui.Select(_country, Countries, new Pick(-1)).Id(2).Width(160).Label("Country");
-        using (ui.Tabs().Id(3).Label("Folders").Begin())
+        using (ui.Tabs().Id(3).Label("Folders"))
         {
             ui.Tab("Inbox", _tab == 0, new Pick(10)).Id(1);
             ui.Tab("Sent", _tab == 1, new Pick(11)).Id(2);
         }
 
-        using (ui.TabPanel().Id(4).Label(_tab == 0 ? "Inbox" : "Sent").Begin())
+        using (ui.TabPanel().Id(4).Label(_tab == 0 ? "Inbox" : "Sent"))
         {
             ui.Progress(0.4f).Id(1).Width(160).Label("Upload");
         }

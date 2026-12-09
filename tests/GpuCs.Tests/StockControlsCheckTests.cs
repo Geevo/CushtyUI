@@ -31,13 +31,12 @@ public class StockControlsCheckTests
         var app = new SceneApp(ui =>
         {
             Theme theme = ui.Theme;
-            using (ui.Column().Id(1).Grow().Fill(theme.Background).Pad(16).Scroll().Begin())
+            using (ui.Column().Id(1).Grow().Fill(theme.Background).Pad(16).Scroll())
             using (ui.Column().Id(onCard ? 2 : 3)
                 .Gap(12).Pad(12)
-                .Fill(onCard ? theme.Surface : default).Radius(8)
-                .Begin())
+                .Fill(onCard ? theme.Surface : default).Radius(8))
             {
-                using (ui.Row().Id(1).Gap(8).Wrap().Begin())
+                using (ui.Row().Id(1).Gap(8).Wrap())
                 {
                     ui.Button("Standard", Msg.None).Id(1);
                     ui.Button("Primary", Msg.None, ButtonKind.Primary).Id(2);
@@ -50,20 +49,20 @@ public class StockControlsCheckTests
                     ui.Button(GpuCs.UI.Icons.More, Msg.None).Id(9).Label("More actions");
                 }
 
-                using (ui.Row().Id(2).Gap(16).Wrap().Begin())
+                using (ui.Row().Id(2).Gap(16).Wrap())
                 {
                     ui.Checkbox("On", true, Msg.None).Id(1);
                     ui.Checkbox("Off", false, Msg.None).Id(2);
                     ui.Switch("Wi-Fi", true, Msg.None).Id(3);
                     ui.Switch("Bluetooth", false, Msg.None).Id(4);
-                    using (ui.RadioGroup().Id(5).Label("Size").Begin())
+                    using (ui.RadioGroup().Id(5).Label("Size"))
                     {
                         ui.Radio("Small", true, Msg.None).Id(1);
                         ui.Radio("Large", false, Msg.None).Id(2);
                     }
                 }
 
-                using (ui.Segmented().Id(3).Label("Status").Begin())
+                using (ui.Segmented().Id(3).Label("Status"))
                 {
                     for (int i = 0; i < 4; i++)
                     {
@@ -78,7 +77,7 @@ public class StockControlsCheckTests
                     }
                 }
 
-                using (ui.Tabs().Id(4).Label("View").Begin())
+                using (ui.Tabs().Id(4).Label("View"))
                 {
                     for (int i = 0; i < 3; i++)
                     {
@@ -86,7 +85,7 @@ public class StockControlsCheckTests
                     }
                 }
 
-                using (ui.Row().Id(5).Gap(8).Wrap().Begin())
+                using (ui.Row().Id(5).Gap(8).Wrap())
                 {
                     ui.TextField(editor, "Search").Id(1).Width(180).Label("Search");
                     ui.TextField(empty, "Placeholder").Id(2).Width(180).Label("Empty");
@@ -96,7 +95,7 @@ public class StockControlsCheckTests
                 }
 
                 ui.Slider(slider, Msg.None).Id(6).Width(200).Label("Volume");
-                using (ui.Row().Id(7).Gap(8).Wrap().Begin())
+                using (ui.Row().Id(7).Gap(8).Wrap())
                 {
                     ui.Chip("Copper").Id(1);
                     NoticeKind[] kinds = [NoticeKind.Info, NoticeKind.Success, NoticeKind.Warning, NoticeKind.Error,
@@ -109,13 +108,14 @@ public class StockControlsCheckTests
 
                 ui.Banner(NoticeKind.Warning, "Stock is low").Id(8);
                 ui.Progress(0.4f).Id(9).Width(200).Label("Upload");
-                using (ui.Expander("More", false, Msg.None).Id(10).Begin())
+                using (ui.Expander("More", false, Msg.None).Id(10))
                 {
                     ui.Text("Hidden").Id(1);
                 }
 
-                using (var rows = ui.Table(table, 3, Msg.None).Id(11).Begin())
+                using (var grid = ui.Table(table, 3, Msg.None).Id(11))
                 {
+                    VirtualWindow rows = grid.RowsOnScreen;
                     if (!table.IsSelected(1))
                     {
                         table.Select(1);
@@ -123,9 +123,9 @@ public class StockControlsCheckTests
 
                     for (int row = rows.First; row < rows.End; row++)
                     {
-                        using (ui.TableRow(table, row).Begin())
+                        using (ui.TableRow(table, row))
                         {
-                            using (ui.Column().Id(1).Begin())
+                            using (ui.Column().Id(1))
                             {
                                 ui.Text("Hollis Quayle").Id(1);
                                 ui.Text("hollis@example.com").Id(2).TextColor(ui.Theme.MutedText).FontSize(12);
@@ -164,9 +164,9 @@ public class StockControlsCheckTests
         };
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(16).Gap(12))
             {
-                using (ui.Row().Id(1).Gap(8).Begin())
+                using (ui.Row().Id(1).Gap(8))
                 {
                     for (int i = 0; i < kinds.Length; i++)
                     {
@@ -174,12 +174,13 @@ public class StockControlsCheckTests
                     }
                 }
 
-                using (ui.Column().Id(2).Pad(12).Fill(ui.Theme.Surface).Radius(8).Begin())
-                using (var rows = ui.Table(table, kinds.Length, Msg.None).Begin())
+                using (ui.Column().Id(2).Pad(12).Fill(ui.Theme.Surface).Radius(8))
+                using (var grid = ui.Table(table, kinds.Length, Msg.None))
                 {
+                    VirtualWindow rows = grid.RowsOnScreen;
                     for (int row = rows.First; row < rows.End; row++)
                     {
-                        using (ui.TableRow(table, row).Begin())
+                        using (ui.TableRow(table, row))
                         {
                             ui.Text("Maya Okafor").Id(1);
                             ui.Badge(says[row], kinds[row]).Id(2);

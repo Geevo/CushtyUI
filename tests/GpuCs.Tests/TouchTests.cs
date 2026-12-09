@@ -22,8 +22,7 @@ internal sealed class TouchApp : UiApp<TouchMsg>
 
     protected override void Render(Ui<TouchMsg> ui)
     {
-        using (ui.Column().Id(1).Width(200).Height(ListHeight).Scroll().Gap(0).Fill(Scenes.Panel).Label("List")
-            .Begin())
+        using (ui.Column().Id(1).Width(200).Height(ListHeight).Scroll().Gap(0).Fill(Scenes.Panel).Label("List"))
         {
             for (int row = 0; row < Rows; row++)
             {
@@ -33,7 +32,7 @@ internal sealed class TouchApp : UiApp<TouchMsg>
 
         if (Asking)
         {
-            using (ui.Dialog(id: 2, label: "Unsaved").Begin())
+            using (ui.Dialog(id: 2, label: "Unsaved"))
             {
                 ui.Button("Discard", new TouchMsg(Discard)).Id(1);
             }

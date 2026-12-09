@@ -47,7 +47,7 @@ internal static class LiquidScene
             group = group.Glass();
         }
 
-        using (group.Begin())
+        using (ui.Open(group))
         {
             ui.Box().Id(1)
                 .Absolute(40, y + 10).Size(90, 90)
@@ -55,7 +55,7 @@ internal static class LiquidScene
             using (ui.Row().Id(2)
                 .Absolute(130 + state.Gap, y + 20).Size(140, 70)
                 .Radius(35).Fill(glass ? theme.Glass.Tint : new ColorF(0.95f, 0.30f, 0.45f)).Animate(theme.Spring)
-                .Center().Begin())
+                .Center())
             {
                 ui.Text("Liquid").Id(1).FontSize(18).TextColor(glass ? theme.Text : new ColorF(1, 1, 1));
             }

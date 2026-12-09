@@ -18,13 +18,13 @@ internal sealed class NamingApp : UiApp<SMsg>
     {
         ui.Root.Pad(8).Gap(4);
         // Two copies of one component: both use the key "label", and each slider finds the one in its own row.
-        using (ui.Row().Id(1).Gap(4).Begin())
+        using (ui.Row().Id(1).Gap(4))
         {
             ui.Text("Volume").Id("label");
             ui.Slider(_a, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
         }
 
-        using (ui.Row().Id(2).Gap(4).Begin())
+        using (ui.Row().Id(2).Gap(4))
         {
             ui.Text("Zoom").Id("label");
             ui.Slider(_b, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
@@ -158,27 +158,27 @@ public class AccessibleNameTests
         var app = new SceneApp(ui =>
         {
             Theme theme = ui.Theme;
-            using (ui.Column().Id(1).Pad(20).Gap(12).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(12))
             {
-                using (ui.Column().Id(1).Pad(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border).Begin())
+                using (ui.Column().Id(1).Pad(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border))
                 {
                     ui.Text("Ingredients").Id(1).Bold();
                     ui.Text("Flour, 200 g").Id(2);
                 }
 
-                using (ui.Column().Id(2).Gap(8).Begin())
+                using (ui.Column().Id(2).Gap(8))
                 {
                     ui.Text("Method").Id(1).FontSize(18).Role(Role.Heading);
                     ui.Text("Mix and bake").Id(2);
                 }
 
-                using (ui.Column().Id(3).Gap(8).Begin())
+                using (ui.Column().Id(3).Gap(8))
                 {
                     ui.Text("Notes").Id(1).Bold();
                     ui.Text("None yet").Id(2);
                 }
 
-                using (ui.Column().Id(4).Pad(16).Fill(theme.Surface).Begin())
+                using (ui.Column().Id(4).Pad(16).Fill(theme.Surface))
                 {
                     ui.Text("Alone").Id(1).Bold();
                 }

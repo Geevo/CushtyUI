@@ -29,11 +29,12 @@ public class VirtualListTests
     private static void Describe(Ui<Msg> ui, int count)
     {
         ui.Reset(400, 600);
-        using (ui.Column().Id(7).Grow().Pad(0).Begin())   // nested, so identity paths are exercised
+        using (ui.Column().Id(7).Grow().Pad(0))   // nested, so identity paths are exercised
         {
             ui.Text("Header");                                   // a sibling with no id before the list
-            using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row).Begin())
+            using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row))
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text($"Row {i}").Id(i).Fill(ColorF.White).HoverFill(ColorF.Black);
@@ -52,8 +53,9 @@ public class VirtualListTests
             using (ui.Column().Grow())
             {
                 ui.Text("Header");
-                using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row).Begin())
+                using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row))
                 {
+                    VirtualWindow rows = list.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
                     {
                         ui.Text($"Row {i}").Id(i);
@@ -234,11 +236,12 @@ public class VirtualListTests
         for (int pass = 0; pass < 2; pass++)
         {
             ui.Reset(400, 1000);
-            using (ui.Column().Id(7).Grow().Pad(0).Begin())
+            using (ui.Column().Id(7).Grow().Pad(0))
             {
                 ui.Text("Header");
-                using (var rows = ui.Column().Id(1).Height(800).Virtualize(1000, Row).Begin())
+                using (var listElement = ui.Column().Id(1).Height(800).Virtualize(1000, Row))
                 {
+                    VirtualWindow rows = listElement.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
                     {
                         ui.Text($"Row {i}").Id(i);
@@ -314,14 +317,14 @@ public class VirtualListTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Pad(20);
-            using var rows = ui.Column()
+            using var list = ui.Column()
                 .Id("list")
                 .Height(400)
                 .Virtualize(Rows, 40)
                 .Scrollbars()
                 .Role(Role.List)
-                .Label("Rows")
-                .Begin();
+                .Label("Rows");
+            VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
                 ui.Text($"Row {i}")
@@ -462,12 +465,12 @@ public class VirtualListTests
     internal static void Describe(Ui<Msg> ui, int count, int[] headed)
     {
         ui.Reset(400, 600);
-        using var rows = ui.Column()
+        using var list = ui.Column()
             .Id(1)
             .Height(ListHeight)
             .Virtualize(count, Row)
-            .VirtualHeaders(headed, headed.Length, Heading)
-            .Begin();
+            .VirtualHeaders(headed, headed.Length, Heading);
+        VirtualWindow rows = list.RowsOnScreen;
         for (int i = rows.First; i < rows.End; i++)
         {
             ui.Text($"Row {i}").Id(i);
@@ -502,9 +505,10 @@ internal sealed class RowsOnScreenApp : UiApp
                 }
             }
 
-            using (ChildScope<Command> rows = ui.Column(id: 2).Share().Scrollbars()
-                .Virtualize(Count, RowHeight).Begin())
+            using (Element<Command> listElement = ui.Column(id: 2).Share().Scrollbars()
+                .Virtualize(Count, RowHeight))
             {
+                VirtualWindow rows = listElement.RowsOnScreen;
                 Begun = new VirtualWindow(rows.First, rows.End);
                 for (int row = rows.First; row < rows.End; row++)
                 {

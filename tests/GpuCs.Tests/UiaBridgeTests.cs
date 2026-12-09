@@ -194,7 +194,7 @@ public class UiaBridgeTests
         var fruit = new ComboState();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Gap(8).Begin())
+            using (ui.Column().Id(1).Gap(8))
             {
                 ui.Select(size, Sizes, Msg.Inner, id: 1, label: "Size").Width(200);
                 ui.ComboBox(fruit, Fruits, Msg.Inner, "Fruit", id: 2, label: "Fruit").Width(200);
@@ -240,7 +240,7 @@ public class UiaBridgeTests
         bool open = false;
         var app = new SceneApp(ui =>
         {
-            using (ui.Expander("More", open, Msg.Toggle).Id(1).Begin())
+            using (ui.Expander("More", open, Msg.Toggle).Id(1))
             {
                 ui.Text("Inside").Id(1);
             }

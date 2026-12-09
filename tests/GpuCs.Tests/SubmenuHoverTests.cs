@@ -16,16 +16,16 @@ public class SubmenuHoverTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Box().Id(1).Absolute(20, 20).Size(80, 28).Begin())
-            using (ui.Menu().Id(2).OnDismiss(new SubMsg(2)).Begin())
+            using (ui.Column().Id(1).Absolute(20, 20).Size(80, 28))
+            using (ui.Menu().Id(2).OnDismiss(new SubMsg(2)))
             {
                 for (int i = 0; i < Subs.Length; i++)
                 {
-                    using (ui.SubMenu(Subs[i], Sub == i, new SubMsg(Sub == i ? 0 : 1, i)).Id(i + 1).Begin())
+                    using (ui.SubMenu(Subs[i], Sub == i, new SubMsg(Sub == i ? 0 : 1, i)).Id(i + 1))
                     {
                         if (Sub == i)
                         {
-                            using (ui.Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)).Begin())
+                            using (ui.Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)))
                             {
                                 ui.MenuItem(Inside, new SubMsg(2)).Id(1);
                             }

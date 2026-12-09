@@ -18,8 +18,9 @@ public class LiveScriptTests
         {
             ui.Root.Pad(10).Gap(10);
             ui.TextField(Field, "Field").Id(1).Width(300);
-            using var rows = ui.Column().Id(2).Role(Role.List).Label("Rows")
-                .Height(300).Virtualize(1000, 30).Scrollbars().Begin();
+            using var list = ui.Column().Id(2).Role(Role.List).Label("Rows")
+                .Height(300).Virtualize(1000, 30).Scrollbars();
+            VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
                 ui.Text($"Row {i}").Id(i).Height(30);
@@ -33,7 +34,7 @@ public class LiveScriptTests
         public int Clicks;
         protected override void Render(Ui<LMsg> ui)
         {
-            using (ui.Column().Id(1).Height(300).Scroll().Begin())
+            using (ui.Column().Id(1).Height(300).Scroll())
             {
                 ui.Box().Id(1).Height(1500).Role(Role.Decoration);
                 ui.Button("Far", new LMsg(1)).Id(2);

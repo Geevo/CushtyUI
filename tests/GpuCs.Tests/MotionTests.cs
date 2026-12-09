@@ -123,7 +123,7 @@ public class MotionTests
         var app = new SceneApp(ui =>
         {
             ui.Box().Id(1).Height(height).Role(Role.Group).Label("Above");
-            using (ui.Column().Id(2).Snap().Begin())
+            using (ui.Column().Id(2).Snap())
             {
                 ui.Box().Id(1).Height(10).Role(Role.Group).Label("Snapped");
                 ui.Box().Id(2).Height(10).Animate(SpringSpec.Snappy).Role(Role.Group).Label("Animated");
@@ -200,8 +200,9 @@ public class MotionTests
         void Describe()
         {
             ui.Reset(400, 600);
-            using (var rows = ui.Column().Id(1).Height(400).Virtualize(Count, RowHeight).Begin())
+            using (var listElement = ui.Column().Id(1).Height(400).Virtualize(Count, RowHeight))
             {
+                VirtualWindow rows = listElement.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text($"Row {i}").Fill(ColorF.White); // with no id: matched by slot
@@ -274,7 +275,7 @@ public class MotionTests
         public readonly TextEditor Notes = new(2048) { Multiline = true };
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Id(1).Width(320).Pad(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Width(320).Pad(16).Gap(12))
             {
                 ui.TextField(Notes, "Notes").Id(1);
                 ui.Text("Below").Id(2);

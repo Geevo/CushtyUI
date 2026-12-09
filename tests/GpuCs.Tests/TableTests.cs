@@ -26,16 +26,17 @@ internal sealed class TableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Pad(8).Begin())
+        using (ui.Row().Id(1).Pad(8))
         {
             ui.Button("Before", new TableMsg(9)).Id(1);
         }
 
-        using (ChildScope<TableMsg> rows = ui.Table(Table, Count, new TableMsg(1)).Id(2).Label("Files").Begin())
+        using (Element<TableMsg> grid = ui.Table(Table, Count, new TableMsg(1)).Id(2).Label("Files"))
         {
+            VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row).Begin())
+                using (ui.TableRow(Table, row))
                 {
                     ui.Text(Name(row)).Id(1);
                     ui.Text(Size(row)).Id(2);
@@ -92,11 +93,12 @@ internal sealed class KeyedTableApp : UiApp<TableMsg>
     {
         ui.Root.Fill(ui.Theme.Background);
         ui.Button("Last", new TableMsg(2)).Id("last");
-        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Id("files").Label("Files").Begin())
+        using (Element<TableMsg> grid = ui.Table(Table, Rows, new TableMsg(1)).Id("files").Label("Files"))
         {
+            VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row).Begin())
+                using (ui.TableRow(Table, row))
                 {
                     ui.Text(TableApp.Name(row)).Id(1);
                     ui.Text(TableApp.Size(row)).Id(2);
@@ -140,11 +142,12 @@ internal sealed class TypeAheadTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ChildScope<TableMsg> rows = ui.Table(Table, Rows, new TableMsg(1)).Id("fruit").Label("Fruit").Begin())
+        using (Element<TableMsg> grid = ui.Table(Table, Rows, new TableMsg(1)).Id("fruit").Label("Fruit"))
         {
+            VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row).Begin())
+                using (ui.TableRow(Table, row))
                 {
                     ui.Text(Names[row]).Id(1);
                     ui.Text(TableApp.Size(row)).Id(2);
@@ -168,8 +171,9 @@ internal sealed class StripedTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ChildScope<TableMsg> rows = ui.Table(Table, 20, new TableMsg(1)).Id("files").Label("Files").Begin())
+        using (Element<TableMsg> grid = ui.Table(Table, 20, new TableMsg(1)).Id("files").Label("Files"))
         {
+            VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
                 ColorF? stripe = row % 2 == 1 ? ui.Theme.Accent : null;
@@ -202,8 +206,9 @@ internal sealed class NarrowTableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ChildScope<TableMsg> rows = ui.Table(Table, 3, new TableMsg(1)).Id("found").Label("Found").Begin())
+        using (Element<TableMsg> grid = ui.Table(Table, 3, new TableMsg(1)).Id("found").Label("Found"))
         {
+            VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
                 using (ui.TableRow(Table, row))
@@ -475,16 +480,17 @@ public class TableTests
         { RowHeight = 48, FitRows = true, Selectable = false };
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Scroll().Begin())
-            using (ui.Column().Id(1).Pad(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
+            using (ui.Column().Id(1).Grow().Scroll())
+            using (ui.Column().Id(1).Pad(16).Fill(ui.Theme.Surface).Radius(8).Label("Members"))
             {
-                using (var rows = ui.Table(table, names.Length, Msg.None).Begin())
+                using (var grid = ui.Table(table, names.Length, Msg.None))
                 {
+                    VirtualWindow rows = grid.RowsOnScreen;
                     for (int row = rows.First; row < rows.End; row++)
                     {
-                        using (ui.TableRow(table, row).Begin())
+                        using (ui.TableRow(table, row))
                         {
-                            using (ui.Column().Id(1).Begin())
+                            using (ui.Column().Id(1))
                             {
                                 ui.Text(names[row]).Id(1);
                                 ui.Text($"{names[row].Split(' ')[0].ToLowerInvariant()}@harborlane.studio").Id(2)

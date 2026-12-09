@@ -32,7 +32,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
     protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).FillWidth().Begin())
+        using (ui.Column().Id(1).Gap(12).FillWidth())
         {
             if (BannerShown)
             {
@@ -56,25 +56,25 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
                 ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Id(2);
             }
 
-            using (ui.Expander("Advanced", Advanced, new NoticeMsg(Toggle)).Id(3).Begin())
+            using (ui.Expander("Advanced", Advanced, new NoticeMsg(Toggle)).Id(3))
             {
                 ui.Checkbox("Use a proxy", UseProxy, new NoticeMsg(Proxy)).Id(1);
                 ui.TextField(Host, "Proxy host").Id(2).Width(240).Label("Proxy host");
             }
 
-            using (ui.Accordion().Id(4).Animate(ui.Theme.Spring).Begin())
+            using (ui.Accordion().Id(4).Animate(ui.Theme.Spring))
             {
-                using (ui.Expander("General", OpenSection == 1, new NoticeMsg(Section, 1)).Id(1).Begin())
+                using (ui.Expander("General", OpenSection == 1, new NoticeMsg(Section, 1)).Id(1))
                 {
                     ui.Text("Start at login, language and updates.").Id(1).Wrap();
                 }
 
-                using (ui.Expander("Privacy", OpenSection == 2, new NoticeMsg(Section, 2)).Id(2).Begin())
+                using (ui.Expander("Privacy", OpenSection == 2, new NoticeMsg(Section, 2)).Id(2))
                 {
                     ui.Text("What is shared, and with whom.").Id(1).Wrap();
                 }
 
-                using (ui.Expander("About", OpenSection == 3, new NoticeMsg(Section, 3)).Id(3).Begin())
+                using (ui.Expander("About", OpenSection == 3, new NoticeMsg(Section, 3)).Id(3))
                 {
                     ui.Text("Version 23.").Id(1);
                 }
@@ -86,7 +86,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
         ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Id(9);
         if (Asking)
         {
-            using (ui.Dialog(id: 10, label: "Sending").Begin())
+            using (ui.Dialog(id: 10, label: "Sending"))
             {
                 ui.Button("Done", new NoticeMsg(Done)).Id(1);
             }
@@ -127,7 +127,7 @@ internal sealed class KeyedExpanderApp : UiApp<NoticeMsg>
     {
         ui.Root.Fill(ui.Theme.Background).Pad(24);
         ui.Button("Go to advanced", new NoticeMsg(1)).Id("go");
-        using (ui.Expander("Advanced", false, new NoticeMsg(2)).Id("advanced").Begin())
+        using (ui.Expander("Advanced", false, new NoticeMsg(2)).Id("advanced"))
         {
             ui.Text("Proxy settings.").Id(1);
         }

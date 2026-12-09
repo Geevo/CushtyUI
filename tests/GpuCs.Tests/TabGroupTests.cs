@@ -102,7 +102,7 @@ internal sealed class TabGroupPage : UiApp
     {
         ui.Root.Pad(10).Gap(10).Direction(Axis.Row);
         Stop(ui, "Start").Focusable();
-        using (ui.Column().Id("Panel").Gap(4).TabGroup(PanelIndex).Begin())
+        using (ui.Column().Id("Panel").Gap(4).TabGroup(PanelIndex))
         {
             Stop(ui, "Panel two").TabIndex(2);
             Stop(ui, "Panel plain").Focusable();

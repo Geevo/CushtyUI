@@ -45,7 +45,7 @@ internal sealed class ComboApp : UiApp<ComboMsg>
     protected override void Render(Ui<ComboMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(14).FillWidth().Begin())
+        using (ui.Column().Id(1).Gap(14).FillWidth())
         {
             ui.ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Id(1).Width(420).Label("To");
             ui.ComboBox(Country, CountryList, new ComboMsg(CountryChanged), "Country")

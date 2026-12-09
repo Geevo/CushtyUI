@@ -22,7 +22,7 @@ public class WindowFrameTests
 
         protected override void Render(Ui<FrameMsg> ui)
         {
-            using (ui.Column().Id(1).Grow().Begin())
+            using (ui.Column().Id(1).Grow())
             {
                 Element<FrameMsg> bar = ui.TitleBar().Id(1);
                 if (BarMenu)
@@ -30,7 +30,7 @@ public class WindowFrameTests
                     bar.OnContextMenu(new FrameMsg(100));
                 }
 
-                using (bar.Begin())
+                using (ui.Open(bar))
                 {
                     ui.WindowButtons(TitleBarSide.Start);
                     ui.Text("Notes").Id(1).Grow().Pad(12, 0);

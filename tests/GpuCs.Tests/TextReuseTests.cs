@@ -15,11 +15,12 @@ public class TextReuseTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background).Pad(20);
-            using var rows = ui.Column().Id("list").Role(Role.List).Label("Rows")
-                .Height(400).Virtualize(Rows, 30).Scrollbars().Begin();
+            using var list = ui.Column().Id("list").Role(Role.List).Label("Rows")
+                .Height(400).Virtualize(Rows, 30).Scrollbars();
+            VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
-                using var row = ui.Row().Id(1000 + i).Height(30).Gap(8).Begin();
+                using var row = ui.Row().Id(1000 + i).Height(30).Gap(8);
                 ui.Text($"f-{i:D5}");
                 for (int tag = 0; tag < i % 3; tag++)
                 {
@@ -112,7 +113,7 @@ public class TextReuseTests
         {
             ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
             ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
-            using (ui.Column().Begin())
+            using (ui.Column())
             {
                 if (Step is 1 or 4)
                 {
@@ -137,7 +138,7 @@ public class TextReuseTests
                 // that follow in the same cells need more.
                 for (int row = 0; row < 4; row++)
                 {
-                    using (ui.Row().Id(row + 1).Begin())
+                    using (ui.Row().Id(row + 1))
                     {
                         ui.Text(Step == 3 ? "Copperline Logistics Ltd" : "Northgate Vets");
                         for (int cell = 0; cell < 10; cell++)

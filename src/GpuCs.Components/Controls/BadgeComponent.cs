@@ -22,7 +22,7 @@ public static partial class UiComponents
         Element<TMsg> badge = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .AlignItems(Align.Center);
-        using (badge.Begin())
+        using (ui.Open(badge))
         using (ui.Row(id: 1).Gap(6).AlignItems(Align.Center).Pad(8, 2).MinHeight(20).Radius(10).Fill(fill))
         {
             ui.Box(id: 1).Size(6, 6).Radius(3)

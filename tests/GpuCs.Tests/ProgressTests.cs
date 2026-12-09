@@ -22,9 +22,9 @@ public class ProgressTests
         {
             ui.Root.Pad(12).Gap(8);
             ui.Progress(state.Value).Id(1).Width(200).Label("Upload");
-            using (ui.Column().Id(2).Height(120).Scroll().Gap(4).Begin())
+            using (ui.Column().Id(2).Height(120).Scroll().Gap(4))
             {
-                using (ui.Row().Id(1).Height(30).Opacity(state.Faded ? 0 : 1).Begin())
+                using (ui.Row().Id(1).Height(30).Opacity(state.Faded ? 0 : 1))
                 {
                     if (state.Spinner)
                     {
@@ -224,7 +224,7 @@ public class ProgressTests
         {
             renders++;
             ui.Root.Pad(20);
-            using (ui.Row().Id(1).Gap(12).Pad(0, 10).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(1).Gap(12).Pad(0, 10).AlignItems(Align.Center))
             {
                 for (int dot = 0; dot < 3; dot++)
                 {

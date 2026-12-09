@@ -22,9 +22,9 @@ public class ScrollChainAndHoverTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
-            using (ui.Column().Id(1).Size(200, 100).Scroll().Begin())
+            using (ui.Column().Id(1).Size(200, 100).Scroll())
             {
                 for (int i = 0; i < 10; i++)
                 {
@@ -81,7 +81,7 @@ public class ScrollChainAndHoverTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start).Pad(new Edges(left, 0, 0, 0));
-        using (ui.Column().Id(1).Width(width).Height(100).Pad(4).Scroll(ScrollMode.Both).Begin())
+        using (ui.Column().Id(1).Width(width).Height(100).Pad(4).Scroll(ScrollMode.Both))
         {
             for (int i = 0; i < 3; i++)
             {
@@ -130,7 +130,7 @@ public class ScrollChainAndHoverTests
         var ui = new Ui<Msg>();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
             for (int i = 0; i < 20; i++)
             {
@@ -192,7 +192,7 @@ public class ScrollChainAndHoverTests
         // that threw on the render thread and closed the app.
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
-        using (ui.Box().Id(1).Absolute(100, 100).Size(40, 20).Radius(10).Clip().Fill(ColorF.White).Begin())
+        using (ui.Column().Id(1).Absolute(100, 100).Size(40, 20).Radius(10).Clip().Fill(ColorF.White))
         {
             ui.Box().Id(1).Size(10, 10).Fill(ColorF.Black);
         }
@@ -241,7 +241,7 @@ public class ScrollChainAndHoverTests
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
             for (int i = 0; i < 100; i++)
             {

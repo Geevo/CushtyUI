@@ -40,7 +40,7 @@ public class LayoutChecksTests
                 ui.Text(DateTime.Now.Ticks.ToString()).Id(99); // a string made each render
             }
 
-            using (ui.Row().Id(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8))
             {
                 for (int i = 0; i < Names.Length; i++)
                 {
@@ -53,7 +53,7 @@ public class LayoutChecksTests
                 }
             }
 
-            using (ui.Row().Id(2).Width(300).Gap(10).WrapItems(balance: !broken).Begin())
+            using (ui.Row().Id(2).Width(300).Gap(10).WrapItems(balance: !broken))
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -62,7 +62,7 @@ public class LayoutChecksTests
                 }
             }
 
-            using (ui.Grid().Id(3).Width(300).Columns(2).Gap(10).Begin())
+            using (ui.Grid().Id(3).Width(300).Columns(2).Gap(10))
             {
                 ui.Box().Id(1).FillWidth().Height(20);
                 NextLine("cell-fill");
@@ -80,14 +80,14 @@ public class LayoutChecksTests
             NextLine("no-padding");
             using (ui.Column().Id(4)
                 .Width(200).Fill(theme.Surface).Border(1, theme.Border)
-                .Pad(broken ? 0 : 12).MinHeight(60).Begin())
+                .Pad(broken ? 0 : 12).MinHeight(60))
             {
                 ui.Text("Card title").Id(1);
             }
 
             // In a row, which takes its children's width: the text fits its own box, the box runs past the card.
-            using (ui.Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Pad(12).Begin())
-            using (ui.Row().Id(1).Begin())
+            using (ui.Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Pad(12))
+            using (ui.Row().Id(1))
             {
                 NextLine("spills");
                 Element<SubMsg> caption = ui.Text("A caption far longer than its card is wide").Id(1);
@@ -155,11 +155,11 @@ public class LayoutChecksTests
         var state = new MorphState();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Begin())
+            using (ui.Column().Id(1))
             {
                 foreach (int section in state.Open ? (int[])[2, 3] : [1, 2, 3])
                 {
-                    using (ui.Expander($"Section {section}", section == 2, Msg.Inner).Id(section).Begin())
+                    using (ui.Expander($"Section {section}", section == 2, Msg.Inner).Id(section))
                     {
                         ui.Text($"Body {section}").Id(1);
                     }
@@ -188,9 +188,9 @@ public class LayoutChecksTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(20).Begin())
+            using (ui.Column().Id(1).Pad(20))
             {
-                using (ui.Row().Id(1).Gap(16).Begin())
+                using (ui.Row().Id(1).Gap(16))
                 {
                     ui.Text("Date").Id(1).Share();
                     ui.Text("Amount").Id(2).Share();
@@ -199,7 +199,7 @@ public class LayoutChecksTests
 
                 for (int i = 0; i < 4; i++)
                 {
-                    using (ui.Row().Id(10 + i).Gap(16).Begin())
+                    using (ui.Row().Id(10 + i).Gap(16))
                     {
                         ui.Text("3 Nov").Id(1).Share();
                         ui.Text("$12.00").Id(2).Share();
@@ -420,10 +420,9 @@ public class LayoutChecksTests
             ScrollMode moves = scrollsItself ? ScrollMode.Vertical : ScrollMode.None;
             using (ui.Row(id: 1).FillWidth())
             {
-                using (ui.Column().Id(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves)
-                    .Begin())
+                using (ui.Column().Id(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves))
                 {
-                    using (ui.Column().Id(3).Translate(0, -scrolled).Begin())
+                    using (ui.Column().Id(3).Translate(0, -scrolled))
                     {
                         for (int line = 0; line < Numbers.Length; line++)
                         {

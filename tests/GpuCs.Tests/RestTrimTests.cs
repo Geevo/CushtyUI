@@ -110,7 +110,7 @@ internal sealed class RestTrimPage : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column().Scroll().Begin())
+        using (ui.Column().Scroll())
         {
             for (int i = 0; i < Rows; i++)
             {
@@ -132,7 +132,7 @@ internal sealed class PostedRowsPage : UiApp<int>
 
     protected override void Render(Ui<int> ui)
     {
-        using (ui.Column().Scroll().Begin())
+        using (ui.Column().Scroll())
         {
             for (int i = 0; i < _rows; i++)
             {

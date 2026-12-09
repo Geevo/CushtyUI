@@ -60,7 +60,7 @@ internal sealed class DragApp : UiApp<DMsg>
             }
 
             using (ui.Column().Id(list + 1).Width(200).Height(300).Scroll().Gap(0).Fill(Scenes.Panel)
-                .OnDrop(listDrop).Label(list == 0 ? "Inbox" : "Archive").Disabled(list == 1 && ArchiveOff).Begin())
+                .OnDrop(listDrop).Label(list == 0 ? "Inbox" : "Archive").Disabled(list == 1 && ArchiveOff))
             {
                 List<int> items = Lists[list];
                 for (int i = 0; i < items.Count; i++)
@@ -84,17 +84,17 @@ internal sealed class DragApp : UiApp<DMsg>
 
         var files = new DMsg(DAct.Files);
         OverFiles = ui.IsDragOver(files);
-        using (ui.Box().Id(3)
+        using (ui.Column().Id(3)
             .Size(150, 100)
             .Fill(OverFiles ? Scenes.Accent : Scenes.Panel)
-            .OnFileDrop(files).Label("Attachments").Begin())
+            .OnFileDrop(files).Label("Attachments"))
         {
             ui.Text("Drop files here");
         }
 
         if (Asking)
         {
-            using (ui.Dialog(id: 4, label: "Saving").Begin())
+            using (ui.Dialog(id: 4, label: "Saving"))
             {
                 ui.Button("Done", new DMsg(DAct.None)).Id(1);
             }
@@ -104,7 +104,7 @@ internal sealed class DragApp : UiApp<DMsg>
         {
             using (ui.DragPreview().Id("preview")
                 .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
-                .Opacity(0.85f).Fill(Scenes.Accent).Begin())
+                .Opacity(0.85f).Fill(Scenes.Accent))
             {
                 ui.Text(Names[(int)ui.Drag.Payload]).Pad(8, 6);
             }
@@ -509,7 +509,7 @@ public class DragTests
             ui.Text("Nov 24, two steps").Id(2).FontSize(12);
             // The clock 28.4 px in: half a device pixel at 1.25, where float error rounded it either way as the card
             // moved.
-            using (ui.Row().Id(3).Gap(6.4f).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(3).Gap(6.4f).AlignItems(Align.Center))
             {
                 ui.Box().Id(1).Size(10, 10).Radius(5).Fill(Scenes.Accent);
                 ui.Icon(Clock).Id(2).Size(14, 14).TextColor(new ColorF(0.8f, 0.8f, 0.85f));
@@ -526,17 +526,17 @@ public class DragTests
             ui.Root.Pad(20).Fill(new ColorF(1, 1, 1));
             using (ui.Column().Id(1)
                 .Size(180, 90).Pad(12).Gap(6)
-                .Radius(10).Fill(Scenes.Panel).Morph(77).Draggable(1).Begin())
+                .Radius(10).Fill(Scenes.Panel).Morph(77).Draggable(1))
             {
                 Face(ui);
             }
 
             if (ui.Drag.Active)
             {
-                using (ui.DragPreview().Id(2).Begin())
+                using (ui.DragPreview().Id(2))
                 using (ui.Column().Id(1)
                     .Size(180, 90).Pad(12).Gap(6)
-                    .Radius(10).Fill(Scenes.Panel).Scale(1.03f).Morph(77).Begin())
+                    .Radius(10).Fill(Scenes.Panel).Scale(1.03f).Morph(77))
                 {
                     Face(ui);
                 }
@@ -620,8 +620,8 @@ internal sealed class DropHintApp : UiApp<HintMsg>
 
         if (Hinting)
         {
-            using (ui.Box().Id("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
-                .OnFileDrop(new HintMsg(HintAct.Files)).Begin())
+            using (ui.Column().Id("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
+                .OnFileDrop(new HintMsg(HintAct.Files)))
             {
                 ui.Text("Drop to extract");
             }

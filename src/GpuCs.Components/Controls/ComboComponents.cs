@@ -50,7 +50,7 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder)
             .OnClick(changed)
             .SelectRole(SelectPart.Button, state);
-        using (button.Begin())
+        using (ui.Open(button))
         {
             ui.Text((uint)selected < (uint)options.Length ? options[selected].Label : "", id: 1).Grow().Ellipsis();
             ui.Icon(ChevronDownIcon, id: 2).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
@@ -98,7 +98,7 @@ public static partial class UiComponents
             row.Disabled();
         }
 
-        using (row.Begin())
+        using (ui.Open(row))
         {
             if (option.Icon is { } icon)
             {
@@ -142,10 +142,10 @@ public static partial class UiComponents
         Element<TMsg> box = FieldBox(ui, ControlPart.Combo, callerFile, callerLine, callerMember)
             .Role(Role.ComboBox)
             .Control(state);
-        using (box.Begin())
+        using (ui.Open(box))
         {
             FieldText(ui, state.Editor, placeholder, false, state, changed).Id(1);
-            using (ui.Box(id: 2).Width(28).Center().Role(Role.Decoration).Begin())
+            using (ui.Column(id: 2).Width(28).Center().Role(Role.Decoration))
             {
                 ui.Icon(ChevronDownIcon).Size(16, 16).TextColor(ui.Theme.MutedText);
             }
@@ -202,7 +202,7 @@ public static partial class UiComponents
             .Fill(selected ? theme.Selection : theme.Track)
             .Border(1, selected ? theme.Accent : ColorF.Transparent)
             .Part(ControlPart.Chip, state);
-        using (chip.Begin())
+        using (ui.Open(chip))
         {
             ui.Text(label, id: 1).FontSize(theme.FontSize - 1);
             if (hasRemove)
@@ -224,7 +224,7 @@ public static partial class UiComponents
                     button.Label(ui.Format($"Remove {label}"));
                 }
 
-                using (button.Begin())
+                using (ui.Open(button))
                 {
                     ui.Icon(CloseIcon).Size(12, 12).TextColor(theme.MutedText);
                 }
@@ -254,7 +254,7 @@ public static partial class UiComponents
             .WrapItems()
             .Role(Role.ComboBox)
             .Control(state);
-        using (box.Begin())
+        using (ui.Open(box))
         {
             for (int i = 0; i < state.Chips.Count; i++)
             {
@@ -339,7 +339,7 @@ public static partial class UiComponents
             row.Description(description);
         }
 
-        using (row.Begin())
+        using (ui.Open(row))
         {
             int at = typed.IsEmpty ? -1 : suggestion.AsSpan().IndexOf(typed, StringComparison.OrdinalIgnoreCase);
             if (at < 0)
@@ -511,7 +511,7 @@ public static partial class UiComponents
             row.Description(aside);
         }
 
-        using (row.Begin())
+        using (ui.Open(row))
         {
             if (command.Icon is { } icon)
             {

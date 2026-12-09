@@ -74,7 +74,7 @@ public static partial class UiComponents
         ArgumentNullException.ThrowIfNull(state);
         Theme theme = ui.Theme;
         Element<TMsg> box = FieldBox(ui, ControlPart.NumberField, callerFile, callerLine, callerMember);
-        using (box.Begin())
+        using (ui.Open(box))
         {
             FieldText(ui, state.Editor, null, false, state, changed).Id(1).Role(Role.SpinButton);
             ui.Box(id: 2).Width(1).Fill(theme.FieldBorder).Role(Role.Decoration);
@@ -108,7 +108,7 @@ public static partial class UiComponents
             .Disabled(!enabled)
             .Part(part, state)
             .ClickMessage(changed);
-        using (element.Begin())
+        using (ui.Open(element))
         {
             ui.Icon(icon).Size(12, 12).TextColor(theme.MutedText);
         }
@@ -155,7 +155,7 @@ public static partial class UiComponents
         editor.KeepsUndo = false;
         Theme theme = ui.Theme;
         Element<TMsg> box = FieldBox(ui, ControlPart.PasswordBox, callerFile, callerLine, callerMember);
-        using (box.Begin())
+        using (ui.Open(box))
         {
             Element<TMsg> text = FieldText(ui, editor, placeholder, masked: !revealed, null, default).Id(1);
             if (!revealed)
@@ -175,7 +175,7 @@ public static partial class UiComponents
                     .PressedFill(theme.Pressed)
                     .OnClick(toggle)
                     .Part(ControlPart.Reveal);
-                using (button.Begin())
+                using (ui.Open(button))
                 {
                     ui.Icon(revealed ? EyeOffIcon : EyeIcon).Size(18, 18).TextColor(theme.MutedText);
                 }
@@ -211,7 +211,7 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder)
             .OnClick(changed)
             .Part(ControlPart.DateField, state);
-        using (button.Begin())
+        using (ui.Open(button))
         {
             Span<char> text = stackalloc char[64];
             ui.Text(text[..state.FormatValue(text)], id: 1).Grow().Ellipsis();
@@ -295,7 +295,7 @@ public static partial class UiComponents
                         cell.Disabled();
                     }
 
-                    using (cell.Begin())
+                    using (ui.Open(cell))
                     {
                         ColorF numberColor = (selected, inMonth) switch
                         {
@@ -333,7 +333,7 @@ public static partial class UiComponents
             element.Disabled();
         }
 
-        using (element.Begin())
+        using (ui.Open(element))
         {
             ui.Icon(icon).Size(16, 16).TextColor(theme.Text);
         }
@@ -369,7 +369,7 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder)
             .OnClick(changed)
             .Part(ControlPart.ColorField, state);
-        using (button.Begin())
+        using (ui.Open(button))
         {
             Swatch(ui, color, 22).Id(1);
             Span<char> hex = stackalloc char[9];
@@ -392,7 +392,7 @@ public static partial class UiComponents
             .Fill(ColorF.White)
             .Border(1, ui.Theme.Border)
             .Clip();
-        using (swatch.Begin())
+        using (ui.Open(swatch))
         {
             ui.Box(id: 1).Absolute(0, 0).FillWidth().FillHeight().Radius(4).Fill(color);
         }
@@ -418,10 +418,10 @@ public static partial class UiComponents
                 .Radius(theme.Radius)
                 .Part(ControlPart.ColorPad, state)
                 .ClickMessage(changed);
-            using (pad.Begin())
+            using (ui.Open(pad))
             {
-                using (ui.Box(id: 1).Absolute(0, 0).Size(padWidth, padHeight).Radius(theme.Radius).Fill(pure)
-                    .Clip().Begin())
+                using (ui.Column(id: 1).Absolute(0, 0).Size(padWidth, padHeight).Radius(theme.Radius).Fill(pure)
+                    .Clip())
                 {
                     ui.Box(id: 1).Absolute(0, 0).FillWidth().FillHeight().Radius(theme.Radius)
                         .LinearGradient(ColorF.White, ColorF.White with { A = 0 }, 90);
@@ -527,7 +527,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .Gap(6)
             .AlignItems(Align.Stretch);
-        using (field.Begin())
+        using (ui.Open(field))
         {
             ui.Text(label, id: Ui<TMsg>.FieldLabelKey).FontSize(ui.Theme.FontSize - 1).Bold();
         }

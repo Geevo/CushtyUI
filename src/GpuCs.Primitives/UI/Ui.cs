@@ -237,7 +237,7 @@ internal interface IVirtualWindows
 /// </summary>
 /// <example>
 /// <code>
-/// using (ui.Row().Gap(8).Pad(12).Begin())
+/// using (ui.Row().Gap(8).Pad(12))
 /// {
 ///     ui.Box().Size(24, 24).Fill(accent).Radius(6);
 ///     ui.Box().Grow().Height(24).Fill(track).OnClick(Msg.Toggle);
@@ -493,7 +493,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         FlushStyledSpans();
         if (_depth != 1)
         {
-            throw new InvalidOperationException($"Unbalanced Begin()/Dispose(): {_depth - 1} element(s) left open.");
+            throw new InvalidOperationException($"Unbalanced Open/Dispose: {_depth - 1} element(s) left open.");
         }
 
         ReadableText(_stack[0], Theme.Background);
@@ -615,7 +615,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <c>AlignItems</c>. <c>Gap(g)</c> spaces rows and columns, <c>Gap(column, row)</c> each.
     /// </summary>
     /// <example><code>
-    /// using (ui.Grid().Columns(Track.Px(120), Track.Fr(1)).Gap(8).Begin())
+    /// using (ui.Grid().Columns(Track.Px(120), Track.Fr(1)).Gap(8))
     /// {
     ///     ui.Text("Name"); ui.TextField(name, Msg.Name);
     ///     ui.Text("Notes"); ui.TextField(notes, Msg.Notes);
@@ -966,7 +966,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// the default button; closing it gives the focus back. A <c>DialogTitle</c> inside it names it, or else a
     /// <c>Label</c> or <c>LabelledBy</c>.
     /// Describe it while it is open, anywhere:
-    /// <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename").Begin()) { ... }</c>.
+    /// <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename")) { ... }</c>.
     /// </summary>
     private Element<TMsg> DialogCore(
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
@@ -1047,7 +1047,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Items[index];
         desc.Part = ControlPart.Divider; // laid out by the split
         desc.Control = state;
-        using (divider.Begin())
+        using (Open(divider))
         {
             Element<TMsg> line = BoxCore().Fill(Theme.Border).Role(Role.Decoration);
             if (row)
@@ -1093,11 +1093,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     /// <example>
     /// <code>
-    /// using (ui.Box().Pad(8).OnClick(Msg.Open).Begin())
+    /// using (ui.Row().Pad(8).OnClick(Msg.Open))
     /// {
     ///     ui.Text(choices[selected]);
     ///     if (open)
-    ///         using (ui.Popup().OnDismiss(Msg.Close).Begin())
+    ///         using (ui.Popup().OnDismiss(Msg.Close))
     ///             for (int i = 0; i &lt; choices.Length; i++) ui.Text(choices[i]).Id(i).OnClick(new Msg(i));
     /// }
     /// </code>
@@ -1139,7 +1139,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.HasPointer = true;
         desc.Pointer = pointer;
         desc.Role = Role.Tooltip;
-        using (element.Begin())
+        using (Open(element))
         {
             Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap();
         }
@@ -1226,14 +1226,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         => Chars.AsSpan(text.Start, CharCount - text.Start);
 
     /// <summary>
-    /// A paragraph of styled runs: open it with <c>Begin()</c> and describe its text as <see cref="Span(string)"/>s.
+    /// A paragraph of styled runs, open as it's made: describe its text in its <c>using</c> as
+    /// <see cref="Span(string)"/>s.
     /// The spans are shaped, ordered and broken into lines as one text, with their baselines lined up; each is its own
     /// element, so its colour animates and, with <c>OnClick</c>, it is an inline link. Spans start with the paragraph's
     /// font, size and colour.
     /// </summary>
     /// <example>
     /// <code>
-    /// using (ui.Paragraph().Wrap().Begin())
+    /// using (ui.Paragraph().Wrap())
     /// {
     ///     ui.Span("Read the ");
     ///     ui.Span("release notes").Underline().TextColor(link).OnClick(Msg.OpenNotes);
@@ -1601,7 +1602,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         FlushStyledSpans();
         ref ElementDesc<TMsg> desc = ref Items[index];
-        // A container opens as it's made (Open); Begin() on it after its settings were chained takes the key and the
+        // A container opens as it's made; Open on it again after its settings were chained takes the key and the
         // virtual rows set since, as long as nothing was added to it yet.
         bool open = _depth > 1 && _stack[_depth - 1] == index;
         if (open && desc.ChildCount > 0)
@@ -1665,7 +1666,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return new VirtualWindow(Math.Min(window.First, end), end, window.ScrollOffset, window.ViewportSize);
     }
 
-    // The rows on screen of a virtual list that is the open element: worked out as Begin() does, with the key and the
+    // The rows on screen of a virtual list that is the open element: worked out as Push does, with the key and the
     // rows chained since it opened.
     internal VirtualWindow RowsOnScreen(int index)
     {
@@ -1721,8 +1722,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return ElementPath.FromSite(site, earlier);
     }
 
-    // A container: open as it's made, so what follows goes in it until its using ends.
-    /// <summary>Opens <paramref name="element"/> as the active container so a <c>using</c> block fills it.</summary>
+    /// <summary>
+    /// Opens <paramref name="element"/>, one that doesn't open as it's made (a button, a part a component built in
+    /// steps), so what follows in the <c>using</c> round it goes in it.
+    /// </summary>
+    [Opens]
     public Element<TMsg> Open(Element<TMsg> element)
     {
         Push(element.Index);
@@ -1882,29 +1886,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 }
 
-/// <summary>Disposing closes the element opened by <see cref="Element{TMsg}.Begin"/>.</summary>
-public readonly struct ChildScope<TMsg> : IDisposable where TMsg : struct
-{
-    private readonly Ui<TMsg> _ui;
-    private readonly int _index;
-
-    internal ChildScope(Ui<TMsg> ui, int index, VirtualWindow window)
-    {
-        _ui = ui;
-        _index = index;
-        First = window.First;
-        End = window.End;
-    }
-
-    /// <summary>For a <see cref="Element{TMsg}.Virtualize"/> list: the first row index to describe.</summary>
-    public int First { get; }
-
-    /// <summary>For a virtualised list: one past the last row index to describe.</summary>
-    public int End { get; }
-
-    public void Dispose() => _ui.Close(_index);
-}
-
 /// <summary>
 /// An element being described this render. A container (<c>ui.Row(...)</c>, <c>ui.Card(...)</c>) is open as it's
 /// made: what follows goes in it until the <c>using</c> round it ends, <c>using (ui.Row(gap: 8)) { ... }</c>.
@@ -1921,9 +1902,6 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     private ref ElementDesc<TMsg> Desc => ref _ui.Items[Index];
     internal int Index { get; }
-
-    /// <summary>Opens this element so subsequent elements become its children, until the scope is disposed.</summary>
-    public ChildScope<TMsg> Begin() => new(_ui, Index, _ui.Push(Index));
 
     /// <summary>Closes this container, opened as it was made: the end of the <c>using</c> round it.</summary>
     public void Dispose() => _ui.Close(Index);
@@ -3192,15 +3170,18 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>
     /// Makes this a vertically scrolling list of <paramref name="count"/> rows, each
     /// <paramref name="rowHeight"/> tall (plus <c>Gap</c>). Only rows near the visible range are
-    /// described: open it with <c>Begin()</c> and describe rows <c>scope.First</c> to <c>scope.End - 1</c>,
+    /// described: in its <c>using</c>, take <c>RowsOnScreen</c> first and describe rows <c>First</c> to <c>End - 1</c>,
     /// in order, keyed by index. Scrolling stays on the render thread; the app re-renders only when the
     /// realised window moves by a page.
     /// </summary>
     /// <example>
     /// <code>
-    /// using (var rows = ui.Column().Grow().Virtualize(items.Length, 40).Begin())
+    /// using (Element&lt;Msg&gt; list = ui.Column().Grow().Virtualize(items.Length, 40))
+    /// {
+    ///     VirtualWindow rows = list.RowsOnScreen;
     ///     for (int i = rows.First; i &lt; rows.End; i++)
     ///         ui.Text(items[i]).Id(i);
+    /// }
     /// </code>
     /// </example>
     public Element<TMsg> Virtualize(int count, float rowHeight) => Virtualize(count, rowHeight, count);
@@ -3226,17 +3207,20 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>
     /// Makes this a vertically scrolling list of <paramref name="rows"/>, each as tall as it lays out: chat messages, a
-    /// feed. Open it with <c>Begin()</c> and describe rows <c>scope.First</c> to <c>scope.End - 1</c>, in order, each
-    /// keyed by the app's id for it. Rows taller than they were estimated, or inserted above the view, leave what is in
-    /// view where it is. <paramref name="edges"/> comes when <see cref="ListRows.AtEnd"/> or
-    /// <see cref="ListRows.NearStart"/> changes: show "jump to latest", load older rows. Add <c>StickToEnd()</c> for a
-    /// list that starts at its end and follows rows added there.
+    /// feed. In its <c>using</c>, take <c>RowsOnScreen</c> first and describe rows <c>First</c> to <c>End - 1</c>, in
+    /// order, each keyed by the app's id for it. Rows taller than they were estimated, or inserted above the view,
+    /// leave what is in view where it is. <paramref name="edges"/> comes when <see cref="ListRows.AtEnd"/> or <see
+    /// cref="ListRows.NearStart"/> changes: show "jump to latest", load older rows. Add <c>StickToEnd()</c> for a list
+    /// that starts at its end and follows rows added there.
     /// </summary>
     /// <example>
     /// <code>
-    /// using (var rows = ui.Column().Grow().Gap(4).Virtualize(_rows, new Msg(Act.Edges)).StickToEnd().Begin())
+    /// using (Element&lt;Msg&gt; list = ui.Column().Grow().Gap(4).Virtualize(_rows, new Msg(Act.Edges)).StickToEnd())
+    /// {
+    ///     VirtualWindow rows = list.RowsOnScreen;
     ///     for (int i = rows.First; i &lt; rows.End; i++)
     ///         Message(ui, _messages[i]).Id(_messages[i].Id);
+    /// }
     /// </code>
     /// </example>
     public Element<TMsg> Virtualize(ListRows rows, TMsg edges)

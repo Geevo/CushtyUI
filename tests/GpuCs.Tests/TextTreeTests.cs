@@ -218,7 +218,7 @@ public class TextTreeTests
     private static void HighlightedPage(Ui<Msg> ui, int spans)
     {
         ui.Reset(400, 300);
-        using (ui.Paragraph().Id(1).Wrap().Begin())
+        using (ui.Paragraph().Id(1).Wrap())
         {
             for (int span = 0; span < spans; span++)
             {
@@ -594,9 +594,9 @@ public class TextTreeTests
     private static void JournalPage(Ui<Msg> ui)
     {
         ui.Root.Pad(8);
-        using (ui.Column().Id(1).Width(294).Height(400).Scroll().Begin())
+        using (ui.Column().Id(1).Width(294).Height(400).Scroll())
         {
-            using (ui.Paragraph().Id(2).Wrap().Begin())
+            using (ui.Paragraph().Id(2).Wrap())
             {
                 ui.Span(Journal);
             }
@@ -610,9 +610,9 @@ public class TextTreeTests
     private static void SpannedJournalPage(Ui<Msg> ui)
     {
         ui.Root.Pad(8);
-        using (ui.Column().Id(1).Width(294).Height(400).Scroll().Begin())
+        using (ui.Column().Id(1).Width(294).Height(400).Scroll())
         {
-            using (ui.Paragraph().Id(2).Wrap().Begin())
+            using (ui.Paragraph().Id(2).Wrap())
             {
                 for (int day = 0; day < JournalDays.Length; day++)
                 {
@@ -872,7 +872,7 @@ public class TextTreeTests
         int renders = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(16).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(16).Gap(8))
             {
                 ui.Button("Refresh", Msg.Toggle).Id(1);
                 ui.Text($"{renders++} renders").Id(2);

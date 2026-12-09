@@ -256,7 +256,7 @@ public static partial class UiComponents
             cell.Description(state.SortDescending ? "sorted descending" : "sorted ascending");
         }
 
-        using (cell.Begin())
+        using (ui.Open(cell))
         {
             if (definition.Align == TextAlign.End)
             {
@@ -278,13 +278,12 @@ public static partial class UiComponents
             }
 
             string edgeTip = state.EdgeDoubleClick == EdgeDoubleClick.Reset ? ColumnEdgeResetTip : ColumnEdgeTip;
-            using (ui.Box(id: 3, role: Role.Decoration)
+            using (ui.Column(id: 3, role: Role.Decoration)
                 .Pin(Align.End, Align.Start, state.CellPadding, 0)
                 .Size(6, state.HeaderHeight)
                 .Tooltip(edgeTip)
                 .Part(ControlPart.ColumnEdge, state, column)
-                .ClickMessage(changed)
-                .Begin())
+                .ClickMessage(changed))
             {
                 ui.Box(id: 1).Absolute(5, 6).Size(1, state.HeaderHeight - 12).Fill(theme.Border);
             }
@@ -331,7 +330,7 @@ public static partial class UiComponents
         ArgumentNullException.ThrowIfNull(state);
         if (ui.Parent.Part != ControlPart.TableBody)
         {
-            throw new InvalidOperationException("TableRow() goes inside a Table()'s Begin().");
+            throw new InvalidOperationException("TableRow() goes inside a Table()'s using.");
         }
 
         Theme theme = ui.Theme;

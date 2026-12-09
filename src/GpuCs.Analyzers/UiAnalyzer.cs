@@ -66,7 +66,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
     public static readonly DiagnosticDescriptor OpenedWithoutUsing = new(
         "GPUCS009", "A container opened without a using",
-        "ui.{0} opens and nothing closes it, so everything after it goes in it; put a using round it, "
+        "{0} opens and nothing closes it, so everything after it goes in it; put a using round it, "
             + "whose block is what goes in it",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS009");
 
@@ -386,7 +386,9 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
 
         // GPUCS004: an element made on ui in a loop, with no id in its chain or on the local it is kept in.
+        // Open and Within take an element made already, which is the one that needs the id.
         if (types.IsUi(method.ContainingType) && types.IsElement(method.ReturnType) && !SetsId(method)
+            && !method.Parameters.Any(parameter => types.IsElement(parameter.Type))
             && call.Syntax is InvocationExpressionSyntax syntax
             && LoopAround(syntax) is { } loop
             && !HasId(syntax, loop, context.Operation.SemanticModel!))
@@ -601,14 +603,18 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // Begin() on an element always opens it, and returns the scope that closes it.
+        // Open(element) always opens it, and returns it for the using that closes it.
         if (context.SemanticModel.GetSymbolInfo(element, context.CancellationToken).Symbol is IMethodSymbol
             {
-                Name: "Begin",
-            } begin
-            && types.IsElement(begin.ContainingType))
+                Name: "Open" or "Within",
+                Parameters.Length: 1,
+            } open
+            && types.IsElement(open.ReturnType) && types.IsElement(open.Parameters[0].Type))
         {
-            string made = MadeBy(context, element) is { } root ? root + "().Begin" : "Begin";
+            string made = OpenedCall(element) is InvocationExpressionSyntax opened
+                && MadeBy(context, opened) is { } root
+                ? open.Name + "(" + root + "())"
+                : open.Name + "(...)";
             context.ReportDiagnostic(Diagnostic.Create(OpenedWithoutUsing, element.GetLocation(), made));
             return;
         }
@@ -629,7 +635,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
             if (Opens(call))
             {
-                context.ReportDiagnostic(Diagnostic.Create(OpenedWithoutUsing, element.GetLocation(), call.Name));
+                string made = call.Name + "()";
+                context.ReportDiagnostic(Diagnostic.Create(OpenedWithoutUsing, element.GetLocation(), made));
                 return;
             }
 
@@ -762,30 +769,35 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         _ => false,
     };
 
-    // The call a chain starts from: Box for ui.Box().Id(3).Begin().
+    // The call a chain starts from: Button for Button("Sort", m).Id(3).
     private static string? MadeBy(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax chain)
     {
-        string? root = null;
-        ExpressionSyntax expression = chain;
-        while (expression is InvocationExpressionSyntax invocation
-            && invocation.Expression is MemberAccessExpressionSyntax member)
-        {
-            if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol call)
-            {
-                root = call.Name;
-            }
-
-            expression = member.Expression;
-        }
-
-        return root;
+        InvocationExpressionSyntax root = Root(chain);
+        return context.SemanticModel.GetSymbolInfo(root, context.CancellationToken).Symbol is IMethodSymbol call
+            ? call.Name
+            : null;
     }
+
+    // What Within(...) or ui.Open(...) opens; the expression itself when it isn't one.
+    private static ExpressionSyntax Opened(ExpressionSyntax used) =>
+        OpenedCall(used) is { } argument ? argument : used;
+
+    private static ExpressionSyntax? OpenedCall(ExpressionSyntax used) => used switch
+    {
+        InvocationExpressionSyntax
+        {
+            Expression: IdentifierNameSyntax { Identifier.ValueText: "Open" or "Within" }
+                or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Open" or "Within" },
+            ArgumentList.Arguments.Count: 1,
+        } open => open.ArgumentList.Arguments[0].Expression,
+        _ => null,
+    };
 
     private static bool Opens(IMethodSymbol method) =>
         (method.ReducedFrom ?? method).GetAttributes()
             .Any(attribute => attribute.AttributeClass is { Name: "OpensAttribute", ContainingNamespace.Name: "UI" });
 
-    // GPUCS005: using (ui.Box()...OnClick(m).Begin()) ui.Icon(...); with no Label or Tooltip.
+    // GPUCS005: using (Within(Box()...OnClick(m))) Icon(...); with no Label or Tooltip.
     private static void Using(SyntaxNodeAnalysisContext context, Types types)
     {
         var usingStatement = (UsingStatementSyntax)context.Node;
@@ -798,35 +810,19 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             NotOpened(context, types, declaration);
         }
 
-        if (usingStatement.Expression is not InvocationExpressionSyntax opened)
+        if (usingStatement.Expression is not { } expression
+            || Opened(expression) is not InvocationExpressionSyntax opened)
         {
             return;
         }
 
-        if (opened.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Begin" } begin)
+        // using (Row(onClick: m)), a container that opens as it's made, or using (Within(Box().OnClick(m))).
+        InvocationExpressionSyntax root = Root(opened);
+        bool clicks = Named(root, "OnClick") || Chain(opened).Any(name => name == "OnClick");
+        bool named = Named(root, "Label", "Tooltip") || Chain(opened).Any(name => name is "Label" or "Tooltip");
+        if (!clicks || named)
         {
-            bool clicks = Chain(begin.Expression).Any(name => name == "OnClick");
-            bool named = Chain(begin.Expression).Any(name => name is "Label" or "Tooltip");
-            if (!clicks || named)
-            {
-                return;
-            }
-
-            if (begin.Expression is InvocationExpressionSyntax made && Named(Root(made), "Label", "Tooltip"))
-            {
-                return;
-            }
-        }
-        else
-        {
-            // using (ui.Row(onClick: m)): a container that opens as it's made.
-            InvocationExpressionSyntax root = Root(opened);
-            bool clicks = Named(root, "OnClick") || Chain(opened).Any(name => name == "OnClick");
-            bool named = Named(root, "Label", "Tooltip") || Chain(opened).Any(name => name is "Label" or "Tooltip");
-            if (!clicks || named)
-            {
-                return;
-            }
+            return;
         }
 
         StatementSyntax[] body = usingStatement.Statement is BlockSyntax block
@@ -855,7 +851,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(UnnamedIconButton, location, "This clickable element"));
     }
 
-    // "Row" or "Column" for the element whose using (... .Begin()) block this call is in, if its chain says which
+    // "Row" or "Column" for the element whose using block this call is in, if its chain says which
     // (it starts with ui.Row() or ui.Column() and doesn't set Direction), else null.
     private static string? ParentAxis(SyntaxNode call)
     {
@@ -866,19 +862,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                 return null;
             }
 
-            if (node is not UsingStatementSyntax
-                {
-                    Expression: InvocationExpressionSyntax
-                    {
-                        Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Begin" } begin,
-                    },
-                } usingStatement
-                || usingStatement.Expression.Span.Contains(call.Span))
+            if (node is not UsingStatementSyntax { Expression: { } used } usingStatement
+                || used.Span.Contains(call.Span))
             {
                 continue;
             }
 
-            string[] chain = [.. Chain(begin.Expression)];
+            string[] chain = [.. Chain(Opened(used))];
             if (chain.Contains("Direction") || chain.Length == 0)
             {
                 return null;
@@ -891,7 +881,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return null;
     }
 
-    // The loop the element is made in, if no using (... .Begin()) of another element is closer: under a parent made
+    // The loop the element is made in, if no using of another element is closer: under a parent made
     // in the loop, the parent is the one that needs the id.
     private static StatementSyntax? LoopAround(InvocationExpressionSyntax call)
     {
@@ -987,12 +977,18 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                 colon.Name.Identifier.ValueText == char.ToLowerInvariant(name[0]) + name.Substring(1)));
 
     // The method names of a chain read back from its end: ui.Box().OnClick(m).Id(1) → Id, OnClick, Box.
+    // The names of a chain's calls, last first: Gap, Row for Row().Gap(8) or ui.Row().Gap(8).
     private static System.Collections.Generic.IEnumerable<string> Chain(ExpressionSyntax expression)
     {
         while (expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access })
         {
             yield return access.Name.Identifier.ValueText;
             expression = access.Expression;
+        }
+
+        if (expression is InvocationExpressionSyntax { Expression: IdentifierNameSyntax bare })
+        {
+            yield return bare.Identifier.ValueText;
         }
     }
 

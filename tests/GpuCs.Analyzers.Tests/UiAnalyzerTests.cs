@@ -143,7 +143,7 @@ public class UiAnalyzerTests
 
     [Test]
     public Task GrowingFromAFixedPixelIsFound() => Check("""
-        using (ui.Row().Id(1).Begin())
+        using (ui.Row().Id(1))
         {
             ui.Box().Id(1).Width(1).Grow(); // GPUCS003
             ui.Box().Id(2).Grow().Width(0); // GPUCS003
@@ -151,7 +151,7 @@ public class UiAnalyzerTests
             ui.Box().Id(4).Grow().Height(1);
             ui.Box().Id(5).Width(200).Grow();
         }
-        using (ui.Column().Id(2).Begin())
+        using (ui.Column().Id(2))
         {
             ui.Box().Id(1).Height(1).Grow(); // GPUCS003
             ui.Box().Id(2).Width(1).Grow();
@@ -160,18 +160,18 @@ public class UiAnalyzerTests
 
     [Test]
     public Task AnElementMadeInALoopWithoutAKeyIsFound() => Check("""
-        using (ui.Row().Id(1).Begin())
+        using (ui.Row().Id(1))
             for (int i = 0; i < Names.Length; i++)
                 ui.Text(Names[i]); // GPUCS004
-        using (ui.Row().Id(2).Begin())
+        using (ui.Row().Id(2))
             foreach (string n in Names)
-                using (ui.Column().Begin()) // GPUCS004
+                using (ui.Column()) // GPUCS004
                     ui.Text(n);
-        using (ui.Row().Id(3).Begin())
+        using (ui.Row().Id(3))
             for (int i = 0; i < Names.Length; i++)
             {
                 ui.Text(Names[i]).Id(i);
-                using (ui.Column().Id(Names[i]).Begin())
+                using (ui.Column().Id(Names[i]))
                     ui.Text("inside a keyed parent");
                 Element<M> e = ui.Box();
                 e.Id(i + 10);
@@ -182,19 +182,22 @@ public class UiAnalyzerTests
             }
         ui.Text("not in a loop");
         var table = new TableState();
-        using (var rows = ui.Table(table, 3, default).Id(4).Begin())
+        using (Element<M> grid = ui.Table(table, 3, default).Id(4))
+        {
+            VirtualWindow rows = grid.RowsOnScreen;
             for (int r = rows.First; r < rows.End; r++)
-                using (ui.TableRow(table, r).Begin())
+                using (ui.TableRow(table, r))
                     ui.Text("a [SetsId] call gives itself an id").Id(1);
+        }
         """);
 
     [Test]
     public Task AnIconOnlyButtonWithNoNameIsFound() => Check("""
-        using (ui.Box().Id(1).OnClick(default).Begin()) // GPUCS005
+        using (ui.Open(ui.Box().Id(1).OnClick(default))) // GPUCS005
             ui.Icon(Gear).Id(1);
-        using (ui.Box().Id(2).OnClick(default).Label("Settings").Tooltip("Settings").Begin())
+        using (ui.Open(ui.Box().Id(2).OnClick(default).Label("Settings").Tooltip("Settings")))
             ui.Icon(Gear).Id(1);
-        using (ui.Box().Id(3).OnClick(default).Begin())
+        using (ui.Open(ui.Box().Id(3).OnClick(default)))
         {
             ui.Icon(Gear).Id(1);
             ui.Text("Settings").Id(2);
@@ -244,8 +247,8 @@ public class UiAnalyzerTests
             ui.Text("in the card").Id(1);
         using (ui.BannerWithContent(NoticeKind.Info, id: 7))
             ui.Text("in the banner").Id(1);
-        using (ui.Box().Id(5).Begin())
-            ui.Text("opened by Begin").Id(1);
+        using (ui.Open(ui.Box().Id(5)))
+            ui.Text("opened by Open").Id(1);
         using (Panel(ui))
             ui.Text("a helper of the page's own may return its element open").Id(1);
         using (var panel = ui.Box()) // GPUCS008
@@ -299,12 +302,12 @@ public class UiAnalyzerTests
     }
 
     // GPUCS009: a container that opens, made as a statement of its own. Nothing closes it, so everything after it
-    // went in it, and the frame ended with the run-time error "Unbalanced Begin()/Dispose()".
+    // went in it, and the frame ended with the run-time error "Unbalanced Open/Dispose".
     [Test]
     public Task AContainerOpenedWithoutAUsingIsFound() => Check("""
         ui.Row(id: 1).Gap(8); // GPUCS009
         ui.Card(id: 2).Fill(t.Surface); // GPUCS009
-        ui.Box().Id(3).Begin(); // GPUCS009
+        ui.Open(ui.Box().Id(3)); // GPUCS009
         ui.BannerWithContent(NoticeKind.Info, id: 9); // GPUCS009
         ui.Text("a leaf opens nothing").Id(4);
         ui.Box(id: 5).Pad(8);

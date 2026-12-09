@@ -22,7 +22,7 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Id(1).FillWidth().Begin())
+        using (ui.Row().Id(1).FillWidth())
         {
             ui.Box().Id(1).Grow().Height(10);
             ui.Box().Id(2).Grow(1000).MaxWidth(100).Height(10);
@@ -42,7 +42,7 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(200, 100);
-        using (ui.Row().Id(1).Width(200).Begin())
+        using (ui.Row().Id(1).Width(200))
         {
             ui.Text(new string('x', 100)).Id(1).Ellipsis(); // far wider than the row
             ui.Box().Id(2).Size(50, 10);
@@ -62,12 +62,12 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Id(1).Begin())
+        using (ui.Row().Id(1))
         {
             ui.Text("Quarterly figures.xlsx").Id(1);
         }
 
-        using (ui.Row().Id(2).Width(200).Begin())
+        using (ui.Row().Id(2).Width(200))
         {
             ui.Text("Quarterly figures.xlsx").Id(1).Ellipsis().Shrink(false);
             ui.Text(new string('x', 100)).Id(2).Ellipsis();
@@ -89,7 +89,7 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Id(1).Width(200).Begin())
+        using (ui.Row().Id(1).Width(200))
         {
             ui.Box().Id(1).Size(120, 10);
             ui.TextField(new TextEditor(), "Find a path longer than the row").Id(2).Grow().MinWidth(0);
@@ -108,7 +108,7 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
         var ui = new Ui<Msg>();
         ui.Reset(400, 200);
-        using (ui.Column().Id(1).Width(200).Begin())
+        using (ui.Column().Id(1).Width(200))
         {
             ui.Text("abcd").Id(1);                       // stretched, as the column's items are
             ui.Text("abcd").Id(2).AlignSelf(Align.End);  // its own width, at the end
@@ -136,13 +136,13 @@ public class LayoutTests
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
         ui.Reset(400, 100);
-        using (ui.Row().Id(1).Width(300).Begin())
+        using (ui.Row().Id(1).Width(300))
         {
             ui.Box().Id(1).Width(50).Grow().Height(10);
             ui.Box().Id(2).Width(150).Grow().Height(10);
         }
 
-        using (ui.Row().Id(2).Width(300).Begin())
+        using (ui.Row().Id(2).Width(300))
         {
             ui.Box().Id(1).Width(0).Grow().MinWidth(200).Height(10); // its min doesn't count until the sharing
             ui.Box().Id(2).Width(0).Grow().Height(10);
@@ -167,7 +167,7 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Row().Id(1).Width(560).Gap(10).WrapItems(balance: balance).Begin())
+                using (ui.Row().Id(1).Width(560).Gap(10).WrapItems(balance: balance))
                 {
                     for (int i = 0; i < 7; i++)
                     {
@@ -196,12 +196,12 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Row().Id(1).Width(620).Gap(10).Begin())
+                using (ui.Row().Id(1).Width(620).Gap(10))
                 {
                     for (int i = 0; i < 3; i++)
                     {
                         Element<Msg> card = ui.Column().Id(i + 1).Role(Role.Group).Label($"Card {i}");
-                        using ((share ? card.Share(i == 2 ? 2 : 1) : card.Grow(i == 2 ? 2 : 1)).Begin())
+                        using (ui.Open(share ? card.Share(i == 2 ? 2 : 1) : card.Grow(i == 2 ? 2 : 1)))
                         {
                             string words = i switch
                             {
@@ -244,15 +244,15 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Column().Id(1).Scroll().Grow().Pad(10).Begin())
-                using ((fixedHeight ? ui.Column().Id(1).Height(400) : ui.Column().Id(1)).Gap(10).Begin())
+                using (ui.Column().Id(1).Scroll().Grow().Pad(10))
+                using (ui.Open((fixedHeight ? ui.Column().Id(1).Height(400) : ui.Column().Id(1)).Gap(10)))
                 {
-                    using (ui.Column().Id(1).Share().Role(Role.Group).Label("Short").Begin())
+                    using (ui.Column().Id(1).Share().Role(Role.Group).Label("Short"))
                     {
                         ui.Text("One line").Id(1);
                     }
 
-                    using (ui.Column().Id(2).Share().Role(Role.Group).Label("Tall").Begin())
+                    using (ui.Column().Id(2).Share().Role(Role.Group).Label("Tall"))
                     {
                         for (int i = 0; i < 8; i++)
                         {
@@ -356,19 +356,20 @@ public class LayoutTests
             Table.ScrollSideways = Sideways;
             ui.Root.Fill(ui.Theme.Background).Pad(10).Gap(10);
             // A label that grows to push the price to the end, in a box too narrow for both.
-            using (ui.Row().Id(1).Width(BoxWidth).Gap(8).Begin())
+            using (ui.Row().Id(1).Width(BoxWidth).Gap(8))
             {
                 ui.Text("Estimated cost").Id("label").Grow();
                 ui.Text("$1,831.70").Id("price");
             }
 
             ui.Box().Id("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
-            using (ui.Box().Id(3).Width(BoxWidth).Height(120).Begin())
-            using (ChildScope<SubMsg> rows = ui.Table(Table, 3, new SubMsg(2)).Id(1).Label("Files").Begin())
+            using (ui.Column().Id(3).Width(BoxWidth).Height(120))
+            using (Element<SubMsg> grid = ui.Table(Table, 3, new SubMsg(2)).Id(1).Label("Files"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         ui.Text($"n{row}").Id(1);
                         ui.Text($"s{row}").Id(2);

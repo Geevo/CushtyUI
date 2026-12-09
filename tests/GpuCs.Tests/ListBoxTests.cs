@@ -29,14 +29,14 @@ public class ListBoxTests
                 list.Virtualize(count, 32).Scrollbars();
             }
 
-            using (var rows = list.Begin())
+            using (ui.Open(list))
             {
+                VirtualWindow rows = list.RowsOnScreen;
                 for (int i = virtualize ? rows.First : 0; i < (virtualize ? rows.End : count); i++)
                 {
                     using (ui.ListItem(i == Selected, new PickMsg(i))
                         .Id(i)
-                        .Height(virtualize ? 32 : float.NaN)
-                        .Begin())
+                        .Height(virtualize ? 32 : float.NaN))
                     {
                         ui.Text($"Order {i}");
                     }

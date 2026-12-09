@@ -12,7 +12,7 @@ public class LiquidControlTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(40).Begin())
+            using (ui.Column().Id(1).Pad(40))
             {
                 ui.Slider(volume, Msg.None).Id(1).Width(216).Label("Volume");
             }
@@ -97,8 +97,8 @@ public class LiquidControlTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Absolute(20, 20).Pad(8).Radius(24).Glass().Begin())
-            using (ui.Tabs(state.Look).Id(1).Width(400).Label("Sections").Begin())
+            using (ui.Row().Id(1).Absolute(20, 20).Pad(8).Radius(24).Glass())
+            using (ui.Tabs(state.Look).Id(1).Width(400).Label("Sections"))
             {
                 if (state.LeadingDecoration)
                 {

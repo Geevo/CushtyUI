@@ -31,7 +31,7 @@ internal static class Scenes
     public static void Shapes(Ui<Msg> ui, float dx, float dy)
     {
         ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12);
-        using (ui.Row().Gap(12).Begin())
+        using (ui.Row().Gap(12))
         {
             ui.Box().Size(60, 60).Fill(Accent);
             ui.Box().Size(60, 60).Fill(Accent).Radius(12);
@@ -40,7 +40,7 @@ internal static class Scenes
             ui.Box().Size(61.5f, 33.25f).Fill(new ColorF(0.9f, 0.3f, 0.3f)).Radius(4); // fractional size
         }
 
-        using (ui.Column().Id(1).Width(200).Height(90).Fill(Panel).Radius(8).Pad(8).Gap(6).Scroll().Begin())
+        using (ui.Column().Id(1).Width(200).Height(90).Fill(Panel).Radius(8).Pad(8).Gap(6).Scroll())
         {
             for (int i = 0; i < 6; i++)
             {
@@ -58,7 +58,7 @@ internal static class Scenes
     {
         ui.Root.Pad(new Edges(24 + dx, 24 + dy, 24, 24)).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
         var ink = new ColorF(0.05f, 0.08f, 0.15f, 0.35f);
-        using (ui.Row().Gap(28).Begin())
+        using (ui.Row().Gap(28))
         {
             ui.Box().Size(70, 60).Fill(ColorF.White).Radius(10).Shadow(0, 4, 16, ink);
             ui.Box().Size(70, 60).Fill(ColorF.White).Radius(2).Shadow(6, 6, 0, ink);
@@ -67,7 +67,7 @@ internal static class Scenes
             ui.Box().Size(70, 60).Fill(new ColorF(1, 1, 1, 0.3f)).Radius(10).Shadow(0, 8, 24, ink);
         }
 
-        using (ui.Row().Gap(28).Begin())
+        using (ui.Row().Gap(28))
         {
             ui.Box()
                 .Size(70, 60)
@@ -114,7 +114,7 @@ internal static class Scenes
     {
         ui.Root.Pad(16).Gap(12).Selectable();
         var link = new ColorF(0.45f, 0.7f, 1f);
-        using (ui.Paragraph().Width(360).Wrap().Begin())
+        using (ui.Paragraph().Width(360).Wrap())
         {
             ui.Span("Mixed ");
             ui.Span("large bold ").FontSize(24).Bold();
@@ -127,7 +127,7 @@ internal static class Scenes
             ui.Span(" on one baseline.");
         }
 
-        using (ui.Paragraph().Width(260).Wrap().Begin())
+        using (ui.Paragraph().Width(260).Wrap())
         {
             ui.Span("A paragraph with ");
             ui.Span("an inline link that wraps onto the next line").Underline().TextColor(link).OnClick(Msg.Toggle)
@@ -135,7 +135,7 @@ internal static class Scenes
             ui.Span(" followed by plain text.");
         }
 
-        using (ui.Paragraph().Width(360).FontSize(16).Begin())
+        using (ui.Paragraph().Width(360).FontSize(16))
         {
             ui.Span("Hebrew ");
             ui.Span("שלום ").Bold();
@@ -221,7 +221,7 @@ internal sealed class BarApp : UiApp<BMsg>
     {
         ui.Root.Fill(ui.Theme.Background);
         ui.Shortcut(Keys.S, KeyModifiers.Ctrl, new BMsg(BAct.Save));
-        using (ui.MenuBar().Id(1).Begin())
+        using (ui.MenuBar().Id(1))
         {
             for (int menu = 0; menu < Titles.Length; menu++)
             {
@@ -229,8 +229,7 @@ internal sealed class BarApp : UiApp<BMsg>
                         Titles[menu],
                         Menu == menu,
                         new BMsg(Menu == menu ? BAct.CloseMenu : BAct.OpenMenu, menu))
-                    .Id(menu)
-                    .Begin())
+                    .Id(menu))
                 {
                     if (Menu == menu)
                     {
@@ -240,10 +239,10 @@ internal sealed class BarApp : UiApp<BMsg>
             }
         }
 
-        using (ui.Row().Id(2).Pad(12).Gap(12).AlignItems(Align.Center).Begin())
+        using (ui.Row().Id(2).Pad(12).Gap(12).AlignItems(Align.Center))
         {
             ui.Button("Behind", new BMsg(BAct.Behind)).Id(1).OnContextMenu(new BMsg(BAct.BehindMenu));
-            using (ui.Segmented().Id(2).Label("View").Begin())
+            using (ui.Segmented().Id(2).Label("View"))
             {
                 for (int view = 0; view < Views.Length; view++)
                 {
@@ -269,11 +268,11 @@ internal sealed class BarApp : UiApp<BMsg>
                     .Id(3);
                 break;
             case BAct.Note:
-                using (ui.Dialog().Id(3).OnDismiss(new BMsg(BAct.Close)).Label("Note").Begin())
+                using (ui.Dialog().Id(3).OnDismiss(new BMsg(BAct.Close)).Label("Note"))
                 {
                     ui.DialogTitle("Note");
                     ui.TextField(Note).Id(1).Height(80).Label("Text");
-                    using (ui.Row().Id(2).Gap(8).Begin())
+                    using (ui.Row().Id(2).Gap(8))
                     {
                         ui.Button("Add", new BMsg(BAct.Save), ButtonKind.Primary).Id(1).Default();
                         ui.Button("Cancel", new BMsg(BAct.Close)).Id(2);
@@ -296,7 +295,7 @@ internal sealed class BarApp : UiApp<BMsg>
 
     private void MenuOf(Ui<BMsg> ui, int menu)
     {
-        using (ui.Menu().OnDismiss(new BMsg(BAct.CloseMenu)).Begin())
+        using (ui.Menu().OnDismiss(new BMsg(BAct.CloseMenu)))
         {
             switch (menu)
             {
@@ -315,12 +314,11 @@ internal sealed class BarApp : UiApp<BMsg>
                 case 2:
                     ui.MenuCheck("Wrap", Wrap, new BMsg(BAct.Wrap)).Id(1);
                     using (ui.SubMenu("Theme", Sub == 0, new BMsg(Sub == 0 ? BAct.CloseSub : BAct.OpenSub, 0))
-                        .Id(2)
-                        .Begin())
+                        .Id(2))
                     {
                         if (Sub == 0)
                         {
-                            using (ui.Menu(PopupPlacement.Right).OnDismiss(new BMsg(BAct.CloseSub)).Begin())
+                            using (ui.Menu(PopupPlacement.Right).OnDismiss(new BMsg(BAct.CloseSub)))
                             {
                                 for (int theme = 0; theme < ThemeNames.Length; theme++)
                                 {
@@ -490,7 +488,7 @@ internal static class Icons
         var ink = new ColorF(0.1f, 0.12f, 0.18f);
         foreach (float size in (ReadOnlySpan<float>)[16, 24, 48])
         {
-            using (ui.Row().Gap(12).Begin())
+            using (ui.Row().Gap(12))
             {
                 foreach (VectorPath path in All)
                 {
@@ -499,7 +497,7 @@ internal static class Icons
             }
         }
 
-        using (ui.Row().Gap(12).Pad(8).Fill(new ColorF(0.12f, 0.13f, 0.16f)).Radius(8).Begin())
+        using (ui.Row().Gap(12).Pad(8).Fill(new ColorF(0.12f, 0.13f, 0.16f)).Radius(8))
         {
             ui.Icon(Heart).Size(32, 32).TextColor(new ColorF(0.95f, 0.3f, 0.4f)).Label("Favourite");
             ui.Icon(Star).Size(32, 32).TextColor(new ColorF(1f, 0.8f, 0.2f)).Label("Star");

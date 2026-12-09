@@ -83,7 +83,7 @@ public static partial class UiComponents
             header.Radius(theme.Radius);
         }
 
-        using (header.Begin())
+        using (ui.Open(header))
         {
             ui.Icon(ChevronRightIcon, id: 1).Size(16, 16).TextColor(theme.MutedText).Rotate(open ? 90 : 0)
                 .Role(Role.Decoration);
@@ -213,7 +213,7 @@ public static partial class UiComponents
             banner.LabelledBy(Ui<TMsg>.NoticeTextKey);
         }
 
-        using (banner.Begin())
+        using (ui.Open(banner))
         {
             ui.Icon(NoticeIcon(kind), id: "gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
             if (!ownWords)
@@ -241,7 +241,7 @@ public static partial class UiComponents
             .PressedFill(theme.Pressed)
             .OnClick(close)
             .Part(ControlPart.BannerClose);
-        using (button.Begin())
+        using (ui.Open(button))
         {
             ui.Icon(CloseIcon).Size(16, 16).TextColor(theme.MutedText);
         }
@@ -273,7 +273,7 @@ public static partial class UiComponents
             .Absolute(0, 0)
             .Part(ControlPart.Toasts, state)
             .ClickMessage(changed);
-        using (stack.Begin())
+        using (ui.Open(stack))
         {
             for (int i = state.FirstVisibleIndex; i < state.Count; i++)
             {
@@ -304,7 +304,7 @@ public static partial class UiComponents
             slot.Opacity(0).Translate(0, 24);
         }
 
-        using (slot.Begin())
+        using (ui.Open(slot))
         {
             Element<TMsg> card = ui.Box(id: 1, role: toast.Kind == NoticeKind.Error ? Role.Alert : Role.Notification)
                 .Direction(Axis.Row)
@@ -318,7 +318,7 @@ public static partial class UiComponents
                 .Border(1, theme.Border)
                 .Shadow(0, 2, 8, new ColorF(0, 0, 0, theme.IsDark ? 0.4f : 0.14f))
                 .LabelledBy(Ui<TMsg>.NoticeTextKey);
-            using (card.Begin())
+            using (ui.Open(card))
             {
                 ui.Icon(NoticeIcon(toast.Kind), id: "gpu-cs.notice.icon")
                     .Size(20, 20)

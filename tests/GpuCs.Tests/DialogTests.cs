@@ -19,7 +19,7 @@ public class DialogTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll())
             {
                 ui.Box().Id(1).Size(100, 1500);
                 ui.Box().Id(2).Size(120, 40).Role(Role.Button).Label("Far down");
@@ -42,7 +42,7 @@ public class DialogTests
         bool asking = true;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll())
             {
                 ui.Box().Id(1).Size(100, 1500);
                 ui.Box().Id(2).Size(120, 40).Role(Role.Button).Label("Far down");
@@ -51,7 +51,7 @@ public class DialogTests
 
             if (asking)
             {
-                using (ui.Dialog(id: 2, label: "Saving").Begin())
+                using (ui.Dialog(id: 2, label: "Saving"))
                 {
                     ui.Button("Done", Msg.Inner).Id(1);
                 }
@@ -290,7 +290,7 @@ public class DialogTests
             ui.Button("Refund", Msg.Toggle).Id(1);
             if (open)
             {
-                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Refund order"))
                 {
                     ui.Text("Refund $40 to the card it came from?").Id(1);
                     ui.Button("Refund", Msg.Remove).Id(2);
@@ -404,11 +404,11 @@ public class DialogTests
             ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
             ui.TextField(_name).Id("name").Label("Name");
             ui.TextField(_note).Id("note").Label("Note").Height(60);
-            using (ui.Button("Menu", new SubMsg(3)).Id(3).Begin())
+            using (ui.Open(ui.Button("Menu", new SubMsg(3)).Id(3)))
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu().OnDismiss(new SubMsg(4)).Begin())
+                    using (ui.Menu().OnDismiss(new SubMsg(4)))
                     {
                         ui.MenuItem("Close", new SubMsg(4)).Id(1);
                     }
@@ -744,7 +744,7 @@ public class DialogTests
         app = new SceneApp(ui =>
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Dialog().Id(900).OnDismiss(Msg.None).Label("Rename").Begin())
+            using (ui.Dialog().Id(900).OnDismiss(Msg.None).Label("Rename"))
             {
                 ui.Text("Rename the document").Id(1);
                 ui.Icon(Plus).Id(3).Size(20, 20);
@@ -838,7 +838,7 @@ public class DialogTests
             switch (Open)
             {
                 case 1:
-                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Rename").Begin())
+                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Rename"))
                     {
                         ui.TextField(_name).Id("name").Label("Name");
                         ui.Button("Save", new SubMsg(0), ButtonKind.Primary).Id(2).Default();
@@ -853,7 +853,7 @@ public class DialogTests
                     ui.MessageBox("About", "A test.", new SubMsg(0)).Id(900);
                     break;
                 case 4:
-                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Reply").Begin())
+                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Reply"))
                     {
                         ui.RichTextEditor(_rich, new SubMsg(5)).Id("rich").Label("Message").Height(80);
                     }
@@ -928,7 +928,7 @@ public class DialogTests
             ui.Button("Archive", Msg.Inner).Id(1);
             if (open)
             {
-                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Loading").Begin())
+                using (ui.Dialog().Id(2).OnDismiss(Msg.Toggle).Label("Loading"))
                 {
                     ui.Text("Loading, please wait.").Id(1);
                 }
@@ -1034,7 +1034,7 @@ public class DialogFileDropTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Column().Id(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments").Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments"))
             {
                 ui.Text("Drop attachments here").Id(1);
                 if (Asking)

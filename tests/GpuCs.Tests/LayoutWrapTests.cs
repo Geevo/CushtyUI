@@ -32,7 +32,7 @@ public class LayoutWrapTests
         {
             ui.Reset(400, 300);
             ui.Root.AlignItems(Align.Start);
-            using (ui.Column().Id(1).Width(width).Begin())
+            using (ui.Column().Id(1).Width(width))
             {
                 ui.Text(Words).Id(1).FontSize(10).Wrap();
             }
@@ -84,7 +84,7 @@ public class LayoutWrapTests
         var (tree, ui, _, _) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Row().Id(1).Width(Length.Fill()).AlignItems(Align.Start).Begin())
+        using (ui.Row().Id(1).Width(Length.Fill()).AlignItems(Align.Start))
         {
             ui.Box().Id(1).Size(300, 10);
             ui.Text("aaaa bbbb cccc dddd eeee ffff gggg hhhh").Id(2).FontSize(10).Wrap(); // 195 px
@@ -103,7 +103,7 @@ public class LayoutWrapTests
         var (tree, ui, _, _) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Width(60).AlignItems(Align.Start).Begin())
+        using (ui.Column().Id(1).Width(60).AlignItems(Align.Start))
         {
             ui.Text(Words).Id(1).FontSize(10).Wrap();
         }
@@ -122,7 +122,7 @@ public class LayoutWrapTests
         void Render()
         {
             ui.Reset(400, 300);
-            using (ui.Column().Id(1).Width(120).Begin())
+            using (ui.Column().Id(1).Width(120))
             {
                 for (int i = 0; i < 20; i++)
                 {
@@ -176,7 +176,7 @@ public class LayoutWrapTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Width(200).Gap(8).Wrap().Begin())
+            using (ui.Row().Id(1).Width(200).Gap(8).Wrap())
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -211,7 +211,7 @@ public class LayoutWrapTests
         using var fixture = new GridTests.Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Row().Id(1).Width(width).WrapItems().Gap(10, 6).AlignItems(Align.Start).Begin())
+            using (ui.Row().Id(1).Width(width).WrapItems().Gap(10, 6).AlignItems(Align.Start))
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -244,10 +244,10 @@ public class LayoutWrapTests
         using var fixture = new GridTests.Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Row().Id(1).Width(300).AlignItems(Align.Start).Begin())
+            using (ui.Row().Id(1).Width(300).AlignItems(Align.Start))
             {
                 ui.Box().Id(1).Size(100, 10).Fill(GridTests.Cell);
-                using (ui.Row().Id(2).WrapItems().Begin())
+                using (ui.Row().Id(2).WrapItems())
                 {
                     for (int i = 0; i < 4; i++)
                     {
@@ -274,7 +274,7 @@ public class LayoutWrapTests
         using var fixture = new GridTests.Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Row().Id(1).Width(10).Pad(12).WrapItems().AlignItems(Align.Start).Begin())
+            using (ui.Row().Id(1).Width(10).Pad(12).WrapItems().AlignItems(Align.Start))
             {
                 ui.Box().Id(1).Size(20, 16).Fill(GridTests.Cell);
                 ui.Box().Id(2).Size(20, 16).Fill(GridTests.Cell);
@@ -291,7 +291,7 @@ public class LayoutWrapTests
     {
         var (tree, ui, _, _) = Make();
         ui.Reset(400, 300);
-        using (ui.Row().Id(1).Width(300).WrapItems().Begin())
+        using (ui.Row().Id(1).Width(300).WrapItems())
         {
             ui.Box().Id(1).Size(1000, 40).MaxWidthOfParent(1);
             ui.Box().Id(2).Size(500, 40).MaxWidthOfParent(0.5f);
@@ -312,7 +312,7 @@ public class LayoutWrapTests
     {
         var (tree, ui, _, _) = Make();
         ui.Reset(500, 300);
-        using (ui.Row().Id(1).Width(500).WrapItems().Justify(justify).Begin())
+        using (ui.Row().Id(1).Width(500).WrapItems().Justify(justify))
         {
             ui.Box().Id(1).Size(200, 40);
             ui.Box().Id(2).Size(200, 40);

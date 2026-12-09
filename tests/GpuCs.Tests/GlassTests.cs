@@ -35,7 +35,7 @@ internal static class GlassScene
         Element<Msg> card = ui.Column().Id(10)
             .Absolute(60, 70).Size(260, 130).Pad(16).Gap(6)
             .Radius(22);
-        using (Glass(ui, card, state).Begin())
+        using (ui.Open(Glass(ui, card, state)))
         {
             if (state.CardText)
             {
@@ -44,7 +44,7 @@ internal static class GlassScene
             }
         }
 
-        using (ui.Row().Id(20).Absolute(40, 220).Gap(10).Begin())
+        using (ui.Row().Id(20).Absolute(40, 220).Gap(10))
         {
             Pill(ui, 1, "Home", state);
             Pill(ui, 2, "Library", state);
@@ -56,7 +56,7 @@ internal static class GlassScene
 
     private static void Pill(Ui<Msg> ui, int key, string label, GlassSceneState state)
     {
-        using (Glass(ui, ui.Row().Id(key).Size(90, 40).Radius(20), state).Center().Begin())
+        using (ui.Open(Glass(ui, ui.Row().Id(key).Size(90, 40).Radius(20), state).Center()))
         {
             ui.Text(label).Id(1);
         }

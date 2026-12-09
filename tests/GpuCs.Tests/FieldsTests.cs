@@ -41,7 +41,7 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
     protected override void Render(Ui<FieldsMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).Begin())
+        using (ui.Column().Id(1).Gap(12))
         {
             using (Field(ui, 1, "Quantity"))
             {
@@ -71,16 +71,16 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
 
         if (Asking)
         {
-            using (ui.Dialog(id: 2, label: "Saving").Begin())
+            using (ui.Dialog(id: 2, label: "Saving"))
             {
                 ui.Button("Done", new FieldsMsg(6)).Id(1);
             }
         }
     }
 
-    private static ChildScope<FieldsMsg> Field(Ui<FieldsMsg> ui, int key, string label)
+    private static Element<FieldsMsg> Field(Ui<FieldsMsg> ui, int key, string label)
     {
-        ChildScope<FieldsMsg> row = ui.Row().Id(key).Gap(16).AlignItems(Align.Center).Begin();
+        Element<FieldsMsg> row = ui.Row().Id(key).Gap(16).AlignItems(Align.Center);
         ui.Text(label).Id(1).Width(100).Role(Role.Decoration);
         return row;
     }
@@ -797,11 +797,11 @@ public class FieldsTests
         int childrenBeforeInput = -1;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Scroll().Pad(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Grow().Scroll().Pad(16).Gap(12))
             {
                 ui.Button("Send invite", Msg.Toggle, ButtonKind.Primary).Id(1);
                 ui.Box().Id(2).Height(170);
-                using (ui.Field("Email address", error, "They get a link to join.").Id("email").Width(260).Begin())
+                using (ui.Field("Email address", error, "They get a link to join.").Id("email").Width(260))
                 {
                     childrenBeforeInput = ui.Parent.ChildCount;
                     ui.TextField(email, "name@example.com").Id(1);
@@ -845,7 +845,7 @@ public class FieldsTests
         var email = new TextEditor();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(16).Begin())
+            using (ui.Column().Id(1).Pad(16))
             {
                 using (ui.Column(id: "email").Width(260).FieldMeta("Email address", "Enter an email address."))
                 {

@@ -29,7 +29,7 @@ internal sealed class SpellApp : UiApp<SpellMsg>
     protected override void Render(Ui<SpellMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight().Begin())
+        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight())
         {
             ui.TextField(Field, "Subject").Id(1).Width(400).Spellcheck(On);
             ui.RichTextEditor(Body, new SpellMsg(1), new SpellMsg(2),

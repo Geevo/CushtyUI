@@ -57,7 +57,7 @@ public static partial class UiComponents
             .HoverFill(open ? theme.Pressed : theme.Hover)
             .MenuRole(MenuPart.Title)
             .Expanded(open);
-        using (title.Begin())
+        using (ui.Open(title))
         {
             ui.Text(label);
         }
@@ -120,7 +120,7 @@ public static partial class UiComponents
             .Role(Role.MenuItem)
             .Shortcut(shortcut)
             .MenuRole(MenuPart.Item);
-        using (item.Begin())
+        using (ui.Open(item))
         {
             MenuLabel(ui, item, label, icon);
             MenuChord(ui, shortcut);
@@ -148,7 +148,7 @@ public static partial class UiComponents
             .Role(Role.CheckMenuItem, isChecked)
             .Shortcut(shortcut)
             .MenuRole(MenuPart.Item);
-        using (item.Begin())
+        using (ui.Open(item))
         {
             MenuLabel(ui, item, label, icon);
             MenuChord(ui, shortcut);
@@ -216,7 +216,7 @@ public static partial class UiComponents
         Element<TMsg> gap = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Pad(6, 4)
             .Role(Role.Decoration);
-        using (gap.Begin())
+        using (ui.Open(gap))
         {
             ui.Box().Height(1).Fill(ui.Theme.Border);
         }
@@ -244,7 +244,7 @@ public static partial class UiComponents
             item.Fill(ui.Theme.Hover);
         }
 
-        using (item.Begin())
+        using (ui.Open(item))
         {
             MenuLabel(ui, item, label, icon);
             ui.Text("›").TextColor(ui.Theme.MutedText).Role(Role.Decoration);

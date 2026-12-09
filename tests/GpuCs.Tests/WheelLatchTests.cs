@@ -20,14 +20,14 @@ public class WheelLatchTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start).Direction(Axis.Row);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
             for (int i = 0; i < 5; i++)
             {
                 ui.Box().Id(100 + i).Height(20).Fill(ColorF.White);
             }
 
-            using (ui.Column().Id(1).Size(200, 100).Scroll().Begin())
+            using (ui.Column().Id(1).Size(200, 100).Scroll())
             {
                 for (int i = 0; i < 10; i++)
                 {
@@ -42,7 +42,7 @@ public class WheelLatchTests
             }
         }
 
-        using (ui.Column().Id(2).Size(150, 100).Scroll().Begin())
+        using (ui.Column().Id(2).Size(150, 100).Scroll())
         {
             for (int i = 0; i < 10; i++)
             {
@@ -136,7 +136,7 @@ public class WheelLatchTests
             page.OnWheel(PageWheel, Msg.Inner);
         }
 
-        using (page.Begin())
+        using (ui.Open(page))
         {
             for (int i = 0; i < 30; i++)
             {
@@ -145,9 +145,9 @@ public class WheelLatchTests
 
             if (popupOpen)
             {
-                using (ui.Column().Id(2).Size(100, 30).Absolute(20, 60).Begin())
+                using (ui.Column().Id(2).Size(100, 30).Absolute(20, 60))
                 {
-                    using (ui.Popup(id: 1).OnDismiss(Msg.Toggle).Begin())
+                    using (ui.Popup(id: 1).OnDismiss(Msg.Toggle))
                     {
                         ui.Box().Id(1).Size(80, 20).Fill(ColorF.White);
                     }
@@ -202,18 +202,18 @@ public class WheelLatchTests
     {
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Column().Id(1).Size(200, 200).Scroll().Begin())
+        using (ui.Column().Id(1).Size(200, 200).Scroll())
         {
             for (int i = 0; i < 30; i++)
             {
                 ui.Box().Id(100 + i).Height(20).Fill(ColorF.White);
             }
 
-            using (ui.Column().Id(2).Size(100, 30).Absolute(20, 60).Begin())
+            using (ui.Column().Id(2).Size(100, 30).Absolute(20, 60))
             {
-                using (ui.Popup(id: 1).OnDismiss(Msg.Toggle).Begin())
+                using (ui.Popup(id: 1).OnDismiss(Msg.Toggle))
                 {
-                    using (ui.Row().Id(1).Size(100, 20).Scroll(ScrollMode.Horizontal).Begin())
+                    using (ui.Row().Id(1).Size(100, 20).Scroll(ScrollMode.Horizontal))
                     {
                         for (int i = 0; i < 10; i++)
                         {

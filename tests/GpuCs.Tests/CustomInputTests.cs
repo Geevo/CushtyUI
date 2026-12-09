@@ -36,9 +36,9 @@ internal sealed class InputApp : UiApp<InMsg>
     protected override void Render(Ui<InMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Pad(16);
-        using (ui.Column().Id(1).Gap(8).Begin())
+        using (ui.Column().Id(1).Gap(8))
         {
-            using (ui.Row().Id(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8))
             {
                 Stop(ui, "Three").TabIndex(3);
                 Stop(ui, "One").TabIndex(1);
@@ -47,7 +47,7 @@ internal sealed class InputApp : UiApp<InMsg>
                 Stop(ui, "Plain two").Focusable();
             }
 
-            using (ui.Column().Id(2).Pad(8).OnKey(OuterKeys, new InMsg(In.Outer)).Begin())
+            using (ui.Column().Id(2).Pad(8).OnKey(OuterKeys, new InMsg(In.Outer)))
             {
                 Stop(ui, "Inner").Focusable().OnKey(InnerKeys, new InMsg(In.Inner));
             }

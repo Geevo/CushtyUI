@@ -29,12 +29,12 @@ internal sealed class SettingsApp : UiApp<SMsg>
         ui.Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
         ui.TextField(Name, "Your name").Id(4).Width(200);
         using (ui.Row().Id(5).Width(200).Pad(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
-            .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)).Begin())
+            .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)))
         {
             ui.Text(Fonts[Font]).Grow();
             if (_fontOpen)
             {
-                using (ui.Popup().Id(1).OnDismiss(new SMsg(Act.CloseFont)).Begin())
+                using (ui.Popup().Id(1).OnDismiss(new SMsg(Act.CloseFont)))
                 {
                     for (int i = 0; i < Fonts.Length; i++)
                     {
@@ -177,8 +177,9 @@ public class SemanticsTests
         {
             ui.Root.Pad(8).Gap(8);
             ui.Text("Help").Id(1).Pad(6).Tooltip("Opens the manual");
-            using (var rows = ui.Column().Id(2).Height(100).Virtualize(1000, 20).Label("Messages").Begin())
+            using (var listElement = ui.Column().Id(2).Height(100).Virtualize(1000, 20).Label("Messages"))
             {
+                VirtualWindow rows = listElement.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     ui.Text($"Message {i}").Id(i).Height(20);
@@ -229,7 +230,7 @@ internal sealed class DocumentApp : UiApp<int>
 {
     protected override void Render(Ui<int> ui)
     {
-        using (ui.Column().Id(1).Grow().Role(Role.Document).Label("Text").Begin())
+        using (ui.Column().Id(1).Grow().Role(Role.Document).Label("Text"))
         {
             ui.Text("First line").Id(1);
             ui.Text("Second line").Id(2);

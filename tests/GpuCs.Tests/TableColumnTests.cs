@@ -248,11 +248,12 @@ public class TableColumnTests
         protected override void Render(Ui<int> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ChildScope<int> rows = ui.Table(Table, 1, 1).Id(1).Label("Fields").Begin())
+            using (Element<int> grid = ui.Table(Table, 1, 1).Id(1).Label("Fields"))
             {
+                VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row).Begin())
+                    using (ui.TableRow(Table, row))
                     {
                         for (int column = 0; column < Editors.Length; column++)
                         {

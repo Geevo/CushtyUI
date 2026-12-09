@@ -475,9 +475,9 @@ public sealed class Inspector : UiApp<InspectorMsg>
     {
         Theme theme = ui.Theme;
         ui.Root.Fill(theme.Background);
-        using (ui.Column().Grow().FillWidth().Begin())
+        using (ui.Column().Grow().FillWidth())
         {
-            using (ui.Row().Id(1).FillWidth().Pad(8).Gap(8).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(1).FillWidth().Pad(8).Gap(8).AlignItems(Align.Center))
             {
                 string pickLabel = Picking ? "Picking…" : "Pick";
                 InspectorButton(ui, pickLabel, new InspectorMsg(InspectorAct.Pick), primary: Picking, id: 1)
@@ -485,21 +485,21 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 ui.Text($"{_elements} elements").Id(2).TextColor(theme.MutedText);
             }
 
-            using (InspectorSplit(ui, _split, new InspectorMsg(InspectorAct.Split)).Id(2).Begin())
+            using (ui.Open(InspectorSplit(ui, _split, new InspectorMsg(InspectorAct.Split)).Id(2)))
             {
-                using (ui.Column().Id(1).Begin())
+                using (ui.Column().Id(1))
                 {
                     TreeRenderer.Render(ui, _tree, _rows, _count, new InspectorMsg(InspectorAct.Tree))
                         .Id("elements")
                         .Label("Elements");
                 }
 
-                using (ui.Column().Id(2).Pad(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars().Begin())
+                using (ui.Column().Id(2).Pad(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars())
                 {
                     ui.Text(_title).Id(1).Bold().FontSize(theme.FontSize + 3);
                     if (_source != null)
                     {
-                        using (ui.Row().Id(2).Gap(8).Begin())
+                        using (ui.Row().Id(2).Gap(8))
                         {
                             InspectorButton(
                                 ui, "Copy source line", new InspectorMsg(InspectorAct.CopySource), false, 1);
@@ -509,7 +509,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
                     for (int i = 0; i < _details.Count; i++)
                     {
-                        using (ui.Row().Id(10 + i).Gap(12).FillWidth().Begin())
+                        using (ui.Row().Id(10 + i).Gap(12).FillWidth())
                         {
                             ui.Text(_details[i].Name).Id(1).Width(130).TextColor(theme.MutedText);
                             ui.Text(_details[i].Value).Id(2).Grow().Wrap().Selectable();

@@ -44,13 +44,13 @@ public class ElementChecksTests
             NextLine("text-fit");
             ui.Text("A line far too long for its box").Id(2).Width(80).Ellipsis(!_broken);
 
-            using (ui.Box().Id(3).Width(200).Height(30).Clip().Begin())
+            using (ui.Column().Id(3).Width(200).Height(30).Clip())
             {
                 NextLine("cut-off");
                 ui.Box().Id(1).Size(120, _broken ? 60 : 30).Role(Role.Button).Label("Tall");
             }
             // Content taller than a scroller just scrolls, and what it hides is no target to crowd the next row.
-            using (ui.Box().Id(4).Width(200).Height(30).Scroll().Begin())
+            using (ui.Column().Id(4).Width(200).Height(30).Scroll())
             {
                 ui.Box().Id(1).Size(120, 60).Role(Role.Button).Label("Scrolled");
             }
@@ -60,7 +60,7 @@ public class ElementChecksTests
             // A glow past the edge is fine: nothing in it to read or use.
             ui.Box().Id(6).Absolute(300, -100).Size(400, 400).Fill(new ColorF(1, 1, 1, 0.02f)).Role(Role.Decoration);
 
-            using (ui.Row().Id(7).Gap(_broken ? 2 : 30).Begin())
+            using (ui.Row().Id(7).Gap(_broken ? 2 : 30))
             {
                 NextLine("small-target");
                 ui.Box().Id(1).Size(16, 16).Role(Role.Button).Label("Bold");
@@ -69,7 +69,7 @@ public class ElementChecksTests
 
             // An avatar: hidden from a screen reader, but its initials are still there to read.
             // On a gradient, so the frame leaves its colour as the app gave it (on a flat fill it's made readable).
-            using (ui.Box().Id(8).LinearGradient(dark, dark).Pad(4).Role(Role.Decoration).Begin())
+            using (ui.Column().Id(8).LinearGradient(dark, dark).Pad(4).Role(Role.Decoration))
             {
                 NextLine("contrast");
                 ui.Text("Faint").Id(1)
@@ -79,7 +79,7 @@ public class ElementChecksTests
             }
 
             // A row the scroller shows only half of is as big as it was, not a 15 px target crowding the row above.
-            using (ui.Column().Id(10).Width(200).Height(45).Scroll().Begin())
+            using (ui.Column().Id(10).Width(200).Height(45).Scroll())
             {
                 for (int row = 0; row < 3; row++)
                 {
@@ -88,7 +88,7 @@ public class ElementChecksTests
             }
 
             // Text that fits its box, in a card drawn at half size: what's on screen is smaller, the layout isn't.
-            using (ui.Box().Id(9).Width(200).Scale(0.5f).Begin())
+            using (ui.Column().Id(9).Width(200).Scale(0.5f))
             {
                 ui.Text("Fits when laid out").Id(1);
                 // A name used twice: the script shows both rather than guessing.
@@ -97,7 +97,7 @@ public class ElementChecksTests
             }
 
             // A name pressed into a letter or two by what's beside it fits, ending in …, but can't be read.
-            using (ui.Row().Id(11).Width(_broken ? 60 : 300).Begin())
+            using (ui.Row().Id(11).Width(_broken ? 60 : 300))
             {
                 ui.Box().Id(1).Size(30, 20).Fill(dark).Role(Role.Decoration);
                 NextLine("squeezed");
@@ -151,8 +151,8 @@ public class ElementChecksTests
         {
             ColorF deep = new(0.05f, 0.10f, 0.45f), pale = new(0.70f, 0.85f, 1f);
             ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10);
-            using (ui.Box().Id(1).Size(200, 80).Pad(12)
-                .LinearGradient(deep, readable ? pale.ReadableOn(ColorF.White) : pale, 90).Begin())
+            using (ui.Column().Id(1).Size(200, 80).Pad(12)
+                .LinearGradient(deep, readable ? pale.ReadableOn(ColorF.White) : pale, 90))
             {
                 Line = NextLine(); // the compiler's line: NativeAOT has no line numbers in stack frames
                 ui.Text("On a gradient").Id(1).TextColor(ColorF.White);

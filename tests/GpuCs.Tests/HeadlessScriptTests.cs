@@ -21,7 +21,7 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Pad(20).Gap(8).Begin())
+            using (ui.Row().Id(1).Pad(20).Gap(8))
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -55,7 +55,7 @@ public class HeadlessScriptTests
         var email = new TextEditor();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(8))
             {
                 ui.TextField(email, "name@example.com").Id(1).Width(240).Label("Email address");
                 ui.Button("Send invite", Msg.None).Id(2);
@@ -89,7 +89,7 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(20).Gap(8))
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -135,7 +135,7 @@ public class HeadlessScriptTests
         var app = new SceneApp(ui =>
         {
             bool narrow = ui.Below(500);
-            using (ui.Row().Id(1).Gap(8).Begin())
+            using (ui.Row().Id(1).Gap(8))
             {
                 ui.Text(ui.ByWidth(450, "S", 700, "M", "L")).Id(narrow ? 2 : 1);
             }
@@ -181,7 +181,7 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Begin())
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll())
             {
                 ui.Box().Id(1).Size(100, 1500);
                 ui.Box().Id(2).Size(120, 40).Fill(ColorF.FromRgb(0xFF0000)).Role(Role.Button).Label("Far down");
@@ -287,7 +287,7 @@ public class HeadlessScriptTests
         public int Clicks, Doubles;
         protected override void Render(Ui<LiveScriptTests.LMsg> ui)
         {
-            using (ui.Column().Id(1).Height(300).Scroll().Begin())
+            using (ui.Column().Id(1).Height(300).Scroll())
             {
                 ui.Box().Id(1).Height(1500).Role(Role.Decoration);
                 ui.Box().Id(2).Size(80, 40)
@@ -724,12 +724,12 @@ public class HeadlessScriptTests
         int madeAt = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(8))
             {
                 for (int i = 0; i < 2; i++)
                 {
                     madeAt = LineHere() + 1; // the line below
-                    using (ui.Column().Id(i + 1).Pad(8).Begin())
+                    using (ui.Column().Id(i + 1).Pad(8))
                     {
                         ui.Text($"Card {i}").Id(1);
                     }

@@ -14,7 +14,7 @@ public class HeadlessOutputTests
     {
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(8))
             {
                 ui.Button("Send", Msg.None).Id(1);
                 ui.Button("Discard", Msg.None).Id(2);
@@ -25,7 +25,7 @@ public class HeadlessOutputTests
 
                 ui.Text("A paragraph that happens to mention send among many other words, as a page's lead does.")
                     .Id(3);
-                using (ui.Row().Id(4).Snap().Begin())
+                using (ui.Row().Id(4).Snap())
                 {
                     ui.Slider(volume, Msg.None).Id(1).Width(200).Label("Volume");
                 }
@@ -123,7 +123,7 @@ public class HeadlessOutputTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(20).Label("Plan").Begin())
+            using (ui.Column().Id(1).Pad(20).Label("Plan"))
             {
                 ui.Text("Plan").Id(1);
                 ui.Text("Pro, $12 a month").Id(2);

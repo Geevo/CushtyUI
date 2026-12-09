@@ -58,7 +58,7 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Id(1).Width(400).Columns(Track.Px(100), Track.Fr(1), Track.Fr(2)).Gap(10).Begin())
+            using (ui.Grid().Id(1).Width(400).Columns(Track.Px(100), Track.Fr(1), Track.Fr(2)).Gap(10))
             {
                 for (int i = 0; i < 6; i++)
                 {
@@ -81,7 +81,7 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Id(1).Width(300).Columns(Track.Auto, Track.Auto, Track.Fr(1)).Gap(8).Begin())
+            using (ui.Grid().Id(1).Width(300).Columns(Track.Auto, Track.Auto, Track.Fr(1)).Gap(8))
             {
                 ui.Box().Id(0).Size(40, 20);
                 ui.Box().Id(1).Size(70, 24);
@@ -107,7 +107,7 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Id(1).Columns(Track.Auto, Track.Auto).Gap(10).Begin())
+            using (ui.Grid().Id(1).Columns(Track.Auto, Track.Auto).Gap(10))
             {
                 ui.Box().Id(0).Size(50, 10);
                 ui.Box().Id(1).Size(30, 10);
@@ -130,7 +130,7 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Id(1).Columns(Track.Fr(1), Track.Fr(2)).Gap(10).Begin())
+            using (ui.Grid().Id(1).Columns(Track.Fr(1), Track.Fr(2)).Gap(10))
             {
                 ui.Box().Id(0).Size(310, 10).CellSpan(2);
                 ui.Box().Id(1).Size(120, 10);
@@ -150,7 +150,7 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Grid().Id(1).Width(320).Columns(3).Rows(Track.Px(40)).Gap(10, 4).Begin())
+            using (ui.Grid().Id(1).Width(320).Columns(3).Rows(Track.Px(40)).Gap(10, 4))
             {
                 ui.Box().Id(0).CellSpan(2).Height(20); // A
                 ui.Box().Id(1).Cell(1, 0);             // B
@@ -176,8 +176,7 @@ public class GridTests
         {
             ui.Root.AlignItems(Align.Start);
             using (ui.Grid().Id(1)
-                .Size(200, 300).Pad(10).Rows(Track.Px(40), Track.Auto, Track.Fr(1), Track.Fr(3)).Gap(6)
-                .Begin())
+                .Size(200, 300).Pad(10).Rows(Track.Px(40), Track.Auto, Track.Fr(1), Track.Fr(3)).Gap(6))
             {
                 ui.Box().Id(0);
                 ui.Box().Id(1).Height(30);
@@ -198,8 +197,7 @@ public class GridTests
         {
             ui.Root.AlignItems(Align.Start);
             using (ui.Grid().Id(1)
-                .Columns(Track.Px(100), Track.Px(60)).Rows(Track.Px(50)).AlignItems(Align.Center)
-                .Begin())
+                .Columns(Track.Px(100), Track.Px(60)).Rows(Track.Px(50)).AlignItems(Align.Center))
             {
                 ui.Box().Id(0).Size(40, 10);
                 ui.Box().Id(1).Size(20, 30).Fill(Cell);
@@ -217,7 +215,7 @@ public class GridTests
         using var fixture = new Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start).Gap(12);
-            using (ui.Grid().Id(1).Columns(Track.Auto, Track.Fr(1)).Width(300).Gap(6).Begin())
+            using (ui.Grid().Id(1).Columns(Track.Auto, Track.Fr(1)).Width(300).Gap(6))
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -226,7 +224,7 @@ public class GridTests
                 }
             }
 
-            using (ui.Grid().Id(2).Columns(4).Width(300).Gap(4).Begin())
+            using (ui.Grid().Id(2).Columns(4).Width(300).Gap(4))
             {
                 for (int i = 0; i < 80; i++)
                 {
@@ -255,38 +253,37 @@ public class GridTests
             .Grow()
             .Columns(Track.Px(90), Track.Auto, Track.Fr(1), Track.Fr(2))
             .Rows(Track.Auto, Track.Fr(1), Track.Px(48))
-            .Gap(8)
-            .Begin())
+            .Gap(8))
         {
-            using (ui.Row().CellSpan(4).Fill(new ColorF(0.2f, 0.3f, 0.55f)).Radius(6).Pad(8).Begin())
+            using (ui.Row().CellSpan(4).Fill(new ColorF(0.2f, 0.3f, 0.55f)).Radius(6).Pad(8))
             {
                 ui.Text("Dashboard — a grid with fixed, auto and fractional tracks")
                     .FontSize(13).TextColor(ColorF.White);
             }
 
-            using (ui.Column().CellSpan(1, 2).Fill(card).Radius(6).Pad(8).Gap(6).Begin())
+            using (ui.Column().CellSpan(1, 2).Fill(card).Radius(6).Pad(8).Gap(6))
             {
                 ui.Text("Inbox").FontSize(12).TextColor(ink);
                 ui.Text("Sent").FontSize(12).TextColor(muted);
                 ui.Text("Drafts").FontSize(12).TextColor(muted);
             }
 
-            using (ui.Column().Fill(card).Radius(6).Pad(8).Begin())
+            using (ui.Column().Fill(card).Radius(6).Pad(8))
             {
                 ui.Text("Auto column").FontSize(12).TextColor(ink);
             }
 
-            using (ui.Column().Fill(new ColorF(0.85f, 0.93f, 0.88f)).Radius(6).Pad(8).Begin())
+            using (ui.Column().Fill(new ColorF(0.85f, 0.93f, 0.88f)).Radius(6).Pad(8))
             {
                 ui.Text("1 fr").FontSize(12).TextColor(ink);
             }
 
-            using (ui.Column().Fill(new ColorF(0.88f, 0.9f, 0.98f)).Radius(6).Pad(8).Begin())
+            using (ui.Column().Fill(new ColorF(0.88f, 0.9f, 0.98f)).Radius(6).Pad(8))
             {
                 ui.Text("2 fr").FontSize(12).TextColor(ink);
             }
 
-            using (ui.Row().CellSpan(3).Fill(card).Radius(6).Pad(8).AlignItems(Align.Center).Begin())
+            using (ui.Row().CellSpan(3).Fill(card).Radius(6).Pad(8).AlignItems(Align.Center))
             {
                 ui.Text("Footer spans three columns, 48 px tall").FontSize(12).TextColor(muted);
             }
@@ -321,7 +318,7 @@ public class GridTests
         int phase = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Grid().Id(1).Grow().Columns(Track.Auto, Track.Fr(1), Track.Px(60), Track.Fr(2)).Gap(4).Begin())
+            using (ui.Grid().Id(1).Grow().Columns(Track.Auto, Track.Fr(1), Track.Px(60), Track.Fr(2)).Gap(4))
             {
                 for (int i = 0; i < 30; i++)
                 {

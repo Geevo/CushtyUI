@@ -18,13 +18,14 @@ public class VirtualRowMotionTests
         private static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(mail => $"Mail {mail}")];
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Id(1).Width(300).Height(260).Pad(8).Begin())
+            using (ui.Column().Id(1).Width(300).Height(260).Pad(8))
             {
                 ui.Button("Archive", new SMsg(Act.Save)).Id(1);
-                using (var rows = ui.Column().Id(2)
+                using (var list = ui.Column().Id(2)
                     .Grow().Virtualize(Ids.Count, 40)
-                    .Role(Role.List).Label("Mail").Begin())
+                    .Role(Role.List).Label("Mail"))
                 {
+                    VirtualWindow rows = list.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
                     {
                         ui.Text(Names[Ids[i]]).Id(Ids[i]).Height(40).Role(Role.ListItem).Label(Names[Ids[i]]);

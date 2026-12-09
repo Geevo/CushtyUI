@@ -83,7 +83,7 @@ public static partial class UiComponents
             tab.Direction(Axis.Row).Gap(6).AlignItems(Align.Center);
         }
 
-        using (tab.Begin())
+        using (ui.Open(tab))
         {
             if (icon != null)
             {
@@ -120,7 +120,7 @@ public static partial class UiComponents
             .PressedFill(theme.Pressed)
             .OnClick(select)
             .Role(Role.Tab, selected);
-        using (tab.Begin())
+        using (ui.Open(tab))
         {
             if (icon != null)
             {
@@ -207,7 +207,7 @@ public static partial class UiComponents
         ColorF selectedText = parent.AccentPill && !glass ? theme.OnAccent : theme.Text;
         ColorF unselectedText = glass ? theme.Text : theme.MutedText;
         ColorF labelColor = selected ? selectedText : unselectedText;
-        using (segment.Begin())
+        using (ui.Open(segment))
         {
             ui.Text(label).TextColor(labelColor).Animate(theme.Spring);
         }
@@ -240,7 +240,7 @@ public static partial class UiComponents
             .OnDrag(state.Drag, changed)
             .OnStep(state.Steps, changed)
             .Value(state.Value, state.Min, state.Max, state.KeyStep);
-        using (row.Begin())
+        using (ui.Open(row))
         {
             ui.Box().Grow(fraction).Height(4).Radius(2).Fill(theme.Accent);
             Element<TMsg> knob = ui.Box().Size(knobSize, knobSize).Radius(knobSize / 2).Fill(theme.Knob);

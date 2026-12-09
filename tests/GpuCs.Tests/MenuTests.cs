@@ -24,8 +24,8 @@ public class MenuTests
         protected override void Render(Ui<Msg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Box().Id(1).Absolute(20, 20).Size(80, 28).Begin())
-            using (ui.Menu().Id(2).OnDismiss(Msg.None).Begin())
+            using (ui.Column().Id(1).Absolute(20, 20).Size(80, 28))
+            using (ui.Menu().Id(2).OnDismiss(Msg.None))
             {
                 ui.MenuItem("New", Msg.Toggle, new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Id(1);
                 ui.MenuItem("Quit", Msg.Remove, new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Id(2);
