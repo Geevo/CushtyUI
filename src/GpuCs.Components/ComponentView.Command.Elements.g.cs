@@ -364,6 +364,19 @@ public abstract partial class ComponentView
             buffer, colors, font, bold, fontSize, cursor, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> ContextMenu(
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.ContextMenu(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> DialogTitle(
         ReadOnlySpan<char> title,
@@ -375,6 +388,133 @@ public abstract partial class ComponentView
         [CallerMemberName] string callerMember = "")
         => CurrentUi.DialogTitle(
             title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> MenuBar(
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuBar(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> MenuTitle(
+        ReadOnlySpan<char> label,
+        bool open,
+        Command toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuTitle(
+            label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Menu(
+        PopupPlacement placement = PopupPlacement.Below,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Menu(
+            placement, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> MenuItem(
+        ReadOnlySpan<char> label,
+        Command click,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuItem(
+            label, click, shortcut, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> MenuCheck(
+        ReadOnlySpan<char> label,
+        bool isChecked,
+        Command toggle,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuCheck(
+            label, isChecked, toggle, shortcut, icon, id: id, role: role, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> MenuHeading(
+        ReadOnlySpan<char> heading,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuHeading(
+            heading, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> MenuSeparator(
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuSeparator(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> SubMenu(
+        ReadOnlySpan<char> label,
+        bool open,
+        Command toggle,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.SubMenu(
+            label, open, toggle, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> TitleBar(
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TitleBar(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [Opens]

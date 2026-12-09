@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace GpuCs.UI;
 
 /// <summary>
@@ -6,6 +8,13 @@ namespace GpuCs.UI;
 /// </summary>
 public abstract partial class ComponentApp<TMsg> : UiApp<TMsg> where TMsg : struct
 {
+    /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void WindowButtons(
+        TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") =>
+        CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
 }
 
 /// <summary>
@@ -13,4 +22,11 @@ public abstract partial class ComponentApp<TMsg> : UiApp<TMsg> where TMsg : stru
 /// </summary>
 public abstract partial class ComponentApp : UiApp
 {
+    /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void WindowButtons(
+        TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") =>
+        CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
 }

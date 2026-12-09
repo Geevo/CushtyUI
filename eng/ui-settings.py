@@ -63,6 +63,8 @@ COMPONENT_NAMES = {
     "Button", "Checkbox", "RadioGroup", "Radio", "Switch", "ListBox", "ListItem", "TabPanel",
     "DialogTitle", "MessageBox", "Confirm",
     "Tabs", "Tab", "Segmented", "Segment", "Slider",
+    "MenuBar", "MenuTitle", "Menu", "MenuItem", "MenuCheck", "MenuHeading", "MenuSeparator", "SubMenu",
+    "ContextMenu", "TitleBar",
 }
 
 CALLS = [

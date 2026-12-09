@@ -786,6 +786,37 @@ public static partial class UiComponents
         return element;
     }
 
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> ContextMenu<TMsg>(
+        this Ui<TMsg> ui,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ContextMenuCore(ui, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DialogTitle<TMsg>(
         this Ui<TMsg> ui,
@@ -815,6 +846,276 @@ public static partial class UiComponents
         }
 
         return element;
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuBar<TMsg>(
+        this Ui<TMsg> ui,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuBarCore(ui, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuTitle<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuTitleCore(ui, open, toggle, label, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return ui.Open(element);
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Menu<TMsg>(
+        this Ui<TMsg> ui,
+        PopupPlacement placement = PopupPlacement.Below,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuCore(ui, placement, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuItem<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        TMsg click,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuItemCore(ui, click, label, shortcut, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuCheck<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool isChecked,
+        TMsg toggle,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuCheckCore(
+            ui, isChecked, toggle, label, shortcut, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuHeading<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> heading,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuHeadingCore(ui, heading, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuSeparator<TMsg>(
+        this Ui<TMsg> ui,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuSeparatorCore(ui, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> SubMenu<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool open,
+        TMsg toggle,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SubMenuCore(ui, open, toggle, label, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return ui.Open(element);
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> TitleBar<TMsg>(
+        this Ui<TMsg> ui,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TitleBarCore(ui, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
     }
 
     [Opens]

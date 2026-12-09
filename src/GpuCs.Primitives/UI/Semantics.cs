@@ -141,7 +141,7 @@ internal enum ControlPart : byte
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>
-internal enum MenuPart : byte { None, Bar, Title, Menu, Item, Sub, Heading }
+public enum MenuPart : byte { None, Bar, Title, Menu, Item, Sub, Heading }
 
 [Flags]
 public enum SemanticState : uint

@@ -273,13 +273,5 @@ public abstract partial class UiApp : UiApp<Command>
     /// <inheritdoc cref="Ui{TMsg}.DropSlot(TMsg, int)"/>
     protected int DropSlot(Command dropMessage, int home) => CurrentUi.DropSlot(dropMessage, home);
 
-    /// <inheritdoc cref="Ui{TMsg}.WindowButtons(TitleBarSide, bool, bool, string, int, string)"/>
-    protected void WindowButtons(
-        TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
-        [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "",
-        [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0,
-        [System.Runtime.CompilerServices.CallerMemberName] string callerMember = "") =>
-        CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
-
     protected sealed override void Update(UiContext ui, Command command) => command.Invoke(ui, this);
 }

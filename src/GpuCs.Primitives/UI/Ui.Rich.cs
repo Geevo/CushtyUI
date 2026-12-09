@@ -114,6 +114,9 @@ public sealed partial class Ui<TMsg>
     /// Ctrl+click on a link, set <see cref="RichTextState.LinkAction"/> and deliver <paramref name="link"/>.
     /// It scrolls; give it a height (or <c>Grow</c>). Without one it is four lines tall.
     /// </summary>
+    private static readonly VectorPath CheckBoxTick =
+        VectorPath.Parse("M1.6 6.7l3.2 3.2 5.8-7.6", 12).WithStroke(2.3f, LineCap.Round, LineJoin.Round);
+
     private Element<TMsg> RichTextEditorCore(
         RichTextState state, TMsg changed, TMsg link, RichTextStyle style = default, string? placeholder = null,
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,

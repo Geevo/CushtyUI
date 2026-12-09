@@ -118,12 +118,4 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="Ui{TMsg}.DropSlot(TMsg, int)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected int DropSlot(TMsg dropMessage, int home) => CurrentUi.DropSlot(dropMessage, home);
-
-    /// <inheritdoc cref="Ui{TMsg}.WindowButtons(TitleBarSide, bool, bool, string, int, string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected void WindowButtons(
-        TitleBarSide side = TitleBarSide.End, bool minimize = true, bool maximize = true,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "") =>
-        CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
 }

@@ -9,5 +9,6 @@ namespace GpuCs.UI;
 /// <param name="ChildCount">How many children it has been given so far this render.</param>
 /// <param name="DropletTabs">Whether it is a tab list whose indicator is a droplet over the whole tab.</param>
 /// <param name="AccentPill">Whether it is a segmented control whose pill is filled with the accent.</param>
+/// <param name="FixedHeight">Its fixed height in logical px, or null when auto/fractional.</param>
 public readonly record struct OpenContainer(
-    Roving Roving, Axis Direction, int ChildCount, bool DropletTabs, bool AccentPill);
+    Roving Roving, Axis Direction, int ChildCount, bool DropletTabs, bool AccentPill, float? FixedHeight = null);

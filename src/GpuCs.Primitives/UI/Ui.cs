@@ -849,8 +849,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             }
 
             ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+            float? fixedHeight = parent.Layout.Height.Kind == SizeKind.Fixed ? parent.Layout.Height.Value : null;
             return new OpenContainer(
-                parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.Droplet, parent.AccentPill);
+                parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.Droplet, parent.AccentPill,
+                fixedHeight);
         }
     }
 
@@ -903,157 +905,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>The spring a knob turns into a droplet and back on: quick, with a wobble.</summary>
     public static readonly SpringSpec DropletSpring = new(0.42, 0.32);
 
-    // Menu bars ------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// A row of <see cref="MenuTitle"/>s across the top of a window. Open menus are the app's state, like popups:
-    /// describe a title's <see cref="Menu"/> inside it while it is open. While one is open, moving the pointer over
-    /// another title sends that title's message, and Left and Right move between them. F10 focuses the first title.
-    /// </summary>
-    /// <example>
-    /// <code>
-    /// using (ui.MenuBar().Begin())
-    /// {
-    ///     using (ui.MenuTitle(open == 0, new Msg(Act.Open, 0), "File").Begin())
-    ///         if (open == 0)
-    ///             using (ui.Menu().OnDismiss(new Msg(Act.Close)).Begin())
-    ///             {
-    ///                 ui.MenuItem(new Msg(Act.Save), "Save", new KeyChord(Keys.S, KeyModifiers.Ctrl));
-    ///                 ui.MenuSeparator();
-    ///                 ui.MenuItem(new Msg(Act.Quit), "Quit");
-    ///             }
-    ///     ...
-    /// }
-    /// </code>
-    /// </example>
-    private Element<TMsg> MenuBarCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> bar = RowCore().Gap(2).Padding(4, 3).Fill(Theme.Surface).AlignItems(Align.Center);
-        ref ElementDesc<TMsg> desc = ref Items[bar.Index];
-        desc.Role = Role.MenuBar;
-        desc.MenuPart = MenuPart.Bar;
-        return bar;
-    }
-
-    /// <summary>
-    /// A title in a <see cref="MenuBar"/>: shaded while <paramref name="open"/>. A press sends
-    /// <paramref name="toggle"/>; so do Down, Enter and Space with it focused, and moving onto it while another
-    /// title of the bar is open. Open its <see cref="Menu"/> with <c>Begin()</c> on the title.
-    /// </summary>
-    private Element<TMsg> MenuTitleCore(
-        bool open, TMsg toggle, ReadOnlySpan<char> label, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> title = BoxCore().Padding(10, 4).Radius(Theme.Radius).OnClick(toggle).Role(Role.MenuItem)
-            .Fill(open ? Theme.Pressed : ColorF.Transparent).HoverFill(open ? Theme.Pressed : Theme.Hover);
-        ref ElementDesc<TMsg> desc = ref Items[title.Index];
-        desc.MenuPart = MenuPart.Title;
-        desc.Expanded = open;
-        using (title.Begin())
-        {
-            Text(label);
-        }
-
-        return title;
-    }
-
-    /// <summary>
-    /// A menu: a popup of <see cref="MenuItem"/>s, <see cref="MenuCheck"/>s, <see cref="MenuSeparator"/>s and
-    /// <see cref="SubMenu"/>s, described inside its title or submenu item while it is open, with <c>OnDismiss</c>.
-    /// Up and Down move through its items, typing a letter moves to the next item starting with it, Escape closes
-    /// it. A submenu's menu opens to the right (<see cref="PopupPlacement.Right"/>), flipping at the window's edge.
-    /// </summary>
-    private Element<TMsg> MenuCore(
-        PopupPlacement placement = PopupPlacement.Below, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> menu = PopupCore(placement).MinWidth(200)
-            .Shadow(0, 6, 18, new ColorF(0, 0, 0, Theme.IsDark ? 0.45f : 0.18f));
-        ref ElementDesc<TMsg> desc = ref Items[menu.Index];
-        desc.MatchAnchorWidth = false;
-        desc.MenuPart = MenuPart.Menu;
-        desc.Role = Role.Menu;
-        return menu;
-    }
-
-    private Element<TMsg> MenuRow(TMsg click) =>
-        RowCore().Gap(MenuRowGap).Padding(10, 5).Radius(Theme.Radius - 2).HoverFill(Theme.Hover)
-            .AlignItems(Align.Center).OnClick(click);
-
-    /// <summary>
-    /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right
-    /// ("Ctrl+S"). The chord works while the menu is open; bind it with <see cref="Shortcut"/> too for when it is
-    /// closed. In a menu where any item has an icon, the labels of the items without one line up with the rest.
-    /// </summary>
-    private Element<TMsg> MenuItemCore(
-        TMsg click, ReadOnlySpan<char> label, KeyChord shortcut = default, VectorPath? icon = null,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = MenuRow(click).Role(Role.MenuItem).Shortcut(shortcut);
-        Items[item.Index].MenuPart = MenuPart.Item;
-        using (item.Begin())
-        {
-            MenuLabel(item.Index, label, icon);
-            MenuChord(shortcut);
-        }
-
-        return item;
-    }
-
-    /// <summary>
-    /// A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.
-    /// </summary>
-    private Element<TMsg> MenuCheckCore(
-        bool isChecked, TMsg toggle, ReadOnlySpan<char> label, KeyChord shortcut = default, VectorPath? icon = null,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = MenuRow(toggle).Role(Role.CheckMenuItem, isChecked).Shortcut(shortcut);
-        Items[item.Index].MenuPart = MenuPart.Item;
-        using (item.Begin())
-        {
-            MenuLabel(item.Index, label, icon);
-            MenuChord(shortcut);
-            // Always present (clear when unchecked), so checking only fades it in.
-            Icon(MenuTick).Size(MenuCheckWidth, MenuCheckWidth).TextColor(isChecked ? Theme.Accent : ColorF.Transparent)
-                .Animate(Theme.Spring).Role(Role.Decoration);
-        }
-
-        return item;
-    }
-
-    // Check marks are drawn, not glyphs: the bundled fonts lack U+2714, and a system font's differs by system.
-    private static readonly VectorPath CheckBoxTick =
-        VectorPath.Parse("M1.6 6.7l3.2 3.2 5.8-7.6", 12).WithStroke(2.3f, LineCap.Round, LineJoin.Round);
-    private static readonly VectorPath MenuTick =
-        VectorPath.Parse("M1.6 7.4l3.8 3.8 7.2-9.2", 14).WithStroke(2.7f, LineCap.Round, LineJoin.Round);
-
     // Menu icons are this size, this far from their label; a check mark is this wide, this far from the shortcut.
     private const float MenuIconSize = 16, MenuIconGap = 10, MenuCheckWidth = 14, MenuRowGap = 24;
-
-    private void MenuLabel(int item, ReadOnlySpan<char> label, VectorPath? icon)
-    {
-        if (icon == null)
-        {
-            Text(label).Grow(1);
-            return;
-        }
-
-        Items[item].MenuIcon = true;
-        using (RowCore().Grow(1).Gap(MenuIconGap).AlignItems(Align.Center).Begin())
-        {
-            Icon(icon).Size(MenuIconSize, MenuIconSize).TextColor(Theme.MutedText).Role(Role.Decoration);
-            Text(label).Grow(1);
-        }
-    }
 
     // Lines a menu's items up. When any item has an icon, the items without one move their labels over; when any item
     // is a check item, the plain items keep the check mark's room at the right, so every shortcut ends at one edge.
@@ -1092,78 +945,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
             itemDesc.Layout.Padding = padding;
         }
-    }
-
-    private void MenuChord(KeyChord shortcut)
-    {
-        if (shortcut.IsNone)
-        {
-            return;
-        }
-
-        Span<char> name = stackalloc char[32];
-        // the item says its shortcut already
-        Text(name[..shortcut.Format(name)]).TextColor(Theme.MutedText).Role(Role.Decoration);
-    }
-
-    /// <summary>
-    /// A heading over a group of menu items, "Sort by" or "Theme": muted and small, its text lined up with the items'
-    /// labels. It isn't an item: the keys and the pointer pass it by.
-    /// </summary>
-    private Element<TMsg> MenuHeadingCore(
-        ReadOnlySpan<char> heading, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> text = Text(heading).Padding(10, 5).FontSize(Theme.FontSize - 2).Bold()
-            .TextColor(Theme.MutedText).Role(Role.Heading);
-        Items[text.Index].MenuPart = MenuPart.Heading;
-        return text;
-    }
-
-    /// <summary>A line between groups of menu items.</summary>
-    private Element<TMsg> MenuSeparatorCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> gap = BoxCore().Padding(6, 4).Role(Role.Decoration);
-        using (gap.Begin())
-        {
-            BoxCore().Height(1).Fill(Theme.Border);
-        }
-
-        return gap;
-    }
-
-    /// <summary>
-    /// A menu item that opens a menu of its own, with a chevron at the right; shaded while <paramref name="open"/>.
-    /// A press, Right or Enter sends <paramref name="toggle"/>, and so does resting the pointer on it; resting on
-    /// another item of its menu sends the submenu's <c>OnDismiss</c>, as does Left in it. Describe its
-    /// <see cref="Menu"/>(<see cref="PopupPlacement.Right"/>) inside it with <c>Begin()</c>.
-    /// </summary>
-    private Element<TMsg> SubMenuCore(
-        bool open, TMsg toggle, ReadOnlySpan<char> label, VectorPath? icon = null,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = MenuRow(toggle).Role(Role.MenuItem);
-        if (open)
-        {
-            item.Fill(Theme.Hover);
-        }
-
-        ref ElementDesc<TMsg> desc = ref Items[item.Index];
-        desc.MenuPart = MenuPart.Sub;
-        desc.Expanded = open;
-        using (item.Begin())
-        {
-            MenuLabel(item.Index, label, icon);
-            Text("›").TextColor(Theme.MutedText).Role(Role.Decoration);
-        }
-
-        return item;
     }
 
     // Dialogs --------------------------------------------------------------------------------------
@@ -1463,37 +1244,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     internal const string TooltipKey = "gpu-cs.tooltip";
-
-    /// <summary>
-    /// A popup opened at <see cref="ContextPoint"/>, where the context menu was asked for: describe it while the
-    /// menu is open, with <c>OnDismiss</c>, in the element whose <c>OnContextMenu</c> opened it (or anywhere).
-    /// It opens below and to the right of the point and flips to stay in the window.
-    /// </summary>
-    /// <example>
-    /// <code>
-    /// using (ui.Row().Id(id).OnClick(new Msg(Act.Open, id)).OnContextMenu(new Msg(Act.Menu, id)).Begin())
-    /// {
-    ///     ui.Text(subject);
-    ///     if (menuFor == id)
-    ///         using (ui.ContextMenu().OnDismiss(new Msg(Act.CloseMenu)).Begin())
-    ///         {
-    ///             ui.Text("Archive").OnClick(new Msg(Act.Archive, id)).Shortcut(Keys.E);
-    ///             ui.Text("Delete").OnClick(new Msg(Act.Delete, id)).Shortcut(Keys.Delete);
-    ///         }
-    /// }
-    /// </code>
-    /// </example>
-    private Element<TMsg> ContextMenuCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> menu = PopupCore().At(ContextPoint.X, ContextPoint.Y).MinWidth(160);
-        ref ElementDesc<TMsg> desc = ref Items[menu.Index];
-        desc.MenuPart = MenuPart.Menu; // its items, headings and icons line up as a menu's do
-        desc.Role = Role.Menu;
-        return menu;
-    }
 
     /// <summary>
     /// A keyboard shortcut with no element: <paramref name="message"/> is sent when the chord is pressed anywhere in
@@ -3127,6 +2877,34 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> DropletTabs(bool droplet = true)
     {
         Desc.Droplet = droplet;
+        return this;
+    }
+
+    /// <summary>Marks which part of a menu bar or menu this element is.</summary>
+    public Element<TMsg> MenuRole(MenuPart part)
+    {
+        Desc.MenuPart = part;
+        return this;
+    }
+
+    /// <summary>Controls whether a popup matches its anchor's width.</summary>
+    public Element<TMsg> MatchAnchorWidth(bool match = true)
+    {
+        Desc.MatchAnchorWidth = match;
+        return this;
+    }
+
+    /// <summary>Marks a menu item as carrying an icon so sibling items align their labels.</summary>
+    public Element<TMsg> HasMenuIcon(bool hasIcon = true)
+    {
+        Desc.MenuIcon = hasIcon;
+        return this;
+    }
+
+    /// <summary>Marks a custom-frame caption button's window action (minimize, maximize, close, menu).</summary>
+    public Element<TMsg> WindowCaption(WindowPart part)
+    {
+        Desc.WindowPart = part;
         return this;
     }
 
