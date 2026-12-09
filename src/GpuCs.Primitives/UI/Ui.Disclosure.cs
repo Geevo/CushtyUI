@@ -144,7 +144,7 @@ public sealed partial class Ui<TMsg>
 
     // The surface tinted with a notice's colour.
     private ColorF NoticeFill(NoticeKind kind)
-        => Over(Theme.Surface, NoticeColor(kind) with { A = Theme.IsDark ? 0.16f : 0.10f });
+        => ColorF.Over(Theme.Surface, NoticeColor(kind) with { A = Theme.IsDark ? 0.16f : 0.10f });
 
     /// <summary>
     /// A banner across its parent: an icon and <paramref name="text"/> in <paramref name="kind"/>'s colour. Read as a

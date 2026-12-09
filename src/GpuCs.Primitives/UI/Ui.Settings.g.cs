@@ -158,67 +158,6 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="TabsCore(TabLook, string, int, string)"/>
-    [Opens]
-    public Element<TMsg> Tabs(
-        TabLook look = TabLook.Underline,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Element<TMsg> element = TabsCore(look, callerFile, callerLine, callerMember);
-
-        if (id.HasValue)
-        {
-            element.SetId(id.Value.Value);
-        }
-
-        if (role.HasValue)
-        {
-            element.Role(role.Value);
-        }
-
-        if (label != null)
-        {
-            element.Label(label);
-        }
-
-        return Open(element);
-    }
-
-    /// <inheritdoc cref="SegmentedCore(string, int, string)"/>
-    [Opens]
-    public Element<TMsg> Segmented(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Element<TMsg> element = SegmentedCore(callerFile, callerLine, callerMember);
-
-        if (id.HasValue)
-        {
-            element.SetId(id.Value.Value);
-        }
-
-        if (role.HasValue)
-        {
-            element.Role(role.Value);
-        }
-
-        if (label != null)
-        {
-            element.Label(label);
-        }
-
-        return Open(element);
-    }
-
     /// <inheritdoc cref="TextCore(string, string, int, string)"/>
     public Element<TMsg> Text(
         string text,
@@ -365,59 +304,6 @@ public sealed partial class Ui<TMsg>
         if (label != null)
         {
             element.Label(label);
-        }
-
-        return element;
-    }
-
-    /// <inheritdoc cref="TabCore(bool, TMsg, ReadOnlySpan{char}, GpuCs.Imaging.VectorPath?, string, int, string)"/>
-    public Element<TMsg> Tab(
-        ReadOnlySpan<char> label,
-        bool selected,
-        TMsg select,
-        GpuCs.Imaging.VectorPath? icon = null,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Element<TMsg> element = TabCore(selected, select, label, icon, callerFile, callerLine, callerMember);
-
-        if (id.HasValue)
-        {
-            element.SetId(id.Value.Value);
-        }
-
-        if (role.HasValue)
-        {
-            element.Role(role.Value);
-        }
-
-        return element;
-    }
-
-    /// <inheritdoc cref="SegmentCore(bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
-    public Element<TMsg> Segment(
-        ReadOnlySpan<char> label,
-        bool selected,
-        TMsg select,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Element<TMsg> element = SegmentCore(selected, select, label, callerFile, callerLine, callerMember);
-
-        if (id.HasValue)
-        {
-            element.SetId(id.Value.Value);
-        }
-
-        if (role.HasValue)
-        {
-            element.Role(role.Value);
         }
 
         return element;
@@ -990,37 +876,6 @@ public sealed partial class Ui<TMsg>
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = BannerCore(kind, close, callerFile, callerLine, callerMember);
-
-        if (id.HasValue)
-        {
-            element.SetId(id.Value.Value);
-        }
-
-        if (role.HasValue)
-        {
-            element.Role(role.Value);
-        }
-
-        if (label != null)
-        {
-            element.Label(label);
-        }
-
-        return element;
-    }
-
-    /// <inheritdoc cref="SliderCore(SliderState, TMsg, string, int, string)"/>
-    public Element<TMsg> Slider(
-        SliderState state,
-        TMsg changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Element<TMsg> element = SliderCore(state, changed, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

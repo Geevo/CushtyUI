@@ -73,25 +73,6 @@ public static class QuietFields
             callerLine: callerLine,
             callerMember: callerMember);
 
-    public static Element<Command> Slider(
-        this Ui<Command> ui,
-        SliderState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => ui.Slider(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
     public static Element<Command> Select(
         this Ui<Command> ui,
         SelectState state, SelectOption[] options,
@@ -150,5 +131,4 @@ public static class QuietFields
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
-
 }

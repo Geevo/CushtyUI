@@ -45,6 +45,38 @@ public static partial class UiComponents
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Tabs<TMsg>(
+        this Ui<TMsg> ui,
+        TabLook look = TabLook.Underline,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TabsCore(ui, look, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TabPanel<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
@@ -87,6 +119,37 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = ActionBarCore(ui, edge, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Segmented<TMsg>(
+        this Ui<TMsg> ui,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SegmentedCore(ui, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -189,6 +252,61 @@ public static partial class UiComponents
         if (label != null)
         {
             element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Tab<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool selected,
+        TMsg select,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TabCore(ui, selected, select, label, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Segment<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SegmentCore(ui, selected, select, label, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
         }
 
         return element;
@@ -580,6 +698,38 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = RadioCore(ui, selected, select, default, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Slider<TMsg>(
+        this Ui<TMsg> ui,
+        SliderState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SliderCore(ui, state, changed, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

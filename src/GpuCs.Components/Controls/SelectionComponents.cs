@@ -1,0 +1,239 @@
+using System.Runtime.CompilerServices;
+using GpuCs.Imaging;
+
+namespace GpuCs.UI;
+
+public static partial class UiComponents
+{
+    /// <summary>
+    /// A row of <see cref="Tab{TMsg}"/>s with an underline that slides to the selected one. It is one Tab stop: Tab
+    /// lands on the selected tab; Left and Right move and select, Home and End jump to the ends, and Ctrl+Tab and
+    /// Ctrl+Shift+Tab cycle from anywhere in the window. When the tabs don't fit, the row scrolls sideways (wheel
+    /// or drag of the trackpad) and keeps the selected tab in view. Put the selected tab's content in a
+    /// <see cref="TabPanel{TMsg}"/> below it. Use <c>using (ui.Tabs().Label("Sections")) { ui.Tab(...); ... }</c>.
+    /// </summary>
+    private static Element<TMsg> TabsCore<TMsg>(
+        Ui<TMsg> ui,
+        TabLook look = TabLook.Underline,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> list = look == TabLook.Sidebar
+            ? ui.Column(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember).Gap(2)
+            : ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+                .Gap(2)
+                .Scroll(ScrollMode.Horizontal);
+        list.Role(Role.TabList).RovingFocus(Roving.Tabs).DropletTabs(look == TabLook.Droplet);
+        if (look == TabLook.Droplet)
+        {
+            // The list clips what scrolls, and the droplet's spring and stretch carry it past the first and last tab.
+            list.Padding(Ui<TMsg>.DropletRoom, 0);
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// One tab of <see cref="Tabs{TMsg}"/>: its label, in the text colour when <paramref name="selected"/> and muted
+    /// otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
+    private static Element<TMsg> TabCore<TMsg>(
+        Ui<TMsg> ui,
+        bool selected,
+        TMsg select,
+        ReadOnlySpan<char> label,
+        VectorPath? icon = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        OpenContainer parent = ui.Parent;
+        bool inTabs = parent.Roving == Roving.Tabs;
+        if (inTabs && parent.Direction == Axis.Column)
+        {
+            return SidebarTab(ui, selected, select, label, icon, callerFile, callerLine, callerMember);
+        }
+
+        // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open
+        // yet).
+        bool droplet = parent.DropletTabs;
+        if (inTabs && parent.ChildCount == 0)
+        {
+            Element<TMsg> line = droplet
+                ? ui.SelectionDroplet(999)
+                : ui.Box().Absolute(0, 0).Size(0, 2).Radius(1).Fill(theme.Accent).Animate(theme.Spring)
+                    .Role(Role.Decoration);
+            line.SelectionIndicator();
+        }
+
+        Element<TMsg> tab = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Padding(droplet ? 16 : 12, 8)
+            .Radius(droplet ? 999 : theme.Radius)
+            .HoverFill(theme.Hover)
+            .OnClick(select)
+            .Role(Role.Tab, selected);
+        using (tab.Begin())
+        {
+            ui.Text(label).TextColor(selected ? theme.Text : theme.MutedText).Animate(theme.Spring);
+        }
+
+        return tab;
+    }
+
+    // A tab of a sidebar (Tabs(TabLook.Sidebar)): a row with its icon, filled with a tint of the accent when selected.
+    private static Element<TMsg> SidebarTab<TMsg>(
+        Ui<TMsg> ui,
+        bool selected,
+        TMsg select,
+        ReadOnlySpan<char> label,
+        VectorPath? icon,
+        string callerFile,
+        int callerLine,
+        string callerMember) where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        float tint = theme.IsDark ? 0.20f : 0.12f;
+        ColorF fill = selected ? theme.Accent.WithAlpha(tint) : ColorF.Transparent;
+        Element<TMsg> tab = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Gap(10)
+            .Padding(10, 9)
+            .AlignItems(Align.Center)
+            .Radius(theme.Radius)
+            .Fill(fill)
+            .HoverFill(selected ? fill : theme.Hover)
+            .PressedFill(theme.Pressed)
+            .OnClick(select)
+            .Role(Role.Tab, selected);
+        using (tab.Begin())
+        {
+            if (icon != null)
+            {
+                ui.Icon(icon).Size(16, 16).TextColor(selected ? theme.AccentText : theme.MutedText)
+                    .Role(Role.Decoration);
+            }
+
+            ui.Text(label).Bold(selected);
+        }
+
+        return tab;
+    }
+
+    /// <summary>
+    /// A segmented control: a row of <see cref="Segment{TMsg}"/>s on a track, with a raised pill behind the selected
+    /// one that slides and stretches to it. For picking one of a few views or modes. It is one Tab stop: Left and
+    /// Right move and select, Home and End jump to the ends. Read as a radio group; name it with <c>Label</c>. Give
+    /// the segments <c>Grow(1)</c> and the control a width for equal segments.
+    /// Use <c>using (ui.Segmented().Label("View")) { ui.Segment(...); ... }</c>.
+    /// </summary>
+    private static Element<TMsg> SegmentedCore<TMsg>(
+        Ui<TMsg> ui,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        // On glass the track is a shade over what shows through, so the droplet has something to bend.
+        bool glass = ui.IsOnGlass() && !ui.ReducedTransparency;
+        ColorF track = glass ? theme.Pressed : ColorF.Over(theme.Background, theme.Pressed);
+        return ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Gap(2)
+            .Padding(2)
+            .Radius(theme.Radius + 2)
+            .Fill(track)
+            .Role(Role.RadioGroup)
+            .RovingFocus(Roving.Segments);
+    }
+
+    /// <summary>
+    /// One segment of <see cref="Segmented{TMsg}"/>: its label, in the text colour when <paramref name="selected"/>
+    /// and muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
+    private static Element<TMsg> SegmentCore<TMsg>(
+        Ui<TMsg> ui,
+        bool selected,
+        TMsg select,
+        ReadOnlySpan<char> label,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        // The pill is the track's first child, added with its first segment, like the tab underline.
+        OpenContainer parent = ui.Parent;
+        bool glass = ui.IsOnGlass() && !ui.ReducedTransparency;
+        bool first = parent.Roving == Roving.Segments && parent.ChildCount == 0;
+        if (first && glass)
+        {
+            ui.SelectionDroplet(theme.Radius).SelectionIndicator();
+        }
+        else if (first)
+        {
+            ColorF neutralPill = theme.IsDark ? theme.Track : theme.RaisedSurface;
+            ColorF pillFill = parent.AccentPill ? theme.AccentFill : neutralPill;
+            Element<TMsg> pill = ui.Box().Absolute(0, 0).Radius(theme.Radius)
+                .Fill(pillFill).Animate(theme.Spring).Role(Role.Decoration);
+            if (!parent.AccentPill && theme.KnobShadow.A > 0)
+            {
+                pill.Shadow(0, 1, 2.5f, theme.KnobShadow);
+            }
+
+            pill.SelectionIndicator();
+        }
+
+        Element<TMsg> segment = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Padding(12, 5)
+            .Radius(theme.Radius)
+            .HoverFill(theme.Hover)
+            .OnClick(select)
+            .AlignItems(Align.Center)
+            .Role(Role.RadioButton, selected);
+        // On glass the droplet shows which is selected, and muted text over the shaded track fell under 4.5:1.
+        ColorF selectedText = parent.AccentPill && !glass ? theme.OnAccent : theme.Text;
+        ColorF unselectedText = glass ? theme.Text : theme.MutedText;
+        ColorF labelColor = selected ? selectedText : unselectedText;
+        using (segment.Begin())
+        {
+            ui.Text(label).TextColor(labelColor).Animate(theme.Spring);
+        }
+
+        return segment;
+    }
+
+    /// <summary>
+    /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
+    /// Dragging, clicking the track, or the arrow, Page and Home/End keys while focused set
+    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
+    /// Give it a width (or <c>Grow</c>).
+    /// </summary>
+    private static Element<TMsg> SliderCore<TMsg>(
+        Ui<TMsg> ui,
+        SliderState state,
+        TMsg changed,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        float knobSize = Ui<TMsg>.SliderKnob;
+        float fraction = state.Fraction;
+        Element<TMsg> row = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Height(knobSize + 4)
+            .MinWidth(knobSize * 4)
+            .AlignItems(Align.Center)
+            .Radius(10)
+            .OnDrag(state.Drag, changed)
+            .OnStep(state.Steps, changed)
+            .Value(state.Value, state.Min, state.Max, state.KeyStep);
+        using (row.Begin())
+        {
+            ui.Box().Grow(fraction).Height(4).Radius(2).Fill(theme.Accent);
+            Element<TMsg> knob = ui.Box().Size(knobSize, knobSize).Radius(knobSize / 2).Fill(theme.Knob);
+            ui.Droplet(Knob(ui, knob), state.Held);
+            ui.Box().Grow(1 - fraction).Height(4).Radius(2).Fill(theme.Track);
+        }
+
+        return row;
+    }
+}

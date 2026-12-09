@@ -7,7 +7,7 @@ namespace GpuCs.UI;
 public static partial class UiComponents
 {
     private static readonly VectorPath CheckBoxTick =
-        VectorPath.Parse("M4 8.5l2.8 2.8L12.5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
+        VectorPath.Parse("M1.6 6.7l3.2 3.2 5.8-7.6", 12).WithStroke(2.3f, LineCap.Round, LineJoin.Round);
 
     private static Element<TMsg> Knob<TMsg>(Ui<TMsg> ui, Element<TMsg> knob) where TMsg : struct =>
         ui.Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, ui.Theme.KnobShadow) : knob;

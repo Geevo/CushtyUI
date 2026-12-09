@@ -73,33 +73,6 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Tabs(
-        TabLook look = TabLook.Underline,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Tabs(
-            look, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Segmented(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Segmented(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Text(
         string text,
@@ -164,35 +137,6 @@ public abstract partial class UiView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Icon(
             path, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Tab(
-        ReadOnlySpan<char> label,
-        bool selected,
-        TMsg select,
-        GpuCs.Imaging.VectorPath? icon = null,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Tab(
-            label, selected, select, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Segment(
-        ReadOnlySpan<char> label,
-        bool selected,
-        TMsg select,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Segment(
-            label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -455,20 +399,6 @@ public abstract partial class UiView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Banner(
             kind, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Slider(
-        SliderState state,
-        TMsg changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Slider(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

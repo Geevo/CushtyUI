@@ -27,6 +27,20 @@ public abstract partial class ComponentView
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Tabs(
+        TabLook look = TabLook.Underline,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Tabs(
+            look, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> TabPanel(
         ElementId? id = null,
         Role? role = null,
@@ -50,6 +64,19 @@ public abstract partial class ComponentView
         [CallerMemberName] string callerMember = "")
         => CurrentUi.ActionBar(
             edge, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Segmented(
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Segmented(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -94,6 +121,35 @@ public abstract partial class ComponentView
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Button(
             icon, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Tab(
+        ReadOnlySpan<char> label,
+        bool selected,
+        Command select,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Tab(
+            label, selected, select, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Segment(
+        ReadOnlySpan<char> label,
+        bool selected,
+        Command select,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Segment(
+            label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -274,6 +330,20 @@ public abstract partial class ComponentView
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Radio(
             selected, select, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Slider(
+        SliderState state,
+        Command changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Slider(
+            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
