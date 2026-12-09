@@ -878,6 +878,196 @@ public static partial class UiComponents
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Select<TMsg>(
+        this Ui<TMsg> ui,
+        SelectState state,
+        SelectOption[] options,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SelectCore(ui, state, options, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> ComboBox<TMsg>(
+        this Ui<TMsg> ui,
+        ComboState state,
+        IReadOnlyList<string> suggestions,
+        TMsg changed,
+        string? placeholder = null,
+        IReadOnlyList<string>? descriptions = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ComboBoxCore(
+            ui, state, suggestions, changed, placeholder, descriptions, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> CommandPalette<TMsg>(
+        this Ui<TMsg> ui,
+        PaletteState state,
+        IReadOnlyList<PaletteCommand<TMsg>> commands,
+        TMsg close,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = CommandPaletteCore(
+            ui, state, commands, close, placeholder, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Chip<TMsg>(
+        this Ui<TMsg> ui,
+        string label,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ChipCore(ui, label, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Chip<TMsg>(
+        this Ui<TMsg> ui,
+        string label,
+        TMsg remove,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ChipCore(ui, label, remove, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> ChipField<TMsg>(
+        this Ui<TMsg> ui,
+        ChipState state,
+        IReadOnlyList<string> suggestions,
+        TMsg changed,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ChipFieldCore(
+            ui, state, suggestions, changed, placeholder, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Terminal<TMsg>(
         this Ui<TMsg> ui,
         TerminalBuffer buffer,

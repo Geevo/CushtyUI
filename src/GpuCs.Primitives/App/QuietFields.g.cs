@@ -73,25 +73,6 @@ public static class QuietFields
             callerLine: callerLine,
             callerMember: callerMember);
 
-    public static Element<Command> Select(
-        this Ui<Command> ui,
-        SelectState state, SelectOption[] options,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => ui.Select(
-            state, options,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     public static Element<Command> Split(
         this Ui<Command> ui,

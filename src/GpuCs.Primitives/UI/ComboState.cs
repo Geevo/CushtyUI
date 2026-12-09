@@ -78,6 +78,17 @@ public class ComboState(bool mustMatch = false) : ICommitField
     internal IReadOnlyList<string> Suggestions = [];
     internal int Count;
 
+    /// <summary>Binds the current render's filtered suggestions and clamps <see cref="Active"/>.</summary>
+    public void BindSuggestions(IReadOnlyList<string> suggestions)
+    {
+        Suggestions = suggestions;
+        Count = suggestions.Count;
+        if (Active >= Count)
+        {
+            Active = Count - 1;
+        }
+    }
+
     internal string Suggestion(int index) => (uint)index < (uint)Count ? Suggestions[index] : "";
 
     // The suggestion that is the text (ignoring case), or -1.
@@ -193,6 +204,9 @@ public sealed class ChipState : ComboState
     // Each chip's remove button's name, "Remove <chip>", made once a label: a chip added and removed again (the
     // same tag typed twice) would otherwise make it again when its button is new. Cleared when it outgrows the chips.
     private readonly Dictionary<string, string> _removeNames = new(StringComparer.Ordinal);
+    /// <summary>Cached accessible name (<c>"Remove ..."</c>) for a chip's remove button.</summary>
+    public string RemoveButtonLabel(string label) => RemoveName(label);
+
     internal string RemoveName(string label)
     {
         if (_removeNames.TryGetValue(label, out string? name))

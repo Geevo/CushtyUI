@@ -403,6 +403,94 @@ public abstract partial class ComponentApp
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Select(
+        SelectState state,
+        SelectOption[] options,
+        Command changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Select(
+            state, options, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> ComboBox(
+        ComboState state,
+        IReadOnlyList<string> suggestions,
+        Command changed,
+        string? placeholder = null,
+        IReadOnlyList<string>? descriptions = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.ComboBox(
+            state, suggestions, changed, placeholder, descriptions, id: id, role: role, label: label,
+            callerFile: callerFile, callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> CommandPalette(
+        PaletteState state,
+        IReadOnlyList<PaletteCommand<Command>> commands,
+        Command close,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.CommandPalette(
+            state, commands, close, placeholder, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Chip(
+        string label,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Chip(
+            label, id: id, role: role, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Chip(
+        string label,
+        Command remove,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Chip(
+            label, remove, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> ChipField(
+        ChipState state,
+        IReadOnlyList<string> suggestions,
+        Command changed,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.ChipField(
+            state, suggestions, changed, placeholder, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Terminal(
         TerminalBuffer buffer,
         TerminalColors colors,

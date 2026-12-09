@@ -66,6 +66,7 @@ COMPONENT_NAMES = {
     "MenuBar", "MenuTitle", "Menu", "MenuItem", "MenuCheck", "MenuHeading", "MenuSeparator", "SubMenu",
     "ContextMenu", "TitleBar",
     "Expander", "Accordion", "Banner", "Toasts",
+    "Select", "ComboBox", "Chip", "ChipField", "CommandPalette",
 }
 
 CALLS = [

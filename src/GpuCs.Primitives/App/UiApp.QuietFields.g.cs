@@ -68,26 +68,6 @@ public abstract partial class UiApp
             callerLine: callerLine,
             callerMember: callerMember);
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Select(
-        SelectState state,
-        SelectOption[] options,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Select(
-            state, options,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Split(

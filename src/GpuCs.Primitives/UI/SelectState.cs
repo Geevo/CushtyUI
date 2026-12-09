@@ -19,6 +19,9 @@ public sealed class SelectState(int selected = 0)
     /// <summary>Closes the list (for an app that wants to, say on a shortcut).</summary>
     public void Close() => IsOpen = false;
 
+    /// <summary>Binds the current render's options for keyboard navigation and type-ahead.</summary>
+    public void BindOptions(SelectOption[] options) => Options = options;
+
     // The options of the last render (the app's array, not copied), for the keys that work without the list's
     // elements: Up and Down on the closed button, and type-ahead.
     internal SelectOption[] Options = [];

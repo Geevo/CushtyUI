@@ -195,6 +195,117 @@ public sealed class PaletteState
         return -1;
     }
 
+    /// <summary>Underlying combo state used for keyboard navigation while the palette is open.</summary>
+    public ComboState ComboState => Combo;
+
+    /// <summary>Indices of the currently matching commands, best first.</summary>
+    public ReadOnlySpan<int> ShownCommands => Shown.AsSpan(0, ShownCount);
+
+    /// <summary>Whether any command in the bound list has an icon.</summary>
+    public bool HasAnyIcon => AnyIcon;
+
+    /// <summary>
+    /// Whether the command with <paramref name="name"/> and <paramref name="group"/> was recently used.
+    /// </summary>
+    public bool IsRecent(string name, string? group) => RecentIndex(name, group) >= 0;
+
+    /// <summary>Updates the bound command list while the palette is closed.</summary>
+    public void SyncClosed(object commands) => Commands = commands;
+
+    /// <summary>Filters <paramref name="commands"/> if stale and prepares the open combo state.</summary>
+    public void PrepareOpen<TMsg>(IReadOnlyList<PaletteCommand<TMsg>> commands) where TMsg : struct
+    {
+        if (NeedsFilter(commands))
+        {
+            FilterCommands(commands);
+            AnyIcon = false;
+            for (int i = 0; i < commands.Count && !AnyIcon; i++)
+            {
+                AnyIcon = commands[i].Icon != null;
+            }
+        }
+
+        Combo.IsOpen = true;
+        Combo.Count = ShownCount;
+        Combo.Active = Math.Clamp(Combo.Active, ShownCount == 0 ? -1 : 0, ShownCount - 1);
+    }
+
+    private void FilterCommands<TMsg>(IReadOnlyList<PaletteCommand<TMsg>> commands) where TMsg : struct
+    {
+        ReadOnlySpan<char> query = Query.Text.Trim();
+        int count = 0;
+        if (query.IsEmpty)
+        {
+            for (int recent = 0; recent < Recent.Length; recent++)
+            {
+                int found = Recent[recent] is { } name
+                    ? IndexOfCommand(commands, name, RecentGroups[recent])
+                    : -1;
+                if (found >= 0)
+                {
+                    Shown[count++] = found;
+                }
+            }
+
+            int recents = count;
+            for (int i = 0; i < commands.Count; i++)
+            {
+                if (Shown.AsSpan(0, recents).IndexOf(i) < 0)
+                {
+                    Shown[count++] = i;
+                }
+            }
+
+            ShownCount = count;
+            return;
+        }
+
+        const int KeywordsBelowName = 3000;
+        const int RecentBonus = 20;
+        for (int i = 0; i < commands.Count; i++)
+        {
+            PaletteCommand<TMsg> command = commands[i];
+            int score = Score(command.Name, query);
+            if (score < 0)
+            {
+                int byKeywords = command.Keywords is { } keywords ? Score(keywords, query) : -1;
+                int byGroup = command.Group is { } group ? Score(group, query) : -1;
+                int other = Math.Max(byKeywords, byGroup);
+                if (other < 0)
+                {
+                    continue;
+                }
+
+                score = other - KeywordsBelowName;
+            }
+
+            if (RecentIndex(command.Name, command.Group) >= 0)
+            {
+                score += RecentBonus;
+            }
+
+            Ranks[count] = -(score * 65536) + i;
+            Shown[count++] = i;
+        }
+
+        Array.Sort(Ranks, Shown, 0, count);
+        ShownCount = count;
+    }
+
+    private static int IndexOfCommand<TMsg>(IReadOnlyList<PaletteCommand<TMsg>> commands, string name, string? group)
+        where TMsg : struct
+    {
+        for (int i = 0; i < commands.Count; i++)
+        {
+            if (commands[i].Name == name && commands[i].Group == group)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>
     /// How well <paramref name="query"/> matches <paramref name="text"/>, ignoring case: below 0 if its letters don't
     /// all appear in order. The whole query at the start of a word ranks first, then anywhere, then its letters

@@ -986,98 +986,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public const string DialogTitleKey = "gpu-cs.dialog.title";
     public const string DialogTextKey = "gpu-cs.dialog.text";
 
+    /// <summary>Most suggestions a combo box's list shows before it scrolls.</summary>
+    public const int ComboVisibleRows = 8;
+
+    /// <summary>Most commands a palette shows before its list scrolls.</summary>
+    public const int PaletteVisibleRows = 10;
+
     private static readonly VectorPath ChevronDownIcon =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
-
-    /// <summary>
-    /// A dropdown: a button showing the selected option and a chevron, opening a list below it (above when there
-    /// is no room) at least as wide. Space, Enter or Alt+Down open it; Up, Down, Home, End and typing the start of
-    /// a label move; Enter or a click picks; Escape or a click outside closes. Up and Down on the closed button
-    /// change the value. Picking another option sets <see cref="SelectState.Selected"/> and delivers
-    /// <paramref name="changed"/>. <paramref name="options"/> is the app's array (kept, not copied).
-    /// </summary>
-    private Element<TMsg> SelectCore(
-        SelectState state, SelectOption[] options, TMsg changed, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(options);
-        state.Options = options;
-        int selected = state.Selected;
-        Element<TMsg> button = RowCore().MinHeight(30).Padding(10, 4).Gap(8).AlignItems(Align.Center)
-            .Radius(Theme.Radius).Fill(Theme.Field).Border(1, Theme.FieldBorder).OnClick(changed);
-        ref ElementDesc<TMsg> desc = ref Items[button.Index];
-        desc.Select = state;
-        desc.SelectPart = SelectPart.Button;
-        desc.Role = Role.ComboBox;
-        using (button.Begin())
-        {
-            Text((uint)selected < (uint)options.Length ? options[selected].Label : "").Id(1).Grow().Ellipsis();
-            Icon(ChevronDownIcon).Id(2).Size(16, 16).TextColor(Theme.MutedText).Role(Role.Decoration);
-            if (state.IsOpen)
-            {
-                Element<TMsg> popup = PopupCore().Id(3).Padding(0);
-                ref ElementDesc<TMsg> popupDesc = ref Items[popup.Index];
-                popupDesc.Select = state;
-                popupDesc.SelectPart = SelectPart.List;
-                popupDesc.HasDismiss = true;
-                popupDesc.Role = Role.ListBox;
-                using (popup.Begin())
-                using (ColumnCore().Id(1).Padding(4).Gap(1).MaxHeight(280).Scroll().Scrollbars().Begin())
-                {
-                    for (int i = 0; i < options.Length; i++)
-                    {
-                        SelectRow(state, options[i], i, i == selected, changed);
-                    }
-                }
-            }
-        }
-
-        return button;
-    }
-
-    private void SelectRow(SelectState state, in SelectOption option, int index, bool selected, TMsg changed)
-    {
-        Element<TMsg> row = RowCore().Id(index + 1).Padding(8, 5).Gap(8).AlignItems(Align.Center)
-            .Radius(MathF.Max(0, Theme.Radius - 2)).Fill(selected ? Theme.Pressed : ColorF.Transparent)
-            .HoverFill(selected ? Theme.Pressed : Theme.Hover).OnClick(changed).Role(Role.Option, selected);
-        ref ElementDesc<TMsg> desc = ref Items[row.Index];
-        desc.Select = state;
-        desc.SelectPart = SelectPart.Option;
-        desc.OptionIndex = index;
-        if (option.Disabled)
-        {
-            row.Disabled();
-        }
-
-        using (row.Begin())
-        {
-            if (option.Icon is { } icon)
-            {
-                Icon(icon).Id(1).Size(16, 16).Role(Role.Decoration);
-            }
-
-            if (option.Secondary is { } secondary)
-            {
-                using (ColumnCore().Id(2).Begin())
-                {
-                    Text(option.Label);
-                    Text(secondary).FontSize(Theme.FontSize - 2).TextColor(Theme.MutedText);
-                }
-            }
-            else
-            {
-                Text(option.Label).Id(3);
-            }
-        }
-
-        if (option.Secondary != null)
-        {
-            row.Label(option.Label); // a screen reader says the label alone
-        }
-    }
-
 
     /// <summary>
     /// Thickness of a <see cref="Split"/>'s divider along the split, in logical px (a 1 px line in the middle).
@@ -2929,16 +2845,26 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>Marks which part of a select dropdown this element plays.</summary>
-    public Element<TMsg> SelectRole(SelectPart part, object? control = null, int optionIndex = 0)
+    public Element<TMsg> SelectRole(SelectPart part, SelectState state, int optionIndex = 0)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
         desc.SelectPart = part;
-        if (control != null)
-        {
-            desc.Control = control;
-        }
-
+        desc.Select = state;
         desc.OptionIndex = optionIndex;
+        return this;
+    }
+
+    /// <summary>Attaches a stateful control object to this element for tree-driven scrolling and focus.</summary>
+    public Element<TMsg> Control(object? control)
+    {
+        Desc.Control = control;
+        return this;
+    }
+
+    /// <summary>Masks a text field's characters as dots (for password inputs).</summary>
+    public Element<TMsg> Masked(bool masked = true)
+    {
+        Desc.Masked = masked;
         return this;
     }
 
