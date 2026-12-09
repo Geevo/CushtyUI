@@ -19,7 +19,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
                                 // hands back its body
     public int LabelTo;         // 1 + the element that receives this element's accessible label on close
-    public byte ExtraCloses;    // extra ancestor scopes owned by this element and popped when its scope closes
+    public int CloseOuter;      // 1 + the outermost ancestor scope owned by this element and popped when it closes
     public Action<Ui<TMsg>, Element<TMsg>>? OnClose; // static finalizer invoked while this scope is still open
     public int TextTo;          // 1 + the label a text setting on this one goes to: an icon button's, a row of no text
     public int IconTo;          // 1 + the icon that takes its text colour too
@@ -80,7 +80,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Transition Transition;   // how it replaces the element with the same morph key
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
     public bool MenuIcon;           // a menu item that shows an icon before its label
-    public bool Expanded;           // a menu title or submenu item whose menu is open
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
     public bool Invalid;            // Error(): a field whose value is wrong
     public bool Busy;               // Busy(): what it holds is still loading
@@ -1778,14 +1777,29 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal void Pop()
     {
-        byte extra = PopOne();
-        for (int i = 0; i < extra && _depth > 1; i++)
+        int outer = PopOne();
+        if (outer < 0)
         {
+            return;
+        }
+
+        if (!IsOpen(outer))
+        {
+            throw new InvalidOperationException("Outer scope declared by ClosesOuter is not open.");
+        }
+
+        while (_depth > 1)
+        {
+            int closed = _stack[_depth - 1];
             PopOne();
+            if (closed == outer)
+            {
+                break;
+            }
         }
     }
 
-    private byte PopOne()
+    private int PopOne()
     {
         FlushStyledSpans();
         if (_depth <= 1)
@@ -1836,7 +1850,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             }
         }
 
-        byte extra = Items[top].ExtraCloses;
+        int closeOuter = Items[top].CloseOuter - 1;
         _depth--;
 
         ref ElementDesc<TMsg> desc = ref Items[top];
@@ -1858,7 +1872,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             desc.TextLength = end - desc.TextStart;
         }
 
-        return extra;
+        return closeOuter;
     }
 }
 
@@ -2953,12 +2967,12 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
-    /// Declares that disposing this scope also closes <paramref name="count"/> enclosing scopes opened by the same
-    /// composite control.
+    /// Declares that disposing this scope also closes its enclosing wrapper scopes up through
+    /// <paramref name="outer"/>.
     /// </summary>
-    public Element<TMsg> AlsoCloses(int count)
+    public Element<TMsg> ClosesOuter(Element<TMsg> outer)
     {
-        Desc.ExtraCloses = (byte)count;
+        Desc.CloseOuter = outer.Index + 1;
         return this;
     }
 
@@ -3829,7 +3843,6 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Expanded(bool expanded)
     {
-        Desc.Expanded = expanded;
         In.Expanded = expanded ? (byte)2 : (byte)1;
         return this;
     }

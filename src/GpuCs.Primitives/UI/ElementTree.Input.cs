@@ -1004,7 +1004,7 @@ public sealed partial class ElementTree<TMsg>
         else if (_nodes[node].Part == ControlPart.ExpanderHeader
             || _nodes[node].MenuPart is MenuPart.Title or MenuPart.Sub)
         {
-            expanded = _nodes[node].Expanded;
+            expanded = false;
         }
         else if (_selects[node] is { } select && _nodes[node].SelectPart == SelectPart.Button)
         {

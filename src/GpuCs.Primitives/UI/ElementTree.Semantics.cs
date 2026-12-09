@@ -455,22 +455,9 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.ContextMenu;
         }
 
-        if (node.MenuPart is MenuPart.Title or MenuPart.Sub)
+        if (node.MenuPart is MenuPart.Title or MenuPart.Sub || node.Part == ControlPart.ExpanderHeader)
         {
             state |= SemanticState.Expandable;
-            if (node.Expanded)
-            {
-                state |= SemanticState.Expanded;
-            }
-        }
-
-        if (node.Part == ControlPart.ExpanderHeader)
-        {
-            state |= SemanticState.Expandable;
-            if (node.Expanded)
-            {
-                state |= SemanticState.Expanded;
-            }
         }
 
         if (node.HasInput)

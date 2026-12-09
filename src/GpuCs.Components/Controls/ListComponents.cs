@@ -140,7 +140,7 @@ public static partial class UiComponents
             .ClickMessage(changed)
             .ForwardKeyTo(table)
             .ForwardLabelTo(table)
-            .AlsoCloses(1)
+            .ClosesOuter(table)
             .OnClose(FinalizeTableBody);
         if (state.FitRows)
         {

@@ -102,7 +102,7 @@ public static partial class UiComponents
             .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8))
             .Part(ControlPart.ExpanderBody)
             .ForwardKeyTo(outer)
-            .AlsoCloses(2);
+            .ClosesOuter(outer);
         return body;
     }
 

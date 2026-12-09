@@ -221,7 +221,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool GrowCapped;
         public float CappedAt;
         public MenuPart MenuPart;
-        public bool Expanded;           // a menu title or submenu item whose menu is open
         public bool IsDefault;          // the button Enter presses in its dialog
         public bool Invalid;            // a field whose value is wrong (Error, Field)
         public bool Busy;               // what it holds is still loading
@@ -1103,7 +1102,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.NoFocusRing = desc.NoFocusRing;
             node.Transition = desc.Transition;
             node.MenuPart = desc.MenuPart;
-            node.Expanded = desc.Expanded;
             node.IsDefault = desc.IsDefault;
             node.Invalid = desc.Invalid;
             node.Busy = desc.Busy;
@@ -8230,7 +8228,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool inside = _focused >= 0 && IsInside(_focused, top);
             if (key == Keys.Right && inside && _nodes[_focused].MenuPart == MenuPart.Sub && IsFocusable(_focused))
             {
-                if (_nodes[_focused].Expanded)
+                if (IsExpanded(_focused))
                 {
                     int sub = OpenMenuUnder(_focused);
                     if (sub >= 0)
@@ -8367,14 +8365,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (_nodes[hovered].MenuPart == MenuPart.Title)
         {
-            if (_nodes[hovered].Expanded)
+            if (IsExpanded(hovered))
             {
                 return false;
             }
 
             for (int child = _nodes[_nodes[hovered].Parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
             {
-                if (child == hovered || _nodes[child].MenuPart != MenuPart.Title || !_nodes[child].Expanded)
+                if (child == hovered || _nodes[child].MenuPart != MenuPart.Title || !IsExpanded(child))
                 {
                     continue;
                 }
@@ -8414,11 +8412,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             message = _dismiss[close];
-            MenuHoverOpensNext = _nodes[hovered].MenuPart == MenuPart.Sub && !_nodes[hovered].Expanded;
+            MenuHoverOpensNext = _nodes[hovered].MenuPart == MenuPart.Sub && !IsExpanded(hovered);
             return true;
         }
 
-        if (_nodes[hovered].MenuPart == MenuPart.Sub && !_nodes[hovered].Expanded && top == menu)
+        if (_nodes[hovered].MenuPart == MenuPart.Sub && !IsExpanded(hovered) && top == menu)
         {
             message = _clicks[hovered];
             return true;
@@ -8426,6 +8424,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         return false;
     }
+
+    private bool IsExpanded(int node) => _nodes[node].HasInput && _inputs[node].Expanded == 2;
 
     /// <summary>
     /// Whether the last <see cref="MenuHover"/> closes a submenu on the way to opening the hovered one.
