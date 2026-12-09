@@ -83,8 +83,6 @@ public sealed class PaletteState
     internal int[] Ranks = [];
     internal bool Stale = true;
 
-    // Whether any command has an icon: those without one leave its room, so the names line up.
-    internal bool AnyIcon;
     private char[] _filteredFor = new char[32];
     private int _filteredLength;
     private int _filteredCount;
@@ -201,9 +199,6 @@ public sealed class PaletteState
     /// <summary>Indices of the currently matching commands, best first.</summary>
     public ReadOnlySpan<int> ShownCommands => Shown.AsSpan(0, ShownCount);
 
-    /// <summary>Whether any command in the bound list has an icon.</summary>
-    public bool HasAnyIcon => AnyIcon;
-
     /// <summary>
     /// Whether the command with <paramref name="name"/> and <paramref name="group"/> was recently used.
     /// </summary>
@@ -218,11 +213,6 @@ public sealed class PaletteState
         if (NeedsFilter(commands))
         {
             FilterCommands(commands);
-            AnyIcon = false;
-            for (int i = 0; i < commands.Count && !AnyIcon; i++)
-            {
-                AnyIcon = commands[i].Icon != null;
-            }
         }
 
         Combo.IsOpen = true;

@@ -554,6 +554,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>
     /// Adds a child to the currently open element. Defaults: column, auto size, stretch, transparent.
     /// </summary>
+    /// <remarks>Use a <c>Row()</c> or <c>Column()</c> in a <c>using</c> block for a box that holds children.</remarks>
     private Element<TMsg> BoxCore(
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -580,6 +581,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return BoxCore().Decorative().Width(1).FillHeight().Fill(Theme.Border);
     }
 
+    /// <summary>A horizontal container.</summary>
     private Element<TMsg> RowCore(
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -588,6 +590,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return BoxCore().Direction(Axis.Row);
     }
 
+    /// <summary>A vertical container.</summary>
     private Element<TMsg> ColumnCore(
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1750,7 +1753,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             string where = shut.SourceFile == null ? "" : $" at {Path.GetFileName(shut.SourceFile)}:{shut.SourceLine}";
             throw new InvalidOperationException(
                 $"The element{where} is in a using but doesn't open, so what's in the using went in its parent: " +
-                "make it a Row or Column, which open as they're made, or take the using away.");
+                "use a Row or Column for a box that holds children, or remove the using for a leaf.");
         }
 
         if (_depth > 1 && _stack[_depth - 1] != index)
@@ -1823,7 +1826,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
         else if (part == ControlPart.Banner)
         {
-            CloseLast(top); // the app's actions go before its close button
+            CloseBanner(top);
         }
         else if (part == ControlPart.TableRow)
         {
@@ -2892,7 +2895,10 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
-    /// <summary>Marks a labelled form field container with its label, optional error, and optional hint.</summary>
+    /// <summary>
+    /// Marks a form field container: its control (the first child, or the one after a label keyed
+    /// <see cref="Ui{TMsg}.FieldLabelKey"/>) takes the label, the error and the hint.
+    /// </summary>
     public Element<TMsg> FieldMeta(string label, string? error = null, string? hint = null)
     {
         ref ElementDesc<TMsg> desc = ref Desc;

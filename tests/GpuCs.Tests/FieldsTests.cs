@@ -28,6 +28,7 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
     public bool Revealed;
     public bool Asking;
     public readonly int[] Counts = new int[8];
+    public double FieldTimerDue => Tree.FieldTimerDue;
 
     // Globalization is invariant (no culture data ships): weeks there start on Sunday, so set Monday by hand.
     private static CultureInfo MondayFirst()
@@ -187,6 +188,49 @@ public class FieldsTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SteppersAtTheLimitFollowTheTextBeingEdited(bool up)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        double limit = up ? app.Quantity.Max : app.Quantity.Min;
+        app.Quantity.Set(limit);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+
+        RectF box = host.Find("Quantity", Role.SpinButton).Bounds;
+        float x = box.Right + 12;
+        float y = box.Y + (box.Height * (up ? 0.25f : 0.75f));
+        host.PointerDown(x, y);
+        await Assert.That(host.Find("Quantity", Role.SpinButton).Is(SemanticState.Focused)).IsFalse();
+        await Assert.That(double.IsPositiveInfinity(app.FieldTimerDue)).IsTrue();
+        host.PointerUp(x, y);
+
+        host.Focus("Quantity", Role.SpinButton);
+        SelectAllAndType(host, up ? "19" : "1");
+        host.Settle();
+
+        await Assert.That(app.Quantity.Value).IsEqualTo(limit);
+        host.Click(x, y);
+        host.Settle();
+
+        await Assert.That(app.Quantity.Editor.Text.ToString()).IsEqualTo(up ? "20" : "0");
+        await Assert.That(app.Counts[1]).IsEqualTo(0);
+
+        SelectAllAndType(host, up ? "18" : "2");
+        host.Settle();
+        host.PointerDown(x, y);
+        await Assert.That(double.IsFinite(app.FieldTimerDue)).IsTrue();
+        host.Advance(0.5);
+
+        await Assert.That(app.Quantity.Value).IsEqualTo(limit);
+        await Assert.That(app.Counts[1]).IsEqualTo(2);
+        await Assert.That(double.IsPositiveInfinity(app.FieldTimerDue)).IsTrue();
+        host.PointerUp(x, y);
+    }
+
+    [Test]
     public async Task APasswordShowsDotsAndCannotBeCopied()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -254,10 +298,12 @@ public class FieldsTests
         var number = new NumberState(1.25, 0, 1.25, 0.1, decimals: 1);
         await Assert.That(number.Value).IsEqualTo(1.2);
         await Assert.That(number.Editor.Text.ToString()).IsEqualTo("1.2");
+        await Assert.That(number.CanStep(1)).IsFalse();
         await Assert.That(number.Commit()).IsFalse();
         await Assert.That(number.StepBy(1)).IsFalse();
         var low = new NumberState(0, 0.05, 1, 0.1, decimals: 1);
         await Assert.That(low.Value).IsEqualTo(0.1);
+        await Assert.That(low.CanStep(-1)).IsFalse();
     }
 
     // A screen reader's value for a number field went through a float, so 1000000.01 was set as 1000000.00 though
@@ -748,6 +794,7 @@ public class FieldsTests
         using FontLibrary fonts = Headless.BundledFonts();
         var email = new TextEditor();
         string? error = null;
+        int childrenBeforeInput = -1;
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Id(1).Grow().Scroll().Padding(16).Gap(12).Begin())
@@ -756,6 +803,7 @@ public class FieldsTests
                 ui.Box().Id(2).Height(170);
                 using (ui.Field("Email address", error, "They get a link to join.").Id("email").Width(260).Begin())
                 {
+                    childrenBeforeInput = ui.Parent.ChildCount;
                     ui.TextField(email, "name@example.com").Id(1);
                 }
 
@@ -767,8 +815,11 @@ public class FieldsTests
             new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
         host.Settle();
 
+        await Assert.That(childrenBeforeInput).IsEqualTo(1); // the field already has its label
         SemanticNode field = host.Find("Email address"); // the field, not its label
         await Assert.That(field.Role).IsEqualTo(Role.TextField);
+        SemanticNode label = host.Find("Email address", Role.Text);
+        await Assert.That(label.Bounds.Bottom).IsLessThanOrEqualTo(field.Bounds.Y);
         await Assert.That(field.Description).IsEqualTo("They get a link to join.");
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
 
@@ -780,8 +831,36 @@ public class FieldsTests
         await Assert.That(field.Description).IsEqualTo("Enter an email address like name@example.com.");
         SemanticNode message = host.Find("Enter an email address like name@example.com.", Role.Text);
         await Assert.That(message.Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(message.Bounds.Y).IsGreaterThanOrEqualTo(field.Bounds.Bottom);
         await Assert.That(message.Bounds.Bottom).IsLessThanOrEqualTo(300);
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+    }
+
+    // A container marked by FieldMeta alone has no label child: its first child is the control, which takes the
+    // label and the error.
+    [Test]
+    public async Task AContainerMarkedAsAFieldLabelsItsFirstChild()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var email = new TextEditor();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Padding(16).Begin())
+            {
+                using (ui.Column(id: "email").Width(260).FieldMeta("Email address", "Enter an email address."))
+                {
+                    ui.TextField(email, "name@example.com").Id(1);
+                }
+            }
+        }, _ => { })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+
+        SemanticNode field = host.Find("Email address", Role.TextField);
+        await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
+        await Assert.That(field.Description).IsEqualTo("Enter an email address.");
     }
 }
 

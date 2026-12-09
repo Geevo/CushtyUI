@@ -225,9 +225,7 @@ public sealed partial class ElementTree<TMsg>
 
                 _pressed = current;
                 SyncPaint(current, interaction: true);
-                _stepping = current;
-                _stepDue = now + StepDelay;
-                send = Step(current, number);
+                send = Step(current, number, StepDelay);
                 message = _clicks[current];
                 return true;
             }
@@ -264,9 +262,20 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    private bool Step(int stepper, NumberState number)
+    private bool Step(int stepper, NumberState number, double repeatDelay)
     {
-        bool changed = number.StepBy(_nodes[stepper].Part == ControlPart.StepUp ? 1 : -1);
+        int direction = _nodes[stepper].Part == ControlPart.StepUp ? 1 : -1;
+        bool changed = number.StepBy(direction);
+        if (number.CanStep(direction))
+        {
+            _stepping = stepper;
+            _stepDue = _now + repeatDelay;
+        }
+        else
+        {
+            FieldPointerUp();
+        }
+
         _renderRequested = true;
         return changed;
     }
@@ -301,8 +310,7 @@ public sealed partial class ElementTree<TMsg>
 
         _now = now;
         LastCommands = 0;
-        _stepDue = now + StepRepeat;
-        send = Step(stepping, number);
+        send = Step(stepping, number, StepRepeat);
         message = _clicks[stepping];
         return true;
     }

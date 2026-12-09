@@ -51,6 +51,9 @@
   <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
+    <!-- Their quick fixes, which only an IDE loads. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers.CodeFixes/GpuCs.Analyzers.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <PropertyGroup Condition="'$(GpuCsAnalyzers)' == 'false'">
     <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS008;GPUCS009;GPUCS010</NoWarn>

@@ -452,6 +452,13 @@ public static partial class UiComponents
                 return;
             }
 
+            // Keep the icon column steady while filtering, using the icons on the current command list.
+            bool reserveIconColumn = false;
+            for (int i = 0; i < commands.Count && !reserveIconColumn; i++)
+            {
+                reserveIconColumn = commands[i].Icon != null;
+            }
+
             int shown = Math.Min(shownCommands.Length, Ui<TMsg>.PaletteVisibleRows);
             bool scrolls = shownCommands.Length > Ui<TMsg>.PaletteVisibleRows;
             Element<TMsg> list = ui.Column(id: 1)
@@ -468,7 +475,7 @@ public static partial class UiComponents
                 {
                     PaletteCommand<TMsg> found = commands[shownCommands[i]];
                     bool recent = query.IsEmpty && state.IsRecent(found.Name, found.Group);
-                    PaletteRow(ui, state, found, query, i, recent);
+                    PaletteRow(ui, state, found, query, i, recent, reserveIconColumn);
                 }
             }
         }
@@ -480,7 +487,8 @@ public static partial class UiComponents
         in PaletteCommand<TMsg> command,
         ReadOnlySpan<char> query,
         int index,
-        bool recent) where TMsg : struct
+        bool recent,
+        bool reserveIconColumn) where TMsg : struct
     {
         Theme theme = ui.Theme;
         bool active = index == state.Active;
@@ -509,7 +517,7 @@ public static partial class UiComponents
             {
                 ui.Icon(icon, id: 1).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
             }
-            else if (state.HasAnyIcon)
+            else if (reserveIconColumn)
             {
                 ui.Box(id: 1).Size(16, 16).Role(Role.Decoration);
             }

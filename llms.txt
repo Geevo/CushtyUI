@@ -76,9 +76,9 @@ public sealed partial class NotesApp : ComponentApp
 }
 ```
 
-A container (`Row Column Card Grid Table ListBox Field Dialog Menu Popup Tabs Split Expander` and the like) opens
-as it's made and closes at the end of its `using` (a closing tag, as in `using (Html.BeginForm())`, not memory
-management). A call takes what the element is: its own content (a text, a command and a label) and its
+Builders like `Row`, `Column`, `Card`, and `Field` open a scope as they are made. Put their children in a `using`
+block. Use `Box()` for a leaf and `using (Column()) { ... }` for a box with children. A call takes what the element is:
+its own content (a text, a command and a label) and its
 `id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
 input: `ui.Row(id: note.Id).Gap(8).Padding(12, 8).Fill(t.Surface).Border(1, t.Border).Radius(8).OnClick(OpenCommand)`.
 A value that may be absent stays in the chain: a setter given null does nothing (`.TextColor(bad ? t.Danger : null)`),
@@ -101,6 +101,8 @@ means the dialog's element (`click "Refund" button`).
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
   (`.Padding(0, 8, 0, 0)` or `.Padding(new Edges(Top: 8))` for one side; `.Margin(new Edges(Top: 16))` for room above one child
   of a column, on top of its gap);
+  `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
+  main axis, as does `Shrink()`. `FillWidth()` always asks for width.
   breakpoints `ui.Below(w)`, `ui.ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
   `using (Element<Msg> panel = ui.Column(id: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
   Side by side when wide, stacked when narrow:
@@ -137,12 +139,15 @@ means the dialog's element (`click "Refund" button`).
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`.
+- A text button already has a name. Give an icon-only button `label: "Close"`. Add `id: "email"` when code calls
+  `Focus("email")`, or use a data id for a row whose identity must survive reordering.
 - `ui.ComboBox(state, values, Changed, descriptions: labels)`: each value with what it's for beside it, muted.
 - Command palette: `readonly PaletteState _palette = new();`, a `PaletteCommand<Command>[]` made once
   (`new("Bold", BoldCommand, "Format", chord, icon, Keywords: "strong")`), `ui.CommandPalette(_palette, commands,
   ClosePaletteCommand)` (nothing while closed), opened by `_palette.Open()` from `ui.Shortcut(Keys.P, Ctrl|Shift, ...)`;
   taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`.
-- `ui.Banner(kind, close).Begin()` with no text: the page's own words inside (a `Paragraph`), then actions.
+- `ui.Banner(kind, text, close)` is standalone. Put custom content or actions in `using (ui.BannerWithContent(kind,
+  close: close)) { ... }`. Supply `text:` for a built-in label, or describe the banner's words first inside the block.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
   `SubMenu` hold `MenuItem`, `MenuCheck`, `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a
   group, lined up with the items' labels; a

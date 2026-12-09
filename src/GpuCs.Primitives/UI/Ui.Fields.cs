@@ -6,13 +6,19 @@ public sealed partial class Ui<TMsg>
     /// <summary>Size of the colour picker's saturation and brightness square, in logical px.</summary>
     public const float ColorPadWidth = 216, ColorPadHeight = 148;
 
+    /// <summary>The id of the label <c>Field()</c> puts first in a field.</summary>
+    public static readonly ElementId FieldLabelKey = "gpu-cs.field.label";
+
     // Closing a field: its control takes the label and the error, and the message or hint goes under it.
     private void CloseField(int field)
     {
         ref ElementDesc<TMsg> fieldDesc = ref Items[field];
         string label = fieldDesc.FieldLabel!;
         string? error = fieldDesc.FieldError, hint = fieldDesc.FieldHint;
-        int control = fieldDesc.FirstChild;
+        // Field() puts its label first; a container marked by FieldMeta alone has its control first.
+        int first = fieldDesc.FirstChild;
+        bool labelFirst = first >= 0 && Items[first].HasKey && Items[first].Key == FieldLabelKey.Value;
+        int control = labelFirst ? Items[first].NextSibling : first;
         if (control >= 0)
         {
             ref ElementDesc<TMsg> controlDesc = ref Items[control];
@@ -33,24 +39,6 @@ public sealed partial class Ui<TMsg>
             {
                 controlDesc.Description ??= hint;
             }
-        }
-
-        // The label, made last and moved first (paths are by key, so order doesn't change identity).
-        int index = Text(label).Id("gpu-cs.field.label").FontSize(Theme.FontSize - 1).Bold().Index;
-        // Taken again: adding elements since may have grown the arena.
-        fieldDesc = ref Items[field];
-        if (fieldDesc.FirstChild != index)
-        {
-            int previous = fieldDesc.FirstChild;
-            while (Items[previous].NextSibling != index)
-            {
-                previous = Items[previous].NextSibling;
-            }
-
-            Items[previous].NextSibling = -1;
-            fieldDesc.LastChild = previous;
-            Items[index].NextSibling = fieldDesc.FirstChild;
-            fieldDesc.FirstChild = index;
         }
 
         if (error != null)

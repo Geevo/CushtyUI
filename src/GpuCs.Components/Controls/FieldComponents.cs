@@ -80,9 +80,9 @@ public static partial class UiComponents
             ui.Box(id: 2).Width(1).Fill(theme.FieldBorder).Role(Role.Decoration);
             using (ui.Column(id: 3).Width(22).AlignItems(Align.Stretch))
             {
-                Stepper(ui, ControlPart.StepUp, StepUpIcon, state, changed, state.Value < state.Max).Id(1);
+                Stepper(ui, ControlPart.StepUp, StepUpIcon, state, changed, state.CanStep(1)).Id(1);
                 ui.Box(id: 2).Height(1).Fill(theme.FieldBorder).Role(Role.Decoration);
-                Stepper(ui, ControlPart.StepDown, StepDownIcon, state, changed, state.Value > state.Min).Id(3);
+                Stepper(ui, ControlPart.StepDown, StepDownIcon, state, changed, state.CanStep(-1)).Id(3);
             }
         }
 
@@ -98,17 +98,19 @@ public static partial class UiComponents
         bool enabled) where TMsg : struct
     {
         Theme theme = ui.Theme;
+        ColorF? hover = enabled ? theme.Hover : null;
+        ColorF? pressed = enabled ? theme.Pressed : null;
         Element<TMsg> element = ui.Box(role: Role.Decoration)
             .Grow()
             .Center()
-            .HoverFill(theme.Hover)
-            .PressedFill(theme.Pressed)
+            .HoverFill(hover)
+            .PressedFill(pressed)
+            .Disabled(!enabled)
             .Part(part, state)
             .ClickMessage(changed);
         using (element.Begin())
         {
-            ui.Icon(icon).Size(12, 12)
-                .TextColor(enabled ? theme.MutedText : theme.MutedText with { A = theme.MutedText.A * 0.4f });
+            ui.Icon(icon).Size(12, 12).TextColor(theme.MutedText);
         }
 
         return element;
@@ -521,10 +523,15 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(label);
-        return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+        Element<TMsg> field = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
             .Gap(6)
-            .AlignItems(Align.Stretch)
-            .FieldMeta(label, error, hint);
+            .AlignItems(Align.Stretch);
+        using (field.Begin())
+        {
+            ui.Text(label, id: Ui<TMsg>.FieldLabelKey).FontSize(ui.Theme.FontSize - 1).Bold();
+        }
+
+        return field.FieldMeta(label, error, hint);
     }
 }

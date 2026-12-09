@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using GpuCs.Analyzers;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -50,7 +52,10 @@ public class UiAnalyzerTests
             .ThenBy(x => x.Id)];
     }
 
-    private static async Task<ImmutableArray<Diagnostic>> Diagnostics(string body, string helpers = "")
+    private static Task<ImmutableArray<Diagnostic>> Diagnostics(string body, string helpers = "") =>
+        Compile(body, helpers).WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+
+    private static CSharpCompilation Compile(string body, string helpers = "")
     {
         string source = Header + "\n" + body + "\n" + Footer.TrimEnd().TrimEnd('}') + helpers + "\n}\n";
         string[] tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
@@ -77,7 +82,7 @@ public class UiAnalyzerTests
             throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
         }
 
-        return await compilation.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+        return compilation;
     }
 
     // The lines of the body marked "// GPUCS00n", 1-based.
@@ -237,13 +242,61 @@ public class UiAnalyzerTests
             ui.Text("in the row").Id(1);
         using (ui.Card(id: 4).Fill(t.Surface))
             ui.Text("in the card").Id(1);
+        using (ui.BannerWithContent(NoticeKind.Info, id: 7))
+            ui.Text("in the banner").Id(1);
         using (ui.Box().Id(5).Begin())
             ui.Text("opened by Begin").Id(1);
         using (Panel(ui))
             ui.Text("a helper of the page's own may return its element open").Id(1);
+        using (var panel = ui.Box()) // GPUCS008
+            ui.Text("a named resource needs a scope too").Id(1);
         """, helpers: """
         private static Element<M> Panel(Ui<M> ui) => ui.Column(id: 6);
         """);
+
+    [Test]
+    [Arguments("using (ui.Box().Padding(8))", "using (ui.Column().Padding(8))")]
+    [Arguments("using (ui.Box() /* panel */)", "using (ui.Column() /* panel */)")]
+    [Arguments("using (ui.Box(id: 7).Direction(Axis.Row))", "using (ui.Column(id: 7).Direction(Axis.Row))")]
+    [Arguments("using (ui.Banner(NoticeKind.Info, text: \"Notice\"))", null)]
+    [Arguments("using (ui.Text(\"Standalone\"))", null)]
+    [Arguments("using (var panel = ui.Box())", "using (var panel = ui.Column())")]
+    [Arguments("using var panel = ui.Box();", "using var panel = ui.Column();")]
+    public async Task TheScopeQuickFixReplacesOnlyTheBoxBuilder(string statement, string? replacement)
+    {
+        CSharpCompilation compilation = Compile(statement + "\n{ ui.Text(\"Child\"); }");
+        SyntaxTree source = compilation.SyntaxTrees.Single();
+        using var workspace = new AdhocWorkspace();
+        Project project = workspace.AddProject(ProjectInfo.Create(
+            ProjectId.CreateNewId(), VersionStamp.Create(), "Page", "Page", LanguageNames.CSharp,
+            compilationOptions: compilation.Options, parseOptions: source.Options,
+            metadataReferences: compilation.References));
+        Document document = workspace.AddDocument(project.Id, "Page.cs", source.GetText());
+        Compilation before = (await document.Project.GetCompilationAsync())!;
+        ImmutableArray<Diagnostic> diagnostics = await before.WithAnalyzers([new UiAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync();
+        Diagnostic missingScope = diagnostics.Single(diagnostic => diagnostic.Id == UiAnalyzer.UsingDoesntOpen.Id);
+        var fixes = new List<CodeAction>();
+        var context = new CodeFixContext(document, missingScope, (fix, _) => fixes.Add(fix), CancellationToken.None);
+        await new ChildScopeCodeFix().RegisterCodeFixesAsync(context);
+
+        if (replacement == null)
+        {
+            await Assert.That(fixes).IsEmpty();
+            return;
+        }
+
+        CodeAction action = fixes.Single();
+        ImmutableArray<CodeActionOperation> operations = await action.GetOperationsAsync(CancellationToken.None);
+        Document fixedDocument = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution
+            .GetDocument(document.Id)!;
+        string text = (await fixedDocument.GetTextAsync()).ToString();
+        await Assert.That(text).Contains(replacement + "\n{ ui.Text(\"Child\"); }");
+        Compilation after = (await fixedDocument.Project.GetCompilationAsync())!;
+        await Assert.That(after.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
+            .IsEmpty();
+        await Assert.That(await after.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync()).IsEmpty();
+    }
 
     // GPUCS009: a container that opens, made as a statement of its own. Nothing closes it, so everything after it
     // went in it, and the frame ended with the run-time error "Unbalanced Begin()/Dispose()".
@@ -252,6 +305,7 @@ public class UiAnalyzerTests
         ui.Row(id: 1).Gap(8); // GPUCS009
         ui.Card(id: 2).Fill(t.Surface); // GPUCS009
         ui.Box().Id(3).Begin(); // GPUCS009
+        ui.BannerWithContent(NoticeKind.Info, id: 9); // GPUCS009
         ui.Text("a leaf opens nothing").Id(4);
         ui.Box(id: 5).Padding(8);
         using (ui.Column(id: 6))

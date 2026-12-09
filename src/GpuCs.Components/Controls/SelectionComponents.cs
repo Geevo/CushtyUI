@@ -19,24 +19,38 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
+        // Shrink acts along the parent's main axis. In a row it lets the strip start at its content width.
+        bool? shrinkAcross = ui.Parent.Direction == Axis.Row ? true : null;
         Element<TMsg> list = look == TabLook.Sidebar
             ? ui.Column(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember).Gap(2)
             : ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
                 .Gap(2)
+                .Shrink(shrinkAcross)
                 .Scroll(ScrollMode.Horizontal);
-        list.Role(Role.TabList).RovingFocus(Roving.Tabs).DropletTabs(look == TabLook.Droplet);
-        if (look == TabLook.Droplet)
+        bool droplet = look == TabLook.Droplet;
+        list.Role(Role.TabList).RovingFocus(Roving.Tabs).DropletTabs(droplet);
+        if (droplet)
         {
             // The list clips what scrolls, and the droplet's spring and stretch carry it past the first and last tab.
             list.Padding(Ui<TMsg>.DropletRoom, 0);
+        }
+
+        if (look != TabLook.Sidebar)
+        {
+            Theme theme = ui.Theme;
+            Element<TMsg> indicator = droplet
+                ? ui.SelectionDroplet(999)
+                : ui.Box().Absolute(0, 0).Size(0, 2).Radius(1).Fill(theme.Accent).Animate(theme.Spring)
+                    .Role(Role.Decoration);
+            indicator.Id("gpu-cs.tabs.indicator").SelectionIndicator();
         }
 
         return list;
     }
 
     /// <summary>
-    /// One tab of <see cref="Tabs{TMsg}"/>: its label, in the text colour when <paramref name="selected"/> and muted
-    /// otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// One tab of <see cref="Tabs{TMsg}"/> with an optional icon beside its label. Clicking it, or moving to it with
+    /// the arrow keys, delivers <paramref name="select"/>.
     /// </summary>
     private static Element<TMsg> TabCore<TMsg>(
         Ui<TMsg> ui,
@@ -56,27 +70,27 @@ public static partial class UiComponents
             return SidebarTab(ui, selected, select, label, icon, callerFile, callerLine, callerMember);
         }
 
-        // The list's underline is its first child, added with its first tab (Tabs() can't add children: it isn't open
-        // yet).
         bool droplet = parent.DropletTabs;
-        if (inTabs && parent.ChildCount == 0)
-        {
-            Element<TMsg> line = droplet
-                ? ui.SelectionDroplet(999)
-                : ui.Box().Absolute(0, 0).Size(0, 2).Radius(1).Fill(theme.Accent).Animate(theme.Spring)
-                    .Role(Role.Decoration);
-            line.SelectionIndicator();
-        }
-
+        ColorF foreground = selected ? theme.Text : theme.MutedText;
         Element<TMsg> tab = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Padding(droplet ? 16 : 12, 8)
             .Radius(droplet ? 999 : theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)
             .Role(Role.Tab, selected);
+        if (icon != null)
+        {
+            tab.Direction(Axis.Row).Gap(6).AlignItems(Align.Center);
+        }
+
         using (tab.Begin())
         {
-            ui.Text(label).TextColor(selected ? theme.Text : theme.MutedText).Animate(theme.Spring);
+            if (icon != null)
+            {
+                ui.Icon(icon, id: 1, role: Role.Decoration).Size(16, 16).TextColor(foreground).Animate(theme.Spring);
+            }
+
+            ui.Text(label, id: 2).TextColor(foreground).Animate(theme.Spring);
         }
 
         return tab;

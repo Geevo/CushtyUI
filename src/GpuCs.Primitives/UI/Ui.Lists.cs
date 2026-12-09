@@ -8,19 +8,6 @@ public sealed partial class Ui<TMsg>
     /// </summary>
     public const float ListRowHeight = 28;
 
-    // A table that doesn't scroll sideways fits its columns: where they add up to more than it has, each gives way in
-    // proportion to its width, down to its MinWidth, the titles and the cells alike so they stay over each other.
-    private static void ShrinkToFit(TableState state, int column, ref LayoutStyle layout)
-    {
-        if (state.ScrollSideways)
-        {
-            return;
-        }
-
-        layout.Shrink = true;
-        layout.MinWidth = MathF.Min(state.Columns[column].MinWidth, state.Widths[column]);
-    }
-
     // Closing a table row: its cells take their columns' widths, and are put in the order the columns are shown.
     private void SizeCells(int row)
     {
@@ -38,10 +25,7 @@ public sealed partial class Ui<TMsg>
                 cell.HasKey = true;
             }
 
-            cell.Layout.Width = Length.Px(state.Widths[column]);
-            cell.Layout.Grow = state.Columns[column].Share;
-            cell.Layout.GrowFromZero = false;
-            ShrinkToFit(state, column, ref cell.Layout);
+            new Element<TMsg>(this, child).SizeForTableColumn(state, column);
             if (cell.Layout.Padding == default)
             {
                 cell.Layout.Padding = Edges.Symmetric(state.CellPadding, 0);
@@ -120,5 +104,26 @@ public sealed partial class Ui<TMsg>
         {
             Items[row].LastChild = last;
         }
+    }
+}
+
+public readonly partial struct Element<TMsg>
+{
+    /// <summary>Applies the table column's width, grow weight and shrink-to-fit rule to this element.</summary>
+    public Element<TMsg> SizeForTableColumn(TableState state, int column)
+    {
+        ref LayoutStyle layout = ref Desc.Layout;
+        TableColumn definition = state.Columns[column];
+        float width = state.Widths[column];
+        layout.Width = Length.Px(width);
+        layout.Grow = definition.Share;
+        layout.GrowFromZero = false;
+        if (!state.ScrollSideways)
+        {
+            layout.Shrink = true;
+            layout.MinWidth = MathF.Min(definition.MinWidth, width);
+        }
+
+        return this;
     }
 }

@@ -12,6 +12,7 @@ namespace GpuCs.UI;
 public static partial class UiComponents
 {
     /// <inheritdoc cref="CardCore{TMsg}(Ui{TMsg}, Axis, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Card<TMsg>(
@@ -45,6 +46,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="TabsCore{TMsg}(Ui{TMsg}, TabLook, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tabs<TMsg>(
@@ -78,6 +80,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="TabPanelCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TabPanel<TMsg>(
@@ -110,6 +113,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="ActionBarCore{TMsg}(Ui{TMsg}, TransitionEdge, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ActionBar<TMsg>(
@@ -143,6 +147,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="SegmentedCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segmented<TMsg>(
@@ -655,6 +660,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="ProgressRingCore{TMsg}(Ui{TMsg}, float, float, ColorF?, ColorF?, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ProgressRing<TMsg>(
@@ -918,6 +924,42 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BannerWithContentCore{TMsg}"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> BannerWithContent<TMsg>(
+        this Ui<TMsg> ui,
+        NoticeKind kind,
+        ReadOnlySpan<char> text = default,
+        TMsg? close = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = BannerWithContentCore(ui, kind, text, close, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
     /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
@@ -980,6 +1022,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="RadioGroupCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RadioGroup<TMsg>(
@@ -1700,6 +1743,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="TableCore{TMsg}(Ui{TMsg}, TableState, int, TMsg, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Table<TMsg>(
@@ -1735,6 +1779,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="TableRowCore{TMsg}(Ui{TMsg}, TableState, int, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [SetsId]
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1770,6 +1815,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="SplitCore{TMsg}(Ui{TMsg}, SplitState, TMsg, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Split<TMsg>(
@@ -1804,6 +1850,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="ExpanderCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Expander<TMsg>(
@@ -1839,6 +1886,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="AccordionCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Accordion<TMsg>(
@@ -1904,6 +1952,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="ContextMenuCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ContextMenu<TMsg>(
@@ -1968,6 +2017,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="MenuBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuBar<TMsg>(
@@ -2000,6 +2050,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="MenuTitleCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuTitle<TMsg>(
@@ -2029,6 +2080,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="MenuCore{TMsg}(Ui{TMsg}, PopupPlacement, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Menu<TMsg>(
@@ -2185,6 +2237,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="SubMenuCore{TMsg}"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> SubMenu<TMsg>(
@@ -2215,6 +2268,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="TitleBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TitleBar<TMsg>(
@@ -2247,6 +2301,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="ListBoxCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ListBox<TMsg>(
@@ -2279,6 +2334,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="ListItemCore{TMsg}(Ui{TMsg}, bool, TMsg, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ListItem<TMsg>(
@@ -2313,6 +2369,7 @@ public static partial class UiComponents
     }
 
     /// <inheritdoc cref="FieldCore{TMsg}(Ui{TMsg}, string, string?, string?, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Field<TMsg>(

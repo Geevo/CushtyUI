@@ -116,10 +116,9 @@ public static partial class UiComponents
                     int column = order[place];
                     if (column == moving)
                     {
-                        Element<TMsg> gap = ui.DropGap(id: "gpu-cs.table.gap")
-                            .Width(state.Widths[column])
+                        ui.DropGap(id: "gpu-cs.table.gap")
+                            .SizeForTableColumn(state, column)
                             .FillHeight();
-                        ApplyShrinkToFit(gap, state, column);
                         continue;
                     }
 
@@ -226,36 +225,20 @@ public static partial class UiComponents
         }
     }
 
-    private static void ApplyShrinkToFit<TMsg>(Element<TMsg> element, TableState state, int column) where TMsg : struct
-    {
-        if (state.ScrollSideways)
-        {
-            return;
-        }
-
-        element.Shrink().MinWidth(MathF.Min(state.Columns[column].MinWidth, state.Widths[column]));
-    }
-
     private static void HeaderCell<TMsg>(Ui<TMsg> ui, TableState state, int column, TMsg changed) where TMsg : struct
     {
         Theme theme = ui.Theme;
         TableColumn definition = state.Columns[column];
-        float width = state.Widths[column];
         bool sorted = state.SortColumn == column;
         bool pinned = state.PinsAtStart + state.PinsAtEnd > 0;
         Element<TMsg> cell = ui.Box(id: column, role: Role.ColumnHeader, label: definition.Header)
             .Direction(Axis.Row)
-            .Width(width)
+            .SizeForTableColumn(state, column)
             .Padding(state.CellPadding, 0)
             .Gap(4)
             .AlignItems(Align.Center)
             .Clip(pinned)
             .Part(ControlPart.Header, state, column);
-        ApplyShrinkToFit(cell, state, column);
-        if (definition.Share > 0)
-        {
-            cell.Grow(definition.Share);
-        }
 
         if (definition.Sortable)
         {

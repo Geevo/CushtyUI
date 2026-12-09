@@ -14,5 +14,6 @@
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <InternalsVisibleTo Include="GpuCs.Analyzers.CodeFixes" />
   </ItemGroup>
 </Project>

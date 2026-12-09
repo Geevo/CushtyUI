@@ -1,4 +1,5 @@
 using GpuCs.Desktop;
+using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
@@ -84,15 +85,26 @@ public class LiquidControlTests
         await Assert.That(held.Width).IsEqualTo(rest.Width).Within(0.01f);
     }
 
-    private sealed class TabsState { public int Selected; public TabLook Look = TabLook.Droplet; }
+    private sealed class TabsState
+    {
+        public int Selected;
+        public TabLook Look = TabLook.Droplet;
+        public bool ShowIcon;
+        public bool LeadingDecoration;
+    }
 
     private static HeadlessHost OpenTabs(TabsState state, FontLibrary fonts, out SceneApp app)
     {
         app = new SceneApp(ui =>
         {
             using (ui.Row().Id(1).Absolute(20, 20).Padding(8).Radius(24).Glass().Begin())
-            using (ui.Tabs(state.Look).Id(1).Label("Sections").Begin())
+            using (ui.Tabs(state.Look).Id(1).Width(400).Label("Sections").Begin())
             {
+                if (state.LeadingDecoration)
+                {
+                    ui.Box(id: "leading", role: Role.Decoration).Size(12, 12);
+                }
+
                 for (int i = 0; i < 4; i++)
                 {
                     string name = i switch
@@ -102,7 +114,8 @@ public class LiquidControlTests
                         2 => "Three",
                         _ => "Four",
                     };
-                    ui.Tab(name, i == state.Selected, Msg.None).Id(i + 1);
+                    var icon = state.ShowIcon && i == 0 ? GpuCs.UI.Icons.Search : null;
+                    ui.Tab(name, i == state.Selected, Msg.None, icon).Id(i + 1);
                 }
             }
         })
@@ -116,6 +129,94 @@ public class LiquidControlTests
     {
         int tabList = host.Elements.ElementOfVisual(host.Find("Sections", Role.TabList).VisualId);
         return host.Elements.InspectFirstChild(tabList) + 1;
+    }
+
+    [Test]
+    [Arguments(TabLook.Underline)]
+    [Arguments(TabLook.Droplet)]
+    public async Task HorizontalTabsKeepTheirOptionalIcon(TabLook look)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new TabsState { Look = look };
+        using HeadlessHost host = OpenTabs(state, fonts, out SceneApp app);
+        float plainWidth = host.Find("One", Role.Tab).Bounds.Width;
+        float otherWidth = host.Find("Two", Role.Tab).Bounds.Width;
+
+        state.ShowIcon = true;
+        app.Rerender();
+        host.Settle();
+
+        await Assert.That(host.Find("One", Role.Tab).Bounds.Width - plainWidth).IsGreaterThanOrEqualTo(16f);
+        await Assert.That(host.Find("Two", Role.Tab).Bounds.Width).IsEqualTo(otherWidth).Within(0.01f);
+    }
+
+    [Test]
+    [Arguments(TabLook.Underline)]
+    [Arguments(TabLook.Droplet)]
+    public async Task HorizontalTabsFitTheirRowAndScrollWhenItNarrows(TabLook look)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool allMailSelected = false;
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Padding(12);
+            using (ui.Row(id: 1).FillWidth().Gap(8))
+            {
+                using (ui.Tabs(look, id: 1, label: "Folders"))
+                {
+                    ui.Tab("Inbox", !allMailSelected, Msg.None, id: 1);
+                    ui.Tab("Drafts", false, Msg.None, id: 2);
+                    ui.Tab("Archive", false, Msg.None, id: 3);
+                    ui.Tab("All mail", allMailSelected, Msg.Toggle, id: 4);
+                }
+
+                ui.Button("Settings", Msg.None, id: 2).Width(88).Shrink(false);
+            }
+        }, message => allMailSelected |= message == Msg.Toggle);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 120, Fonts = fonts });
+        host.Settle();
+
+        SemanticNode list = host.Find("Folders", Role.TabList);
+        SemanticNode lastTab = host.Find("All mail", Role.Tab);
+        await Assert.That(lastTab.Is(SemanticState.Visible)).IsTrue();
+        float edgePadding = look == TabLook.Droplet ? Ui<Msg>.DropletRoom : 0;
+        await Assert.That(list.Bounds.Right).IsEqualTo(lastTab.Bounds.Right + edgePadding).Within(1f);
+        await Assert.That(host.Find("Settings", Role.Button).Bounds.X).IsEqualTo(list.Bounds.Right + 8).Within(1f);
+
+        const int NarrowWidth = 235;
+        host.Resize(NarrowWidth, 120);
+        host.Settle();
+        SemanticNode narrowList = host.Find("Folders", Role.TabList);
+        SemanticNode button = host.Find("Settings", Role.Button);
+        await Assert.That(narrowList.Bounds.Width).IsLessThan(list.Bounds.Width);
+        await Assert.That(button.Bounds.Width).IsEqualTo(88f).Within(1f);
+        await Assert.That(button.Bounds.Right).IsEqualTo(NarrowWidth - 12f).Within(1f);
+        await Assert.That(host.Find("All mail", Role.Tab).Is(SemanticState.Visible)).IsFalse();
+
+        host.Focus("Inbox", Role.Tab);
+        host.Key(Keys.End);
+        host.Settle();
+        lastTab = host.Find("All mail", Role.Tab);
+        await Assert.That(lastTab.Is(SemanticState.Selected | SemanticState.Visible)).IsTrue();
+    }
+
+    [Test]
+    [Arguments(TabLook.Underline)]
+    [Arguments(TabLook.Droplet)]
+    public async Task ALeadingDecorationDoesNotReplaceTheTabIndicator(TabLook look)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new TabsState { Look = look, LeadingDecoration = true };
+        using HeadlessHost host = OpenTabs(state, fonts, out SceneApp app);
+
+        state.Selected = 1;
+        app.Rerender();
+        host.Settle();
+
+        RectF tab = host.Find("Two", Role.Tab).Bounds;
+        host.Compositor.TryGetOnScreen(IndicatorVisual(host), host.Now, out RectF indicator, out _);
+        await Assert.That(indicator.X).IsEqualTo(tab.X).Within(0.5f);
+        await Assert.That(indicator.Width).IsEqualTo(tab.Width).Within(0.5f);
     }
 
     [Test]

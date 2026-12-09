@@ -35,26 +35,17 @@ public sealed partial class Ui<TMsg>
         _ => Theme.Accent,
     };
 
-    // Moves a banner's close button after the actions the app added; in a banner of the page's own words, the first
-    // thing the page put in it takes the room the actions leave.
-    private void CloseLast(int banner)
+    // Closing a banner: its close button goes after the actions the page added (whatever OnClose the page set), and
+    // in a banner of the page's own words, the first thing the page put in it takes the room the actions leave.
+    private void CloseBanner(int banner)
+    {
+        CloseButtonLast(banner);
+        GrowBannerWords(banner);
+    }
+
+    private void CloseButtonLast(int banner)
     {
         ref ElementDesc<TMsg> bannerDesc = ref Items[banner];
-        if (bannerDesc.LabelledBy == 0)
-        {
-            int words = Items[bannerDesc.FirstChild].NextSibling; // after the icon
-            while (words >= 0 && Items[words].Part == ControlPart.BannerClose)
-            {
-                words = Items[words].NextSibling;
-            }
-
-            if (words >= 0 && Items[words].Layout.Grow == 0 && Items[words].Layout.Width.Kind == SizeKind.Auto)
-            {
-                Items[words].Layout.Grow = 1;
-                Items[words].Layout.Shrink = true;
-            }
-        }
-
         int previous = -1;
         for (int child = bannerDesc.FirstChild; child >= 0; previous = child, child = Items[child].NextSibling)
         {
@@ -81,6 +72,28 @@ public sealed partial class Ui<TMsg>
             Items[child].NextSibling = -1;
             bannerDesc.LastChild = child;
             return;
+        }
+    }
+
+    private void GrowBannerWords(int banner)
+    {
+        ref ElementDesc<TMsg> bannerDesc = ref Items[banner];
+        if (bannerDesc.LabelledBy != 0 || bannerDesc.FirstChild < 0)
+        {
+            return;
+        }
+
+        int words = Items[bannerDesc.FirstChild].NextSibling; // after the icon
+        if (words < 0 || Items[words].Part == ControlPart.BannerClose)
+        {
+            return;
+        }
+
+        ref LayoutStyle layout = ref Items[words].Layout;
+        if (layout.Grow == 0 && layout.Width.Kind == SizeKind.Auto)
+        {
+            layout.Grow = 1;
+            layout.Shrink = true;
         }
     }
 }

@@ -99,6 +99,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="RowCore(string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> Row(
         ElementId? id = null,
@@ -129,6 +130,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ColumnCore(string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> Column(
         ElementId? id = null,
@@ -341,6 +343,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="GridCore(string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> Grid(
         ElementId? id = null,
@@ -371,6 +374,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> Paragraph(
         ElementId? id = null,
@@ -614,6 +618,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="PopupCore(PopupPlacement, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> Popup(
         PopupPlacement placement = PopupPlacement.Below,
@@ -645,6 +650,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="DialogCore(string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> Dialog(
         ElementId? id = null,
@@ -675,6 +681,7 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <inheritdoc cref="DragPreviewCore(string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Element<TMsg> DragPreview(
         ElementId? id = null,

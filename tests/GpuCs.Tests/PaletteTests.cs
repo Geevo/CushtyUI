@@ -226,6 +226,7 @@ public class PaletteTests
         public readonly PaletteState Palette = new();
         public readonly List<PaletteCommand<int>> Commands = [new("Open file", 0), new("Save", 1), new("Save all", 2)];
         public readonly List<int> Ran = [];
+        public ElementTree<int> AppTree => Tree;
 
         protected override void Render(Ui<int> ui)
         {
@@ -284,6 +285,41 @@ public class PaletteTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Ran.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ChangingIconsKeepsOpenPaletteLabelsAligned()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ShrinkingPaletteApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        float LabelLeft(string name)
+        {
+            int row = host.Find(name, Role.Option).VisualId;
+            int label = app.AppTree.FindChild(row, 2);
+            return host.Snapshot.TryGetBounds(label, out RectF bounds)
+                ? bounds.X
+                : throw new InvalidOperationException($"No bounds for the label of '{name}'.");
+        }
+
+        float originalLeft = LabelLeft("Save");
+
+        app.Commands[0] = app.Commands[0] with { Icon = GpuCs.UI.Icons.Search };
+        app.Invalidate();
+        host.Settle();
+
+        float iconLabelLeft = LabelLeft("Open file");
+        await Assert.That(iconLabelLeft).IsGreaterThan(originalLeft);
+        await Assert.That(LabelLeft("Save")).IsEqualTo(iconLabelLeft).Within(0.01f);
+
+        app.Commands[0] = app.Commands[0] with { Icon = null };
+        app.Invalidate();
+        host.Settle();
+
+        await Assert.That(LabelLeft("Save")).IsEqualTo(originalLeft).Within(0.01f);
     }
 
     // The commands taken lately were kept by name and found again as the first of that name: Open from Workspace,

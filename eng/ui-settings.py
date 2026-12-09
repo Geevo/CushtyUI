@@ -65,7 +65,7 @@ COMPONENT_NAMES = {
     "Tabs", "Tab", "Segmented", "Segment", "Slider",
     "MenuBar", "MenuTitle", "Menu", "MenuItem", "MenuCheck", "MenuHeading", "MenuSeparator", "SubMenu",
     "ContextMenu", "TitleBar",
-    "Expander", "Accordion", "Banner", "Toasts",
+    "Expander", "Accordion", "Banner", "BannerWithContent", "Toasts",
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette",
     "NumberField", "PasswordField", "DateField", "ColorField", "Field",
     "Split", "TreeView", "Table", "TableRow",
@@ -129,6 +129,8 @@ CALLS = [
     ("Banner", "NoticeKind kind, ReadOnlySpan<char> text, TMsg close", "kind, text, close", False),
     ("Banner", "NoticeKind kind", "kind", False),
     ("Banner", "NoticeKind kind, TMsg close", "kind, close", False),
+    ("BannerWithContent", "NoticeKind kind, ReadOnlySpan<char> text = default, TMsg? close = null",
+     "kind, text, close", True),
     ("Checkbox", "ReadOnlySpan<char> label, bool isChecked, TMsg toggle", "isChecked, toggle, label", False),
     ("Checkbox", "bool isChecked, TMsg toggle", "isChecked, toggle, default", False),
     ("RadioGroup", "", "", True),
@@ -350,6 +352,8 @@ def main():
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [call[0] for call in CALLS].count(name) == 1:
             cref = f"{name}Core"
         write(f'    /// <inheritdoc cref="{cref}"/>')
+        if opens:
+            write_scope_remarks(write)
         if name in SETS_ID:
             write("    [SetsId]")
         if opens:
@@ -452,6 +456,10 @@ def main():
                      "public abstract partial class ComponentApp", "CurrentUi", component_quiet)
 
 
+def write_scope_remarks(w):
+    w("    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>")
+
+
 def write_inheritdoc(w, cref):
     line = f'    /// <inheritdoc cref="{cref}"/>'
     if len(line) <= 120:
@@ -497,6 +505,8 @@ def write_components(root, calls):
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [c[0] for c in calls].count(name) == 1:
             cref = f"{name}Core{{TMsg}}"
         write_inheritdoc(w, cref)
+        if opens:
+            write_scope_remarks(w)
         if name in SETS_ID:
             w("    [SetsId]")
         if opens:

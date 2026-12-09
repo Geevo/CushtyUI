@@ -5,6 +5,8 @@ namespace GpuCs.UI;
 
 public static partial class UiComponents
 {
+    private const string NoticeCloseKey = "gpu-cs.notice.close";
+
     private static readonly VectorPath ChevronRightIcon =
         VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
     private static readonly VectorPath InfoIcon =
@@ -165,6 +167,23 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
         BuildBanner(ui, kind, default, close, hasClose: true, ownWords: true, callerFile, callerLine, callerMember);
 
+    /// <summary>
+    /// Opens a banner for the children in its <c>using</c> block. Supply <paramref name="text"/> to show it
+    /// before the actions, or leave it empty and describe the banner's words as the first child. An optional
+    /// <paramref name="close"/> message adds a Dismiss button after the actions.
+    /// </summary>
+    private static Element<TMsg> BannerWithContentCore<TMsg>(
+        Ui<TMsg> ui,
+        NoticeKind kind,
+        ReadOnlySpan<char> text = default,
+        TMsg? close = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        BuildBanner(
+            ui, kind, text, close.GetValueOrDefault(), close.HasValue, text.IsEmpty, callerFile, callerLine,
+            callerMember);
+
     private static Element<TMsg> BuildBanner<TMsg>(
         Ui<TMsg> ui,
         NoticeKind kind,
@@ -204,7 +223,7 @@ public static partial class UiComponents
 
             if (hasClose)
             {
-                CloseButton(ui, close).Id("gpu-cs.notice.close");
+                CloseButton(ui, close).Id(NoticeCloseKey);
             }
         }
 
@@ -319,7 +338,7 @@ public static partial class UiComponents
                         .Part(ControlPart.ToastAction, state, toast.Id);
                 }
 
-                CloseButton(ui, changed).Id("gpu-cs.notice.close").Part(ControlPart.ToastClose, state, toast.Id);
+                CloseButton(ui, changed).Id(NoticeCloseKey).Part(ControlPart.ToastClose, state, toast.Id);
             }
         }
     }

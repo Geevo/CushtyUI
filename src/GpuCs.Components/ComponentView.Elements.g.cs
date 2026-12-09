@@ -532,6 +532,23 @@ public abstract partial class ComponentView<TMsg>
             kind, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.BannerWithContent{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> BannerWithContent(
+        NoticeKind kind,
+        ReadOnlySpan<char> text = default,
+        TMsg? close = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.BannerWithContent(
+            kind, text, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.Checkbox{TMsg}(
     ///     Ui{TMsg},
     ///     ReadOnlySpan{char},

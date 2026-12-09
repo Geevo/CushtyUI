@@ -61,9 +61,10 @@ public sealed class NumberState : ICommitField
     public TextEditor Editor { get; }
 
     /// <summary>Sets the value (clamped and rounded) and shows it; true if it changed.</summary>
-    public bool Set(double value)
+    public bool Set(double value) => SetFitted(Fit(value));
+
+    private bool SetFitted(double fitted)
     {
-        double fitted = Fit(value);
         bool changed = fitted != Value;
         Value = fitted;
         Show();
@@ -73,11 +74,18 @@ public sealed class NumberState : ICommitField
     /// <summary>
     /// Adds <paramref name="steps"/> steps to what is typed (or to the value, if that isn't a number).
     /// </summary>
-    public bool StepBy(int steps)
+    public bool StepBy(int steps) => SetFitted(StepValue(StepStart(), steps));
+
+    /// <summary>Whether stepping would change the number being edited, accounting for rounding and limits.</summary>
+    public bool CanStep(int steps)
     {
-        double from = TryRead(out double typed) ? typed : Value;
-        return Set(from + (steps * Step));
+        double from = StepStart();
+        return StepValue(from, steps) != from;
     }
+
+    private double StepStart() => TryRead(out double typed) ? typed : Value;
+
+    private double StepValue(double from, int steps) => Fit(from + (steps * Step));
 
     /// <summary>
     /// Reads the text: a number becomes the value (clamped and rounded); anything else puts the value back.

@@ -20,6 +20,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
     public bool UseProxy;
     public int OpenSection = 0;
     public bool BannerShown = true;
+    public bool BannerAction { get; init; } = true;
     public bool ErrorShown = true;
     public readonly TextEditor Host = new();
     public ToastState Toasts { get; init; } = new();
@@ -35,10 +36,18 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
         {
             if (BannerShown)
             {
-                using (ui.Banner(NoticeKind.Info, "A new version is ready to install.", new NoticeMsg(BannerClosed))
-                    .Id(1).Begin())
+                const string Text = "A new version is ready to install.";
+                var close = new NoticeMsg(BannerClosed);
+                if (BannerAction)
                 {
-                    ui.Button("Restart", new NoticeMsg(Restart)).Id(1).Padding(10, 5);
+                    using (ui.BannerWithContent(NoticeKind.Info, Text, close, id: 1))
+                    {
+                        ui.Button("Restart", new NoticeMsg(Restart)).Id(1).Padding(10, 5);
+                    }
+                }
+                else
+                {
+                    ui.Banner(NoticeKind.Info, Text, close, id: 1);
                 }
             }
 
@@ -240,23 +249,34 @@ public class NoticesTests
     }
 
     [Test]
-    public async Task BannersReadAsAStatusOrAnAlertWithTheirButtons()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task BannersReadAsAStatusOrAnAlertWithTheirButtons(bool action)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new NoticesApp();
+        var app = new NoticesApp { BannerAction = action };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode info = host.Find("A new version is ready to install.", Role.Status);
         SemanticNode error = host.Find("Couldn't reach the server.", Role.Alert);
         await Assert.That(error.Bounds.Y).IsGreaterThan(info.Bounds.Bottom);
-        // The app's action comes before the close button.
-        SemanticNode restart = host.Find("Restart", Role.Button), dismiss = host.Find("Dismiss", Role.Button);
-        await Assert.That(restart.Bounds.Right).IsLessThanOrEqualTo(dismiss.Bounds.X);
+        SemanticNode dismiss = host.Find("Dismiss", Role.Button);
         await Assert.That(dismiss.Bounds.Right).IsLessThanOrEqualTo(info.Bounds.Right);
-        host.Focus("Restart", Role.Button);
-        host.Key(Keys.Tab);
-        await Assert.That(host.Find("Dismiss", Role.Button).Is(SemanticState.Focused)).IsTrue();
-        host.Key(Keys.Enter);
+        if (action)
+        {
+            // The app's action comes before the close button in layout and keyboard order.
+            SemanticNode restart = host.Find("Restart", Role.Button);
+            await Assert.That(restart.Bounds.Right).IsLessThanOrEqualTo(dismiss.Bounds.X);
+            host.Focus("Restart", Role.Button);
+            host.Key(Keys.Tab);
+            await Assert.That(host.Find("Dismiss", Role.Button).Is(SemanticState.Focused)).IsTrue();
+            host.Key(Keys.Enter);
+        }
+        else
+        {
+            host.Click("Dismiss", Role.Button);
+        }
+
         host.Settle();
         await Assert.That(app.BannerShown).IsFalse();
         await Assert.That(Has(host, "A new version is ready to install.", Role.Status)).IsFalse();
@@ -590,13 +610,23 @@ public class NoticesTests
 internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
 {
     public int Closed;
+    public bool Dismissible { get; init; } = true;
+    public bool PageOnClose { get; init; }
+    public int PageClosed;
 
     protected override void Render(Ui<NoticeMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background).Padding(24);
-        using (ui.Banner(NoticeKind.Error, new NoticeMsg(NoticesApp.BannerClosed), id: 1).Begin())
+        NoticeMsg? close = Dismissible ? new NoticeMsg(NoticesApp.BannerClosed) : null;
+        Element<NoticeMsg> banner = ui.BannerWithContent(NoticeKind.Error, close: close, id: 1);
+        if (PageOnClose)
         {
-            using (ui.Paragraph(id: 1).Begin())
+            banner.OnClose((_, _) => PageClosed++);
+        }
+
+        using (banner)
+        {
+            using (ui.Paragraph(id: 1))
             {
                 ui.Span("Couldn't open notes.zip.", id: 1).Bold();
                 ui.Span(" It could not be read as an archive.", id: 2);
@@ -618,23 +648,33 @@ internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
 public class OwnWordsBannerTests
 {
     [Test]
-    public async Task ABannerOfThePagesOwnWordsIsNamedByThemAndTakesItsRoom()
+    [Arguments(true, false)]
+    [Arguments(false, false)]
+    [Arguments(true, true)] // the page's own OnClose doesn't take the close button's place
+    public async Task ABannerOfThePagesOwnWordsIsNamedByThemAndTakesItsRoom(bool dismissible, bool pageOnClose)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new OwnWordsBannerApp();
+        var app = new OwnWordsBannerApp { Dismissible = dismissible, PageOnClose = pageOnClose };
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 300, Fonts = fonts });
         host.Settle();
         const string Words = "Couldn't open notes.zip. It could not be read as an archive.";
         SemanticNode banner = host.Find(Words, Role.Alert);
         RectF retry = host.Find("Retry", Role.Button).Bounds;
-        RectF dismiss = host.Find("Dismiss", Role.Button).Bounds;
         await Assert.That(banner.Name).IsEqualTo(Words);
-        // The words, the action, then the close button, the words taking what the two leave.
+        // The words take the space left over by the buttons.
         await Assert.That(retry.X).IsGreaterThan(banner.Bounds.X + (banner.Bounds.Width / 2));
-        await Assert.That(dismiss.X).IsGreaterThan(retry.Right);
-        await Assert.That(banner.Bounds.Right - dismiss.Right).IsLessThan(12);
         await Assert.That(host.Check()).IsEmpty();
 
+        if (!dismissible)
+        {
+            await Assert.That(Semantics.FindAll(host.Semantics(), "Dismiss", Role.Button)).IsEmpty();
+            return;
+        }
+
+        RectF dismiss = host.Find("Dismiss", Role.Button).Bounds;
+        await Assert.That(dismiss.X).IsGreaterThan(retry.Right);
+        await Assert.That(banner.Bounds.Right - dismiss.Right).IsLessThan(12);
+        await Assert.That(app.PageClosed > 0).IsEqualTo(pageOnClose);
         host.Click("Dismiss", Role.Button);
         host.Settle();
         await Assert.That(app.Closed).IsEqualTo(1);

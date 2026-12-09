@@ -15,8 +15,8 @@ public enum Align : byte { Stretch, Start, Center, End }
 /// How <c>Tabs</c> shows the selected tab: an underline that slides under it, or a glass droplet over it.
 /// </summary>
 /// <summary>
-/// How <c>Tabs</c> look: a row with an underline under the selected tab, a row with a droplet over it, or a sidebar,
-/// a column of tabs with icons, the selected one filled.
+/// How <c>Tabs</c> look: a row with an underline under the selected tab, a row with a droplet over it, or a sidebar
+/// with a fill on the selected tab. Tabs in every look can display icons.
 /// </summary>
 public enum TabLook : byte { Underline, Droplet, Sidebar }
 

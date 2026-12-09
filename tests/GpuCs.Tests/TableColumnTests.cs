@@ -48,6 +48,28 @@ public class TableColumnTests
     }
 
     [Test]
+    public async Task DraggingAGrowingColumnKeepsTheNextTitleOverItsCells()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TableApp();
+        app.Table.MovableColumns = true;
+        app.Table.Columns[0] = app.Table.Columns[0] with { Share = 1 };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+
+        SemanticNode name = host.Find("Name", Role.ColumnHeader);
+        float sizeTitleLeft = host.Find("Size", Role.ColumnHeader).Bounds.X;
+        float sizeCellLeft = host.Find("0 KB", Role.TableCell).Bounds.X;
+        float y = name.Bounds.Y + (name.Bounds.Height / 2);
+        host.DragTo(Middle(name), y, Middle(name) + 24, y, release: false);
+        host.Settle();
+
+        await Assert.That(app.Table.MovingColumnIndex).IsEqualTo(0);
+        await Assert.That(host.Find("0 KB", Role.TableCell).Bounds.X).IsEqualTo(sizeCellLeft).Within(1f);
+        await Assert.That(host.Find("Size", Role.ColumnHeader).Bounds.X).IsEqualTo(sizeTitleLeft).Within(1f);
+    }
+
+    [Test]
     public async Task AColumnMovedByTheAppIsShownWhereItWasPut()
     {
         using FontLibrary fonts = Headless.BundledFonts();

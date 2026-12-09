@@ -57,9 +57,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
     public static readonly DiagnosticDescriptor UsingDoesntOpen = new(
         "GPUCS008", "A using round an element that doesn't open",
-        "ui.{0} doesn't open, so what's in this using goes in its parent and the parent is left open; make it ui.Row "
-            + "or ui.Column, which open as they're made, or take the using away",
+        "{0}() doesn't open a child scope by itself. {1}.",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS008");
+
+    internal const string UseColumn = nameof(UseColumn);
+    private static readonly ImmutableDictionary<string, string?> UseColumnProperties =
+        ImmutableDictionary<string, string?>.Empty.Add(UseColumn, null);
 
     public static readonly DiagnosticDescriptor OpenedWithoutUsing = new(
         "GPUCS009", "A container opened without a using",
@@ -519,7 +522,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        foreach (VariableDeclaratorSyntax variable in declaration.Declaration.Variables)
+        NotOpened(context, types, declaration.Declaration);
+    }
+
+    private static void NotOpened(SyntaxNodeAnalysisContext context, Types types, VariableDeclarationSyntax declaration)
+    {
+        foreach (VariableDeclaratorSyntax variable in declaration.Variables)
         {
             if (variable.Initializer?.Value is InvocationExpressionSyntax used)
             {
@@ -574,7 +582,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(UsingDoesntOpen, element.GetLocation(), root.Name));
+        bool replaceBox = types.IsUi(root.ContainingType) && root.Name == "Box";
+        ImmutableDictionary<string, string?>? properties = replaceBox ? UseColumnProperties : null;
+        string advice = replaceBox
+            ? "Use Column() to keep the box's layout and open its scope, or remove the using for a leaf"
+            : "Remove the using if this element has no children of its own";
+        context.ReportDiagnostic(
+            Diagnostic.Create(UsingDoesntOpen, element.GetLocation(), properties, root.Name, advice));
     }
 
     // GPUCS009: ui.Row(gap: 8); as a statement of its own. The row opens as it's made and its element, which closes
@@ -779,6 +793,10 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         {
             NotOpened(context, types, used);
         }
+        else if (usingStatement.Declaration is { } declaration)
+        {
+            NotOpened(context, types, declaration);
+        }
 
         if (usingStatement.Expression is not InvocationExpressionSyntax opened)
         {
@@ -979,7 +997,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     }
 
     // The first call of a chain: ui.Icon(p) in ui.Icon(p).Size(16).Id(1).
-    private static InvocationExpressionSyntax Root(InvocationExpressionSyntax invocation)
+    internal static InvocationExpressionSyntax Root(InvocationExpressionSyntax invocation)
     {
         while (invocation.Expression is MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax inner })
         {

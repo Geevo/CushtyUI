@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The analyzers' quick fixes, for the IDE: kept out of GpuCs.Analyzers so the compiler, which has no
+       Microsoft.CodeAnalysis.Workspaces, never loads an assembly that references it (RS1038). Given to every app
+       beside the analyzers by build/GpuCs.App.targets. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsAotCompatible>false</IsAotCompatible>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GpuCs.Analyzers</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+    <ProjectReference Include="..\GpuCs.Analyzers\GpuCs.Analyzers.csproj" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/GpuCs.Analyzers/GpuCs.Analyzers.csproj" />
+    <Project Path="src/GpuCs.Analyzers.CodeFixes/GpuCs.Analyzers.CodeFixes.csproj" />
     <Project Path="src/GpuCs.Core/GpuCs.Core.csproj" />
     <Project Path="src/GpuCs.Primitives/GpuCs.Primitives.csproj" />
     <Project Path="src/GpuCs.Components/GpuCs.Components.csproj" />

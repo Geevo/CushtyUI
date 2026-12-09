@@ -211,10 +211,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
                 if (!_bannerShut[1])
                 {
-                    using (Banner(
+                    using (BannerWithContent(
                         NoticeKind.Warning,
                         "Storage is 92% full.",
-                        CloseBannerCommand(1)).Begin())
+                        CloseBannerCommand(1)))
                     {
                         Button("Free up space", BannerActionCommand(1));
                     }
@@ -258,7 +258,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
         bool restarting = _update == 1;
         string text = restarting ? "Restarting..." : "A new version is ready.";
-        using (Banner(NoticeKind.Info, text, close).Begin())
+        using (BannerWithContent(NoticeKind.Info, text, close))
         {
             if (restarting)
             {
@@ -283,7 +283,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
         bool retrying = _retry == 1;
         string text = retrying ? "Trying again..." : "3 files didn't sync.";
-        using (Banner(NoticeKind.Error, text, close).Begin())
+        using (BannerWithContent(NoticeKind.Error, text, close))
         {
             if (retrying)
             {

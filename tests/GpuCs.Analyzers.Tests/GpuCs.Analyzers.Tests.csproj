@@ -11,9 +11,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Analyzers.CodeFixes\GpuCs.Analyzers.CodeFixes.csproj" />
     <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
 </Project>
