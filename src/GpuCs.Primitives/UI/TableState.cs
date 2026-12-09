@@ -218,6 +218,9 @@ public sealed class TableState
     // The selection box while it is drawn: where, in the table's own place, and what was selected before it.
     internal bool BoxShown;
     internal RectF Box;
+
+    /// <summary>Bounds of the active drag-selection box in the table's local coordinates.</summary>
+    public RectF SelectionBoxBounds => Box;
     private bool[] _beforeBox = new bool[64];
 
     /// <summary>
@@ -240,6 +243,9 @@ public sealed class TableState
     internal int TypedLength;
     internal double TypedAt = double.NegativeInfinity;
     internal bool TypedShown;
+
+    /// <summary>Whether the type-ahead overlay bubble is currently visible.</summary>
+    public bool IsTypeAheadShown => TypedShown;
 
     // Whether a letter typed now carries on the name being typed.
     internal bool TypingAhead(double now) => TypedLength > 0 && now - TypedAt <= TypeAheadSeconds;

@@ -489,7 +489,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             {
                 using (ui.Column().Id(1).Begin())
                 {
-                    InspectorTree(ui, _tree, _rows, _count, new InspectorMsg(InspectorAct.Tree))
+                    TreeRenderer.Render(ui, _tree, _rows, _count, new InspectorMsg(InspectorAct.Tree))
                         .Id("elements")
                         .Label("Elements");
                 }
@@ -588,13 +588,6 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     public override void OnClosed(UiContext ui) => _target.InspectorClosed(this);
 
-    private static readonly GpuCs.Imaging.VectorPath InspectorChevronRight =
-        GpuCs.Imaging.VectorPath.Parse("M10 7l5 5-5 5")
-            .WithStroke(2, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
-    private static readonly GpuCs.Imaging.VectorPath InspectorChevronDown =
-        GpuCs.Imaging.VectorPath.Parse("M7 10l5 5 5-5")
-            .WithStroke(2, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
-
     private static Element<InspectorMsg> InspectorSplit(Ui<InspectorMsg> ui, SplitState state, InspectorMsg changed) =>
         ui.Box()
             .Direction(Axis.Row)
@@ -604,87 +597,6 @@ public sealed class Inspector : UiApp<InspectorMsg>
             .Part(ControlPart.Split, state)
             .ClickMessage(changed)
             .SplitPosition(state.Position);
-
-    private static Element<InspectorMsg> InspectorTree(
-        Ui<InspectorMsg> ui, TreeState state, TreeRow[] rows, int count, InspectorMsg changed)
-    {
-        count = state.BindRows(rows, count);
-        Theme theme = ui.Theme;
-        Element<InspectorMsg> list = ui.Box(role: Role.Tree)
-            .Direction(Axis.Column)
-            .FillWidth()
-            .Grow()
-            .Padding(4)
-            .Virtualize(count, MathF.Max(1, state.RowHeight))
-            .Scrollbars()
-            .Part(ControlPart.Tree, state)
-            .ClickMessage(changed)
-            .RovingFocus(Roving.List);
-        if (count > 0 && rows[0].Id >= 0)
-        {
-            list.Animate(theme.Spring);
-        }
-        else
-        {
-            list.Snap();
-        }
-
-        using (ChildScope<InspectorMsg> window = list.Begin())
-        {
-            for (int i = window.First; i < window.End; i++)
-            {
-                TreeRow row = rows[i];
-                bool selected = i == state.Selected;
-                Element<InspectorMsg> item = ui.Box(id: row.Id >= 0 ? row.Id : i)
-                    .Direction(Axis.Row)
-                    .Padding(new Edges(0, 0, 8, 0))
-                    .Gap(4)
-                    .AlignItems(Align.Center)
-                    .Radius(MathF.Max(0, theme.Radius - 2))
-                    .Fill(selected ? theme.Selection : ColorF.Transparent)
-                    .HoverFill(selected ? theme.Selection : theme.Hover)
-                    .OnClick(changed)
-                    .Role(Role.TreeItem, selected)
-                    .Part(ControlPart.TreeRow, state, i);
-                if (row.HasChildren)
-                {
-                    item.Expanded(row.Expanded);
-                }
-
-                using (item.Begin())
-                {
-                    Element<InspectorMsg> chevron = ui.Box(id: 1, role: Role.Decoration)
-                        .Direction(Axis.Row)
-                        .Width(4 + (row.Depth * 16) + 16)
-                        .FillHeight()
-                        .AlignItems(Align.Center)
-                        .Justify(Justify.End)
-                        .Part(ControlPart.TreeChevron, state, i);
-                    if (row.HasChildren)
-                    {
-                        using (chevron.Begin())
-                        {
-                            ui.Icon(row.Expanded ? InspectorChevronDown : InspectorChevronRight, id: 1)
-                                .Size(16, 16)
-                                .TextColor(theme.MutedText);
-                        }
-                    }
-
-                    if (row.Detail is null)
-                    {
-                        ui.Text(row.Label, id: 3).Grow().Ellipsis();
-                    }
-                    else
-                    {
-                        ui.Text(row.Label, id: 3).Ellipsis();
-                        ui.Text(row.Detail, id: 4).Grow().Ellipsis().TextColor(theme.MutedText);
-                    }
-                }
-            }
-        }
-
-        return list;
-    }
 
     private static Element<InspectorMsg> InspectorButton(
         Ui<InspectorMsg> ui, string label, InspectorMsg click, bool primary, int id)

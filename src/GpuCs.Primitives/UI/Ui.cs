@@ -18,6 +18,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool KeepsSelection; // a selected table row or list item: a fill the app gives it is for when it isn't
     public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
                                 // hands back its body
+    public int LabelTo;         // 1 + the element that receives this element's accessible label on close
+    public byte ExtraCloses;    // extra ancestor scopes owned by this element and popped when its scope closes
+    public Action<Ui<TMsg>, Element<TMsg>>? OnClose; // static finalizer invoked while this scope is still open
     public int TextTo;          // 1 + the label a text setting on this one goes to: an icon button's, a row of no text
     public int IconTo;          // 1 + the icon that takes its text colour too
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
@@ -1775,83 +1778,68 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal void Pop()
     {
+        byte extra = PopOne();
+        for (int i = 0; i < extra && _depth > 1; i++)
+        {
+            PopOne();
+        }
+    }
+
+    private byte PopOne()
+    {
         FlushStyledSpans();
         if (_depth <= 1)
         {
             throw new InvalidOperationException("Scope disposed more times than opened.");
         }
 
-        ControlPart part = Items[_stack[_depth - 1]].Part;
+        int top = _stack[_depth - 1];
+        if (Items[top].OnClose is { } onClose)
+        {
+            onClose(this, new Element<TMsg>(this, top));
+        }
+
+        ControlPart part = Items[top].Part;
         if (part == ControlPart.Split)
         {
-            AddDivider(_stack[_depth - 1]); // while it is still open
+            AddDivider(top); // while it is still open
         }
         else if (part == ControlPart.Banner)
         {
-            CloseLast(_stack[_depth - 1]); // the app's actions go before its close button
+            CloseLast(top); // the app's actions go before its close button
         }
         else if (part == ControlPart.TableRow)
         {
-            SizeCells(_stack[_depth - 1]);
+            SizeCells(top);
         }
         else if (part == ControlPart.Field)
         {
-            CloseField(_stack[_depth - 1]);
+            CloseField(top);
         }
-        else if (part == ControlPart.TableBody)
+        else if (Items[top].MenuPart == MenuPart.Menu)
         {
-            ref ElementDesc<TMsg> body = ref Items[_stack[_depth - 1]];
-            if (body.Control is TableState { Loading: true } loading && body.Virtual && body.VirtualEnd > loading.Count)
-            {
-                LoadingRow(loading); // after the app's rows, in the row the body keeps for it
-            }
-        }
-        else if (Items[_stack[_depth - 1]].MenuPart == MenuPart.Menu)
-        {
-            AlignMenu(_stack[_depth - 1]);
+            AlignMenu(top);
         }
 
+        int labelTarget = Items[top].LabelTo - 1;
+        if (labelTarget >= 0)
+        {
+            ref ElementDesc<TMsg> closed = ref Items[top];
+            ref ElementDesc<TMsg> outer = ref Items[labelTarget];
+            if ((closed.Label != null || closed.LabelLength > 0) && outer.Label == null && outer.LabelLength == 0)
+            {
+                outer.Label = closed.Label;
+                (outer.LabelStart, outer.LabelLength) = (closed.LabelStart, closed.LabelLength);
+                outer.LabelIsFallback = closed.LabelIsFallback;
+                closed.Label = null;
+                closed.LabelLength = 0;
+            }
+        }
+
+        byte extra = Items[top].ExtraCloses;
         _depth--;
-        if (part == ControlPart.ExpanderBody && _depth > 2)
-        {
-            _depth -= 2; // the clip and the expander, opened by Expander()
-        }
 
-        if (part == ControlPart.TableBody && _depth > 1)
-        {
-            // The table around it, which takes the name the app gave the body (what Table() returned).
-            ref ElementDesc<TMsg> body = ref Items[_stack[_depth]];
-            ref ElementDesc<TMsg> table = ref Items[_stack[_depth - 1]];
-            if ((body.Label != null || body.LabelLength > 0) && table.Label == null && table.LabelLength == 0)
-            {
-                table.Label = body.Label;
-                (table.LabelStart, table.LabelLength) = (body.LabelStart, body.LabelLength);
-                table.LabelIsFallback = body.LabelIsFallback;
-                body.Label = null;
-                body.LabelLength = 0;
-            }
-
-            if (table.Control is TableState { BoxShown: true } boxed)
-            {
-                // The selection box, over the rows it spans, where the pointer is drawing it.
-                RectF box = boxed.Box;
-                BoxCore().Id("gpu-cs.table.box").Role(Role.Decoration).HitTest(false)
-                    .Absolute(box.X, box.Y).Size(box.Width, box.Height)
-                    .Radius(2).Fill(Theme.Accent.WithAlpha(0.15f)).Border(1, Theme.Accent).Snap();
-            }
-
-            if (table.Control is TableState { TypedShown: true } typing)
-            {
-                // What was typed for type-ahead, at the table's corner until a second after the last letter.
-                TextCore(typing.Typed).Id("gpu-cs.table.typed").Role(Role.Status)
-                    .Pin(Align.End, Align.End, -16, -12).Padding(10, 5).Radius(6)
-                    .Fill(Theme.RaisedSurface).Border(1, Theme.Border).Shadow(Theme.CardShadow);
-            }
-
-            _depth--; // the table, opened by Table()
-        }
-
-        ref ElementDesc<TMsg> desc = ref Items[_stack[_depth]];
+        ref ElementDesc<TMsg> desc = ref Items[top];
         if (desc.IsParagraph)
         {
             // Its text is the spans' text, which they appended one after another: up to the last span's end, not the
@@ -1869,6 +1857,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
             desc.TextLength = end - desc.TextStart;
         }
+
+        return extra;
     }
 }
 
@@ -2953,6 +2943,48 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>
+    /// Transfers this element's accessible label to <paramref name="outer"/> when this scope closes, if
+    /// <paramref name="outer"/> has no label of its own.
+    /// </summary>
+    public Element<TMsg> ForwardLabelTo(Element<TMsg> outer)
+    {
+        Desc.LabelTo = outer.Index + 1;
+        return this;
+    }
+
+    /// <summary>
+    /// Declares that disposing this scope also closes <paramref name="count"/> enclosing scopes opened by the same
+    /// composite control.
+    /// </summary>
+    public Element<TMsg> AlsoCloses(int count)
+    {
+        Desc.ExtraCloses = (byte)count;
+        return this;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="finalize"/> while this element's scope is still open, right before it closes. Pass a
+    /// static method group to avoid per-frame allocations.
+    /// </summary>
+    public Element<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)
+    {
+        Desc.OnClose = finalize;
+        return this;
+    }
+
+    /// <summary>The stateful control object attached to this element, if any.</summary>
+    public object? ControlObject => Desc.Control;
+
+    /// <summary>
+    /// Whether this element is virtualised and its visible window extends past <paramref name="count"/>.
+    /// </summary>
+    public bool IsVirtualPast(int count)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        return desc.Virtual && desc.VirtualEnd > count;
+    }
+
+    /// <summary>
     /// Attaches a notification <paramref name="message"/> for a stateful control without making the element itself
     /// clickable.
     /// </summary>
@@ -3797,6 +3829,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public Element<TMsg> Expanded(bool expanded)
     {
+        Desc.Expanded = expanded;
         In.Expanded = expanded ? (byte)2 : (byte)1;
         return this;
     }

@@ -24,7 +24,10 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
     <PublishAot>true</PublishAot>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../gpu-cs/src/GpuCs.Desktop/GpuCs.Desktop.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../gpu-cs/src/GpuCs.Desktop/GpuCs.Desktop.csproj" />
+    <ProjectReference Include="../gpu-cs/src/GpuCs.Components/GpuCs.Components.csproj" />
+  </ItemGroup>
   <Import Project="../gpu-cs/build/GpuCs.App.targets" />
 </Project>
 ```
@@ -35,7 +38,7 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
 return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 });
 
 // NotesApp.cs
-public sealed partial class NotesApp : UiApp
+public sealed partial class NotesApp : ComponentApp
 {
     private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
     private int _nextId = 2;

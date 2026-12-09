@@ -6,12 +6,13 @@ namespace GpuCs.UI;
 
 public static partial class UiComponents
 {
-    private const float TreeIndent = 16;
     private const string ColumnEdgeTip = "Drag to resize; double-click to fit";
     private const string ColumnEdgeResetTip = "Drag to resize; double-click to reset";
 
     private static readonly VectorPath ChevronUpIcon =
         VectorPath.Parse("M7 14l5-5 5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath LoadingSpinnerArc =
+        VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
 
     /// <summary>Two panes separated by a draggable divider.</summary>
     private static Element<TMsg> SplitCore<TMsg>(
@@ -42,114 +43,8 @@ public static partial class UiComponents
         TMsg changed,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "") where TMsg : struct
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(rows);
-        count = state.BindRows(rows, count);
-        Element<TMsg> list = ui.Box(
-                role: Role.Tree,
-                callerFile: callerFile,
-                callerLine: callerLine,
-                callerMember: callerMember)
-            .Direction(Axis.Column)
-            .FillWidth()
-            .Grow()
-            .Padding(4)
-            .Virtualize(count, MathF.Max(1, state.RowHeight))
-            .Scrollbars()
-            .Part(ControlPart.Tree, state)
-            .ClickMessage(changed)
-            .RovingFocus(Roving.List);
-        if (count > 0 && rows[0].Id >= 0)
-        {
-            list.Animate(ui.Theme.Spring);
-        }
-        else
-        {
-            list.Snap();
-        }
-
-        using (ChildScope<TMsg> window = list.Begin())
-        {
-            for (int i = window.First; i < window.End; i++)
-            {
-                TreeItem(ui, state, in rows[i], i, changed);
-            }
-        }
-
-        return list;
-    }
-
-    private static void TreeItem<TMsg>(Ui<TMsg> ui, TreeState state, in TreeRow row, int index, TMsg changed)
-        where TMsg : struct
-    {
-        Theme theme = ui.Theme;
-        bool selected = index == state.Selected;
-        Element<TMsg> item = ui.Box(id: row.Id >= 0 ? row.Id : index)
-            .Direction(Axis.Row)
-            .Padding(new Edges(0, 0, 8, 0))
-            .Gap(4)
-            .AlignItems(Align.Center)
-            .Radius(MathF.Max(0, theme.Radius - 2))
-            .Fill(selected ? theme.Selection : ColorF.Transparent)
-            .HoverFill(selected ? theme.Selection : theme.Hover)
-            .OnClick(changed)
-            .Role(Role.TreeItem, selected)
-            .Part(ControlPart.TreeRow, state, index);
-        if (row.HasChildren)
-        {
-            item.Expanded(row.Expanded);
-        }
-
-        using (item.Begin())
-        {
-            Element<TMsg> chevron = ui.Box(id: 1, role: Role.Decoration)
-                .Direction(Axis.Row)
-                .Width(4 + (row.Depth * TreeIndent) + 16)
-                .FillHeight()
-                .AlignItems(Align.Center)
-                .Justify(Justify.End)
-                .Part(ControlPart.TreeChevron, state, index);
-            if (row.HasChildren)
-            {
-                using (chevron.Begin())
-                {
-                    if (row.Id >= 0)
-                    {
-                        ui.Icon(ChevronRightIcon, id: 1)
-                            .Size(16, 16)
-                            .TextColor(theme.MutedText)
-                            .Rotate(row.Expanded ? 90 : 0);
-                    }
-                    else
-                    {
-                        ui.Icon(row.Expanded ? ChevronDownIcon : ChevronRightIcon, id: 1)
-                            .Size(16, 16)
-                            .TextColor(theme.MutedText);
-                    }
-                }
-            }
-
-            if (row.Icon is { } icon)
-            {
-                ui.Icon(icon, id: 2)
-                    .Size(16, 16)
-                    .TextColor(row.IconColor ?? theme.MutedText)
-                    .Role(Role.Decoration);
-            }
-
-            if (row.Detail is null)
-            {
-                ui.Text(row.Label, id: 3).Grow().Ellipsis();
-            }
-            else
-            {
-                ui.Text(row.Label, id: 3).Ellipsis();
-                ui.Text(row.Detail, id: 4).Grow().Ellipsis().TextColor(theme.MutedText);
-            }
-        }
-    }
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        TreeRenderer.Render(ui, state, rows, count, changed, callerFile, callerLine, callerMember);
 
     /// <summary>A virtualised table with sortable, resizable, and movable columns.</summary>
     private static Element<TMsg> TableCore<TMsg>(
@@ -172,7 +67,8 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Clip()
-            .Part(ControlPart.Table, state);
+            .Part(ControlPart.Table, state)
+            .OnClose(FinalizeTable);
         if (!state.FitRows)
         {
             table.Grow();
@@ -242,7 +138,10 @@ public static partial class UiComponents
             .Scrollbars()
             .Part(ControlPart.TableBody, state)
             .ClickMessage(changed)
-            .ForwardKeyTo(table);
+            .ForwardKeyTo(table)
+            .ForwardLabelTo(table)
+            .AlsoCloses(1)
+            .OnClose(FinalizeTableBody);
         if (state.FitRows)
         {
             body.Height((rows * rowHeight) + 8);
@@ -263,6 +162,61 @@ public static partial class UiComponents
         }
 
         return body;
+    }
+
+    private static void FinalizeTableBody<TMsg>(Ui<TMsg> ui, Element<TMsg> body) where TMsg : struct
+    {
+        if (body.ControlObject is TableState { Loading: true } state && body.IsVirtualPast(state.Count))
+        {
+            using (ui.Row(id: "gpu-cs.table.loading", role: Role.Status)
+                .FillWidth()
+                .Height(MathF.Max(1, state.RowHeight))
+                .Padding(state.CellPadding, 0)
+                .Gap(8)
+                .AlignItems(Align.Center)
+                .HitTest(false))
+            {
+                ui.Icon(LoadingSpinnerArc, id: 1, label: "Loading more rows")
+                    .Size(16, 16)
+                    .TextColor(ui.Theme.Accent)
+                    .Loop(Compositing.LoopKind.Spin, 0.9f)
+                    .ProgressValue(-1);
+                ui.Text("Loading more rows", id: 2, role: Role.Decoration).TextColor(ui.Theme.MutedText);
+            }
+        }
+    }
+
+    private static void FinalizeTable<TMsg>(Ui<TMsg> ui, Element<TMsg> table) where TMsg : struct
+    {
+        if (table.ControlObject is not TableState state)
+        {
+            return;
+        }
+
+        Theme theme = ui.Theme;
+        if (state.Boxing)
+        {
+            RectF box = state.SelectionBoxBounds;
+            ui.Box(id: "gpu-cs.table.box", role: Role.Decoration)
+                .HitTest(false)
+                .Absolute(box.X, box.Y)
+                .Size(box.Width, box.Height)
+                .Radius(2)
+                .Fill(theme.Accent.WithAlpha(0.15f))
+                .Border(1, theme.Accent)
+                .Snap();
+        }
+
+        if (state.IsTypeAheadShown)
+        {
+            ui.Text(state.Typed, id: "gpu-cs.table.typed", role: Role.Status)
+                .Pin(Align.End, Align.End, -16, -12)
+                .Padding(10, 5)
+                .Radius(6)
+                .Fill(theme.RaisedSurface)
+                .Border(1, theme.Border)
+                .Shadow(theme.CardShadow);
+        }
     }
 
     private static void ApplyShrinkToFit<TMsg>(Element<TMsg> element, TableState state, int column) where TMsg : struct
