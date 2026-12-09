@@ -200,6 +200,13 @@ public class WebHostTests
 
         host.OnPaste("hello world");
         await Assert.That(app.LastPastedClipboard).IsEqualTo("hello world");
+
+        // Requesting a wake delivers PresentationChanged on the next frame (used by virtualised lists like Chat).
+        app.RequestWakeOnNextEvent = true;
+        host.OnPointerMove(10, 10);
+        bridge.Clock += 0.016;
+        host.OnFrame(bridge.Clock);
+        await Assert.That(app.SawPresentationChanged).IsTrue();
     }
 
     private sealed class HookRecorderApp : DesktopApp
@@ -209,11 +216,22 @@ public class WebHostTests
         public bool Active { get; private set; } = true;
         public string LastComposition { get; private set; } = "";
         public string LastPastedClipboard { get; private set; } = "";
+        public bool RequestWakeOnNextEvent { get; set; }
+        public bool SawPresentationChanged { get; private set; }
 
         public override void OnEvent(UiContext ui, in PlatformEvent platformEvent)
         {
+            if (RequestWakeOnNextEvent)
+            {
+                RequestWakeOnNextEvent = false;
+                ui.Snapshot.RequestWake();
+            }
+
             switch (platformEvent.Kind)
             {
+                case PlatformEventKind.PresentationChanged:
+                    SawPresentationChanged = true;
+                    break;
                 case PlatformEventKind.SystemThemeChanged:
                     LastTheme = platformEvent.SystemTheme;
                     break;

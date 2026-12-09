@@ -78,6 +78,7 @@ public sealed class WebAppHost : IDisposable
     private bool _started;
     private bool _animating;
     private bool _rafScheduled;
+    private int _lastScrollVersion;
 
     public WebAppHost(
         DesktopApp app,
@@ -143,6 +144,26 @@ public sealed class WebAppHost : IDisposable
         DrainCommands();
         _animating = _compositor.Tick(nowSeconds) || _compositor.IsLooping;
         _compositor.WriteSnapshot(_snapshot, nowSeconds);
+
+        // Deliver PresentationChanged whenever the compositor moved a scroll offset (e.g. Chat scrolling to the latest
+        // messages on first load) or the app requested a wake, so virtualised lists immediately populate their window.
+        if (_compositor.ScrollVersion != _lastScrollVersion || _snapshot.TakeWakeRequest())
+        {
+            _lastScrollVersion = _compositor.ScrollVersion;
+            _snapshot.MarkCaughtUp();
+            var presentationEvent = new PlatformEvent { Kind = PlatformEventKind.PresentationChanged };
+            _app.OnEvent(_ui, in presentationEvent);
+            _app.OnEventsHandled(_ui);
+            _ui.Commit();
+            DrainCommands();
+            _animating = _compositor.Tick(nowSeconds) || _compositor.IsLooping;
+            _compositor.WriteSnapshot(_snapshot, nowSeconds);
+            if (_compositor.ScrollVersion != _lastScrollVersion)
+            {
+                _animating = true;
+            }
+        }
+
         _compositor.BuildScene(_scene, nowSeconds);
 
         FrameStatus status = _renderer.BeginFrame();
