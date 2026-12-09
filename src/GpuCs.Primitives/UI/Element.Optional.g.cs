@@ -59,10 +59,10 @@ public readonly partial struct Element<TMsg>
     [SetsNothingForNone]
     public Element<TMsg> Shrink(bool? value) => value.HasValue ? Shrink(value.Value) : this;
 
-    /// <summary>As <see cref="Padding(Edges)"/> when <paramref name="value"/> has one; null leaves the
+    /// <summary>As <see cref="Pad(Edges)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
     [SetsNothingForNone]
-    public Element<TMsg> Padding(Edges? value) => value.HasValue ? Padding(value.Value) : this;
+    public Element<TMsg> Pad(Edges? value) => value.HasValue ? Pad(value.Value) : this;
 
     /// <summary>As <see cref="Margin(Edges)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>

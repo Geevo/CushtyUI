@@ -20,7 +20,7 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
 
     protected override void Render(Ui<ReaderMsg> ui)
     {
-        ui.Root.Padding(0);
+        ui.Root.Pad(0);
         if (!SelfScrolls)
         {
             using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
@@ -72,7 +72,7 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
 
     protected override void Render(Ui<ReaderMsg> ui)
     {
-        ui.Root.Padding(0);
+        ui.Root.Pad(0);
         if (!SelfScrolls)
         {
             using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)

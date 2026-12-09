@@ -22,13 +22,13 @@ internal sealed class SettingsApp : UiApp<SMsg>
 
     protected override void Render(Ui<SMsg> ui)
     {
-        ui.Root.Padding(16).Gap(8);
+        ui.Root.Pad(16).Gap(8);
         ui.Text("Settings").FontSize(18).Bold();
         ui.Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(1);
         ui.Switch("Dark mode", Dark, new SMsg(Act.Dark)).Id(2);
         ui.Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
         ui.TextField(Name, "Your name").Id(4).Width(200);
-        using (ui.Row().Id(5).Width(200).Padding(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
+        using (ui.Row().Id(5).Width(200).Pad(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
             .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)).Begin())
         {
             ui.Text(Fonts[Font]).Grow();
@@ -38,13 +38,13 @@ internal sealed class SettingsApp : UiApp<SMsg>
                 {
                     for (int i = 0; i < Fonts.Length; i++)
                     {
-                        ui.Text(Fonts[i]).Id(i).Padding(8, 4).OnClick(new SMsg(Act.PickFont, i));
+                        ui.Text(Fonts[i]).Id(i).Pad(8, 4).OnClick(new SMsg(Act.PickFont, i));
                     }
                 }
             }
         }
 
-        ui.Text("Save").Id(6).Padding(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
+        ui.Text("Save").Id(6).Pad(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
         ui.Text("Saved").Id(7).Opacity(0); // invisible: dumped as hidden
     }
 
@@ -175,8 +175,8 @@ public class SemanticsTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(8).Gap(8);
-            ui.Text("Help").Id(1).Padding(6).Tooltip("Opens the manual");
+            ui.Root.Pad(8).Gap(8);
+            ui.Text("Help").Id(1).Pad(6).Tooltip("Opens the manual");
             using (var rows = ui.Column().Id(2).Height(100).Virtualize(1000, 20).Label("Messages").Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)

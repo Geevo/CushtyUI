@@ -22,7 +22,7 @@ public class ShowOnHoverTests
                 {
                     ui.Box().Id(1).Grow();
                     // The actions: a group, so the box itself has no hover fill of its own; the button inside does.
-                    using (ui.Row().Id(2).Padding(4).ShowOnHover().Begin())
+                    using (ui.Row().Id(2).Pad(4).ShowOnHover().Begin())
                     {
                         ui.Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
                             .OnClick(new SubMsg(row + 1)).Role(Role.Button).Label(row == 0 ? "First" : "Second");
@@ -99,7 +99,7 @@ public class ShowOnHoverTests
         ColorF under = new(0.30f, 0.55f, 1f), top = new(1, 1, 1, 0.12f);
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(10).Gap(10);
+            ui.Root.Pad(10).Gap(10);
             using (ui.Box().Id(1).Size(40, 40).Fill(under).Begin())
             {
                 ui.Box().Id(1).Size(40, 40).Fill(top);
@@ -164,8 +164,8 @@ public class ShowOnHoverTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(20);
-            using (ui.Column(id: "panel").Width(200).Padding(12).Fill(ui.Theme.Surface))
+            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(20);
+            using (ui.Column(id: "panel").Width(200).Pad(12).Fill(ui.Theme.Surface))
             {
                 ui.Text("Operations", id: 1);
                 ui.Button("Show in folder", new SubMsg(1), id: 2);

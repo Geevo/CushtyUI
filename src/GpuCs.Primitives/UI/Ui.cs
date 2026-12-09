@@ -237,7 +237,7 @@ internal interface IVirtualWindows
 /// </summary>
 /// <example>
 /// <code>
-/// using (ui.Row().Gap(8).Padding(12).Begin())
+/// using (ui.Row().Gap(8).Pad(12).Begin())
 /// {
 ///     ui.Box().Size(24, 24).Fill(accent).Radius(6);
 ///     ui.Box().Grow().Height(24).Fill(track).OnClick(Msg.Toggle);
@@ -980,7 +980,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         scrimDesc.Scrim = true;
         scrimDesc.Layout.Absolute = true;
 
-        Element<TMsg> card = ColumnCore().Gap(12).Padding(20).MinWidth(320).MaxWidth(480).Radius(12)
+        Element<TMsg> card = ColumnCore().Gap(12).Pad(20).MinWidth(320).MaxWidth(480).Radius(12)
             .Fill(Theme.RaisedSurface).Border(1, Theme.Border)
             .Shadow(0, 12, 32, new ColorF(0, 0, 0, Theme.IsDark ? 0.5f : 0.22f));
         ref ElementDesc<TMsg> cardDesc = ref Items[card.Index];
@@ -1093,7 +1093,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     /// <example>
     /// <code>
-    /// using (ui.Box().Padding(8).OnClick(Msg.Open).Begin())
+    /// using (ui.Box().Pad(8).OnClick(Msg.Open).Begin())
     /// {
     ///     ui.Text(choices[selected]);
     ///     if (open)
@@ -1131,7 +1131,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer)
     {
-        Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).Padding(8, 5).Radius(6)
+        Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).Pad(8, 5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
         desc.AnchorVisual = anchorVisualId;
@@ -2144,19 +2144,22 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
         return this;
     }
 
-    public Element<TMsg> Padding(float all)
+    /// <summary>Padding on every side.</summary>
+    public Element<TMsg> Pad(float all)
     {
         Desc.Layout.Padding = Edges.All(all);
         return this;
     }
 
-    public Element<TMsg> Padding(float horizontal, float vertical)
+    /// <summary>Padding left and right, then top and bottom.</summary>
+    public Element<TMsg> Pad(float horizontal, float vertical)
     {
         Desc.Layout.Padding = Edges.Symmetric(horizontal, vertical);
         return this;
     }
 
-    public Element<TMsg> Padding(Edges padding)
+    /// <summary>Padding on each side as given, one side alone with <c>new Edges(Top: 8)</c>.</summary>
+    public Element<TMsg> Pad(Edges padding)
     {
         Desc.Layout.Padding = padding;
         return this;
@@ -2173,7 +2176,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     }
 
     /// <summary>Padding on each side, left first as <see cref="Edges"/> takes them (not CSS's top first).</summary>
-    public Element<TMsg> Padding(float left, float top, float right, float bottom)
+    public Element<TMsg> Pad(float left, float top, float right, float bottom)
     {
         Desc.Layout.Padding = new Edges(left, top, right, bottom);
         return this;

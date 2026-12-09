@@ -35,7 +35,7 @@ internal static class MorphScene
         else
         {
             using (ui.Column().Id(2)
-                .Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Padding(18).Gap(8)
+                .Absolute(Panel.X, Panel.Y).Size(Panel.Width, Panel.Height).Radius(18).Pad(18).Gap(8)
                 .Fill(theme.Surface).Shadow(0, 8, 24, new ColorF(0, 0, 0, 0.3f)).Clip().Morph("player")
                 .Begin())
             {

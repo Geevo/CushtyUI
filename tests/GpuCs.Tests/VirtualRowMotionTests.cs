@@ -18,7 +18,7 @@ public class VirtualRowMotionTests
         private static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(mail => $"Mail {mail}")];
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Id(1).Width(300).Height(260).Padding(8).Begin())
+            using (ui.Column().Id(1).Width(300).Height(260).Pad(8).Begin())
             {
                 ui.Button("Archive", new SMsg(Act.Save)).Id(1);
                 using (var rows = ui.Column().Id(2)

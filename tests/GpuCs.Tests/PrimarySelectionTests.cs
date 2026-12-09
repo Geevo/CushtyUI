@@ -24,7 +24,7 @@ public class PrimarySelectionTests
 
         protected override void Render(Ui<Act> ui)
         {
-            ui.Root.Padding(16).Gap(8).AlignItems(Align.Start);
+            ui.Root.Pad(16).Gap(8).AlignItems(Align.Start);
             ui.TextField(Name, id: 1, label: "Name").Width(240).OnChange(Act.Edited);
             ui.TextField(Note, id: 2, label: "Note").Width(240).OnChange(Act.Edited);
             ui.PasswordField(Secret, id: 3, label: "Secret").Width(240);

@@ -20,7 +20,7 @@ public class ProgressTests
     {
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(12).Gap(8);
+            ui.Root.Pad(12).Gap(8);
             ui.Progress(state.Value).Id(1).Width(200).Label("Upload");
             using (ui.Column().Id(2).Height(120).Scroll().Gap(4).Begin())
             {
@@ -223,8 +223,8 @@ public class ProgressTests
         var app = new SceneApp(ui =>
         {
             renders++;
-            ui.Root.Padding(20);
-            using (ui.Row().Id(1).Gap(12).Padding(0, 10).AlignItems(Align.Center).Begin())
+            ui.Root.Pad(20);
+            using (ui.Row().Id(1).Gap(12).Pad(0, 10).AlignItems(Align.Center).Begin())
             {
                 for (int dot = 0; dot < 3; dot++)
                 {

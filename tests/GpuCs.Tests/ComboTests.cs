@@ -44,7 +44,7 @@ internal sealed class ComboApp : UiApp<ComboMsg>
 
     protected override void Render(Ui<ComboMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         using (ui.Column().Id(1).Gap(14).FillWidth().Begin())
         {
             ui.ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Id(1).Width(420).Label("To");
@@ -587,7 +587,7 @@ public class ComboDescriptionTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.AlignItems(Align.Start).Padding(16);
+            ui.Root.AlignItems(Align.Start).Pad(16);
             if (!OnADialog)
             {
                 ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");

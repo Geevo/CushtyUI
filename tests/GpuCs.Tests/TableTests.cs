@@ -26,7 +26,7 @@ internal sealed class TableApp : UiApp<TableMsg>
     protected override void Render(Ui<TableMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Padding(8).Begin())
+        using (ui.Row().Id(1).Pad(8).Begin())
         {
             ui.Button("Before", new TableMsg(9)).Id(1);
         }
@@ -476,7 +476,7 @@ public class TableTests
         var app = new SceneApp(ui =>
         {
             using (ui.Column().Id(1).Grow().Scroll().Begin())
-            using (ui.Column().Id(1).Padding(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
+            using (ui.Column().Id(1).Pad(16).Fill(ui.Theme.Surface).Radius(8).Label("Members").Begin())
             {
                 using (var rows = ui.Table(table, names.Length, Msg.None).Begin())
                 {

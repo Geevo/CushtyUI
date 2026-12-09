@@ -231,7 +231,7 @@ public class ScrollAndFocusTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            ui.Root.AlignItems(Align.Start).Padding(20).Gap(8);
+            ui.Root.AlignItems(Align.Start).Pad(20).Gap(8);
             for (int i = 0; i < 3; i++)
             {
                 ui.Box().Id(i).Size(200, 30).Fill(ColorF.White).OnClick(Msg.Toggle)
@@ -455,7 +455,7 @@ public class ScrollAndFocusTests
 
         protected override void Render(Ui<PanelMsg> ui)
         {
-            using (ui.Row(id: 1).Padding(20).Gap(20))
+            using (ui.Row(id: 1).Pad(20).Gap(20))
             {
                 ui.Button("Details", new PanelMsg(false)).Id(1);
                 if (!Open)
@@ -493,7 +493,7 @@ public class ScrollAndFocusTests
         var (tree, ui, sink) = ScrollChainAndHoverTests.Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Row().Id(1).Width(240).Padding(10, 0).Border(1, ColorF.White).RingsFocus().Begin())
+        using (ui.Row().Id(1).Width(240).Pad(10, 0).Border(1, ColorF.White).RingsFocus().Begin())
         {
             ui.Box().Id(1).Size(16, 16);
             ui.TextField(new TextEditor(), "Search").Id(2).Grow().Border(0, ColorF.Transparent);

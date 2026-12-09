@@ -33,7 +33,7 @@ internal static class GlassScene
         }
 
         Element<Msg> card = ui.Column().Id(10)
-            .Absolute(60, 70).Size(260, 130).Padding(16).Gap(6)
+            .Absolute(60, 70).Size(260, 130).Pad(16).Gap(6)
             .Radius(22);
         using (Glass(ui, card, state).Begin())
         {

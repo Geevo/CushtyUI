@@ -18,7 +18,7 @@ public class RichTextAllocationTests
 
     private static void Paragraphs(Ui<Msg> ui)
     {
-        ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+        ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
         using (ui.Column().Id(1).Gap(6).Selectable().Begin())
         {
             ui.Text("Alpha beta gamma").Id(10);
@@ -155,7 +155,7 @@ public class RichTextAllocationTests
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Paragraph().Id(i).Height(64).Wrap().Padding(4).Begin())
+                    using (ui.Paragraph().Id(i).Height(64).Wrap().Pad(4).Begin())
                     {
                         ui.Span($"Message {i} from ");
                         ui.Span("Ada").Bold();

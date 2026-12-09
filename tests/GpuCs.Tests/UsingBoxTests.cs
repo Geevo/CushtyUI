@@ -22,7 +22,7 @@ internal sealed class UsingBoxApp : UiApp
             {
                 BoxLine = NextLine();
 #pragma warning disable GPUCS008 // the mistake under test
-                using (ui.Box(id: 2).Padding(8))
+                using (ui.Box(id: 2).Pad(8))
 #pragma warning restore GPUCS008
                 {
                     ui.Text("In the row, not the box", id: 3);

@@ -4,25 +4,13 @@ namespace GpuCs.UI;
 
 public readonly partial struct Element<TMsg>
 {
-    /// <summary>Shorthand for <see cref="Padding(float)"/>.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> Pad(float all) => Padding(all);
-
-    /// <summary>Shorthand for <see cref="Padding(float, float)"/>.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> Pad(float horizontal, float vertical) => Padding(horizontal, vertical);
-
-    /// <summary>Shorthand for <see cref="Padding(float, float, float, float)"/>.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> Pad(float left, float top, float right, float bottom) => Padding(left, top, right, bottom);
-
     /// <summary>Horizontal padding only (left and right).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> PadX(float horizontal) => Padding(horizontal, 0);
+    public Element<TMsg> PadX(float horizontal) => Pad(horizontal, 0);
 
     /// <summary>Vertical padding only (top and bottom).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> PadY(float vertical) => Padding(0, vertical);
+    public Element<TMsg> PadY(float vertical) => Pad(0, vertical);
 
     /// <summary>Aligns children to the start of the cross axis (<see cref="Align.Start"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

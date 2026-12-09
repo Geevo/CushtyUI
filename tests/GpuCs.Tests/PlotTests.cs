@@ -20,7 +20,7 @@ public class PlotTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(50);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(50);
             ui.Plot(Series, 4, 0.5f).Size(400, 200).TextColor(new ColorF(1, 1, 1, 1)).Label("Prices");
             ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
         }

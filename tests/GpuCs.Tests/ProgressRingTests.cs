@@ -16,7 +16,7 @@ public class ProgressRingTests
         {
             var red = new ColorF(1, 0, 0, 1);
             var blue = new ColorF(0, 0, 1, 1);
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(50);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(50);
             using (ui.ProgressRing(Value, 20, red, blue, label: "Done")
                 .Width(200).Height(200)
                 .Border(20, new ColorF(0, 1, 0, 1)))

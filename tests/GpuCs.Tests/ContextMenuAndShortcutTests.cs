@@ -29,23 +29,23 @@ internal sealed class MenuApp : UiApp<MMsg>
 
     protected override void Render(Ui<MMsg> ui)
     {
-        ui.Root.Padding(8).Gap(6);
+        ui.Root.Pad(8).Gap(6);
         ui.Shortcut(Keys.N, KeyModifiers.Ctrl, new MMsg(MAct.New));
         ui.Shortcut(Keys.A, KeyModifiers.Ctrl, new MMsg(MAct.SelectAll)); // a text field's own Ctrl+A wins
         using (ui.Row().Gap(8).Begin())
         {
             ui.Text("Save")
                 .Id(1)
-                .Padding(8, 4)
+                .Pad(8, 4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Save))
                 .Shortcut(Keys.S, KeyModifiers.Ctrl)
                 .Disabled(SaveOff);
             ui.TextField(Search).Id(2).Width(160).Label("Search");
-            ui.Text("Find").Id(3).Padding(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
+            ui.Text("Find").Id(3).Pad(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
             ui.Text("Find next")
                 .Id(4)
-                .Padding(8, 4)
+                .Pad(8, 4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Find, 1))
                 .Shortcut(Keys.F3);
@@ -55,7 +55,7 @@ internal sealed class MenuApp : UiApp<MMsg>
         {
             for (int i = 0; i < Rows; i++)
             {
-                using (ui.Row().Id(i).Height(28).Padding(8, 4).Fill(Scenes.Panel)
+                using (ui.Row().Id(i).Height(28).Pad(8, 4).Fill(Scenes.Panel)
                     .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3).Begin())
                 {
                     ui.Text(Names[i]);
@@ -63,10 +63,10 @@ internal sealed class MenuApp : UiApp<MMsg>
                     {
                         using (ui.ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)).Begin())
                         {
-                            ui.Text("Archive").Id(1).Padding(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
+                            ui.Text("Archive").Id(1).Pad(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
                             ui.Text("Delete")
                                 .Id(2)
-                                .Padding(8, 4)
+                                .Pad(8, 4)
                                 .OnClick(new MMsg(MAct.Delete, i))
                                 .Shortcut(Keys.Delete);
                         }
@@ -553,7 +553,7 @@ internal sealed class TallMenuApp : UiApp<MMsg>
 
     protected override void Render(Ui<MMsg> ui)
     {
-        ui.Root.Padding(8);
+        ui.Root.Pad(8);
         using (ui.Box().Id("files").Role(Role.Group).Label("Files").FillWidth().Grow()
             .OnContextMenu(new MMsg(MAct.Menu)).Begin())
         {

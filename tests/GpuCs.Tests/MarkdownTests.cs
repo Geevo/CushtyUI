@@ -410,7 +410,7 @@ public class MarkdownTests
         protected override void Render(Ui<PickMsg> ui)
         {
             Renders++;
-            using (ui.Column(id: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Pad(20))
             {
                 ui.MarkdownTable(Table, id: 2);
                 ui.Button("Again", new PickMsg(0), id: 3);
@@ -433,7 +433,7 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Pad(20))
             {
                 ui.Button("Before", new PickMsg(0), id: 1);
                 ui.Markdown(Document, new PickMsg(1), id: 2);
@@ -477,7 +477,7 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Pad(20))
             {
                 ui.Markdown(_document, id: 2);
             }
@@ -630,7 +630,7 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).FillWidth().Padding(20))
+            using (ui.Column(id: 1).FillWidth().Pad(20))
             {
                 ui.Markdown(Document, new PickMsg(1), id: 2);
             }
@@ -746,7 +746,7 @@ public class MarkdownTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).FillWidth().Padding(20).Selectable().Begin())
+            using (ui.Column(id: 1).FillWidth().Pad(20).Selectable().Begin())
             {
                 ui.Markdown(_document, id: 2);
             }

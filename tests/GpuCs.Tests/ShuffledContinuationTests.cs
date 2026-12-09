@@ -18,7 +18,7 @@ public class ShuffledContinuationTests
 
         protected override void Render(Ui<Search> ui)
         {
-            ui.Root.Padding(16);
+            ui.Root.Pad(16);
             ui.Text(Shown, id: 1);
         }
 

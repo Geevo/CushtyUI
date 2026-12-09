@@ -20,7 +20,7 @@ public class WindowCapabilitiesTests
         {
             using (ui.TitleBar().Id(1).Begin())
             {
-                ui.Text("Notes").Id(1).Grow().Padding(12, 0);
+                ui.Text("Notes").Id(1).Grow().Pad(12, 0);
                 ui.WindowButtons();
             }
         }

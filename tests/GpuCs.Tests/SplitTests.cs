@@ -19,14 +19,14 @@ internal sealed class SplitApp : UiApp<SplitMsg>
     protected override void Render(Ui<SplitMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Padding(8).Begin())
+        using (ui.Row().Id(1).Pad(8).Begin())
         {
             ui.Button("Before", new SplitMsg(9)).Id(1);
         }
 
         using (ui.Split(Split, new SplitMsg(1)).Id(2).Label("Panes").Begin())
         {
-            using (ui.Column().Id(1).Fill(ui.Theme.Surface).Padding(8).Begin())
+            using (ui.Column().Id(1).Fill(ui.Theme.Surface).Pad(8).Begin())
             {
                 ui.Text("Left").Id(1);
             }
@@ -35,12 +35,12 @@ internal sealed class SplitApp : UiApp<SplitMsg>
             {
                 using (ui.Split(Stack, new SplitMsg(2)).Id(2).Direction(Axis.Column).Begin())
                 {
-                    using (ui.Column().Id(1).Padding(8).Begin())
+                    using (ui.Column().Id(1).Pad(8).Begin())
                     {
                         ui.Text("Top").Id(1);
                     }
 
-                    using (ui.Column().Id(2).Padding(8).Begin())
+                    using (ui.Column().Id(2).Pad(8).Begin())
                     {
                         ui.Text("Bottom").Id(1);
                     }
@@ -48,7 +48,7 @@ internal sealed class SplitApp : UiApp<SplitMsg>
             }
             else
             {
-                using (ui.Column().Id(2).Padding(8).Begin())
+                using (ui.Column().Id(2).Pad(8).Begin())
                 {
                     ui.Text("Right").Id(1);
                 }

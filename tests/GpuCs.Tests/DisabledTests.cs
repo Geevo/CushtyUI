@@ -24,17 +24,17 @@ internal sealed class DisabledApp : UiApp<SMsg>
 
     protected override void Render(Ui<SMsg> ui)
     {
-        ui.Root.Padding(8).Gap(6).AlignItems(Align.Start);
+        ui.Root.Pad(8).Gap(6).AlignItems(Align.Start);
         using (ui.Row().Gap(8).Begin())
         {
             ui.Text("Save")
                 .Id(1)
-                .Padding(8, 4)
+                .Pad(8, 4)
                 .Fill(Scenes.Accent)
                 .OnClick(new SMsg(Act.Save))
                 .Disabled(SaveOff)
                 .Tooltip("Writes to disk");
-            ui.Text("Cancel").Id(2).Padding(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
+            ui.Text("Cancel").Id(2).Pad(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
         }
 
         using (ui.Column().Id(3).Gap(6).Disabled(GroupOff).Begin())

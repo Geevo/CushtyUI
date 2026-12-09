@@ -117,7 +117,7 @@ public static partial class UiComponents
         string rowKey = side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end";
         using (ui.Row(id: rowKey, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .AlignSelf(Align.Start)
-            .Padding(padding)
+            .Pad(padding)
             .Gap(style.ButtonGap))
         {
             foreach (WindowPart part in parts)

@@ -274,7 +274,7 @@ public class MotionTests
         public readonly TextEditor Notes = new(2048) { Multiline = true };
         protected override void Render(Ui<SMsg> ui)
         {
-            using (ui.Column().Id(1).Width(320).Padding(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Width(320).Pad(16).Gap(12).Begin())
             {
                 ui.TextField(Notes, "Notes").Id(1);
                 ui.Text("Below").Id(2);

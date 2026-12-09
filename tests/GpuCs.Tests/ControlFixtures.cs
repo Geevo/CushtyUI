@@ -30,7 +30,7 @@ internal static class ControlFixtures
     internal static void DescribeMenu(Ui<Msg> ui, bool open = true)
     {
         ui.Reset(400, 300);
-        ui.Root.Padding(10);
+        ui.Root.Pad(10);
         using (ui.Column().Id(1).Height(100).Scroll().Begin())
         {
             ui.Box().Id(9).Height(50);
@@ -59,7 +59,7 @@ internal static class ControlFixtures
 
         protected override void Render(Ui<Msg> ui)
         {
-            ui.Root.Padding(10).Gap(10).AlignItems(Align.Start);
+            ui.Root.Pad(10).Gap(10).AlignItems(Align.Start);
             ui.Slider(Volume, Msg.None).Id(1).Width(216);
             using (ui.Box().Id(2).Width(120).Height(30).OnClick(Msg.Inner).Tooltip("Opens the menu").Begin())
             {
@@ -149,7 +149,7 @@ internal static class ControlFixtures
         public ElementTree<Msg> AppTree => Tree;
         protected override void Render(Ui<Msg> ui)
         {
-            ui.Root.Padding(20).Gap(8).AlignItems(Align.Start);
+            ui.Root.Pad(20).Gap(8).AlignItems(Align.Start);
             using (ui.Row().Id(2).Width(200).Height(30).OnClick(Msg.Toggle).Begin())
             {
                 ui.Text("Font").Grow();
@@ -159,13 +159,13 @@ internal static class ControlFixtures
                     {
                         for (int i = 0; i < 5; i++)
                         {
-                            ui.Text("Item").Id(i).Padding(8, 6).OnClick(Msg.Inner);
+                            ui.Text("Item").Id(i).Pad(8, 6).OnClick(Msg.Inner);
                         }
                     }
                 }
             }
 
-            ui.Text("Reset").Id(5).Padding(14, 7).OnClick(Msg.None);
+            ui.Text("Reset").Id(5).Pad(14, 7).OnClick(Msg.None);
         }
         protected override void Update(UiContext ui, Msg message)
         {

@@ -21,7 +21,7 @@ public class ShortcutScopeTests
 
         protected override void Render(Ui<Pane> ui)
         {
-            using (ui.Row().Padding(8).Gap(8))
+            using (ui.Row().Pad(8).Gap(8))
             {
                 PaneOf(ui, Pane.Left, "Left notes");
                 PaneOf(ui, Pane.Right, "Right notes");
@@ -30,7 +30,7 @@ public class ShortcutScopeTests
 
         private void PaneOf(Ui<Pane> ui, Pane pane, string notes)
         {
-            using (ui.Card(id: (int)pane).Grow().Padding(12).Gap(8))
+            using (ui.Card(id: (int)pane).Grow().Pad(12).Gap(8))
             {
                 ui.Button("Find", pane).Shortcut(Keys.F, KeyModifiers.Ctrl);
                 ui.Text(notes);
@@ -69,7 +69,7 @@ public class ShortcutScopeTests
     {
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Row().Padding(8).Gap(8))
+            using (ui.Row().Pad(8).Gap(8))
             {
                 ui.Button("Save", 1).Shortcut(Keys.S, KeyModifiers.Ctrl);
                 ui.Button("Save all", 2).Shortcut(Keys.S, KeyModifiers.Ctrl);

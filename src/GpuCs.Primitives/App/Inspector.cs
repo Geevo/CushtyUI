@@ -477,7 +477,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
         ui.Root.Fill(theme.Background);
         using (ui.Column().Grow().FillWidth().Begin())
         {
-            using (ui.Row().Id(1).FillWidth().Padding(8).Gap(8).AlignItems(Align.Center).Begin())
+            using (ui.Row().Id(1).FillWidth().Pad(8).Gap(8).AlignItems(Align.Center).Begin())
             {
                 string pickLabel = Picking ? "Picking…" : "Pick";
                 InspectorButton(ui, pickLabel, new InspectorMsg(InspectorAct.Pick), primary: Picking, id: 1)
@@ -494,7 +494,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
                         .Label("Elements");
                 }
 
-                using (ui.Column().Id(2).Padding(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars().Begin())
+                using (ui.Column().Id(2).Pad(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars().Begin())
                 {
                     ui.Text(_title).Id(1).Bold().FontSize(theme.FontSize + 3);
                     if (_source != null)
@@ -604,7 +604,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
         Theme theme = ui.Theme;
         ColorF fill = primary ? theme.AccentFill : theme.RaisedSurface;
         Element<InspectorMsg> button = ui.Text(label, id: id)
-            .Padding(12, 6)
+            .Pad(12, 6)
             .Radius(theme.Radius)
             .Fill(fill)
             .HoverFill(ColorF.Over(fill, theme.Hover))

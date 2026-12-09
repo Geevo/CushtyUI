@@ -30,7 +30,7 @@ public class HoverFeedbackTests
                 using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)).Begin())
                 {
                     ui.Box().Id(1).Grow();
-                    using (ui.Row().Id(2).Padding(4).ShowOnHover().Begin())
+                    using (ui.Row().Id(2).Pad(4).ShowOnHover().Begin())
                     {
                         ui.Box()
                             .Id(1)
@@ -245,12 +245,12 @@ public class HoverFeedbackTests
         public ElementTree<Msg> AppTree => Tree;
         protected override void Render(Ui<Msg> ui)
         {
-            ui.Root.Padding(20).Gap(8).AlignItems(Align.Start);
+            ui.Root.Pad(20).Gap(8).AlignItems(Align.Start);
             using (ui.Row()
                 .Id(2)
                 .Width(200)
                 .Height(30)
-                .Padding(10, 0)
+                .Pad(10, 0)
                 .HoverFill(new ColorF(0.2f, 0.2f, 0.2f))
                 .OnClick(Msg.Inner)
                 .Tooltip("Font")
@@ -261,12 +261,12 @@ public class HoverFeedbackTests
                 {
                     for (int i = 0; i < 5; i++)
                     {
-                        ui.Text("Item").Id(i).Padding(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
+                        ui.Text("Item").Id(i).Pad(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
                     }
                 }
             }
 
-            ui.Text("Reset").Id(5).Padding(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
+            ui.Text("Reset").Id(5).Pad(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
         }
         protected override void Update(UiContext ui, Msg message) { }
     }

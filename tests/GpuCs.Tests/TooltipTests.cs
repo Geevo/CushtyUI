@@ -99,7 +99,7 @@ public class TooltipTests
     {
         protected override void Render(Ui<Msg> ui)
         {
-            ui.Root.Padding(20);
+            ui.Root.Pad(20);
             ui.Box().Id(1).Width(400).Height(240).Label("Order 1042").Tooltip("Placed on Monday");
         }
 
@@ -144,7 +144,7 @@ public class TooltipTests
 
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Padding(20).AlignItems(Align.Start).Fill(ui.Theme.Background);
+            ui.Root.Pad(20).AlignItems(Align.Start).Fill(ui.Theme.Background);
             ui.Button("Sound", 1, id: 1).Tooltip(Tip);
         }
 

@@ -554,7 +554,7 @@ public class RichDocumentTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).Padding(20).Gap(8).AlignItems(Align.Start))
+            using (ui.Column(id: 1).Pad(20).Gap(8).AlignItems(Align.Start))
             {
                 ui.RichText(Tight, id: 2);
                 ui.RichText(Loose, new RichTextStyle { LineHeight = 2 }, id: 3);
@@ -580,7 +580,7 @@ public class RichDocumentTests
         const string Code = "int total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(20);
+            ui.Root.Pad(20);
             ui.CodeBlock(Code, "cs", id: 1);
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });

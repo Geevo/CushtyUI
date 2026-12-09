@@ -33,7 +33,7 @@ internal sealed class MainWindowApp : UiApp<WMsg>
 
     protected override void Render(Ui<WMsg> ui)
     {
-        ui.Root.Padding(8).Gap(4);
+        ui.Root.Pad(8).Gap(4);
         ui.Text("Open settings").Height(24).OnClick(new WMsg(WAct.OpenSettings));
         ui.Text("Open dialog").Height(24).OnClick(new WMsg(WAct.OpenDialog));
         ui.Text("Open file").Height(24).OnClick(new WMsg(WAct.OpenFile));
@@ -115,7 +115,7 @@ internal sealed class SettingsWindowApp(MainWindowApp main) : UiApp<SetMsg>
 
     protected override void Render(Ui<SetMsg> ui)
     {
-        ui.Root.Padding(8).Gap(4);
+        ui.Root.Pad(8).Gap(4);
         ui.Switch("Dark mode", On, new SetMsg(SetAct.Toggle));
         ui.Text("Apply").Height(24).OnClick(new SetMsg(SetAct.Apply));
         ui.Text("About").Height(24).OnClick(new SetMsg(SetAct.About));
@@ -157,7 +157,7 @@ internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
 {
     protected override void Render(Ui<SetMsg> ui)
     {
-        ui.Root.Padding(8);
+        ui.Root.Pad(8);
         ui.Text("OK").Height(24).OnClick(new SetMsg(SetAct.Apply));
     }
 

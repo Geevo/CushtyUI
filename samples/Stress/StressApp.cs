@@ -7,7 +7,7 @@ public sealed partial class StressApp(int rows) : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column().Grow().Padding(16).Gap(8).Fill(theme.Background))
+        using (ui.Column().Grow().Pad(16).Gap(8).Fill(theme.Background))
         {
             using (ui.Row().Gap(12))
             {
@@ -19,7 +19,7 @@ public sealed partial class StressApp(int rows) : UiApp
             {
                 for (int row = 0; row < rows; row++)
                 {
-                    using (ui.Row(id: row).Gap(8).Padding(8, 4).Fill(theme.Surface).Radius(6))
+                    using (ui.Row(id: row).Gap(8).Pad(8, 4).Fill(theme.Surface).Radius(6))
                     {
                         ui.Text($"Row {row}").Grow();
                         ui.Text($"{row * 7 % 1000}").TextColor(theme.MutedText);

@@ -23,7 +23,7 @@ public class SelectionTests
 
     private static void Render(Ui<Msg> ui)
     {
-        ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+        ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
         using (ui.Column().Id(1).Gap(6).Selectable().Begin())
         {
             ui.Text(First).Id(10);
@@ -202,7 +202,7 @@ public class SelectionTests
     {
         using var fixture = new Fixture(ui =>
         {
-            ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+            ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
             using (ui.Column().Id(1).Selectable().OnSelectAll(Msg.Toggle).OnCopy(Msg.Inner).Begin())
             {
                 ui.Text(First).Id(10);
@@ -244,8 +244,8 @@ public class SelectionTests
     {
         using var fixture = new Fixture(ui =>
         {
-            ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
-            using (ui.Column().Id(5).Padding(8).Focusable().OnKey(ViewKeys, Msg.Remove).Begin())
+            ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
+            using (ui.Column().Id(5).Pad(8).Focusable().OnKey(ViewKeys, Msg.Remove).Begin())
             {
                 using (ui.Column().Id(1).Selectable().Begin())
                 {
@@ -286,7 +286,7 @@ public class SelectionTests
         s_menuShown = false;
         using var fixture = new Fixture(ui =>
         {
-            ui.Root.Padding(8).Gap(8).AlignItems(Align.Start);
+            ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
             using (ui.Column().Id(1).Selectable().OnContextMenu(Msg.Remove).Begin())
             {
                 ui.Text(First).Id(10);
@@ -294,14 +294,14 @@ public class SelectionTests
                 {
                     using (ui.ContextMenu().Id("menu").Begin())
                     {
-                        ui.Text("Copy").Id(1).Padding(8, 4).OnClick(Msg.Inner);
-                        ui.Text("Not an item").Id(2).Padding(8, 4);
+                        ui.Text("Copy").Id(1).Pad(8, 4).OnClick(Msg.Inner);
+                        ui.Text("Not an item").Id(2).Pad(8, 4);
                     }
                 }
             }
 
             ui.Text("Not selectable").Id(2);
-            ui.Text("Copy all").Id(3).Padding(8, 4).OnClick(Msg.Toggle);
+            ui.Text("Copy all").Id(3).Pad(8, 4).OnClick(Msg.Toggle);
         });
         Vector2 start = fixture.At(fixture.Label, 0), end = fixture.At(fixture.Label, 5);
         fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);
@@ -375,7 +375,7 @@ public class SelectionTests
         const string Mixed = "Café \U0001F468‍\U0001F469‍\U0001F467 \U0001F1EC\U0001F1E7 ab שלום x";
         using var fixture = new Fixture(ui =>
         {
-            ui.Root.Padding(8);
+            ui.Root.Pad(8);
             using (ui.Column().Id(1).Selectable().Begin())
             {
                 ui.Text(Mixed).Id(10);
@@ -497,7 +497,7 @@ public class SelectionTests
         string first = First;
         using var fixture = new Fixture(ui =>
         {
-            ui.Root.Padding(8);
+            ui.Root.Pad(8);
             using (ui.Column().Id(1).Selectable().Begin())
             {
                 ui.Text(first).Id(10);

@@ -17,7 +17,7 @@ public class SkeletonTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(id: 1, label: "Profile").Padding(100, 60).Busy())
+            using (ui.Column(id: 1, label: "Profile").Pad(100, 60).Busy())
             {
                 ui.Skeleton(id: 1).Size(60).Radius(30);
             }

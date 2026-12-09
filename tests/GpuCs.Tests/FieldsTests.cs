@@ -40,7 +40,7 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
 
     protected override void Render(Ui<FieldsMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         using (ui.Column().Id(1).Gap(12).Begin())
         {
             using (Field(ui, 1, "Quantity"))
@@ -797,7 +797,7 @@ public class FieldsTests
         int childrenBeforeInput = -1;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Scroll().Padding(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Grow().Scroll().Pad(16).Gap(12).Begin())
             {
                 ui.Button("Send invite", Msg.Toggle, ButtonKind.Primary).Id(1);
                 ui.Box().Id(2).Height(170);
@@ -845,7 +845,7 @@ public class FieldsTests
         var email = new TextEditor();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(16).Begin())
+            using (ui.Column().Id(1).Pad(16).Begin())
             {
                 using (ui.Column(id: "email").Width(260).FieldMeta("Email address", "Enter an email address."))
                 {
@@ -872,7 +872,7 @@ internal sealed class CalendarApp(DateState date) : UiApp<FieldsMsg>
 
     protected override void Render(Ui<FieldsMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         ui.DateField(Date, new FieldsMsg(4)).Id(1).Width(180).Label("Day");
     }
 
@@ -889,7 +889,7 @@ internal sealed class AskPasswordApp : UiApp<FieldsMsg>
 
     protected override void Render(Ui<FieldsMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(12);
+        ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(12);
         ui.Button("Ask", new FieldsMsg(1), id: "ask");
         string? error = Wrong ? "Wrong password" : null;
         ui.PasswordField(Password, id: "password", label: "Password")

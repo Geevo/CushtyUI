@@ -19,7 +19,7 @@ public class KeyboardHoverTests
 
         protected override void Render(Ui<Act> ui)
         {
-            ui.Root.Padding(16).Gap(8).AlignItems(Align.Start);
+            ui.Root.Pad(16).Gap(8).AlignItems(Align.Start);
             using (ui.Button("Font", Act.Toggle, id: 1).Begin())
             {
                 if (MenuOpen)

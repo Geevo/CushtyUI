@@ -1000,7 +1000,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<W
     protected override void Render(Ui<WinMsg> ui)
     {
         Theme theme = ui.Theme;
-        ui.Root.Fill(theme.Background).Padding(18).Gap(14);
+        ui.Root.Fill(theme.Background).Pad(18).Gap(14);
         ui.Text("Accent").FontSize(Look.Lead).Bold();
         ui.Text("Changes the gallery behind.").FontSize(Look.Small).Muted();
         using (ui.RadioGroup(label: "Accent").Gap(4))
@@ -1011,7 +1011,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<W
                 ColorF fill = picked ? theme.Selection : ColorF.Transparent;
                 ColorF hoverFill = picked ? theme.Selection : theme.Hover;
                 using (ui.Row(id: i + 1, label: Look.AccentNames[i])
-                    .Padding(8, 6).Gap(12).AlignItems(Align.Center)
+                    .Pad(8, 6).Gap(12).AlignItems(Align.Center)
                     .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
                     .OnClick(new WinMsg(PickAccent, i)).Role(Role.RadioButton, picked).RingsFocus())
                 {
@@ -1046,7 +1046,7 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<Wi
     protected override void Render(Ui<WinMsg> ui)
     {
         Theme theme = ui.Theme;
-        ui.Root.Fill(theme.Background).Padding(20).Gap(14);
+        ui.Root.Fill(theme.Background).Pad(20).Gap(14);
         ui.Text("Export the note").FontSize(Look.Lead).Bold();
         ui.Text("The gallery waits until this window closes.").FontSize(Look.Small).Muted();
         using (ui.RadioGroup(label: "Format").Gap(6))

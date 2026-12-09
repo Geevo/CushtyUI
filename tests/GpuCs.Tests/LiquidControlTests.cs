@@ -12,7 +12,7 @@ public class LiquidControlTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(40).Begin())
+            using (ui.Column().Id(1).Pad(40).Begin())
             {
                 ui.Slider(volume, Msg.None).Id(1).Width(216).Label("Volume");
             }
@@ -97,7 +97,7 @@ public class LiquidControlTests
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Absolute(20, 20).Padding(8).Radius(24).Glass().Begin())
+            using (ui.Row().Id(1).Absolute(20, 20).Pad(8).Radius(24).Glass().Begin())
             using (ui.Tabs(state.Look).Id(1).Width(400).Label("Sections").Begin())
             {
                 if (state.LeadingDecoration)
@@ -159,7 +159,7 @@ public class LiquidControlTests
         bool allMailSelected = false;
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(12);
+            ui.Root.Pad(12);
             using (ui.Row(id: 1).FillWidth().Gap(8))
             {
                 using (ui.Tabs(look, id: 1, label: "Folders"))

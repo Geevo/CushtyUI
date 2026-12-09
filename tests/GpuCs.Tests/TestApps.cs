@@ -30,7 +30,7 @@ internal static class Scenes
 
     public static void Shapes(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Padding(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12);
+        ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12);
         using (ui.Row().Gap(12).Begin())
         {
             ui.Box().Size(60, 60).Fill(Accent);
@@ -40,7 +40,7 @@ internal static class Scenes
             ui.Box().Size(61.5f, 33.25f).Fill(new ColorF(0.9f, 0.3f, 0.3f)).Radius(4); // fractional size
         }
 
-        using (ui.Column().Id(1).Width(200).Height(90).Fill(Panel).Radius(8).Padding(8).Gap(6).Scroll().Begin())
+        using (ui.Column().Id(1).Width(200).Height(90).Fill(Panel).Radius(8).Pad(8).Gap(6).Scroll().Begin())
         {
             for (int i = 0; i < 6; i++)
             {
@@ -56,7 +56,7 @@ internal static class Scenes
 
     public static void Effects(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Padding(new Edges(24 + dx, 24 + dy, 24, 24)).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
+        ui.Root.Pad(new Edges(24 + dx, 24 + dy, 24, 24)).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
         var ink = new ColorF(0.05f, 0.08f, 0.15f, 0.35f);
         using (ui.Row().Gap(28).Begin())
         {
@@ -92,7 +92,7 @@ internal static class Scenes
 
     public static void Text(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Padding(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(8);
+        ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(8);
         ui.Text("Headless golden — Quick brown fox 0123456789").FontSize(12);
         ui.Text("Headless golden — Quick brown fox 0123456789");
         ui.Text("Semibold 20 px: Ωμέγα Кириллица").FontSize(20).Bold();
@@ -112,7 +112,7 @@ internal static class Scenes
     /// </summary>
     public static void RichText(Ui<Msg> ui)
     {
-        ui.Root.Padding(16).Gap(12).Selectable();
+        ui.Root.Pad(16).Gap(12).Selectable();
         var link = new ColorF(0.45f, 0.7f, 1f);
         using (ui.Paragraph().Width(360).Wrap().Begin())
         {
@@ -179,7 +179,7 @@ internal static class Scenes
     /// <summary>Popups, sliders, checkboxes, switches and tooltips in a fixed state.</summary>
     public static void Controls(Ui<Msg> ui)
     {
-        ui.Root.Padding(16).Gap(10);
+        ui.Root.Pad(16).Gap(10);
         ui.Checkbox("Checked box", true, Msg.Toggle).Id(1);
         ui.Checkbox("Unchecked box", false, Msg.Toggle).Id(2);
         ui.Switch("Switch on", true, Msg.Toggle).Id(3);
@@ -240,7 +240,7 @@ internal sealed class BarApp : UiApp<BMsg>
             }
         }
 
-        using (ui.Row().Id(2).Padding(12).Gap(12).AlignItems(Align.Center).Begin())
+        using (ui.Row().Id(2).Pad(12).Gap(12).AlignItems(Align.Center).Begin())
         {
             ui.Button("Behind", new BMsg(BAct.Behind)).Id(1).OnContextMenu(new BMsg(BAct.BehindMenu));
             using (ui.Segmented().Id(2).Label("View").Begin())
@@ -486,7 +486,7 @@ internal static class Icons
 
     public static void Scene(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Padding(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12).Fill(new ColorF(0.95f, 0.95f, 0.97f));
+        ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12).Fill(new ColorF(0.95f, 0.95f, 0.97f));
         var ink = new ColorF(0.1f, 0.12f, 0.18f);
         foreach (float size in (ReadOnlySpan<float>)[16, 24, 48])
         {
@@ -499,7 +499,7 @@ internal static class Icons
             }
         }
 
-        using (ui.Row().Gap(12).Padding(8).Fill(new ColorF(0.12f, 0.13f, 0.16f)).Radius(8).Begin())
+        using (ui.Row().Gap(12).Pad(8).Fill(new ColorF(0.12f, 0.13f, 0.16f)).Radius(8).Begin())
         {
             ui.Icon(Heart).Size(32, 32).TextColor(new ColorF(0.95f, 0.3f, 0.4f)).Label("Favourite");
             ui.Icon(Star).Size(32, 32).TextColor(new ColorF(1f, 0.8f, 0.2f)).Label("Star");

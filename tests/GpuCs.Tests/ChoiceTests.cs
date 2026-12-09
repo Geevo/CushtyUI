@@ -19,7 +19,7 @@ internal sealed class RadioApp : UiApp<Pick>
 
     protected override void Render(Ui<Pick> ui)
     {
-        ui.Root.Padding(12).Gap(8);
+        ui.Root.Pad(12).Gap(8);
         ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
         using (ui.RadioGroup().Label("Size").Id(1).Begin())
         {
@@ -64,7 +64,7 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
 
     protected override void Render(Ui<Pick> ui)
     {
-        ui.Root.Padding(12).Gap(8);
+        ui.Root.Pad(12).Gap(8);
         if (atBottom)
         {
             ui.Spacer();
@@ -97,7 +97,7 @@ internal sealed class TabsApp : UiApp<Pick>
 
     protected override void Render(Ui<Pick> ui)
     {
-        ui.Root.Padding(12).Gap(8);
+        ui.Root.Pad(12).Gap(8);
         using (ui.Tabs().Id(1).Label("Folders").Begin())
         {
             for (int i = 0; i < Names.Length; i++)
@@ -135,7 +135,7 @@ internal sealed class ChoicesApp : UiApp<Pick>
 
     protected override void Render(Ui<Pick> ui)
     {
-        ui.Root.Padding(12).Gap(8);
+        ui.Root.Pad(12).Gap(8);
         using (ui.RadioGroup().Id(1).Label("Size").Begin())
         {
             ui.Radio("Small", _size == 0, new Pick(0)).Id(1);

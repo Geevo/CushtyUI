@@ -128,7 +128,7 @@ public static partial class UiComponents
         Element<TMsg> root = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
             .Fill(colors.Background)
-            .Padding(TerminalPadding)
+            .Pad(TerminalPadding)
             .Scroll(ScrollMode.Vertical)
             .Virtualize(buffer.LineCount, rowHeight)
             .StickToEnd()

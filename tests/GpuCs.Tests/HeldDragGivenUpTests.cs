@@ -24,7 +24,7 @@ public class HeldDragGivenUpTests
 
         protected override void Render(Ui<Act> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(16);
+            ui.Root.Fill(ui.Theme.Background).Pad(16);
             if (Shown)
             {
                 ui.Box()

@@ -21,7 +21,7 @@ public class ListBoxTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            ui.Root.Padding(20).Gap(8);
+            ui.Root.Pad(20).Gap(8);
             ui.Button("Before", new PickMsg(-2)).Id(1);
             Element<PickMsg> list = ui.ListBox().Id(2).Label("Orders").Height(200);
             if (virtualize)

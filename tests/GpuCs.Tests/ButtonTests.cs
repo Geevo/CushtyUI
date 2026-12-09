@@ -13,7 +13,7 @@ internal sealed class ButtonApp : UiApp<Pick>
 
     protected override void Render(Ui<Pick> ui)
     {
-        ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
+        ui.Root.Pad(12).Gap(8).Fill(ui.Theme.Background);
         using (ui.Row().Id(1).Gap(8).Begin())
         {
             ui.Button("Cancel", new Pick(0)).Id(1);
@@ -41,7 +41,7 @@ public class ButtonTests
 
         protected override void Render(Ui<Pick> ui)
         {
-            ui.Root.Padding(12).Gap(8).Fill(ui.Theme.Background);
+            ui.Root.Pad(12).Gap(8).Fill(ui.Theme.Background);
             ui.Button(Caption, new Pick(0), id: 1)
                 .Width(150)
                 .Ellipsis()
@@ -224,11 +224,11 @@ public class ButtonTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Padding(20).Gap(8).Begin())
+            using (ui.Row().Id(1).Pad(20).Gap(8).Begin())
             {
                 ui.Button("Change plan", Msg.None, ButtonKind.Primary).Id(1);
                 ui.Button("Cancel plan", Msg.None, ButtonKind.Destructive).Id(2);
-                ui.Button("Manage billing", Msg.None, ButtonKind.Link).Id(3).Padding(6, 4, 6, 4);
+                ui.Button("Manage billing", Msg.None, ButtonKind.Link).Id(3).Pad(6, 4, 6, 4);
             }
         })
         { Theme = dark ? Theme.Dark : Theme.Light };

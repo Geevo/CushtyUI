@@ -27,7 +27,7 @@ internal sealed class TouchApp : UiApp<TouchMsg>
         {
             for (int row = 0; row < Rows; row++)
             {
-                ui.Text(Names[row]).Id(row).Height(RowHeight).Padding(8, 6).OnClick(new TouchMsg(row));
+                ui.Text(Names[row]).Id(row).Height(RowHeight).Pad(8, 6).OnClick(new TouchMsg(row));
             }
         }
 

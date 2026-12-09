@@ -29,7 +29,7 @@ public class VirtualListTests
     private static void Describe(Ui<Msg> ui, int count)
     {
         ui.Reset(400, 600);
-        using (ui.Column().Id(7).Grow().Padding(0).Begin())   // nested, so identity paths are exercised
+        using (ui.Column().Id(7).Grow().Pad(0).Begin())   // nested, so identity paths are exercised
         {
             ui.Text("Header");                                   // a sibling with no id before the list
             using (var rows = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row).Begin())
@@ -47,7 +47,7 @@ public class VirtualListTests
     private static void DescribeUnderChainedKeys(Ui<Msg> ui, int count)
     {
         ui.Reset(400, 600);
-        using (ui.Column().Id(7).Grow().Padding(0))
+        using (ui.Column().Id(7).Grow().Pad(0))
         {
             using (ui.Column().Grow())
             {
@@ -234,7 +234,7 @@ public class VirtualListTests
         for (int pass = 0; pass < 2; pass++)
         {
             ui.Reset(400, 1000);
-            using (ui.Column().Id(7).Grow().Padding(0).Begin())
+            using (ui.Column().Id(7).Grow().Pad(0).Begin())
             {
                 ui.Text("Header");
                 using (var rows = ui.Column().Id(1).Height(800).Virtualize(1000, Row).Begin())
@@ -313,7 +313,7 @@ public class VirtualListTests
         private readonly KeyState _key = new();
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(20);
+            ui.Root.Fill(ui.Theme.Background).Pad(20);
             using var rows = ui.Column()
                 .Id("list")
                 .Height(400)

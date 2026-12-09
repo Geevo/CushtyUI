@@ -176,7 +176,7 @@ public class GridTests
         {
             ui.Root.AlignItems(Align.Start);
             using (ui.Grid().Id(1)
-                .Size(200, 300).Padding(10).Rows(Track.Px(40), Track.Auto, Track.Fr(1), Track.Fr(3)).Gap(6)
+                .Size(200, 300).Pad(10).Rows(Track.Px(40), Track.Auto, Track.Fr(1), Track.Fr(3)).Gap(6)
                 .Begin())
             {
                 ui.Box().Id(0);
@@ -247,7 +247,7 @@ public class GridTests
 
     private static void Dashboard(Ui<Msg> ui)
     {
-        ui.Root.Fill(new ColorF(0.93f, 0.94f, 0.96f)).Padding(12);
+        ui.Root.Fill(new ColorF(0.93f, 0.94f, 0.96f)).Pad(12);
         var card = new ColorF(1, 1, 1);
         var ink = new ColorF(0.1f, 0.12f, 0.18f);
         var muted = new ColorF(0.45f, 0.48f, 0.55f);
@@ -258,35 +258,35 @@ public class GridTests
             .Gap(8)
             .Begin())
         {
-            using (ui.Row().CellSpan(4).Fill(new ColorF(0.2f, 0.3f, 0.55f)).Radius(6).Padding(8).Begin())
+            using (ui.Row().CellSpan(4).Fill(new ColorF(0.2f, 0.3f, 0.55f)).Radius(6).Pad(8).Begin())
             {
                 ui.Text("Dashboard — a grid with fixed, auto and fractional tracks")
                     .FontSize(13).TextColor(ColorF.White);
             }
 
-            using (ui.Column().CellSpan(1, 2).Fill(card).Radius(6).Padding(8).Gap(6).Begin())
+            using (ui.Column().CellSpan(1, 2).Fill(card).Radius(6).Pad(8).Gap(6).Begin())
             {
                 ui.Text("Inbox").FontSize(12).TextColor(ink);
                 ui.Text("Sent").FontSize(12).TextColor(muted);
                 ui.Text("Drafts").FontSize(12).TextColor(muted);
             }
 
-            using (ui.Column().Fill(card).Radius(6).Padding(8).Begin())
+            using (ui.Column().Fill(card).Radius(6).Pad(8).Begin())
             {
                 ui.Text("Auto column").FontSize(12).TextColor(ink);
             }
 
-            using (ui.Column().Fill(new ColorF(0.85f, 0.93f, 0.88f)).Radius(6).Padding(8).Begin())
+            using (ui.Column().Fill(new ColorF(0.85f, 0.93f, 0.88f)).Radius(6).Pad(8).Begin())
             {
                 ui.Text("1 fr").FontSize(12).TextColor(ink);
             }
 
-            using (ui.Column().Fill(new ColorF(0.88f, 0.9f, 0.98f)).Radius(6).Padding(8).Begin())
+            using (ui.Column().Fill(new ColorF(0.88f, 0.9f, 0.98f)).Radius(6).Pad(8).Begin())
             {
                 ui.Text("2 fr").FontSize(12).TextColor(ink);
             }
 
-            using (ui.Row().CellSpan(3).Fill(card).Radius(6).Padding(8).AlignItems(Align.Center).Begin())
+            using (ui.Row().CellSpan(3).Fill(card).Radius(6).Pad(8).AlignItems(Align.Center).Begin())
             {
                 ui.Text("Footer spans three columns, 48 px tall").FontSize(12).TextColor(muted);
             }

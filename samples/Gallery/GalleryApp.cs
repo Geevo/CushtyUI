@@ -126,7 +126,7 @@ public sealed partial class GalleryApp : ComponentApp
             Edges pagePadding = ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
             using (Column().FillHeight().Grow().Clip())
             using (Column(id: (int)_page + 1000)
-                .FillWidth().Grow().Padding(pagePadding).ItemsCenter().ScrollY()
+                .FillWidth().Grow().Pad(pagePadding).ItemsCenter().ScrollY()
                 .Scrollbars()
                 .Morph(1).Transition(PageTransition()))
             using (Column().MaxWidth(1060).FillWidth().Gap(28))

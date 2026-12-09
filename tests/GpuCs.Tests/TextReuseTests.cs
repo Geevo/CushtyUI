@@ -14,7 +14,7 @@ public class TextReuseTests
         private const int Rows = 10_000;
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(20);
+            ui.Root.Fill(ui.Theme.Background).Pad(20);
             using var rows = ui.Column().Id("list").Role(Role.List).Label("Rows")
                 .Height(400).Virtualize(Rows, 30).Scrollbars().Begin();
             for (int i = rows.First; i < rows.End; i++)
@@ -110,7 +110,7 @@ public class TextReuseTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(10);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
             ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
             using (ui.Column().Begin())
             {

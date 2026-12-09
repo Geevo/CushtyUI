@@ -23,7 +23,7 @@ public static partial class UiComponents
             .Direction(Axis.Row)
             .AlignItems(Align.Center);
         using (badge.Begin())
-        using (ui.Row(id: 1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill))
+        using (ui.Row(id: 1).Gap(6).AlignItems(Align.Center).Pad(8, 2).MinHeight(20).Radius(10).Fill(fill))
         {
             ui.Box(id: 1).Size(6, 6).Radius(3)
                 .Fill(color.ReadableOn(theme.Surface, 3).ReadableOn(theme.Background, 3))

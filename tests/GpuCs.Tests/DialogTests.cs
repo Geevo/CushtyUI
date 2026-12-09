@@ -401,7 +401,7 @@ public class DialogTests
         private readonly TextEditor _name = new("Note"), _note = new() { Multiline = true };
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
+            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
             ui.TextField(_name).Id("name").Label("Name");
             ui.TextField(_note).Id("note").Label("Note").Height(60);
             using (ui.Button("Menu", new SubMsg(3)).Id(3).Begin())
@@ -583,10 +583,10 @@ public class DialogTests
         protected override void Render(Ui<PaletteMsg> ui)
         {
             // Two small buttons side by side, crowding each other: under a dialog, they can't be clicked.
-            using (ui.Row(id: 1).Padding(20).Gap(2))
+            using (ui.Row(id: 1).Pad(20).Gap(2))
             {
-                ui.Button("A", new PaletteMsg(1)).Id(1).Size(16, 16).Padding(0);
-                ui.Button("B", new PaletteMsg(2)).Id(2).Size(16, 16).Padding(0);
+                ui.Button("A", new PaletteMsg(1)).Id(1).Size(16, 16).Pad(0);
+                ui.Button("B", new PaletteMsg(2)).Id(2).Size(16, 16).Pad(0);
             }
 
             using (ui.Dialog(id: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
@@ -642,7 +642,7 @@ public class DialogTests
                 ui.Box(id: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
             }
 
-            using (ui.Dialog(id: 2, label: "Code").Width(360).Height(380).Padding(0).DialogTop(10))
+            using (ui.Dialog(id: 2, label: "Code").Width(360).Height(380).Pad(0).DialogTop(10))
             {
                 ui.Text("Over the list", id: 1);
             }
@@ -831,7 +831,7 @@ public class DialogTests
         private readonly RichTextState _rich = new();
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
+            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
             ui.Button("Rename", new SubMsg(1, 1)).Id(1);
             ui.Button("Delete", new SubMsg(1, 2)).Id(2);
             ui.Button("About", new SubMsg(1, 3)).Id(3);
@@ -893,7 +893,7 @@ public class DialogTests
                 ui.Box(id: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
             }
 
-            Element<PaletteMsg> dialog = ui.Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Padding(0);
+            Element<PaletteMsg> dialog = ui.Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Pad(0);
             if (Top > 0)
             {
                 dialog.DialogTop(Top);

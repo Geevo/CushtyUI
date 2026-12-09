@@ -130,7 +130,7 @@ public class InternationalTextTests
     {
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(20);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(20);
             using (ui.Column(id: 1, role: Role.Group, label: "Code").Width(400))
             {
                 var style = new RichTextStyle { CodeFill = new ColorF(0, 0, 0, 1) };
@@ -174,7 +174,7 @@ public class InternationalTextTests
     {
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(20);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(20);
             ui.Text("שלום.txt", id: 1, role: Role.Group, label: "Name")
                 .Width(400)
                 .TextColor(new ColorF(1, 1, 1, 1));

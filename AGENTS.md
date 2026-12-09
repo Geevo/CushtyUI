@@ -71,7 +71,7 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
   command; a field that keeps its own value needs none.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
-  `using (ui.Card(Axis.Row).Gap(12).Padding(16)) { ... }`.
+  `using (ui.Card(Axis.Row).Gap(12).Pad(16)) { ... }`.
   A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`.
 - An element is known by the line that made it, so most need no id. Give one to a loop's rows that can be added,
   removed or moved (`id: order.Id`), to anything found by name (`ui.Focus("email")`, `.LabelledBy("label")`), and
@@ -81,6 +81,9 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
   goes after a colon in the hole and a culture first, `ui.Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
+- Padding is `.Pad(12)`, `.Pad(12, 8)`, `.PadX(12)` and `.PadY(8)`, one side `.Pad(new Edges(Top: 8))`. A fixed
+  value takes the short form (`.ItemsCenter()`, `.SelfStart()`, `.ScrollY()`, `.Muted()`), a value worked out
+  from state the long one (`.AlignItems(align)`).
 - A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.

@@ -228,7 +228,7 @@ public static class ElementChecks
                     "small-target",
                     $"is {bounds.Width:0} x {bounds.Height:0} px, under {MinTarget:0} x {MinTarget:0}, "
                         + $"and close to {ElementInspection.Describe(in near)}.",
-                    "give it Padding() or a MinWidth()/MinHeight() so it takes clicks over at least 24 x 24, "
+                    "give it Pad() or a MinWidth()/MinHeight() so it takes clicks over at least 24 x 24, "
                         + "or more space around it."));
             }
         }
@@ -1037,7 +1037,7 @@ public static class ElementChecks
             {
                 problems.Add(Problem(tree, element, "no-padding",
                     $"has {ElementInspection.Describe(in near)}{At(near)} {MathF.Max(0, inset):0} px from its edge.",
-                    "give it Padding() (12 to 16 is usual for a card), or the text a margin of its own."));
+                    "give it Pad() (12 to 16 is usual for a card), or the text a margin of its own."));
             }
         }
 

@@ -234,11 +234,11 @@ public class UiAnalyzerTests
     // in its parent and the run-time error named the parent.
     [Test]
     public Task AUsingRoundAnElementThatDoesntOpenIsFound() => Check("""
-        using (ui.Box(id: 1).Padding(8)) // GPUCS008
+        using (ui.Box(id: 1).Pad(8)) // GPUCS008
             ui.Text("in the parent, not the box").Id(1);
         using (ui.Box().Id(2).Fill(t.Surface)) // GPUCS008
             ui.Text("nor here").Id(1);
-        using (ui.Row(id: 3).Padding(8))
+        using (ui.Row(id: 3).Pad(8))
             ui.Text("in the row").Id(1);
         using (ui.Card(id: 4).Fill(t.Surface))
             ui.Text("in the card").Id(1);
@@ -255,7 +255,7 @@ public class UiAnalyzerTests
         """);
 
     [Test]
-    [Arguments("using (ui.Box().Padding(8))", "using (ui.Column().Padding(8))")]
+    [Arguments("using (ui.Box().Pad(8))", "using (ui.Column().Pad(8))")]
     [Arguments("using (ui.Box() /* panel */)", "using (ui.Column() /* panel */)")]
     [Arguments("using (ui.Box(id: 7).Direction(Axis.Row))", "using (ui.Column(id: 7).Direction(Axis.Row))")]
     [Arguments("using (ui.Banner(NoticeKind.Info, text: \"Notice\"))", null)]
@@ -307,7 +307,7 @@ public class UiAnalyzerTests
         ui.Box().Id(3).Begin(); // GPUCS009
         ui.BannerWithContent(NoticeKind.Info, id: 9); // GPUCS009
         ui.Text("a leaf opens nothing").Id(4);
-        ui.Box(id: 5).Padding(8);
+        ui.Box(id: 5).Pad(8);
         using (ui.Column(id: 6))
             ui.Text("closed by its using").Id(1);
         Element<M> open = ui.Row(id: 7);
@@ -323,7 +323,7 @@ public class UiAnalyzerTests
     [Test]
     public Task ASettingThatCanStayInTheChainIsFound() => Check("""
         ColorF? tint = _busy ? t.Accent : null;
-        Element<M> row = ui.Box(id: 1).Padding(8);
+        Element<M> row = ui.Box(id: 1).Pad(8);
         if (_busy) // GPUCS010
         {
             row.Center();

@@ -203,7 +203,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .MinHeight(30)
-            .Padding(10, 4)
+            .Pad(10, 4)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
@@ -230,7 +230,7 @@ public static partial class UiComponents
         Theme theme = ui.Theme;
         DateOnly shown = state.ShownMonth;
         using (ui.Popup(id: 3, role: Role.Dialog, label: "Calendar")
-            .Padding(8)
+            .Pad(8)
             .OnDismiss(default)
             .MatchAnchorWidth(false)
             .Part(ControlPart.FieldPopup, state))
@@ -262,7 +262,7 @@ public static partial class UiComponents
                         .FontSize(theme.FontSize - 2)
                         .TextColor(theme.MutedText)
                         .TextAlign(TextAlign.Center)
-                        .Padding(0, 2);
+                        .Pad(0, 2);
                 }
 
                 DateOnly today = state.EffectiveToday;
@@ -361,7 +361,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .MinHeight(30)
-            .Padding(6, 4)
+            .Pad(6, 4)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
@@ -407,7 +407,7 @@ public static partial class UiComponents
         float padHeight = Ui<TMsg>.ColorPadHeight;
         ColorF pure = ColorState.FromHsv(state.Hue, 1, 1);
         using (ui.Popup(id: 4, role: Role.Dialog, label: "Colour")
-            .Padding(12)
+            .Pad(12)
             .OnDismiss(default)
             .MatchAnchorWidth(false)
             .Part(ControlPart.FieldPopup, state))

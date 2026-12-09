@@ -67,7 +67,7 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
-        ui.Root.Padding(10).Gap(5);
+        ui.Root.Pad(10).Gap(5);
         ui.Box().Height(20);
         ui.Box().Height(30);
         ui.Box().Height(40).Width(100);
@@ -84,12 +84,12 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
-        using (ui.Column().Padding(0, 8, 0, 0))
+        using (ui.Column().Pad(0, 8, 0, 0))
         {
             ui.Box().Height(10);
         }
 
-        using (ui.Column().Padding(new Edges(Left: 12)))
+        using (ui.Column().Pad(new Edges(Left: 12)))
         {
             ui.Box().Height(10);
         }
@@ -141,7 +141,7 @@ public class ElementTreeTests
         ui.Reset(400, 500);
         using (ui.Row().Height(200))
         {
-            using (ui.Column().Grow().Padding(10))
+            using (ui.Column().Grow().Pad(10))
             {
                 using (ui.Column().MaxHeightOfParent(0.5f).Scroll(ScrollMode.Vertical))
                 {
@@ -256,7 +256,7 @@ public class ElementTreeTests
         var (tree, ui, _) = Make();
         ui.Reset(500, 500);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Row().Padding(8).Gap(4).Begin())
+        using (ui.Row().Pad(8).Gap(4).Begin())
         {
             ui.Box().Size(10, 30);
             ui.Box().Size(20, 10);
@@ -271,7 +271,7 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(200, 200);
-        using (ui.Column().Padding(10).FillWidth().Begin())
+        using (ui.Column().Pad(10).FillWidth().Begin())
         {
             ui.Box().Size(15, 15).Absolute(30, 40);
             ui.Box().Height(10);
@@ -422,7 +422,7 @@ public class ElementTreeTests
     private static void RenderGrid(Ui<Msg> ui, int rows, int cols, int highlight = -1, float wideCell = -1)
     {
         ui.Reset(1600, 1200);
-        ui.Root.Padding(8).Gap(2);
+        ui.Root.Pad(8).Gap(2);
         for (int row = 0; row < rows; row++)
         {
             using (ui.Row().Id(row).Gap(2).Height(20).Begin())
@@ -560,7 +560,7 @@ public class ElementTreeTests
 
         sink.ResetCounts();
         ui.Reset(400, 400);
-        ui.Root.Padding(20);
+        ui.Root.Pad(20);
         using (ui.Column().Id(1).Height(100).Animate(SpringSpec.Snappy).Begin())
         {
             ui.Box().Id(2).Height(10);
@@ -657,7 +657,7 @@ public class ElementTreeTests
         var (tree, ui, sink) = Make();
         tree.Motion = MotionMode.Off; // positions are read at once, not mid-spring
         ui.Reset(200, 200);
-        using (ui.Column().Id(1).Padding(10).Begin()) // transparent container: not drawn, still hit-testable
+        using (ui.Column().Id(1).Pad(10).Begin()) // transparent container: not drawn, still hit-testable
         {
             ui.Box().Id(2).Height(20).Fill(new ColorF(1, 0, 0));
             ui.Box().Id(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
@@ -672,7 +672,7 @@ public class ElementTreeTests
 
         // Move the green box before the red one: paint order and positions follow.
         ui.Reset(200, 200);
-        using (ui.Column().Id(1).Padding(10).Begin())
+        using (ui.Column().Id(1).Pad(10).Begin())
         {
             ui.Box().Id(3).Height(20).Fill(new ColorF(0, 1, 0)).Border(1, ColorF.White);
             ui.Box().Id(2).Height(20).Fill(new ColorF(1, 0, 0));

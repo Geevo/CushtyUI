@@ -38,7 +38,7 @@ public static class TreeRenderer
             .Direction(Axis.Column)
             .FillWidth()
             .Grow()
-            .Padding(4)
+            .Pad(4)
             .Virtualize(count, MathF.Max(1, state.RowHeight))
             .Scrollbars()
             .Part(ControlPart.Tree, state)
@@ -71,7 +71,7 @@ public static class TreeRenderer
         bool selected = index == state.Selected;
         Element<TMsg> item = ui.Box(id: row.Id >= 0 ? row.Id : index)
             .Direction(Axis.Row)
-            .Padding(new Edges(0, 0, 8, 0))
+            .Pad(new Edges(0, 0, 8, 0))
             .Gap(4)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))

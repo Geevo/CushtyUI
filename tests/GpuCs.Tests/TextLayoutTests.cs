@@ -184,7 +184,7 @@ public class TextLayoutTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).Padding(20).Gap(8).AlignItems(Align.Start))
+            using (ui.Column(id: 1).Pad(20).Gap(8).AlignItems(Align.Start))
             {
                 ui.Text("What should we build", id: 2).FontSize(30);
                 ui.Text("What should we build?", id: 3).FontSize(30).LetterSpacing(-0.75f);

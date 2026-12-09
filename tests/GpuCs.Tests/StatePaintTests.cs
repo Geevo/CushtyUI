@@ -23,7 +23,7 @@ public class StatePaintTests
         protected override void Render(Ui<int> ui)
         {
             Renders++;
-            ui.Root.Fill(Black).Padding(20).Gap(20);
+            ui.Root.Fill(Black).Pad(20).Gap(20);
             ui.Text("WWWW", id: 1, role: Role.Button, label: "Link")
                 .FontSize(32).TextColor(Red).HoverTextColor(Green).OnClick(1);
             ui.Box(id: 2, role: Role.Button, label: "Card")

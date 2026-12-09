@@ -37,7 +37,7 @@ public class ToggleTests
         protected override void Render(Ui<SwitchMsg> ui)
         {
             ui.Root.Fill(ColorF.FromRgb(0xffffff));
-            using (ui.Row(id: "row").Padding(20))
+            using (ui.Row(id: "row").Pad(20))
             {
                 ui.Switch(On, new SwitchMsg(1), id: "switch", label: "Grouping", style: Small);
             }
@@ -118,7 +118,7 @@ public class ToggleTests
         {
             ui.Root.Fill(ColorF.FromRgb(0xffffff));
             ColorF warning = ColorF.FromRgb(0xff0000);
-            using (ui.Column(id: "column").Padding(20).Gap(8))
+            using (ui.Column(id: "column").Pad(20).Gap(8))
             {
                 ui.Checkbox("Replace the file", true, new SwitchMsg(1), id: "replace").TextColor(warning);
                 ui.Radio("Replace the file", true, new SwitchMsg(2), id: "radio").TextColor(warning);

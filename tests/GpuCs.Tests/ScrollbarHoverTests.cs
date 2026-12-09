@@ -25,7 +25,7 @@ public class ScrollbarHoverTests
     {
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             using (ui.Column(id: 1, role: Role.List, label: "Files")
                 .Size(200, 300)
                 .Scroll(ScrollMode.Vertical)
@@ -110,10 +110,10 @@ public class ScrollbarHoverTests
     {
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             using (ui.Column(id: 1, role: Role.List, label: "Code")
                 .Size(200, 300)
-                .Padding(8)
+                .Pad(8)
                 .Scroll(ScrollMode.Vertical)
                 .Scrollbars(gutter: gutter))
             {
@@ -160,7 +160,7 @@ public class ScrollbarHoverTests
     {
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             using (ui.Column(id: 1, role: Role.List, label: "Code")
                 .Size(200, 300)
                 .Scroll(ScrollMode.Both)
@@ -207,10 +207,10 @@ public class ScrollbarHoverTests
         {
             float room = 6 + (2 * Compositing.Scrollbars.Inset);
             Edges padding = Gutter ? default : new Edges(0, 0, room, room);
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             using (ui.Column(id: 1, role: Role.List, label: "Code")
                 .Size(200, 300)
-                .Padding(padding)
+                .Pad(padding)
                 .Scroll(ScrollMode.Both)
                 .Fill(Black)
                 .Scrollbars(gutter: Gutter))
@@ -249,7 +249,7 @@ public class ScrollbarHoverTests
 
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             Element<int> pane = layout switch
             {
                 "grid" => ui.Grid(id: 1, role: Role.List, label: "Pane").Columns(1),
@@ -313,7 +313,7 @@ public class ScrollbarHoverTests
     {
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             using (ui.Column(id: "down", role: Role.List, label: "Down")
                 .Size(200, 200)
                 .Scroll(ScrollMode.Vertical)
@@ -359,7 +359,7 @@ public class ScrollbarHoverTests
 
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(Black).Padding(20);
+            ui.Root.Fill(Black).Pad(20);
             float width = Wide ? 380 : 200;
             using (ui.Column(id: "down", role: Role.List, label: "Down")
                 .Size(width, 200)

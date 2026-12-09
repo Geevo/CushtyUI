@@ -164,7 +164,7 @@ public class EffectsTests
         bool raised = false;
         static void Card(Ui<Msg> ui, bool up)
         {
-            ui.Root.Padding(40).Fill(new ColorF(0.93f, 0.94f, 0.96f));
+            ui.Root.Pad(40).Fill(new ColorF(0.93f, 0.94f, 0.96f));
             ui.Box().Size(120, 80).Radius(10).Animate(SpringSpec.Smooth)
                 .LinearGradient(
                     up ? new ColorF(0.3f, 0.55f, 1f) : new ColorF(0.9f, 0.9f, 0.9f),
@@ -202,7 +202,7 @@ public class EffectsTests
         bool shadow = true;
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(40).Fill(ColorF.White);
+            ui.Root.Pad(40).Fill(ColorF.White);
             Element<Msg> box = ui.Box().Size(100, 60).Fill(ColorF.White).Animate(SpringSpec.Smooth);
             if (shadow)
             {
@@ -231,7 +231,7 @@ public class EffectsTests
         bool raised = false;
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(24).Gap(16).Fill(new ColorF(0.93f, 0.94f, 0.96f));
+            ui.Root.Pad(24).Gap(16).Fill(new ColorF(0.93f, 0.94f, 0.96f));
             using (ui.Row().Gap(16).Begin())
             {
                 for (int i = 0; i < 6; i++)
@@ -298,7 +298,7 @@ public class EffectsTests
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    using (ui.Row().Id(i).Height(32).Gap(8).Padding(4).Begin())
+                    using (ui.Row().Id(i).Height(32).Gap(8).Pad(4).Begin())
                     {
                         ui.Icon(Icons.All[i % Icons.All.Length])
                             .Size(24, 24)
@@ -361,7 +361,7 @@ public class EffectsTests
         var black = new ColorF(0, 0, 0);
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(10).Fill(ColorF.White);
+            ui.Root.Pad(10).Fill(ColorF.White);
             ui.Box().Size(8, 20).Stripes(red, black, 1);
             ui.Box().Size(8, 20).Stripes(red, black, 2);
         });
@@ -384,7 +384,7 @@ public class EffectsTests
         var red = new ColorF(1, 0, 0);
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(10).Fill(ColorF.White);
+            ui.Root.Pad(10).Fill(ColorF.White);
             ui.Box().Width(16).Height(16).Gradient(GradientFill.Checker(red, ColorF.Transparent, 4));
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 60, Height = 60 });
@@ -532,7 +532,7 @@ public class EffectsTests
     {
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(20).Fill(ColorF.White);
+            ui.Root.Pad(20).Fill(ColorF.White);
             box(ui);
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 160, Height = 100 });

@@ -15,7 +15,7 @@ public class AxisDragTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(40).Gap(8);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(40).Gap(8);
             using (ui.Row()
                 .Id(1)
                 .Width(400)
@@ -100,7 +100,7 @@ public class AxisDragTests
     {
         protected override void Render(Ui<SubMsg> ui)
         {
-            using (ui.Column(id: 1).FillWidth().FillHeight().Padding(80).Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1).FillWidth().FillHeight().Pad(80).Scroll(ScrollMode.Vertical))
             {
                 using (ui.Column(id: 1, label: "List").Width(300).Height(200).Scroll(ScrollMode.Vertical))
                 using (ui.Column(id: 1).FillWidth().OnDrop(new SubMsg(1)))

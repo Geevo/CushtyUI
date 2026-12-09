@@ -39,9 +39,9 @@ internal sealed partial class CardMenuApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Theme theme = ui.Theme;
-        using (ui.Column(id: 1).FillWidth().FillHeight().Padding(40).Justify(Justify.End))
+        using (ui.Column(id: 1).FillWidth().FillHeight().Pad(40).Justify(Justify.End))
         {
-            using (ui.Column(id: 2).Width(220).Padding(12).Fill(theme.Surface).Border(1, theme.Border))
+            using (ui.Column(id: 2).Width(220).Pad(12).Fill(theme.Surface).Border(1, theme.Border))
             {
                 using (ui.Row(id: 3).Gap(8))
                 {
@@ -49,7 +49,7 @@ internal sealed partial class CardMenuApp : UiApp
                     using (ui.Row(id: 5, role: Role.Button, label: "Dictate").Size(32))
                     {
                         using (ui.Popup(PopupPlacement.AboveEnd, id: 6, role: Role.Dialog, label: "Set up voice input")
-                            .Width(300).Padding(14))
+                            .Width(300).Pad(14))
                         {
                             ui.Text("Voice input needs a speech model and a microphone.", id: 7).Wrap();
                         }
@@ -151,7 +151,7 @@ public class PopupPlacementTests
         var tree = new ElementTree<Msg>(new CompositorSink());
         var ui = new Ui<Msg>();
         ui.Reset(400, 300);
-        ui.Root.Padding(10).AlignItems(Align.End);
+        ui.Root.Pad(10).AlignItems(Align.End);
         ui.Spacer();
         using (ui.Box().Id(2).Width(60).Height(30).Begin())
         using (ui.Popup().Id(3).Width(200).Begin())

@@ -31,9 +31,9 @@ public class StockControlsCheckTests
         var app = new SceneApp(ui =>
         {
             Theme theme = ui.Theme;
-            using (ui.Column().Id(1).Grow().Fill(theme.Background).Padding(16).Scroll().Begin())
+            using (ui.Column().Id(1).Grow().Fill(theme.Background).Pad(16).Scroll().Begin())
             using (ui.Column().Id(onCard ? 2 : 3)
-                .Gap(12).Padding(12)
+                .Gap(12).Pad(12)
                 .Fill(onCard ? theme.Surface : default).Radius(8)
                 .Begin())
             {
@@ -164,7 +164,7 @@ public class StockControlsCheckTests
         };
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Padding(16).Gap(12).Begin())
+            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(16).Gap(12).Begin())
             {
                 using (ui.Row().Id(1).Gap(8).Begin())
                 {
@@ -174,7 +174,7 @@ public class StockControlsCheckTests
                     }
                 }
 
-                using (ui.Column().Id(2).Padding(12).Fill(ui.Theme.Surface).Radius(8).Begin())
+                using (ui.Column().Id(2).Pad(12).Fill(ui.Theme.Surface).Radius(8).Begin())
                 using (var rows = ui.Table(table, kinds.Length, Msg.None).Begin())
                 {
                     for (int row = rows.First; row < rows.End; row++)

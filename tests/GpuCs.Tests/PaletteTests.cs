@@ -31,7 +31,7 @@ public class PaletteTests
 
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
+            ui.Root.Pad(20).Gap(8).Fill(ui.Theme.Background);
             ui.Button("Commands", OpenMessage, id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
             ui.CommandPalette(Palette, _commands, CloseMessage, id: 2);
         }
@@ -280,7 +280,7 @@ public class PaletteTests
 
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Padding(20).Fill(ui.Theme.Background);
+            ui.Root.Pad(20).Fill(ui.Theme.Background);
             ui.CommandPalette(Palette, Commands, -1, id: 1);
         }
 
@@ -436,7 +436,7 @@ public class PaletteTests
                 {
                     using (ui.Column(id: 5).Size(100, 30).Absolute(20, 60))
                     {
-                        using (ui.Popup(id: 1).Padding(12).OnDismiss(-1))
+                        using (ui.Popup(id: 1).Pad(12).OnDismiss(-1))
                         {
                             ui.Text("In a popup").Id(1);
                         }

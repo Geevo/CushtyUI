@@ -22,7 +22,7 @@ internal sealed class InspectedApp : UiApp<InsMsg>
 
     protected override void Render(Ui<InsMsg> ui)
     {
-        ui.Root.Padding(20).Gap(10).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1));
+        ui.Root.Pad(20).Gap(10).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1));
         RowLine = NextLine();
         using (ui.Row().Id(1).Gap(8).Begin())
         {
@@ -42,7 +42,7 @@ internal sealed class InspectedApp : UiApp<InsMsg>
     private void Badge(Ui<InsMsg> ui)
     {
         BadgeLine = NextLine();
-        ui.Box().Id(3).Morph(5).Padding(12, 4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
+        ui.Box().Id(3).Morph(5).Pad(12, 4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
             .Fill(new ColorF(1, 0, 0, 0.5f)).Label("Badge");
     }
 

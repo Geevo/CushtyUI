@@ -32,7 +32,7 @@ OPTIONAL = [
     ("Width", "Length", "value"), ("Height", "Length", "value"), ("Size", "Length", "value"),
     ("MinWidth", "float", "value"), ("MaxWidth", "float", "value"), ("MinHeight", "float", "value"),
     ("MaxHeight", "float", "value"), ("MaxWidthOfParent", "float", "value"), ("MaxHeightOfParent", "float", "value"),
-    ("Shrink", "bool", "value"), ("Padding", "Edges", "value"), ("Margin", "Edges", "value"),
+    ("Shrink", "bool", "value"), ("Pad", "Edges", "value"), ("Margin", "Edges", "value"),
     ("Gap", "float", "value"), ("AlignItems", "Align", "value"), ("Justify", "Justify", "value"),
     ("AlignSelf", "Align", "value"), ("Columns", "int", "value"), ("Pin", "PinPosition", "value"),
     ("Fill", "ColorF", "value"), ("Gradient", "GradientFill", "value"), ("HoverFill", "ColorF", "value"),

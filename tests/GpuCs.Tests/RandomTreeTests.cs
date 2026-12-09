@@ -113,23 +113,23 @@ public partial class RandomTreeTests
             return node.Kind switch
             {
                 NodeKind.Row => ui.Row(id: node.Id)
-                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
+                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Pad(node.Padding)
                     .Gap(node.Gap)
                     .Fill(paint),
                 NodeKind.WrapRow => ui.Row(id: node.Id)
-                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
+                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Pad(node.Padding)
                     .Gap(node.Gap).WrapItems()
                     .Fill(paint),
                 NodeKind.Card => ui.Card(id: node.Id)
                     .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow)
-                    .Padding(node.Padding).Gap(node.Gap),
+                    .Pad(node.Padding).Gap(node.Gap),
                 NodeKind.Scroller => ui.Column(id: node.Id)
-                    .Width(width ?? Length.Auto).Height(height ?? 120).Grow(node.Grow).Padding(node.Padding)
+                    .Width(width ?? Length.Auto).Height(height ?? 120).Grow(node.Grow).Pad(node.Padding)
                     .Gap(node.Gap)
                     .Scroll(ScrollMode.Vertical)
                     .Fill(paint),
                 _ => ui.Column(id: node.Id)
-                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Padding(node.Padding)
+                    .Width(width ?? Length.Auto).Height(height ?? Length.Auto).Grow(node.Grow).Pad(node.Padding)
                     .Gap(node.Gap)
                     .Fill(paint),
             };

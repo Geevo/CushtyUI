@@ -623,7 +623,7 @@ public class ListRowsTests
             using (ui.Column().Id(1).Width(300).Height(Height).Begin())
             {
                 using (var rows = ui.Column().Id("chat")
-                    .FillWidth().Grow().Padding(8).Gap(4)
+                    .FillWidth().Grow().Pad(8).Gap(4)
                     .Virtualize(Rows, new SubMsg(0)).StickToEnd().Begin())
                 {
                     for (int i = rows.First; i < rows.End; i++)

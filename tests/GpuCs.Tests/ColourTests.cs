@@ -103,7 +103,7 @@ public class ColourTests
         ColorF? set = null;
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(20).Gap(8).Fill(ui.Theme.Background);
+            ui.Root.Pad(20).Gap(8).Fill(ui.Theme.Background);
             ui.Icon(GpuCs.UI.Icons.Menu).Id(1).Size(24, 24).Label("Drag to reorder");
             Element<Msg> faint = ui.Icon(GpuCs.UI.Icons.Close).Id(2).Size(24, 24).Label("Close");
             if (set is { } colour)
@@ -173,7 +173,7 @@ public class ColourTests
             {
                 ui.Box(id: 2).Height(50).FillWidth().Fill(banner);
                 ui.Box(id: 3).FillWidth().Grow().Fill(ui.Theme.Background);
-                using (ui.Row(id: 4).Height(40).FillWidth().Padding(12, 0).AlignItems(Align.Center).Absolute(0, 0))
+                using (ui.Row(id: 4).Height(40).FillWidth().Pad(12, 0).AlignItems(Align.Center).Absolute(0, 0))
                 {
                     ui.Text("Northwind Code").TextColor(new ColorF(1, 1, 1, 1));
                 }

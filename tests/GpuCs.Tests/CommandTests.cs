@@ -30,7 +30,7 @@ internal sealed class CommandApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        ui.Root.Padding(16).Gap(8);
+        ui.Root.Pad(16).Gap(8);
         using (ui.Tabs().Label("Sections").Begin())
         {
             for (int tab = 0; tab < 3; tab++)
@@ -65,7 +65,7 @@ internal sealed class QuietFieldApp : UiApp
         Renders++;
         ShownItemsPerPage = ItemsPerPage.Value;
         ShownVolume = Volume.Value;
-        ui.Root.Padding(16).Gap(8);
+        ui.Root.Pad(16).Gap(8);
         ui.NumberField(ItemsPerPage, label: "Items per page").Width(130);
         ui.Slider(Volume, label: "Volume").Width(200);
     }
@@ -173,7 +173,7 @@ internal sealed class BackgroundWorkApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        ui.Root.Padding(16).Gap(8);
+        ui.Root.Pad(16).Gap(8);
         ui.Button("Open", OpenCommand);
         ui.Button("Refresh", RefreshCommand);
         ui.Button("Hang", HangCommand);
@@ -215,7 +215,7 @@ internal sealed class AsyncCommandApp : UiApp
     protected override void Render(Ui<Command> ui)
     {
         Shown = _status;
-        ui.Root.Padding(16).Gap(8);
+        ui.Root.Pad(16).Gap(8);
         ui.Button("Load", LoadCommand);
         ui.Text(_status);
     }
@@ -291,7 +291,7 @@ internal sealed class InviteApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        ui.Root.Padding(16).Gap(8);
+        ui.Root.Pad(16).Gap(8);
         Page.Render(ui);
     }
 }

@@ -29,7 +29,7 @@ public class TextTreeTests
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        ui.Text("hello").FontSize(10).Padding(4);
+        ui.Text("hello").FontSize(10).Pad(4);
         tree.Update(ui, 0);
         RectF bounds = tree.LayoutRect(tree.ChildAt(ElementTree<Msg>.RootVisualId, 0));
         await Assert.That(bounds.Width).IsEqualTo(25f + 8);  // 5 chars × 5 px + padding
@@ -593,7 +593,7 @@ public class TextTreeTests
 
     private static void JournalPage(Ui<Msg> ui)
     {
-        ui.Root.Padding(8);
+        ui.Root.Pad(8);
         using (ui.Column().Id(1).Width(294).Height(400).Scroll().Begin())
         {
             using (ui.Paragraph().Id(2).Wrap().Begin())
@@ -609,7 +609,7 @@ public class TextTreeTests
     // A line a span, coloured each, as highlighted code is: each span is a visual of its own.
     private static void SpannedJournalPage(Ui<Msg> ui)
     {
-        ui.Root.Padding(8);
+        ui.Root.Pad(8);
         using (ui.Column().Id(1).Width(294).Height(400).Scroll().Begin())
         {
             using (ui.Paragraph().Id(2).Wrap().Begin())
@@ -872,7 +872,7 @@ public class TextTreeTests
         int renders = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(16).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(16).Gap(8).Begin())
             {
                 ui.Button("Refresh", Msg.Toggle).Id(1);
                 ui.Text($"{renders++} renders").Id(2);

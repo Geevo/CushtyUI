@@ -14,7 +14,7 @@ public class HeadlessOutputTests
     {
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(8).Begin())
             {
                 ui.Button("Send", Msg.None).Id(1);
                 ui.Button("Discard", Msg.None).Id(2);
@@ -123,7 +123,7 @@ public class HeadlessOutputTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(20).Label("Plan").Begin())
+            using (ui.Column().Id(1).Pad(20).Label("Plan").Begin())
             {
                 ui.Text("Plan").Id(1);
                 ui.Text("Pro, $12 a month").Id(2);

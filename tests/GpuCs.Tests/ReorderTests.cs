@@ -17,7 +17,7 @@ public class ReorderTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(40);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(40);
             int dragged = Drag.Active ? (int)Drag.Payload : -1;
             var drop = new SubMsg(1);
             int gap = dragged < 0 ? -1 : ui.DropSlot(drop, Order.IndexOf(dragged));

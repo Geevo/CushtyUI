@@ -121,7 +121,7 @@ public class ImageTests
         // In a window: nothing drawn, laid out at its fixed size only, and the dump says so.
         using var host = Host(ui =>
         {
-            ui.Root.Padding(10).Gap(10);
+            ui.Root.Pad(10).Gap(10);
             ui.Image(broken).Id(1).Width(100).Label("Broken");
             ui.Image(TestImages.Badge).Id(2).Label("Badge");
         }, gpu: false);
@@ -139,7 +139,7 @@ public class ImageTests
         using ImageSource photo = ImageSource.Load(TestImages.PathOf("photo.jpg"));
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(0).AlignItems(Align.Start);
+            ui.Root.Pad(0).AlignItems(Align.Start);
             ui.Image(photo).Id(1).Width(150).Label("Photo");     // height from the aspect ratio
             ui.Image(photo).Id(2).Height(50).Label("Photo 2");   // width from the aspect ratio
             ui.Image(photo).Id(3).MaxWidth(120).Label("Photo 3"); // natural size scaled down, aspect kept
@@ -204,7 +204,7 @@ public class ImageTests
     internal static void Gallery(Ui<Msg> ui)
     {
         ColorF frame = new(0.2f, 0.21f, 0.26f);
-        ui.Root.Padding(12).Gap(10);
+        ui.Root.Pad(12).Gap(10);
         using (ui.Row().Gap(10).Begin())
         {
             ui.Image(TestImages.Photo).Size(120, 60).Fill(frame).Fit(ImageFit.Contain);

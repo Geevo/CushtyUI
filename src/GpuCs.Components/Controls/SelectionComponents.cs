@@ -32,7 +32,7 @@ public static partial class UiComponents
         if (droplet)
         {
             // The list clips what scrolls, and the droplet's spring and stretch carry it past the first and last tab.
-            list.Padding(Ui<TMsg>.DropletRoom, 0);
+            list.Pad(Ui<TMsg>.DropletRoom, 0);
         }
 
         if (look != TabLook.Sidebar)
@@ -73,7 +73,7 @@ public static partial class UiComponents
         bool droplet = parent.DropletTabs;
         ColorF foreground = selected ? theme.Text : theme.MutedText;
         Element<TMsg> tab = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Padding(droplet ? 16 : 12, 8)
+            .Pad(droplet ? 16 : 12, 8)
             .Radius(droplet ? 999 : theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)
@@ -112,7 +112,7 @@ public static partial class UiComponents
         ColorF fill = selected ? theme.Accent.WithAlpha(tint) : ColorF.Transparent;
         Element<TMsg> tab = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Gap(10)
-            .Padding(10, 9)
+            .Pad(10, 9)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
             .Fill(fill)
@@ -153,7 +153,7 @@ public static partial class UiComponents
         ColorF track = glass ? theme.Pressed : ColorF.Over(theme.Background, theme.Pressed);
         return ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Gap(2)
-            .Padding(2)
+            .Pad(2)
             .Radius(theme.Radius + 2)
             .Fill(track)
             .Role(Role.RadioGroup)
@@ -197,7 +197,7 @@ public static partial class UiComponents
         }
 
         Element<TMsg> segment = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Padding(12, 5)
+            .Pad(12, 5)
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)

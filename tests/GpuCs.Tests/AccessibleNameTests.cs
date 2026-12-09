@@ -16,7 +16,7 @@ internal sealed class NamingApp : UiApp<SMsg>
 
     protected override void Render(Ui<SMsg> ui)
     {
-        ui.Root.Padding(8).Gap(4);
+        ui.Root.Pad(8).Gap(4);
         // Two copies of one component: both use the key "label", and each slider finds the one in its own row.
         using (ui.Row().Id(1).Gap(4).Begin())
         {
@@ -158,9 +158,9 @@ public class AccessibleNameTests
         var app = new SceneApp(ui =>
         {
             Theme theme = ui.Theme;
-            using (ui.Column().Id(1).Padding(20).Gap(12).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(12).Begin())
             {
-                using (ui.Column().Id(1).Padding(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border).Begin())
+                using (ui.Column().Id(1).Pad(16).Gap(8).Fill(theme.Surface).Border(1, theme.Border).Begin())
                 {
                     ui.Text("Ingredients").Id(1).Bold();
                     ui.Text("Flour, 200 g").Id(2);
@@ -178,7 +178,7 @@ public class AccessibleNameTests
                     ui.Text("None yet").Id(2);
                 }
 
-                using (ui.Column().Id(4).Padding(16).Fill(theme.Surface).Begin())
+                using (ui.Column().Id(4).Pad(16).Fill(theme.Surface).Begin())
                 {
                     ui.Text("Alone").Id(1).Bold();
                 }

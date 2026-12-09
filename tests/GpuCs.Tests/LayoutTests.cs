@@ -244,7 +244,7 @@ public class LayoutTests
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Column().Id(1).Scroll().Grow().Padding(10).Begin())
+                using (ui.Column().Id(1).Scroll().Grow().Pad(10).Begin())
                 using ((fixedHeight ? ui.Column().Id(1).Height(400) : ui.Column().Id(1)).Gap(10).Begin())
                 {
                     using (ui.Column().Id(1).Share().Role(Role.Group).Label("Short").Begin())
@@ -354,7 +354,7 @@ public class LayoutTests
         protected override void Render(Ui<SubMsg> ui)
         {
             Table.ScrollSideways = Sideways;
-            ui.Root.Fill(ui.Theme.Background).Padding(10).Gap(10);
+            ui.Root.Fill(ui.Theme.Background).Pad(10).Gap(10);
             // A label that grows to push the price to the end, in a box too narrow for both.
             using (ui.Row().Id(1).Width(BoxWidth).Gap(8).Begin())
             {

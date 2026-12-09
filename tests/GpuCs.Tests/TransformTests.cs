@@ -37,7 +37,7 @@ public class TransformTests
         using (ui.Column()
             .Absolute(16, 16).Size(110, 60)
             .Fill(Card).Radius(8).Border(1, Edge)
-            .Padding(8).Translate(4.5f, 3.25f).Begin())
+            .Pad(8).Translate(4.5f, 3.25f).Begin())
         {
             ui.Text("Translated").FontSize(13).TextColor(Ink);
         }
@@ -45,7 +45,7 @@ public class TransformTests
         using (ui.Column()
             .Absolute(170, 20).Size(70, 34)
             .Fill(Card).Radius(6)
-            .Padding(6).Scale(1.6f).Shadow(0, 2, 6, ShadowInk).Begin())
+            .Pad(6).Scale(1.6f).Shadow(0, 2, 6, ShadowInk).Begin())
         {
             ui.Text("Scale 1.6").FontSize(11).TextColor(Ink);
         }
@@ -53,7 +53,7 @@ public class TransformTests
         using (ui.Row()
             .Absolute(24, 110).Size(150, 56)
             .Fill(Card).Radius(10).Border(2, Edge)
-            .Padding(10).Gap(8).AlignItems(Align.Center)
+            .Pad(10).Gap(8).AlignItems(Align.Center)
             .Rotate(15).Shadow(0, 4, 12, ShadowInk).Begin())
         {
             ui.Icon(Icons.Heart).Size(24, 24).TextColor(new ColorF(0.95f, 0.3f, 0.4f));
@@ -63,7 +63,7 @@ public class TransformTests
         using (ui.Column()
             .Absolute(300, 100).Size(90, 36)
             .Fill(Edge).Radius(4)
-            .Padding(8).Rotate(90).TransformOrigin(0, 0).Translate(30, 0).Begin())
+            .Pad(8).Rotate(90).TransformOrigin(0, 0).Translate(30, 0).Begin())
         {
             ui.Text("Quarter").FontSize(12).TextColor(ColorF.White);
         }
@@ -71,8 +71,8 @@ public class TransformTests
         using (ui.Column()
             .Absolute(200, 140).Size(110, 70)
             .Fill(new ColorF(0.2f, 0.75f, 0.5f)).Radius(12)
-            .Padding(10).Rotate(-20).Begin())
-        using (ui.Column().Size(50, 24).Fill(Card).Radius(12).Padding(4).Scale(1.3f).Rotate(20).Begin())
+            .Pad(10).Rotate(-20).Begin())
+        using (ui.Column().Size(50, 24).Fill(Card).Radius(12).Pad(4).Scale(1.3f).Rotate(20).Begin())
         {
             ui.Text("Nest").FontSize(11).TextColor(Ink);
         }
@@ -80,7 +80,7 @@ public class TransformTests
         using (ui.Row()
             .Absolute(206, 226).Size(180, 62)
             .LinearGradient(new ColorF(1f, 0.85f, 0.6f), new ColorF(0.95f, 0.55f, 0.65f), 90)
-            .Radius(10).Padding(8).Gap(8).AlignItems(Align.Center).Rotate(-8).Begin())
+            .Radius(10).Pad(8).Gap(8).AlignItems(Align.Center).Rotate(-8).Begin())
         {
             ui.Image(TestImages.Photo).Size(56, 40).Radius(6).Label("Photo");
             using (ui.Paragraph().Width(96).Wrap().Begin())
@@ -95,7 +95,7 @@ public class TransformTests
         using (ui.Column()
             .Absolute(16, 200).Size(160, 84)
             .Fill(Scenes.Panel).Radius(8)
-            .Padding(8).Gap(6).Scroll().Begin())
+            .Pad(8).Gap(6).Scroll().Begin())
         {
             for (int i = 0; i < 5; i++)
             {
@@ -157,7 +157,7 @@ public class TransformTests
         using (ui.Row()
             .Absolute(x, y).Size(150, 50)
             .Fill(Card).Radius(8).Border(2, Edge)
-            .Padding(8).Gap(6).AlignItems(Align.Center)
+            .Pad(8).Gap(6).AlignItems(Align.Center)
             .Shadow(0, 3, 10, ShadowInk).Begin())
         {
             ui.Icon(Icons.Heart).Size(20, 20).TextColor(new ColorF(0.95f, 0.3f, 0.4f));
@@ -229,7 +229,7 @@ public class TransformTests
         {
             using (ui.Column().Id(1)
                 .Absolute(100, 80).Size(140, 70)
-                .Fill(Card).Padding(10).Rotate(30).TransformOrigin(0.25f, 0.75f).Begin())
+                .Fill(Card).Pad(10).Rotate(30).TransformOrigin(0.25f, 0.75f).Begin())
             {
                 ui.Box().Id(2).Size(50, 24).Fill(Edge).Translate(10, 5).Scale(1.5f);
             }
@@ -306,7 +306,7 @@ public class TransformTests
             using (ui.Row()
                 .Absolute(80, 90).Size(160, 54)
                 .Fill(Card).Radius(10).Border(2, Edge)
-                .Padding(10).Gap(8).AlignItems(Align.Center)
+                .Pad(10).Gap(8).AlignItems(Align.Center)
                 .Shadow(0, 4, 12, ShadowInk)
                 .Rotate(transformed ? 37 : 0).Scale(transformed ? 1.25f : 1)
                 .Translate(transformed ? 12 : 0, transformed ? -6 : 0)
@@ -319,7 +319,7 @@ public class TransformTests
             using (ui.Column()
                 .Absolute(60, 200).Size(90, 30)
                 .Fill(Edge).Radius(6)
-                .Padding(6).Scale(transformed ? 1.5f : 1).TransformOrigin(0, 0)
+                .Pad(6).Scale(transformed ? 1.5f : 1).TransformOrigin(0, 0)
                 .Animate(SpringSpec.Snappy).Begin())
             {
                 ui.Text("Grow").FontSize(12).TextColor(ColorF.White);
@@ -357,7 +357,7 @@ public class TransformTests
         {
             ui.Root.Fill(Card);
             using (ui.Column().Id(1)
-                .Size(1400, 600).Padding(20).Gap(12)
+                .Size(1400, 600).Pad(20).Gap(12)
                 .Scale(zoomed ? 1 : 0.94f).Animate(Transition.DefaultSpring).Begin())
             {
                 for (int i = 0; i < 12; i++)
@@ -555,14 +555,14 @@ public class TransformTests
         int phase = 0;
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(4);
+            ui.Root.Pad(4);
             using (ui.Row().Wrap().Gap(4).Begin())
             {
                 for (int i = 0; i < 100; i++)
                 {
                     using (ui.Column().Id(i)
                         .Size(56, 40)
-                        .Fill(Card).Radius(6).Border(1, Edge).Padding(4).Shadow(0, 2, 4, ShadowInk)
+                        .Fill(Card).Radius(6).Border(1, Edge).Pad(4).Shadow(0, 2, 4, ShadowInk)
                         .Rotate(((phase + i) % 3 - 1) * 12).Scale((phase + i) % 2 == 0 ? 1 : 0.85f)
                         .Animate(SpringSpec.Snappy).Begin())
                     {
@@ -603,13 +603,13 @@ public class TransformTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Padding(20).Begin())
+            using (ui.Column().Id(1).Grow().Pad(20).Begin())
             using (var rows = ui.Column().Id(2).Grow().Rotate(4).Scale(0.9f).Virtualize(400, 40).Begin())
             {
                 for (int i = rows.First; i < rows.End; i++)
                 {
                     using (ui.Row().Id(i)
-                        .Height(40).Padding(6).Gap(6).AlignItems(Align.Center)
+                        .Height(40).Pad(6).Gap(6).AlignItems(Align.Center)
                         .Translate(i % 3 * 4, 0).Begin())
                     {
                         ui.Icon(Icons.Heart).Size(18, 18).TextColor(Edge);

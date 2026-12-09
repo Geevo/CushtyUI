@@ -55,7 +55,7 @@ internal sealed class TreeApp : UiApp<TreeViewMsg>
     protected override void Render(Ui<TreeViewMsg> ui)
     {
         ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Padding(8).Begin())
+        using (ui.Row().Id(1).Pad(8).Begin())
         {
             ui.Button("Before", new TreeViewMsg(9)).Id(1);
         }

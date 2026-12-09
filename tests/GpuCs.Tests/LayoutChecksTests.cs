@@ -34,7 +34,7 @@ public class LayoutChecksTests
         protected override void Render(Ui<SubMsg> ui)
         {
             Theme theme = ui.Theme;
-            ui.Root.Padding(10).Gap(10);
+            ui.Root.Pad(10).Gap(10);
             if (Allocate)
             {
                 ui.Text(DateTime.Now.Ticks.ToString()).Id(99); // a string made each render
@@ -80,13 +80,13 @@ public class LayoutChecksTests
             NextLine("no-padding");
             using (ui.Column().Id(4)
                 .Width(200).Fill(theme.Surface).Border(1, theme.Border)
-                .Padding(broken ? 0 : 12).MinHeight(60).Begin())
+                .Pad(broken ? 0 : 12).MinHeight(60).Begin())
             {
                 ui.Text("Card title").Id(1);
             }
 
             // In a row, which takes its children's width: the text fits its own box, the box runs past the card.
-            using (ui.Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Padding(12).Begin())
+            using (ui.Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Pad(12).Begin())
             using (ui.Row().Id(1).Begin())
             {
                 NextLine("spills");
@@ -188,7 +188,7 @@ public class LayoutChecksTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(20).Begin())
+            using (ui.Column().Id(1).Pad(20).Begin())
             {
                 using (ui.Row().Id(1).Gap(16).Begin())
                 {
@@ -259,14 +259,14 @@ public class LayoutChecksTests
 
         protected override void Render(Ui<int> ui)
         {
-            using (ui.Column(id: 1).FillWidth().Grow().Padding(24).Center().Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1).FillWidth().Grow().Pad(24).Center().Scroll(ScrollMode.Vertical))
             {
                 ColumnLine = LineAfter();
                 using (ui.Column(id: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
                 {
                     ui.Text("Open an archive", id: 1, role: Role.Heading).FontSize(20).Bold();
                     using (ui.Row(id: 2, role: Role.Alert, label: "The archive could not be opened")
-                        .Padding(12, 10).Gap(10)
+                        .Pad(12, 10).Gap(10)
                         .Border(1, ui.Theme.Error))
                     {
                         using (ui.Column(id: 1).Gap(2))
@@ -397,7 +397,7 @@ public class LayoutChecksTests
                     // A wrapped added line, two lines tall, its number and text at its top.
                     using (ui.Row(id: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
                     {
-                        ui.Text($"{i + 1}", id: 1).Width(40).Padding(12, 0);
+                        ui.Text($"{i + 1}", id: 1).Width(40).Pad(12, 0);
                         ui.Text("const total = clamp(12, 0, 999) + offset;", id: 2).Width(120).Wrap();
                     }
                 }
@@ -427,7 +427,7 @@ public class LayoutChecksTests
                     {
                         for (int line = 0; line < Numbers.Length; line++)
                         {
-                            ui.Text(Numbers[line]).Id(line).Height(20).Width(56).Padding(0, 0, 8, 0)
+                            ui.Text(Numbers[line]).Id(line).Height(20).Width(56).Pad(0, 0, 8, 0)
                                 .TextAlign(TextAlign.End);
                         }
                     }
@@ -478,7 +478,7 @@ public class LayoutChecksTests
         protected override void Render(Ui<int> ui)
         {
             using (ui.Column(id: 1, role: Role.ScrollView, label: "Program.cs")
-                .Width(240).Height(120).Padding(0, 6).Scroll(ScrollMode.Both)
+                .Width(240).Height(120).Pad(0, 6).Scroll(ScrollMode.Both)
                 .Fill(ui.Theme.Surface).Border(1, ui.Theme.Border))
             {
                 for (int line = 0; line < 2; line++)
@@ -523,7 +523,7 @@ internal sealed partial class MovedReaderApp : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        using (ui.Column(id: 1).Padding(16).Gap(8))
+        using (ui.Column(id: 1).Pad(16).Gap(8))
         {
             ui.Button("Down", DownCommand, id: 1);
             ui.Button("Right", RightCommand, id: 2);

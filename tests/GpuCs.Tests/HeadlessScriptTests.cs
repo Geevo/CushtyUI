@@ -21,7 +21,7 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Row().Id(1).Padding(20).Gap(8).Begin())
+            using (ui.Row().Id(1).Pad(20).Gap(8).Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -55,7 +55,7 @@ public class HeadlessScriptTests
         var email = new TextEditor();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(8).Begin())
             {
                 ui.TextField(email, "name@example.com").Id(1).Width(240).Label("Email address");
                 ui.Button("Send invite", Msg.None).Id(2);
@@ -89,7 +89,7 @@ public class HeadlessScriptTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(20).Gap(8).Begin())
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -330,7 +330,7 @@ public class HeadlessScriptTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(id: 1).FillWidth().FillHeight().Padding(20).Gap(900).Scroll(ScrollMode.Vertical))
+            using (ui.Column(id: 1).FillWidth().FillHeight().Pad(20).Gap(900).Scroll(ScrollMode.Vertical))
             {
                 ui.Text("Top", id: 1);
                 using (ui.Column(id: 2, label: "Far down").Busy())
@@ -724,12 +724,12 @@ public class HeadlessScriptTests
         int madeAt = 0;
         var app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Padding(20).Gap(8).Begin())
+            using (ui.Column().Id(1).Pad(20).Gap(8).Begin())
             {
                 for (int i = 0; i < 2; i++)
                 {
                     madeAt = LineHere() + 1; // the line below
-                    using (ui.Column().Id(i + 1).Padding(8).Begin())
+                    using (ui.Column().Id(i + 1).Pad(8).Begin())
                     {
                         ui.Text($"Card {i}").Id(1);
                     }

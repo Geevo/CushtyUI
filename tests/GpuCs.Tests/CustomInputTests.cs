@@ -35,7 +35,7 @@ internal sealed class InputApp : UiApp<InMsg>
 
     protected override void Render(Ui<InMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(16);
+        ui.Root.Fill(ui.Theme.Background).Pad(16);
         using (ui.Column().Id(1).Gap(8).Begin())
         {
             using (ui.Row().Id(1).Gap(8).Begin())
@@ -47,7 +47,7 @@ internal sealed class InputApp : UiApp<InMsg>
                 Stop(ui, "Plain two").Focusable();
             }
 
-            using (ui.Column().Id(2).Padding(8).OnKey(OuterKeys, new InMsg(In.Outer)).Begin())
+            using (ui.Column().Id(2).Pad(8).OnKey(OuterKeys, new InMsg(In.Outer)).Begin())
             {
                 Stop(ui, "Inner").Focusable().OnKey(InnerKeys, new InMsg(In.Inner));
             }
@@ -244,7 +244,7 @@ public class CustomInputTests
         protected override void Render(Ui<int> ui)
         {
             PointerCursor cursor = Knob.Held ? PointerCursor.Grabbing : PointerCursor.Grab;
-            ui.Root.Fill(ui.Theme.Background).Padding(40);
+            ui.Root.Fill(ui.Theme.Background).Pad(40);
             ui.Box(id: 1, role: Role.Slider, label: "Knob")
                 .Size(80)
                 .Fill(ui.Theme.Accent)
@@ -281,7 +281,7 @@ public class CustomInputTests
 
         protected override void Render(Ui<int> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(40);
+            ui.Root.Fill(ui.Theme.Background).Pad(40);
             if (Swapped)
             {
                 ui.Box(id: 2, role: Role.Button, label: "After")

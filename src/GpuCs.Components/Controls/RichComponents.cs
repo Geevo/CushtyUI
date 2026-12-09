@@ -153,7 +153,7 @@ public static partial class UiComponents
             .Scrollbars()
             .Fill(style.CodeFill.A > 0 ? style.CodeFill : theme.Hover)
             .Radius(6)
-            .Padding(12, 10)
+            .Pad(12, 10)
             .Selectable();
         using (root.Begin())
         {
@@ -288,7 +288,7 @@ public static partial class UiComponents
                 RichTextState cell = cells[column];
                 Element<TMsg> para = ui.Paragraph(id: column, role: header ? Role.ColumnHeader : Role.TableCell)
                     .Wrap()
-                    .Padding(new Edges(0, 8, 12, 8))
+                    .Pad(new Edges(0, 8, 12, 8))
                     .TextAlign(table.Alignments[column])
                     .Font(header ? style.Bold : style.Regular)
                     .FontSize(size)
@@ -430,7 +430,7 @@ public static partial class UiComponents
             .Scroll()
             .Scrollbars()
             .MinHeight((MathF.Ceiling(size * 1.35f) * 4) + 20)
-            .Padding(12, 10)
+            .Pad(12, 10)
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder)
             .Radius(theme.Radius)
@@ -496,7 +496,7 @@ public static partial class UiComponents
         float indent = block.IsList ? block.Level * Ui<TMsg>.RichIndent : 0;
         Element<TMsg> row = ui.Box(id: state.BlockId(blockIndex))
             .Direction(Axis.Row)
-            .Padding(new Edges(indent, top, 0, 0))
+            .Pad(new Edges(indent, top, 0, 0))
             .AlignItems(Align.Start);
         if (block.IsList && !editable)
         {
@@ -509,7 +509,7 @@ public static partial class UiComponents
             {
                 ui.Text($"{state.ListNumber(blockIndex)}.", id: 1, role: Role.Decoration)
                     .Width(Ui<TMsg>.RichIndent)
-                    .Padding(new Edges(0, 0, 6, 0))
+                    .Pad(new Edges(0, 0, 6, 0))
                     .TextAlign(TextAlign.End)
                     .Font(style.Regular)
                     .FontSize(size)
@@ -524,7 +524,7 @@ public static partial class UiComponents
                     .Height(MathF.Round(size * lineHeight))
                     .AlignItems(Align.Center)
                     .Justify(Justify.End)
-                    .Padding(new Edges(0, 0, 8, 0)))
+                    .Pad(new Edges(0, 0, 8, 0)))
                 {
                     Element<TMsg> bullet = ui.Box(id: 1).Size(dot, dot);
                     switch (block.Level % 3)
@@ -589,7 +589,7 @@ public static partial class UiComponents
                 para.Font(style.Code ?? style.Regular)
                     .Fill(style.CodeFill.A > 0 ? style.CodeFill : theme.Hover)
                     .Radius(4)
-                    .Padding(8, 6);
+                    .Pad(8, 6);
             }
             else if (block.Kind == RichBlockKind.Quote)
             {
@@ -731,7 +731,7 @@ public static partial class UiComponents
             .Height(MathF.Round(size * lineHeight))
             .AlignItems(Align.Center)
             .Justify(Justify.End)
-            .Padding(new Edges(0, 0, 8, 0)))
+            .Pad(new Edges(0, 0, 8, 0)))
         {
             Element<TMsg> check = ui.Box(id: 1)
                 .Size(box, box)
@@ -828,7 +828,7 @@ public static partial class UiComponents
                 .Radius(style.InlineCodeRadius > 0 ? style.InlineCodeRadius : 3);
             if (style.InlineCodePadding != default)
             {
-                span.Padding(style.InlineCodePadding);
+                span.Pad(style.InlineCodePadding);
             }
 
             if (style.CodeSize > 0)

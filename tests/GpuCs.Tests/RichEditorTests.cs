@@ -24,7 +24,7 @@ internal sealed class RichApp(RichTextState? body = null) : UiApp<RichMsg>
 
     protected override void Render(Ui<RichMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight().Begin())
         {
             ui.TextField(Other, "Subject").Id(1).Width(300);
@@ -545,7 +545,7 @@ public class RichEditorTests
         };
         var app = new SceneApp(ui =>
         {
-            ui.Root.Padding(10).Fill(ColorF.White);
+            ui.Root.Pad(10).Fill(ColorF.White);
             ui.RichTextEditor(state, Msg.None, style).Width(300).Height(140).Fill(ColorF.White);
         });
         using FontLibrary fonts = Headless.BundledFonts();
@@ -619,7 +619,7 @@ public class RichEditorTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(ui.Theme.Background).Padding(20).Gap(8);
+            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
             ui.Button("Find", new SubMsg(1)).Id(1);
             ui.Button("Top", new SubMsg(2)).Id(2);
             ui.Button("Last", new SubMsg(3)).Id(3);

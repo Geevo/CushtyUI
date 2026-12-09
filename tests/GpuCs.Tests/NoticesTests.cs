@@ -31,7 +31,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
 
     protected override void Render(Ui<NoticeMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         using (ui.Column().Id(1).Gap(12).FillWidth().Begin())
         {
             if (BannerShown)
@@ -42,7 +42,7 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
                 {
                     using (ui.BannerWithContent(NoticeKind.Info, Text, close, id: 1))
                     {
-                        ui.Button("Restart", new NoticeMsg(Restart)).Id(1).Padding(10, 5);
+                        ui.Button("Restart", new NoticeMsg(Restart)).Id(1).Pad(10, 5);
                     }
                 }
                 else
@@ -125,7 +125,7 @@ internal sealed class KeyedExpanderApp : UiApp<NoticeMsg>
 {
     protected override void Render(Ui<NoticeMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         ui.Button("Go to advanced", new NoticeMsg(1)).Id("go");
         using (ui.Expander("Advanced", false, new NoticeMsg(2)).Id("advanced").Begin())
         {
@@ -616,7 +616,7 @@ internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
 
     protected override void Render(Ui<NoticeMsg> ui)
     {
-        ui.Root.Fill(ui.Theme.Background).Padding(24);
+        ui.Root.Fill(ui.Theme.Background).Pad(24);
         NoticeMsg? close = Dismissible ? new NoticeMsg(NoticesApp.BannerClosed) : null;
         Element<NoticeMsg> banner = ui.BannerWithContent(NoticeKind.Error, close: close, id: 1);
         if (PageOnClose)

@@ -18,7 +18,7 @@ public class MultilineFieldTests
         public readonly TextEditor Notes = new(4096) { Multiline = true };
         protected override void Render(Ui<FMsg> ui)
         {
-            ui.Root.Padding(10).Gap(10);
+            ui.Root.Pad(10).Gap(10);
             Element<FMsg> field = ui.TextField(Notes, "Notes").Id(1).Width(300);
             if (height is float fixedHeight)
             {
@@ -129,7 +129,7 @@ public class MultilineFieldTests
 
         protected override void Render(Ui<SubMsg> ui)
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Padding(10);
+            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
             ui.TextField(Box, "Message").Id("box").Width(300).Label("Message").OnKey(Keys, new SubMsg(1));
         }
 

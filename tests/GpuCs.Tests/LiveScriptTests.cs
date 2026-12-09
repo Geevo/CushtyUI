@@ -16,7 +16,7 @@ public class LiveScriptTests
         public readonly TextEditor Field = new(64);
         protected override void Render(Ui<LMsg> ui)
         {
-            ui.Root.Padding(10).Gap(10);
+            ui.Root.Pad(10).Gap(10);
             ui.TextField(Field, "Field").Id(1).Width(300);
             using var rows = ui.Column().Id(2).Role(Role.List).Label("Rows")
                 .Height(300).Virtualize(1000, 30).Scrollbars().Begin();
@@ -206,7 +206,7 @@ internal sealed partial class SlowWorkPage : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        ui.Root.Padding(10).Gap(10);
+        ui.Root.Pad(10).Gap(10);
         if (_heavy)
         {
             Thread.Sleep(30);

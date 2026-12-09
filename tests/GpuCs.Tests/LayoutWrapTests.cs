@@ -274,7 +274,7 @@ public class LayoutWrapTests
         using var fixture = new GridTests.Fixture(ui =>
         {
             ui.Root.AlignItems(Align.Start);
-            using (ui.Row().Id(1).Width(10).Padding(12).WrapItems().AlignItems(Align.Start).Begin())
+            using (ui.Row().Id(1).Width(10).Pad(12).WrapItems().AlignItems(Align.Start).Begin())
             {
                 ui.Box().Id(1).Size(20, 16).Fill(GridTests.Cell);
                 ui.Box().Id(2).Size(20, 16).Fill(GridTests.Cell);

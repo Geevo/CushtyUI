@@ -80,8 +80,8 @@ public class ScrollChainAndHoverTests
     {
         var (tree, ui, sink) = Make();
         ui.Reset(400, 300);
-        ui.Root.AlignItems(Align.Start).Padding(new Edges(left, 0, 0, 0));
-        using (ui.Column().Id(1).Width(width).Height(100).Padding(4).Scroll(ScrollMode.Both).Begin())
+        ui.Root.AlignItems(Align.Start).Pad(new Edges(left, 0, 0, 0));
+        using (ui.Column().Id(1).Width(width).Height(100).Pad(4).Scroll(ScrollMode.Both).Begin())
         {
             for (int i = 0; i < 3; i++)
             {

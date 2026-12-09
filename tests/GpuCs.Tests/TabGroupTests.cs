@@ -100,7 +100,7 @@ internal sealed class TabGroupPage : UiApp
 
     protected override void Render(Ui<Command> ui)
     {
-        ui.Root.Padding(10).Gap(10).Direction(Axis.Row);
+        ui.Root.Pad(10).Gap(10).Direction(Axis.Row);
         Stop(ui, "Start").Focusable();
         using (ui.Column().Id("Panel").Gap(4).TabGroup(PanelIndex).Begin())
         {
@@ -122,10 +122,10 @@ internal sealed class UnfocusableClickPage : UiApp<int>
 
     protected override void Render(Ui<int> ui)
     {
-        ui.Root.Padding(10).Gap(10).Direction(Axis.Row);
-        ui.Text("First").Id(1).Padding(8).OnClick(0);
+        ui.Root.Pad(10).Gap(10).Direction(Axis.Row);
+        ui.Text("First").Id(1).Pad(8).OnClick(0);
         ui.Box().Id(2).Size(120, 32).Fill(ui.Theme.Surface).Label("Location").OnClick(1).Focusable(false);
-        ui.Text("Last").Id(3).Padding(8).OnClick(0);
+        ui.Text("Last").Id(3).Pad(8).OnClick(0);
     }
 
     protected override void Update(UiContext ctx, int msg)

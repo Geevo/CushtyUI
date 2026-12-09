@@ -36,7 +36,7 @@ public class ElementChecksTests
         protected override void Render(Ui<SubMsg> ui)
         {
             var dark = new ColorF(0.2f, 0.2f, 0.2f, 1);
-            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Padding(10).Gap(10);
+            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10).Gap(10);
 
             NextLine("unnamed");
             ui.Box().Id(1).Size(40, 40).Role(Role.Button).Label(_broken ? "" : "Play");
@@ -69,7 +69,7 @@ public class ElementChecksTests
 
             // An avatar: hidden from a screen reader, but its initials are still there to read.
             // On a gradient, so the frame leaves its colour as the app gave it (on a flat fill it's made readable).
-            using (ui.Box().Id(8).LinearGradient(dark, dark).Padding(4).Role(Role.Decoration).Begin())
+            using (ui.Box().Id(8).LinearGradient(dark, dark).Pad(4).Role(Role.Decoration).Begin())
             {
                 NextLine("contrast");
                 ui.Text("Faint").Id(1)
@@ -150,8 +150,8 @@ public class ElementChecksTests
         protected override void Render(Ui<SubMsg> ui)
         {
             ColorF deep = new(0.05f, 0.10f, 0.45f), pale = new(0.70f, 0.85f, 1f);
-            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Padding(10);
-            using (ui.Box().Id(1).Size(200, 80).Padding(12)
+            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10);
+            using (ui.Box().Id(1).Size(200, 80).Pad(12)
                 .LinearGradient(deep, readable ? pale.ReadableOn(ColorF.White) : pale, 90).Begin())
             {
                 Line = NextLine(); // the compiler's line: NativeAOT has no line numbers in stack frames

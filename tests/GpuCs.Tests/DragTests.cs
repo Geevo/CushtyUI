@@ -43,7 +43,7 @@ internal sealed class DragApp : UiApp<DMsg>
 
     protected override void Render(Ui<DMsg> ui)
     {
-        ui.Root.Padding(0).Gap(8).Direction(Axis.Row).AlignItems(Align.Start);
+        ui.Root.Pad(0).Gap(8).Direction(Axis.Row).AlignItems(Align.Start);
         if (ui.Drag.Active)
         {
             RendersDragging++;
@@ -74,7 +74,7 @@ internal sealed class DragApp : UiApp<DMsg>
                     }
 
                     ui.Text(Names[id]).Id(id)
-                        .Height(30).Padding(8, 6)
+                        .Height(30).Pad(8, 6)
                         .Fill(over ? Scenes.Accent : Scenes.Panel)
                         .Draggable(id).OnClick(new DMsg(DAct.Open, list, id))
                         .OnDrop(rowDrop).Disabled(id == DisabledId);
@@ -106,7 +106,7 @@ internal sealed class DragApp : UiApp<DMsg>
                 .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
                 .Opacity(0.85f).Fill(Scenes.Accent).Begin())
             {
-                ui.Text(Names[(int)ui.Drag.Payload]).Padding(8, 6);
+                ui.Text(Names[(int)ui.Drag.Payload]).Pad(8, 6);
             }
         }
     }
@@ -523,9 +523,9 @@ public class DragTests
 
         protected override void Render(Ui<DMsg> ui)
         {
-            ui.Root.Padding(20).Fill(new ColorF(1, 1, 1));
+            ui.Root.Pad(20).Fill(new ColorF(1, 1, 1));
             using (ui.Column().Id(1)
-                .Size(180, 90).Padding(12).Gap(6)
+                .Size(180, 90).Pad(12).Gap(6)
                 .Radius(10).Fill(Scenes.Panel).Morph(77).Draggable(1).Begin())
             {
                 Face(ui);
@@ -535,7 +535,7 @@ public class DragTests
             {
                 using (ui.DragPreview().Id(2).Begin())
                 using (ui.Column().Id(1)
-                    .Size(180, 90).Padding(12).Gap(6)
+                    .Size(180, 90).Pad(12).Gap(6)
                     .Radius(10).Fill(Scenes.Panel).Scale(1.03f).Morph(77).Begin())
                 {
                     Face(ui);
@@ -611,7 +611,7 @@ internal sealed class DropHintApp : UiApp<HintMsg>
     {
         RenderedAt = ui.Now;
         ui.OnFileDrag(new HintMsg(HintAct.Enter), new HintMsg(HintAct.Leave));
-        ui.Root.Padding(16);
+        ui.Root.Pad(16);
         ui.Text("Archive");
         if (Twin)
         {

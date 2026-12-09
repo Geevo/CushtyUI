@@ -458,7 +458,7 @@ public class TextFieldTests
         public void Rerender() => Invalidate();
         protected override void Render(Ui<Msg> ui)
         {
-            ui.Root.Padding(10).Gap(10);
+            ui.Root.Pad(10).Gap(10);
             ui.TextField(editor).Width(200).Label("Name").OnChange(Msg.Toggle);
             ui.Button("Open", Msg.Inner);
         }
@@ -600,7 +600,7 @@ public class TextFieldTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).Padding(20).Gap(8))
+            using (ui.Column(id: 1).Pad(20).Gap(8))
             {
                 ui.TextField(Prompt, "Message", id: 1).Width(300).OnKey(Pressed, new PickMsg(0));
                 ui.Button("After", new PickMsg(1), id: 2);
@@ -635,7 +635,7 @@ public class TextFieldTests
 
         protected override void Render(Ui<PickMsg> ui)
         {
-            using (ui.Column(id: 1).Padding(20).Gap(20))
+            using (ui.Column(id: 1).Pad(20).Gap(20))
             {
                 ui.TextField(Ringed, "Ringed", id: 1).Width(300);
                 ui.TextField(Plain, "Message", id: 2).Width(300).FocusRing(false);

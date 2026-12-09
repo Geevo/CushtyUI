@@ -42,7 +42,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .MinHeight(30)
-            .Padding(10, 4)
+            .Pad(10, 4)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
@@ -57,10 +57,10 @@ public static partial class UiComponents
             if (state.IsOpen)
             {
                 using (ui.Popup(id: 3, role: Role.ListBox)
-                    .Padding(0)
+                    .Pad(0)
                     .OnDismiss(default)
                     .SelectRole(SelectPart.List, state))
-                using (ui.Column(id: 1).Padding(4).Gap(1).MaxHeight(280).Scroll().Scrollbars())
+                using (ui.Column(id: 1).Pad(4).Gap(1).MaxHeight(280).Scroll().Scrollbars())
                 {
                     for (int i = 0; i < options.Length; i++)
                     {
@@ -84,7 +84,7 @@ public static partial class UiComponents
         Theme theme = ui.Theme;
         Element<TMsg> row = ui.Box(id: index + 1)
             .Direction(Axis.Row)
-            .Padding(8, 5)
+            .Pad(8, 5)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
@@ -195,7 +195,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .Height(24)
-            .Padding(new Edges(10, 0, hasRemove ? 2 : 10, 0))
+            .Pad(new Edges(10, 0, hasRemove ? 2 : 10, 0))
             .Gap(2)
             .AlignItems(Align.Center)
             .Radius(12)
@@ -248,7 +248,7 @@ public static partial class UiComponents
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
         Element<TMsg> box = FieldBox(ui, ControlPart.ChipField, callerFile, callerLine, callerMember)
-            .Padding(3)
+            .Pad(3)
             .Gap(4, 3)
             .AlignItems(Align.Center)
             .WrapItems()
@@ -265,7 +265,7 @@ public static partial class UiComponents
 
             FieldText(ui, state.Editor, state.Chips.Count == 0 ? placeholder : null, false, state, changed)
                 .Id(ChipTextKey)
-                .Padding(5, 2)
+                .Pad(5, 2)
                 .MinWidth(60);
             ComboList(ui, state, suggestions, changed);
         }
@@ -288,13 +288,13 @@ public static partial class UiComponents
 
         int shown = Math.Min(suggestions.Count, Ui<TMsg>.ComboVisibleRows);
         using (ui.Popup(id: ComboListKey, role: Role.ListBox)
-            .Padding(0)
+            .Pad(0)
             .Part(ControlPart.ComboList, state))
         {
             Element<TMsg> list = ui.Column(id: 1)
                 .FillWidth()
                 .Height((shown * ComboRowHeight) + 8)
-                .Padding(4)
+                .Pad(4)
                 .Virtualize(suggestions.Count, ComboRowHeight)
                 .Scrollbars()
                 .Control(state);
@@ -325,7 +325,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(id: index, label: suggestion)
             .Direction(Axis.Row)
             .Height(ComboRowHeight)
-            .Padding(8, 0)
+            .Pad(8, 0)
             .Gap(12)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
@@ -411,14 +411,14 @@ public static partial class UiComponents
             .DialogTop(PaletteTop)
             .Width(PaletteWidth)
             .MaxWidth(PaletteWidth)
-            .Padding(6)
+            .Pad(6)
             .Gap(4)
             .OnDismiss(close);
         using (dialog)
         {
             using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: "Search commands")
                 .MinHeight(40)
-                .Padding(10, 0)
+                .Pad(10, 0)
                 .Gap(8)
                 .AlignItems(Align.Center)
                 .Radius(MathF.Max(0, ui.Theme.Radius - 2))
@@ -448,7 +448,7 @@ public static partial class UiComponents
         {
             if (shownCommands.IsEmpty)
             {
-                ui.Text("No commands match", id: 2).Padding(10, 8).TextColor(ui.Theme.MutedText);
+                ui.Text("No commands match", id: 2).Pad(10, 8).TextColor(ui.Theme.MutedText);
                 return;
             }
 
@@ -495,7 +495,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(id: index, label: command.Name)
             .Direction(Axis.Row)
             .Height(PaletteRowHeight)
-            .Padding(10, 0)
+            .Pad(10, 0)
             .Gap(10)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
@@ -536,7 +536,7 @@ public static partial class UiComponents
             if (!command.Shortcut.IsNone)
             {
                 Span<char> keys = stackalloc char[32];
-                using (ui.Row(id: 5, role: Role.Decoration).Padding(6, 1).Radius(4).Border(1, theme.Border))
+                using (ui.Row(id: 5, role: Role.Decoration).Pad(6, 1).Radius(4).Border(1, theme.Border))
                 {
                     ui.Text(keys[..command.Shortcut.Format(keys)], id: 1)
                         .FontSize(theme.FontSize - 2)

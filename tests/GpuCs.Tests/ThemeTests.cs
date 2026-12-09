@@ -14,7 +14,7 @@ internal static class ControlSampler
 
     public static void Render(Ui<Msg> ui, ControlSamplerState state)
     {
-        ui.Root.Padding(16).Gap(10).Fill(ui.Theme.Background);
+        ui.Root.Pad(16).Gap(10).Fill(ui.Theme.Background);
         using (ui.Row().Gap(16).Begin())
         {
             using (ui.Column().Gap(8).Begin())
@@ -27,7 +27,7 @@ internal static class ControlSampler
             }
 
             using (ui.Column()
-                .Gap(8).Padding(10)
+                .Gap(8).Pad(10)
                 .Fill(ui.Theme.Surface).Radius(ui.Theme.Radius).Border(1, ui.Theme.Border)
                 .Id(6).Begin())
             {
