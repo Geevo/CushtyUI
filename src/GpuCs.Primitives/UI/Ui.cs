@@ -881,230 +881,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private Element<TMsg> Knob(Element<TMsg> knob)
         => Theme.KnobShadow.A > 0 ? knob.Shadow(0, 1, 2.5f, Theme.KnobShadow) : knob;
 
-    /// <summary>
-    /// A button: its label on the theme's raised surface (<see cref="ButtonKind.Standard"/>), in the accent colour
-    /// (<see cref="ButtonKind.Primary"/>), in the error colour (<see cref="ButtonKind.Destructive"/>) or as a link
-    /// (<see cref="ButtonKind.Link"/>, accent text readable on the page with no fill until hovered, still a button).
-    /// Clicking it, or Space/Enter while focused, delivers <paramref name="click"/>. Padding, size and the rest can be
-    /// set after.
-    /// </summary>
-    private Element<TMsg> ButtonCore(
-        TMsg click, ReadOnlySpan<char> label, ButtonKind kind = ButtonKind.Standard,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> button = Text(label).Padding(14, 7).Radius(Theme.Radius).TextAlign(TextAlign.Center)
-            .OnClick(click).Role(Role.Button);
-        if (kind == ButtonKind.Link)
-        {
-            return button.Padding(6, 4).TextColor(Theme.AccentText).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
-        }
-
-        if (kind == ButtonKind.Ghost)
-        {
-            return button.Padding(8, 6).TextColor(Theme.Text).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
-        }
-
-        ColorF fill = kind switch
-        {
-            ButtonKind.Primary => Theme.AccentFill,
-            ButtonKind.Destructive => Theme.ErrorFill,
-            _ => Theme.RaisedSurface,
-        };
-        // Hover and pressed darken or lighten the button's own colour (the theme's are translucent overlays).
-        button.Fill(fill).HoverFill(Over(fill, Theme.Hover)).PressedFill(Over(fill, Theme.Pressed))
-            .TextColor(kind == ButtonKind.Standard ? Theme.Text : Theme.OnAccent);
-        if (kind == ButtonKind.Standard)
-        {
-            button.Border(1, Theme.Border);
-        }
-
-        return button;
-    }
-
-    /// <summary>
-    /// A button with an icon before its label (a back chevron and "Orders", a plus and "New"), looking as
-    /// <see cref="Button(TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/> does. With no label it is an
-    /// icon button: give it a <c>Label</c>, which names it for a screen reader and a script. <see cref="Icons"/> has
-    /// the stock ones.
-    /// </summary>
-    private Element<TMsg> ButtonCore(
-        TMsg click, VectorPath icon, ReadOnlySpan<char> label = default, ButtonKind kind = ButtonKind.Standard,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        ArgumentNullException.ThrowIfNull(icon);
-        bool bare = label.IsEmpty;
-        Element<TMsg> button = RowCore().Gap(6).AlignItems(Align.Center).Padding(bare ? 7 : 10, 7).Radius(Theme.Radius)
-            .OnClick(click).Role(Role.Button);
-        ColorF text = Theme.Text;
-        if (kind == ButtonKind.Link)
-        {
-            button.Padding(bare ? 4 : 6, 4).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
-            text = Theme.AccentText;
-        }
-        else if (kind == ButtonKind.Ghost)
-        {
-            button.Padding(bare ? 6 : 8, 6).HoverFill(Theme.Hover).PressedFill(Theme.Pressed);
-        }
-        else
-        {
-            ColorF fill = kind switch
-            {
-                ButtonKind.Primary => Theme.AccentFill,
-                ButtonKind.Destructive => Theme.ErrorFill,
-                _ => Theme.RaisedSurface,
-            };
-            button.Fill(fill).HoverFill(Over(fill, Theme.Hover)).PressedFill(Over(fill, Theme.Pressed));
-            if (kind == ButtonKind.Standard)
-            {
-                button.Border(1, Theme.Border);
-            }
-            else
-            {
-                text = Theme.OnAccent;
-            }
-        }
-
-        using (button.Begin())
-        {
-            Element<TMsg> mark = Icon(icon).Size(16, 16).TextColor(text).Role(Role.Decoration);
-            Items[button.Index].IconTo = mark.Index + 1;
-            if (!bare)
-            {
-                Element<TMsg> words = Text(label).TextColor(text);
-                Items[button.Index].TextTo = words.Index + 1;
-            }
-        }
-
-        return button;
-    }
-
     private static ColorF Over(ColorF under, ColorF top) => ColorF.Over(under, top);
-
-    /// <summary>
-    /// A checkbox with an optional label. Clicking it, or Space/Enter while focused, delivers
-    /// <paramref name="toggle"/>; the app flips its state and the box animates to the new look.
-    /// </summary>
-    private Element<TMsg> CheckboxCore(
-        bool isChecked, TMsg toggle, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(6)
-            .HoverFill(Theme.Hover).OnClick(toggle).Role(Role.Checkbox, isChecked);
-        using (row.Begin())
-        {
-            // Checked: an accent square with a drawn check mark (a path, not a glyph, so it looks the same whatever
-            // fonts the system has); unchecked: an empty field-coloured box.
-            using (BoxCore().Size(18, 18).Radius(5).Animate(Theme.Spring)
-                .Fill(isChecked ? Theme.Accent : Theme.Field)
-                .Border(isChecked ? 0 : 1.5f, isChecked ? Theme.Accent : Theme.FieldBorder)
-                .Justify(Justify.Center).AlignItems(Align.Center).Begin())
-            {
-                // Always present (clear when unchecked), so toggling only animates and creates no visuals.
-                Icon(CheckBoxTick).Size(14, 14).TextColor(isChecked ? Theme.OnAccent : ColorF.Transparent)
-                    .Role(Role.Decoration);
-            }
-
-            if (!label.IsEmpty)
-            {
-                Text(label);
-            }
-        }
-
-        return row;
-    }
-
-    /// <summary>
-    /// A column of <see cref="Radio"/> options, one of which is selected. It is one Tab stop: Tab lands on the
-    /// selected option (or the first), and the arrow keys move to the next enabled option and select it. Name it
-    /// with <c>Label</c>. Use <c>using (ui.RadioGroup().Label("Size").Begin()) { ui.Radio(...); ... }</c>.
-    /// </summary>
-    private Element<TMsg> RadioGroupCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> group = ColumnCore().Gap(2);
-        ref ElementDesc<TMsg> desc = ref Items[group.Index];
-        desc.Role = Role.RadioGroup;
-        desc.Roving = Roving.Radio;
-        return group;
-    }
-
-    /// <summary>
-    /// One option of a <see cref="RadioGroup"/>: a circle with an animated dot when <paramref name="selected"/>,
-    /// and a label. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
-    /// Like every control: its state, then the message it sends, then its label.
-    /// </summary>
-    private Element<TMsg> RadioCore(
-        bool selected, TMsg select, ReadOnlySpan<char> label = default, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(4, 3).Radius(Theme.Radius)
-            .HoverFill(Theme.Hover).OnClick(select).Role(Role.RadioButton, selected);
-        using (row.Begin())
-        {
-            using (BoxCore().Size(18, 18).Radius(9).Animate(Theme.Spring)
-                .Fill(selected ? Theme.Accent : Theme.Field)
-                .Border(selected ? 0 : 1.5f, selected ? Theme.Accent : Theme.FieldBorder)
-                .Justify(Justify.Center).AlignItems(Align.Center).Begin())
-            {
-                // Always present, so selecting only animates: the dot grows from the centre.
-                BoxCore().Size(8, 8).Radius(4).Fill(Theme.OnAccent).Scale(selected ? 1 : 0).Animate(Theme.Spring)
-                    .Role(Role.Decoration);
-            }
-
-            if (!label.IsEmpty)
-            {
-                Text(label);
-            }
-        }
-
-        return row;
-    }
-
-    /// <summary>
-    /// A column of <see cref="ListItem"/>s the user picks one of, as an inbox, a file list or a master-detail
-    /// list does. It is one Tab stop: Tab lands on the selected item (or the first); Up and Down move and select,
-    /// stopping at the ends, Home and End jump to them, and the item moved to scrolls into view. Name it with
-    /// <c>Label</c>; chain <c>.Virtualize(count, rowHeight)</c> and <c>.Scrollbars()</c> for a long one, and
-    /// <c>ScrollToRow(key, row)</c> from <c>Update</c> brings a row the app picked into view.
-    /// Use <c>using (ui.ListBox(label: "Orders")) { ui.ListItem(...); ... }</c>.
-    /// </summary>
-    private Element<TMsg> ListBoxCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> list = ColumnCore().Gap(2);
-        ref ElementDesc<TMsg> desc = ref Items[list.Index];
-        desc.Role = Role.ListBox;
-        desc.Roving = Roving.Options;
-        return list;
-    }
-
-    /// <summary>
-    /// One item of a <see cref="ListBox"/>: a row filled with <see cref="Theme.Selection"/> when
-    /// <paramref name="selected"/>, its text kept readable on it; a fill given it is for when it isn't selected.
-    /// Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>. Put its content inside:
-    /// <c>using (ui.ListItem(i == sel, new Pick(i), id: id))</c>; it is named by its text, or by <c>Label</c>.
-    /// </summary>
-    private Element<TMsg> ListItemCore(
-        bool selected, TMsg select, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> item = RowCore().Gap(8).AlignItems(Align.Center).Padding(8, 6).Radius(Theme.Radius)
-            .Fill(selected ? Theme.Selection : ColorF.Transparent).HoverFill(selected ? Theme.Selection : Theme.Hover)
-            .OnClick(select).Role(Role.Option, selected);
-        Items[item.Index].KeepsSelection = selected;
-        return item;
-    }
 
     /// <summary>
     /// A row of <see cref="Tab"/>s with an underline that slides to the selected one. It is one Tab stop: Tab
@@ -1557,82 +1334,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return card;
     }
 
-    internal const string DialogTitleKey = "gpu-cs.dialog.title", DialogTextKey = "gpu-cs.dialog.text";
-
-    /// <summary>
-    /// A dialog's title: larger and bold. Names the <see cref="Dialog"/> it is in when that has no label.
-    /// </summary>
-    private Element<TMsg> DialogTitleCore(
-        ReadOnlySpan<char> title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        return Text(title).Id(DialogTitleKey).FontSize(Theme.FontSize + 3).Bold().Wrap();
-    }
-
-    /// <summary>
-    /// A message box: <paramref name="title"/>, <paramref name="text"/> and an OK button that sends
-    /// <paramref name="ok"/> (as does Escape).
-    /// </summary>
-    private Element<TMsg> MessageBoxCore(
-        ReadOnlySpan<char> title, ReadOnlySpan<char> text, TMsg ok, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> dialog = DialogCore().OnDismiss(ok).Role(Role.Alert).LabelledBy(DialogTitleKey)
-            .DescribedBy(DialogTextKey);
-        using (dialog.Begin())
-        {
-            DialogTitle(title);
-            Text(text).Id(DialogTextKey).Wrap().TextColor(Theme.MutedText);
-            using (RowCore().Id("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
-            {
-                Button("OK", ok, ButtonKind.Primary).Id(1).Default().MinWidth(80);
-            }
-        }
-
-        return dialog;
-    }
-
-    /// <summary>
-    /// A dialog that asks: <paramref name="title"/>, <paramref name="text"/>, a Cancel button sending
-    /// <paramref name="cancel"/> (as does Escape) and a <paramref name="confirmLabel"/> button sending
-    /// <paramref name="confirm"/>, drawn as <paramref name="kind"/>. Enter presses the confirm button, except for a
-    /// destructive one, where it presses Cancel.
-    /// </summary>
-    private Element<TMsg> ConfirmCore(
-        ReadOnlySpan<char> title, ReadOnlySpan<char> text, ReadOnlySpan<char> confirmLabel, TMsg confirm, TMsg cancel,
-        ButtonKind kind = ButtonKind.Primary, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> dialog = DialogCore().OnDismiss(cancel).Role(Role.Alert).LabelledBy(DialogTitleKey)
-            .DescribedBy(DialogTextKey);
-        bool destructive = kind == ButtonKind.Destructive;
-        using (dialog.Begin())
-        {
-            DialogTitle(title);
-            Text(text).Id(DialogTextKey).Wrap().TextColor(Theme.MutedText);
-            using (RowCore().Id("gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End).Begin())
-            {
-                Button("Cancel", cancel).Id(1).Default(destructive).MinWidth(80);
-                Button(confirmLabel, confirm, kind).Id(2).Default(!destructive).MinWidth(80);
-            }
-        }
-
-        return dialog;
-    }
-
-    /// <summary>
-    /// The content of the selected <see cref="Tab"/>: a column, read out by screen readers as a tab panel.
-    /// </summary>
-    private Element<TMsg> TabPanelCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        return ColumnCore().Role(Role.TabPanel);
-    }
+    public const string DialogTitleKey = "gpu-cs.dialog.title";
+    public const string DialogTextKey = "gpu-cs.dialog.text";
 
     private static readonly VectorPath ChevronDownIcon =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
@@ -1725,50 +1428,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             row.Label(option.Label); // a screen reader says the label alone
         }
     }
-
-    /// <summary>
-    /// An on/off switch with an optional label; the knob slides when <paramref name="on"/> changes. A
-    /// <paramref name="style"/> gives the track and knob sizes and colours other than the theme's.
-    /// </summary>
-    private Element<TMsg> SwitchCore(
-        bool on, TMsg toggle, ReadOnlySpan<char> label = default, SwitchStyle? style = null,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        float width = style?.Width ?? 36;
-        float height = style?.Height ?? 20;
-        float knob = style?.Knob ?? 16;
-        float inset = style?.Inset ?? 2;
-        ColorF track = on ? Or(style?.On, Theme.Accent) : Or(style?.Off, Theme.Track);
-        ColorF knobFill = on ? Or(style?.KnobOn, Theme.Knob) : Or(style?.KnobOff, Theme.Knob);
-        ColorF hover = style is null ? Theme.Hover : style.HoverFill;
-        // A track under 24 px still takes clicks over 24: the row round it makes up the difference.
-        float padX = MathF.Max(style is null ? 4 : 0, (24 - width) / 2);
-        float padY = MathF.Max(style is null ? 3 : 0, (24 - height) / 2);
-        Element<TMsg> row = RowCore().Gap(8).AlignItems(Align.Center).Padding(padX, padY).Radius(6)
-            .HoverFill(hover).OnClick(toggle).Role(Role.Switch, on);
-        using (row.Begin())
-        {
-            float knobX = on ? width - inset - knob : inset;
-            float knobY = (height - knob) / 2;
-            using (BoxCore().Size(width, height).Radius(height / 2).Fill(track).Animate(Theme.Spring).Begin())
-            {
-                Knob(BoxCore().Absolute(knobX, knobY).Size(knob, knob).Radius(knob / 2).Fill(knobFill)
-                    .Animate(Theme.Spring));
-            }
-
-            if (!label.IsEmpty)
-            {
-                Text(label);
-            }
-        }
-
-        return row;
-    }
-
-    private static ColorF Or(ColorF? given, ColorF fallback) =>
-        given is { } colour && colour != default ? colour : fallback;
 
     /// <summary>
     /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
@@ -3596,6 +3255,34 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
             Desc.Paint.Shadow = style.Shadow;
         }
 
+        return this;
+    }
+
+    /// <summary>Configures roving-tabindex arrow-key navigation across this container's items.</summary>
+    public Element<TMsg> RovingFocus(Roving kind)
+    {
+        Desc.Roving = kind;
+        return this;
+    }
+
+    /// <summary>Forwards icon styling (<c>TextColor</c>, size) from a composite control to its inner icon.</summary>
+    public Element<TMsg> ForwardIconTo(Element<TMsg> icon)
+    {
+        Desc.IconTo = icon.Index + 1;
+        return this;
+    }
+
+    /// <summary>Forwards text styling (<c>TextColor</c>, <c>FontSize</c>) from a control to its label.</summary>
+    public Element<TMsg> ForwardTextTo(Element<TMsg> text)
+    {
+        Desc.TextTo = text.Index + 1;
+        return this;
+    }
+
+    /// <summary>Keeps the selection fill when selected so an explicit fill only applies when unselected.</summary>
+    public Element<TMsg> PreserveSelectionFill(bool preserve = true)
+    {
+        Desc.KeepsSelection = preserve;
         return this;
     }
 

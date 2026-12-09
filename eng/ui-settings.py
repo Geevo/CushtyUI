@@ -58,7 +58,11 @@ SWITCHES = [
 ]
 
 # Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + ComponentView/ComponentApp forwarders).
-COMPONENT_NAMES = {"Card", "ActionBar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal"}
+COMPONENT_NAMES = {
+    "Card", "ActionBar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal",
+    "Button", "Checkbox", "RadioGroup", "Radio", "Switch", "ListBox", "ListItem", "TabPanel",
+    "DialogTitle", "MessageBox", "Confirm",
+}
 
 CALLS = [
     ("Box", "", "", False),

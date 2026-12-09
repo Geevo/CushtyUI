@@ -480,9 +480,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             using (ui.Row().Id(1).FillWidth().Padding(8).Gap(8).AlignItems(Align.Center).Begin())
             {
                 string pickLabel = Picking ? "Picking…" : "Pick";
-                ButtonKind pickKind = Picking ? ButtonKind.Primary : ButtonKind.Standard;
-                ui.Button(pickLabel, new InspectorMsg(InspectorAct.Pick), pickKind)
-                    .Id(1)
+                InspectorButton(ui, pickLabel, new InspectorMsg(InspectorAct.Pick), primary: Picking, id: 1)
                     .Tooltip("Point at the window to pick what's under the pointer (Esc stops)");
                 ui.Text($"{_elements} elements").Id(2).TextColor(theme.MutedText);
             }
@@ -503,8 +501,9 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     {
                         using (ui.Row().Id(2).Gap(8).Begin())
                         {
-                            ui.Button("Copy source line", new InspectorMsg(InspectorAct.CopySource)).Id(1);
-                            ui.Button("Parent", new InspectorMsg(InspectorAct.Parent)).Id(2);
+                            InspectorButton(
+                                ui, "Copy source line", new InspectorMsg(InspectorAct.CopySource), false, 1);
+                            InspectorButton(ui, "Parent", new InspectorMsg(InspectorAct.Parent), false, 2);
                         }
                     }
 
@@ -588,4 +587,26 @@ public sealed class Inspector : UiApp<InspectorMsg>
     }
 
     public override void OnClosed(UiContext ui) => _target.InspectorClosed(this);
+
+    private static Element<InspectorMsg> InspectorButton(
+        Ui<InspectorMsg> ui, string label, InspectorMsg click, bool primary, int id)
+    {
+        Theme theme = ui.Theme;
+        ColorF fill = primary ? theme.AccentFill : theme.RaisedSurface;
+        Element<InspectorMsg> button = ui.Text(label, id: id)
+            .Padding(12, 6)
+            .Radius(theme.Radius)
+            .Fill(fill)
+            .HoverFill(ColorF.Over(fill, theme.Hover))
+            .PressedFill(ColorF.Over(fill, theme.Pressed))
+            .TextColor(primary ? theme.OnAccent : theme.Text)
+            .OnClick(click)
+            .Role(Role.Button);
+        if (!primary)
+        {
+            button.Border(1, theme.Border);
+        }
+
+        return button;
+    }
 }

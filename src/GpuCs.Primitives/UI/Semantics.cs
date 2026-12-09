@@ -113,7 +113,7 @@ public enum Role : byte
 internal enum SelectPart : byte { None, Button, List, Option }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
-internal enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
+public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 
 /// <summary>Which part of a splitter, tree or table an element is.</summary>
 internal enum ControlPart : byte

@@ -89,19 +89,6 @@ public abstract partial class UiView<TMsg>
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> TabPanel(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.TabPanel(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Segmented(
         ElementId? id = null,
         Role? role = null,
@@ -180,50 +167,6 @@ public abstract partial class UiView<TMsg>
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Button(
-        ReadOnlySpan<char> label,
-        TMsg click,
-        ButtonKind kind = ButtonKind.Standard,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Button(
-            label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Button(
-        GpuCs.Imaging.VectorPath icon,
-        ReadOnlySpan<char> label,
-        TMsg click,
-        ButtonKind kind = ButtonKind.Standard,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Button(
-            icon, label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Button(
-        GpuCs.Imaging.VectorPath icon,
-        TMsg click,
-        ButtonKind kind = ButtonKind.Standard,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Button(
-            icon, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Tab(
         ReadOnlySpan<char> label,
         bool selected,
@@ -250,37 +193,6 @@ public abstract partial class UiView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Segment(
             label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Switch(
-        ReadOnlySpan<char> text,
-        bool on,
-        TMsg toggle,
-        SwitchStyle? style = null,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Switch(
-            text, on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Switch(
-        bool on,
-        TMsg toggle,
-        SwitchStyle? style = null,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Switch(
-            on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -543,75 +455,6 @@ public abstract partial class UiView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Banner(
             kind, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Checkbox(
-        ReadOnlySpan<char> label,
-        bool isChecked,
-        TMsg toggle,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Checkbox(
-            label, isChecked, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Checkbox(
-        bool isChecked,
-        TMsg toggle,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Checkbox(
-            isChecked, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> RadioGroup(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.RadioGroup(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Radio(
-        ReadOnlySpan<char> label,
-        bool selected,
-        TMsg select,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Radio(
-            label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Radio(
-        bool selected,
-        TMsg select,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Radio(
-            selected, select, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -997,19 +840,6 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> DialogTitle(
-        ReadOnlySpan<char> title,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.DialogTitle(
-            title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> DragPreview(
@@ -1164,34 +994,6 @@ public abstract partial class UiView<TMsg>
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ListBox(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.ListBox(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ListItem(
-        bool selected,
-        TMsg select,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.ListItem(
-            selected, select, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Field(
         string label,
         string? error = null,
@@ -1204,37 +1006,4 @@ public abstract partial class UiView<TMsg>
         => CurrentUi.Field(
             label, error, hint, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> MessageBox(
-        ReadOnlySpan<char> title,
-        ReadOnlySpan<char> text,
-        TMsg ok,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.MessageBox(
-            title, text, ok, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Confirm(
-        ReadOnlySpan<char> title,
-        ReadOnlySpan<char> text,
-        ReadOnlySpan<char> confirmLabel,
-        TMsg confirm,
-        TMsg cancel,
-        ButtonKind kind = ButtonKind.Primary,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Confirm(
-            title, text, confirmLabel, confirm, cancel, kind, id: id, role: role, label: label, callerFile: callerFile,
-            callerLine: callerLine, callerMember: callerMember);
 }
