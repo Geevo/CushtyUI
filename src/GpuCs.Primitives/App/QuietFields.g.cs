@@ -16,63 +16,6 @@ namespace GpuCs.UI;
 /// </summary>
 public static class QuietFields
 {
-    public static Element<Command> NumberField(
-        this Ui<Command> ui,
-        NumberState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => ui.NumberField(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
-    public static Element<Command> DateField(
-        this Ui<Command> ui,
-        DateState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => ui.DateField(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
-    public static Element<Command> ColorField(
-        this Ui<Command> ui,
-        ColorState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => ui.ColorField(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     public static Element<Command> Split(
         this Ui<Command> ui,

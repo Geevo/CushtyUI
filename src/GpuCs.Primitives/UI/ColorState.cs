@@ -47,6 +47,12 @@ public sealed class ColorState : IFieldPopup, ICommitField
 
     internal readonly SliderState HueSlider = new(0, 360, 0, 1);
     internal readonly SliderState AlphaSlider = new(0, 1, 1, 0.01f);
+
+    /// <summary>Slider state controlling the hue channel (0..360).</summary>
+    public SliderState HueSliderState => HueSlider;
+
+    /// <summary>Slider state controlling the alpha channel (0..1).</summary>
+    public SliderState AlphaSliderState => AlphaSlider;
     internal bool OpenedByKey;
     private ColorF _hexFor;
 
@@ -137,7 +143,8 @@ public sealed class ColorState : IFieldPopup, ICommitField
     }
 
     // Before each render: the sliders move the colour without the state knowing, so the hex follows here.
-    internal void SyncHex()
+    /// <summary>Syncs the hex editor text to the current colour when the editor is not focused.</summary>
+    public void SyncHex()
     {
         if (Color != _hexFor)
         {

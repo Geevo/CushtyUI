@@ -2864,7 +2864,24 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     /// <summary>Masks a text field's characters as dots (for password inputs).</summary>
     public Element<TMsg> Masked(bool masked = true)
     {
-        Desc.Masked = masked;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Masked = masked;
+        if (masked && !desc.ShowsPlaceholder && desc.TextLength > 0)
+        {
+            _ui.Chars.AsSpan(desc.TextStart, desc.TextLength).Fill('\u2022');
+        }
+
+        return this;
+    }
+
+    /// <summary>Marks a labelled form field container with its label, optional error, and optional hint.</summary>
+    public Element<TMsg> FieldMeta(string label, string? error = null, string? hint = null)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Part = ControlPart.Field;
+        desc.FieldLabel = label;
+        desc.FieldError = error;
+        desc.FieldHint = hint;
         return this;
     }
 

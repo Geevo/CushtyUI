@@ -11,63 +11,6 @@ namespace GpuCs.UI;
 
 public abstract partial class UiView
 {
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> NumberField(
-        NumberState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.NumberField(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> DateField(
-        DateState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.DateField(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> ColorField(
-        ColorState state,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.ColorField(
-            state,
-            default(Command),
-            id: id,
-            role: role,
-            label: label,
-            callerFile: callerFile,
-            callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Split(

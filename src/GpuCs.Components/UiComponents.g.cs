@@ -380,6 +380,169 @@ public static partial class UiComponents
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> PasswordField<TMsg>(
+        this Ui<TMsg> ui,
+        TextEditor editor,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = PasswordFieldCore(ui, editor, placeholder, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> PasswordField<TMsg>(
+        this Ui<TMsg> ui,
+        TextEditor editor,
+        string? placeholder,
+        bool revealed,
+        TMsg toggleReveal,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = PasswordFieldCore(
+            ui, editor, placeholder, revealed, toggleReveal, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> NumberField<TMsg>(
+        this Ui<TMsg> ui,
+        NumberState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = NumberFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> DateField<TMsg>(
+        this Ui<TMsg> ui,
+        DateState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = DateFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> ColorField<TMsg>(
+        this Ui<TMsg> ui,
+        ColorState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ColorFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
         float fraction,
@@ -1592,6 +1755,34 @@ public static partial class UiComponents
         if (label != null)
         {
             element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Field<TMsg>(
+        this Ui<TMsg> ui,
+        string label,
+        string? error = null,
+        string? hint = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = FieldCore(ui, label, error, hint, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
         }
 
         return ui.Open(element);

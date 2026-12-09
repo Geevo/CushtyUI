@@ -153,78 +153,6 @@ public abstract partial class UiApp
             editor, placeholder, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> PasswordField(
-        TextEditor editor,
-        string? placeholder = null,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.PasswordField(
-            editor, placeholder, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> PasswordField(
-        TextEditor editor,
-        string? placeholder,
-        bool revealed,
-        Command toggleReveal,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.PasswordField(
-            editor, placeholder, revealed, toggleReveal, id: id, role: role, label: label, callerFile: callerFile,
-            callerLine: callerLine, callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> NumberField(
-        NumberState state,
-        Command changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.NumberField(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> DateField(
-        DateState state,
-        Command changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.DateField(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> ColorField(
-        ColorState state,
-        Command changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.ColorField(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Grid(
@@ -593,20 +521,5 @@ public abstract partial class UiApp
         [CallerMemberName] string callerMember = "")
         => CurrentUi.DropGap(
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Field(
-        string label,
-        string? error = null,
-        string? hint = null,
-        ElementId? id = null,
-        Role? role = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Field(
-            label, error, hint, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 }

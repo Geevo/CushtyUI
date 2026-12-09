@@ -110,6 +110,27 @@ public sealed class DateState : IFieldPopup
     internal bool OpenedByKey;
     internal readonly string[] DayNames, DayFullNames;
 
+    /// <summary>First day of the month currently shown in the calendar popup.</summary>
+    public DateOnly ShownMonth => Shown;
+
+    /// <summary>The date highlighted as today (explicit <see cref="Today"/> or current local date).</summary>
+    public DateOnly EffectiveToday => TodayOrNow;
+
+    /// <summary>First day shown in the 6-week calendar grid.</summary>
+    public DateOnly CalendarGridStart => GridStart;
+
+    /// <summary>Latest date supported by the active calendar.</summary>
+    public DateOnly MaxCalendarDate => CalendarLast;
+
+    /// <summary>Short weekday column headings in week order.</summary>
+    public ReadOnlySpan<string> ShortDayNames => DayNames;
+
+    /// <summary>Full weekday column headings for screen readers.</summary>
+    public ReadOnlySpan<string> LongDayNames => DayFullNames;
+
+    /// <summary>Cached string for a day-of-month number.</summary>
+    public static string DayNumberLabel(int day) => Numbers[day];
+
     internal DateOnly TodayOrNow => Today ?? DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>True if <paramref name="day"/> can be picked.</summary>
@@ -143,7 +164,8 @@ public sealed class DateState : IFieldPopup
     internal bool InCalendar(DateOnly day) => day >= CalendarFirst && day <= CalendarLast;
 
     // The day's number in its month, in the culture's calendar.
-    internal int DayOfMonth(DateOnly day) => _calendar.GetDayOfMonth(day.ToDateTime(TimeOnly.MinValue));
+    /// <summary>Day of the month in the active calendar.</summary>
+    public int DayOfMonth(DateOnly day) => _calendar.GetDayOfMonth(day.ToDateTime(TimeOnly.MinValue));
 
     internal int DaysInMonth(DateOnly day)
     {
@@ -151,7 +173,8 @@ public sealed class DateState : IFieldPopup
         return _calendar.GetDaysInMonth(_calendar.GetYear(time), _calendar.GetMonth(time));
     }
 
-    internal bool SameMonth(DateOnly day, DateOnly other)
+    /// <summary>Whether two dates fall in the same month of the active calendar.</summary>
+    public bool SameMonth(DateOnly day, DateOnly other)
     {
         DateTime time = day.ToDateTime(TimeOnly.MinValue);
         DateTime otherTime = other.ToDateTime(TimeOnly.MinValue);
@@ -160,7 +183,8 @@ public sealed class DateState : IFieldPopup
     }
 
     // The first day of the day's month in the culture's calendar, or the calendar's first day.
-    internal DateOnly FirstOfMonth(DateOnly day)
+    /// <summary>First day of <paramref name="day"/>'s month in the active calendar.</summary>
+    public DateOnly FirstOfMonth(DateOnly day)
     {
         DateOnly first = day.AddDays(1 - DayOfMonth(day));
         return first < CalendarFirst ? CalendarFirst : first;
@@ -168,7 +192,8 @@ public sealed class DateState : IFieldPopup
 
     // Months added in the culture's calendar, the day kept where the month has it, held at the calendar's first and
     // last days.
-    internal DateOnly AddMonths(DateOnly day, int months)
+    /// <summary>Adds <paramref name="months"/> in the active calendar, clamped to its supported range.</summary>
+    public DateOnly AddMonths(DateOnly day, int months)
     {
         try
         {
@@ -248,7 +273,8 @@ public sealed class DateState : IFieldPopup
     }
 
     // Writes the field's text into dest.
-    internal int FormatValue(Span<char> dest) => _value.TryFormat(dest, out int length, Format, Culture) ? length : 0;
+    /// <summary>Formats <see cref="Value"/> into <paramref name="dest"/> using <see cref="Format"/>.</summary>
+    public int FormatValue(Span<char> dest) => _value.TryFormat(dest, out int length, Format, Culture) ? length : 0;
 
     internal static readonly string[] Numbers = MakeNumbers();
 
