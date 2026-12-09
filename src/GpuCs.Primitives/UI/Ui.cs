@@ -81,6 +81,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Transition Transition;   // how it replaces the element with the same morph key
     public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
     public bool MenuIcon;           // a menu item that shows an icon before its label
+    public float MenuIconPad;       // left padding added to non-icon menu items when a sibling has an icon
+    public float MenuCheckPad;      // right padding added to plain menu items when a sibling has a check mark
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
     public bool Invalid;            // Error(): a field whose value is wrong
     public bool Busy;               // Busy(): what it holds is still loading
@@ -911,13 +913,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>The spring a knob turns into a droplet and back on: quick, with a wobble.</summary>
     public static readonly SpringSpec DropletSpring = new(0.42, 0.32);
 
-    // Menu icons are this size, this far from their label; a check mark is this wide, this far from the shortcut.
-    private const float MenuIconSize = 16, MenuIconGap = 10, MenuCheckWidth = 14, MenuRowGap = 24;
-
     // Lines a menu's items up. When any item has an icon, the items without one move their labels over; when any item
     // is a check item, the plain items keep the check mark's room at the right, so every shortcut ends at one edge.
     private void AlignMenu(int menu)
     {
+        float iconPad = Items[menu].MenuIconPad;
+        float checkPad = Items[menu].MenuCheckPad;
         bool icons = false, checks = false;
         for (int item = Items[menu].FirstChild; item >= 0; item = Items[item].NextSibling)
         {
@@ -925,7 +926,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             checks |= Items[item].MenuPart == MenuPart.Item && Items[item].Role == Role.CheckMenuItem;
         }
 
-        if (!icons && !checks)
+        if ((!icons || iconPad <= 0) && (!checks || checkPad <= 0))
         {
             return;
         }
@@ -939,14 +940,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             }
 
             Edges padding = itemDesc.Layout.Padding;
-            if (icons && !itemDesc.MenuIcon)
+            if (icons && iconPad > 0 && !itemDesc.MenuIcon)
             {
-                padding = padding with { Left = padding.Left + MenuIconSize + MenuIconGap };
+                padding = padding with { Left = padding.Left + iconPad };
             }
 
-            if (checks && itemDesc.MenuPart == MenuPart.Item && itemDesc.Role != Role.CheckMenuItem)
+            if (checks && checkPad > 0 && itemDesc.MenuPart == MenuPart.Item && itemDesc.Role != Role.CheckMenuItem)
             {
-                padding = padding with { Right = padding.Right + MenuCheckWidth + MenuRowGap };
+                padding = padding with { Right = padding.Right + checkPad };
             }
 
             itemDesc.Layout.Padding = padding;
@@ -2812,6 +2813,18 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> HasMenuIcon(bool hasIcon = true)
     {
         Desc.MenuIcon = hasIcon;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets the left padding added to non-icon items and the right padding added to non-check items when aligning a
+    /// menu's rows on close.
+    /// </summary>
+    public Element<TMsg> MenuAlign(float iconPad, float checkPad)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.MenuIconPad = iconPad;
+        desc.MenuCheckPad = checkPad;
         return this;
     }
 

@@ -84,6 +84,7 @@ public static partial class UiComponents
             .Shadow(0, 6, 18, new ColorF(0, 0, 0, ui.Theme.IsDark ? 0.45f : 0.18f))
             .MatchAnchorWidth(false)
             .MenuRole(MenuPart.Menu)
+            .MenuAlign(MenuIconSize + MenuIconGap, MenuCheckWidth + MenuRowGap)
             .Role(Role.Menu);
     }
 
@@ -267,6 +268,7 @@ public static partial class UiComponents
             .At(ui.ContextPoint.X, ui.ContextPoint.Y)
             .MinWidth(160)
             .MenuRole(MenuPart.Menu)
+            .MenuAlign(MenuIconSize + MenuIconGap, MenuCheckWidth + MenuRowGap)
             .Role(Role.Menu);
     }
 }
