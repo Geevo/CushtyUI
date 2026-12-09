@@ -220,6 +220,56 @@ public class PaletteTests
         await Assert.That(host.AppRenderAllocatedBytes - before).IsEqualTo(0L);
     }
 
+    // Typing new queries, a letter a render, finds and marks different commands each time. The first passes fill the
+    // caches (text layouts of the marked names, the tree's pools); once they're warm, typing allocates nothing in the
+    // whole frame, not only in Render. The published Gallery took about ten passes of these to settle.
+    [Test, NotInParallel] // allocation counters, in a no-GC region
+    public async Task TypingNewQueriesInAWarmPaletteAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PaletteApp();
+        using HeadlessHost host = Open(fonts, app);
+        host.Settle();
+        app.Post(PaletteApp.OpenMessage);
+        host.Settle();
+        // A letter each, made here: a string made while measuring would count.
+        string[][] queries = [["s", "a", "v"], ["t", "o", "g"], ["o", "p"], ["l", "i", "n"]];
+        void Pass()
+        {
+            foreach (string[] query in queries)
+            {
+                foreach (string letter in query)
+                {
+                    host.Type(letter);
+                    host.Settle();
+                }
+
+                for (int i = 0; i < query.Length; i++)
+                {
+                    host.Key(Keys.Backspace);
+                    host.Settle();
+                }
+            }
+        }
+
+        for (int i = 0; i < 30; i++)
+        {
+            Pass();
+        }
+
+        long bytes;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Pass();
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(app.Palette.IsOpen).IsTrue();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(PaletteApp.Names.Length);
+        await Allocations.AssertNone(bytes);
+    }
+
     // The app's own list, which it changes in place.
     private sealed class ShrinkingPaletteApp : UiApp<int>
     {
