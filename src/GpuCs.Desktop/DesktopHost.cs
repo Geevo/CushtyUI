@@ -1,3 +1,4 @@
+using GpuCs.UI;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using GpuCs.Compositing;
@@ -10,7 +11,7 @@ using GpuCs.Text.FreeType;
 
 namespace GpuCs.Desktop;
 
-/// <summary>Runs a <see cref="DesktopApp"/> in an SDL3 window rendered with SDL_GPU.</summary>
+/// <summary>Runs a <see cref="AppBase"/> in an SDL3 window rendered with SDL_GPU.</summary>
 public static class DesktopHost
 {
     /// <summary>
@@ -20,7 +21,7 @@ public static class DesktopHost
     /// otherwise (an app written with top-level statements can't): if the caller isn't in one, this runs the loop on
     /// a thread that is, and waits for it.</para>
     /// </summary>
-    public static int Run(DesktopApp app, DesktopOptions? options = null)
+    public static int Run(AppBase app, DesktopOptions? options = null)
     {
         if (!OperatingSystem.IsWindows() || Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
         {
@@ -57,7 +58,7 @@ public static class DesktopHost
         return exit;
     }
 
-    private static int RunLoop(DesktopApp app, DesktopOptions? options)
+    private static int RunLoop(AppBase app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
         if (DevTools.IsEnabled)
@@ -508,7 +509,7 @@ public static class DesktopHost
         Handle(window.App, window.Ui, in platformEvent);
     };
 
-    internal static void Handle(DesktopApp app, UiContext ui, in PlatformEvent platformEvent)
+    internal static void Handle(AppBase app, UiContext ui, in PlatformEvent platformEvent)
     {
         if (platformEvent.Kind is not (PlatformEventKind.None or PlatformEventKind.DisplayChanged
             or PlatformEventKind.Wake or PlatformEventKind.PresentationChanged))

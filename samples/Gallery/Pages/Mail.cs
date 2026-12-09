@@ -4,7 +4,6 @@
 // the HTML and plain text that went and offers to undo.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

@@ -1,3 +1,4 @@
+using GpuCs.UI;
 using System.Collections.Concurrent;
 using GpuCs.Compositing;
 using GpuCs.Motion;
@@ -24,7 +25,7 @@ internal sealed class DesktopWindow
     public bool WasMaximized;
     /// <summary>What the system let it do when the app last heard (a change sends WindowStateChanged).</summary>
     public WindowCapabilities WasCapabilities = WindowCapabilities.All;
-    public DesktopApp App => Handle.App;
+    public AppBase App => Handle.App;
 }
 
 /// <summary>

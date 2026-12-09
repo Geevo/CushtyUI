@@ -159,7 +159,7 @@ public static class HeadlessScript
         return true;
     }
 
-    public static int Run(DesktopApp app, DesktopOptions options, string source, bool inline = false)
+    public static int Run(AppBase app, DesktopOptions options, string source, bool inline = false)
     {
         bool interactive = source == "-" && !inline;
         TextReader input;

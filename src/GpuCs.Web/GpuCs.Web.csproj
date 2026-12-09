@@ -4,7 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
   <ItemGroup>

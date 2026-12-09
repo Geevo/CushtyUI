@@ -4,7 +4,6 @@
 
 using System.Globalization;
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;

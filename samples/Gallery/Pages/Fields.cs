@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Text;
 using GpuCs.UI;
 

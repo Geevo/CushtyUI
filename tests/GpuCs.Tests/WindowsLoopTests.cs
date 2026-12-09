@@ -13,7 +13,7 @@ namespace GpuCs.Tests;
 [NotInParallel("windows")]
 public class WindowsLoopTests
 {
-    private sealed class ApartmentApp : DesktopApp
+    private sealed class ApartmentApp : AppBase
     {
         public ApartmentState Apartment = ApartmentState.Unknown;
         public int Starts;

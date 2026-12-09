@@ -3,7 +3,7 @@
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
     <ProjectReference Include="..\GpuCs.Platform.Sdl3\GpuCs.Platform.Sdl3.csproj" />
     <ProjectReference Include="..\GpuCs.Platform.AtSpi\GpuCs.Platform.AtSpi.csproj" />
     <ProjectReference Include="..\GpuCs.Platform.Uia\GpuCs.Platform.Uia.csproj" />

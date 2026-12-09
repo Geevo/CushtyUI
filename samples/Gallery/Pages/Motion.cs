@@ -2,7 +2,6 @@
 // thread; the app only says where things go.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.UI;

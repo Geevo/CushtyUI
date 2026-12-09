@@ -11,13 +11,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="GpuCs" />
-    <Using Include="GpuCs.Desktop" />
     <Using Include="GpuCs.Imaging" />
     <Using Include="GpuCs.Motion" />
     <Using Include="GpuCs.Platform" />
     <Using Include="GpuCs.Text" />
     <Using Include="GpuCs.UI" />
-    <Using Include="GpuCs.UI.Element&lt;GpuCs.Desktop.Command&gt;" Alias="Element" />
+    <Using Include="GpuCs.UI.Element&lt;GpuCs.UI.Command&gt;" Alias="Element" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />

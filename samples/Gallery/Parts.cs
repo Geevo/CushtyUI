@@ -3,7 +3,6 @@
 
 using System.Runtime.CompilerServices;
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.UI;
 

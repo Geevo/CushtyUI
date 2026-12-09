@@ -1,4 +1,4 @@
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// What a <see cref="UiApp{TMsg}"/> has done so far, for benches and tests: its render passes, their time and

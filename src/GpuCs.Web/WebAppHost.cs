@@ -1,5 +1,4 @@
 using GpuCs.Compositing;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
@@ -10,7 +9,7 @@ using GpuCs.UI;
 namespace GpuCs.Web;
 
 /// <summary>
-/// Single-threaded cooperative <c>requestAnimationFrame</c> host that runs any standard <see cref="DesktopApp"/> /
+/// Single-threaded cooperative <c>requestAnimationFrame</c> host that runs any standard <see cref="AppBase"/> /
 /// <see cref="UiApp"/> (such as the full 24-page Gallery) unmodified on WebAssembly + WebGPU through any
 /// <see cref="IWebBridge"/> provider. Idle = 0 <c>rAF</c> ticks.
 /// </summary>
@@ -61,7 +60,7 @@ public sealed class WebAppHost : IDisposable
         public void SetCursor(PointerCursor cursor) => bridge.SetCursor(cursor);
     }
 
-    private readonly DesktopApp _app;
+    private readonly AppBase _app;
     private readonly IWebBridge _bridge;
     private readonly WebClock _clock = new();
     private readonly CommandQueue _queue = new(16384, growable: true);
@@ -81,7 +80,7 @@ public sealed class WebAppHost : IDisposable
     private int _lastScrollVersion;
 
     public WebAppHost(
-        DesktopApp app,
+        AppBase app,
         IWebBridge bridge,
         float logicalWidth,
         float logicalHeight,

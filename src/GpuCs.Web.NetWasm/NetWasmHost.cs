@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
-using GpuCs.Desktop;
 using GpuCs.Platform;
+using GpuCs.UI;
 
 namespace GpuCs.Web.NetWasm;
 
@@ -27,7 +27,7 @@ public static class NetWasmHost
     private static Action<bool>? s_onSystemThemeChanged;
     private static IDisposable? s_activeHost;
 
-    public static void Register(DesktopApp app)
+    public static void Register(AppBase app)
     {
         ArgumentNullException.ThrowIfNull(app);
         s_factory = (bridge, width, height, dpr, dark) =>

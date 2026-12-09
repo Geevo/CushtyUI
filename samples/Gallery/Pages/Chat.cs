@@ -4,7 +4,6 @@
 // offers a way back to the latest. Send with Enter (Shift+Enter for a new line), reply to a message, react to one.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;

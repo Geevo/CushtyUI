@@ -1,6 +1,5 @@
-using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// Base class for a view (widget, dialog, or page) in a <see cref="UiApp"/> whose messages are <see cref="Command"/>s.

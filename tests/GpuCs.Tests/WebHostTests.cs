@@ -209,7 +209,7 @@ public class WebHostTests
         await Assert.That(app.SawPresentationChanged).IsTrue();
     }
 
-    private sealed class HookRecorderApp : DesktopApp
+    private sealed class HookRecorderApp : AppBase
     {
         public SystemTheme LastTheme { get; private set; } = SystemTheme.Dark;
         public bool SawPointerLeave { get; private set; }

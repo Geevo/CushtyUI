@@ -158,7 +158,7 @@ internal sealed class LiveScript
     /// <summary>Where the report goes; the console's output unless a test reads it.</summary>
     public TextWriter Output { get; set; } = Console.Out;
 
-    internal LiveScript Bind(DesktopApp app, RenderLoop render)
+    internal LiveScript Bind(AppBase app, RenderLoop render)
     {
         IInspected? inspected = app as IInspected;
         Func<int, float, bool>? reveal = inspected != null ? inspected.Reveal : null;

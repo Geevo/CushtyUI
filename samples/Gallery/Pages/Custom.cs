@@ -4,7 +4,6 @@
 // with Run, its answer posted back as a message.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

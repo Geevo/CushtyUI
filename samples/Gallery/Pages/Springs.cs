@@ -4,7 +4,6 @@
 // colour on the same spring.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Motion;
 using GpuCs.Text;
 using GpuCs.UI;

@@ -3,7 +3,6 @@
 // their places.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.UI;
 
 public sealed partial class LayoutPage(GalleryApp app) : GalleryView

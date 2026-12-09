@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using GpuCs.Analyzers;
-using GpuCs.Desktop;
+using GpuCs.UI;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -11,7 +11,7 @@ namespace GpuCs.Analyzers.Tests;
 public class CommandGeneratorTests
 {
     private const string Page = """
-        using GpuCs.Desktop;
+        using GpuCs.UI;
         public enum Section { Profile, Security, Preferences }
         public sealed partial class SettingsPage
         {
@@ -58,7 +58,7 @@ public class CommandGeneratorTests
     public async Task AMethodThatCantBeACommandIsAnError()
     {
         const string Wrong = """
-            using GpuCs.Desktop;
+            using GpuCs.UI;
             public sealed class NotPartial
             {
                 [Command] private void Save() { }
@@ -90,7 +90,7 @@ public class CommandGeneratorTests
     public async Task ACommandSharingItsNameWithAMemberSaysWhich()
     {
         const string Clash = """
-            using GpuCs.Desktop;
+            using GpuCs.UI;
             public sealed partial class Page
             {
                 private const string ListKey = "list";

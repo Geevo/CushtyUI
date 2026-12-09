@@ -3,7 +3,6 @@
 // and tiles in a grid. Only the rows on screen are described, so a list of any length scrolls as a short one does.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;

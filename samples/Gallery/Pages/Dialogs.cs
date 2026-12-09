@@ -1,7 +1,6 @@
 // Dialogs and notices: modal dialogs, banners, toasts, progress, skeletons, native file dialogs and more windows.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;

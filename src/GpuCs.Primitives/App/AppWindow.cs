@@ -1,4 +1,4 @@
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>How a window opened with <see cref="UiContext.OpenWindow"/> looks and behaves.</summary>
 public sealed record WindowOptions
@@ -49,14 +49,14 @@ internal interface IWindowSystem
 
 /// <summary>
 /// A window of the app. The first is opened by the host; others with <see cref="UiContext.OpenWindow"/>. Each
-/// has its own <see cref="DesktopApp"/>, <see cref="UiContext"/> and render thread; all of them run their
+/// has its own <see cref="AppBase"/>, <see cref="UiContext"/> and render thread; all of them run their
 /// app callbacks on the one app thread, so windows can call each other directly.
 /// </summary>
 public sealed class AppWindow
 {
     private readonly IWindowSystem? _system;
 
-    internal AppWindow(DesktopApp app, WindowOptions options, AppWindow? parent, IWindowSystem? system)
+    internal AppWindow(AppBase app, WindowOptions options, AppWindow? parent, IWindowSystem? system)
     {
         App = app;
         Options = options;
@@ -65,7 +65,7 @@ public sealed class AppWindow
         _system = system;
     }
 
-    public DesktopApp App { get; }
+    public AppBase App { get; }
     public WindowOptions Options { get; }
     /// <summary>
     /// What the window is called now: <see cref="WindowOptions.Title"/>, or what the page names it with

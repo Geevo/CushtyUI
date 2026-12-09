@@ -174,7 +174,7 @@ internal sealed class ChoicesApp : UiApp<Pick>
 public class ChoiceTests
 {
     private static HeadlessHost Open<T>(T app, FontLibrary fonts, int width = 320, int height = 260)
-        where T : DesktopApp =>
+        where T : AppBase =>
         new(app, new HeadlessOptions { Width = width, Height = height, Fonts = fonts });
 
     private static string Focused(HeadlessHost host)

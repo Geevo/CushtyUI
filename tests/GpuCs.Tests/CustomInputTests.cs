@@ -108,7 +108,7 @@ internal sealed class InputApp : UiApp<InMsg>
 
 public class CustomInputTests
 {
-    private static HeadlessHost Open(DesktopApp app, int width, int height, FontLibrary fonts, float scale = 1) =>
+    private static HeadlessHost Open(AppBase app, int width, int height, FontLibrary fonts, float scale = 1) =>
         new(app, new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts });
 
     private static string? FocusedName(HeadlessHost host)

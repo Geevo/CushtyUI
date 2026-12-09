@@ -43,7 +43,7 @@ public class LiveScriptTests
     }
 
     // Steps the script and the host on the script's own times, as DesktopHost's loop does, for at most a minute.
-    private static int Run(HeadlessHost host, DesktopApp app, LiveScript script)
+    private static int Run(HeadlessHost host, AppBase app, LiveScript script)
     {
         int resets = 0;
         double end = host.Now + 60;

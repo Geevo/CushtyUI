@@ -2,7 +2,6 @@
 // alignment, truncation, and the world's scripts and emoji from the system's fonts.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Text;
 using GpuCs.UI;
 

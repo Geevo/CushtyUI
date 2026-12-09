@@ -6,9 +6,8 @@ using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text;
-using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 public abstract partial class UiApp
 {

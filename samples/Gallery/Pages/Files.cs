@@ -3,7 +3,6 @@
 // its number when its row scrolls into view, so opening, sorting and filtering the big folder makes no strings.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

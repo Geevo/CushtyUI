@@ -1,12 +1,12 @@
 using GpuCs.Platform;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// Application-side logic. All callbacks run on the main (application) thread; they describe
 /// intent by sending commands through <see cref="UiContext"/> and never touch presentation state.
 /// </summary>
-public abstract class DesktopApp
+public abstract class AppBase
 {
     /// <summary>Called once, after the window and renderer exist, before the window is shown.</summary>
     public virtual void OnStart(UiContext ui)

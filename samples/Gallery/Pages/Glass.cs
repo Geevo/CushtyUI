@@ -4,7 +4,6 @@
 // the round one as one liquid shape.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Text;

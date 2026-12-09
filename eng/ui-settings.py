@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes src/GpuCs/UI/Ui.Settings.g.cs: each element call with what the element is as named arguments.
+"""Writes src/GpuCs.Primitives/UI/Ui.Settings.g.cs: each element call with what the element is as named arguments.
 
 A call takes what the element is: its own content (a Text's text, a Button's command and label), and its id, role
 and name, `ui.Button(SaveCommand, "Save", id: "save")`. How it's laid out, how it looks and what it does are chained after
@@ -340,12 +340,12 @@ def main():
         write("    }")
         write("")
     write("}")
-    (root / "src/GpuCs/UI/Ui.Settings.g.cs").write_text("\n".join(out) + "\n")
+    (root / "src/GpuCs.Primitives/UI/Ui.Settings.g.cs").write_text("\n".join(out) + "\n")
     write_quiet(root)
     write_optional(root)
     write_host_elements(
         root,
-        "src/GpuCs/UI/UiView.Elements.g.cs",
+        "src/GpuCs.Primitives/UI/UiView.Elements.g.cs",
         "GpuCs.UI",
         "public abstract partial class UiView<TMsg>",
         "CurrentUi",
@@ -353,15 +353,15 @@ def main():
     )
     write_host_elements(
         root,
-        "src/GpuCs.Desktop/UiApp.Elements.g.cs",
-        "GpuCs.Desktop",
+        "src/GpuCs.Primitives/App/UiApp.Elements.g.cs",
+        "GpuCs.UI",
         "public abstract partial class UiApp",
         "CurrentUi",
         extra_usings=["using GpuCs.UI;"],
         msg_type="Command",
     )
-    write_host_quiet(root, "src/GpuCs.Desktop/UiView.QuietFields.g.cs", "public abstract partial class UiView", "CurrentUi")
-    write_host_quiet(root, "src/GpuCs.Desktop/UiApp.QuietFields.g.cs", "public abstract partial class UiApp", "CurrentUi")
+    write_host_quiet(root, "src/GpuCs.Primitives/App/UiView.QuietFields.g.cs", "public abstract partial class UiView", "CurrentUi")
+    write_host_quiet(root, "src/GpuCs.Primitives/App/UiApp.QuietFields.g.cs", "public abstract partial class UiApp", "CurrentUi")
 
 
 def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usings, msg_type="TMsg"):
@@ -424,7 +424,7 @@ def write_host_quiet(root, rel_path, class_decl, target):
     w("using GpuCs.Text;")
     w("using GpuCs.UI;")
     w("")
-    w("namespace GpuCs.Desktop;")
+    w("namespace GpuCs.UI;")
     w("")
     w(class_decl)
     w("{")
@@ -466,7 +466,7 @@ def write_quiet(root):
     w("using GpuCs.Text;")
     w("using GpuCs.UI;")
     w("")
-    w("namespace GpuCs.Desktop;")
+    w("namespace GpuCs.UI;")
     w("")
     w("/// <summary>")
     w("/// A control that keeps its own value, given no command: the window renders again when it changes, as after any")
@@ -495,7 +495,7 @@ def write_quiet(root):
         w("            " + ",\n            ".join(named) + ");")
         w("")
     w("}")
-    (root / "src/GpuCs.Desktop/QuietFields.g.cs").write_text("\n".join(out) + "\n")
+    (root / "src/GpuCs.Primitives/App/QuietFields.g.cs").write_text("\n".join(out) + "\n")
 
 
 def write_optional(root):
@@ -527,7 +527,7 @@ def write_optional(root):
     while out[-1] == "":
         out.pop()
     w("}")
-    (root / "src/GpuCs/UI/Element.Optional.g.cs").write_text("\n".join(out) + "\n")
+    (root / "src/GpuCs.Primitives/UI/Element.Optional.g.cs").write_text("\n".join(out) + "\n")
 
 
 main()

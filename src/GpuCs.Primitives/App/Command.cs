@@ -1,8 +1,7 @@
 using System.Runtime.CompilerServices;
 
-using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// What a click, a change or a key does: a method of a page, and the value it's called with. Mark the method

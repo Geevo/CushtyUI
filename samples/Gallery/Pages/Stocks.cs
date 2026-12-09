@@ -4,7 +4,6 @@
 // or with a limit that fills when the price gets there. The watchlist reorders by drag, or Alt and the arrows.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;

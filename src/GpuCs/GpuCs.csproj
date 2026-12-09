@@ -4,10 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="GpuCs.Tests" />
-    <InternalsVisibleTo Include="GpuCs.Desktop" />
-    <InternalsVisibleTo Include="GpuCs.Web" />
+    <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,6 @@
 // work from the list, the reader and the keyboard. Each message is made from its number when it scrolls into view.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;

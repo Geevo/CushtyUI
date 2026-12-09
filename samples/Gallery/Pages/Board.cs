@@ -3,7 +3,6 @@
 // filter the cards; a card opens into a dialog with its checklist; the keyboard moves the focused card.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

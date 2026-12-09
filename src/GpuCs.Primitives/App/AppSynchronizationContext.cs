@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// Where an <c>await</c> in a command carries on: back on the app thread, so the code after

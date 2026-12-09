@@ -2,9 +2,8 @@ using System.Diagnostics;
 using System.Numerics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// An element-tree application: <see cref="Render"/> describes the UI from app state, clicks deliver
@@ -16,7 +15,7 @@ namespace GpuCs.Desktop;
 /// A message value type (an enum or a small struct). It may hold references the app already keeps, such as an id
 /// string, without allocating; build no new strings for messages in <see cref="Render"/>.
 /// </typeparam>
-public abstract partial class UiApp<TMsg> : DesktopApp, IUiHost<TMsg>, ISemanticActions, IInspected, IReloadable
+public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticActions, IInspected, IReloadable
     where TMsg : struct
 {
     private UiContext? _context;

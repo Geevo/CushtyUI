@@ -17,8 +17,8 @@ namespace GpuCs.Analyzers;
 [Generator(LanguageNames.CSharp)]
 public sealed class CommandGenerator : IIncrementalGenerator
 {
-    private const string AttributeName = "GpuCs.Desktop.CommandAttribute";
-    private const string ContextName = "GpuCs.Desktop.UiContext";
+    private const string AttributeName = "GpuCs.UI.CommandAttribute";
+    private const string ContextName = "GpuCs.UI.UiContext";
 
     public static readonly DiagnosticDescriptor Unsupported = new(
         "GPUCS006",
@@ -200,8 +200,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
         }
 
         string self = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        const string Command = "global::GpuCs.Desktop.Command";
-        const string Context = "global::GpuCs.Desktop.UiContext";
+        const string Command = "global::GpuCs.UI.Command";
+        const string Context = "global::GpuCs.UI.UiContext";
         foreach (CommandMethod method in methods)
         {
             string name = type.Name + "." + method.Name;

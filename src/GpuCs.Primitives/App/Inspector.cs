@@ -1,8 +1,7 @@
 using System.Text;
 using GpuCs.Platform;
-using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 public enum InspectorAct : byte
 {

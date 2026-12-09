@@ -3,7 +3,6 @@
 // Markdown formatted as it is typed, and an empty editor's placeholder.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;

@@ -343,7 +343,7 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
 }
 
 /// <summary>
-/// Runs a <see cref="DesktopApp"/> with no window, display or second thread: events go in through the
+/// Runs a <see cref="AppBase"/> with no window, display or second thread: events go in through the
 /// same dispatch the desktop host uses, and each <see cref="Pump"/> applies the app's commands to the
 /// compositor and produces a frame at the manual clock's time. Time only moves when the caller moves
 /// it, so runs are deterministic. With <see cref="HeadlessOptions.Render"/> frames go through the real
@@ -352,7 +352,7 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
 /// </summary>
 public sealed class HeadlessHost : IDisposable, IWindowSystem
 {
-    private readonly DesktopApp _app;
+    private readonly AppBase _app;
     private readonly HeadlessHost _root;
     private readonly HeadlessOptions _options;
     // Root only: every open window (the main one first), what the batch asked to open and close, answered dialogs.
@@ -412,12 +412,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return GpuCs.Imaging.ImageSource.FromPixels(icon.Width, icon.Height, icon.Rgba);
     }
 
-    public HeadlessHost(DesktopApp app, HeadlessOptions? options = null)
+    public HeadlessHost(AppBase app, HeadlessOptions? options = null)
         : this(app, options ?? new HeadlessOptions(), null, null)
     {
     }
 
-    private HeadlessHost(DesktopApp app, HeadlessOptions options, HeadlessHost? root, AppWindow? handle)
+    private HeadlessHost(AppBase app, HeadlessOptions options, HeadlessHost? root, AppWindow? handle)
     {
         _app = app;
         _root = root ?? this;
@@ -657,7 +657,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>
-    /// What the app's requests missed since the last call (see <see cref="DesktopApp.RequestMisses"/>), cleared.
+    /// What the app's requests missed since the last call (see <see cref="AppBase.RequestMisses"/>), cleared.
     /// </summary>
     public IReadOnlyList<string> TakeNotes()
     {
@@ -673,7 +673,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Whether the active app's colours follow <see cref="SetSystemTheme"/> (see
-    /// <see cref="DesktopApp.FollowsSystemTheme"/>).
+    /// <see cref="AppBase.FollowsSystemTheme"/>).
     /// </summary>
     public bool FollowsSystemTheme => _app.FollowsSystemTheme;
 

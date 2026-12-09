@@ -93,9 +93,9 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         {
             INamedTypeSymbol? ui = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Ui`1");
             INamedTypeSymbol? uiView = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView`1");
-            INamedTypeSymbol? uiViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.Desktop.UiView");
-            INamedTypeSymbol? uiApp = start.Compilation.GetTypeByMetadataName("GpuCs.Desktop.UiApp`1");
-            INamedTypeSymbol? uiAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.Desktop.UiApp");
+            INamedTypeSymbol? uiViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView");
+            INamedTypeSymbol? uiApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp`1");
+            INamedTypeSymbol? uiAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp");
             INamedTypeSymbol? element = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Element`1");
             INamedTypeSymbol? color = start.Compilation.GetTypeByMetadataName("GpuCs.ColorF");
             if (ui == null || element == null)

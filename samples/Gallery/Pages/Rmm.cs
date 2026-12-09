@@ -5,7 +5,6 @@
 // clear when the cause goes away; acknowledge them to take them off the feed.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;

@@ -2,7 +2,6 @@
 // and what gpu-cs is good at, each a way into its page.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.UI;
 

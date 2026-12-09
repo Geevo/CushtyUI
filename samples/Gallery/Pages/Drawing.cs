@@ -2,7 +2,6 @@
 // changes on the page, and each change moves on the element's spring rather than jumping.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

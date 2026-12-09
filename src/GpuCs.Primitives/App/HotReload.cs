@@ -1,8 +1,8 @@
 using System.Reflection.Metadata;
 
-[assembly: MetadataUpdateHandler(typeof(GpuCs.Desktop.HotReload))]
+[assembly: MetadataUpdateHandler(typeof(GpuCs.UI.HotReload))]
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// .NET hot reload for every window: when <c>dotnet watch</c>, or an IDE's hot reload, patches the app's code, each

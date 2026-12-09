@@ -4,7 +4,7 @@ using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// The application thread's handle to the presentation side. Everything here is cheap and
@@ -26,7 +26,7 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>
     /// How long a window goes without an event (input, a posted event, a resize) before it gives back what grew
-    /// for a busier moment (<see cref="DesktopApp.OnRest"/>).
+    /// for a busier moment (<see cref="AppBase.OnRest"/>).
     /// </summary>
     public const double RestSeconds = 10;
 
@@ -43,8 +43,8 @@ public sealed class UiContext : ICompositorSink
         _rested = false;
     }
 
-    /// <summary>Calls <see cref="DesktopApp.OnRest"/> once the window has rested <see cref="RestSeconds"/>.</summary>
-    internal void RestIfDue(DesktopApp app)
+    /// <summary>Calls <see cref="AppBase.OnRest"/> once the window has rested <see cref="RestSeconds"/>.</summary>
+    internal void RestIfDue(AppBase app)
     {
         if (Now < RestDue)
         {
@@ -127,7 +127,7 @@ public sealed class UiContext : ICompositorSink
     /// opens after the current batch of events: its <see cref="AppWindow.Ui"/> exists from then on, when
     /// <paramref name="app"/>'s OnStart runs. Every window's callbacks run on this same thread.
     /// </summary>
-    public AppWindow OpenWindow(DesktopApp app, WindowOptions? options = null)
+    public AppWindow OpenWindow(AppBase app, WindowOptions? options = null)
     {
         IWindowSystem system = Windows ?? throw new InvalidOperationException("This host can't open windows.");
         var window = new AppWindow(app, options ?? new WindowOptions(), Window, system) { IsOpen = true };
@@ -287,7 +287,7 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>
     /// Shows a native file dialog over this window and returns at once with the request's id. The answer comes
-    /// to this window's app as <see cref="DesktopApp.OnFileDialog"/>, on the app thread.
+    /// to this window's app as <see cref="AppBase.OnFileDialog"/>, on the app thread.
     /// </summary>
     public int ShowFileDialog(GpuCs.Platform.FileDialog dialog)
     {

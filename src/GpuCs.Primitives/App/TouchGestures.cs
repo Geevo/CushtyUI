@@ -1,6 +1,6 @@
 using GpuCs.Platform;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.UI;
 
 /// <summary>
 /// Turns one finger's touches into what a page already takes from a mouse and a wheel. A tap is a click where it

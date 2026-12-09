@@ -2,7 +2,6 @@
 // switches for light, dark or system and for the accent. The pages are in Pages/.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

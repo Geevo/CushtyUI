@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
-using GpuCs.Desktop;
 using GpuCs.Platform;
+using GpuCs.UI;
 
 namespace GpuCs.Web.BrowserWasm;
 
 /// <summary>
 /// Static <c>[JSExport]</c> entry points for the .NET 10 <c>browser-wasm</c> provider. Apps register either a
-/// standard <see cref="DesktopApp"/> / <see cref="UiApp"/> (such as <c>GalleryApp</c>) or an
+/// standard <see cref="AppBase"/> / <see cref="UiApp"/> (such as <c>GalleryApp</c>) or an
 /// <see cref="IWebApp{TMsg}"/> via <see cref="Register"/> and <c>browserwasm-bridge.mjs</c> drives
 /// <see cref="Start"/>, <see cref="OnFrame"/>, and DOM input callbacks.
 /// </summary>
@@ -31,7 +31,7 @@ public static partial class BrowserWasmHost
     private static Action<bool>? s_onSystemThemeChanged;
     private static IDisposable? s_activeHost;
 
-    public static void Register(DesktopApp app)
+    public static void Register(AppBase app)
     {
         ArgumentNullException.ThrowIfNull(app);
         s_factory = (bridge, width, height, dpr, dark) =>

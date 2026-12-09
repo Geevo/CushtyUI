@@ -3,7 +3,6 @@
 // number the app picks; the app decides what a drop means.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;

@@ -134,7 +134,7 @@ public class ButtonTests
         await Assert.That(mark.Paint.TextColor).IsEqualTo(colour);
     }
 
-    private static HeadlessHost Open(DesktopApp app, FontLibrary fonts) =>
+    private static HeadlessHost Open(AppBase app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = 320, Height = 80, Fonts = fonts });
 
     [Test]

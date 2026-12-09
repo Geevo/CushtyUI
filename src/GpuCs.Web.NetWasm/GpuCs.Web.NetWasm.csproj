@@ -8,7 +8,7 @@
     <RootNamespace>GpuCs.Web.NetWasm</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
     <ProjectReference Include="..\GpuCs.Web\GpuCs.Web.csproj" />
   </ItemGroup>
 </Project>

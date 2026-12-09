@@ -4,7 +4,6 @@
 // dropped on the page opens in a new tab.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;

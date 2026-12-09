@@ -2,7 +2,6 @@
 // blocks, indents, a link, clear formatting, undo and redo, each on the document the page gives it.
 
 using GpuCs;
-using GpuCs.Desktop;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
