@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>gpu-cs Gallery (NetWasm + WebGPU)</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1117;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #app {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #status {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      color: #e6edf3;
+      background: rgba(13, 17, 23, 0.88);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="app"></canvas>
+  <div id="status">Loading gpu-cs Gallery (NetWasm + WebGPU)...</div>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>

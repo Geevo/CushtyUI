@@ -1,3 +1,4 @@
+using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
@@ -89,17 +90,19 @@ internal sealed class FakeWebBridge : IWebBridge
         return true;
     }
 
-    public void SetCursor(PointerCursor cursor)
-    {
-    }
+    public bool TextInputActive { get; private set; }
+    public string LastClipboard { get; private set; } = "";
+    public PointerCursor LastCursor { get; private set; }
+
+    public void SetCursor(PointerCursor cursor) => LastCursor = cursor;
 
     public void SetTitle(string title)
     {
     }
 
-    public void SetClipboardText(string text)
-    {
-    }
+    public void SetClipboardText(string text) => LastClipboard = text;
+
+    public void SetTextInputActive(bool active) => TextInputActive = active;
 }
 
 internal sealed class CounterWebApp : IWebApp<int>
@@ -170,5 +173,69 @@ public class WebHostTests
         host.OnFrame(bridge.Clock);
         await Assert.That(bridge.SurfaceWidth).IsEqualTo(1200);
         await Assert.That(bridge.SurfaceHeight).IsEqualTo(900);
+    }
+
+    [Test]
+    public async Task WebAppHostDispatchesPlatformHooks()
+    {
+        var bridge = new FakeWebBridge();
+        var app = new HookRecorderApp();
+        using var host = new WebAppHost(app, bridge, 640, 480, scale: 1f, darkMode: true);
+        host.OnFrame(bridge.Clock);
+
+        host.OnSystemThemeChanged(darkMode: false);
+        await Assert.That(app.LastTheme).IsEqualTo(SystemTheme.Light);
+
+        host.OnPointerLeave();
+        await Assert.That(app.SawPointerLeave).IsTrue();
+
+        host.OnWindowFocus(false);
+        await Assert.That(app.Active).IsFalse();
+
+        host.OnWindowFocus(true);
+        await Assert.That(app.Active).IsTrue();
+
+        host.OnTextEditing("ni", 2);
+        await Assert.That(app.LastComposition).IsEqualTo("ni");
+
+        host.OnPaste("hello world");
+        await Assert.That(app.LastPastedClipboard).IsEqualTo("hello world");
+    }
+
+    private sealed class HookRecorderApp : DesktopApp
+    {
+        public SystemTheme LastTheme { get; private set; } = SystemTheme.Dark;
+        public bool SawPointerLeave { get; private set; }
+        public bool Active { get; private set; } = true;
+        public string LastComposition { get; private set; } = "";
+        public string LastPastedClipboard { get; private set; } = "";
+
+        public override void OnEvent(UiContext ui, in PlatformEvent platformEvent)
+        {
+            switch (platformEvent.Kind)
+            {
+                case PlatformEventKind.SystemThemeChanged:
+                    LastTheme = platformEvent.SystemTheme;
+                    break;
+                case PlatformEventKind.PointerLeave:
+                    SawPointerLeave = true;
+                    break;
+                case PlatformEventKind.Activated:
+                    Active = true;
+                    break;
+                case PlatformEventKind.Deactivated:
+                    Active = false;
+                    break;
+                case PlatformEventKind.TextEditing:
+                    LastComposition = PlatformEvent.GetText(in platformEvent).ToString();
+                    break;
+                case PlatformEventKind.KeyDown when platformEvent.Key == 'v'
+                    && platformEvent.Modifiers == KeyModifiers.Ctrl:
+                    char[] buf = new char[64];
+                    int len = ui.TextInput?.GetClipboardText(ref buf) ?? 0;
+                    LastPastedClipboard = new string(buf, 0, len);
+                    break;
+            }
+        }
     }
 }

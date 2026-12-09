@@ -3,6 +3,8 @@ import { GpuCsWebRuntime } from "./gpucs-web.mjs";
 
 let runtime = null;
 let frameCallback = null;
+let imeInput = null;
+let imeComposing = false;
 let lastRasterBytes = new Uint8Array(0);
 let scratchRaster = new Uint8Array(256 * 256);
 let quadStage = new Uint8Array(512 * 128);
@@ -54,6 +56,9 @@ export async function mountCanvas(canvas, exports) {
         const r = canvas.getBoundingClientRect();
         exports.OnPointerUp(e.clientX - r.left, e.clientY - r.top, e.button, mods(e));
     });
+    canvas.addEventListener("pointerleave", () => {
+        exports.OnPointerLeave?.();
+    });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
@@ -85,15 +90,57 @@ export async function mountCanvas(canvas, exports) {
         }
     };
 
+    imeInput = document.createElement("textarea");
+    imeInput.setAttribute("autocapitalize", "off");
+    imeInput.setAttribute("autocomplete", "off");
+    imeInput.setAttribute("autocorrect", "off");
+    imeInput.setAttribute("spellcheck", "false");
+    imeInput.style.cssText =
+        "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;";
+    document.body.appendChild(imeInput);
+
+    imeInput.addEventListener("compositionstart", () => { imeComposing = true; });
+    imeInput.addEventListener("compositionupdate", (e) => {
+        const text = e.data ?? "";
+        exports.OnTextEditing?.(text, text.length);
+    });
+    imeInput.addEventListener("compositionend", (e) => {
+        imeComposing = false;
+        exports.OnTextEditing?.("", 0);
+        if (e.data) {
+            exports.OnTextInput(e.data);
+        }
+        imeInput.value = "";
+    });
+    imeInput.addEventListener("input", (e) => {
+        if (imeComposing || e.isComposing) {
+            return;
+        }
+        const text = imeInput.value;
+        imeInput.value = "";
+        if (text && e.inputType !== "insertFromPaste") {
+            exports.OnTextInput(text);
+        }
+    });
+
     window.addEventListener("keydown", (e) => {
+        if (imeComposing || e.isComposing) {
+            return;
+        }
         const key = mapKey(e);
+        const primary = e.ctrlKey || e.metaKey;
+        const lower = e.key.length === 1 ? e.key.toLowerCase() : "";
+        if (primary && lower === "v") {
+            return;
+        }
         if (key !== 0) {
-            if (e.key === "Tab" || e.key === "Backspace" || e.key.startsWith("Arrow")) {
+            if (e.key === "Tab" || e.key === "Backspace" || e.key.startsWith("Arrow")
+                || (primary && (lower === "k" || lower === "a" || lower === "z" || lower === "y" || lower === "f" || lower === "s"))) {
                 e.preventDefault();
             }
             exports.OnKeyDown(key, mods(e), e.repeat);
         }
-        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key.length === 1 && !primary && !e.altKey && document.activeElement !== imeInput) {
             exports.OnTextInput(e.key);
         }
     });
@@ -103,6 +150,19 @@ export async function mountCanvas(canvas, exports) {
             exports.OnKeyUp(key, mods(e));
         }
     });
+    window.addEventListener("paste", (e) => {
+        const text = e.clipboardData?.getData("text/plain") ?? "";
+        if (text.length > 0) {
+            e.preventDefault();
+            exports.OnPaste?.(text);
+        }
+    });
+    window.addEventListener("focus", () => exports.OnWindowFocus?.(true));
+    window.addEventListener("blur", () => exports.OnWindowFocus?.(false));
+
+    const darkQuery = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const isDark = darkQuery ? darkQuery.matches : true;
+    darkQuery?.addEventListener("change", (e) => exports.OnSystemThemeChanged?.(e.matches));
 
     const ro = new ResizeObserver(() => {
         const r = canvas.getBoundingClientRect();
@@ -110,7 +170,7 @@ export async function mountCanvas(canvas, exports) {
     });
     ro.observe(canvas);
 
-    exports.Start(rect.width, rect.height, dpr);
+    exports.Start(rect.width, rect.height, dpr, isDark);
 }
 
 export function nowSeconds() { return performance.now() / 1000.0; }
@@ -201,6 +261,47 @@ export function rasterizeCodepoint(fontId, cp, pixelSize, subpixelX) {
     return info;
 }
 export function takeRasterBytes() { return lastRasterBytes; }
-export function setCursor(cursor) { if (runtime) { runtime.canvas.style.cursor = cursor.toLowerCase(); } }
+const CURSOR_MAP = {
+    Default: "default",
+    Text: "text",
+    ResizeHorizontal: "ew-resize",
+    ResizeVertical: "ns-resize",
+    Pointer: "pointer",
+    Grab: "grab",
+    Grabbing: "grabbing",
+    Move: "move",
+    Crosshair: "crosshair",
+    NotAllowed: "not-allowed",
+    ResizeDiagonalDown: "nwse-resize",
+    ResizeDiagonalUp: "nesw-resize",
+    Wait: "wait",
+    Progress: "progress",
+};
+
+export function setCursor(cursor) {
+    if (runtime) {
+        runtime.canvas.style.cursor = CURSOR_MAP[cursor] ?? "default";
+    }
+}
 export function setTitle(title) { document.title = title; }
 export function setClipboardText(text) { navigator.clipboard?.writeText(text).catch(() => {}); }
+export function setTextInputActive(active) {
+    if (!imeInput) {
+        return;
+    }
+    if (active) {
+        imeInput.focus({ preventScroll: true });
+    } else {
+        imeInput.blur();
+        imeInput.value = "";
+        imeComposing = false;
+    }
+}
+export function setTextInputArea(x, y, w, h, caretX) {
+    if (!imeInput || !runtime) {
+        return;
+    }
+    const r = runtime.canvas.getBoundingClientRect();
+    imeInput.style.left = `${Math.round(r.left + caretX)}px`;
+    imeInput.style.top = `${Math.round(r.top + y + h)}px`;
+}

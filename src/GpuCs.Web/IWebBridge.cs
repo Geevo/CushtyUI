@@ -81,4 +81,14 @@ public interface IWebBridge
 
     /// <summary>Copies text to the browser clipboard (best-effort).</summary>
     void SetClipboardText(string text);
+
+    /// <summary>Enables or disables browser IME / soft-keyboard text input capture.</summary>
+    void SetTextInputActive(bool active)
+    {
+    }
+
+    /// <summary>Positions the browser IME / soft-keyboard input anchor in logical pixels.</summary>
+    void SetTextInputArea(float x, float y, float width, float height, float caretX)
+    {
+    }
 }

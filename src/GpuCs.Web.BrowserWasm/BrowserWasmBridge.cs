@@ -132,6 +132,11 @@ public sealed partial class BrowserWasmBridge : IWebBridge
 
     public void SetClipboardText(string text) => JsSetClipboardText(text);
 
+    public void SetTextInputActive(bool active) => JsSetTextInputActive(active);
+
+    public void SetTextInputArea(float x, float y, float width, float height, float caretX) =>
+        JsSetTextInputArea(x, y, width, height, caretX);
+
     [JSImport("nowSeconds", ModuleName)]
     private static partial double JsNowSeconds();
 
@@ -200,4 +205,10 @@ public sealed partial class BrowserWasmBridge : IWebBridge
 
     [JSImport("setClipboardText", ModuleName)]
     private static partial void JsSetClipboardText(string text);
+
+    [JSImport("setTextInputActive", ModuleName)]
+    private static partial void JsSetTextInputActive(bool active);
+
+    [JSImport("setTextInputArea", ModuleName)]
+    private static partial void JsSetTextInputArea(float x, float y, float width, float height, float caretX);
 }

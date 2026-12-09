@@ -27,17 +27,14 @@ public sealed class WebAppHost : IDisposable
     {
         private string _clipboard = "";
 
-        public void StartTextInput()
-        {
-        }
+        public void StartTextInput() => bridge.SetTextInputActive(true);
 
-        public void StopTextInput()
-        {
-        }
+        public void StopTextInput() => bridge.SetTextInputActive(false);
 
-        public void SetTextInputArea(RectF area, float caretX)
-        {
-        }
+        public void SetTextInputArea(RectF area, float caretX) =>
+            bridge.SetTextInputArea(area.X, area.Y, area.Width, area.Height, caretX);
+
+        public void ReceiveClipboard(string text) => _clipboard = text ?? "";
 
         public void SetClipboardText(ReadOnlySpan<char> text)
         {
@@ -74,6 +71,7 @@ public sealed class WebAppHost : IDisposable
     private readonly ImageCache _images = new();
     private readonly Compositor _compositor;
     private readonly Scene.Scene _scene = new();
+    private readonly WebTextInput _textInput;
     private readonly UiContext _ui;
     private readonly WebGpuRenderer _renderer;
 
@@ -107,13 +105,14 @@ public sealed class WebAppHost : IDisposable
         _compositor = new Compositor(_glyphs, _images);
         _compositor.Apply(CompositorCommand.Viewport(pixelW, pixelH, dpr, _clock.Current));
 
+        _textInput = new WebTextInput(_bridge);
         _ui = new UiContext(_queue, _snapshot, _clock)
         {
             Width = width,
             Height = height,
             Scale = dpr,
             Shaper = _textEngine,
-            TextInput = new WebTextInput(_bridge),
+            TextInput = _textInput,
             SystemTheme = darkMode ? SystemTheme.Dark : SystemTheme.Light,
         };
 
@@ -281,6 +280,56 @@ public sealed class WebAppHost : IDisposable
 
         var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
         ev.SetText(text);
+        DispatchEvent(in ev);
+    }
+
+    public void OnTextEditing(string text, int caret)
+    {
+        var ev = new PlatformEvent { Kind = PlatformEventKind.TextEditing, EditCursor = caret };
+        if (!string.IsNullOrEmpty(text))
+        {
+            ev.SetText(text);
+        }
+
+        DispatchEvent(in ev);
+    }
+
+    public void OnPaste(string text)
+    {
+        _textInput.ReceiveClipboard(text);
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.KeyDown,
+            Key = 'v',
+            Modifiers = KeyModifiers.Ctrl,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnPointerLeave()
+    {
+        var ev = new PlatformEvent { Kind = PlatformEventKind.PointerLeave };
+        DispatchEvent(in ev);
+    }
+
+    public void OnWindowFocus(bool focused)
+    {
+        var ev = new PlatformEvent
+        {
+            Kind = focused ? PlatformEventKind.Activated : PlatformEventKind.Deactivated,
+        };
+        DispatchEvent(in ev);
+    }
+
+    public void OnSystemThemeChanged(bool darkMode)
+    {
+        SystemTheme theme = darkMode ? SystemTheme.Dark : SystemTheme.Light;
+        _ui.SystemTheme = theme;
+        var ev = new PlatformEvent
+        {
+            Kind = PlatformEventKind.SystemThemeChanged,
+            SystemTheme = theme,
+        };
         DispatchEvent(in ev);
     }
 
