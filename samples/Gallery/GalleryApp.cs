@@ -15,7 +15,7 @@ public enum Page : byte
     Board, Inbox, Files, Editor, Stocks, Rmm, Chat, Mail, Settings, Glass, Springs,
 }
 
-public sealed partial class GalleryApp : UiApp
+public sealed partial class GalleryApp : ComponentApp
 {
     public const int Width = 1320;
     public const int Height = 860;

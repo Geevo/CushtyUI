@@ -163,3 +163,6 @@ dotnet_diagnostic.IDE0130.severity = none
 
 [src/GpuCs.Primitives/App/**.cs]
 dotnet_diagnostic.IDE0130.severity = none
+
+[src/GpuCs.Components/**.cs]
+dotnet_diagnostic.IDE0130.severity = none

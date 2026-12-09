@@ -31,7 +31,7 @@ public class SkeletonTests
     // Moves the clock on to `at` seconds into the sweep's cycle in a window WindowWidth wide.
     private static void SweepTo(HeadlessHost host, double at)
     {
-        double cycle = (WindowWidth + 280.0) / Compositor.SweepSpeed + Ui<SubMsg>.SkeletonRest;
+        double cycle = (WindowWidth + 280.0) / Compositor.SweepSpeed + UiComponents.SkeletonRest;
         double now = host.Now - Math.Floor(host.Now / cycle) * cycle;
         double wait = at - now;
         if (wait < 0.02)
@@ -85,7 +85,7 @@ public class SkeletonTests
         var options = new HeadlessOptions { Width = WindowWidth, Height = 200, Fonts = fonts };
         using var host = new HeadlessHost(new AvatarApp(), options);
         host.Settle();
-        double cycle = (WindowWidth + 280.0) / Compositor.SweepSpeed + Ui<SubMsg>.SkeletonRest;
+        double cycle = (WindowWidth + 280.0) / Compositor.SweepSpeed + UiComponents.SkeletonRest;
         int frames = (int)Math.Ceiling(2 * cycle * 60);
         int stopped = 0;
         for (int frame = 0; frame < frames; frame++)

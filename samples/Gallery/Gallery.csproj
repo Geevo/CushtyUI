@@ -6,6 +6,7 @@
     <StackTraceSupport>true</StackTraceSupport>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
   </ItemGroup>
   <ItemGroup>

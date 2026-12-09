@@ -5,5 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
     <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
+    <ProjectReference Include="..\GpuCs.Components\GpuCs.Components.csproj" />
   </ItemGroup>
 </Project>

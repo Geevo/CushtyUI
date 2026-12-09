@@ -1193,42 +1193,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// A card: a surface with the theme's border, corners (<see cref="Theme.CardRadius"/>) and shadow, clipping what's
-    /// in it. Its children go in a column, or a row with <c>Card(Axis.Row)</c>.
-    /// </summary>
-    private Element<TMsg> CardCore(
-        Axis direction = Axis.Column, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        return BoxCore().Direction(direction).Radius(Theme.CardRadius).Fill(Theme.Surface).Border(1, Theme.Border)
-            .Clip().Shadow(Theme.CardShadow);
-    }
-
-    /// <summary>
-    /// A bar of actions along an edge of what it's in, sliding in from that edge when it appears and out when it
-    /// goes: a row, its items centred, on the raised surface with a border on its inner side. The bar that offers to
-    /// save changes: <c>if (changed) using (ui.ActionBar().Label("Unsaved changes").Begin()) { ... }</c>.
-    /// </summary>
-    private Element<TMsg> ActionBarCore(
-        TransitionEdge edge = TransitionEdge.Bottom, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Edges border = edge switch
-        {
-            TransitionEdge.Top => new Edges(0, 0, 0, 1),
-            TransitionEdge.Left => new Edges(0, 0, 1, 0),
-            TransitionEdge.Right => new Edges(1, 0, 0, 0),
-            _ => new Edges(0, 1, 0, 0),
-        };
-        bool across = edge is TransitionEdge.Top or TransitionEdge.Bottom;
-        Element<TMsg> bar = RowCore().Gap(10).Padding(new Edges(24, 12, 16, 12)).AlignItems(Align.Center)
-            .Fill(Theme.RaisedSurface).Border(border, Theme.Border).Transition(Transition.Slide(edge)).Role(Role.Group);
-        return across ? bar.FillWidth() : bar.FillHeight();
-    }
-
-    /// <summary>
     /// A segmented control: a row of <see cref="Segment"/>s on a track, with a raised pill behind the selected one
     /// that slides and stretches to it. For picking one of a few views or modes. It is one Tab stop: Left and Right
     /// move and select, Home and End jump to the ends. Read as a radio group; name it with <c>Label</c>. Give the
@@ -1669,154 +1633,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         return ColumnCore().Role(Role.TabPanel);
     }
-
-    /// <summary>
-    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
-    /// in. It fills the width it is given; set one with <c>Width</c> in a row.
-    /// </summary>
-    private Element<TMsg> ProgressCore(
-        float fraction, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        float clamped = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
-        Element<TMsg> track = ProgressTrack(clamped);
-        using (track.Begin())
-        {
-            // Grow weights rather than a scale, so the rounded ends stay round at every value.
-            BoxCore().Id(1).Grow(clamped).Radius(3).Fill(Theme.Accent).Animate(Theme.Spring).Role(Role.Decoration);
-            BoxCore().Id(2).Grow(1 - clamped).Role(Role.Decoration);
-        }
-
-        return track;
-    }
-
-    /// <summary>
-    /// A progress bar for work of unknown length: a segment sliding across the track, run by the compositor. It
-    /// draws frames only while it is on screen: not once removed, scrolled out, at opacity 0, or in a hidden or
-    /// minimised window.
-    /// </summary>
-    private Element<TMsg> ProgressCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> track = ProgressTrack(-1);
-        using (track.Begin())
-        {
-            Element<TMsg> slider = RowCore().Id(3).Absolute(0, 0).FillWidth().FillHeight().Role(Role.Decoration);
-            // From fully off the left (-0.4 of the width) to fully off the right (+1.0).
-            Items[slider.Index].Loop = new Vector4((float)Compositing.LoopKind.Slide, 1.6f, -0.4f, 1.4f);
-            using (slider.Begin())
-            {
-                BoxCore().Grow(0.4f).Radius(3).Fill(Theme.Accent);
-                BoxCore().Grow(0.6f);
-            }
-        }
-
-        return track;
-    }
-
-    private Element<TMsg> ProgressTrack(float value)
-    {
-        Element<TMsg> track = RowCore().Height(6).MinWidth(40).Radius(3).Fill(Theme.Track).Clip();
-        ref ElementDesc<TMsg> desc = ref Items[track.Index];
-        desc.Role = Role.ProgressBar;
-        desc.HasProgress = true;
-        desc.Progress = value;
-        return track;
-    }
-
-    /// <summary>Default width and height of a <see cref="ProgressRing"/>, logical px.</summary>
-    public const float ProgressRingSize = 96;
-
-    /// <summary>
-    /// A ring filled clockwise from 12 o'clock to <paramref name="fraction"/> (0 to 1), <paramref name="thickness"/>
-    /// px wide, over a track in the theme's track colour. The arc goes from <paramref name="from"/> to
-    /// <paramref name="to"/> along it (both the accent colour when not given), and each new value springs in. It is a
-    /// column with its content centred, 96 x 96 by default (<c>Size</c> changes it; keep it square), for a figure
-    /// and a word under it: <c>using (ui.ProgressRing(0.6f, label: "Estimate")) { ui.Text("60 %"); }</c>.
-    /// </summary>
-    private Element<TMsg> ProgressRingCore(
-        float fraction, float thickness = 10, ColorF? from = null, ColorF? to = null,
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        float clamped = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
-        ColorF start = from ?? Theme.Accent;
-        Element<TMsg> ring = ColumnCore().Size(ProgressRingSize, ProgressRingSize).Center();
-        ref ElementDesc<TMsg> desc = ref Items[ring.Index];
-        // A round border is the track; the arc is drawn over it (GradientKind.Ring), its angle springing.
-        desc.Paint.Radius = ProgressRingSize * 100;
-        desc.Paint.BorderWidth = thickness;
-        desc.Paint.BorderColor = Theme.Track;
-        desc.Paint.Fill = start;
-        desc.Paint.Gradient = GradientKind.Ring;
-        desc.Paint.GradientTo = to ?? start;
-        desc.Paint.GradientAngle = clamped * 360;
-        desc.Paint.StripeWidth = thickness;
-        desc.Role = Role.ProgressBar;
-        desc.HasProgress = true;
-        desc.Progress = clamped;
-        return ring;
-    }
-
-    private static readonly VectorPath SpinnerArc =
-        VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
-
-    /// <summary>
-    /// A turning arc in the accent colour (20 x 20; <c>Size</c> changes it), for waits of unknown length. Like
-    /// <see cref="Progress()"/>, it draws frames only while it is on screen.
-    /// </summary>
-    private Element<TMsg> SpinnerCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> spinner = Icon(SpinnerArc).Size(20, 20).TextColor(Theme.Accent);
-        ref ElementDesc<TMsg> desc = ref Items[spinner.Index];
-        desc.Loop = new Vector4((float)Compositing.LoopKind.Spin, 0.9f, 0, 0);
-        desc.Role = Role.ProgressBar;
-        desc.HasProgress = true;
-        desc.Progress = -1;
-        return spinner;
-    }
-
-    /// <summary>How long a skeleton's light waits between crossings of the window, in seconds.</summary>
-    public const float SkeletonRest = 0.5f;
-
-    /// <summary>
-    /// A block standing in for content still loading: a line of text 14 px tall by default, or with <c>Size</c>
-    /// and <c>Radius</c> a picture or an avatar. A soft light sweeps across every skeleton in the window at
-    /// once, run by the compositor: the app doesn't render while it waits, and the light draws frames only while
-    /// a skeleton is on screen. It is a decoration; name what is loading on what holds it (<c>busy: true</c> on a
-    /// container makes a screen reader say it's loading).
-    /// </summary>
-    private Element<TMsg> SkeletonCore(
-        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        Element<TMsg> block = BoxCore().Height(14).Radius(6).Fill(Theme.Track).Clip().Role(Role.Decoration);
-        ColorF light = Theme.IsDark ? new ColorF(1, 1, 1, 0.08f) : new ColorF(1, 1, 1, 0.6f);
-        ColorF none = light.WithAlpha(0);
-        using (block.Begin())
-        {
-            Element<TMsg> band = RowCore().Id(1).Absolute(0, 0).Width(SkeletonBand).FillHeight().Role(Role.Decoration);
-            Items[band.Index].Loop = new Vector4((float)Compositing.LoopKind.Sweep, SkeletonRest, 0, 0);
-            using (band.Begin())
-            {
-                BoxCore().Id(1).Grow().FillHeight().Gradient(GradientFill.Linear(none, light, 90));
-                BoxCore().Id(2).Grow().FillHeight().Gradient(GradientFill.Linear(light, none, 90));
-            }
-        }
-
-        return block;
-    }
-
-    // How wide a skeleton's light is, in px.
-    private const float SkeletonBand = 280;
 
     private static readonly VectorPath ChevronDownIcon =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
@@ -2750,7 +2566,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     // A container: open as it's made, so what follows goes in it until its using ends.
-    private Element<TMsg> Open(Element<TMsg> element)
+    /// <summary>Opens <paramref name="element"/> as the active container so a <c>using</c> block fills it.</summary>
+    public Element<TMsg> Open(Element<TMsg> element)
     {
         Push(element.Index);
         return element;
@@ -3007,6 +2824,9 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>An id from a 62-bit number, a database row's: never the same as an int or a string id.</summary>
     public Element<TMsg> Id(long id) => SetId(ElementIds.Of(id));
+
+    /// <summary>Gives the element a stable identity across renders.</summary>
+    public Element<TMsg> Id(ElementId id) => SetId(id.Value);
 
     internal Element<TMsg> SetId(long key)
     {
@@ -3776,6 +3596,44 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
             Desc.Paint.Shadow = style.Shadow;
         }
 
+        return this;
+    }
+
+    /// <summary>
+    /// Attaches a compositor-driven looping animation (<see cref="Compositing.LoopKind"/>) that runs on the GPU without
+    /// waking the app thread. Only draws frames while the element is on screen.
+    /// </summary>
+    public Element<TMsg> Loop(Compositing.LoopKind kind, float period, float from = 0, float span = 0)
+    {
+        Desc.Loop = new Vector4((float)kind, period, from, span);
+        return this;
+    }
+
+    /// <summary>
+    /// Sets the semantic progress value (0 to 1, or negative for indeterminate) for screen readers and layout checks.
+    /// </summary>
+    public Element<TMsg> ProgressValue(float value)
+    {
+        Desc.Role = UI.Role.ProgressBar;
+        Desc.HasProgress = true;
+        Desc.Progress = value;
+        return this;
+    }
+
+    /// <summary>
+    /// Draws a circular arc along the inside of the element's largest centred square over a round track border.
+    /// </summary>
+    public Element<TMsg> RingArc(
+        ColorF start, ColorF end, float angleDegrees, float thickness, ColorF track, float radius)
+    {
+        Desc.Paint.Radius = radius;
+        Desc.Paint.BorderWidth = thickness;
+        Desc.Paint.BorderColor = track;
+        Desc.Paint.Fill = start;
+        Desc.Paint.Gradient = GradientKind.Ring;
+        Desc.Paint.GradientTo = end;
+        Desc.Paint.GradientAngle = angleDegrees;
+        Desc.Paint.StripeWidth = thickness;
         return this;
     }
 

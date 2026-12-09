@@ -252,13 +252,17 @@ public sealed partial class Ui<TMsg>
     }
 
     // The row after the last while more are fetched: a spinner and what it's waiting for, heard as a status.
+    private static readonly VectorPath LoadingSpinnerArc =
+        VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
+
     private void LoadingRow(TableState state)
     {
         Element<TMsg> row = RowCore().Id("gpu-cs.table.loading").FillWidth().Height(MathF.Max(1, state.RowHeight))
             .Padding(state.CellPadding, 0).Gap(8).AlignItems(Align.Center).Role(Role.Status).HitTest(false);
         using (row.Begin())
         {
-            SpinnerCore().Id(1).Size(16, 16).Label("Loading more rows");
+            Icon(LoadingSpinnerArc, id: 1, label: "Loading more rows").Size(16, 16).TextColor(Theme.Accent)
+                .Loop(Compositing.LoopKind.Spin, 0.9f).ProgressValue(-1);
             TextCore("Loading more rows").Id(2).TextColor(Theme.MutedText).Role(Role.Decoration);
         }
     }

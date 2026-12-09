@@ -225,32 +225,6 @@ public sealed partial class Ui<TMsg>
         return banner;
     }
 
-    /// <summary>
-    /// A small pill of <paramref name="text"/> tinted with <paramref name="kind"/>'s colour, its text readable on the
-    /// page or a card: a status in a table cell or beside a name (Active, Pending, Failed, Away). It keeps its own
-    /// width wherever it is put, a table cell or a stretching column included. Read as its text.
-    /// </summary>
-    private Element<TMsg> BadgeCore(
-        ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        ColorF color = NoticeColor(kind), fill = color with { A = Theme.IsDark ? 0.2f : 0.13f };
-        // The outer row takes what its parent gives (a table's column, a column's width); the pill inside keeps its
-        // own.
-        Element<TMsg> badge = RowCore().AlignItems(Align.Center);
-        using (badge.Begin())
-        using (
-            RowCore().Id(1).Gap(6).AlignItems(Align.Center).Padding(8, 2).MinHeight(20).Radius(10).Fill(fill).Begin())
-        {
-            BoxCore().Id(1).Size(6, 6).Radius(3)
-                .Fill(color.ReadableOn(Theme.Surface, 3).ReadableOn(Theme.Background, 3)).Role(Role.Decoration);
-            Text(text).Id(2).FontSize(Theme.FontSize - 2).Bold().TextColor(Theme.Readable(color, fill));
-        }
-
-        return badge;
-    }
-
     private Element<TMsg> CloseButton(TMsg close)
     {
         Element<TMsg> button = BoxCore().Size(28, 28).Center().Radius(Theme.Radius).HoverFill(Theme.Hover)

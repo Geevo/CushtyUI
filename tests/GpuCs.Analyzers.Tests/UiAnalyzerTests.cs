@@ -61,6 +61,7 @@ public class UiAnalyzerTests
             .ToList();
         refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.ColorF).Assembly.Location));
         refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.UI.Ui<>).Assembly.Location));
+        refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.UI.UiComponents).Assembly.Location));
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable,
             specificDiagnosticOptions: new Dictionary<string, ReportDiagnostic>

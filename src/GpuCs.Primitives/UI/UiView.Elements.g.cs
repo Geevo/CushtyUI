@@ -75,20 +75,6 @@ public abstract partial class UiView<TMsg>
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Card(
-        Axis direction = Axis.Column,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Card(
-            direction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Tabs(
         TabLook look = TabLook.Underline,
         ElementId? id = null,
@@ -112,20 +98,6 @@ public abstract partial class UiView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.TabPanel(
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ActionBar(
-        TransitionEdge edge = TransitionEdge.Bottom,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.ActionBar(
-            edge, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     [Opens]
@@ -518,86 +490,6 @@ public abstract partial class UiView<TMsg>
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Progress(
-        float fraction,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Progress(
-            fraction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Progress(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Progress(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ProgressRing(
-        float fraction,
-        float thickness = 10,
-        ColorF? from = null,
-        ColorF? to = null,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.ProgressRing(
-            fraction, thickness, from, to, id: id, role: role, label: label, callerFile: callerFile,
-            callerLine: callerLine, callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Spinner(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Spinner(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Skeleton(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Skeleton(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Badge(
-        ReadOnlySpan<char> text,
-        NoticeKind kind = NoticeKind.Info,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Badge(
-            text, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Banner(
         NoticeKind kind,
         ReadOnlySpan<char> text,
@@ -958,24 +850,6 @@ public abstract partial class UiView<TMsg>
         => CurrentUi.MarkdownTable(
             table, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Terminal(
-        TerminalBuffer buffer,
-        TerminalColors colors,
-        FontId font,
-        FontId bold,
-        float fontSize = 13,
-        bool cursor = true,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Terminal(
-            buffer, colors, font, bold, fontSize, cursor, id: id, role: role, label: label, callerFile: callerFile,
-            callerLine: callerLine, callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> TreeView(

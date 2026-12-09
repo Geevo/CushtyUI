@@ -94,8 +94,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             INamedTypeSymbol? ui = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Ui`1");
             INamedTypeSymbol? uiView = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView`1");
             INamedTypeSymbol? uiViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView");
+            INamedTypeSymbol? componentView = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentView`1");
+            INamedTypeSymbol? componentViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentView");
             INamedTypeSymbol? uiApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp`1");
             INamedTypeSymbol? uiAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp");
+            INamedTypeSymbol? componentApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentApp`1");
+            INamedTypeSymbol? componentAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentApp");
+            INamedTypeSymbol? uiComponents = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiComponents");
             INamedTypeSymbol? element = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Element`1");
             INamedTypeSymbol? color = start.Compilation.GetTypeByMetadataName("GpuCs.ColorF");
             if (ui == null || element == null)
@@ -103,7 +108,9 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                 return; // not a gpu-cs app
             }
 
-            var types = new Types(ui, uiView, uiViewCommand, uiApp, uiAppCommand, element, color);
+            var types = new Types(
+                ui, uiView, uiViewCommand, componentView, componentViewCommand,
+                uiApp, uiAppCommand, componentApp, componentAppCommand, uiComponents, element, color);
             start.RegisterOperationAction(
                 context => InterpolatedString(context, types), OperationKind.InterpolatedString);
             start.RegisterOperationAction(context => Invocation(context, types), OperationKind.Invocation);
@@ -128,8 +135,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol ui,
         INamedTypeSymbol? uiView,
         INamedTypeSymbol? uiViewCommand,
+        INamedTypeSymbol? componentView,
+        INamedTypeSymbol? componentViewCommand,
         INamedTypeSymbol? uiApp,
         INamedTypeSymbol? uiAppCommand,
+        INamedTypeSymbol? componentApp,
+        INamedTypeSymbol? componentAppCommand,
+        INamedTypeSymbol? uiComponents,
         INamedTypeSymbol element,
         INamedTypeSymbol? color)
     {
@@ -139,8 +151,15 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return SymbolEqualityComparer.Default.Equals(definition, ui)
                 || (uiView != null && SymbolEqualityComparer.Default.Equals(definition, uiView))
                 || (uiViewCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiViewCommand))
+                || (componentView != null && SymbolEqualityComparer.Default.Equals(definition, componentView))
+                || (componentViewCommand != null
+                    && SymbolEqualityComparer.Default.Equals(definition, componentViewCommand))
                 || (uiApp != null && SymbolEqualityComparer.Default.Equals(definition, uiApp))
-                || (uiAppCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiAppCommand));
+                || (uiAppCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiAppCommand))
+                || (componentApp != null && SymbolEqualityComparer.Default.Equals(definition, componentApp))
+                || (componentAppCommand != null
+                    && SymbolEqualityComparer.Default.Equals(definition, componentAppCommand))
+                || (uiComponents != null && SymbolEqualityComparer.Default.Equals(definition, uiComponents));
         }
 
         public bool IsElement(ITypeSymbol? type) =>
