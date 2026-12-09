@@ -14,7 +14,10 @@ public static partial class UiComponents
     private const float MenuCheckWidth = 14;
     private const float MenuRowGap = 24;
 
-    /// <summary>A row of <see cref="MenuTitle{TMsg}"/>s across the top of a window.</summary>
+    /// <summary>
+    /// Opens a menu bar (<c>using (MenuBar()) { ... }</c>) holding <see cref="MenuTitle{TMsg}"/>s across the top of a
+    /// window.
+    /// </summary>
     private static Element<TMsg> MenuBarCore<TMsg>(
         Ui<TMsg> ui,
         [CallerFilePath] string callerFile = "",
@@ -31,7 +34,10 @@ public static partial class UiComponents
             .MenuRole(MenuPart.Bar);
     }
 
-    /// <summary>A title in a <see cref="MenuBar{TMsg}"/>: shaded while <paramref name="open"/>.</summary>
+    /// <summary>
+    /// Opens a title in a <see cref="MenuBar{TMsg}"/>: shaded while <paramref name="open"/>. Describe its
+    /// <see cref="Menu{TMsg}"/> inside its <c>using</c> block while <paramref name="open"/> is true.
+    /// </summary>
     private static Element<TMsg> MenuTitleCore<TMsg>(
         Ui<TMsg> ui,
         bool open,
@@ -60,8 +66,10 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// A menu: a popup of <see cref="MenuItem{TMsg}"/>s, <see cref="MenuCheck{TMsg}"/>s,
-    /// <see cref="MenuSeparator{TMsg}"/>s and <see cref="SubMenu{TMsg}"/>s.
+    /// Opens a menu popup (<c>using (Menu().OnDismiss(...)) { ... }</c>) inside an open
+    /// <see cref="MenuTitle{TMsg}"/> or <see cref="SubMenu{TMsg}"/>. Put <see cref="MenuItem{TMsg}"/>,
+    /// <see cref="MenuCheck{TMsg}"/>, <see cref="MenuHeading{TMsg}"/>, <see cref="MenuSeparator{TMsg}"/>, and
+    /// <see cref="SubMenu{TMsg}"/> calls inside its <c>using</c> block.
     /// </summary>
     private static Element<TMsg> MenuCore<TMsg>(
         Ui<TMsg> ui,
@@ -244,7 +252,11 @@ public static partial class UiComponents
         return item;
     }
 
-    /// <summary>A popup opened at <see cref="Ui{TMsg}.ContextPoint"/>, where the context menu was asked for.</summary>
+    /// <summary>
+    /// Opens a context menu popup at <see cref="Ui{TMsg}.ContextPoint"/> (<c>using (ContextMenu().OnDismiss(...))</c>).
+    /// Put <see cref="MenuItem{TMsg}"/>, <see cref="MenuCheck{TMsg}"/>, <see cref="MenuHeading{TMsg}"/>,
+    /// <see cref="MenuSeparator{TMsg}"/>, and <see cref="SubMenu{TMsg}"/> calls inside its <c>using</c> block.
+    /// </summary>
     private static Element<TMsg> ContextMenuCore<TMsg>(
         Ui<TMsg> ui,
         [CallerFilePath] string callerFile = "",

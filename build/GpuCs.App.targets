@@ -94,8 +94,19 @@
     <GpuCsNativeDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)/</GpuCsNativeDir>
     <GpuCsNativeShared Condition="'$(GpuCsIsExecutable)' == 'true' and Exists('$(GpuCsNativeDir)libgpucs-native.so')">true</GpuCsNativeShared>
     <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
+    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeRid)' == 'win-x64' and Exists('$(GpuCsNativeDir)SDL3.dll') and Exists('$(GpuCsNativeDir)harfbuzz.dll') and Exists('$(GpuCsNativeDir)freetype.dll')">true</GpuCsNativeSharedWin>
+    <GpuCsNativeSharedWin Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeSharedWin>
     <GpuCsNativeStaticDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-static/</GpuCsNativeStaticDir>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true'">
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" Condition="Exists('$(GpuCsNativeDir)SDL3.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3_image.dll" Condition="Exists('$(GpuCsNativeDir)SDL3_image.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)freetype.dll" Condition="Exists('$(GpuCsNativeDir)freetype.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)harfbuzz.dll" Condition="Exists('$(GpuCsNativeDir)harfbuzz.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SheenBidi.dll" Condition="Exists('$(GpuCsNativeDir)SheenBidi.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)unibreak.dll" Condition="Exists('$(GpuCsNativeDir)unibreak.dll')" />
+  </ItemGroup>
 
   <!-- Without native/out an app quietly runs on the system's SDL, FreeType and HarfBuzz, with no SheenBidi, so
        right-to-left text is laid out left to right: a new worktree of gpu-cs has no native/out, and seven tests
@@ -106,12 +117,27 @@
              Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
+  <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
+          Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeRid)' == 'win-x64' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+    <Warning Code="GPUCS100"
+             Text="gpu-cs's Windows native DLLs (SDL3.dll, freetype.dll, harfbuzz.dll, ...) weren't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Populate or link native/out/win-x64 (see native/README.md), build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
+  </Target>
+
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">
     <Copy SourceFiles="$(GpuCsNativeDir)libgpucs-native.so" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="GpuCsPublishSharedNative" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(GpuCsNativeShared)' == 'true'">
     <ItemGroup>
       <ResolvedFileToPublish Include="$(GpuCsNativeDir)libgpucs-native.so" RelativePath="libgpucs-native.so" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="GpuCsCopySharedNativeWin" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeSharedWin)' == 'true'">
+    <Copy SourceFiles="@(_GpuCsWinNativeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="GpuCsPublishSharedNativeWin" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(GpuCsNativeSharedWin)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_GpuCsWinNativeDll)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 

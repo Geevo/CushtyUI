@@ -35,8 +35,9 @@ public static partial class UiComponents
         ColorF.Over(ui.Theme.Surface, ui.NoticeColor(kind) with { A = ui.Theme.IsDark ? 0.16f : 0.10f });
 
     /// <summary>
-    /// An expander: a header button with a chevron and <paramref name="title"/>, and under it a body that is shown
-    /// while <paramref name="open"/>.
+    /// Opens an expander (<c>using (Expander(open, toggle, "Title")) { ... }</c>): a header button with a rotating
+    /// chevron and a collapsible body. Describe the body's content inside the <c>using</c> block every pass (open or
+    /// closed); disposing closes both the body and the expander.
     /// </summary>
     private static Element<TMsg> ExpanderCore<TMsg>(
         Ui<TMsg> ui,
@@ -106,7 +107,10 @@ public static partial class UiComponents
         return body;
     }
 
-    /// <summary>A bordered column of <see cref="Expander{TMsg}"/>s with rules between them.</summary>
+    /// <summary>
+    /// Opens a bordered accordion (<c>using (Accordion()) { ... }</c>) holding <see cref="Expander{TMsg}"/> sections
+    /// separated by rules.
+    /// </summary>
     private static Element<TMsg> AccordionCore<TMsg>(
         Ui<TMsg> ui,
         [CallerFilePath] string callerFile = "",

@@ -470,7 +470,11 @@ public static partial class UiComponents
         }
     }
 
-    /// <summary>A labelled field with its label over the control and an optional error or hint below.</summary>
+    /// <summary>
+    /// Opens a labelled form field (<c>using (Field("Email", error, hint)) { ... }</c>). Describe the input control
+    /// (such as <c>TextField</c>, <c>Select</c>, or <c>NumberField</c>) inside its <c>using</c> block; the label,
+    /// error styling, and hint are wired automatically when it closes.
+    /// </summary>
     private static Element<TMsg> FieldCore<TMsg>(
         Ui<TMsg> ui,
         string label,

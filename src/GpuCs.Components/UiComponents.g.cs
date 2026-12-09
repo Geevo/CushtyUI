@@ -11,6 +11,7 @@ namespace GpuCs.UI;
 
 public static partial class UiComponents
 {
+    /// <inheritdoc cref="CardCore{TMsg}(Ui{TMsg}, Axis, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Card<TMsg>(
@@ -43,6 +44,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="TabsCore{TMsg}(Ui{TMsg}, TabLook, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tabs<TMsg>(
@@ -75,6 +77,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="TabPanelCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TabPanel<TMsg>(
@@ -106,6 +109,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ActionBarCore{TMsg}(Ui{TMsg}, TransitionEdge, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ActionBar<TMsg>(
@@ -138,6 +142,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="SegmentedCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segmented<TMsg>(
@@ -169,6 +174,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ButtonCore{TMsg}(Ui{TMsg}, TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -196,6 +202,15 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ButtonCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     TMsg,
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     ButtonKind,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -224,6 +239,15 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ButtonCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     TMsg,
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     ButtonKind,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -257,6 +281,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TabCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, VectorPath?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -285,6 +310,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SegmentCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segment<TMsg>(
         this Ui<TMsg> ui,
@@ -312,6 +338,15 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SwitchCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     SwitchStyle?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Switch<TMsg>(
         this Ui<TMsg> ui,
@@ -346,6 +381,15 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SwitchCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     SwitchStyle?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Switch<TMsg>(
         this Ui<TMsg> ui,
@@ -379,6 +423,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="PasswordFieldCore{TMsg}(Ui{TMsg}, TextEditor, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> PasswordField<TMsg>(
         this Ui<TMsg> ui,
@@ -411,6 +456,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="PasswordFieldCore{TMsg}(Ui{TMsg}, TextEditor, string?, bool, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> PasswordField<TMsg>(
         this Ui<TMsg> ui,
@@ -446,6 +492,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="NumberFieldCore{TMsg}(Ui{TMsg}, NumberState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> NumberField<TMsg>(
         this Ui<TMsg> ui,
@@ -478,6 +525,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="DateFieldCore{TMsg}(Ui{TMsg}, DateState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DateField<TMsg>(
         this Ui<TMsg> ui,
@@ -510,6 +558,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ColorFieldCore{TMsg}(Ui{TMsg}, ColorState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ColorField<TMsg>(
         this Ui<TMsg> ui,
@@ -542,6 +591,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ProgressCore{TMsg}(Ui{TMsg}, float, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
@@ -573,6 +623,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ProgressCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
@@ -603,6 +654,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ProgressRingCore{TMsg}(Ui{TMsg}, float, float, ColorF?, ColorF?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ProgressRing<TMsg>(
@@ -639,6 +691,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="SpinnerCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Spinner<TMsg>(
         this Ui<TMsg> ui,
@@ -669,6 +722,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SkeletonCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Skeleton<TMsg>(
         this Ui<TMsg> ui,
@@ -699,6 +753,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BadgeCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, NoticeKind, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Badge<TMsg>(
         this Ui<TMsg> ui,
@@ -731,6 +786,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -763,6 +819,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -796,6 +853,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -827,6 +885,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -859,6 +918,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
@@ -886,6 +946,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
@@ -918,6 +979,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="RadioGroupCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RadioGroup<TMsg>(
@@ -949,6 +1011,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Radio<TMsg>(
         this Ui<TMsg> ui,
@@ -976,6 +1039,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Radio<TMsg>(
         this Ui<TMsg> ui,
@@ -1008,6 +1072,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SliderCore{TMsg}(Ui{TMsg}, SliderState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Slider<TMsg>(
         this Ui<TMsg> ui,
@@ -1040,6 +1105,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SelectCore{TMsg}(Ui{TMsg}, SelectState, SelectOption[], TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Select<TMsg>(
         this Ui<TMsg> ui,
@@ -1073,6 +1139,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ComboBoxCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ComboBox<TMsg>(
         this Ui<TMsg> ui,
@@ -1109,6 +1176,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="CommandPaletteCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> CommandPalette<TMsg>(
         this Ui<TMsg> ui,
@@ -1144,6 +1212,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ChipCore{TMsg}(Ui{TMsg}, string, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Chip<TMsg>(
         this Ui<TMsg> ui,
@@ -1169,6 +1238,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ChipCore{TMsg}(Ui{TMsg}, string, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Chip<TMsg>(
         this Ui<TMsg> ui,
@@ -1195,6 +1265,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ChipFieldCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ChipField<TMsg>(
         this Ui<TMsg> ui,
@@ -1230,6 +1301,15 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="RichTextEditorCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     RichTextState,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichTextEditor<TMsg>(
         this Ui<TMsg> ui,
@@ -1265,6 +1345,16 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="RichTextEditorCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     RichTextState,
+    ///     TMsg,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichTextEditor<TMsg>(
         this Ui<TMsg> ui,
@@ -1301,6 +1391,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="RichTextCore{TMsg}(Ui{TMsg}, RichTextState, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichText<TMsg>(
         this Ui<TMsg> ui,
@@ -1333,6 +1424,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="RichTextCore{TMsg}(Ui{TMsg}, RichTextState, TMsg, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichText<TMsg>(
         this Ui<TMsg> ui,
@@ -1366,6 +1458,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MarkdownCore{TMsg}(Ui{TMsg}, MarkdownDocument, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Markdown<TMsg>(
         this Ui<TMsg> ui,
@@ -1398,6 +1491,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MarkdownCore{TMsg}(Ui{TMsg}, MarkdownDocument, TMsg, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Markdown<TMsg>(
         this Ui<TMsg> ui,
@@ -1431,6 +1525,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="CodeBlockCore{TMsg}(Ui{TMsg}, string, string, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> CodeBlock<TMsg>(
         this Ui<TMsg> ui,
@@ -1464,6 +1559,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MarkdownTableCore{TMsg}(Ui{TMsg}, MarkdownTable, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MarkdownTable<TMsg>(
         this Ui<TMsg> ui,
@@ -1496,6 +1592,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MarkdownTableCore{TMsg}(Ui{TMsg}, MarkdownTable, TMsg, RichTextStyle, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MarkdownTable<TMsg>(
         this Ui<TMsg> ui,
@@ -1529,6 +1626,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TerminalCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Terminal<TMsg>(
         this Ui<TMsg> ui,
@@ -1566,6 +1664,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TreeViewCore{TMsg}(Ui{TMsg}, TreeState, TreeRow[], int, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TreeView<TMsg>(
         this Ui<TMsg> ui,
@@ -1600,6 +1699,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TableCore{TMsg}(Ui{TMsg}, TableState, int, TMsg, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Table<TMsg>(
@@ -1634,6 +1734,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="TableRowCore{TMsg}(Ui{TMsg}, TableState, int, string, int, string)"/>
     [SetsId]
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1668,6 +1769,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="SplitCore{TMsg}(Ui{TMsg}, SplitState, TMsg, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Split<TMsg>(
@@ -1701,6 +1803,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ExpanderCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Expander<TMsg>(
@@ -1735,6 +1838,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="AccordionCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Accordion<TMsg>(
@@ -1766,6 +1870,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ToastsCore{TMsg}(Ui{TMsg}, ToastState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Toasts<TMsg>(
         this Ui<TMsg> ui,
@@ -1798,6 +1903,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ContextMenuCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ContextMenu<TMsg>(
@@ -1829,6 +1935,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="DialogTitleCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DialogTitle<TMsg>(
         this Ui<TMsg> ui,
@@ -1860,6 +1967,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MenuBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuBar<TMsg>(
@@ -1891,6 +1999,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="MenuTitleCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuTitle<TMsg>(
@@ -1919,6 +2028,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="MenuCore{TMsg}(Ui{TMsg}, PopupPlacement, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Menu<TMsg>(
@@ -1951,6 +2061,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="MenuItemCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
         this Ui<TMsg> ui,
@@ -1979,6 +2090,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MenuCheckCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuCheck<TMsg>(
         this Ui<TMsg> ui,
@@ -2009,6 +2121,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MenuHeadingCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuHeading<TMsg>(
         this Ui<TMsg> ui,
@@ -2040,6 +2153,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MenuSeparatorCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuSeparator<TMsg>(
         this Ui<TMsg> ui,
@@ -2070,6 +2184,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SubMenuCore{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> SubMenu<TMsg>(
@@ -2099,6 +2214,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="TitleBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TitleBar<TMsg>(
@@ -2130,6 +2246,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ListBoxCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ListBox<TMsg>(
@@ -2161,6 +2278,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ListItemCore{TMsg}(Ui{TMsg}, bool, TMsg, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ListItem<TMsg>(
@@ -2194,6 +2312,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="FieldCore{TMsg}(Ui{TMsg}, string, string?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Field<TMsg>(
@@ -2222,6 +2341,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="MessageBoxCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MessageBox<TMsg>(
         this Ui<TMsg> ui,
@@ -2255,6 +2375,7 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ConfirmCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Confirm<TMsg>(
         this Ui<TMsg> ui,

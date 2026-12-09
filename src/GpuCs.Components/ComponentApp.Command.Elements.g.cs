@@ -11,6 +11,7 @@ namespace GpuCs.UI;
 
 public abstract partial class ComponentApp
 {
+    /// <inheritdoc cref="UiComponents.Card{TMsg}(Ui{TMsg}, Axis, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Card(
@@ -25,6 +26,7 @@ public abstract partial class ComponentApp
             direction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Tabs{TMsg}(Ui{TMsg}, TabLook, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Tabs(
@@ -39,6 +41,7 @@ public abstract partial class ComponentApp
             look, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.TabPanel{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> TabPanel(
@@ -52,6 +55,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ActionBar{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ActionBar(
@@ -66,6 +70,7 @@ public abstract partial class ComponentApp
             edge, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Segmented{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Segmented(
@@ -79,6 +84,16 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Button{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     ButtonKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Button(
         ReadOnlySpan<char> label,
@@ -93,6 +108,17 @@ public abstract partial class ComponentApp
             label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Button{TMsg}(
+    ///     Ui{TMsg},
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     ButtonKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Button(
         GpuCs.Imaging.VectorPath icon,
@@ -108,6 +134,17 @@ public abstract partial class ComponentApp
             icon, label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Button{TMsg}(
+    ///     Ui{TMsg},
+    ///     VectorPath,
+    ///     TMsg,
+    ///     ButtonKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Button(
         GpuCs.Imaging.VectorPath icon,
@@ -123,6 +160,7 @@ public abstract partial class ComponentApp
             icon, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Tab{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Tab(
         ReadOnlySpan<char> label,
@@ -138,6 +176,7 @@ public abstract partial class ComponentApp
             label, selected, select, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Segment{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Segment(
         ReadOnlySpan<char> label,
@@ -152,6 +191,18 @@ public abstract partial class ComponentApp
             label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Switch{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     SwitchStyle?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Switch(
         ReadOnlySpan<char> text,
@@ -168,6 +219,17 @@ public abstract partial class ComponentApp
             text, on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Switch{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     SwitchStyle?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Switch(
         bool on,
@@ -183,6 +245,16 @@ public abstract partial class ComponentApp
             on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.PasswordField{TMsg}(
+    ///     Ui{TMsg},
+    ///     TextEditor,
+    ///     string?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> PasswordField(
         TextEditor editor,
@@ -197,6 +269,18 @@ public abstract partial class ComponentApp
             editor, placeholder, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.PasswordField{TMsg}(
+    ///     Ui{TMsg},
+    ///     TextEditor,
+    ///     string?,
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> PasswordField(
         TextEditor editor,
@@ -213,6 +297,7 @@ public abstract partial class ComponentApp
             editor, placeholder, revealed, toggleReveal, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.NumberField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> NumberField(
         NumberState state,
@@ -227,6 +312,7 @@ public abstract partial class ComponentApp
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.DateField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> DateField(
         DateState state,
@@ -241,6 +327,7 @@ public abstract partial class ComponentApp
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ColorField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ColorField(
         ColorState state,
@@ -255,6 +342,15 @@ public abstract partial class ComponentApp
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Progress{TMsg}(
+    ///     Ui{TMsg},
+    ///     float,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Progress(
         float fraction,
@@ -268,6 +364,7 @@ public abstract partial class ComponentApp
             fraction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Progress{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Progress(
         ElementId? id = null,
@@ -280,6 +377,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ProgressRing{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ProgressRing(
@@ -297,6 +395,7 @@ public abstract partial class ComponentApp
             fraction, thickness, from, to, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Spinner{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Spinner(
         ElementId? id = null,
@@ -309,6 +408,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Skeleton{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Skeleton(
         ElementId? id = null,
@@ -321,6 +421,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Badge{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Badge(
         ReadOnlySpan<char> text,
@@ -335,6 +436,16 @@ public abstract partial class ComponentApp
             text, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Banner{TMsg}(
+    ///     Ui{TMsg},
+    ///     NoticeKind,
+    ///     ReadOnlySpan{char},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Banner(
         NoticeKind kind,
@@ -349,6 +460,17 @@ public abstract partial class ComponentApp
             kind, text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Banner{TMsg}(
+    ///     Ui{TMsg},
+    ///     NoticeKind,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Banner(
         NoticeKind kind,
@@ -364,6 +486,15 @@ public abstract partial class ComponentApp
             kind, text, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Banner{TMsg}(
+    ///     Ui{TMsg},
+    ///     NoticeKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Banner(
         NoticeKind kind,
@@ -377,6 +508,16 @@ public abstract partial class ComponentApp
             kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Banner{TMsg}(
+    ///     Ui{TMsg},
+    ///     NoticeKind,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Banner(
         NoticeKind kind,
@@ -391,6 +532,16 @@ public abstract partial class ComponentApp
             kind, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Checkbox{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Checkbox(
         ReadOnlySpan<char> label,
@@ -405,6 +556,16 @@ public abstract partial class ComponentApp
             label, isChecked, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Checkbox{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Checkbox(
         bool isChecked,
@@ -419,6 +580,7 @@ public abstract partial class ComponentApp
             isChecked, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.RadioGroup{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> RadioGroup(
@@ -432,6 +594,16 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Radio{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Radio(
         ReadOnlySpan<char> label,
@@ -446,6 +618,16 @@ public abstract partial class ComponentApp
             label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Radio{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Radio(
         bool selected,
@@ -460,6 +642,7 @@ public abstract partial class ComponentApp
             selected, select, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Slider{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Slider(
         SliderState state,
@@ -474,6 +657,7 @@ public abstract partial class ComponentApp
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Select{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Select(
         SelectState state,
@@ -489,6 +673,7 @@ public abstract partial class ComponentApp
             state, options, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ComboBox{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ComboBox(
         ComboState state,
@@ -506,6 +691,7 @@ public abstract partial class ComponentApp
             state, suggestions, changed, placeholder, descriptions, id: id, role: role, label: label,
             callerFile: callerFile, callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.CommandPalette{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> CommandPalette(
         PaletteState state,
@@ -522,6 +708,7 @@ public abstract partial class ComponentApp
             state, commands, close, placeholder, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Chip{TMsg}(Ui{TMsg}, string, ElementId?, Role?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Chip(
         string label,
@@ -533,6 +720,7 @@ public abstract partial class ComponentApp
         => CurrentUi.Chip(
             label, id: id, role: role, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Chip{TMsg}(Ui{TMsg}, string, TMsg, ElementId?, Role?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Chip(
         string label,
@@ -546,6 +734,7 @@ public abstract partial class ComponentApp
             label, remove, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ChipField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ChipField(
         ChipState state,
@@ -562,6 +751,18 @@ public abstract partial class ComponentApp
             state, suggestions, changed, placeholder, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.RichTextEditor{TMsg}(
+    ///     Ui{TMsg},
+    ///     RichTextState,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     string?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> RichTextEditor(
         RichTextState state,
@@ -578,6 +779,19 @@ public abstract partial class ComponentApp
             state, changed, style, placeholder, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.RichTextEditor{TMsg}(
+    ///     Ui{TMsg},
+    ///     RichTextState,
+    ///     TMsg,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     string?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> RichTextEditor(
         RichTextState state,
@@ -595,6 +809,16 @@ public abstract partial class ComponentApp
             state, changed, link, style, placeholder, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.RichText{TMsg}(
+    ///     Ui{TMsg},
+    ///     RichTextState,
+    ///     RichTextStyle,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> RichText(
         RichTextState state,
@@ -609,6 +833,17 @@ public abstract partial class ComponentApp
             state, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.RichText{TMsg}(
+    ///     Ui{TMsg},
+    ///     RichTextState,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> RichText(
         RichTextState state,
@@ -624,6 +859,16 @@ public abstract partial class ComponentApp
             state, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Markdown{TMsg}(
+    ///     Ui{TMsg},
+    ///     MarkdownDocument,
+    ///     RichTextStyle,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Markdown(
         MarkdownDocument document,
@@ -638,6 +883,17 @@ public abstract partial class ComponentApp
             document, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Markdown{TMsg}(
+    ///     Ui{TMsg},
+    ///     MarkdownDocument,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Markdown(
         MarkdownDocument document,
@@ -653,6 +909,7 @@ public abstract partial class ComponentApp
             document, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.CodeBlock{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> CodeBlock(
         string code,
@@ -668,6 +925,16 @@ public abstract partial class ComponentApp
             code, language, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MarkdownTable{TMsg}(
+    ///     Ui{TMsg},
+    ///     MarkdownTable,
+    ///     RichTextStyle,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MarkdownTable(
         MarkdownTable table,
@@ -682,6 +949,17 @@ public abstract partial class ComponentApp
             table, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MarkdownTable{TMsg}(
+    ///     Ui{TMsg},
+    ///     MarkdownTable,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MarkdownTable(
         MarkdownTable table,
@@ -697,6 +975,7 @@ public abstract partial class ComponentApp
             table, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Terminal{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Terminal(
         TerminalBuffer buffer,
@@ -715,6 +994,7 @@ public abstract partial class ComponentApp
             buffer, colors, font, bold, fontSize, cursor, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.TreeView{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> TreeView(
         TreeState state,
@@ -731,6 +1011,7 @@ public abstract partial class ComponentApp
             state, rows, count, changed, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Table{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Table(
@@ -747,6 +1028,7 @@ public abstract partial class ComponentApp
             state, count, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.TableRow{TMsg}"/>
     [SetsId]
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -763,6 +1045,7 @@ public abstract partial class ComponentApp
             state, row, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Split{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Split(
@@ -778,6 +1061,7 @@ public abstract partial class ComponentApp
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Expander{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Expander(
@@ -794,6 +1078,7 @@ public abstract partial class ComponentApp
             title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Accordion{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Accordion(
@@ -807,6 +1092,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Toasts{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Toasts(
         ToastState state,
@@ -821,6 +1107,7 @@ public abstract partial class ComponentApp
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ContextMenu{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ContextMenu(
@@ -834,6 +1121,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.DialogTitle{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> DialogTitle(
         ReadOnlySpan<char> title,
@@ -847,6 +1135,7 @@ public abstract partial class ComponentApp
             title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MenuBar(
@@ -860,6 +1149,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuTitle{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MenuTitle(
@@ -875,6 +1165,7 @@ public abstract partial class ComponentApp
             label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Menu{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Menu(
@@ -889,6 +1180,7 @@ public abstract partial class ComponentApp
             placement, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuItem{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MenuItem(
         ReadOnlySpan<char> label,
@@ -904,6 +1196,7 @@ public abstract partial class ComponentApp
             label, click, shortcut, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuCheck{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MenuCheck(
         ReadOnlySpan<char> label,
@@ -920,6 +1213,7 @@ public abstract partial class ComponentApp
             label, isChecked, toggle, shortcut, icon, id: id, role: role, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuHeading{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MenuHeading(
         ReadOnlySpan<char> heading,
@@ -933,6 +1227,7 @@ public abstract partial class ComponentApp
             heading, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuSeparator{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MenuSeparator(
         ElementId? id = null,
@@ -945,6 +1240,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.SubMenu{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> SubMenu(
@@ -961,6 +1257,7 @@ public abstract partial class ComponentApp
             label, open, toggle, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.TitleBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> TitleBar(
@@ -974,6 +1271,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ListBox{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ListBox(
@@ -987,6 +1285,7 @@ public abstract partial class ComponentApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ListItem{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ListItem(
@@ -1002,6 +1301,7 @@ public abstract partial class ComponentApp
             selected, select, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Field{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Field(
@@ -1017,6 +1317,7 @@ public abstract partial class ComponentApp
             label, error, hint, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MessageBox{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> MessageBox(
         ReadOnlySpan<char> title,
@@ -1032,6 +1333,7 @@ public abstract partial class ComponentApp
             title, text, ok, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Confirm{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Confirm(
         ReadOnlySpan<char> title,

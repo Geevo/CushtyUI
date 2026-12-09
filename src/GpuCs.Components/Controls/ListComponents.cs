@@ -14,7 +14,10 @@ public static partial class UiComponents
     private static readonly VectorPath LoadingSpinnerArc =
         VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
 
-    /// <summary>Two panes separated by a draggable divider.</summary>
+    /// <summary>
+    /// Opens a split container (<c>using (Split(state, changed)) { ... }</c>) with a draggable divider inserted between
+    /// its two child panes. Describe exactly two pane containers inside its <c>using</c> block.
+    /// </summary>
     private static Element<TMsg> SplitCore<TMsg>(
         Ui<TMsg> ui,
         SplitState state,
@@ -46,7 +49,11 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
         TreeRenderer.Render(ui, state, rows, count, changed, callerFile, callerLine, callerMember);
 
-    /// <summary>A virtualised table with sortable, resizable, and movable columns.</summary>
+    /// <summary>
+    /// Opens a virtualised table (<c>using (Element table = Table(state, count, changed)) { ... }</c>) with sortable,
+    /// resizable, and movable columns. Read <c>VirtualWindow rows = table.RowsOnScreen;</c> first inside the
+    /// <c>using</c> block, then describe each visible row with <see cref="TableRow{TMsg}"/>.
+    /// </summary>
     private static Element<TMsg> TableCore<TMsg>(
         Ui<TMsg> ui,
         TableState state,
@@ -325,7 +332,10 @@ public static partial class UiComponents
         }
     }
 
-    /// <summary>One row of a <see cref="Table{TMsg}"/>, inside its <c>using</c>.</summary>
+    /// <summary>
+    /// Opens one row inside a <see cref="Table{TMsg}"/>'s <c>using</c> block. Describe one child element per column
+    /// inside its <c>using</c> block; each receives its column's width, padding, and alignment when the row closes.
+    /// </summary>
     [SetsId]
     private static Element<TMsg> TableRowCore<TMsg>(
         Ui<TMsg> ui,

@@ -11,6 +11,7 @@ namespace GpuCs.UI;
 
 public abstract partial class UiView<TMsg>
 {
+    /// <inheritdoc cref="Ui{TMsg}.Box(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Box(
         ElementId? id = null,
@@ -23,6 +24,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Divider(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Divider(
         ElementId? id = null,
@@ -35,6 +37,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.VDivider(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> VDivider(
         ElementId? id = null,
@@ -47,6 +50,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Row(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Row(
@@ -60,6 +64,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Column(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Column(
@@ -73,6 +78,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Text(string, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Text(
         string text,
@@ -86,6 +92,7 @@ public abstract partial class UiView<TMsg>
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Text(ReadOnlySpan{char}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Text(
         ReadOnlySpan<char> text,
@@ -99,6 +106,7 @@ public abstract partial class UiView<TMsg>
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Text(ref UiTextHandler{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Text(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
@@ -112,6 +120,15 @@ public abstract partial class UiView<TMsg>
             ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Text(
+    ///     IFormatProvider?,
+    ///     ref UiTextHandler{TMsg},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Text(
         IFormatProvider? provider,
@@ -126,6 +143,7 @@ public abstract partial class UiView<TMsg>
             provider, ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Icon(VectorPath, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Icon(
         GpuCs.Imaging.VectorPath path,
@@ -139,6 +157,7 @@ public abstract partial class UiView<TMsg>
             path, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.TextField(TextEditor, string?, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> TextField(
         TextEditor editor,
@@ -153,6 +172,7 @@ public abstract partial class UiView<TMsg>
             editor, placeholder, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Grid(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Grid(
@@ -166,6 +186,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Paragraph(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Paragraph(
@@ -179,6 +200,15 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Paragraph(
+    ///     StyledText,
+    ///     ReadOnlySpan{SpanLook},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Paragraph(
         StyledText text,
@@ -193,6 +223,7 @@ public abstract partial class UiView<TMsg>
             text, looks, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Span(string, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Span(
         string text,
@@ -206,6 +237,7 @@ public abstract partial class UiView<TMsg>
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Span(ReadOnlySpan{char}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Span(
         ReadOnlySpan<char> text,
@@ -219,6 +251,7 @@ public abstract partial class UiView<TMsg>
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Span(ref UiTextHandler{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Span(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
@@ -232,6 +265,7 @@ public abstract partial class UiView<TMsg>
             ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Spacer(float, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Spacer(
         float weight = 1,
@@ -245,6 +279,7 @@ public abstract partial class UiView<TMsg>
             weight, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Image(ImageSource, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Image(
         ImageSource source,
@@ -258,6 +293,7 @@ public abstract partial class UiView<TMsg>
             source, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Plot(PlotSeries, float, float, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Plot(
         PlotSeries series,
@@ -273,6 +309,7 @@ public abstract partial class UiView<TMsg>
             series, lineWidth, area, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Popup(PopupPlacement, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Popup(
@@ -287,6 +324,7 @@ public abstract partial class UiView<TMsg>
             placement, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Dialog(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Dialog(
@@ -300,6 +338,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.DragPreview(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> DragPreview(
@@ -313,6 +352,7 @@ public abstract partial class UiView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.DropGap(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> DropGap(
         ElementId? id = null,

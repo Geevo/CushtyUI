@@ -359,7 +359,8 @@ public class VirtualListTests
         await Assert.That(app.Nested.First).IsEqualTo(0);
         await Assert.That(app.Nested.End).IsGreaterThan(9);
         await Assert.That(app.Nested.End).IsLessThan(RowsOnScreenApp.Count);
-        await Assert.That(app.Nested).IsEqualTo(app.Begun);
+        await Assert.That((app.Nested.First, app.Nested.End)).IsEqualTo((app.Begun.First, app.Begun.End));
+        await Assert.That(app.Nested.ViewportSize).IsEqualTo(300f);
         await Assert.That(app.Refused).Contains("before anything else goes in it");
 
         // Scrolled the same way, each list's own scroll, they move to the same rows.
@@ -367,7 +368,7 @@ public class VirtualListTests
         host.Wheel(300, 150, 0, 600);
         host.Settle();
         await Assert.That(app.Nested.First).IsGreaterThan(0);
-        await Assert.That(app.Nested).IsEqualTo(app.Begun);
+        await Assert.That((app.Nested.First, app.Nested.End)).IsEqualTo((app.Begun.First, app.Begun.End));
     }
 
     [Test]
