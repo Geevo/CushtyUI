@@ -65,6 +65,7 @@ COMPONENT_NAMES = {
     "Tabs", "Tab", "Segmented", "Segment", "Slider",
     "MenuBar", "MenuTitle", "Menu", "MenuItem", "MenuCheck", "MenuHeading", "MenuSeparator", "SubMenu",
     "ContextMenu", "TitleBar",
+    "Expander", "Accordion", "Banner", "Toasts",
 }
 
 CALLS = [

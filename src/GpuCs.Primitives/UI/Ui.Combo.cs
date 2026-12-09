@@ -12,6 +12,8 @@ public sealed partial class Ui<TMsg>
     public const int ComboVisibleRows = 8;
 
     private const float ComboRowHeight = 28;
+    private static readonly VectorPath CloseIcon =
+        VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(2, LineCap.Round, LineJoin.Round);
 
     /// <summary>
     /// An editable combo box: a text field with suggestions below it, which the app filters for the text. Typing sets

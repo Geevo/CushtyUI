@@ -264,6 +264,62 @@ public abstract partial class ComponentApp<TMsg>
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Banner(
+        NoticeKind kind,
+        ReadOnlySpan<char> text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Banner(
+            kind, text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Banner(
+        NoticeKind kind,
+        ReadOnlySpan<char> text,
+        TMsg close,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Banner(
+            kind, text, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Banner(
+        NoticeKind kind,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Banner(
+            kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Banner(
+        NoticeKind kind,
+        TMsg close,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Banner(
+            kind, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Checkbox(
         ReadOnlySpan<char> label,
         bool isChecked,
@@ -363,6 +419,49 @@ public abstract partial class ComponentApp<TMsg>
         => CurrentUi.Terminal(
             buffer, colors, font, bold, fontSize, cursor, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Expander(
+        ReadOnlySpan<char> title,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Expander(
+            title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Accordion(
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Accordion(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Toasts(
+        ToastState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Toasts(
+            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

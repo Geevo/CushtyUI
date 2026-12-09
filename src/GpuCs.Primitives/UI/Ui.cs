@@ -852,7 +852,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             float? fixedHeight = parent.Layout.Height.Kind == SizeKind.Fixed ? parent.Layout.Height.Value : null;
             return new OpenContainer(
                 parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.Droplet, parent.AccentPill,
-                fixedHeight);
+                fixedHeight, parent.Part);
         }
     }
 
@@ -2905,6 +2905,73 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
     public Element<TMsg> WindowCaption(WindowPart part)
     {
         Desc.WindowPart = part;
+        return this;
+    }
+
+    /// <summary>Marks which part of a composite control this element plays for input, layout and semantics.</summary>
+    public Element<TMsg> Part(ControlPart part)
+    {
+        Desc.Part = part;
+        return this;
+    }
+
+    /// <summary>
+    /// Marks which part of a stateful composite control this element plays, attaching its <paramref name="control"/>
+    /// state and optional <paramref name="optionIndex"/>.
+    /// </summary>
+    public Element<TMsg> Part(ControlPart part, object? control, int optionIndex = 0)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Part = part;
+        desc.Control = control;
+        desc.OptionIndex = optionIndex;
+        return this;
+    }
+
+    /// <summary>Marks which part of a select dropdown this element plays.</summary>
+    public Element<TMsg> SelectRole(SelectPart part, object? control = null, int optionIndex = 0)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.SelectPart = part;
+        if (control != null)
+        {
+            desc.Control = control;
+        }
+
+        desc.OptionIndex = optionIndex;
+        return this;
+    }
+
+    /// <summary>Excludes this element and its subtree from hit-testing, focus and the semantic tree.</summary>
+    public Element<TMsg> Inert(bool inert = true)
+    {
+        Desc.Inert = inert;
+        return this;
+    }
+
+    /// <summary>Marks this element as an overlay layered above normal document flow.</summary>
+    public Element<TMsg> Overlay(bool overlay = true)
+    {
+        Desc.Overlay = overlay;
+        return this;
+    }
+
+    /// <summary>
+    /// Forwards <c>Id</c> calls on this element (a control's body) to its <paramref name="outer"/> element.
+    /// </summary>
+    public Element<TMsg> ForwardKeyTo(Element<TMsg> outer)
+    {
+        Desc.KeyTo = outer.Index + 1;
+        return this;
+    }
+
+    /// <summary>
+    /// Attaches a notification <paramref name="message"/> for a stateful control without making the element itself
+    /// clickable.
+    /// </summary>
+    public Element<TMsg> ClickMessage(TMsg message)
+    {
+        Desc.Click = message;
         return this;
     }
 

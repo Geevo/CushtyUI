@@ -1,0 +1,321 @@
+using System.Runtime.CompilerServices;
+using GpuCs.Imaging;
+
+namespace GpuCs.UI;
+
+public static partial class UiComponents
+{
+    private static readonly VectorPath ChevronRightIcon =
+        VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath InfoIcon =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 7.6v.4")
+            .WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath SuccessIcon =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM8 12.2l2.8 2.8 5.2-5.6")
+            .WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath WarningIcon =
+        VectorPath.Parse("M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.4v.2").WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath ErrorIcon =
+        VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9 9l6 6M15 9l-6 6")
+            .WithStroke(2, LineCap.Round, LineJoin.Round);
+    private static readonly VectorPath CloseIcon =
+        VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(2, LineCap.Round, LineJoin.Round);
+
+    private const float ToastShadowRoom = 10;
+
+    private static VectorPath NoticeIcon(NoticeKind kind) => kind switch
+    {
+        NoticeKind.Success => SuccessIcon,
+        NoticeKind.Warning => WarningIcon,
+        NoticeKind.Error => ErrorIcon,
+        _ => InfoIcon,
+    };
+
+    private static ColorF NoticeFill<TMsg>(Ui<TMsg> ui, NoticeKind kind) where TMsg : struct =>
+        ColorF.Over(ui.Theme.Surface, ui.NoticeColor(kind) with { A = ui.Theme.IsDark ? 0.16f : 0.10f });
+
+    /// <summary>
+    /// An expander: a header button with a chevron and <paramref name="title"/>, and under it a body that is shown
+    /// while <paramref name="open"/>.
+    /// </summary>
+    private static Element<TMsg> ExpanderCore<TMsg>(
+        Ui<TMsg> ui,
+        bool open,
+        TMsg toggle,
+        ReadOnlySpan<char> title,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        OpenContainer parent = ui.Parent;
+        bool inAccordion = parent.Part == ControlPart.Accordion;
+        // In an accordion, a rule between sections.
+        if (inAccordion && parent.ChildCount > 0)
+        {
+            ui.Box().Height(1).FillWidth().Fill(theme.Border).Role(Role.Decoration);
+        }
+
+        Element<TMsg> outer = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Direction(Axis.Column)
+            .FillWidth()
+            .Animate(theme.Spring)
+            .Part(ControlPart.Expander);
+        ui.Open(outer); // closed with the body, when the app's using on it is disposed
+
+        Element<TMsg> header = ui.Box(id: "gpu-cs.expander.header")
+            .Direction(Axis.Row)
+            .FillWidth()
+            .Gap(8)
+            .AlignItems(Align.Center)
+            .Padding(inAccordion ? 12 : 8, inAccordion ? 10 : 6)
+            .HoverFill(theme.Hover)
+            .PressedFill(theme.Pressed)
+            .OnClick(toggle)
+            .Role(Role.Button)
+            .Part(ControlPart.ExpanderHeader)
+            .Expanded(open);
+        if (!inAccordion)
+        {
+            header.Radius(theme.Radius);
+        }
+
+        using (header.Begin())
+        {
+            ui.Icon(ChevronRightIcon, id: 1).Size(16, 16).TextColor(theme.MutedText).Rotate(open ? 90 : 0)
+                .Role(Role.Decoration);
+            ui.Text(title, id: 2).Grow().Bold();
+        }
+
+        // The clip springs between no height and the body's; the body keeps its own size inside it.
+        Element<TMsg> clip = ui.Box(id: "gpu-cs.expander.clip").Direction(Axis.Column).FillWidth().Clip();
+        if (!open)
+        {
+            clip.Height(0).Opacity(0).Inert();
+        }
+
+        ui.Open(clip);
+        Element<TMsg> body = ui.Box(id: "gpu-cs.expander.body")
+            .Direction(Axis.Column)
+            .FillWidth()
+            .Gap(8)
+            .Padding(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8))
+            .Part(ControlPart.ExpanderBody)
+            .ForwardKeyTo(outer);
+        return body;
+    }
+
+    /// <summary>A bordered column of <see cref="Expander{TMsg}"/>s with rules between them.</summary>
+    private static Element<TMsg> AccordionCore<TMsg>(
+        Ui<TMsg> ui,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Direction(Axis.Column)
+            .FillWidth()
+            .Border(1, theme.Border)
+            .Radius(theme.Radius)
+            .Clip()
+            .Animate(theme.Spring)
+            .Fill(theme.Surface)
+            .Part(ControlPart.Accordion);
+    }
+
+    private static Element<TMsg> BannerCore<TMsg>(
+        Ui<TMsg> ui,
+        NoticeKind kind,
+        ReadOnlySpan<char> text,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        BuildBanner(ui, kind, text, default, hasClose: false, ownWords: false, callerFile, callerLine, callerMember);
+
+    private static Element<TMsg> BannerCore<TMsg>(
+        Ui<TMsg> ui,
+        NoticeKind kind,
+        ReadOnlySpan<char> text,
+        TMsg close,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        BuildBanner(ui, kind, text, close, hasClose: true, ownWords: false, callerFile, callerLine, callerMember);
+
+    private static Element<TMsg> BannerCore<TMsg>(
+        Ui<TMsg> ui,
+        NoticeKind kind,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        BuildBanner(ui, kind, default, default, hasClose: false, ownWords: true, callerFile, callerLine, callerMember);
+
+    private static Element<TMsg> BannerCore<TMsg>(
+        Ui<TMsg> ui,
+        NoticeKind kind,
+        TMsg close,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        BuildBanner(ui, kind, default, close, hasClose: true, ownWords: true, callerFile, callerLine, callerMember);
+
+    private static Element<TMsg> BuildBanner<TMsg>(
+        Ui<TMsg> ui,
+        NoticeKind kind,
+        ReadOnlySpan<char> text,
+        TMsg close,
+        bool hasClose,
+        bool ownWords,
+        string callerFile,
+        int callerLine,
+        string callerMember) where TMsg : struct
+    {
+        ColorF color = ui.NoticeColor(kind);
+        Element<TMsg> banner = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Direction(Axis.Row)
+            .FillWidth()
+            .Gap(12)
+            .AlignItems(Align.Center)
+            .Padding(new Edges(12, 8, hasClose ? 6 : 12, 8))
+            .MinHeight(44)
+            .Radius(ui.Theme.Radius)
+            .Fill(NoticeFill(ui, kind))
+            .Border(1, color with { A = 0.45f })
+            .Role(kind == NoticeKind.Error ? Role.Alert : Role.Status)
+            .Part(ControlPart.Banner);
+        if (!ownWords)
+        {
+            banner.LabelledBy(Ui<TMsg>.NoticeTextKey);
+        }
+
+        using (banner.Begin())
+        {
+            ui.Icon(NoticeIcon(kind), id: "gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
+            if (!ownWords)
+            {
+                ui.Text(text, id: Ui<TMsg>.NoticeTextKey).Grow().Wrap();
+            }
+
+            if (hasClose)
+            {
+                CloseButton(ui, close).Id("gpu-cs.notice.close");
+            }
+        }
+
+        return banner;
+    }
+
+    private static Element<TMsg> CloseButton<TMsg>(Ui<TMsg> ui, TMsg close) where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        Element<TMsg> button = ui.Box(role: Role.Button, label: "Dismiss")
+            .Size(28, 28)
+            .Center()
+            .Radius(theme.Radius)
+            .HoverFill(theme.Hover)
+            .PressedFill(theme.Pressed)
+            .OnClick(close)
+            .Part(ControlPart.BannerClose);
+        using (button.Begin())
+        {
+            ui.Icon(CloseIcon).Size(16, 16).TextColor(theme.MutedText);
+        }
+
+        return button;
+    }
+
+    /// <summary>The toasts in <paramref name="state"/>, stacked up from the window's bottom right corner.</summary>
+    private static Element<TMsg> ToastsCore<TMsg>(
+        Ui<TMsg> ui,
+        ToastState state,
+        TMsg changed,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        float width = MathF.Min(Ui<TMsg>.ToastWidth, MathF.Max(0, ui.Width - 32)) + (2 * ToastShadowRoom);
+        Element<TMsg> stack = ui.Box(
+                role: Role.Group,
+                label: "Notifications",
+                callerFile: callerFile,
+                callerLine: callerLine,
+                callerMember: callerMember)
+            .Direction(Axis.Column)
+            .Width(width)
+            .Animate(ui.Theme.Spring)
+            .Overlay()
+            .Absolute(0, 0)
+            .Part(ControlPart.Toasts, state)
+            .ClickMessage(changed);
+        using (stack.Begin())
+        {
+            for (int i = state.FirstVisibleIndex; i < state.Count; i++)
+            {
+                RenderToast(ui, state, i, changed);
+            }
+        }
+
+        return stack;
+    }
+
+    private static void RenderToast<TMsg>(Ui<TMsg> ui, ToastState state, int index, TMsg changed) where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        Toast toast = state.GetToast(index);
+        ColorF color = ui.NoticeColor(toast.Kind);
+        Element<TMsg> slot = ui.Box(id: toast.Id)
+            .Direction(Axis.Column)
+            .FillWidth()
+            .Padding(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom))
+            .Clip()
+            .Part(ControlPart.Toast, state, toast.Id);
+        if (state.IsLeaving(index))
+        {
+            slot.Height(0).Opacity(0).Inert();
+        }
+        else if (!state.HasEntered(index))
+        {
+            slot.Opacity(0).Translate(0, 24);
+        }
+
+        using (slot.Begin())
+        {
+            Element<TMsg> card = ui.Box(id: 1, role: toast.Kind == NoticeKind.Error ? Role.Alert : Role.Notification)
+                .Direction(Axis.Row)
+                .FillWidth()
+                .Gap(10)
+                .AlignItems(Align.Center)
+                .Padding(new Edges(12, 10, 6, 10))
+                .Radius(8)
+                .Fill(theme.RaisedSurface)
+                .HoverFill(theme.RaisedSurface)
+                .Border(1, theme.Border)
+                .Shadow(0, 2, 8, new ColorF(0, 0, 0, theme.IsDark ? 0.4f : 0.14f))
+                .LabelledBy(Ui<TMsg>.NoticeTextKey);
+            using (card.Begin())
+            {
+                ui.Icon(NoticeIcon(toast.Kind), id: "gpu-cs.notice.icon")
+                    .Size(20, 20)
+                    .TextColor(color)
+                    .Role(Role.Decoration);
+                ui.Text(toast.Text, id: Ui<TMsg>.NoticeTextKey).Grow().Wrap();
+                if (toast.Action is { } action)
+                {
+                    ui.Text(action, id: "gpu-cs.toast.action", role: Role.Button)
+                        .Padding(10, 5)
+                        .Radius(theme.Radius)
+                        .Bold()
+                        .TextColor(theme.AccentText)
+                        .HoverFill(theme.Hover)
+                        .PressedFill(theme.Pressed)
+                        .OnClick(changed)
+                        .Part(ControlPart.ToastAction, state, toast.Id);
+                }
+
+                CloseButton(ui, changed).Id("gpu-cs.notice.close").Part(ControlPart.ToastClose, state, toast.Id);
+            }
+        }
+    }
+}

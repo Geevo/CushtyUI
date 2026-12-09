@@ -346,62 +346,6 @@ public abstract partial class UiApp
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Banner(
-        NoticeKind kind,
-        ReadOnlySpan<char> text,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Banner(
-            kind, text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Banner(
-        NoticeKind kind,
-        ReadOnlySpan<char> text,
-        Command close,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Banner(
-            kind, text, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Banner(
-        NoticeKind kind,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Banner(
-            kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Banner(
-        NoticeKind kind,
-        Command close,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Banner(
-            kind, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Select(
         SelectState state,
         SelectOption[] options,
@@ -684,49 +628,6 @@ public abstract partial class UiApp
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Split(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Expander(
-        ReadOnlySpan<char> title,
-        bool open,
-        Command toggle,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Expander(
-            title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Accordion(
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Accordion(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Toasts(
-        ToastState state,
-        Command changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Toasts(
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 

@@ -112,6 +112,18 @@ public sealed class ToastState(int maxVisible = 3)
 
     internal ref Entry EntryAt(int index) => ref _entries[index];
 
+    /// <summary>Index of the oldest toast currently shown (skipping overflowed ones).</summary>
+    public int FirstVisibleIndex => FirstShown();
+
+    /// <summary>The toast at <paramref name="index"/>.</summary>
+    public Toast GetToast(int index) => _entries[index].Toast;
+
+    /// <summary>Whether the toast at <paramref name="index"/> is currently animating out.</summary>
+    public bool IsLeaving(int index) => _entries[index].Leaving;
+
+    /// <summary>Whether the toast at <paramref name="index"/> has completed its entry frame.</summary>
+    public bool HasEntered(int index) => _entries[index].Entered;
+
     private int IndexOf(int id)
     {
         for (int i = 0; i < Count; i++)

@@ -110,13 +110,13 @@ public enum Role : byte
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>
-internal enum SelectPart : byte { None, Button, List, Option }
+public enum SelectPart : byte { None, Button, List, Option }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
 public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 
 /// <summary>Which part of a splitter, tree or table an element is.</summary>
-internal enum ControlPart : byte
+public enum ControlPart : byte
 {
     None, Split, Divider, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow, TableHeader,
     // Fields: the box around a number or password field, the text inside one (or a picker's hex field),
