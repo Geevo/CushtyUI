@@ -563,6 +563,141 @@ public abstract partial class ComponentView<TMsg>
             callerLine: callerLine, callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> RichTextEditor(
+        RichTextState state,
+        TMsg changed,
+        RichTextStyle style = default,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.RichTextEditor(
+            state, changed, style, placeholder, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> RichTextEditor(
+        RichTextState state,
+        TMsg changed,
+        TMsg link,
+        RichTextStyle style = default,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.RichTextEditor(
+            state, changed, link, style, placeholder, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> RichText(
+        RichTextState state,
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.RichText(
+            state, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> RichText(
+        RichTextState state,
+        TMsg link,
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.RichText(
+            state, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Markdown(
+        MarkdownDocument document,
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Markdown(
+            document, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Markdown(
+        MarkdownDocument document,
+        TMsg link,
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Markdown(
+            document, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> CodeBlock(
+        string code,
+        string language = "",
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.CodeBlock(
+            code, language, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> MarkdownTable(
+        MarkdownTable table,
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MarkdownTable(
+            table, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> MarkdownTable(
+        MarkdownTable table,
+        TMsg link,
+        RichTextStyle style = default,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MarkdownTable(
+            table, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Terminal(
         TerminalBuffer buffer,
         TerminalColors colors,

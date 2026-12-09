@@ -69,6 +69,7 @@ COMPONENT_NAMES = {
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette",
     "NumberField", "PasswordField", "DateField", "ColorField", "Field",
     "Split", "TreeView", "Table", "TableRow",
+    "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
 }
 
 CALLS = [

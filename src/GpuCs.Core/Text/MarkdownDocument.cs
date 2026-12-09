@@ -114,7 +114,7 @@ public sealed class MarkdownDocument
     private Dictionary<string, ImageSource?>? _images;
 
     // The image at an address, loaded once; null with no loader or none there.
-    internal ImageSource? ImageAt(string address)
+    public ImageSource? ImageAt(string address)
     {
         if (LoadImage == null)
         {

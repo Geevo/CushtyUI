@@ -995,6 +995,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>Most commands a palette shows before its list scrolls.</summary>
     public const int PaletteVisibleRows = 10;
 
+    /// <summary>A code block's line height against its text size.</summary>
+    public const float CodeLineHeight = 1.375f;
+
+    /// <summary>Alpha multiplier used for placeholder text inside fields and rich editors.</summary>
+    public const float PlaceholderAlpha = ElementTree<TMsg>.PlaceholderAlpha;
+
     private static readonly VectorPath ChevronDownIcon =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
 
@@ -1713,6 +1719,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         Push(element.Index);
         return element;
+    }
+
+    /// <summary>Closes <paramref name="element"/> after it was explicitly opened with <see cref="Open"/>.</summary>
+    public void Close(Element<TMsg> element) => Close(element.Index);
+
+    /// <summary>Replaces characters in-place in an element's copied text buffer without allocating.</summary>
+    public void ReplaceTextChars(Element<TMsg> element, char from, char to)
+    {
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        if (desc.TextLength > 0)
+        {
+            Chars.AsSpan(desc.TextStart, desc.TextLength).Replace(from, to);
+        }
     }
 
     // The end of a using round an element: closes it, which must be the one open.
@@ -2862,6 +2881,51 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
         desc.FieldLabel = label;
         desc.FieldError = error;
         desc.FieldHint = hint;
+        return this;
+    }
+
+    /// <summary>Sets the semantic heading level (1 to 6) on a heading element.</summary>
+    public Element<TMsg> HeadingLevel(byte level)
+    {
+        Desc.Level = level;
+        return this;
+    }
+
+    /// <summary>Sets underline or strikethrough text decoration on a text or span element.</summary>
+    public Element<TMsg> Decoration(TextDecoration decoration)
+    {
+        Desc.Decoration = decoration;
+        return this;
+    }
+
+    /// <summary>Marks a text element or paragraph as showing placeholder text.</summary>
+    public Element<TMsg> Placeholder(bool showsPlaceholder = true)
+    {
+        Desc.ShowsPlaceholder = showsPlaceholder;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets a fallback accessible label that an explicit <c>Label</c> or <c>LabelledBy</c> overrides.
+    /// </summary>
+    public Element<TMsg> FallbackLabel(string? label)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Label = label;
+        desc.LabelIsFallback = true;
+        return this;
+    }
+
+    /// <summary>Binds a rich-text editor container to its state, change message, and optional link message.</summary>
+    public Element<TMsg> RichEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Part = ControlPart.RichText;
+        desc.Control = state;
+        desc.Click = changed;
+        desc.RichShape = state.ShapeVersion;
+        desc.RichLink = link;
+        desc.HasRichLink = hasLink;
         return this;
     }
 

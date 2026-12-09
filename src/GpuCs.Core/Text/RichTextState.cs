@@ -240,19 +240,19 @@ public sealed partial class RichTextState
     }
 
     // For the editor's rendering: a character's attributes, read as marks and a link id.
-    internal uint AttrAt(int index) => _attr[index];
-    internal static RichMark Marks(uint attr) => MarksOf(attr);
-    internal static int LinkId(uint attr) => LinkOf(attr);
+    public uint AttrAt(int index) => _attr[index];
+    public static RichMark Marks(uint attr) => MarksOf(attr);
+    public static int LinkId(uint attr) => LinkOf(attr);
     internal static uint StyleBits(uint attr) => attr; // runs split where these differ
-    internal string? LinkAddress(int id) => id == 0 ? null : _links[id - 1];
-    internal ReadOnlySpan<char> RawText => _text.AsSpan(0, _length);
+    public string? LinkAddress(int id) => id == 0 ? null : _links[id - 1];
+    public ReadOnlySpan<char> RawText => _text.AsSpan(0, _length);
 
     // What the editor's blocks were drawn from: the text and the composition. Caret moves leave it.
     private int _preeditStamp;
     internal long ShapeVersion => ((long)TextVersion << 32) | (uint)_preeditStamp;
 
     // The marks typing at the caret takes (a composition is drawn with them).
-    internal RichMark TypingMarks => MarksOf(TypingAttr());
+    public RichMark TypingMarks => MarksOf(TypingAttr());
 
     // Caret and selection --------------------------------------------------------------------------
 
@@ -272,7 +272,7 @@ public sealed partial class RichTextState
     public string? LinkClicked { get; internal set; }
 
     // The Markdown document this state is a part of, which hears of its links' clicks too.
-    internal MarkdownDocument? Document { get; set; }
+    public MarkdownDocument? Document { get; internal set; }
 
     // A character of an image's text (Markdown's ![text](address)): its link is the image's address, and the link
     // the image is in, if any, is kept apart.
@@ -285,21 +285,21 @@ public sealed partial class RichTextState
     internal void SetBlockAlign(int id, TextAlign align) => (_blockAligns ??= [])[id] = align;
 
     // How a read-only block's lines go: as HTML's align in Markdown said, or from the start.
-    internal TextAlign BlockAlign(int block) =>
+    public TextAlign BlockAlign(int block) =>
         _blockAligns != null && _blockAligns.TryGetValue(BlockId(block), out TextAlign align) ? align : TextAlign.Start;
 
     internal void SetImageSize(int image, float width, float height) => (_imageSizes ??= [])[image] = (width, height);
 
     // The width and height an image's HTML gave, 0 for its own.
-    internal (float Width, float Height) ImageSize(int image) =>
+    public (float Width, float Height) ImageSize(int image) =>
         _imageSizes != null && _imageSizes.TryGetValue(image, out (float, float) size) ? size : default;
 
-    internal static bool IsImage(uint attr) => (attr & ImageBit) != 0;
+    public static bool IsImage(uint attr) => (attr & ImageBit) != 0;
 
     internal void SetImageTarget(int image, int target) => (_imageTargets ??= [])[image] = target;
 
     // The address of the link an image is in, or null.
-    internal string? ImageTarget(int image) =>
+    public string? ImageTarget(int image) =>
         _imageTargets != null && _imageTargets.TryGetValue(image, out int target) ? LinkAddress(target) : null;
 
     // A link drawn read-only, starting at index, was clicked or pressed: an image's is the link it is in, or with
