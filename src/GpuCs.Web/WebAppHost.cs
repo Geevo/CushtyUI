@@ -140,7 +140,7 @@ public sealed class WebAppHost : IDisposable
         }
 
         DrainCommands();
-        _animating = _compositor.Tick(nowSeconds);
+        _animating = _compositor.Tick(nowSeconds) || _compositor.IsLooping;
         _compositor.WriteSnapshot(_snapshot, nowSeconds);
         _compositor.BuildScene(_scene, nowSeconds);
 
