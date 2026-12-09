@@ -20,42 +20,6 @@ public static partial class UiComponents
     private const string PaletteListKey = "gpu-cs.palette.list";
     private const int PaletteMarkedLength = 256;
 
-    // Shared field-box & inner-text builders used by combo, chips, palette and form fields.
-    private static Element<TMsg> FieldBox<TMsg>(
-        Ui<TMsg> ui,
-        ControlPart part,
-        string callerFile = "",
-        int callerLine = 0,
-        string callerMember = "") where TMsg : struct
-    {
-        Theme theme = ui.Theme;
-        return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Direction(Axis.Row)
-            .MinHeight(30)
-            .AlignItems(Align.Stretch)
-            .Radius(theme.Radius)
-            .Fill(theme.Field)
-            .Border(1, theme.FieldBorder)
-            .Clip()
-            .Part(part);
-    }
-
-    private static Element<TMsg> FieldText<TMsg>(
-        Ui<TMsg> ui,
-        TextEditor editor,
-        string? placeholder,
-        bool masked,
-        object? control,
-        TMsg changed) where TMsg : struct =>
-        ui.TextField(editor, placeholder)
-            .Masked(masked)
-            .Grow()
-            .Fill(ColorF.Transparent)
-            .Border(0, ColorF.Transparent)
-            .Radius(0)
-            .Part(ControlPart.FieldText, control)
-            .ClickMessage(changed);
-
     /// <summary>A dropdown button showing the selected option and a chevron, opening a list of options.</summary>
     private static Element<TMsg> SelectCore<TMsg>(
         Ui<TMsg> ui,

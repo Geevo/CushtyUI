@@ -26,6 +26,42 @@ public static partial class UiComponents
         VectorPath.Parse("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
             .WithStroke(1.8f, LineCap.Round, LineJoin.Round);
 
+    // Shared field-box and inner-text builders owned by the field components (and reused by combo/chips/palette).
+    private static Element<TMsg> FieldBox<TMsg>(
+        Ui<TMsg> ui,
+        ControlPart part,
+        string callerFile = "",
+        int callerLine = 0,
+        string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Direction(Axis.Row)
+            .MinHeight(30)
+            .AlignItems(Align.Stretch)
+            .Radius(theme.Radius)
+            .Fill(theme.Field)
+            .Border(1, theme.FieldBorder)
+            .Clip()
+            .Part(part);
+    }
+
+    private static Element<TMsg> FieldText<TMsg>(
+        Ui<TMsg> ui,
+        TextEditor editor,
+        string? placeholder,
+        bool masked,
+        object? control,
+        TMsg changed) where TMsg : struct =>
+        ui.TextField(editor, placeholder)
+            .Masked(masked)
+            .Grow()
+            .Fill(ColorF.Transparent)
+            .Border(0, ColorF.Transparent)
+            .Radius(0)
+            .Part(ControlPart.FieldText, control)
+            .ClickMessage(changed);
+
     /// <summary>A number field with steppers at its end.</summary>
     private static Element<TMsg> NumberFieldCore<TMsg>(
         Ui<TMsg> ui,

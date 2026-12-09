@@ -15,31 +15,20 @@ public static partial class UiComponents
     private static ColorF Or(ColorF? given, ColorF fallback) =>
         given is { } colour && colour != default ? colour : fallback;
 
-    private static Element<TMsg> ButtonCore<TMsg>(
-        Ui<TMsg> ui,
-        TMsg click,
-        ReadOnlySpan<char> label,
-        ButtonKind kind = ButtonKind.Standard,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "") where TMsg : struct
+    // Applies ButtonKind fill, hover/pressed states, and border in one place, returning the foreground colour.
+    private static ColorF ApplyButtonLook<TMsg>(Element<TMsg> button, Theme theme, ButtonKind kind)
+        where TMsg : struct
     {
-        Theme theme = ui.Theme;
-        Element<TMsg> button = ui.Text(
-                label, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Padding(14, 7)
-            .Radius(theme.Radius)
-            .TextAlign(TextAlign.Center)
-            .OnClick(click)
-            .Role(Role.Button);
         if (kind == ButtonKind.Link)
         {
-            return button.Padding(6, 4).TextColor(theme.AccentText).HoverFill(theme.Hover).PressedFill(theme.Pressed);
+            button.HoverFill(theme.Hover).PressedFill(theme.Pressed);
+            return theme.AccentText;
         }
 
         if (kind == ButtonKind.Ghost)
         {
-            return button.Padding(8, 6).TextColor(theme.Text).HoverFill(theme.Hover).PressedFill(theme.Pressed);
+            button.HoverFill(theme.Hover).PressedFill(theme.Pressed);
+            return theme.Text;
         }
 
         ColorF fill = kind switch
@@ -50,14 +39,41 @@ public static partial class UiComponents
         };
         button.Fill(fill)
             .HoverFill(ColorF.Over(fill, theme.Hover))
-            .PressedFill(ColorF.Over(fill, theme.Pressed))
-            .TextColor(kind == ButtonKind.Standard ? theme.Text : theme.OnAccent);
+            .PressedFill(ColorF.Over(fill, theme.Pressed));
         if (kind == ButtonKind.Standard)
         {
             button.Border(1, theme.Border);
+            return theme.Text;
         }
 
-        return button;
+        return theme.OnAccent;
+    }
+
+    private static Element<TMsg> ButtonCore<TMsg>(
+        Ui<TMsg> ui,
+        TMsg click,
+        ReadOnlySpan<char> label,
+        ButtonKind kind = ButtonKind.Standard,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        (float padX, float padY) = kind switch
+        {
+            ButtonKind.Link => (6f, 4f),
+            ButtonKind.Ghost => (8f, 6f),
+            _ => (14f, 7f),
+        };
+        Element<TMsg> button = ui.Text(
+                label, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Padding(padX, padY)
+            .Radius(theme.Radius)
+            .TextAlign(TextAlign.Center)
+            .OnClick(click)
+            .Role(Role.Button);
+        ColorF text = ApplyButtonLook(button, theme, kind);
+        return button.TextColor(text);
     }
 
     private static Element<TMsg> ButtonCore<TMsg>(
@@ -73,42 +89,21 @@ public static partial class UiComponents
         ArgumentNullException.ThrowIfNull(icon);
         Theme theme = ui.Theme;
         bool bare = label.IsEmpty;
+        (float padX, float padY) = kind switch
+        {
+            ButtonKind.Link => (bare ? 4f : 6f, 4f),
+            ButtonKind.Ghost => (bare ? 6f : 8f, 6f),
+            _ => (bare ? 7f : 10f, 7f),
+        };
         Element<TMsg> button = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(6)
             .AlignItems(Align.Center)
-            .Padding(bare ? 7 : 10, 7)
+            .Padding(padX, padY)
             .Radius(theme.Radius)
             .OnClick(click)
             .Role(Role.Button);
-        ColorF text = theme.Text;
-        if (kind == ButtonKind.Link)
-        {
-            button.Padding(bare ? 4 : 6, 4).HoverFill(theme.Hover).PressedFill(theme.Pressed);
-            text = theme.AccentText;
-        }
-        else if (kind == ButtonKind.Ghost)
-        {
-            button.Padding(bare ? 6 : 8, 6).HoverFill(theme.Hover).PressedFill(theme.Pressed);
-        }
-        else
-        {
-            ColorF fill = kind switch
-            {
-                ButtonKind.Primary => theme.AccentFill,
-                ButtonKind.Destructive => theme.ErrorFill,
-                _ => theme.RaisedSurface,
-            };
-            button.Fill(fill).HoverFill(ColorF.Over(fill, theme.Hover)).PressedFill(ColorF.Over(fill, theme.Pressed));
-            if (kind == ButtonKind.Standard)
-            {
-                button.Border(1, theme.Border);
-            }
-            else
-            {
-                text = theme.OnAccent;
-            }
-        }
+        ColorF text = ApplyButtonLook(button, theme, kind);
 
         using (button.Begin())
         {
