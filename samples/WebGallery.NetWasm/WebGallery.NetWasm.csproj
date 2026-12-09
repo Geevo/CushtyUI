@@ -9,6 +9,8 @@
     <RootNamespace>Gallery</RootNamespace>
     <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
     <NoWarn>$(NoWarn);CS8600;CS8604</NoWarn>
+    <!-- Work around a NetWasm.Sdk 0.15.2 codegen hang on Roslyn Release-optimized IL (RmmPage); wasm-opt -Oz still optimizes the emitted wasm. -->
+    <Optimize>false</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="GpuCs" />
