@@ -2,9 +2,6 @@ using GpuCs.Motion;
 
 namespace GpuCs.UI;
 
-/// <summary>The light or dark preference the OS reports.</summary>
-public enum SystemTheme : byte { Unknown, Light, Dark }
-
 /// <summary>
 /// The colours, radius and motion the built-in controls draw with, and that apps read for their own elements
 /// (<c>ui.Theme.Surface</c>, <c>ui.Theme.MutedText</c>, ...), so one switch restyles the whole window. Each window

@@ -59,6 +59,7 @@ public class UiAnalyzerTests
                 || Path.GetFileName(path) is "netstandard.dll" or "mscorlib.dll")
             .Select(path => MetadataReference.CreateFromFile(path))
             .ToList();
+        refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.ColorF).Assembly.Location));
         refs.Add(MetadataReference.CreateFromFile(typeof(GpuCs.UI.Ui<>).Assembly.Location));
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable,

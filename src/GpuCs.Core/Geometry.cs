@@ -56,7 +56,7 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     public override string ToString()
     {
         Span<char> text = stackalloc char[9];
-        return new string(text[..UI.ColorState.WriteHex(this, A < 1, text)]);
+        return new string(text[..WriteHex(this, A < 1, text)]);
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     /// </summary>
     public static ColorF Hex(ReadOnlySpan<char> text)
     {
-        if (!UI.ColorState.TryParseHex(text, alpha: true, out ColorF color))
+        if (!TryParseHex(text, alpha: true, out ColorF color))
         {
             throw new FormatException($"Not a hex colour: {text}");
         }
@@ -74,7 +74,82 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
 
     /// <summary>Reads "#rgb", "#rrggbb" or "#rrggbbaa", with or without the #.</summary>
     public static bool TryParseHex(ReadOnlySpan<char> text, out ColorF color) =>
-        UI.ColorState.TryParseHex(text, alpha: true, out color);
+        TryParseHex(text, alpha: true, out color);
+
+    /// <summary>
+    /// Writes #RRGGBB (or #RRGGBBAA) into <paramref name="dest"/> (9 chars at most); returns the length.
+    /// </summary>
+    public static int WriteHex(ColorF color, bool alpha, Span<char> dest)
+    {
+        const string Digits = "0123456789ABCDEF";
+        dest[0] = '#';
+        int length = 1;
+        Span<float> parts = [color.R, color.G, color.B, color.A];
+        for (int i = 0; i < (alpha ? 4 : 3); i++)
+        {
+            int level = (int)MathF.Round(Math.Clamp(parts[i], 0, 1) * 255);
+            dest[length++] = Digits[level >> 4];
+            dest[length++] = Digits[level & 15];
+        }
+
+        return length;
+    }
+
+    /// <summary>Reads #RGB, #RRGGBB or (with <paramref name="alpha"/>) #RRGGBBAA, with or without the #.</summary>
+    public static bool TryParseHex(ReadOnlySpan<char> text, bool alpha, out ColorF color)
+    {
+        color = default;
+        text = text.Trim();
+        if (text.StartsWith("#"))
+        {
+            text = text[1..];
+        }
+
+        Span<int> channels = stackalloc int[4];
+        channels[3] = 255;
+        if (text.Length == 3)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                int digit = HexDigit(text[i]);
+                if (digit < 0)
+                {
+                    return false;
+                }
+
+                channels[i] = digit * 17;
+            }
+        }
+        else if (text.Length == 6 || (alpha && text.Length == 8))
+        {
+            for (int i = 0; i < text.Length / 2; i++)
+            {
+                int high = HexDigit(text[2 * i]);
+                int low = HexDigit(text[(2 * i) + 1]);
+                if (high < 0 || low < 0)
+                {
+                    return false;
+                }
+
+                channels[i] = (high * 16) + low;
+            }
+        }
+        else
+        {
+            return false;
+        }
+
+        color = new ColorF(channels[0] / 255f, channels[1] / 255f, channels[2] / 255f, channels[3] / 255f);
+        return true;
+    }
+
+    private static int HexDigit(char character) => character switch
+    {
+        >= '0' and <= '9' => character - '0',
+        >= 'a' and <= 'f' => character - 'a' + 10,
+        >= 'A' and <= 'F' => character - 'A' + 10,
+        _ => -1,
+    };
 
     /// <summary>This colour with another alpha.</summary>
     public ColorF WithAlpha(float alpha) => new(R, G, B, alpha);

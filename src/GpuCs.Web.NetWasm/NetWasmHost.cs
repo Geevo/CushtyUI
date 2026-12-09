@@ -30,18 +30,19 @@ public static class NetWasmHost
     public static void Register(DesktopApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        s_factory = (bridge, w, h, dpr, dark) =>
+        s_factory = (bridge, width, height, dpr, dark) =>
         {
-            var host = new WebAppHost(app, bridge, w, h, dpr, dark);
+            var host = new WebAppHost(app, bridge, width, height, dpr, dark);
             s_onFrame = host.OnFrame;
             s_onResize = host.OnResize;
             s_onPointerMove = host.OnPointerMove;
-            s_onPointerDown = (x, y, b, c, m) => host.OnPointerDown(x, y, b, c, (KeyModifiers)m);
-            s_onPointerUp = (x, y, b, m) => host.OnPointerUp(x, y, b, (KeyModifiers)m);
+            s_onPointerDown = (x, y, button, clicks, mods) =>
+                host.OnPointerDown(x, y, button, clicks, (KeyModifiers)mods);
+            s_onPointerUp = (x, y, button, mods) => host.OnPointerUp(x, y, button, (KeyModifiers)mods);
             s_onPointerLeave = host.OnPointerLeave;
-            s_onWheel = (x, y, dx, dy, m) => host.OnWheel(x, y, dx, dy, (KeyModifiers)m);
-            s_onKeyDown = (k, m, r) => host.OnKeyDown(k, (KeyModifiers)m, r);
-            s_onKeyUp = (k, m) => host.OnKeyUp(k, (KeyModifiers)m);
+            s_onWheel = (x, y, dx, dy, mods) => host.OnWheel(x, y, dx, dy, (KeyModifiers)mods);
+            s_onKeyDown = (key, mods, repeat) => host.OnKeyDown(key, (KeyModifiers)mods, repeat);
+            s_onKeyUp = (key, mods) => host.OnKeyUp(key, (KeyModifiers)mods);
             s_onTextInput = host.OnTextInput;
             s_onTextEditing = host.OnTextEditing;
             s_onPaste = host.OnPaste;
@@ -54,17 +55,18 @@ public static class NetWasmHost
     public static void Register<TMsg>(IWebApp<TMsg> app) where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(app);
-        s_factory = (bridge, w, h, dpr, _) =>
+        s_factory = (bridge, width, height, dpr, _) =>
         {
-            var host = new WebHost<TMsg>(app, bridge, w, h, dpr);
+            var host = new WebHost<TMsg>(app, bridge, width, height, dpr);
             s_onFrame = host.OnFrame;
             s_onResize = host.OnResize;
             s_onPointerMove = host.OnPointerMove;
-            s_onPointerDown = (x, y, b, c, m) => host.OnPointerDown(x, y, b, c, (KeyModifiers)m);
-            s_onPointerUp = (x, y, b, m) => host.OnPointerUp(x, y, b, (KeyModifiers)m);
+            s_onPointerDown = (x, y, button, clicks, mods) =>
+                host.OnPointerDown(x, y, button, clicks, (KeyModifiers)mods);
+            s_onPointerUp = (x, y, button, mods) => host.OnPointerUp(x, y, button, (KeyModifiers)mods);
             s_onPointerLeave = null;
-            s_onWheel = (x, y, dx, dy, m) => host.OnWheel(x, y, dx, dy, (KeyModifiers)m);
-            s_onKeyDown = (k, m, r) => host.OnKeyDown(k, (KeyModifiers)m, r);
+            s_onWheel = (x, y, dx, dy, mods) => host.OnWheel(x, y, dx, dy, (KeyModifiers)mods);
+            s_onKeyDown = (key, mods, repeat) => host.OnKeyDown(key, (KeyModifiers)mods, repeat);
             s_onKeyUp = null;
             s_onTextInput = host.OnTextInput;
             s_onTextEditing = null;

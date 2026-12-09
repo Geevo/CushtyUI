@@ -3,6 +3,9 @@
     <RootNamespace>GpuCs</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="GpuCs.Tests" />
     <InternalsVisibleTo Include="GpuCs.Desktop" />
     <InternalsVisibleTo Include="GpuCs.Web" />

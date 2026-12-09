@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="GpuCs.Tests" />
-    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Shaders\Compiled\*.dxil" LogicalName="Shaders/%(Filename)%(Extension)" />

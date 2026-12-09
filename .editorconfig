@@ -158,5 +158,5 @@ dotnet_diagnostic.IDE0063.severity = none
 dotnet_diagnostic.IDE0161.severity = none
 
 # The spelling files keep the namespace of the text they check, GpuCs.Text, rather than their folder's.
-[src/GpuCs/Text/Spelling/**.cs]
+[src/GpuCs.Core/Text/Spelling/**.cs]
 dotnet_diagnostic.IDE0130.severity = none

@@ -19,19 +19,19 @@ public sealed class NetWasmBridge : IWebBridge
     private byte[] _liquidScratch = new byte[64 * 48];
     private byte[] _atlasScratch = new byte[256 * 256];
 
-    public double NowSeconds() => JsNowSeconds();
+    public double NowSeconds() => HostNowSeconds();
 
-    public void RequestAnimationFrame() => JsRequestAnimationFrame();
+    public void RequestAnimationFrame() => HostRequestAnimationFrame();
 
     public bool InitWebGpu(int pixelWidth, int pixelHeight, out string adapterName, out string surfaceFormat)
     {
-        bool ready = JsIsWebGpuReady();
-        adapterName = ready ? JsGetAdapterName() : "Unavailable";
-        surfaceFormat = ready ? JsGetSurfaceFormat() : "bgra8unorm";
+        bool ready = HostIsWebGpuReady();
+        adapterName = ready ? HostGetAdapterName() : "Unavailable";
+        surfaceFormat = ready ? HostGetSurfaceFormat() : "bgra8unorm";
         return ready;
     }
 
-    public void ResizeSurface(int pixelWidth, int pixelHeight) => JsResizeSurface(pixelWidth, pixelHeight);
+    public void ResizeSurface(int pixelWidth, int pixelHeight) => HostResizeSurface(pixelWidth, pixelHeight);
 
     public void UploadGrayAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels)
     {
@@ -41,7 +41,7 @@ public sealed class NetWasmBridge : IWebBridge
         }
 
         CopyInto(pixels, ref _atlasScratch);
-        JsUploadGrayAtlas(atlasSize, x, y, width, height, _atlasScratch, pixels.Length);
+        HostUploadGrayAtlas(atlasSize, x, y, width, height, _atlasScratch, pixels.Length);
     }
 
     public void UploadColorAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels)
@@ -52,7 +52,7 @@ public sealed class NetWasmBridge : IWebBridge
         }
 
         CopyInto(pixels, ref _atlasScratch);
-        JsUploadColorAtlas(atlasSize, x, y, width, height, _atlasScratch, pixels.Length);
+        HostUploadColorAtlas(atlasSize, x, y, width, height, _atlasScratch, pixels.Length);
     }
 
     public void UploadImageAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels)
@@ -63,7 +63,7 @@ public sealed class NetWasmBridge : IWebBridge
         }
 
         CopyInto(pixels, ref _atlasScratch);
-        JsUploadImageAtlas(atlasSize, x, y, width, height, _atlasScratch, pixels.Length);
+        HostUploadImageAtlas(atlasSize, x, y, width, height, _atlasScratch, pixels.Length);
     }
 
     public void DrawFrame(
@@ -86,7 +86,7 @@ public sealed class NetWasmBridge : IWebBridge
         CopyInto(glasses, ref _glassScratch);
         CopyInto(liquids, ref _liquidScratch);
 
-        JsDrawFrame(
+        HostDrawFrame(
             pixelWidth,
             pixelHeight,
             scale,
@@ -110,12 +110,12 @@ public sealed class NetWasmBridge : IWebBridge
 
     public FontMetrics MeasureFont(FontId font, float size)
     {
-        JsMeasureFont(font.Value, size);
-        return new FontMetrics((float)JsGetMetric(0), (float)JsGetMetric(1), (float)JsGetMetric(2));
+        HostMeasureFont(font.Value, size);
+        return new FontMetrics((float)HostGetMetric(0), (float)HostGetMetric(1), (float)HostGetMetric(2));
     }
 
     public float MeasureCodepoint(FontId font, float size, uint codepoint) =>
-        (float)JsMeasureCodepoint(font.Value, size, (int)codepoint);
+        (float)HostMeasureCodepoint(font.Value, size, (int)codepoint);
 
     public bool RasterizeCodepoint(
         FontId font,
@@ -125,35 +125,35 @@ public sealed class NetWasmBridge : IWebBridge
         Span<byte> destination,
         out WebGlyphMetrics metrics)
     {
-        if (!JsRasterizeCodepoint(font.Value, (int)codepoint, pixelSize, subpixelX))
+        if (!HostRasterizeCodepoint(font.Value, (int)codepoint, pixelSize, subpixelX))
         {
             metrics = default;
             return false;
         }
 
-        int width = JsGetRasterInfo(0);
-        int height = JsGetRasterInfo(1);
-        int left = JsGetRasterInfo(2);
-        int top = JsGetRasterInfo(3);
-        bool color = JsGetRasterInfo(4) != 0;
+        int width = HostGetRasterInfo(0);
+        int height = HostGetRasterInfo(1);
+        int left = HostGetRasterInfo(2);
+        int top = HostGetRasterInfo(3);
+        bool color = HostGetRasterInfo(4) != 0;
 
-        byte[] bytes = JsTakeRasterBytes();
+        byte[] bytes = HostTakeRasterBytes();
         int count = Math.Min(bytes.Length, destination.Length);
         bytes.AsSpan(0, count).CopyTo(destination);
         metrics = new WebGlyphMetrics(width, height, left, top, color);
         return true;
     }
 
-    public void SetCursor(PointerCursor cursor) => JsSetCursor(cursor.ToString());
+    public void SetCursor(PointerCursor cursor) => HostSetCursor(cursor.ToString());
 
-    public void SetTitle(string title) => JsSetTitle(title);
+    public void SetTitle(string title) => HostSetTitle(title);
 
-    public void SetClipboardText(string text) => JsSetClipboardText(text);
+    public void SetClipboardText(string text) => HostSetClipboardText(text);
 
-    public void SetTextInputActive(bool active) => JsSetTextInputActive(active);
+    public void SetTextInputActive(bool active) => HostSetTextInputActive(active);
 
     public void SetTextInputArea(float x, float y, float width, float height, float caretX) =>
-        JsSetTextInputArea(x, y, width, height, caretX);
+        HostSetTextInputArea(x, y, width, height, caretX);
 
     private static void CopyInto(ReadOnlySpan<byte> source, ref byte[] scratch)
     {
@@ -171,44 +171,44 @@ public sealed class NetWasmBridge : IWebBridge
     }
 
     [JSImport("nowSeconds", ModuleName)]
-    private static extern double JsNowSeconds();
+    private static extern double HostNowSeconds();
 
     [JSImport("requestAnimationFrame", ModuleName)]
-    private static extern void JsRequestAnimationFrame();
+    private static extern void HostRequestAnimationFrame();
 
     [JSImport("isWebGpuReady", ModuleName)]
-    private static extern bool JsIsWebGpuReady();
+    private static extern bool HostIsWebGpuReady();
 
     [JSImport("getAdapterName", ModuleName)]
-    private static extern string JsGetAdapterName();
+    private static extern string HostGetAdapterName();
 
     [JSImport("getSurfaceFormat", ModuleName)]
-    private static extern string JsGetSurfaceFormat();
+    private static extern string HostGetSurfaceFormat();
 
     [JSImport("resizeSurface", ModuleName)]
-    private static extern void JsResizeSurface(int pixelWidth, int pixelHeight);
+    private static extern void HostResizeSurface(int pixelWidth, int pixelHeight);
 
     [JSImport("uploadGrayAtlas", ModuleName)]
-    private static extern void JsUploadGrayAtlas(
+    private static extern void HostUploadGrayAtlas(
         int atlasSize, int x, int y, int width, int height, byte[] pixels, int length);
 
     [JSImport("uploadColorAtlas", ModuleName)]
-    private static extern void JsUploadColorAtlas(
+    private static extern void HostUploadColorAtlas(
         int atlasSize, int x, int y, int width, int height, byte[] pixels, int length);
 
     [JSImport("uploadImageAtlas", ModuleName)]
-    private static extern void JsUploadImageAtlas(
+    private static extern void HostUploadImageAtlas(
         int atlasSize, int x, int y, int width, int height, byte[] pixels, int length);
 
     [JSImport("drawFrame", ModuleName)]
-    private static extern void JsDrawFrame(
+    private static extern void HostDrawFrame(
         int pixelWidth,
         int pixelHeight,
         float scale,
-        float r,
-        float g,
-        float b,
-        float a,
+        float red,
+        float green,
+        float blue,
+        float alpha,
         int quadCount,
         byte[] quads,
         int quadBytes,
@@ -223,35 +223,35 @@ public sealed class NetWasmBridge : IWebBridge
         int firstGlassQuad);
 
     [JSImport("measureFont", ModuleName)]
-    private static extern void JsMeasureFont(int fontId, float size);
+    private static extern void HostMeasureFont(int fontId, float size);
 
     [JSImport("getMetric", ModuleName)]
-    private static extern double JsGetMetric(int index);
+    private static extern double HostGetMetric(int index);
 
     [JSImport("measureCodepoint", ModuleName)]
-    private static extern double JsMeasureCodepoint(int fontId, float size, int codepoint);
+    private static extern double HostMeasureCodepoint(int fontId, float size, int codepoint);
 
     [JSImport("rasterizeCodepoint", ModuleName)]
-    private static extern bool JsRasterizeCodepoint(int fontId, int codepoint, float pixelSize, float subpixelX);
+    private static extern bool HostRasterizeCodepoint(int fontId, int codepoint, float pixelSize, float subpixelX);
 
     [JSImport("getRasterInfo", ModuleName)]
-    private static extern int JsGetRasterInfo(int index);
+    private static extern int HostGetRasterInfo(int index);
 
     [JSImport("takeRasterBytes", ModuleName)]
-    private static extern byte[] JsTakeRasterBytes();
+    private static extern byte[] HostTakeRasterBytes();
 
     [JSImport("setCursor", ModuleName)]
-    private static extern void JsSetCursor(string cursor);
+    private static extern void HostSetCursor(string cursor);
 
     [JSImport("setTitle", ModuleName)]
-    private static extern void JsSetTitle(string title);
+    private static extern void HostSetTitle(string title);
 
     [JSImport("setClipboardText", ModuleName)]
-    private static extern void JsSetClipboardText(string text);
+    private static extern void HostSetClipboardText(string text);
 
     [JSImport("setTextInputActive", ModuleName)]
-    private static extern void JsSetTextInputActive(bool active);
+    private static extern void HostSetTextInputActive(bool active);
 
     [JSImport("setTextInputArea", ModuleName)]
-    private static extern void JsSetTextInputArea(float x, float y, float width, float height, float caretX);
+    private static extern void HostSetTextInputArea(float x, float y, float width, float height, float caretX);
 }

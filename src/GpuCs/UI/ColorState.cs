@@ -159,77 +159,11 @@ public sealed class ColorState : IFieldPopup, ICommitField
     /// <summary>
     /// Writes #RRGGBB (or #RRGGBBAA) into <paramref name="dest"/> (9 chars at most); returns the length.
     /// </summary>
-    public static int WriteHex(ColorF color, bool alpha, Span<char> dest)
-    {
-        const string Digits = "0123456789ABCDEF";
-        dest[0] = '#';
-        int length = 1;
-        Span<float> parts = [color.R, color.G, color.B, color.A];
-        for (int i = 0; i < (alpha ? 4 : 3); i++)
-        {
-            int level = (int)MathF.Round(Math.Clamp(parts[i], 0, 1) * 255);
-            dest[length++] = Digits[level >> 4];
-            dest[length++] = Digits[level & 15];
-        }
-
-        return length;
-    }
+    public static int WriteHex(ColorF color, bool alpha, Span<char> dest) => ColorF.WriteHex(color, alpha, dest);
 
     /// <summary>Reads #RGB, #RRGGBB or (with <paramref name="alpha"/>) #RRGGBBAA, with or without the #.</summary>
-    public static bool TryParseHex(ReadOnlySpan<char> text, bool alpha, out ColorF color)
-    {
-        color = default;
-        text = text.Trim();
-        if (text.StartsWith("#"))
-        {
-            text = text[1..];
-        }
-
-        Span<int> channels = stackalloc int[4];
-        channels[3] = 255;
-        if (text.Length == 3)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                int digit = HexDigit(text[i]);
-                if (digit < 0)
-                {
-                    return false;
-                }
-
-                channels[i] = digit * 17;
-            }
-        }
-        else if (text.Length == 6 || (alpha && text.Length == 8))
-        {
-            for (int i = 0; i < text.Length / 2; i++)
-            {
-                int high = HexDigit(text[2 * i]);
-                int low = HexDigit(text[(2 * i) + 1]);
-                if (high < 0 || low < 0)
-                {
-                    return false;
-                }
-
-                channels[i] = (high * 16) + low;
-            }
-        }
-        else
-        {
-            return false;
-        }
-
-        color = new ColorF(channels[0] / 255f, channels[1] / 255f, channels[2] / 255f, channels[3] / 255f);
-        return true;
-    }
-
-    private static int HexDigit(char character) => character switch
-    {
-        >= '0' and <= '9' => character - '0',
-        >= 'a' and <= 'f' => character - 'a' + 10,
-        >= 'A' and <= 'F' => character - 'A' + 10,
-        _ => -1,
-    };
+    public static bool TryParseHex(ReadOnlySpan<char> text, bool alpha, out ColorF color) =>
+        ColorF.TryParseHex(text, alpha, out color);
 
     /// <summary>A colour from hue (degrees), saturation and brightness (0 to 1).</summary>
     public static ColorF FromHsv(float hue, float saturation, float brightness, float alpha = 1)

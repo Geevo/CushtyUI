@@ -53,7 +53,7 @@ public sealed class VectorPath
     private readonly IconLayer[] _layers = [];
 
     // A themed icon's layers in each theme it has been drawn under: one bitmap per theme, made once.
-    private Dictionary<GpuCs.UI.Theme, VectorPath>? _themed;
+    private Dictionary<object, VectorPath>? _themed;
 
     private enum Shape : byte { Circle, Rect }
 
@@ -209,7 +209,7 @@ public sealed class VectorPath
     /// per theme and kept, so <c>ui.Icon</c> calls it each render; a theme change draws the new colours at once rather
     /// than fading them, as the icon is one bitmap.
     /// </summary>
-    public VectorPath ForTheme(GpuCs.UI.Theme theme)
+    public VectorPath ForTheme(object theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
         if (_layers.Length == 0 || !HasThemedLayer())
@@ -219,7 +219,7 @@ public sealed class VectorPath
 
         lock (RegistryLock)
         {
-            _themed ??= new Dictionary<GpuCs.UI.Theme, VectorPath>(ReferenceEqualityComparer.Instance);
+            _themed ??= new Dictionary<object, VectorPath>(ReferenceEqualityComparer.Instance);
             if (_themed.TryGetValue(theme, out VectorPath? made))
             {
                 return made;
@@ -422,7 +422,7 @@ public readonly record struct IconLayer(
     VectorPath Path,
     ColorF Color = default,
     IconGradient? Gradient = null,
-    Func<GpuCs.UI.Theme, ColorF>? ThemeColor = null,
+    Func<object, ColorF>? ThemeColor = null,
     VectorPath? Clip = null);
 
 /// <summary>

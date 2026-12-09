@@ -152,15 +152,15 @@ public sealed class WebGpuRenderer : IRenderer
 
             quads.CopyTo(_quadScratch);
             ReadOnlySpan<LayerSpan> layers = scene.Layers;
-            for (int l = 0; l < layers.Length; l++)
+            for (int layerIndex = 0; layerIndex < layers.Length; layerIndex++)
             {
-                LayerSpan layer = layers[l];
+                LayerSpan layer = layers[layerIndex];
                 float groupOpacity = _quadScratch[layer.End].Opacity;
-                for (int q = layer.Start; q < layer.End; q++)
+                for (int quadIndex = layer.Start; quadIndex < layer.End; quadIndex++)
                 {
-                    if (_quadScratch[q].Kind != QuadPrimitive.KindLayer)
+                    if (_quadScratch[quadIndex].Kind != QuadPrimitive.KindLayer)
                     {
-                        _quadScratch[q].Opacity *= groupOpacity;
+                        _quadScratch[quadIndex].Opacity *= groupOpacity;
                     }
                 }
             }
@@ -292,10 +292,10 @@ public sealed class WebGpuRenderer : IRenderer
             AtlasUploadBytes += full.Length;
             _uploadedImageSize = page.Size;
         }
-        else if (page.TryTakeDirty(out int x, out int y, out int w, out int h))
+        else if (page.TryTakeDirty(out int x, out int y, out int width, out int height))
         {
-            ReadOnlySpan<byte> tile = PackTile(page, x, y, w, h, bytesPerPixel: 4);
-            _bridge.UploadImageAtlas(page.Size, x, y, w, h, tile);
+            ReadOnlySpan<byte> tile = PackTile(page, x, y, width, height, bytesPerPixel: 4);
+            _bridge.UploadImageAtlas(page.Size, x, y, width, height, tile);
             AtlasUploadBytes += tile.Length;
         }
     }

@@ -16,27 +16,27 @@ public sealed partial class BrowserWasmBridge : IWebBridge
 {
     private const string ModuleName = "gpucs-browserwasm";
 
-    public double NowSeconds() => JsNowSeconds();
+    public double NowSeconds() => HostNowSeconds();
 
-    public void RequestAnimationFrame() => JsRequestAnimationFrame();
+    public void RequestAnimationFrame() => HostRequestAnimationFrame();
 
     public bool InitWebGpu(int pixelWidth, int pixelHeight, out string adapterName, out string surfaceFormat)
     {
-        bool ok = JsIsWebGpuReady();
-        adapterName = JsGetAdapterName();
-        surfaceFormat = JsGetSurfaceFormat();
+        bool ok = HostIsWebGpuReady();
+        adapterName = HostGetAdapterName();
+        surfaceFormat = HostGetSurfaceFormat();
         if (ok)
         {
-            JsResizeSurface(pixelWidth, pixelHeight);
+            HostResizeSurface(pixelWidth, pixelHeight);
         }
 
         return ok;
     }
 
-    public void ResizeSurface(int pixelWidth, int pixelHeight) => JsResizeSurface(pixelWidth, pixelHeight);
+    public void ResizeSurface(int pixelWidth, int pixelHeight) => HostResizeSurface(pixelWidth, pixelHeight);
 
     public void UploadGrayAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels) =>
-        JsUploadGrayAtlas(
+        HostUploadGrayAtlas(
             atlasSize,
             x,
             y,
@@ -45,7 +45,7 @@ public sealed partial class BrowserWasmBridge : IWebBridge
             MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(pixels), pixels.Length));
 
     public void UploadColorAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels) =>
-        JsUploadColorAtlas(
+        HostUploadColorAtlas(
             atlasSize,
             x,
             y,
@@ -54,7 +54,7 @@ public sealed partial class BrowserWasmBridge : IWebBridge
             MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(pixels), pixels.Length));
 
     public void UploadImageAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels) =>
-        JsUploadImageAtlas(
+        HostUploadImageAtlas(
             atlasSize,
             x,
             y,
@@ -77,7 +77,7 @@ public sealed partial class BrowserWasmBridge : IWebBridge
         ReadOnlySpan<byte> liquids,
         int firstGlassQuad)
     {
-        JsDrawFrame(
+        HostDrawFrame(
             pixelWidth,
             pixelHeight,
             scale,
@@ -97,12 +97,12 @@ public sealed partial class BrowserWasmBridge : IWebBridge
 
     public FontMetrics MeasureFont(FontId font, float size)
     {
-        double[] metrics = JsMeasureFont(font.Value, size);
+        double[] metrics = HostMeasureFont(font.Value, size);
         return new FontMetrics((float)metrics[0], (float)metrics[1], (float)metrics[2]);
     }
 
     public float MeasureCodepoint(FontId font, float size, uint codepoint) =>
-        (float)JsMeasureCodepoint(font.Value, size, (int)codepoint);
+        (float)HostMeasureCodepoint(font.Value, size, (int)codepoint);
 
     public bool RasterizeCodepoint(
         FontId font,
@@ -112,70 +112,70 @@ public sealed partial class BrowserWasmBridge : IWebBridge
         Span<byte> destination,
         out WebGlyphMetrics metrics)
     {
-        int[]? info = JsRasterizeCodepoint(font.Value, (int)codepoint, pixelSize, subpixelX);
+        int[]? info = HostRasterizeCodepoint(font.Value, (int)codepoint, pixelSize, subpixelX);
         if (info == null || info.Length < 5 || info[0] <= 0 || info[1] <= 0)
         {
             metrics = default;
             return false;
         }
 
-        byte[] bytes = JsTakeRasterBytes();
+        byte[] bytes = HostTakeRasterBytes();
         int count = Math.Min(bytes.Length, destination.Length);
         bytes.AsSpan(0, count).CopyTo(destination);
         metrics = new WebGlyphMetrics(info[0], info[1], info[2], info[3], info[4] != 0);
         return true;
     }
 
-    public void SetCursor(PointerCursor cursor) => JsSetCursor(cursor.ToString());
+    public void SetCursor(PointerCursor cursor) => HostSetCursor(cursor.ToString());
 
-    public void SetTitle(string title) => JsSetTitle(title);
+    public void SetTitle(string title) => HostSetTitle(title);
 
-    public void SetClipboardText(string text) => JsSetClipboardText(text);
+    public void SetClipboardText(string text) => HostSetClipboardText(text);
 
-    public void SetTextInputActive(bool active) => JsSetTextInputActive(active);
+    public void SetTextInputActive(bool active) => HostSetTextInputActive(active);
 
     public void SetTextInputArea(float x, float y, float width, float height, float caretX) =>
-        JsSetTextInputArea(x, y, width, height, caretX);
+        HostSetTextInputArea(x, y, width, height, caretX);
 
     [JSImport("nowSeconds", ModuleName)]
-    private static partial double JsNowSeconds();
+    private static partial double HostNowSeconds();
 
     [JSImport("requestAnimationFrame", ModuleName)]
-    private static partial void JsRequestAnimationFrame();
+    private static partial void HostRequestAnimationFrame();
 
     [JSImport("isWebGpuReady", ModuleName)]
-    private static partial bool JsIsWebGpuReady();
+    private static partial bool HostIsWebGpuReady();
 
     [JSImport("getAdapterName", ModuleName)]
-    private static partial string JsGetAdapterName();
+    private static partial string HostGetAdapterName();
 
     [JSImport("getSurfaceFormat", ModuleName)]
-    private static partial string JsGetSurfaceFormat();
+    private static partial string HostGetSurfaceFormat();
 
     [JSImport("resizeSurface", ModuleName)]
-    private static partial void JsResizeSurface(int pixelWidth, int pixelHeight);
+    private static partial void HostResizeSurface(int pixelWidth, int pixelHeight);
 
     [JSImport("uploadGrayAtlas", ModuleName)]
-    private static partial void JsUploadGrayAtlas(
+    private static partial void HostUploadGrayAtlas(
         int atlasSize, int x, int y, int width, int height, [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
 
     [JSImport("uploadColorAtlas", ModuleName)]
-    private static partial void JsUploadColorAtlas(
+    private static partial void HostUploadColorAtlas(
         int atlasSize, int x, int y, int width, int height, [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
 
     [JSImport("uploadImageAtlas", ModuleName)]
-    private static partial void JsUploadImageAtlas(
+    private static partial void HostUploadImageAtlas(
         int atlasSize, int x, int y, int width, int height, [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
 
     [JSImport("drawFrame", ModuleName)]
-    private static partial void JsDrawFrame(
+    private static partial void HostDrawFrame(
         int pixelWidth,
         int pixelHeight,
         float scale,
-        float r,
-        float g,
-        float b,
-        float a,
+        float red,
+        float green,
+        float blue,
+        float alpha,
         int quadCount,
         [JSMarshalAs<JSType.MemoryView>] Span<byte> quads,
         [JSMarshalAs<JSType.MemoryView>] Span<byte> transforms,
@@ -186,29 +186,29 @@ public sealed partial class BrowserWasmBridge : IWebBridge
         int firstGlassQuad);
 
     [JSImport("measureFont", ModuleName)]
-    private static partial double[] JsMeasureFont(int fontId, float size);
+    private static partial double[] HostMeasureFont(int fontId, float size);
 
     [JSImport("measureCodepoint", ModuleName)]
-    private static partial double JsMeasureCodepoint(int fontId, float size, int codepoint);
+    private static partial double HostMeasureCodepoint(int fontId, float size, int codepoint);
 
     [JSImport("rasterizeCodepoint", ModuleName)]
-    private static partial int[]? JsRasterizeCodepoint(int fontId, int codepoint, float pixelSize, float subpixelX);
+    private static partial int[]? HostRasterizeCodepoint(int fontId, int codepoint, float pixelSize, float subpixelX);
 
     [JSImport("takeRasterBytes", ModuleName)]
-    private static partial byte[] JsTakeRasterBytes();
+    private static partial byte[] HostTakeRasterBytes();
 
     [JSImport("setCursor", ModuleName)]
-    private static partial void JsSetCursor(string cursor);
+    private static partial void HostSetCursor(string cursor);
 
     [JSImport("setTitle", ModuleName)]
-    private static partial void JsSetTitle(string title);
+    private static partial void HostSetTitle(string title);
 
     [JSImport("setClipboardText", ModuleName)]
-    private static partial void JsSetClipboardText(string text);
+    private static partial void HostSetClipboardText(string text);
 
     [JSImport("setTextInputActive", ModuleName)]
-    private static partial void JsSetTextInputActive(bool active);
+    private static partial void HostSetTextInputActive(bool active);
 
     [JSImport("setTextInputArea", ModuleName)]
-    private static partial void JsSetTextInputArea(float x, float y, float width, float height, float caretX);
+    private static partial void HostSetTextInputArea(float x, float y, float width, float height, float caretX);
 }

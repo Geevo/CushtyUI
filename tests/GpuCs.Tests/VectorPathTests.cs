@@ -252,7 +252,7 @@ public class VectorPathTests
         var green = new ColorF(0, 1, 0);
         VectorPath icon = VectorPath.Layered(
             24,
-            new IconLayer(VectorPath.Rect(0, 0, 12, 24), ThemeColor: theme => theme.IsDark ? red : blue),
+            new IconLayer(VectorPath.Rect(0, 0, 12, 24), ThemeColor: theme => ((Theme)theme).IsDark ? red : blue),
             new IconLayer(VectorPath.Rect(12, 0, 12, 12), green, Clip: VectorPath.Circle(18, 6, 4)),
             new IconLayer(VectorPath.Rect(12, 14, 12, 8), Gradient: IconGradient.Down(blue, new ColorF(1, 0, 1))));
         var app = new SceneApp(ui =>

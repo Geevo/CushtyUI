@@ -3,6 +3,6 @@
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
   </ItemGroup>
 </Project>
