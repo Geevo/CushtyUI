@@ -33,10 +33,12 @@ public interface IWebBridge
     /// <summary>Uploads or resizes the premultiplied BGRA colour glyph atlas dirty tile.</summary>
     void UploadColorAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels);
 
+    /// <summary>Uploads or resizes the premultiplied RGBA image atlas dirty tile.</summary>
+    void UploadImageAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels);
+
     /// <summary>
-    /// Uploads the scene's quad and transform storage buffers and submits one WebGPU render pass.
-    /// <paramref name="quads"/> contains packed 128-byte <see cref="GpuCs.Scene.QuadPrimitive"/> records;
-    /// <paramref name="transforms"/> contains packed 48-byte <see cref="GpuCs.Scene.TransformPrimitive"/> records.
+    /// Uploads the scene's storage buffers and submits the WebGPU render pass(es) (including backdrop blur when
+    /// <paramref name="firstGlassQuad"/> &gt;= 0).
     /// </summary>
     void DrawFrame(
         int pixelWidth,
@@ -46,7 +48,12 @@ public interface IWebBridge
         int quadCount,
         ReadOnlySpan<byte> quads,
         int transformCount,
-        ReadOnlySpan<byte> transforms);
+        ReadOnlySpan<byte> transforms,
+        int glassCount,
+        ReadOnlySpan<byte> glasses,
+        int liquidCount,
+        ReadOnlySpan<byte> liquids,
+        int firstGlassQuad);
 
     /// <summary>Measures font metrics for a CSS font family + style at <paramref name="size"/> logical px.</summary>
     FontMetrics MeasureFont(FontId font, float size);

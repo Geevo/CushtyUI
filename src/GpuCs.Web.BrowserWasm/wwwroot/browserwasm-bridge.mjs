@@ -7,6 +7,8 @@ let lastRasterBytes = new Uint8Array(0);
 let scratchRaster = new Uint8Array(256 * 256);
 let quadStage = new Uint8Array(512 * 128);
 let transformStage = new Uint8Array(64 * 48);
+let glassStage = new Uint8Array(16 * 80);
+let liquidStage = new Uint8Array(64 * 48);
 let atlasStage = new Uint8Array(512 * 512);
 
 function copyMemoryView(view, current) {
@@ -137,7 +139,19 @@ export function uploadColorAtlas(size, x, y, w, h, pixelsView) {
     runtime.uploadColorAtlas(size, x, y, w, h, res.slice);
 }
 
-export function drawFrame(pw, ph, scale, r, g, b, a, qCount, quadsView, transformsView) {
+export function uploadImageAtlas(size, x, y, w, h, pixelsView) {
+    if (!runtime || pixelsView.byteLength === 0) {
+        return;
+    }
+
+    const res = copyMemoryView(pixelsView, atlasStage);
+    atlasStage = res.buf;
+    runtime.uploadImageAtlas(size, x, y, w, h, res.slice);
+}
+
+export function drawFrame(
+    pw, ph, scale, r, g, b, a, qCount, quadsView, transformsView,
+    gCount, glassesView, lCount, liquidsView, firstGlassQuad) {
     if (!runtime) {
         return;
     }
@@ -156,7 +170,23 @@ export function drawFrame(pw, ph, scale, r, g, b, a, qCount, quadsView, transfor
         transformSlice = tRes.slice;
     }
 
-    runtime.drawFrame(pw, ph, scale, r, g, b, a, qCount, quadSlice, transformSlice);
+    let glassSlice = glassStage.subarray(0, 0);
+    if (glassesView.byteLength > 0) {
+        const gRes = copyMemoryView(glassesView, glassStage);
+        glassStage = gRes.buf;
+        glassSlice = gRes.slice;
+    }
+
+    let liquidSlice = liquidStage.subarray(0, 0);
+    if (liquidsView.byteLength > 0) {
+        const lRes = copyMemoryView(liquidsView, liquidStage);
+        liquidStage = lRes.buf;
+        liquidSlice = lRes.slice;
+    }
+
+    runtime.drawFrame(
+        pw, ph, scale, r, g, b, a, qCount, quadSlice, transformSlice,
+        gCount, glassSlice, lCount, liquidSlice, firstGlassQuad);
 }
 export function measureFont(fontId, size) { return runtime.measureFont(fontId, size); }
 export function measureCodepoint(fontId, size, cp) { return runtime.measureCodepoint(fontId, size, cp); }

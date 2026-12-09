@@ -1,5 +1,6 @@
 using GpuCs.Compositing;
 using GpuCs.Desktop;
+using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Rendering;
@@ -70,6 +71,7 @@ public sealed class WebAppHost : IDisposable
     private readonly PresentationSnapshot _snapshot = new();
     private readonly WebTextEngine _textEngine;
     private readonly GlyphCache _glyphs;
+    private readonly ImageCache _images = new();
     private readonly Compositor _compositor;
     private readonly Scene.Scene _scene = new();
     private readonly UiContext _ui;
@@ -102,7 +104,7 @@ public sealed class WebAppHost : IDisposable
 
         _textEngine = new WebTextEngine(_bridge);
         _glyphs = new GlyphCache(_textEngine, initialSize: 512, maxSize: 4096);
-        _compositor = new Compositor(_glyphs);
+        _compositor = new Compositor(_glyphs, _images);
         _compositor.Apply(CompositorCommand.Viewport(pixelW, pixelH, dpr, _clock.Current));
 
         _ui = new UiContext(_queue, _snapshot, _clock)
@@ -152,7 +154,7 @@ public sealed class WebAppHost : IDisposable
 
         if (status != FrameStatus.DeviceLost)
         {
-            _renderer.EndFrame(_scene, _compositor.Background, _ui.Scale, _glyphs);
+            _renderer.EndFrame(_scene, _compositor.Background, _ui.Scale, _glyphs, _images);
             FramesRendered++;
         }
 

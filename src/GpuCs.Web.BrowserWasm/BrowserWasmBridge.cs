@@ -53,6 +53,15 @@ public sealed partial class BrowserWasmBridge : IWebBridge
             height,
             MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(pixels), pixels.Length));
 
+    public void UploadImageAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels) =>
+        JsUploadImageAtlas(
+            atlasSize,
+            x,
+            y,
+            width,
+            height,
+            MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(pixels), pixels.Length));
+
     public void DrawFrame(
         int pixelWidth,
         int pixelHeight,
@@ -61,7 +70,12 @@ public sealed partial class BrowserWasmBridge : IWebBridge
         int quadCount,
         ReadOnlySpan<byte> quads,
         int transformCount,
-        ReadOnlySpan<byte> transforms)
+        ReadOnlySpan<byte> transforms,
+        int glassCount,
+        ReadOnlySpan<byte> glasses,
+        int liquidCount,
+        ReadOnlySpan<byte> liquids,
+        int firstGlassQuad)
     {
         JsDrawFrame(
             pixelWidth,
@@ -73,7 +87,12 @@ public sealed partial class BrowserWasmBridge : IWebBridge
             clear.A,
             quadCount,
             MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(quads), quads.Length),
-            MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(transforms), transforms.Length));
+            MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(transforms), transforms.Length),
+            glassCount,
+            MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(glasses), glasses.Length),
+            liquidCount,
+            MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(liquids), liquids.Length),
+            firstGlassQuad);
     }
 
     public FontMetrics MeasureFont(FontId font, float size)
@@ -139,6 +158,10 @@ public sealed partial class BrowserWasmBridge : IWebBridge
     private static partial void JsUploadColorAtlas(
         int atlasSize, int x, int y, int width, int height, [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
 
+    [JSImport("uploadImageAtlas", ModuleName)]
+    private static partial void JsUploadImageAtlas(
+        int atlasSize, int x, int y, int width, int height, [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
+
     [JSImport("drawFrame", ModuleName)]
     private static partial void JsDrawFrame(
         int pixelWidth,
@@ -150,7 +173,12 @@ public sealed partial class BrowserWasmBridge : IWebBridge
         float a,
         int quadCount,
         [JSMarshalAs<JSType.MemoryView>] Span<byte> quads,
-        [JSMarshalAs<JSType.MemoryView>] Span<byte> transforms);
+        [JSMarshalAs<JSType.MemoryView>] Span<byte> transforms,
+        int glassCount,
+        [JSMarshalAs<JSType.MemoryView>] Span<byte> glasses,
+        int liquidCount,
+        [JSMarshalAs<JSType.MemoryView>] Span<byte> liquids,
+        int firstGlassQuad);
 
     [JSImport("measureFont", ModuleName)]
     private static partial double[] JsMeasureFont(int fontId, float size);

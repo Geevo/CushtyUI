@@ -17,8 +17,10 @@ public sealed class WebGpuRenderer : IRenderer
     private readonly IWebBridge _bridge;
     private byte[] _tileScratch = new byte[64 * 64 * 4];
     private QuadPrimitive[] _quadScratch = [];
+    private GlassPrimitive[] _glassScratch = [];
     private int _uploadedGraySize;
     private int _uploadedColorSize;
+    private int _uploadedImageSize;
     private bool _resizePending;
     private int _pendingWidth;
     private int _pendingHeight;
@@ -133,6 +135,11 @@ public sealed class WebGpuRenderer : IRenderer
             UploadDirtyAtlases(glyphs);
         }
 
+        if (images != null)
+        {
+            UploadDirtyImageAtlas(images);
+        }
+
         beforePresent?.Invoke();
 
         ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
@@ -161,8 +168,40 @@ public sealed class WebGpuRenderer : IRenderer
             quads = _quadScratch.AsSpan(0, quads.Length);
         }
 
+        int firstGlassQuad = -1;
+        ReadOnlySpan<GlassPrimitive> glasses = scene.Glasses;
+        if (glasses.Length > 0 && quads.Length > 0)
+        {
+            for (int i = 0; i < quads.Length; i++)
+            {
+                if (quads[i].IsGlass)
+                {
+                    firstGlassQuad = i;
+                    break;
+                }
+            }
+
+            if (firstGlassQuad >= 0)
+            {
+                if (_glassScratch.Length < glasses.Length)
+                {
+                    _glassScratch = new GlassPrimitive[Math.Max(glasses.Length, _glassScratch.Length * 2)];
+                }
+
+                glasses.CopyTo(_glassScratch);
+                for (int i = 0; i < glasses.Length; i++)
+                {
+                    _glassScratch[i].Look.Z = 0f; // single half-res backdrop layer 0
+                }
+
+                glasses = _glassScratch.AsSpan(0, glasses.Length);
+            }
+        }
+
         ReadOnlySpan<byte> quadBytes = MemoryMarshal.AsBytes(quads);
         ReadOnlySpan<byte> transformBytes = MemoryMarshal.AsBytes(scene.Transforms);
+        ReadOnlySpan<byte> glassBytes = MemoryMarshal.AsBytes(glasses);
+        ReadOnlySpan<byte> liquidBytes = MemoryMarshal.AsBytes(scene.LiquidShapes);
         _bridge.DrawFrame(
             PixelWidth,
             PixelHeight,
@@ -171,7 +210,12 @@ public sealed class WebGpuRenderer : IRenderer
             quads.Length,
             quadBytes,
             scene.Transforms.Length,
-            transformBytes);
+            transformBytes,
+            glasses.Length,
+            glassBytes,
+            scene.LiquidShapes.Length,
+            liquidBytes,
+            firstGlassQuad);
     }
 
     public void ReadPixels(Span<byte> rgba) => rgba.Clear();
@@ -233,6 +277,26 @@ public sealed class WebGpuRenderer : IRenderer
                 _bridge.UploadColorAtlas(color.Size, cx, cy, cw, ch, tile);
                 AtlasUploadBytes += tile.Length;
             }
+        }
+    }
+
+    private void UploadDirtyImageAtlas(ImageCache images)
+    {
+        AtlasPage page = images.Page;
+        if (page.Size != _uploadedImageSize)
+        {
+            _ = page.TryTakeDirty(out _, out _, out _, out _);
+            int usedHeight = Math.Clamp(page.UsedHeight, 1, page.Size);
+            ReadOnlySpan<byte> full = PackTile(page, 0, 0, page.Size, usedHeight, bytesPerPixel: 4);
+            _bridge.UploadImageAtlas(page.Size, 0, 0, page.Size, usedHeight, full);
+            AtlasUploadBytes += full.Length;
+            _uploadedImageSize = page.Size;
+        }
+        else if (page.TryTakeDirty(out int x, out int y, out int w, out int h))
+        {
+            ReadOnlySpan<byte> tile = PackTile(page, x, y, w, h, bytesPerPixel: 4);
+            _bridge.UploadImageAtlas(page.Size, x, y, w, h, tile);
+            AtlasUploadBytes += tile.Length;
         }
     }
 

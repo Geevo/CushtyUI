@@ -1,6 +1,55 @@
 // Provider-agnostic WebGPU + Canvas2D + DOM host for gpu-cs (GpuCs.Web).
 // Works with any WASM provider (.NET 10 browser-wasm [JSImport], NetWasm.Sdk, NativeAOT-LLVM, etc.).
 
+const BLUR_WGSL = /* wgsl */ `
+struct BlurPass {
+    inv_src: vec2<f32>,
+    dir: vec2<f32>,
+    sigma: f32,
+    radius: f32,
+    max_uv: vec2<f32>,
+};
+
+@group(0) @binding(0) var<uniform> pass_data: BlurPass;
+@group(0) @binding(1) var src_tex: texture_2d<f32>;
+@group(0) @binding(2) var samp: sampler;
+
+@vertex
+fn vs_main(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+    let uv = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u));
+    return vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let p = pass_data;
+    if (p.sigma <= 0.0) {
+        return textureSampleLevel(src_tex, samp, min(pos.xy * 2.0 * p.inv_src, p.max_uv), 0.0);
+    }
+
+    let uv = pos.xy * p.inv_src;
+    let step_uv = p.dir * p.inv_src;
+    let k = -0.5 / (p.sigma * p.sigma);
+    var sum = textureSampleLevel(src_tex, samp, min(uv, p.max_uv), 0.0);
+    var total = 1.0;
+    var i = 1.0;
+    loop {
+        if (i > p.radius) {
+            break;
+        }
+        let w0 = exp(i * i * k);
+        let w1 = exp((i + 1.0) * (i + 1.0) * k);
+        let w = w0 + w1;
+        let o = (i * w0 + (i + 1.0) * w1) / w;
+        sum += (textureSampleLevel(src_tex, samp, min(uv + step_uv * o, p.max_uv), 0.0)
+            + textureSampleLevel(src_tex, samp, min(uv - step_uv * o, p.max_uv), 0.0)) * w;
+        total += 2.0 * w;
+        i += 2.0;
+    }
+    return sum / total;
+}
+`;
+
 const QUAD_WGSL = /* wgsl */ `
 struct Globals {
     viewport: vec2<f32>,
@@ -16,8 +65,8 @@ struct Quad {
     background: vec4<f32>,
     border_color: vec4<f32>,
     clip: vec4<f32>,
-    params: vec4<f32>,     // borderWidth (sided: top), opacity, kind (0..10), glyphScale / borderLine
-    extra: vec4<f32>,      // transform, glass (sided: right), liquidStart (sided: bottom), liquidCount (sided: left)
+    params: vec4<f32>,
+    extra: vec4<f32>,
     clip_radii: vec4<f32>,
 };
 
@@ -25,6 +74,20 @@ struct Transform {
     linear_part: vec4<f32>,
     translation: vec4<f32>,
     screen_clip: vec4<f32>,
+};
+
+struct Glass {
+    lens: vec4<f32>,    // blur, lens depth, lens width (logical px), chroma split
+    look: vec4<f32>,    // saturation, minimum contrast, backdrop layer (-1: none), magnification
+    text: vec4<f32>,    // colour of text on it
+    rim: vec4<f32>,     // rim light colour (rgb, strength)
+    surface: vec4<f32>, // haze, texture strength, texture scale, grain
+};
+
+struct Liquid {
+    rect: vec4<f32>,    // x, y, w, h
+    fill: vec4<f32>,    // straight rgba
+    params: vec4<f32>,  // corner radius, opacity, unused, unused
 };
 
 struct VsOut {
@@ -40,6 +103,10 @@ struct VsOut {
 @group(0) @binding(3) var gray_atlas: texture_2d<f32>;
 @group(0) @binding(4) var color_atlas: texture_2d<f32>;
 @group(0) @binding(5) var linear_sampler: sampler;
+@group(0) @binding(6) var image_atlas: texture_2d<f32>;
+@group(0) @binding(7) var<storage, read> glasses: array<Glass>;
+@group(0) @binding(8) var<storage, read> liquids: array<Liquid>;
+@group(0) @binding(9) var backdrop: texture_2d<f32>;
 
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut {
@@ -97,6 +164,243 @@ fn corner_radius(q: Quad, p: vec2<f32>, half_size: vec2<f32>, s: f32) -> f32 {
         r = select(q.radii.x, q.radii.y, p.x >= 0.0);
     }
     return min(r * s, min(half_size.x, half_size.y));
+}
+
+fn dither(pixel: vec2<f32>) -> f32 {
+    return (fract(52.9829189 * fract(dot(floor(pixel), vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+
+fn to_linear(c: vec3<f32>) -> vec3<f32> {
+    let lo = c / 12.92;
+    let hi = pow(max((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(0.0)), vec3<f32>(2.4));
+    return select(lo, hi, c > vec3<f32>(0.04045));
+}
+
+fn to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let lo = c * 12.92;
+    let hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055);
+    return select(lo, hi, c > vec3<f32>(0.0031308));
+}
+
+fn luminance(lin: vec3<f32>) -> f32 {
+    return dot(lin, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+fn bump_hash(p: vec2<f32>) -> f32 {
+    var q = fract(p * vec2<f32>(123.34, 456.21));
+    q += vec2<f32>(dot(q, q + vec2<f32>(45.32)));
+    return fract(q.x * q.y);
+}
+
+fn bump_noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+    return mix(
+        mix(bump_hash(i), bump_hash(i + vec2<f32>(1.0, 0.0)), u.x),
+        mix(bump_hash(i + vec2<f32>(0.0, 1.0)), bump_hash(i + vec2<f32>(1.0, 1.0)), u.x),
+        u.y);
+}
+
+fn bump_height(p: vec2<f32>) -> f32 {
+    return bump_noise(p) * 0.65 + bump_noise(p * 2.3 + vec2<f32>(17.0, 9.0)) * 0.35;
+}
+
+fn sample_backdrop(window_px: vec2<f32>) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(backdrop));
+    let last = (size - vec2<f32>(0.5)) / size;
+    let uv = clamp((window_px + globals.origin) / size, vec2<f32>(0.0), last);
+    return textureSampleLevel(backdrop, linear_sampler, uv, 0.0);
+}
+
+fn glass_body(g: Glass, tint: vec4<f32>, pixel: vec2<f32>, dist: f32, n: vec2<f32>, from_centre: vec2<f32>, s: f32, ti: u32) -> vec4<f32> {
+    let inside = max(-dist, 0.0);
+    let x = clamp(1.0 - inside / max(g.lens.z * s, 1.0), 0.0, 1.0);
+    let bend = g.lens.y * s * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+    let slope = x / sqrt(max(1.0 - x * x, 0.04));
+    let normal3 = normalize(vec3<f32>(n * slope, 1.0));
+    var off = n * bend - from_centre * g.look.w;
+    if (ti != 0u) {
+        let t = transforms[ti];
+        off = off.x * t.linear_part.xy + off.y * t.linear_part.zw;
+    }
+
+    var facet = 0.0;
+    if (g.surface.y > 0.0) {
+        let bp = pixel / max(g.surface.z * s, 2.0);
+        let e = 0.3;
+        let slope2 = vec2<f32>(
+            bump_height(bp + vec2<f32>(e, 0.0)) - bump_height(bp - vec2<f32>(e, 0.0)),
+            bump_height(bp + vec2<f32>(0.0, e)) - bump_height(bp - vec2<f32>(0.0, e))) / (2.0 * e);
+        off += slope2 * g.surface.y * s;
+        let bump_normal = normalize(vec3<f32>(-slope2 * 1.2, 1.0));
+        facet = pow(max(dot(bump_normal, normalize(vec3<f32>(-0.45, -0.45, 0.77))), 0.0), 16.0);
+    }
+
+    var b: vec4<f32>;
+    let layer_idx = i32(g.look.z);
+    if (layer_idx < 0) {
+        b = vec4<f32>(0.0);
+    } else if (g.lens.w > 0.0 && bend > 0.01) {
+        let split = off * g.lens.w;
+        let red = sample_backdrop(pixel + off + split);
+        let green = sample_backdrop(pixel + off);
+        let blue = sample_backdrop(pixel + off - split);
+        b = vec4<f32>(red.r, green.g, blue.b, green.a);
+    } else {
+        b = sample_backdrop(pixel + off);
+    }
+
+    let lum = dot(b.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    b = vec4<f32>(clamp(mix(vec3<f32>(lum), b.rgb, g.look.x), vec3<f32>(0.0), vec3<f32>(b.a)), b.a);
+    b = vec4<f32>(mix(b.rgb, g.rim.rgb * b.a, g.surface.x), b.a);
+    var color = tint + b * (1.0 - tint.a);
+    if (layer_idx < 0) {
+        color = vec4<f32>(tint.rgb / max(tint.a, 1e-4), 1.0);
+    }
+
+    if (g.surface.y > 0.0) {
+        color = vec4<f32>(mix(color.rgb, g.rim.rgb * color.a, clamp(facet * 0.45 * g.rim.a, 0.0, 1.0)), color.a);
+    }
+
+    if (g.surface.w > 0.0) {
+        let grain = (bump_hash(pixel + vec2<f32>(7.0, 3.0)) - 0.5) * g.surface.w;
+        color = vec4<f32>(clamp(color.rgb + vec3<f32>(grain) * color.a, vec3<f32>(0.0), vec3<f32>(color.a)), color.a);
+    }
+
+    let facing = dot(n, vec2<f32>(-0.70710678, -0.70710678));
+    let corner = pow(abs(facing), 6.0);
+    let half_v = vec3<f32>(-0.343, -0.343, 0.874);
+    let spec = pow(max(dot(normal3, half_v), 0.0), 24.0);
+    let back = pow(max(dot(normal3 * vec3<f32>(-1.0, -1.0, 1.0), half_v), 0.0), 24.0) * 0.5;
+    let sheen = g.rim.a * (0.9 * (spec + back) * corner * x + 0.22 * x * x * x);
+    color = vec4<f32>(mix(color.rgb, g.rim.rgb * color.a, clamp(sheen, 0.0, 1.0)), color.a);
+
+    let keep = select(1.0, smoothstep(2.0 * s, 10.0 * s, inside), g.lens.y > 0.0);
+    if (g.look.y > 0.0 && g.text.a > 0.0 && color.a > 0.0 && keep > 0.0) {
+        let before = color;
+        let tl = luminance(to_linear(g.text.rgb));
+        var lin = to_linear(color.rgb / color.a);
+        let l = luminance(lin);
+        let k = g.look.y * 1.02;
+        if ((tl + 0.05) / 0.05 >= 1.05 / (tl + 0.05)) {
+            let lmax = max((tl + 0.05) / k - 0.05, 0.0);
+            if (l > lmax) {
+                lin = lin * (lmax / l);
+            }
+        } else {
+            let lmin = min((tl + 0.05) * k - 0.05, 1.0);
+            if (l < lmin) {
+                lin = vec3<f32>(1.0) - (vec3<f32>(1.0) - lin) * ((1.0 - lmin) / max(1.0 - l, 1e-4));
+            }
+        }
+        color = mix(before, vec4<f32>(to_srgb(clamp(lin, vec3<f32>(0.0), vec3<f32>(1.0))) * color.a, color.a), keep);
+    }
+
+    let rim_t = clamp(1.0 - inside / (1.25 * s), 0.0, 1.0);
+    let rim = g.rim.a * rim_t * rim_t * (0.3 + 0.7 * corner);
+    return vec4<f32>(mix(color.rgb, g.rim.rgb * color.a, clamp(rim, 0.0, 1.0)), color.a);
+}
+
+fn shade_glass(q: Quad, pixel: vec2<f32>, at: vec2<f32>, aa: f32, s: f32, ti: u32) -> vec4<f32> {
+    let half_size = q.bounds.zw * s * 0.5;
+    let p = at - (q.bounds.xy * s + half_size);
+    let r = corner_radius(q, p, half_size, s);
+    let dist = rounded_box_sdf(p, half_size, r);
+    let coverage = clamp(0.5 - dist * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+
+    let g = glasses[u32(q.extra.y)];
+    let e = 0.5;
+    let grad = vec2<f32>(
+        rounded_box_sdf(p + vec2<f32>(e, 0.0), half_size, r) - rounded_box_sdf(p - vec2<f32>(e, 0.0), half_size, r),
+        rounded_box_sdf(p + vec2<f32>(0.0, e), half_size, r) - rounded_box_sdf(p - vec2<f32>(0.0, e), half_size, r));
+    let n = grad / max(length(grad), 1e-6);
+    let tint = vec4<f32>(q.background.rgb * q.background.a, q.background.a);
+    var color = glass_body(g, tint, pixel, dist, n, p, s, ti);
+
+    let border_width = q.params.x * s;
+    if (border_width > 0.0) {
+        let inner = rounded_box_sdf(p, half_size - vec2<f32>(border_width), max(r - border_width, 0.0));
+        let border_t = clamp(0.5 + inner * aa, 0.0, 1.0);
+        let border = vec4<f32>(q.border_color.rgb * q.border_color.a, q.border_color.a) * border_t;
+        color = border + color * (1.0 - border.a);
+    }
+
+    let d = dither(pixel);
+    color = vec4<f32>(clamp(color.rgb + vec3<f32>(d) * color.a, vec3<f32>(0.0), vec3<f32>(color.a)), color.a);
+    return color * (coverage * q.params.y);
+}
+
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+    if (k <= 0.0) {
+        return min(a, b);
+    }
+    let h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+fn liquid_shape_sdf(l: Liquid, at: vec2<f32>, s: f32) -> f32 {
+    let half_size = l.rect.zw * s * 0.5;
+    let r = min(l.params.x * s, min(half_size.x, half_size.y));
+    return rounded_box_sdf(at - (l.rect.xy * s + half_size), half_size, r);
+}
+
+fn liquid_sdf(q: Quad, at: vec2<f32>, s: f32) -> f32 {
+    let start = u32(q.extra.z);
+    let count = u32(q.extra.w);
+    let k = q.radii.x * s;
+    var d = liquid_shape_sdf(liquids[start], at, s);
+    for (var i = 1u; i < count; i++) {
+        d = smin(d, liquid_shape_sdf(liquids[start + i], at, s), k);
+    }
+    return d;
+}
+
+fn shade_liquid(q: Quad, pixel: vec2<f32>, at: vec2<f32>, aa: f32, s: f32, ti: u32) -> vec4<f32> {
+    let start = u32(q.extra.z);
+    let count = u32(q.extra.w);
+    let k = q.radii.x * s;
+    var d = 1e9;
+    var dmin = 1e9;
+    for (var i = 0u; i < count; i++) {
+        let di = liquid_shape_sdf(liquids[start + i], at, s);
+        d = select(smin(d, di, k), di, i == 0u);
+        dmin = min(dmin, di);
+    }
+
+    let coverage = clamp(0.5 - d * aa, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        discard;
+    }
+
+    let falloff = max(k * 0.3, s);
+    var fill = vec4<f32>(0.0);
+    var total = 0.0;
+    for (var i = 0u; i < count; i++) {
+        let l = liquids[start + i];
+        let w = exp2(-(liquid_shape_sdf(l, at, s) - dmin) / falloff);
+        let a = l.fill.a * l.params.y;
+        fill += vec4<f32>(l.fill.rgb * a, a) * w;
+        total += w;
+    }
+
+    fill = fill / max(total, 1e-6);
+    var color = fill;
+    if (q.extra.y >= 0.0) {
+        let e = 0.5;
+        let grad = vec2<f32>(
+            liquid_sdf(q, at + vec2<f32>(e, 0.0), s) - liquid_sdf(q, at - vec2<f32>(e, 0.0), s),
+            liquid_sdf(q, at + vec2<f32>(0.0, e), s) - liquid_sdf(q, at - vec2<f32>(0.0, e), s));
+        let n = grad / max(length(grad), 1e-6);
+        color = glass_body(glasses[u32(q.extra.y)], fill, pixel, d, n, vec2<f32>(0.0), s, ti);
+    }
+
+    let dth = dither(pixel);
+    color = vec4<f32>(clamp(color.rgb + vec3<f32>(dth) * color.a, vec3<f32>(0.0), vec3<f32>(color.a)), color.a);
+    return color * (coverage * q.params.y);
 }
 
 fn erf2(x: vec2<f32>) -> vec2<f32> {
@@ -190,6 +494,38 @@ fn shade_arc(q: Quad, at: vec2<f32>, aa: f32, s: f32) -> vec4<f32> {
     return c * (coverage * q.params.y);
 }
 
+fn shade_plot(q: Quad, at: vec2<f32>, aa: f32, s: f32) -> vec4<f32> {
+    let a = q.radii.xy * s;
+    let b = q.radii.zw * s;
+    let ab = b - a;
+    let h = clamp(dot(at - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    let d = length(at - a - ab * h) - q.params.x * s * 0.5;
+    let line_cov = clamp(0.5 - d * aa, 0.0, 1.0) * q.background.a;
+    var area = 0.0;
+    let column = floor(at.x);
+    if (q.border_color.a > 0.0 && column >= ceil(a.x - 0.5) && column < ceil(b.x - 0.5)) {
+        let y = mix(a.y, b.y, (at.x - a.x) / max(ab.x, 1e-6));
+        let base_y = q.extra.y * s;
+        let under = clamp((at.y - y) * aa + 0.5, 0.0, 1.0) * clamp((base_y - at.y) * aa + 0.5, 0.0, 1.0);
+        let fade = clamp((base_y - at.y) / max(base_y - q.params.w * s, 1e-4), 0.0, 1.0);
+        area = under * fade * q.border_color.a;
+    }
+
+    let c = vec4<f32>(q.background.rgb * line_cov, line_cov) + vec4<f32>(q.border_color.rgb * area, area) * (1.0 - line_cov);
+    if (c.a <= 0.0) {
+        discard;
+    }
+    return c * q.params.y;
+}
+
+fn image_sample(src: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
+    let dims = vec2<f32>(textureDimensions(image_atlas));
+    let lo = src.xy + vec2<f32>(0.5);
+    let hi = max(lo, src.xy + src.zw - vec2<f32>(0.5));
+    let p = clamp(uv, lo, hi);
+    return textureSampleLevel(image_atlas, linear_sampler, p / dims, 0.0);
+}
+
 fn shade(in: VsOut) -> vec4<f32> {
     let q = quads[in.instance];
     let s = globals.scale;
@@ -213,62 +549,18 @@ fn shade(in: VsOut) -> vec4<f32> {
         }
     }
 
-    // KindArc (10)
-    if (q.params.z > 9.5) {
-        return shade_arc(q, at, aa, s);
-    }
+    if (q.params.z > 9.5) { return shade_arc(q, at, aa, s); }
+    if (q.params.z > 8.5) { discard; } // KindLayer flattened by WebGpuRenderer
+    if (q.params.z > 7.5) { return shade_plot(q, at, aa, s); }
+    if (q.params.z > 6.5) { return shade_liquid(q, in.pixel, at, aa, s, ti); }
+    if (q.params.z > 5.5) { return shade_glass(q, in.pixel, at, aa, s, ti); }
 
-    // KindLayer (9) - offscreen layer compositing not yet enabled in WebGPU pass
-    if (q.params.z > 8.5) {
-        discard;
-    }
-
-    // KindPlot (8)
-    if (q.params.z > 7.5) {
-        let a_pt = q.radii.xy * s;
-        let b_pt = q.radii.zw * s;
-        let ab = b_pt - a_pt;
-        let ab_len2 = max(dot(ab, ab), 1e-4);
-        let t_seg = clamp(dot(at - a_pt, ab) / ab_len2, 0.0, 1.0);
-        let d_line = length(at - (a_pt + ab * t_seg)) - max(q.params.x * s * 0.5, 0.5);
-        let line_cov = clamp(0.5 - d_line * aa, 0.0, 1.0);
-        let line_a = q.background.a * line_cov * q.params.y;
-        if (line_a > 0.0) {
-            return vec4<f32>(q.background.rgb * line_a, line_a);
-        }
-        discard;
-    }
-
-    // KindGlass (6) / KindLiquid (7): translucent frosted tint + border fallback
-    if (q.params.z > 5.5) {
-        let half_size = q.bounds.zw * s * 0.5;
-        let p = at - (q.bounds.xy * s + half_size);
-        let r = corner_radius(q, p, half_size, s);
-        let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, r) * aa, 0.0, 1.0);
-        if (coverage <= 0.0) {
-            discard;
-        }
-        let alpha = max(q.background.a, 0.25);
-        var color = vec4<f32>(q.background.rgb * alpha, alpha);
-        let bw = q.params.x * s;
-        if (bw > 0.0) {
-            let inner = rounded_box_sdf(p, half_size - vec2<f32>(bw), max(r - bw, 0.0));
-            let bt = clamp(0.5 + inner * aa, 0.0, 1.0);
-            let border = vec4<f32>(q.border_color.rgb * q.border_color.a, q.border_color.a) * bt;
-            color = border + color * (1.0 - border.a);
-        }
-        return color * (coverage * q.params.y);
-    }
-
-    // KindGradient (5) and KindShadow (4)
     if (q.params.z > 3.5) {
         let half_size = q.bounds.zw * s * 0.5;
         let p = at - (q.bounds.xy * s + half_size);
         if (q.params.z > 4.5) {
             let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
-            if (coverage <= 0.0) {
-                discard;
-            }
+            if (coverage <= 0.0) { discard; }
 
             var t: f32;
             if (q.params.w < -0.1) {
@@ -291,45 +583,42 @@ fn shade(in: VsOut) -> vec4<f32> {
             let tc = clamp(t, 0.0, 1.0);
             let a = vec4<f32>(q.background.rgb * q.background.a, q.background.a);
             let b = vec4<f32>(q.border_color.rgb * q.border_color.a, q.border_color.a);
-            let c = mix(a, b, tc);
-            return c * (coverage * q.params.y);
+            return mix(a, b, tc) * (coverage * q.params.y);
         }
 
-        // KindShadow (4)
         let corner = corner_radius(q, p, half_size, s);
         let spread = q.border_color.z * s;
         let box_half = max(half_size - vec2<f32>(spread), vec2<f32>(0.0));
         let bp = p + q.border_color.xy * s;
         let box_corner = max(corner - spread, 0.0);
         let inside = clamp(0.5 - rounded_box_sdf(bp, box_half, min(box_corner, min(box_half.x, box_half.y))) * aa, 0.0, 1.0);
-        if (inside >= 1.0) {
-            discard;
-        }
+        if (inside >= 1.0) { discard; }
         let sigma = q.params.x * s;
         let a_raw = select(box_shadow(p, half_size, sigma, corner), clamp(0.5 - rounded_box_sdf(p, half_size, corner) * aa, 0.0, 1.0), sigma < 0.05);
         let a = a_raw * (1.0 - inside) * q.background.a * q.params.y;
-        if (a <= 0.0) {
-            discard;
-        }
+        if (a <= 0.0) { discard; }
         return vec4<f32>(q.background.rgb * a, a);
     }
 
-    // KindImage (3) - placeholder until image atlas upload is wired
+    // KindImage (3)
     if (q.params.z > 2.5) {
-        discard;
+        let half_size = q.bounds.zw * s * 0.5;
+        let p = at - (q.bounds.xy * s + half_size);
+        let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
+        if (coverage <= 0.0) { discard; }
+        let t = (at - q.bounds.xy * s) / max(q.bounds.zw * s, vec2<f32>(1.0));
+        let c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
+        return c * (coverage * q.params.y * q.background.a);
     }
 
     // KindGlyph (1) & KindColorGlyph (2)
     if (q.params.z > 0.5) {
         if (q.params.w != 0.0 || ti != 0u) {
             let uv_local = (at - q.bounds.xy * s) / max(q.bounds.zw * s, vec2<f32>(1.0));
-            if (any(uv_local < vec2<f32>(0.0)) || any(uv_local > vec2<f32>(1.0))) {
-                discard;
-            }
+            if (any(uv_local < vec2<f32>(0.0)) || any(uv_local > vec2<f32>(1.0))) { discard; }
             if (q.params.z > 1.5) {
                 let dims = vec2<f32>(textureDimensions(color_atlas));
-                let tex = textureSampleLevel(color_atlas, linear_sampler, (q.radii.xy + uv_local * q.radii.zw) / dims, 0.0).bgra;
-                let c = tex * (q.background.a * q.params.y);
+                let c = textureSampleLevel(color_atlas, linear_sampler, (q.radii.xy + uv_local * q.radii.zw) / dims, 0.0).bgra * (q.background.a * q.params.y);
                 if (c.a <= 0.0) { discard; }
                 return c;
             }
@@ -358,9 +647,7 @@ fn shade(in: VsOut) -> vec4<f32> {
     let p = at - (q.bounds.xy * s + half_size);
     let r = corner_radius(q, p, half_size, s);
     let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, r) * aa, 0.0, 1.0);
-    if (coverage <= 0.0) {
-        discard;
-    }
+    if (coverage <= 0.0) { discard; }
 
     var color = vec4<f32>(q.background.rgb * q.background.a, q.background.a);
     if (q.params.w > 0.5) {
@@ -377,7 +664,6 @@ fn shade(in: VsOut) -> vec4<f32> {
         let border = vec4<f32>(q.border_color.rgb * q.border_color.a, q.border_color.a) * bt;
         color = border + color * (1.0 - border.a);
     }
-
     return color * (coverage * q.params.y);
 }
 
@@ -404,9 +690,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     r = min(r * s, min(half_size.x, half_size.y));
     let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, r) * aa, 0.0, 1.0);
-    if (coverage <= 0.0) {
-        discard;
-    }
+    if (coverage <= 0.0) { discard; }
     return color * coverage;
 }
 `;
@@ -419,20 +703,37 @@ export class GpuCsWebRuntime {
         this.format = "bgra8unorm";
         this.adapterName = "WebGPU";
         this.pipeline = null;
+        this.blurPipeline = null;
         this.globalsBuffer = null;
+        this.globalsBuffer2 = null;
+        this.blurUniformBufA = null;
+        this.blurUniformBufB = null;
+        this.blurUniformBufC = null;
         this.quadBuffer = null;
         this.quadCapacity = 0;
         this.transformBuffer = null;
         this.transformCapacity = 0;
+        this.glassBuffer = null;
+        this.glassCapacity = 0;
+        this.liquidBuffer = null;
+        this.liquidCapacity = 0;
         this.grayAtlas = null;
         this.grayAtlasSize = 0;
         this.colorAtlas = null;
         this.colorAtlasSize = 0;
+        this.imageAtlas = null;
+        this.imageAtlasSize = 0;
+        this.sceneTex = null;
+        this.blurHalfA = null;
+        this.blurHalfB = null;
+        this.backdropTex = null;
+        this.offscreenW = 0;
+        this.offscreenH = 0;
         this.sampler = null;
         this.bindGroup = null;
+        this.bindGroup2 = null;
         this.bindGroupDirty = true;
 
-        // OffscreenCanvas for zero-bloat browser text shaping & glyph rasterization
         this.textCanvas = typeof OffscreenCanvas !== "undefined"
             ? new OffscreenCanvas(256, 256)
             : document.createElement("canvas");
@@ -461,15 +762,16 @@ export class GpuCsWebRuntime {
         this.context.configure({
             device: this.device,
             format: this.format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST,
             alphaMode: "premultiplied",
         });
 
-        const module = this.device.createShaderModule({ code: QUAD_WGSL });
+        const quadMod = this.device.createShaderModule({ code: QUAD_WGSL });
         this.pipeline = this.device.createRenderPipeline({
             layout: "auto",
-            vertex: { module, entryPoint: "vs_main" },
+            vertex: { module: quadMod, entryPoint: "vs_main" },
             fragment: {
-                module,
+                module: quadMod,
                 entryPoint: "fs_main",
                 targets: [{
                     format: this.format,
@@ -482,58 +784,116 @@ export class GpuCsWebRuntime {
             primitive: { topology: "triangle-strip" },
         });
 
-        this.globalsBuffer = this.device.createBuffer({
-            size: 32,
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        const blurMod = this.device.createShaderModule({ code: BLUR_WGSL });
+        this.blurPipeline = this.device.createRenderPipeline({
+            layout: "auto",
+            vertex: { module: blurMod, entryPoint: "vs_main" },
+            fragment: {
+                module: blurMod,
+                entryPoint: "fs_main",
+                targets: [{ format: this.format }],
+            },
+            primitive: { topology: "triangle-list" },
         });
+
+        this.globalsBuffer = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        this.blurUniformPool = [];
         this.sampler = this.device.createSampler({ magFilter: "linear", minFilter: "linear" });
+
         this.ensureQuadBuffer(512 * 128);
         this.ensureTransformBuffer(64 * 48);
+        this.ensureGlassBuffer(16 * 80);
+        this.ensureLiquidBuffer(64 * 48);
         this.ensureGrayAtlas(512);
         this.ensureColorAtlas(64);
+        this.ensureImageAtlas(256);
+        this.ensureOffscreenTargets(this.canvas.width, this.canvas.height);
         return true;
     }
 
     resizeSurface(pixelWidth, pixelHeight) {
         this.canvas.width = Math.max(1, pixelWidth);
         this.canvas.height = Math.max(1, pixelHeight);
+        this.ensureOffscreenTargets(this.canvas.width, this.canvas.height);
+    }
+
+    ensureOffscreenTargets(w, h) {
+        const pw = Math.max(1, w);
+        const ph = Math.max(1, h);
+        if (this.offscreenW === pw && this.offscreenH === ph && this.sceneTex) {
+            return;
+        }
+
+        this.sceneTex?.destroy();
+        this.blurHalfA?.destroy();
+        this.blurHalfB?.destroy();
+        this.backdropTex?.destroy();
+        this.offscreenW = pw;
+        this.offscreenH = ph;
+        const hw = Math.max(1, Math.ceil(pw / 2));
+        const hh = Math.max(1, Math.ceil(ph / 2));
+
+        this.sceneTex = this.device.createTexture({
+            size: [pw, ph, 1],
+            format: this.format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+        });
+        this.blurHalfA = this.device.createTexture({
+            size: [hw, hh, 1],
+            format: this.format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+        this.blurHalfB = this.device.createTexture({
+            size: [hw, hh, 1],
+            format: this.format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+        this.backdropTex = this.device.createTexture({
+            size: [pw, ph, 1],
+            format: this.format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        this.bindGroupDirty = true;
     }
 
     ensureQuadBuffer(byteLength) {
         const needed = Math.max(128, byteLength);
-        if (this.quadCapacity >= needed) {
-            return;
-        }
-
+        if (this.quadCapacity >= needed) { return; }
         this.quadBuffer?.destroy();
         this.quadCapacity = Math.max(needed, this.quadCapacity * 2);
-        this.quadBuffer = this.device.createBuffer({
-            size: this.quadCapacity,
-            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        });
+        this.quadBuffer = this.device.createBuffer({ size: this.quadCapacity, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
         this.bindGroupDirty = true;
     }
 
     ensureTransformBuffer(byteLength) {
         const needed = Math.max(48, byteLength);
-        if (this.transformCapacity >= needed) {
-            return;
-        }
-
+        if (this.transformCapacity >= needed) { return; }
         this.transformBuffer?.destroy();
         this.transformCapacity = Math.max(needed, this.transformCapacity * 2);
-        this.transformBuffer = this.device.createBuffer({
-            size: this.transformCapacity,
-            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        });
+        this.transformBuffer = this.device.createBuffer({ size: this.transformCapacity, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        this.bindGroupDirty = true;
+    }
+
+    ensureGlassBuffer(byteLength) {
+        const needed = Math.max(80, byteLength);
+        if (this.glassCapacity >= needed) { return; }
+        this.glassBuffer?.destroy();
+        this.glassCapacity = Math.max(needed, this.glassCapacity * 2);
+        this.glassBuffer = this.device.createBuffer({ size: this.glassCapacity, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        this.bindGroupDirty = true;
+    }
+
+    ensureLiquidBuffer(byteLength) {
+        const needed = Math.max(48, byteLength);
+        if (this.liquidCapacity >= needed) { return; }
+        this.liquidBuffer?.destroy();
+        this.liquidCapacity = Math.max(needed, this.liquidCapacity * 2);
+        this.liquidBuffer = this.device.createBuffer({ size: this.liquidCapacity, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
         this.bindGroupDirty = true;
     }
 
     ensureGrayAtlas(size) {
-        if (this.grayAtlasSize === size && this.grayAtlas) {
-            return;
-        }
-
+        if (this.grayAtlasSize === size && this.grayAtlas) { return; }
         this.grayAtlas?.destroy();
         this.grayAtlasSize = size;
         this.grayAtlas = this.device.createTexture({
@@ -545,13 +905,22 @@ export class GpuCsWebRuntime {
     }
 
     ensureColorAtlas(size) {
-        if (this.colorAtlasSize === size && this.colorAtlas) {
-            return;
-        }
-
+        if (this.colorAtlasSize === size && this.colorAtlas) { return; }
         this.colorAtlas?.destroy();
         this.colorAtlasSize = size;
         this.colorAtlas = this.device.createTexture({
+            size: [size, size, 1],
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        this.bindGroupDirty = true;
+    }
+
+    ensureImageAtlas(size) {
+        if (this.imageAtlasSize === size && this.imageAtlas) { return; }
+        this.imageAtlas?.destroy();
+        this.imageAtlasSize = size;
+        this.imageAtlas = this.device.createTexture({
             size: [size, size, 1],
             format: "rgba8unorm",
             usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
@@ -577,56 +946,219 @@ export class GpuCsWebRuntime {
             { width, height, depthOrArrayLayers: 1 });
     }
 
-    drawFrame(pixelWidth, pixelHeight, scale, r, g, b, a, quadCount, quadBytes, transformBytes) {
+    uploadImageAtlas(atlasSize, x, y, width, height, pixels) {
+        this.ensureImageAtlas(atlasSize);
+        this.device.queue.writeTexture(
+            { texture: this.imageAtlas, origin: { x, y, z: 0 } },
+            pixels,
+            { bytesPerRow: width * 4, rowsPerImage: height },
+            { width, height, depthOrArrayLayers: 1 });
+    }
+
+    makeQuadBindGroup(globalsBuf) {
+        return this.device.createBindGroup({
+            layout: this.pipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: { buffer: globalsBuf } },
+                { binding: 1, resource: { buffer: this.quadBuffer } },
+                { binding: 2, resource: { buffer: this.transformBuffer } },
+                { binding: 3, resource: this.grayAtlas.createView() },
+                { binding: 4, resource: this.colorAtlas.createView() },
+                { binding: 5, resource: this.sampler },
+                { binding: 6, resource: this.imageAtlas.createView() },
+                { binding: 7, resource: { buffer: this.glassBuffer } },
+                { binding: 8, resource: { buffer: this.liquidBuffer } },
+                { binding: 9, resource: this.backdropTex.createView() },
+            ],
+        });
+    }
+
+    getBlurUniformBuf(index) {
+        while (this.blurUniformPool.length <= index) {
+            this.blurUniformPool.push(this.device.createBuffer({
+                size: 32,
+                usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+            }));
+        }
+        return this.blurUniformPool[index];
+    }
+
+    runBlurPass(encoder, uniformBuf, srcTex, dstTex, invX, invY, dirX, dirY, sigma, radius, maxU, maxV) {
+        this.device.queue.writeBuffer(uniformBuf, 0, new Float32Array([invX, invY, dirX, dirY, sigma, radius, maxU, maxV]));
+        const bg = this.device.createBindGroup({
+            layout: this.blurPipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: { buffer: uniformBuf } },
+                { binding: 1, resource: srcTex.createView() },
+                { binding: 2, resource: this.sampler },
+            ],
+        });
+        const pass = encoder.beginRenderPass({
+            colorAttachments: [{ view: dstTex.createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
+        });
+        pass.setPipeline(this.blurPipeline);
+        pass.setBindGroup(0, bg);
+        pass.draw(3, 1, 0, 0);
+        pass.end();
+    }
+
+    drawFrame(
+        pixelWidth, pixelHeight, scale, r, g, b, a, quadCount, quadBytes, transformBytes,
+        glassCount, glassBytes, liquidCount, liquidBytes, firstGlassQuad) {
         if (!this.device || !this.context) {
             return;
         }
 
-        const globals = new Float32Array([pixelWidth, pixelHeight, scale, 0, 0, 0, 0, 0]);
-        this.device.queue.writeBuffer(this.globalsBuffer, 0, globals);
-
+        this.ensureOffscreenTargets(pixelWidth, pixelHeight);
         if (quadBytes.byteLength > 0) {
             this.ensureQuadBuffer(quadBytes.byteLength);
             this.device.queue.writeBuffer(this.quadBuffer, 0, quadBytes);
         }
-
         if (transformBytes.byteLength > 0) {
             this.ensureTransformBuffer(transformBytes.byteLength);
             this.device.queue.writeBuffer(this.transformBuffer, 0, transformBytes);
         }
+        if (glassBytes && glassBytes.byteLength > 0) {
+            this.ensureGlassBuffer(glassBytes.byteLength);
+            this.device.queue.writeBuffer(this.glassBuffer, 0, glassBytes);
+        }
+        if (liquidBytes && liquidBytes.byteLength > 0) {
+            this.ensureLiquidBuffer(liquidBytes.byteLength);
+            this.device.queue.writeBuffer(this.liquidBuffer, 0, liquidBytes);
+        }
 
         if (this.bindGroupDirty) {
-            this.bindGroup = this.device.createBindGroup({
-                layout: this.pipeline.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.globalsBuffer } },
-                    { binding: 1, resource: { buffer: this.quadBuffer } },
-                    { binding: 2, resource: { buffer: this.transformBuffer } },
-                    { binding: 3, resource: this.grayAtlas.createView() },
-                    { binding: 4, resource: this.colorAtlas.createView() },
-                    { binding: 5, resource: this.sampler },
-                ],
-            });
+            this.bindGroup = this.makeQuadBindGroup(this.globalsBuffer);
             this.bindGroupDirty = false;
         }
 
-        const encoder = this.device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
-            colorAttachments: [{
-                view: this.context.getCurrentTexture().createView(),
-                loadOp: "clear",
-                storeOp: "store",
-                clearValue: { r: r * a, g: g * a, b: b * a, a },
-            }],
-        });
+        const gBuf = new ArrayBuffer(32);
+        const gf = new Float32Array(gBuf);
+        const gu = new Uint32Array(gBuf);
+        gf[0] = pixelWidth; gf[1] = pixelHeight; gf[2] = scale; gu[3] = 0; gf[4] = 0; gf[5] = 0;
+        this.device.queue.writeBuffer(this.globalsBuffer, 0, gBuf);
 
-        if (quadCount > 0) {
-            pass.setPipeline(this.pipeline);
-            pass.setBindGroup(0, this.bindGroup);
-            pass.draw(4, quadCount, 0, 0);
+        const swapTex = this.context.getCurrentTexture();
+        const clearColor = { r: r * a, g: g * a, b: b * a, a };
+        const encoder = this.device.createCommandEncoder();
+
+        if (firstGlassQuad >= 0 && glassCount > 0 && quadCount > 0) {
+            const qf = new Float32Array(quadBytes.buffer, quadBytes.byteOffset, quadCount * 32);
+            const glf = new Float32Array(glassBytes.buffer, glassBytes.byteOffset, glassCount * 20);
+            const segments = [];
+            for (let i = firstGlassQuad; i < quadCount; i++) {
+                const base = i * 32;
+                const kind = qf[base + 22];
+                const gIdx = qf[base + 25] | 0;
+                if (!(kind === 6 || (kind === 7 && gIdx >= 0))) {
+                    continue;
+                }
+                const blur = (gIdx >= 0 && gIdx < glassCount) ? glf[gIdx * 20] : 5.0;
+                if (segments.length === 0) {
+                    segments.push({ start: i, blur });
+                    continue;
+                }
+                const cur = segments[segments.length - 1];
+                let split = Math.abs(blur - cur.blur) > 1.0;
+                if (!split) {
+                    const ax0 = qf[base], ay0 = qf[base + 1];
+                    const ax1 = ax0 + qf[base + 2], ay1 = ay0 + qf[base + 3];
+                    const aTrans = qf[base + 24] !== 0;
+                    for (let j = cur.start; j < i; j++) {
+                        const jb = j * 32;
+                        const jk = qf[jb + 22];
+                        if (jk === 5 && j === i - 1) {
+                            continue;
+                        }
+                        if (aTrans || qf[jb + 24] !== 0) {
+                            split = true;
+                            break;
+                        }
+                        const bx0 = qf[jb], by0 = qf[jb + 1];
+                        const bx1 = bx0 + qf[jb + 2], by1 = by0 + qf[jb + 3];
+                        if (bx1 > ax0 && bx0 < ax1 && by1 > ay0 && by0 < ay1) {
+                            split = true;
+                            break;
+                        }
+                    }
+                }
+                if (split) {
+                    segments.push({ start: i, blur });
+                }
+            }
+
+            const pw = this.offscreenW;
+            const ph = this.offscreenH;
+            const hw = Math.max(1, Math.ceil(pw / 2));
+            const hh = Math.max(1, Math.ceil(ph / 2));
+            let cursor = 0;
+
+            for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+                const seg = segments[sIdx];
+                const segPass = encoder.beginRenderPass({
+                    colorAttachments: [{
+                        view: this.sceneTex.createView(),
+                        loadOp: sIdx === 0 ? "clear" : "load",
+                        storeOp: "store",
+                        clearValue: clearColor,
+                    }],
+                });
+                if (seg.start > cursor) {
+                    segPass.setPipeline(this.pipeline);
+                    segPass.setBindGroup(0, this.bindGroup);
+                    segPass.draw(4, seg.start - cursor, 0, cursor);
+                    cursor = seg.start;
+                }
+                segPass.end();
+
+                const sigmaHalf = Math.max(0.0, seg.blur * scale * 0.5);
+                if (sigmaHalf <= 0.25) {
+                    encoder.copyTextureToTexture(
+                        { texture: this.sceneTex },
+                        { texture: this.backdropTex },
+                        { width: pw, height: ph, depthOrArrayLayers: 1 });
+                } else {
+                    const radius = Math.min(32.0, Math.ceil(sigmaHalf * 2.5));
+                    this.runBlurPass(encoder, this.getBlurUniformBuf(sIdx * 3), this.sceneTex, this.blurHalfA,
+                        1 / pw, 1 / ph, 0, 0, 0, 0, (pw - 0.5) / pw, (ph - 0.5) / ph);
+                    this.runBlurPass(encoder, this.getBlurUniformBuf(sIdx * 3 + 1), this.blurHalfA, this.blurHalfB,
+                        1 / hw, 1 / hh, 1, 0, sigmaHalf, radius, (hw - 0.5) / hw, (hh - 0.5) / hh);
+                    this.runBlurPass(encoder, this.getBlurUniformBuf(sIdx * 3 + 2), this.blurHalfB, this.backdropTex,
+                        1 / pw, 1 / ph, 0, 2, sigmaHalf, radius, (hw - 0.5) / hw, (hh - 0.5) / hh);
+                }
+            }
+
+            if (quadCount > cursor) {
+                const tailPass = encoder.beginRenderPass({
+                    colorAttachments: [{
+                        view: this.sceneTex.createView(),
+                        loadOp: segments.length === 0 ? "clear" : "load",
+                        storeOp: "store",
+                        clearValue: clearColor,
+                    }],
+                });
+                tailPass.setPipeline(this.pipeline);
+                tailPass.setBindGroup(0, this.bindGroup);
+                tailPass.draw(4, quadCount - cursor, 0, cursor);
+                tailPass.end();
+            }
+
+            encoder.copyTextureToTexture(
+                { texture: this.sceneTex },
+                { texture: swapTex },
+                { width: Math.min(pw, swapTex.width), height: Math.min(ph, swapTex.height), depthOrArrayLayers: 1 });
+        } else {
+            const pass = encoder.beginRenderPass({
+                colorAttachments: [{ view: swapTex.createView(), loadOp: "clear", storeOp: "store", clearValue: clearColor }],
+            });
+            if (quadCount > 0) {
+                pass.setPipeline(this.pipeline);
+                pass.setBindGroup(0, this.bindGroup);
+                pass.draw(4, quadCount, 0, 0);
+            }
+            pass.end();
         }
 
-        pass.end();
         this.device.queue.submit([encoder.finish()]);
     }
 

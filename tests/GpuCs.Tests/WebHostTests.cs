@@ -41,6 +41,10 @@ internal sealed class FakeWebBridge : IWebBridge
     {
     }
 
+    public void UploadImageAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels)
+    {
+    }
+
     public void DrawFrame(
         int pixelWidth,
         int pixelHeight,
@@ -49,13 +53,18 @@ internal sealed class FakeWebBridge : IWebBridge
         int quadCount,
         ReadOnlySpan<byte> quads,
         int transformCount,
-        ReadOnlySpan<byte> transforms)
+        ReadOnlySpan<byte> transforms,
+        int glassCount,
+        ReadOnlySpan<byte> glasses,
+        int liquidCount,
+        ReadOnlySpan<byte> liquids,
+        int firstGlassQuad)
     {
         DrawCalls++;
         LastQuadCount = quadCount;
     }
 
-    public FontMetrics MeasureFont(FontId font, float size) => new(size * 0.8f, size * 0.2f, size * 1.2f);
+    public FontMetrics MeasureFont(FontId font, float size) => new(size * 0.8f, size * 0.2f, size * 0.2f);
 
     public float MeasureCodepoint(FontId font, float size, uint codepoint) => size * 0.6f;
 
