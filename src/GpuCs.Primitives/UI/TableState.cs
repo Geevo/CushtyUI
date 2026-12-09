@@ -114,7 +114,8 @@ public sealed class TableState
     private readonly string?[] _headerTips;
     private readonly string?[] _headerTipsFor;
 
-    internal string? HeaderTooltip(int column)
+    /// <summary>Tooltip shown on the header cell for <paramref name="column"/>, if any.</summary>
+    public string? HeaderTooltip(int column)
     {
         TableColumn definition = Columns[column];
         if (definition.Tooltip is { } tooltip)
@@ -165,7 +166,8 @@ public sealed class TableState
     private TableDensity _density;
 
     // The header's height: as tall as a row of the density, 36 px at most.
-    internal float HeaderHeight => _density switch
+    /// <summary>Header row height in logical px for the current density.</summary>
+    public float HeaderHeight => _density switch
     {
         TableDensity.Compact => CompactRowHeight,
         TableDensity.Large => 36,
@@ -173,7 +175,8 @@ public sealed class TableState
     };
 
     // Each side of a cell, and of a title, unless the cell is given its own padding.
-    internal float CellPadding => _density switch
+    /// <summary>Horizontal cell padding in logical px for the current density.</summary>
+    public float CellPadding => _density switch
     {
         TableDensity.Compact => 6,
         TableDensity.Large => 12,
@@ -318,9 +321,11 @@ public sealed class TableState
     public int PinnedAtEnd { get; set; }
 
     // The columns held still at the start and the end, as many as there are, only while the rows scroll sideways.
-    internal int PinsAtStart => ScrollSideways ? Math.Clamp(PinnedAtStart, 0, Widths.Length) : 0;
+    /// <summary>Number of columns currently pinned at the start edge.</summary>
+    public int PinsAtStart => ScrollSideways ? Math.Clamp(PinnedAtStart, 0, Widths.Length) : 0;
 
-    internal int PinsAtEnd => ScrollSideways ? Math.Clamp(PinnedAtEnd, 0, Widths.Length - PinsAtStart) : 0;
+    /// <summary>Number of columns currently pinned at the end edge.</summary>
+    public int PinsAtEnd => ScrollSideways ? Math.Clamp(PinnedAtEnd, 0, Widths.Length - PinsAtStart) : 0;
 
     /// <summary>
     /// Which column is shown at each place, left to right: indexes into <see cref="Columns"/>. Moving a column
@@ -345,13 +350,20 @@ public sealed class TableState
     }
 
     // The order this render shows: ColumnOrder, or with the column being dragged at the place it would land.
-    internal ReadOnlySpan<int> ShownOrder => _shownOrder;
+    /// <summary>Display order of columns for the current render (accounting for a column drag).</summary>
+    public ReadOnlySpan<int> ShownOrder => _shownOrder;
     private readonly int[] _shownOrder;
 
     // The column whose title is being dragged, while it is.
     internal int MovingColumn = -1;
 
-    internal void OrderFor(int moving, int slot)
+    /// <summary>Index of the column currently being dragged, or -1.</summary>
+    public int MovingColumnIndex => MovingColumn;
+
+    /// <summary>
+    /// Computes <see cref="ShownOrder"/> for a drag of <paramref name="moving"/> to <paramref name="slot"/>.
+    /// </summary>
+    public void OrderFor(int moving, int slot)
     {
         _order.CopyTo(_shownOrder, 0);
         if (moving < 0 || slot < 0)
@@ -539,7 +551,8 @@ public sealed class TableState
     }
 
     // The builder sets the row count each render: rows past it are forgotten.
-    internal void SetCount(int count)
+    /// <summary>Binds the current render's row count and clamps focus/selection state.</summary>
+    public void SetCount(int count)
     {
         count = Math.Max(0, count);
         if (count < Count)

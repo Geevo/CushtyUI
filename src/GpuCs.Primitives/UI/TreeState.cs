@@ -78,6 +78,20 @@ public sealed class TreeState(int selected = -1)
     internal TreeRow[] Rows = [];
     internal int Count;
 
+    /// <summary>Binds the current render's visible rows and clamps <see cref="Selected"/>.</summary>
+    public int BindRows(TreeRow[] rows, int count)
+    {
+        count = Math.Clamp(count, 0, rows.Length);
+        Rows = rows;
+        Count = count;
+        if (Selected >= count)
+        {
+            Selected = count - 1;
+        }
+
+        return count;
+    }
+
     internal readonly char[] Typed = new char[32];
     internal int TypedLength;
     internal double TypedAt = double.NegativeInfinity;

@@ -856,6 +856,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
     }
 
+    /// <summary>Notification message attached to the innermost open container, if any.</summary>
+    public TMsg ParentClick => _depth > 0 ? Items[_stack[_depth - 1]].Click : default;
+
     /// <summary>Room each end of a droplet tab list leaves for the droplet to overshoot (logical px).</summary>
     public const float DropletRoom = 10;
 
@@ -996,39 +999,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
 
     /// <summary>
-    /// Thickness of a <see cref="Split"/>'s divider along the split, in logical px (a 1 px line in the middle).
+    /// Thickness of a split's divider along the split, in logical px (a 1 px line in the middle).
     /// </summary>
     public const float DividerSize = 6;
-
-    /// <summary>
-    /// Two panes side by side (or, with <c>.Direction(Axis.Column)</c>, one above the other) and a divider between
-    /// them that the user drags, or focuses and moves with the arrow keys (Shift: 1 px), Home and End. Describe the
-    /// two panes inside it; the divider is added between them. The pane <see cref="SplitState.Sized"/> names (the
-    /// first unless the state says the second) is <see cref="SplitState.Position"/> long, the other takes the rest;
-    /// each stays between its minimum and maximum. Moving the divider sets the position and
-    /// delivers <paramref name="changed"/>, at most once per presented frame. Fills its parent.
-    /// </summary>
-    /// <example><code>
-    /// using (ui.Split(split, Msg.Resized).Begin())
-    /// {
-    ///     using (ui.Column().Begin()) Folders();
-    ///     using (ui.Column().Begin()) Files();
-    /// }
-    /// </code></example>
-    private Element<TMsg> SplitCore(
-        SplitState state, TMsg changed, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-    {
-        Source(callerFile, callerLine, callerMember);
-        ArgumentNullException.ThrowIfNull(state);
-        Element<TMsg> element = RowCore().FillWidth().FillHeight().AlignItems(Align.Stretch);
-        ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.Part = ControlPart.Split;
-        desc.Control = state;
-        desc.Click = changed;
-        desc.SplitPosition = state.Position;
-        return element;
-    }
 
     // Closing a Split: its divider goes in after the first pane.
     private void AddDivider(int split)
@@ -2871,6 +2844,13 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
             _ui.Chars.AsSpan(desc.TextStart, desc.TextLength).Fill('\u2022');
         }
 
+        return this;
+    }
+
+    /// <summary>Sets the divider position for a split container.</summary>
+    public Element<TMsg> SplitPosition(float position)
+    {
+        Desc.SplitPosition = position;
         return this;
     }
 

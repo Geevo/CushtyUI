@@ -408,69 +408,6 @@ public abstract partial class UiView<TMsg>
             table, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> TreeView(
-        TreeState state,
-        TreeRow[] rows,
-        int count,
-        TMsg changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.TreeView(
-            state, rows, count, changed, id: id, role: role, label: label, callerFile: callerFile,
-            callerLine: callerLine, callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Table(
-        TableState state,
-        int count,
-        TMsg changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Table(
-            state, count, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [SetsId]
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> TableRow(
-        TableState state,
-        int row,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.TableRow(
-            state, row, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
-    [Opens]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Split(
-        SplitState state,
-        TMsg changed,
-        ElementId? id = null,
-        Role? role = null,
-        string? label = null,
-        [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "")
-        => CurrentUi.Split(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
-
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Popup(

@@ -110,4 +110,44 @@ public static class QuietComponents
             callerFile: callerFile,
             callerLine: callerLine,
             callerMember: callerMember);
+
+    [Opens]
+    public static Element<Command> Split(
+        this Ui<Command> ui,
+        SplitState state,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => ui.Split(
+            state,
+            default(Command),
+            id: id,
+            role: role,
+            label: label,
+            callerFile: callerFile,
+            callerLine: callerLine,
+            callerMember: callerMember);
+
+    [Opens]
+    public static Element<Command> Table(
+        this Ui<Command> ui,
+        TableState state, int count,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => ui.Table(
+            state, count,
+            default(Command),
+            id: id,
+            role: role,
+            label: label,
+            callerFile: callerFile,
+            callerLine: callerLine,
+            callerMember: callerMember);
 }

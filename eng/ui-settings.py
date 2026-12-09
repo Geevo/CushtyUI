@@ -68,6 +68,7 @@ COMPONENT_NAMES = {
     "Expander", "Accordion", "Banner", "Toasts",
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette",
     "NumberField", "PasswordField", "DateField", "ColorField", "Field",
+    "Split", "TreeView", "Table", "TableRow",
 }
 
 CALLS = [
