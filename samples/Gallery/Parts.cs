@@ -75,7 +75,7 @@ public abstract class GalleryView : ComponentView
     protected Container SummaryTile(int key, string title)
     {
         Container tile = Column(id: key, role: Role.Group, label: title)
-            .FillWidth().Pad(20, 18).Gap(6)
+            .FillWidth().PadX(20).PadY(18).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
         Text(title).FontSize(Look.Caption).Bold().Muted();
         return tile;

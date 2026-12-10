@@ -224,7 +224,7 @@ public class ProgressTests
         {
             renders++;
             ui.Root.Pad(20);
-            using (ui.Row().Id(1).Gap(12).Pad(0, 10).AlignItems(Align.Center))
+            using (ui.Row().Id(1).Gap(12).PadY(10).AlignItems(Align.Center))
             {
                 for (int dot = 0; dot < 3; dot++)
                 {

@@ -299,7 +299,7 @@ public sealed partial class EditorPage : GalleryView
 
     private void EditorMenuBar()
     {
-        using (MenuBar().FillWidth().Pad(8, 4).Fill(ColorF.Transparent))
+        using (MenuBar().FillWidth().PadX(8).PadY(4).Fill(ColorF.Transparent))
         {
             for (int menu = 0; menu < Menus.Length; menu++)
             {
@@ -597,7 +597,7 @@ public sealed partial class EditorPage : GalleryView
         bool noDocument = Current == null;
         ColorF findColor = _findOpen ? Colors.Accent : Colors.Text;
         using (Row(role: Role.ToolBar, label: "Formatting")
-            .FillWidth().Pad(10, 6).Gap(10).ItemsCenter())
+            .FillWidth().PadX(10).PadY(6).Gap(10).ItemsCenter())
         {
             using (Column().Width(160))
             {
@@ -621,7 +621,7 @@ public sealed partial class EditorPage : GalleryView
         float height = _findOpen ? 46 : 0;
         ColorF tint = Colors.IsDark ? new ColorF(1, 1, 1, 0.03f) : new ColorF(0, 0, 0, 0.025f);
         using (Row(role: Role.Group, label: "Find")
-            .Height(height).FillWidth().Pad(12, 0).Gap(8).ItemsCenter()
+            .Height(height).FillWidth().PadX(12).Gap(8).ItemsCenter()
             .Fill(tint).Clip())
         {
             if (!_findOpen)
@@ -633,12 +633,12 @@ public sealed partial class EditorPage : GalleryView
             bool nothingFound = _find.Text.Length > 0 && state.MatchCount == 0;
             ColorF fieldBorder = nothingFound ? Colors.Error : Colors.FieldBorder;
             using (Row()
-                .Width(300).Height(32).Pad(10, 0).Gap(8).ItemsCenter()
+                .Width(300).Height(32).PadX(10).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, fieldBorder).RingsFocus())
             {
                 Icon(Look.Search).Decorative().Size(15).Muted();
                 TextField(_find, "Find in document", id: "ed-find", label: "Find in document")
-                    .Grow().Pad(0, 4)
+                    .Grow().PadY(4)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
                     .OnChange(FindChangedCommand).OnKey(_findKey, FindKeyCommand);
             }
@@ -675,7 +675,7 @@ public sealed partial class EditorPage : GalleryView
             ColorF caseHover = _findCase ? Colors.Accent.WithAlpha(0.2f) : Colors.Hover;
             ColorF caseText = _findCase ? Colors.AccentText : Colors.Text;
             using (Column(label: "Match case")
-                .Height(30).Pad(10, 0).Center()
+                .Height(30).PadX(10).Center()
                 .Fill(caseFill).HoverFill(caseHover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
             {
@@ -746,7 +746,7 @@ public sealed partial class EditorPage : GalleryView
                 if (_headCount == 0)
                 {
                     Text("Headings show here. Start a line with # and a space to add one.", id: -1)
-                        .Pad(8, 6)
+                        .PadX(8).PadY(6)
                         .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
                 }
             }
@@ -789,7 +789,7 @@ public sealed partial class EditorPage : GalleryView
 
     private void StatusBar()
     {
-        using (Row().FillWidth().Pad(14, 7).Gap(18).ItemsCenter())
+        using (Row().FillWidth().PadX(14).PadY(7).Gap(18).ItemsCenter())
         {
             if (Current is not { } doc)
             {
@@ -826,7 +826,7 @@ public sealed partial class EditorPage : GalleryView
             Text($"{doc.Chars:N0} characters").FontSize(Look.Caption).Muted();
             Box().Grow();
             Text($"{Zooms[_zoom]}%", role: Role.Button, label: "Actual size")
-                .Pad(6, 2)
+                .PadX(6).PadY(2)
                 .HoverFill(Colors.Hover).Radius(5).FontSize(Look.Caption).Muted()
                 .Tooltip("Actual size (Ctrl+0)").OnClick(ZoomCommand(0));
 
@@ -924,7 +924,7 @@ public sealed partial class EditorPage : GalleryView
                     using (Row(id: i + 1).Gap(10).ItemsCenter())
                     {
                         Text(Shortcuts[i].Keys)
-                            .Pad(6, 2)
+                            .PadX(6).PadY(2)
                             .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).FontSize(Look.Caption).Bold();
                         Text(Shortcuts[i].Does).FontSize(Look.Small).Muted().Ellipsis();
                     }

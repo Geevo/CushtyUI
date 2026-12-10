@@ -505,7 +505,7 @@ public sealed partial class FilesPage : GalleryView
     private void Toolbar()
     {
         using (Row(role: Role.ToolBar, label: "Navigation")
-            .FillWidth().Pad(10, 8).Gap(4).ItemsCenter())
+            .FillWidth().PadX(10).PadY(8).Gap(4).ItemsCenter())
         {
             IconButton(1, Look.Back, "Back", Colors.Text, BackCommand).Disabled(!CanStep(-1));
             IconButton(2, Look.Forward, "Forward", Colors.Text, ForwardCommand)
@@ -514,12 +514,12 @@ public sealed partial class FilesPage : GalleryView
                 .Disabled(_shown.Parent == null);
             PathBar();
             using (Row()
-                .Width(220).Height(36).Pad(10, 0).Gap(8).ItemsCenter()
+                .Width(220).Height(36).PadX(10).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
                 Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_filter, "Filter this folder", id: "fb-filter", label: "Filter this folder")
-                    .Grow().Pad(0, 6)
+                    .Grow().PadX(0).PadY(6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
             }
 
@@ -533,7 +533,7 @@ public sealed partial class FilesPage : GalleryView
     private void PathBar()
     {
         using (Row(role: Role.Group, label: "Path")
-            .Height(36).Grow().Pad(6, 0).Gap(2).ItemsCenter()
+            .Height(36).Grow().PadX(6).Gap(2).ItemsCenter()
             .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).Clip())
         {
             Span<DiskFolder?> path = [null, null, null, null, null, null, null, null];
@@ -551,7 +551,7 @@ public sealed partial class FilesPage : GalleryView
                 bool last = level == 0;
                 ColorF color = last ? Colors.Text : Colors.MutedText;
                 Text(folder.Name, id: 10 + (level * 2), role: Role.Button, label: folder.Name)
-                    .Pad(6, 4)
+                    .PadX(6).PadY(4)
                     .HoverFill(Colors.Hover).Radius(6).FontSize(Look.Small).TextColor(color)
                     .OnClick(OpenCrumbCommand(level)).Bold(last);
                 if (!last)
@@ -641,7 +641,7 @@ public sealed partial class FilesPage : GalleryView
 
     private void StatusBar()
     {
-        using (Row().FillWidth().Pad(14, 8).Gap(16).ItemsCenter())
+        using (Row().FillWidth().PadX(14).PadY(8).Gap(16).ItemsCenter())
         {
             int folders = _shown.Children.Count;
             int files = _shown.Files;

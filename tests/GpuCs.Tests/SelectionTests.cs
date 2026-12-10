@@ -294,14 +294,14 @@ public class SelectionTests
                 {
                     using (ui.ContextMenu().Id("menu"))
                     {
-                        ui.Text("Copy").Id(1).Pad(8, 4).OnClick(Msg.Inner);
-                        ui.Text("Not an item").Id(2).Pad(8, 4);
+                        ui.Text("Copy").Id(1).PadX(8).PadY(4).OnClick(Msg.Inner);
+                        ui.Text("Not an item").Id(2).PadX(8).PadY(4);
                     }
                 }
             }
 
             ui.Text("Not selectable").Id(2);
-            ui.Text("Copy all").Id(3).Pad(8, 4).OnClick(Msg.Toggle);
+            ui.Text("Copy all").Id(3).PadX(8).PadY(4).OnClick(Msg.Toggle);
         });
         Vector2 start = fixture.At(fixture.Label, 0), end = fixture.At(fixture.Label, 5);
         fixture.Host.DragTo(start.X, start.Y, end.X, end.Y);

@@ -52,14 +52,14 @@ public sealed partial class NotesApp : ComponentApp
             Text($"{_notes.Count} to do").TextColor(Colors.MutedText);
             foreach ((int id, string text) in _notes)
             {
-                using (Row(id: id).Pad(12, 8).Gap(8).Fill(Colors.Surface).Radius(8))
+                using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
                 {
                     Text(text).Grow();
                     Button("Remove", RemoveCommand(id), ButtonKind.Link);
                 }
             }
 
-            Button("Add note", AddCommand, ButtonKind.Primary).SelfStart(); // not column-wide
+            Button("Add note", AddCommand, ButtonKind.Primary);
         }
     }
 
@@ -79,7 +79,7 @@ Builders like `Row`, `Column`, `Card`, and `Field` open a scope as they are made
 block. Use `Box()` for a leaf and `using (Column()) { ... }` for a box with children. A call takes what the element is:
 its own content (a text, a command and a label) and its
 `id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
-input: `Row(id: note.Id).Gap(8).Pad(12, 8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
+input: `Row(id: note.Id).Gap(8).PadX(12).PadY(8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
 A value that may be absent stays in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Danger : null)`),
 and one that takes nothing takes a bool (`.Center(centred)`). A `[Command]` method in a partial
 class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
@@ -96,10 +96,11 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad(all | h, v) PadX PadY PadTop PadBottom PadLeft PadRight Margin Size Width
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadLeft PadRight Margin Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
-  (`.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its sides; `.Margin(new Edges(Top: 16))` for room above one child
-  of a column, on top of its gap);
+  (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its
+  sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
+  its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
   breakpoints `Below(w)`, `ByWidth(w, narrow, wide)`; by a container's own width, inside its using,

@@ -203,7 +203,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .MinHeight(30)
-            .Pad(10, 4)
+            .PadX(10).PadY(4)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
@@ -262,7 +262,7 @@ public static partial class UiComponents
                         .FontSize(theme.FontSize - 2)
                         .TextColor(theme.MutedText)
                         .TextAlign(TextAlign.Center)
-                        .Pad(0, 2);
+                        .PadY(2);
                 }
 
                 DateOnly today = state.EffectiveToday;
@@ -361,7 +361,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .MinHeight(30)
-            .Pad(6, 4)
+            .PadX(6).PadY(4)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)

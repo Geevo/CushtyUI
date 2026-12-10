@@ -76,7 +76,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             // Each piece of glass is pinned on its own, so the picture between them is the picture.
             using (Row().FillWidth().Pad(Edge).Pin(Align.Start, Align.Start))
             using (Row()
-                .Height(BarHeight).Grow().Pad(20, 0).Gap(16).ItemsCenter()
+                .Height(BarHeight).Grow().PadX(20).Gap(16).ItemsCenter()
                 .Radius(BarHeight / 2).Glass(look))
             {
                 Text("Halcyon").FontSize(Look.Heading + 2).Bold();
@@ -136,7 +136,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
 
             LookSlider(4, "Blur", _blur);
             LookSlider(5, "Bend", _bend);
-            Button("Notify", NotifyCommand(0), ButtonKind.Primary).SelfStart().Radius(16);
+            Button("Notify", NotifyCommand(0), ButtonKind.Primary).Radius(16);
         }
     }
 
@@ -152,7 +152,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                 int id = _notes[i];
                 string note = Notes[id % Notes.Length];
                 using (Column(id: id + 1, role: Role.Button, label: note)
-                    .FillWidth().Pad(14, 10).Gap(2)
+                    .FillWidth().PadX(14).PadY(10).Gap(2)
                     .Radius(18)
                     .Tooltip("Click to dismiss")
                     .Glass(look)
@@ -182,7 +182,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             using (Row().Gap(12).ItemsCenter())
             {
                 string play = _playing ? "Pause" : "Play";
-                Button(play, TogglePlayingCommand, ButtonKind.Primary).Pad(18, 8).Radius(18);
+                Button(play, TogglePlayingCommand, ButtonKind.Primary).PadX(18).PadY(8).Radius(18);
                 Slider(_volume, label: "Volume").Grow();
             }
         }
@@ -198,7 +198,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             for (int i = 0; i < MenuNames.Length; i++)
             {
                 using (Row(id: i + 1, role: Role.Button, label: MenuNames[i])
-                    .FillWidth().Pad(12, 9).Gap(12).ItemsCenter()
+                    .FillWidth().PadX(12).PadY(9).Gap(12).ItemsCenter()
                     .Radius(10).HoverFill(Colors.Hover).PressedFill(Colors.Pressed)
                     .OnClick(NotifyCommand(ClusterNote[i] + 1)))
                 {

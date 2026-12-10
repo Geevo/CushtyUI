@@ -193,7 +193,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                     Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.").FontSize(Look.Small).Wrap();
                 }
 
-                Button("Put them back", ResetTasksCommand).SelfStart();
+                Button("Put them back", ResetTasksCommand);
             }
         }
     }
@@ -203,7 +203,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         int id = _order[at];
         ColorF fill = _taskMoved == id ? Colors.Accent.WithAlpha(0.10f) : ColorF.Transparent;
         using (Row(id: 100 + id, role: Role.Option, label: TaskNames[id])
-            .Height(RowHeight).FillWidth().Pad(10, 0).Gap(10).ItemsCenter()
+            .Height(RowHeight).FillWidth().PadX(10).Gap(10).ItemsCenter()
             .Fill(fill).Radius(10).Morph(9000 + id)
             .Cursor(PointerCursor.Grab)
             .Draggable(TaskPayload + id, DragAxis.Vertical)
@@ -343,7 +343,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         float opacity = Dragging(FilePayload + file) ? 0.35f : 1;
         PointerCursor cursor = locked ? PointerCursor.NotAllowed : PointerCursor.Grab;
         using (Row(id: 10 + file, role: Role.Option, label: SortFiles[file])
-            .Height(32).Pad(10, 0).Gap(6).ItemsCenter()
+            .Height(32).PadX(10).Gap(6).ItemsCenter()
             .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border).Opacity(opacity).Morph(8100 + file)
             .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
@@ -412,7 +412,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                         .FontSize(Look.Small).Muted();
                 }
 
-                Button("Clear the board", ClearBoardCommand).SelfStart();
+                Button("Clear the board", ClearBoardCommand);
             }
         }
     }
@@ -509,7 +509,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         using (Column(id: notice + 1).Height(slotHeight).FillWidth())
         {
             using (Container card = Row(role: Role.Group, label: SwipeLabels[notice])
-                .Width(SwipeWidth).Height(68).Pad(14, 0).Gap(12).ItemsCenter().Absolute(0, 0)
+                .Width(SwipeWidth).Height(68).PadX(14).Gap(12).ItemsCenter().Absolute(0, 0)
                 .Fill(Colors.RaisedSurface).Radius(14).Border(1, Colors.Border).Shadow(0, 2, 6, shadow)
                 .Opacity(opacity)
                 .Cursor(cursor)
@@ -590,7 +590,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
 
             if (_droppedFiles.Count > 0 || _droppedText is not null)
             {
-                Button("Clear", ClearFilesCommand).SelfStart();
+                Button("Clear", ClearFilesCommand);
             }
         }
     }
@@ -608,7 +608,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 {
                     VectorPath icon = chip == 0 ? Look.Doc : Look.TextIcon;
                     using (Row(id: 10 + chip, role: Role.Group, label: OutNames[chip])
-                        .Height(32).Pad(12, 0).Gap(6).ItemsCenter()
+                        .Height(32).PadX(12).Gap(6).ItemsCenter()
                         .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Border)
                         .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
@@ -646,7 +646,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             int id = (int)(payload - TaskPayload);
             using (DragPreview())
             using (Row()
-                .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Pad(10, 0).Gap(10).ItemsCenter()
+                .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).PadX(10).Gap(10).ItemsCenter()
                 .Fill(Colors.RaisedSurface).Radius(10).Lifted().Morph(9000 + id))
             {
                 Grip(1, Colors.Accent);
@@ -659,7 +659,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             var shadow = new ColorF(0, 0, 0, Colors.IsDark ? 0.45f : 0.18f);
             using (DragPreview())
             using (Row()
-                .Height(32).Pad(10, 0).Gap(6).ItemsCenter()
+                .Height(32).PadX(10).Gap(6).ItemsCenter()
                 .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Accent).Shadow(0, 8, 18, shadow))
             {
                 Icon(BucketIcons[SortKinds[file]]).Size(14).TextColor(Colors.AccentText);

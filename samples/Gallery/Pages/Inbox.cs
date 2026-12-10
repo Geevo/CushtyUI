@@ -233,7 +233,7 @@ public sealed partial class InboxPage : GalleryView
         {
             if (!narrow)
             {
-                Text("Folders").Pad(10, 6).FontSize(Look.Caption).Bold().Muted();
+                Text("Folders").PadX(10).PadY(6).FontSize(Look.Caption).Bold().Muted();
             }
 
             for (int folder = 0; folder < MailFolders.Length; folder++)
@@ -242,7 +242,7 @@ public sealed partial class InboxPage : GalleryView
                 ColorF fill = on ? Colors.Selection : ColorF.Transparent;
                 ColorF hoverFill = on ? Colors.Selection : Colors.Hover;
                 using (Row(id: folder + 2, label: MailFolders[folder])
-                    .Height(36).FillWidth().Pad(10, 0).Gap(10).ItemsCenter()
+                    .Height(36).FillWidth().PadX(10).Gap(10).ItemsCenter()
                     .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(Look.ControlRadius - 2)
                     .Tooltip(narrow ? MailFolders[folder] : null).OnClick(PickFolderCommand(folder)).Role(Role.Tab, on))
                 {
@@ -290,12 +290,12 @@ public sealed partial class InboxPage : GalleryView
             using (Row().FillWidth().Pad(14).PadBottom(10).Gap(10).ItemsCenter())
             {
                 using (Row()
-                    .Height(36).Grow().Pad(10, 0).Gap(8).ItemsCenter()
+                    .Height(36).Grow().PadX(10).Gap(8).ItemsCenter()
                     .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
                 {
                     Icon(Look.Search).Decorative().Size(16).Muted();
                     TextField(_search, "Search mail", id: "mail-search", label: "Search mail")
-                        .Grow().Pad(0, 6)
+                        .Grow().PadX(0).PadY(6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
                 }
 
@@ -306,7 +306,7 @@ public sealed partial class InboxPage : GalleryView
                 }
             }
 
-            Text($"{_shown:N0} shown").Pad(18, 0).FontSize(Look.Caption).Muted();
+            Text($"{_shown:N0} shown").PadX(18).FontSize(Look.Caption).Muted();
             using (Container list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Pad(8).PadTop(6).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
@@ -333,7 +333,7 @@ public sealed partial class InboxPage : GalleryView
                     empty = "Nothing here.";
                 }
 
-                Text(empty).Pad(18, 0).FontSize(Look.Small).Muted();
+                Text(empty).PadX(18).FontSize(Look.Small).Muted();
             }
         }
     }
@@ -453,7 +453,7 @@ public sealed partial class InboxPage : GalleryView
             int last = MailLastOf(mail);
             ColorF tone = Look.Accents[(first + last) % Look.Accents.Length];
             using (Row(role: Role.ToolBar, label: "Message")
-                .FillWidth().Pad(16, 12).Gap(4).ItemsCenter())
+                .FillWidth().PadX(16).PadY(12).Gap(4).ItemsCenter())
             {
                 string archiveName = archived ? "Move to the inbox" : "Archive";
                 IconButton(1, Look.Archive, archiveName, Colors.MutedText, ArchiveCommand(mail));

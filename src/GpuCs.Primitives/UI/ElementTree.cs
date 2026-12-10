@@ -3103,9 +3103,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 : Clamp(size, childLayout.MinHeight, MaxAlong(childIndex, width: false));
 
             Length crossLength = row ? childLayout.Height : childLayout.Width;
-            Align align = childLayout.AlignSelf ?? layout.AlignItems;
+            Align align = CrossAlign(childLayout, layout.AlignItems, row);
             bool stretch = crossLength.Kind == SizeKind.Fill
                 || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
+            bool placesItself = childLayout.AlignSelf.HasValue || align != layout.AlignItems;
             // The child's line across is the parent's less its margins there.
             float crossStart = row ? margin.Top : margin.Left;
             float lineCross = MathF.Max(0, innerCross - (row ? margin.Vertical : margin.Horizontal));
@@ -3122,7 +3123,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // child placing itself (AlignSelf) with its size from its content.
             if (!stretch
                 && (WrapsAlong(childIndex, !row)
-                    || (childLayout.AlignSelf.HasValue && crossLength.Kind == SizeKind.Auto))
+                    || (placesItself && crossLength.Kind == SizeKind.Auto))
                 && (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) == 0)
             {
                 crossSize = MathF.Min(crossSize, lineCross);
@@ -3694,6 +3695,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SyncScroll(index);
     }
 
+    // A child's place across its parent: its own, else the parent's, but a child keeping its natural width (a
+    // button) isn't stretched across a column by the parent's: it sits at the start.
+    private static Align CrossAlign(in LayoutStyle child, Align parentAlign, bool row)
+    {
+        if (child.AlignSelf is { } own)
+        {
+            return own;
+        }
+
+        if (parentAlign == Align.Stretch && child.NaturalWidth && !row)
+        {
+            return Align.Start;
+        }
+
+        return parentAlign;
+    }
+
     // A grid child's place along one axis of its cell: stretched (auto size, Stretch) or filling it, else at its
     // own size aligned by the grid's AlignItems (wrapping text no wider than the cell).
     private static (float Pos, float Size) CellAxis(
@@ -3839,7 +3857,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             bool stretch = childLayout.Width.Kind == SizeKind.Fill
-                || (childLayout.Width.Kind == SizeKind.Auto && node.Layout.AlignItems == Align.Stretch);
+                || (childLayout.Width.Kind == SizeKind.Auto
+                    && CrossAlign(childLayout, node.Layout.AlignItems, row: false) == Align.Stretch);
             float width = Clamp(stretch ? inner.Width : child.Measured.X, childLayout.MinWidth, childLayout.MaxWidth);
             // A row of its own height is as tall as it measures; the rows after it follow from there.
             node.VRows?.Measure(index, child.Measured.Y);
@@ -4776,7 +4795,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 ref LayoutStyle childLayout = ref _nodes[childIndex].Layout;
                 float size = WrappedLength(childIndex, row, free, growTotal, limit);
                 Length crossLength = row ? childLayout.Height : childLayout.Width;
-                Align align = childLayout.AlignSelf ?? layout.AlignItems;
+                Align align = CrossAlign(childLayout, layout.AlignItems, row);
                 bool stretch = crossLength.Kind == SizeKind.Fill
                     || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
                 // A stretched child still keeps its own least and most size across, as in CSS.

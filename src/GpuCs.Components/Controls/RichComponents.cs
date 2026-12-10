@@ -153,7 +153,7 @@ public static partial class UiComponents
             .Scrollbars()
             .Fill(style.CodeFill.A > 0 ? style.CodeFill : theme.Hover)
             .Radius(6)
-            .Pad(12, 10)
+            .PadX(12).PadY(10)
             .Selectable();
         using (ui.Open(root))
         {
@@ -430,7 +430,7 @@ public static partial class UiComponents
             .Scroll()
             .Scrollbars()
             .MinHeight((MathF.Ceiling(size * 1.35f) * 4) + 20)
-            .Pad(12, 10)
+            .PadX(12).PadY(10)
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder)
             .Radius(theme.Radius)
@@ -589,7 +589,7 @@ public static partial class UiComponents
                 para.Font(style.Code ?? style.Regular)
                     .Fill(style.CodeFill.A > 0 ? style.CodeFill : theme.Hover)
                     .Radius(4)
-                    .Pad(8, 6);
+                    .PadX(8).PadY(6);
             }
             else if (block.Kind == RichBlockKind.Quote)
             {

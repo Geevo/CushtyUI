@@ -180,12 +180,12 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         using (Row(id: key).FillWidth().Gap(14).ItemsCenter().WrapItems())
         {
             using (Row()
-                .Width(250).Height(36).MinWidth(160).Shrink(true).Pad(10, 0).Gap(8).ItemsCenter()
+                .Width(250).Height(36).MinWidth(160).Shrink(true).PadX(10).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
                 Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_search, "Search cards", id: "board-search", label: "Search cards")
-                    .Grow().Pad(0, 6)
+                    .Grow().PadX(0).PadY(6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
             }
 
@@ -330,7 +330,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             if (refuses)
             {
                 Text("Doing is full. Finish something first.")
-                    .Pad(6, 0)
+                    .PadX(6)
                     .FontSize(Look.Caption).TextColor(Colors.Error);
             }
 
@@ -356,7 +356,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 if (shown == 0 && gap < 0)
                 {
                     string empty = _columnCount[column] == 0 ? "Nothing here yet." : "No card matches.";
-                    Text(empty).Pad(8, 10).FontSize(Look.Small).Muted();
+                    Text(empty).PadX(8).PadY(10).FontSize(Look.Small).Muted();
                 }
             }
         }
@@ -365,7 +365,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     // A column's name, its count of cards, and its button to add one.
     private void ColumnHeader(int column, bool refuses, ColorF dot)
     {
-        using (Row().Height(30).Pad(6, 0).Gap(8).ItemsCenter())
+        using (Row().Height(30).PadX(6).Gap(8).ItemsCenter())
         {
             Box().Decorative().Size(8).Fill(dot).Radius(4);
             Text(ColumnNames[column]).FontSize(Look.Small + 1).Bold();
@@ -374,13 +374,13 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             if (column == DoingColumn)
             {
                 Text($"{_columnCount[column]}/{DoingLimit}")
-                    .Pad(7, 1)
+                    .PadX(7).PadY(1)
                     .Fill(countFill).Radius(9).FontSize(Look.Caption).TextColor(countText);
             }
             else
             {
                 Text($"{_columnCount[column]}")
-                    .Pad(7, 1)
+                    .PadX(7).PadY(1)
                     .Fill(countFill).Radius(9).FontSize(Look.Caption).TextColor(countText);
             }
 
@@ -455,7 +455,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         ColorF tag = TagColors[_cardTag[card]];
         ColorF tagFill = tag.WithAlpha(Colors.IsDark ? 0.22f : 0.12f);
         Text(TagNames[_cardTag[card]]).Decorative()
-            .Pad(7, 2).SelfStart()
+            .PadX(7).PadY(2).SelfStart()
             .Fill(tagFill).Radius(6).FontSize(Look.Caption - 0.5f).Bold()
             .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
         Text(_cardTitle[card]).Decorative().FontSize(Look.Body).Bold().Ellipsis();
@@ -510,7 +510,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             using (Row().Gap(8).ItemsCenter())
             {
                 Text(TagNames[_cardTag[card]])
-                    .Pad(7, 2)
+                    .PadX(7).PadY(2)
                     .Fill(tagFill).Radius(6).FontSize(Look.Caption).Bold()
                     .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
                 Text($"in {ColumnNames[column]}").FontSize(Look.Small).Muted();
@@ -530,7 +530,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             string[] steps = _cardSteps[card];
             using (Column(role: Role.Group, label: "Checklist").Gap(2))
             {
-                Text("Checklist").Pad(4, 4).FontSize(Look.Caption).Bold().Muted();
+                Text("Checklist").Pad(4).FontSize(Look.Caption).Bold().Muted();
                 for (int step = 0; step < steps.Length; step++)
                 {
                     bool stepDone = (_cardDone[card] & (1 << step)) != 0;
@@ -539,7 +539,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
 
                 if (steps.Length == 0)
                 {
-                    Text("No steps.").Pad(4, 2).FontSize(Look.Small).Muted();
+                    Text("No steps.").PadX(4).PadY(2).FontSize(Look.Small).Muted();
                 }
             }
 

@@ -32,7 +32,7 @@ public static partial class UiComponents
         if (droplet)
         {
             // The list clips what scrolls, and the droplet's spring and stretch carry it past the first and last tab.
-            list.Pad(Ui<TMsg>.DropletRoom, 0);
+            list.PadX(Ui<TMsg>.DropletRoom);
         }
 
         if (look != TabLook.Sidebar)
@@ -73,7 +73,7 @@ public static partial class UiComponents
         bool droplet = parent.DropletTabs;
         ColorF foreground = selected ? theme.Text : theme.MutedText;
         Element<TMsg> tab = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Pad(droplet ? 16 : 12, 8)
+            .PadX(droplet ? 16 : 12).PadY(8)
             .Radius(droplet ? 999 : theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)
@@ -112,7 +112,7 @@ public static partial class UiComponents
         ColorF fill = selected ? theme.Accent.WithAlpha(tint) : ColorF.Transparent;
         Element<TMsg> tab = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Gap(10)
-            .Pad(10, 9)
+            .PadX(10).PadY(9)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
             .Fill(fill)
@@ -197,7 +197,7 @@ public static partial class UiComponents
         }
 
         Element<TMsg> segment = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Pad(12, 5)
+            .PadX(12).PadY(5)
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)

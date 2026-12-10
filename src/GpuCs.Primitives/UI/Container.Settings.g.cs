@@ -171,14 +171,6 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Pad(float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Pad(float horizontal, float vertical)
-    {
-        _element.Pad(horizontal, vertical);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Pad(Edges)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Pad(Edges padding)
@@ -288,6 +280,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> AlignSelf(Align align)
     {
         _element.AlignSelf(align);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.NaturalWidth()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> NaturalWidth()
+    {
+        _element.NaturalWidth();
         return this;
     }
 
@@ -1701,6 +1701,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> SelfEnd()
     {
         _element.SelfEnd();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.SelfStretch()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> SelfStretch()
+    {
+        _element.SelfStretch();
         return this;
     }
 

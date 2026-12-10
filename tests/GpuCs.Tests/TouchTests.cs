@@ -26,7 +26,7 @@ internal sealed class TouchApp : ComponentApp<TouchMsg>
         {
             for (int row = 0; row < Rows; row++)
             {
-                Text(Names[row]).Id(row).Height(RowHeight).Pad(8, 6).OnClick(new TouchMsg(row));
+                Text(Names[row]).Id(row).Height(RowHeight).PadX(8).PadY(6).OnClick(new TouchMsg(row));
             }
         }
 

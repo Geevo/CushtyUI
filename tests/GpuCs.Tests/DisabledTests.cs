@@ -29,12 +29,12 @@ internal sealed class DisabledApp : ComponentApp<SMsg>
         {
             Text("Save")
                 .Id(1)
-                .Pad(8, 4)
+                .PadX(8).PadY(4)
                 .Fill(Scenes.Accent)
                 .OnClick(new SMsg(Act.Save))
                 .Disabled(SaveOff)
                 .Tooltip("Writes to disk");
-            Text("Cancel").Id(2).Pad(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
+            Text("Cancel").Id(2).PadX(8).PadY(4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
         }
 
         using (Column().Id(3).Gap(6).Disabled(GroupOff))

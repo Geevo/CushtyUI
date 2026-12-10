@@ -86,8 +86,9 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
-- Padding is `.Pad(12)`, `.Pad(12, 8)`, `.PadX(12)` and `.PadY(8)`, one side `.PadTop(8)`, and each after the
-  first changes only its sides: `.Pad(12).PadTop(16)`. A fixed
+- Padding is `.Pad(12)` on every side, `.PadX(12)` and `.PadY(8)`, one side `.PadTop(8)`, and each after the
+  first changes only its sides: `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`. A column stretches its children but a
+  button keeps its width: `.SelfStretch()` or `.FillWidth()` widens it. A fixed
   value takes the short form (`.ItemsCenter()`, `.SelfStart()`, `.ScrollY()`, `.Muted()`), a value worked out
   from state the long one (`.AlignItems(align)`).
 - A layout that changes with the window: `Below(1200)` or `ByWidth(1200, narrow, wide)`, so `sweep`

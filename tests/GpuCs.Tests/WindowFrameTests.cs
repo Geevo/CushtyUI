@@ -33,7 +33,7 @@ public class WindowFrameTests
                 using (Within(bar))
                 {
                     WindowButtons(TitleBarSide.Start);
-                    Text("Notes").Id(1).Grow().Pad(12, 0);
+                    Text("Notes").Id(1).Grow().PadX(12);
                     Button("Share", new FrameMsg(1)).Id(2);
                     WindowButtons();
                 }

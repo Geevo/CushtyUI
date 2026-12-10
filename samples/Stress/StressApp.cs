@@ -7,19 +7,19 @@ public sealed partial class StressApp(int rows) : ComponentApp
     protected override void Render()
     {
         Theme theme = Colors;
-        using (Column().Grow().Pad(16).Gap(8).Fill(theme.Background))
+        using (Column().Grow().Pad(16).Gap(8))
         {
             using (Row().Gap(12))
             {
                 Text($"{rows} rows, count {_count}");
-                Button(BumpCommand, "Bump", ButtonKind.Primary);
+                Button("Bump", BumpCommand, ButtonKind.Primary);
             }
 
             using (Column().Grow().Gap(4).Scroll(ScrollMode.Vertical).Scrollbars())
             {
                 for (int row = 0; row < rows; row++)
                 {
-                    using (Row(id: row).Gap(8).Pad(8, 4).Fill(theme.Surface).Radius(6))
+                    using (Row(id: row).Gap(8).PadX(8).PadY(4).Fill(theme.Surface).Radius(6))
                     {
                         Text($"Row {row}").Grow();
                         Text($"{row * 7 % 1000}").TextColor(theme.MutedText);

@@ -166,7 +166,7 @@ public sealed partial class MenusPage : GalleryView
             using (Column().FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
             {
                 using (Row()
-                    .FillWidth().Pad(6, 4)
+                    .FillWidth().PadX(6).PadY(4)
                     .Fill(StageFill()).BorderBottom(1, Colors.Border))
                 using (MenuBar(label: "Note").Pad(0).Fill(ColorF.Transparent))
                 {
@@ -481,7 +481,7 @@ public sealed partial class MenusPage : GalleryView
                 string reminder = _reminder < 0 ? "Remind me" : Reminders[_reminder];
                 Command toggleReminders = _reminderOpen ? CloseRemindersCommand : OpenRemindersCommand;
                 using (Row(role: Role.Button, label: reminder)
-                    .Pad(12, 8).Gap(8).ItemsCenter()
+                    .PadX(12).PadY(8).Gap(8).ItemsCenter()
                     .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
                     .Border(1, Colors.FieldBorder)
                     .OnClick(toggleReminders).Expanded(_reminderOpen))

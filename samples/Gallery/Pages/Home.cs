@@ -103,7 +103,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             using (Column().Grow().Gap(20))
             {
                 using (Row()
-                    .Pad(10, 5).Gap(6).ItemsCenter().SelfStart()
+                    .PadX(10).PadY(5).Gap(6).ItemsCenter().SelfStart()
                     .Fill(white.WithAlpha(0.18f)).Pill().Border(1, white.WithAlpha(0.25f)))
                 {
                     Icon(Look.Sparkle).Decorative().Size(13).TextColor(white);
@@ -187,7 +187,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     {
         float borderWidth = border.A > 0 ? 1 : 0;
         using (Row(id: key, role: Role.Button, label: label)
-            .Pad(20, 11).Gap(8).ItemsCenter()
+            .PadX(20).PadY(11).Gap(8).ItemsCenter()
             .Fill(fill).HoverFill(fill.Mix(text, 0.08f)).PressedFill(fill.Mix(text, 0.16f)).Pill()
             .Border(borderWidth, border)
             .OnClick(click))

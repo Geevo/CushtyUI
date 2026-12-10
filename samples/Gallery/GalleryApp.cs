@@ -333,7 +333,7 @@ public sealed partial class GalleryApp : ComponentApp
         using (Column().Grow().Pad(14).PadTop(18).Gap(14).Radius(Look.PanelRadius).Glass())
         {
             // The mark and the name.
-            using (Row().Pad(6, 2).Gap(12).ItemsCenter())
+            using (Row().PadX(6).PadY(2).Gap(12).ItemsCenter())
             {
                 using (Column().Decorative().Size(36).Center().Radius(11)
                     .LinearGradient(Colors.Accent, Look.Partner(_accent), 135)
@@ -358,12 +358,12 @@ public sealed partial class GalleryApp : ComponentApp
             {
                 Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_search, "Search pages", id: "search", label: "Search pages")
-                    .Grow().Pad(0, 6)
+                    .Grow().PadX(0).PadY(6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
                     Text("Ctrl K").Decorative()
-                        .Pad(6, 2)
+                        .PadX(6).PadY(2)
                         .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).Muted();
                 }
             }
@@ -397,7 +397,7 @@ public sealed partial class GalleryApp : ComponentApp
                 if (shown == 0)
                 {
                     Text("No page matches.")
-                        .Pad(10, 8)
+                        .PadX(10).PadY(8)
                         .FontSize(Look.Small).Muted();
                 }
             }
@@ -451,7 +451,7 @@ public sealed partial class GalleryApp : ComponentApp
         ColorF hoverFill = selected ? fill : Colors.Hover;
         ColorF iconColor = selected ? Colors.AccentText : Colors.MutedText;
         using (Row(id: key + 1, label: entry.Name)
-            .Pad(10, 8).Gap(11).ItemsCenter()
+            .PadX(10).PadY(8).Gap(11).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
             .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
         {

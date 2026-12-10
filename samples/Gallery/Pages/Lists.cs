@@ -377,7 +377,7 @@ public sealed partial class ListsPage : GalleryView
         using (Row().Gap(12).ItemsCenter())
         {
             using (Row()
-                .Width(320).Height(38).Pad(12, 0).Gap(8).ItemsCenter()
+                .Width(320).Height(38).PadX(12).Gap(8).ItemsCenter()
                 .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
             {
                 Icon(Look.Search).Decorative().Size(16).Muted();
@@ -437,7 +437,7 @@ public sealed partial class ListsPage : GalleryView
         {
             if (headed)
             {
-                using (Row().Height(LetterHeading).Pad(12, 0).ItemsEnd())
+                using (Row().Height(LetterHeading).PadX(12).ItemsEnd())
                 {
                     Text(last.AsSpan(0, 1)).FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
                 }
@@ -446,7 +446,7 @@ public sealed partial class ListsPage : GalleryView
             ColorF fill = selected ? Colors.Selection : ColorF.Transparent;
             ColorF hoverFill = selected ? Colors.Selection : Colors.Hover;
             using (Row()
-                .Height(PersonRow).FillWidth().Pad(12, 0).Gap(12).ItemsCenter()
+                .Height(PersonRow).FillWidth().PadX(12).Gap(12).ItemsCenter()
                 .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
                 .OnClick(PickPersonCommand(index)).Role(Role.Option, selected))
             {

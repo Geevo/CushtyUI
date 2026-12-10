@@ -111,7 +111,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
 
     private void ToolGap(int key)
     {
-        using (Column(id: key).Decorative().Pad(6, 0))
+        using (Column(id: key).Decorative().PadX(6))
         {
             Box().Width(1).Height(20).Fill(Colors.Border);
         }

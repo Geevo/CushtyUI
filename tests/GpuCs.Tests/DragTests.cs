@@ -74,7 +74,7 @@ internal sealed class DragApp : ComponentApp<DMsg>
                     }
 
                     Text(Names[id]).Id(id)
-                        .Height(30).Pad(8, 6)
+                        .Height(30).PadX(8).PadY(6)
                         .Fill(over ? Scenes.Accent : Scenes.Panel)
                         .Draggable(id).OnClick(new DMsg(DAct.Open, list, id))
                         .OnDrop(rowDrop).Disabled(id == DisabledId);
@@ -106,7 +106,7 @@ internal sealed class DragApp : ComponentApp<DMsg>
                 .Size(Drag.SourceSize.X, Drag.SourceSize.Y)
                 .Opacity(0.85f).Fill(Scenes.Accent))
             {
-                Text(Names[(int)Drag.Payload]).Pad(8, 6);
+                Text(Names[(int)Drag.Payload]).PadX(8).PadY(6);
             }
         }
     }

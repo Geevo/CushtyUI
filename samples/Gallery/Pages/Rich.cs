@@ -105,7 +105,7 @@ public sealed partial class RichPage : GalleryView
                     using (Row(id: i + 1).Gap(10).ItemsCenter())
                     {
                         Text(Shortcuts[i].Keys)
-                            .Pad(6, 2)
+                            .PadX(6).PadY(2)
                             .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).FontSize(Look.Caption).Bold();
                         Text(Shortcuts[i].Does).FontSize(Look.Small).Muted().Ellipsis();
                     }
@@ -154,7 +154,7 @@ public sealed partial class RichPage : GalleryView
             else
             {
                 using (Column()
-                    .Height(360).FillWidth().Pad(16, 12).ScrollY().Scrollbars()
+                    .Height(360).FillWidth().PadX(16).PadY(12).ScrollY().Scrollbars()
                     .Fill(Colors.Field).Radius(Colors.Radius).Border(1, Colors.FieldBorder).Selectable())
                 {
                     Element text = Text(_written).FontSize(Look.Small).Wrap().LineHeight(1.5f);
@@ -206,7 +206,7 @@ public sealed partial class RichPage : GalleryView
                 {
                     Text("On the clipboard").FontSize(Look.Caption).Bold().Muted();
                     using (Column()
-                        .Height(200).FillWidth().Pad(12, 10).ScrollY().Scrollbars()
+                        .Height(200).FillWidth().PadX(12).PadY(10).ScrollY().Scrollbars()
                         .Fill(Colors.Hover).Radius(Colors.Radius).Selectable())
                     {
                         Element raw = Text(Snippets[_snippet].Html)

@@ -28,7 +28,7 @@ internal sealed class SettingsApp : ComponentApp<SMsg>
         Switch("Dark mode", Dark, new SMsg(Act.Dark)).Id(2);
         Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
         TextField(Name, "Your name").Id(4).Width(200);
-        using (Row().Id(5).Width(200).Pad(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
+        using (Row().Id(5).Width(200).PadX(10).PadY(6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
             .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)))
         {
             Text(Fonts[Font]).Grow();
@@ -38,13 +38,13 @@ internal sealed class SettingsApp : ComponentApp<SMsg>
                 {
                     for (int i = 0; i < Fonts.Length; i++)
                     {
-                        Text(Fonts[i]).Id(i).Pad(8, 4).OnClick(new SMsg(Act.PickFont, i));
+                        Text(Fonts[i]).Id(i).PadX(8).PadY(4).OnClick(new SMsg(Act.PickFont, i));
                     }
                 }
             }
         }
 
-        Text("Save").Id(6).Pad(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
+        Text("Save").Id(6).PadX(14).PadY(7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
         Text("Saved").Id(7).Opacity(0); // invisible: dumped as hidden
     }
 

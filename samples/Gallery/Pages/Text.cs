@@ -146,16 +146,16 @@ public sealed partial class TextPage : GalleryView
             using (Column().Gap(8))
             {
                 Text("Aligned to the start")
-                    .FillWidth().Pad(10, 6)
+                    .FillWidth().PadX(10).PadY(6)
                     .Fill(Colors.Hover).Radius(8).TextAlign(TextAlign.Start);
                 Text("Centred")
-                    .FillWidth().Pad(10, 6)
+                    .FillWidth().PadX(10).PadY(6)
                     .Fill(Colors.Hover).Radius(8).TextAlign(TextAlign.Center);
                 Text("Aligned to the end")
-                    .FillWidth().Pad(10, 6)
+                    .FillWidth().PadX(10).PadY(6)
                     .Fill(Colors.Hover).Radius(8).TextAlign(TextAlign.End);
                 Text("A line far too long for the box it is in ends with an ellipsis, not off the edge")
-                    .FillWidth().Pad(10, 6)
+                    .FillWidth().PadX(10).PadY(6)
                     .Fill(Colors.Hover).Radius(8).Ellipsis();
             }
 
@@ -184,7 +184,7 @@ public sealed partial class TextPage : GalleryView
             {
                 Text(Scripts[i], id: i + 1)
                     .TextDirection(TextDirection.Auto)
-                    .Pad(12, 10)
+                    .PadX(12).PadY(10)
                     .Fill(Colors.Hover).Radius(Look.ControlRadius).FontSize(Look.Lead).Ellipsis();
             }
         }

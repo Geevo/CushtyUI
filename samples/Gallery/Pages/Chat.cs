@@ -649,7 +649,7 @@ public sealed partial class ChatPage : GalleryView
         ColorF hover = open ? Colors.Selection : Colors.Hover;
         ColorF ink = unread || open ? Colors.Text : Colors.MutedText;
         using (Row(id: key, role: Role.Tab, label: channel.Name)
-            .Height(34).FillWidth().Pad(8, 0).Gap(10).ItemsCenter()
+            .Height(34).FillWidth().PadX(8).Gap(10).ItemsCenter()
             .Fill(fill).HoverFill(hover).PressedFill(Colors.Pressed).Radius(8)
             .OnClick(OpenCommand(entry)).Selected(open))
         {
@@ -671,7 +671,7 @@ public sealed partial class ChatPage : GalleryView
             if (unread)
             {
                 Text($"{channel.Unread}", label: "unread")
-                    .Pad(7, 1)
+                    .PadX(7).PadY(1)
                     .Fill(Colors.Accent).Radius(9).Transition(Transition.Zoom()).FontSize(Look.Caption).Bold()
                     .TextColor(Colors.OnAccent);
             }
@@ -715,7 +715,7 @@ public sealed partial class ChatPage : GalleryView
                 {
                     ColorF shadow = new(0, 0, 0, 0.12f);
                     using (Row()
-                        .Pad(12, 6).Gap(8).ItemsCenter()
+                        .PadX(12).PadY(6).Gap(8).ItemsCenter()
                         .Fill(Colors.Surface).Radius(16).Border(1, Colors.Border).Shadow(0, 2, 8, shadow)
                         .Transition(Transition.Fade()).Pin(Align.Center, Align.Start, 0, 12))
                     {
@@ -737,7 +737,7 @@ public sealed partial class ChatPage : GalleryView
     // Who and what this is.
     private void Title(int key, Channel channel)
     {
-        using (Row(id: key).Height(60).FillWidth().Pad(20, 0).Gap(12).ItemsCenter())
+        using (Row(id: key).Height(60).FillWidth().PadX(20).Gap(12).ItemsCenter())
         {
             if (channel.Direct)
             {
@@ -788,7 +788,7 @@ public sealed partial class ChatPage : GalleryView
         ColorF ink = hasNew ? Colors.OnAccent : Colors.Text;
         ColorF shadow = new(0, 0, 0, 0.16f);
         using (Row(id: key, role: Role.Button, label: "Jump to latest")
-            .Pad(14, 8).Gap(8).ItemsCenter()
+            .PadX(14).PadY(8).Gap(8).ItemsCenter()
             .Fill(fill).HoverFill(hover).Radius(18).Border(1, border).Shadow(0, 2, 10, shadow)
             .Transition(Transition.Slide(TransitionEdge.Bottom))
             .OnClick(GoToLatestCommand).Pin(Align.Center, Align.End, 0, -14))
@@ -827,7 +827,7 @@ public sealed partial class ChatPage : GalleryView
             if (newDay)
             {
                 using (Row().Decorative()
-                    .FillWidth().Pad(20, 14).Gap(12).ItemsCenter())
+                    .FillWidth().PadX(20).PadY(14).Gap(12).ItemsCenter())
                 {
                     Box().Height(1).Grow().Fill(Colors.Border);
                     Text(Day(buffer, day)).FontSize(Look.Caption).Bold().Muted();
@@ -890,7 +890,7 @@ public sealed partial class ChatPage : GalleryView
             if (message.ReplyTo >= 0 && Find(channel, message.ReplyTo) is { } quoted)
             {
                 using (Row(role: Role.Link, label: "Go to the message replied to")
-                    .MaxWidth(520).Pad(10, 6).Gap(8)
+                    .MaxWidth(520).PadX(10).PadY(6).Gap(8)
                     .Fill(Colors.Track).HoverFill(Colors.Hover).Radius(8)
                     .OnClick(GoToQuotedCommand(message.ReplyTo)))
                 {
@@ -988,7 +988,7 @@ public sealed partial class ChatPage : GalleryView
         ColorF ink = mine ? Colors.Readable(Colors.Accent, tint) : Colors.Readable(Colors.MutedText, Colors.Track);
         string name = icon == Look.Heart ? "Love" : "Done";
         using (Row(id: key, role: Role.Button, label: name)
-            .Pad(8, 3).Gap(5).ItemsCenter()
+            .PadX(8).PadY(3).Gap(5).ItemsCenter()
             .Fill(fill).HoverFill(hover).Radius(12).Border(1, border).Transition(Transition.Zoom())
             .OnClick(click).Selected(mine))
         {
@@ -1052,7 +1052,7 @@ public sealed partial class ChatPage : GalleryView
                 using (Row().FillWidth().Pad(6).Gap(6).ItemsEnd())
                 {
                     TextField(channel.Draft, channel.Placeholder, id: "chat-box", label: "Message")
-                        .MaxHeight(140).Grow().Pad(8, 7)
+                        .MaxHeight(140).Grow().PadX(8).PadY(7)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(channel.Keys, ComposerKeyCommand);
                     bool empty = IsBlank(channel.Draft);
                     ColorF fill = empty ? Colors.Track : Colors.Accent;

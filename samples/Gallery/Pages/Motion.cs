@@ -94,7 +94,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 }
             }
 
-            Button("Send them all", SendAllPillsCommand).SelfStart();
+            Button("Send them all", SendAllPillsCommand);
             using (Row().PadLeft(12).Gap(32).ItemsCenter().WrapItems())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
@@ -110,7 +110,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                             .Animate(spec);
                     }
 
-                    Button("Send it", SendBallCommand, ButtonKind.Primary).SelfStart();
+                    Button("Send it", SendBallCommand, ButtonKind.Primary);
                 }
 
                 using (Column().Gap(10))
@@ -201,7 +201,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
         else if (_save == Saved)
         {
             using (Row(role: Role.Button, label: "Saved")
-                .Height(44).Pad(18, 0).Gap(8).ItemsCenter()
+                .Height(44).PadX(18).Gap(8).ItemsCenter()
                 .Fill(Colors.SuccessFill).Radius(22).Morph(7001)
                 .OnClick(ResetSaveCommand))
             {
@@ -385,7 +385,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 }
             }
 
-            Button("Move the shapes", MoveShapesCommand).SelfStart();
+            Button("Move the shapes", MoveShapesCommand);
         }
     }
 

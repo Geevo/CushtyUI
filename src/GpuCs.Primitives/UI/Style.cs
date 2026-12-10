@@ -151,6 +151,11 @@ public record struct LayoutStyle
     /// Not stretched, an auto-sized child is as wide as its content but no wider than the parent, as CSS fits
     /// it.</summary>
     public Align? AlignSelf;
+    /// <summary>
+    /// Kept at its content's width in a column that stretches its children, as a button is: at the column's start,
+    /// unless it fills (<c>FillWidth</c>) or places itself (<c>AlignSelf</c>, <c>SelfStretch</c>).
+    /// </summary>
+    public bool NaturalWidth;
     public Justify Justify;
     /// <summary>Taken out of flow and placed at <see cref="Offset"/> inside the parent's padding box.</summary>
     public bool Absolute;

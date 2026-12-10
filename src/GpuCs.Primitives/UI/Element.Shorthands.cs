@@ -74,6 +74,13 @@ public readonly partial struct Element<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> SelfEnd() => AlignSelf(Align.End);
 
+    /// <summary>
+    /// Stretches this element across its parent's cross axis (<see cref="Align.Stretch"/>): a button as wide as
+    /// its column, which a button isn't unless told.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> SelfStretch() => AlignSelf(Align.Stretch);
+
     /// <summary>Enables vertical scrolling (<see cref="ScrollMode.Vertical"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ScrollY() => Scroll(ScrollMode.Vertical);

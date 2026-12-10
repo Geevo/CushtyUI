@@ -71,7 +71,7 @@ public static partial class UiComponents
             .FillWidth()
             .Gap(8)
             .AlignItems(Align.Center)
-            .Pad(inAccordion ? 12 : 8, inAccordion ? 10 : 6)
+            .PadX(inAccordion ? 12 : 8).PadY(inAccordion ? 10 : 6)
             .HoverFill(theme.Hover)
             .PressedFill(theme.Pressed)
             .OnClick(toggle)
@@ -328,7 +328,7 @@ public static partial class UiComponents
                 if (toast.Action is { } action)
                 {
                     ui.Text(action, id: "gpu-cs.toast.action", role: Role.Button)
-                        .Pad(10, 5)
+                        .PadX(10).PadY(5)
                         .Radius(theme.Radius)
                         .Bold()
                         .TextColor(theme.AccentText)

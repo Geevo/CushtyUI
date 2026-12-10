@@ -42,7 +42,7 @@ internal sealed class InspectedApp : ComponentApp<InsMsg>
     private void Badge(Ui<InsMsg> ui)
     {
         BadgeLine = NextLine();
-        ui.Box().Id(3).Morph(5).Pad(12, 4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
+        ui.Box().Id(3).Morph(5).PadX(12).PadY(4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
             .Fill(new ColorF(1, 0, 0, 0.5f)).Label("Badge");
     }
 

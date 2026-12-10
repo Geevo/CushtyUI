@@ -372,7 +372,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                         _ => Text($"Pressed {_presses} times."),
                     };
                     pressed.Wrap().FontSize(Look.Small).Bold();
-                    Button("Press me", PressCommand, ButtonKind.Primary).SelfStart();
+                    Button("Press me", PressCommand, ButtonKind.Primary);
                 }
 
                 using (Column()
@@ -422,7 +422,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
 
     private void SwatchLabel(string label) =>
         Text(label)
-            .Pad(8, 4).SelfStart()
+            .PadX(8).PadY(4).SelfStart()
             .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).FontSize(Look.Small).Bold();
 
     private Container Edge(int key) =>

@@ -62,6 +62,26 @@ public class ElementTreeTests
         return tree.LayoutRect(id);
     }
 
+    // A column stretches its children across, but not one keeping its natural width, as a button is made: that one
+    // sits at the start at its own width, a row's children are as before, and SelfStretch or FillWidth widens it.
+    [Test]
+    public async Task AChildKeepingItsNaturalWidthIsNotStretchedAcrossAColumn()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        ui.Root.Pad(10);
+        ui.Box().Height(20).PadX(30).NaturalWidth();
+        ui.Box().Height(20).PadX(30).NaturalWidth().SelfStretch();
+        ui.Box().Height(20).PadX(30).NaturalWidth().FillWidth();
+        ui.Box().Height(20).PadX(30);
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(10, 10, 60, 20));
+        await Assert.That(Rect(tree, 1).Width).IsEqualTo(380);
+        await Assert.That(Rect(tree, 2).Width).IsEqualTo(380);
+        await Assert.That(Rect(tree, 3).Width).IsEqualTo(380);
+    }
+
     // PadX, PadY and the one-side setters change only their own sides, so they chain after Pad and each other:
     // PadY after PadX keeps the left and right, and PadTop after Pad keeps the other three.
     [Test]

@@ -604,7 +604,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
         Theme theme = ui.Theme;
         ColorF fill = primary ? theme.AccentFill : theme.RaisedSurface;
         Element<InspectorMsg> button = ui.Text(label, id: id)
-            .Pad(12, 6)
+            .PadX(12).PadY(6)
             .Radius(theme.Radius)
             .Fill(fill)
             .HoverFill(ColorF.Over(fill, theme.Hover))

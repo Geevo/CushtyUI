@@ -458,7 +458,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
         {
             string action = _profileLoading ? "Finish loading" : "Load again";
-            Button(action, ProfileLoadCommand).SelfStart();
+            Button(action, ProfileLoadCommand);
             using (Column(label: "Profile").MaxWidth(460).FillWidth().Gap(14).Busy(_profileLoading))
             {
                 if (_profileLoading)
@@ -1011,7 +1011,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : Compone
                 ColorF fill = picked ? theme.Selection : ColorF.Transparent;
                 ColorF hoverFill = picked ? theme.Selection : theme.Hover;
                 using (Row(id: i + 1, label: Look.AccentNames[i])
-                    .Pad(8, 6).Gap(12).AlignItems(Align.Center)
+                    .PadX(8).PadY(6).Gap(12).AlignItems(Align.Center)
                     .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
                     .OnClick(new WinMsg(PickAccent, i)).Role(Role.RadioButton, picked).RingsFocus())
                 {

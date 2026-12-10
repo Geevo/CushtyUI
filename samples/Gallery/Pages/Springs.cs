@@ -127,7 +127,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                 }
 
                 Text(Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"))
-                    .Pad(10, 6)
+                    .PadX(10).PadY(6)
                     .Fill(Colors.Hover).Radius(8).FontSize(Look.Small).Muted();
             }
 

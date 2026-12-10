@@ -27,7 +27,7 @@ public static partial class UiComponents
         return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(2)
-            .Pad(4, 3)
+            .PadX(4).PadY(3)
             .Fill(ui.Theme.Surface)
             .AlignItems(Align.Center)
             .Role(Role.MenuBar)
@@ -49,7 +49,7 @@ public static partial class UiComponents
     {
         Theme theme = ui.Theme;
         Element<TMsg> title = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Pad(10, 4)
+            .PadX(10).PadY(4)
             .Radius(theme.Radius)
             .OnClick(toggle)
             .Role(Role.MenuItem)
@@ -97,7 +97,7 @@ public static partial class UiComponents
         ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(MenuRowGap)
-            .Pad(10, 5)
+            .PadX(10).PadY(5)
             .Radius(ui.Theme.Radius - 2)
             .HoverFill(ui.Theme.Hover)
             .AlignItems(Align.Center)
@@ -198,7 +198,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         return ui.Text(heading, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Pad(10, 5)
+            .PadX(10).PadY(5)
             .FontSize(ui.Theme.FontSize - 2)
             .Bold()
             .TextColor(ui.Theme.MutedText)
@@ -214,7 +214,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> gap = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Pad(6, 4)
+            .PadX(6).PadY(4)
             .Role(Role.Decoration);
         using (ui.Open(gap))
         {

@@ -52,7 +52,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                 ColorF pressedTint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.34f : 0.22f);
                 ColorF tintText = Colors.Readable(Colors.Accent, tint);
                 using (Row(role: Role.Button, label: ButtonNames[3])
-                    .Pad(14, 7).Gap(8).ItemsCenter()
+                    .PadX(14).PadY(7).Gap(8).ItemsCenter()
                     .Fill(tint).HoverFill(hoverTint).PressedFill(pressedTint).Radius(Colors.Radius)
                     .OnClick(PressCommand(3)))
                 {
@@ -167,7 +167,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                         ColorF hoverFill = on ? Colors.Accent.Mix(Colors.Text, 0.1f) : Colors.Hover;
                         ColorF text = on ? Colors.OnAccent : Colors.Text;
                         using (Row(id: i + 1, label: Topics[i])
-                            .Pad(12, 6).Gap(6).ItemsCenter()
+                            .PadX(12).PadY(6).Gap(6).ItemsCenter()
                             .Fill(fill).HoverFill(hoverFill).Pill().Border(1, border).Animate(Colors.Spring)
                             .OnClick(ToggleTopicCommand(i)).Role(Role.Checkbox, on))
                         {

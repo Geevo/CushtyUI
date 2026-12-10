@@ -42,7 +42,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Row)
             .MinHeight(30)
-            .Pad(10, 4)
+            .PadX(10).PadY(4)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(theme.Radius)
@@ -84,7 +84,7 @@ public static partial class UiComponents
         Theme theme = ui.Theme;
         Element<TMsg> row = ui.Box(id: index + 1)
             .Direction(Axis.Row)
-            .Pad(8, 5)
+            .PadX(8).PadY(5)
             .Gap(8)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
@@ -265,7 +265,7 @@ public static partial class UiComponents
 
             FieldText(ui, state.Editor, state.Chips.Count == 0 ? placeholder : null, false, state, changed)
                 .Id(ChipTextKey)
-                .Pad(5, 2)
+                .PadX(5).PadY(2)
                 .MinWidth(60);
             ComboList(ui, state, suggestions, changed);
         }
@@ -324,7 +324,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(id: index, label: suggestion)
             .Direction(Axis.Row)
             .Height(ComboRowHeight)
-            .Pad(8, 0)
+            .PadX(8)
             .Gap(12)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
@@ -417,7 +417,7 @@ public static partial class UiComponents
         {
             using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: "Search commands")
                 .MinHeight(40)
-                .Pad(10, 0)
+                .PadX(10)
                 .Gap(8)
                 .AlignItems(Align.Center)
                 .Radius(MathF.Max(0, ui.Theme.Radius - 2))
@@ -447,7 +447,7 @@ public static partial class UiComponents
         {
             if (shownCommands.IsEmpty)
             {
-                ui.Text("No commands match", id: 2).Pad(10, 8).TextColor(ui.Theme.MutedText);
+                ui.Text("No commands match", id: 2).PadX(10).PadY(8).TextColor(ui.Theme.MutedText);
                 return;
             }
 
@@ -493,7 +493,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(id: index, label: command.Name)
             .Direction(Axis.Row)
             .Height(PaletteRowHeight)
-            .Pad(10, 0)
+            .PadX(10)
             .Gap(10)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
@@ -534,7 +534,7 @@ public static partial class UiComponents
             if (!command.Shortcut.IsNone)
             {
                 Span<char> keys = stackalloc char[32];
-                using (ui.Row(id: 5, role: Role.Decoration).Pad(6, 1).Radius(4).Border(1, theme.Border))
+                using (ui.Row(id: 5, role: Role.Decoration).PadX(6).PadY(1).Radius(4).Border(1, theme.Border))
                 {
                     ui.Text(keys[..command.Shortcut.Format(keys)], id: 1)
                         .FontSize(theme.FontSize - 2)

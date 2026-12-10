@@ -42,7 +42,7 @@ internal sealed class NoticesApp : ComponentApp<NoticeMsg>
                 {
                     using (BannerWithContent(NoticeKind.Info, Text, close, id: 1))
                     {
-                        Button("Restart", new NoticeMsg(Restart)).Id(1).Pad(10, 5);
+                        Button("Restart", new NoticeMsg(Restart)).Id(1).PadX(10).PadY(5);
                     }
                 }
                 else

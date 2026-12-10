@@ -273,7 +273,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     ColorF fill = i == 0 ? firstFill : StageFill();
                     float sides = ByWidth(GalleryApp.Wide, 6, 10);
                     using (Container tile = Column(id: i + 1).Decorative()
-                        .Pad(sides, 8).Gap(2)
+                        .PadX(sides).PadY(8).Gap(2)
                         .Fill(fill).Radius(10).Border(1, Colors.Border))
                     {
                         // A column below zero leaves the tile for the grid to place.
@@ -320,7 +320,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                 for (int i = 0; i < Tags.Length; i++)
                 {
                     Text(Tags[i], id: i + 1)
-                        .Pad(12, 6)
+                        .PadX(12).PadY(6)
                         .Fill(Colors.Surface).Pill().Border(1, Colors.Border).FontSize(Look.Small);
                 }
             }
@@ -541,7 +541,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
     private void Code(int key, ReadOnlySpan<char> code)
     {
         using (Row(id: key)
-            .Pad(12, 8).SelfStart()
+            .PadX(12).PadY(8).SelfStart()
             .Fill(StageFill()).Radius(8).Border(1, Colors.Border))
         {
             Text(code).FontSize(Look.Small).TextColor(Colors.AccentText).Selectable();

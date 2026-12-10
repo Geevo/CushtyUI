@@ -36,16 +36,16 @@ internal sealed class MenuApp : ComponentApp<MMsg>
         {
             Text("Save")
                 .Id(1)
-                .Pad(8, 4)
+                .PadX(8).PadY(4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Save))
                 .Shortcut(Keys.S, KeyModifiers.Ctrl)
                 .Disabled(SaveOff);
             TextField(Search).Id(2).Width(160).Label("Search");
-            Text("Find").Id(3).Pad(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
+            Text("Find").Id(3).PadX(8).PadY(4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
             Text("Find next")
                 .Id(4)
-                .Pad(8, 4)
+                .PadX(8).PadY(4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Find, 1))
                 .Shortcut(Keys.F3);
@@ -55,7 +55,7 @@ internal sealed class MenuApp : ComponentApp<MMsg>
         {
             for (int i = 0; i < Rows; i++)
             {
-                using (Row().Id(i).Height(28).Pad(8, 4).Fill(Scenes.Panel)
+                using (Row().Id(i).Height(28).PadX(8).PadY(4).Fill(Scenes.Panel)
                     .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3))
                 {
                     Text(Names[i]);
@@ -63,10 +63,10 @@ internal sealed class MenuApp : ComponentApp<MMsg>
                     {
                         using (ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)))
                         {
-                            Text("Archive").Id(1).Pad(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
+                            Text("Archive").Id(1).PadX(8).PadY(4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
                             Text("Delete")
                                 .Id(2)
-                                .Pad(8, 4)
+                                .PadX(8).PadY(4)
                                 .OnClick(new MMsg(MAct.Delete, i))
                                 .Shortcut(Keys.Delete);
                         }

@@ -331,7 +331,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         ColorF hoverFill = open ? Colors.Pressed : Colors.Hover;
         // Its button, left open for the caller's using to put its menu in.
         Container drop = Row(id: key, role: Role.Button, label: name)
-            .MinHeight(32).Pad(8, 4).Gap(6).ItemsCenter()
+            .MinHeight(32).PadX(8).PadY(4).Gap(6).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
             .Tooltip(name).OnClick(click).Expanded(open);
         if (value != null)
@@ -371,7 +371,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         ColorF fill = on ? Colors.Pressed : ColorF.Transparent;
         ColorF hoverFill = on ? Colors.Pressed : Colors.Hover;
         using (Container tool = Paragraph(id: key, role: Role.Button, label: name)
-            .MinWidth(32).MinHeight(32).Pad(8, 4)
+            .MinWidth(32).MinHeight(32).PadX(8).PadY(4)
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).FontSize(Look.Small)
             .TextAlign(TextAlign.Center)
             .Tooltip(name).OnClick(click).Checked(on))
@@ -400,7 +400,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
 
     private void ToolGap(int key)
     {
-        using (Column(id: key).Decorative().Pad(6, 0))
+        using (Column(id: key).Decorative().PadX(6))
         {
             Box().Width(1).Height(20).Fill(Colors.Border);
         }

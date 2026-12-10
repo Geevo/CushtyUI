@@ -96,7 +96,7 @@ public sealed partial class SettingsPage : GalleryView
     private void SelectedSection()
     {
         using (TabPanel(id: (int)_section, label: SectionNames[(int)_section])
-            .FillWidth().Grow().Pad(32, 28).Gap(22).ScrollY().Scrollbars()
+            .FillWidth().Grow().PadX(32).PadY(28).Gap(22).ScrollY().Scrollbars()
             .Transition(Transition.Fade()))
         {
             switch (_section)

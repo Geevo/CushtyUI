@@ -810,7 +810,7 @@ public sealed partial class StocksPage : GalleryView
             .Width(318).Pad(10).PadTop(16).Gap(10)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border))
         {
-            using (Row().Pad(8, 0).ItemsCenter())
+            using (Row().PadX(8).ItemsCenter())
             {
                 Text("Watchlist").Grow().FontSize(Look.Lead).Bold();
                 Text("8 stocks").FontSize(Look.Caption).Muted();
@@ -902,7 +902,7 @@ public sealed partial class StocksPage : GalleryView
         }
 
         // The row opened as it was made, either way; what both have is set here.
-        using (row.Height(60).Pad(10, 0).Gap(10).ItemsCenter().Radius(12).Morph(RowMorph + stock))
+        using (row.Height(60).PadX(10).Gap(10).ItemsCenter().Radius(12).Morph(RowMorph + stock))
         {
             using (Column().Share().Gap(2))
             {
@@ -921,10 +921,10 @@ public sealed partial class StocksPage : GalleryView
                 ColorF priceFill = flash == 0 ? tone.WithAlpha(0) : tone.WithAlpha(flashAlpha);
                 float percent = change / _prevClose[stock] * 100;
                 Text($"{Price(stock):N2}")
-                    .Pad(5, 1)
+                    .PadX(5).PadY(1)
                     .Fill(priceFill).Radius(5).Animate(Colors.Spring).Bold();
                 Text($"{percent:+0.00;−0.00}%")
-                    .Pad(6, 2)
+                    .PadX(6).PadY(2)
                     .Fill(tone.ReadableOn(Colors.OnAccent)).Radius(6).Animate(Colors.Spring).FontSize(Look.Caption)
                     .Bold().TextColor(Colors.OnAccent);
             }
@@ -970,7 +970,7 @@ public sealed partial class StocksPage : GalleryView
                     {
                         ColorF chip = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
                         Text(Symbols[stock])
-                            .Pad(8, 3)
+                            .PadX(8).PadY(3)
                             .Fill(chip).Radius(6).FontSize(Look.Caption).Bold()
                             .TextColor(Colors.Readable(Colors.Accent, chip));
                         Text(Names[stock]).FontSize(Look.Lead).Bold().Ellipsis();
@@ -1060,7 +1060,7 @@ public sealed partial class StocksPage : GalleryView
                     .BorderTop(1, Colors.MutedText.WithAlpha(0.8f)).BorderLine(BorderLine.Dashed);
                 bool covered = MathF.Abs(y - hoverY) < 22;
                 Text($"{_prevClose[stock]:N2}").Decorative()
-                    .Pad(6, 3).Absolute(plotW + 4, y - 11)
+                    .PadX(6).PadY(3).Absolute(plotW + 4, y - 11)
                     .Fill(Colors.Surface).Radius(5).Border(1, Colors.MutedText.WithAlpha(0.6f)).Opacity(covered ? 0 : 1)
                     .FontSize(Look.Caption).Bold().Muted()
                     .Tooltip("Previous close");
@@ -1095,7 +1095,7 @@ public sealed partial class StocksPage : GalleryView
                     .Size(12).Absolute(x - 6, y - 6)
                     .Fill(Colors.Surface).Radius(6).Border(3, tone);
                 Text($"{_chartShow[_hover]:N2}").Decorative()
-                    .Pad(6, 3).Absolute(plotW + 4, y - 11)
+                    .PadX(6).PadY(3).Absolute(plotW + 4, y - 11)
                     .Fill(tone).Radius(5).FontSize(Look.Caption).Bold().TextColor(Colors.OnAccent);
             }
 
@@ -1387,7 +1387,7 @@ public sealed partial class StocksPage : GalleryView
                 string side = _ordSell[order] ? "Sell" : "Buy";
                 string symbol = Symbols[_ordStock[order]];
                 using (Row(id: order + 1, role: Role.ListItem, label: "Open order")
-                    .FillWidth().Pad(10, 6).Gap(8).ItemsCenter()
+                    .FillWidth().PadX(10).PadY(6).Gap(8).ItemsCenter()
                     .Fill(Colors.Hover).Radius(8))
                 {
                     Text($"{side} {_ordQty[order]} {symbol} at {_ordLimit[order]:N2}")
@@ -1463,7 +1463,7 @@ public sealed partial class StocksPage : GalleryView
         using (Card(key, "Holdings", "Click a row to chart it. Values move with the price."))
         using (Column(role: Role.Table, label: "Holdings").FillWidth().Gap(2))
         {
-            using (Row().FillWidth().Pad(12, 6))
+            using (Row().FillWidth().PadX(12).PadY(6))
             {
                 for (int column = 0; column < HoldingHeads.Length; column++)
                 {
@@ -1490,7 +1490,7 @@ public sealed partial class StocksPage : GalleryView
                 double gain = value - (_held[stock] * _cost[stock]);
                 ColorF fill = stock == _stock ? Colors.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
                 using (Row(id: 10 + stock, role: Role.TableRow, label: Names[stock])
-                    .FillWidth().Pad(12, 10).ItemsCenter()
+                    .FillWidth().PadX(12).PadY(10).ItemsCenter()
                     .Fill(fill).HoverFill(Colors.Hover).Radius(10)
                     .OnClick(SelectCommand(stock)))
                 {
@@ -1514,7 +1514,7 @@ public sealed partial class StocksPage : GalleryView
             if (shown == 0)
             {
                 Text("Nothing yet. Buy a stock and it shows here.")
-                    .Pad(12, 10)
+                    .PadX(12).PadY(10)
                     .FontSize(Look.Small).Muted();
             }
         }

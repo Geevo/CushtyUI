@@ -250,7 +250,7 @@ public class HoverFeedbackTests
                 .Id(2)
                 .Width(200)
                 .Height(30)
-                .Pad(10, 0)
+                .PadX(10)
                 .HoverFill(new ColorF(0.2f, 0.2f, 0.2f))
                 .OnClick(Msg.Inner)
                 .Tooltip("Font"))
@@ -260,12 +260,12 @@ public class HoverFeedbackTests
                 {
                     for (int i = 0; i < 5; i++)
                     {
-                        Text("Item").Id(i).Pad(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
+                        Text("Item").Id(i).PadX(8).PadY(6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
                     }
                 }
             }
 
-            Text("Reset").Id(5).Pad(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
+            Text("Reset").Id(5).PadX(14).PadY(7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
         }
         protected override void Update(UiContext ui, Msg message) { }
     }

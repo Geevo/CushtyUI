@@ -266,7 +266,7 @@ public class LayoutChecksTests
                 {
                     Text("Open an archive", id: 1, role: Role.Heading).FontSize(20).Bold();
                     using (Row(id: 2, role: Role.Alert, label: "The archive could not be opened")
-                        .Pad(12, 10).Gap(10)
+                        .PadX(12).PadY(10).Gap(10)
                         .Border(1, Colors.Error))
                     {
                         using (Column(id: 1).Gap(2))
@@ -397,7 +397,7 @@ public class LayoutChecksTests
                     // A wrapped added line, two lines tall, its number and text at its top.
                     using (Row(id: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
                     {
-                        Text($"{i + 1}", id: 1).Width(40).Pad(12, 0);
+                        Text($"{i + 1}", id: 1).Width(40).PadX(12);
                         Text("const total = clamp(12, 0, 999) + offset;", id: 2).Width(120).Wrap();
                     }
                 }
@@ -477,7 +477,7 @@ public class LayoutChecksTests
         protected override void Render()
         {
             using (Column(id: 1, role: Role.ScrollView, label: "Program.cs")
-                .Width(240).Height(120).Pad(0, 6).Scroll(ScrollMode.Both)
+                .Width(240).Height(120).PadY(6).Scroll(ScrollMode.Both)
                 .Fill(Colors.Surface).Border(1, Colors.Border))
             {
                 for (int line = 0; line < 2; line++)

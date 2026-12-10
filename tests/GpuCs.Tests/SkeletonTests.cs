@@ -17,7 +17,7 @@ public class SkeletonTests
         protected override void Render()
         {
             Root.Fill(Colors.Background);
-            using (Column(id: 1, label: "Profile").Pad(100, 60).Busy())
+            using (Column(id: 1, label: "Profile").PadX(100).PadY(60).Busy())
             {
                 Skeleton(id: 1).Size(60).Radius(30);
             }

@@ -1156,7 +1156,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer)
     {
-        Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).Pad(8, 5).Radius(6)
+        Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).PadX(8).PadY(5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
         desc.AnchorVisual = anchorVisualId;
@@ -2084,17 +2084,13 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Padding on every side.</summary>
+    /// <summary>
+    /// Padding on every side; <c>PadX</c>, <c>PadY</c>, <c>PadTop</c> and the rest then change only their own:
+    /// <c>.PadX(12).PadY(8)</c>, <c>.Pad(12).PadTop(16)</c>.
+    /// </summary>
     public Element<TMsg> Pad(float all)
     {
         Desc.Layout.Padding = Edges.All(all);
-        return this;
-    }
-
-    /// <summary>Padding left and right, then top and bottom.</summary>
-    public Element<TMsg> Pad(float horizontal, float vertical)
-    {
-        Desc.Layout.Padding = Edges.Symmetric(horizontal, vertical);
         return this;
     }
 
@@ -2218,6 +2214,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> AlignSelf(Align align)
     {
         Desc.Layout.AlignSelf = align;
+        return this;
+    }
+
+    /// <summary>
+    /// Keeps this element at its content's width in a column that stretches its children, at the column's start, as
+    /// a button is made; <c>FillWidth()</c> or <c>SelfStretch()</c> stretches it again.
+    /// </summary>
+    public Element<TMsg> NaturalWidth()
+    {
+        Desc.Layout.NaturalWidth = true;
         return this;
     }
 

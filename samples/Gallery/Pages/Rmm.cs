@@ -909,7 +909,7 @@ public sealed partial class RmmPage : GalleryView
             .Height(480).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border).Clip())
         {
-            using (Row().FillWidth().Pad(14, 10).Gap(12).ItemsCenter())
+            using (Row().FillWidth().PadX(14).PadY(10).Gap(12).ItemsCenter())
             {
                 Text("Devices").FontSize(Look.Lead).Bold();
                 Text($"{_rowCount} shown").Grow().FontSize(Look.Caption).Muted();
@@ -922,12 +922,12 @@ public sealed partial class RmmPage : GalleryView
                 }
 
                 using (Row()
-                    .Width(230).Height(36).Pad(10, 0).Gap(8).ItemsCenter()
+                    .Width(230).Height(36).PadX(10).Gap(8).ItemsCenter()
                     .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
                 {
                     Icon(Look.Search).Decorative().Size(16).Muted();
                     TextField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
-                        .Grow().Pad(0, 6)
+                        .Grow().PadX(0).PadY(6)
                         .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
                         .OnChange(SearchChangedCommand);
                 }
@@ -1124,7 +1124,7 @@ public sealed partial class RmmPage : GalleryView
 
             Command menuClick = _scriptMenu ? CloseScriptMenuCommand : OpenScriptMenuCommand;
             using (Row(role: Role.Button, label: "Run script")
-                .Height(36).Pad(12, 0).Gap(6).ItemsCenter()
+                .Height(36).PadX(12).Gap(6).ItemsCenter()
                 .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
                 .Border(1, Colors.FieldBorder)
                 .OnClick(menuClick).Disabled(!online || busy).Expanded(_scriptMenu))
@@ -1156,7 +1156,7 @@ public sealed partial class RmmPage : GalleryView
             if (device.NeedsReboot)
             {
                 using (Row()
-                    .Pad(10, 6).Gap(6).ItemsCenter()
+                    .PadX(10).PadY(6).Gap(6).ItemsCenter()
                     .Fill(Colors.Warning.WithAlpha(0.14f)).Radius(8))
                 {
                     Icon(Look.Revert).Decorative().Size(14).TextColor(Colors.Warning);
@@ -1269,7 +1269,7 @@ public sealed partial class RmmPage : GalleryView
         };
         ColorF fill = colour.WithAlpha(0.14f);
         using (Row(id: key)
-            .Pad(11, 5).Gap(7).ItemsCenter()
+            .PadX(11).PadY(5).Gap(7).ItemsCenter()
             .Fill(fill).Radius(14).Animate(Colors.Spring))
         {
             Box().Decorative().Size(8).Fill(colour).Radius(4);
@@ -1287,7 +1287,7 @@ public sealed partial class RmmPage : GalleryView
         }
 
         using (Column(id: key)
-            .FillWidth().Pad(14, 12).Gap(8)
+            .FillWidth().PadX(14).PadY(12).Gap(8)
             .Fill(Colors.Accent.WithAlpha(0.08f)).Radius(10).Border(1, Colors.Accent.WithAlpha(0.25f)))
         {
             using (Row().Gap(10).ItemsCenter())
@@ -1331,7 +1331,7 @@ public sealed partial class RmmPage : GalleryView
     private void Chart(int key, PlotSeries series, string name, string label, float now)
     {
         ColorF tone = float.IsNaN(now) ? Colors.MutedText : LoadColour(now);
-        using (Column(id: key).Share().Pad(14, 12).Gap(8).Radius(10).Border(1, Colors.Border))
+        using (Column(id: key).Share().PadX(14).PadY(12).Gap(8).Radius(10).Border(1, Colors.Border))
         {
             using (Row().FillWidth().ItemsCenter())
             {
@@ -1497,7 +1497,7 @@ public sealed partial class RmmPage : GalleryView
                 ColorF badgeInk = open == 0 ? Colors.MutedText : Colors.Readable(Colors.Error, errorTint);
                 Text("Alerts").FontSize(Look.Lead).Bold();
                 Text($"{open}")
-                    .Pad(7, 2)
+                    .PadX(7).PadY(2)
                     .Fill(badgeFill).Radius(9).FontSize(Look.Caption).Bold().TextColor(badgeInk)
                     .Tooltip("Open alerts");
                 Spacer();
@@ -1515,7 +1515,7 @@ public sealed partial class RmmPage : GalleryView
 
                 if (_alertCount == 0)
                 {
-                    using (Column().FillWidth().Pad(0, 40).Gap(8).ItemsCenter())
+                    using (Column().FillWidth().PadY(40).Gap(8).ItemsCenter())
                     {
                         Icon(Look.Check).Decorative().Size(28).TextColor(Colors.Success);
                         Text("All clear").Bold();

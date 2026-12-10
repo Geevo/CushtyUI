@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
   </ItemGroup>
 </Project>

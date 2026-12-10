@@ -493,7 +493,7 @@ public class ScrollAndFocusTests
         var (tree, ui, sink) = ScrollChainAndHoverTests.Make();
         ui.Reset(400, 300);
         ui.Root.AlignItems(Align.Start);
-        using (ui.Row().Id(1).Width(240).Pad(10, 0).Border(1, ColorF.White).RingsFocus())
+        using (ui.Row().Id(1).Width(240).PadX(10).Border(1, ColorF.White).RingsFocus())
         {
             ui.Box().Id(1).Size(16, 16);
             ui.TextField(new TextEditor(), "Search").Id(2).Grow().Border(0, ColorF.Transparent);

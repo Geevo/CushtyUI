@@ -173,7 +173,7 @@ public class ColourTests
             {
                 Box(id: 2).Height(50).FillWidth().Fill(banner);
                 Box(id: 3).FillWidth().Grow().Fill(Colors.Background);
-                using (Row(id: 4).Height(40).FillWidth().Pad(12, 0).AlignItems(Align.Center).Absolute(0, 0))
+                using (Row(id: 4).Height(40).FillWidth().PadX(12).AlignItems(Align.Center).Absolute(0, 0))
                 {
                     Text("Northwind Code").TextColor(new ColorF(1, 1, 1, 1));
                 }

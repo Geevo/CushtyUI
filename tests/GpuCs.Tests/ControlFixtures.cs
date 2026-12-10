@@ -159,13 +159,13 @@ internal static class ControlFixtures
                     {
                         for (int i = 0; i < 5; i++)
                         {
-                            Text("Item").Id(i).Pad(8, 6).OnClick(Msg.Inner);
+                            Text("Item").Id(i).PadX(8).PadY(6).OnClick(Msg.Inner);
                         }
                     }
                 }
             }
 
-            Text("Reset").Id(5).Pad(14, 7).OnClick(Msg.None);
+            Text("Reset").Id(5).PadX(14).PadY(7).OnClick(Msg.None);
         }
         protected override void Update(UiContext ui, Msg message)
         {

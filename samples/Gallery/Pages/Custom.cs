@@ -480,13 +480,13 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 if (lettered)
                 {
                     Text(Letters[letter], id: 100 + letter, role: Role.Heading)
-                        .FillWidth().Height(LetterHeight).Pad(14, 0)
+                        .FillWidth().Height(LetterHeight).PadX(14)
                         .FontSize(Look.Small).Bold().TextColor(Colors.AccentText).Fill(Colors.Hover);
                 }
 
                 for (int count = NamesUnder(letter); count > 0; count--)
                 {
-                    Text(Names[name], id: name + 1).FillWidth().Height(NameHeight).Pad(14, 0);
+                    Text(Names[name], id: name + 1).FillWidth().Height(NameHeight).PadX(14);
                     name++;
                 }
             }
@@ -573,7 +573,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             Text("Steppers and grip").FontSize(Look.Small).Bold();
             using (NameList("Names, steppers and grip", scroll, PaneWidth - BarWidth))
             using (Column()
-                .Absolute(PaneWidth - BarWidth - 1, 1).Size(BarWidth, PaneHeight - 2).Pad(0, 2)
+                .Absolute(PaneWidth - BarWidth - 1, 1).Size(BarWidth, PaneHeight - 2).PadY(2)
                 .Fill(Colors.Hover))
             {
                 Stepper(1, "Up", -90, StepNamesCommand(-1));
@@ -1041,7 +1041,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     for (int i = 0; i < _fetched.Length; i++)
                     {
                         using (Row(id: 1 + i, role: Role.ListItem, label: _fetched[i])
-                            .Height(36).FillWidth().Pad(10, 0).Gap(10).ItemsCenter()
+                            .Height(36).FillWidth().PadX(10).Gap(10).ItemsCenter()
                             .HoverFill(Colors.Hover).Radius(8).Transition(Transition.Slide(TransitionEdge.Bottom)))
                         {
                             Icon(Look.Check).Decorative().Size(16).TextColor(Colors.Success);
