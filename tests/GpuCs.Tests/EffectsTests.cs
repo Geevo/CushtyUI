@@ -296,11 +296,11 @@ public class EffectsTests
         {
             using (var list = ui.Column().Id(1).Grow().Virtualize(500, 32))
             {
-                foreach (int i in list.RowsOnScreen)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    using (ui.Row().Id(i).Height(32).Gap(8).Pad(4))
+                    using (ui.Row().Id(row).Height(32).Gap(8).Pad(4))
                     {
-                        ui.Icon(Icons.All[i % Icons.All.Length])
+                        ui.Icon(Icons.All[row % Icons.All.Length])
                             .Size(24, 24)
                             .TextColor(Scenes.Accent)
                             .Role(Role.Decoration);

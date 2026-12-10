@@ -228,7 +228,7 @@ public sealed partial class InboxPage : GalleryView
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
         bool narrow = Below(GalleryApp.Wide);
         using (Column(role: Role.Group, label: "Folders")
-            .Width(narrow ? 62 : 180).FillHeight().Pad(12, 16, 12, 12).Gap(2)
+            .Width(narrow ? 62 : 180).FillHeight().Pad(12).PadTop(16).Gap(2)
             .Fill(StageFill()))
         {
             if (!narrow)
@@ -287,7 +287,7 @@ public sealed partial class InboxPage : GalleryView
     {
         using (Column().Width(ByWidth(GalleryApp.Wide, 300, 410)).FillHeight())
         {
-            using (Row().FillWidth().Pad(14, 14, 14, 10).Gap(10).ItemsCenter())
+            using (Row().FillWidth().Pad(14).PadBottom(10).Gap(10).ItemsCenter())
             {
                 using (Row()
                     .Height(36).Grow().Pad(10, 0).Gap(8).ItemsCenter()
@@ -308,7 +308,7 @@ public sealed partial class InboxPage : GalleryView
 
             Text($"{_shown:N0} shown").Pad(18, 0).FontSize(Look.Caption).Muted();
             using (Container list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
-                .FillWidth().Grow().Pad(8, 6, 8, 8).Gap(2).Scrollbars()
+                .FillWidth().Grow().Pad(8).PadTop(6).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
             {
                 foreach (int row in list.RowsOnScreen)
@@ -352,7 +352,7 @@ public sealed partial class InboxPage : GalleryView
         ColorF hoverFill = open ? Colors.Selection : Colors.Hover;
         ColorF under = open ? Colors.Selection : default;
         using (Row(id: MailRowKey + row, label: MailFirst[first])
-            .Height(MailRowHeight - 2).FillWidth().Pad(10, 0, 8, 0).Gap(10).ItemsCenter()
+            .Height(MailRowHeight - 2).FillWidth().PadLeft(10).PadRight(8).Gap(10).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
             .OnClick(OpenMessageCommand(mail))
             .Role(Role.Option, open)
@@ -467,7 +467,7 @@ public sealed partial class InboxPage : GalleryView
 
             Divider();
             using (Column()
-                .FillWidth().Grow().Pad(28, 22, 28, 28).Gap(18).ScrollY()
+                .FillWidth().Grow().Pad(28).PadTop(22).Gap(18).ScrollY()
                 .Scrollbars())
             {
                 string topic = MailTopics[MailTopicOf(mail)];

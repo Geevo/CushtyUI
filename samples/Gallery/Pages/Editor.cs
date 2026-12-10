@@ -495,7 +495,7 @@ public sealed partial class EditorPage : GalleryView
         int gap = dragged == null ? -1 : DropSlot(drop, _documents.IndexOf(dragged));
 
         using (Row(role: Role.TabList, label: "Documents")
-            .FillWidth().Pad(8, 2, 8, 6).Gap(4).ItemsCenter().OnDrop(drop))
+            .FillWidth().PadX(8).PadTop(2).PadBottom(6).Gap(4).ItemsCenter().OnDrop(drop))
         {
             int shown = 0;
             for (int i = 0; i <= _documents.Count; i++)
@@ -524,7 +524,7 @@ public sealed partial class EditorPage : GalleryView
                 float borderWidth = selected ? 1 : 0;
                 ColorF border = selected ? Colors.Border : ColorF.Transparent;
                 using (Row(id: 10 + doc.Id, label: doc.Name)
-                    .Height(32).MaxWidth(220).Pad(12, 0, 6, 0).Gap(6).ItemsCenter()
+                    .Height(32).MaxWidth(220).PadLeft(12).PadRight(6).Gap(6).ItemsCenter()
                     .Fill(fill).HoverFill(hoverFill).Radius(8).Border(borderWidth, border).Morph(TabMorph + doc.Id)
                     .OnClick(SelectTabCommand(i))
                     .Role(Role.Tab, selected)
@@ -582,7 +582,7 @@ public sealed partial class EditorPage : GalleryView
         DragState drag = _app.Drag;
         using (DragPreview())
         using (Row()
-            .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).Pad(12, 0, 6, 0).Gap(6)
+            .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).PadLeft(12).PadRight(6).Gap(6)
             .ItemsCenter()
             .Fill(Colors.Background).Radius(8).Lifted().Morph(TabMorph + doc.Id))
         {
@@ -704,10 +704,10 @@ public sealed partial class EditorPage : GalleryView
         using (Column().Fill(tint))
         {
             Text("OUTLINE").Decorative()
-                .Pad(16, 14, 12, 8)
+                .PadLeft(16).PadRight(12).PadTop(14).PadBottom(8)
                 .FontSize(Look.Caption - 1).Bold().Muted();
             using (Column(role: Role.Tree, label: "Outline")
-                .FillWidth().Grow().Pad(8, 0, 8, 12).Gap(1).ScrollY())
+                .FillWidth().Grow().PadX(8).PadBottom(12).Gap(1).ScrollY())
             {
                 float selectedAlpha = Colors.IsDark ? 0.20f : 0.11f;
                 for (int i = 0; i < _headCount; i++)
@@ -732,7 +732,7 @@ public sealed partial class EditorPage : GalleryView
                     float textSize = top ? Look.Small + 0.5f : Look.Small;
                     ColorF textColor = top || selected ? Colors.Text : Colors.MutedText;
                     using (Row(id: id + 1)
-                        .FillWidth().Pad(indent, 6, 8, 6).Gap(8).ItemsCenter()
+                        .FillWidth().PadLeft(indent).PadRight(8).PadY(6).Gap(8).ItemsCenter()
                         .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(7)
                         .OnClick(GoToHeadingCommand(id)).Role(Role.TreeItem, selected))
                     {
@@ -765,7 +765,7 @@ public sealed partial class EditorPage : GalleryView
             RichTextEditor(
                 doc.State, ChangedCommand, _toolbar.LinkKeyCommand, style, "Start writing…", id: doc.Key,
                 label: doc.Name)
-                .FillWidth().Grow().Pad(48, 28, 48, 64)
+                .FillWidth().Grow().PadX(48).PadTop(28).PadBottom(64)
                 .Fill(ColorF.Transparent).Radius(0).Border(0, ColorF.Transparent).Spellcheck()
                 .OnContextMenu(OpenContextMenuCommand);
         }

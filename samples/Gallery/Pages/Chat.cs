@@ -601,10 +601,10 @@ public sealed partial class ChatPage : GalleryView
     private void Sidebar(int key)
     {
         using (Column(id: key, role: Role.Group, label: "Conversations")
-            .Width(248).FillHeight().Pad(12, 16, 12, 12).Gap(2)
+            .Width(248).FillHeight().Pad(12).PadTop(16).Gap(2)
             .Fill(Colors.Background.WithAlpha(0.5f)))
         {
-            using (Row().FillWidth().Pad(6, 0, 6, 12).Gap(10).ItemsCenter())
+            using (Row().FillWidth().PadX(6).PadBottom(12).Gap(10).ItemsCenter())
             {
                 ColorF logoFrom = ColorF.FromRgb(0x14A894).ReadableOn(ColorF.White);
                 ColorF logoTo = ColorF.FromRgb(0x4F8CFF).ReadableOn(ColorF.White);
@@ -623,7 +623,7 @@ public sealed partial class ChatPage : GalleryView
             }
 
             Text("CHANNELS")
-                .Pad(8, 8, 8, 4)
+                .Pad(8).PadBottom(4)
                 .FontSize(Look.Caption - 1).Bold().Muted();
             for (int i = 0; i < 4; i++)
             {
@@ -631,7 +631,7 @@ public sealed partial class ChatPage : GalleryView
             }
 
             Text("DIRECT MESSAGES")
-                .Pad(8, 16, 8, 4)
+                .PadX(8).PadTop(16).PadBottom(4)
                 .FontSize(Look.Caption - 1).Bold().Muted();
             for (int i = 4; i < _channels.Length; i++)
             {
@@ -702,12 +702,12 @@ public sealed partial class ChatPage : GalleryView
             using (Column().FillWidth().Grow())
             {
                 using (Container list = Column(id: "chat-list", role: Role.List, label: "Messages")
-                    .FillWidth().Grow().Pad(0, 12, 0, 8).Scrollbars()
+                    .FillWidth().Grow().PadTop(12).PadBottom(8).Scrollbars()
                     .Virtualize(channel.Rows, EdgesCommand).StickToEnd())
                 {
-                    foreach (int i in list.RowsOnScreen)
+                    foreach (int row in list.RowsOnScreen)
                     {
-                        MessageRow(channel, i);
+                        MessageRow(channel, row);
                     }
                 }
 
@@ -841,13 +841,13 @@ public sealed partial class ChatPage : GalleryView
             ColorF hover = lit ? flash : Colors.Hover;
             float top = follows ? 2 : 8;
             using (Row(role: Role.ListItem, label: message.Text)
-                .FillWidth().Pad(20, top, 20, 2).Gap(12).ItemsStart()
+                .FillWidth().PadX(20).PadTop(top).PadBottom(2).Gap(12).ItemsStart()
                 .Fill(fill).HoverFill(hover).Animate(Colors.Spring))
             {
                 if (follows)
                 {
                     Text(Time(buffer, message.At))
-                        .Width(36).Pad(0, 2, 0, 0)
+                        .Width(36).PadTop(2)
                         .FontSize(Look.Caption - 1).Muted().TextAlign(TextAlign.End).ShowOnHover();
                 }
                 else
@@ -908,7 +908,7 @@ public sealed partial class ChatPage : GalleryView
             int checks = message.Checks + (message.MyCheck ? 1 : 0);
             if (hearts + checks > 0)
             {
-                using (Row().Pad(0, 2, 0, 0).Gap(6))
+                using (Row().PadTop(2).Gap(6))
                 {
                     Command heart = ToggleHeartCommand(message.Id);
                     Command check = ToggleCheckCommand(message.Id);
@@ -947,7 +947,7 @@ public sealed partial class ChatPage : GalleryView
 
     private void StartOfChannel(Channel channel)
     {
-        using (Column().FillWidth().Pad(20, 20, 20, 10).Gap(6))
+        using (Column().FillWidth().Pad(20).PadBottom(10).Gap(6))
         {
             if (channel.Direct)
             {
@@ -1010,7 +1010,7 @@ public sealed partial class ChatPage : GalleryView
 
     private void Composer(int key, Channel channel)
     {
-        using (Column(id: key).FillWidth().Pad(20, 0, 20, 16).Gap(6))
+        using (Column(id: key).FillWidth().PadX(20).PadBottom(16).Gap(6))
         {
             // Who is typing, in this channel.
             using (Row().Height(20).FillWidth().Gap(6).ItemsCenter())
@@ -1037,7 +1037,7 @@ public sealed partial class ChatPage : GalleryView
                 if (_replyTo >= 0 && Find(channel, _replyTo) is { } quoted)
                 {
                     using (Row()
-                        .FillWidth().Pad(12, 8, 6, 0).Gap(8).ItemsCenter()
+                        .FillWidth().PadLeft(12).PadRight(6).PadTop(8).Gap(8).ItemsCenter()
                         .Transition(Transition.Fade()))
                     {
                         Icon(Look.Undo).Decorative().Size(14).TextColor(Colors.AccentText);

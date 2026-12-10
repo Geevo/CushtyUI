@@ -56,9 +56,9 @@ public class VirtualListTests
             ui.Text("Header");                                   // a sibling with no id before the list
             using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row))
             {
-                foreach (int i in list.RowsOnScreen)
+                foreach (int item in list.RowsOnScreen)
                 {
-                    ui.Text($"Row {i}").Id(i).Fill(ColorF.White).HoverFill(ColorF.Black);
+                    ui.Text($"Row {item}").Id(item).Fill(ColorF.White).HoverFill(ColorF.Black);
                 }
             }
         }
@@ -76,9 +76,9 @@ public class VirtualListTests
                 ui.Text("Header");
                 using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row))
                 {
-                    foreach (int i in list.RowsOnScreen)
+                    foreach (int index in list.RowsOnScreen)
                     {
-                        ui.Text($"Row {i}").Id(i);
+                        ui.Text($"Row {index}").Id(index);
                     }
                 }
             }
@@ -261,9 +261,9 @@ public class VirtualListTests
                 ui.Text("Header");
                 using (var listElement = ui.Column().Id(1).Height(800).Virtualize(1000, Row))
                 {
-                    foreach (int i in listElement.RowsOnScreen)
+                    foreach (int item in listElement.RowsOnScreen)
                     {
-                        ui.Text($"Row {i}").Id(i);
+                        ui.Text($"Row {item}").Id(item);
                     }
                 }
             }
@@ -343,15 +343,15 @@ public class VirtualListTests
                 .Scrollbars()
                 .Role(Role.List)
                 .Label("Rows");
-            foreach (int i in list.RowsOnScreen)
+            foreach (int item in list.RowsOnScreen)
             {
-                Text($"Row {i}")
-                    .Id(1000 + i)
+                Text($"Row {item}")
+                    .Id(1000 + item)
                     .Height(40)
-                    .OnKey(_key, new SubMsg(1, i))
+                    .OnKey(_key, new SubMsg(1, item))
                     .Focusable()
                     .Role(Role.Option)
-                    .Label($"Row {i}");
+                    .Label($"Row {item}");
             }
         }
         protected override void Update(UiContext ui, SubMsg message)
@@ -488,9 +488,9 @@ public class VirtualListTests
             .Height(ListHeight)
             .Virtualize(count, Row)
             .VirtualHeaders(headed, headed.Length, Heading);
-        foreach (int i in list.RowsOnScreen)
+        foreach (int item in list.RowsOnScreen)
         {
-            ui.Text($"Row {i}").Id(i);
+            ui.Text($"Row {item}").Id(item);
         }
     }
 }

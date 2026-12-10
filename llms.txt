@@ -97,9 +97,9 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad(all | h, v | left, top, right, bottom | Edges) PadX PadY Margin Size Width
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad(all | h, v) PadX PadY PadTop PadBottom PadLeft PadRight Margin Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
-  (`.Pad(0, 8, 0, 0)` or `.Pad(new Edges(Top: 8))` for one side; `.Margin(new Edges(Top: 16))` for room above one child
+  (`.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its sides; `.Margin(new Edges(Top: 16))` for room above one child
   of a column, on top of its gap);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.

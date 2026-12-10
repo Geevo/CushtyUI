@@ -2115,13 +2115,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Padding on each side, left first as <see cref="Edges"/> takes them (not CSS's top first).</summary>
-    public Element<TMsg> Pad(float left, float top, float right, float bottom)
-    {
-        Desc.Layout.Padding = new Edges(left, top, right, bottom);
-        return this;
-    }
-
     public Element<TMsg> Gap(float gap)
     {
         Desc.Layout.Gap = gap;

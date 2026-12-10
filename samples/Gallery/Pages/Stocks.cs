@@ -807,7 +807,7 @@ public sealed partial class StocksPage : GalleryView
         int dragged = DraggedStock();
         int gap = dragged < 0 ? -1 : DropSlot(DropCommand, Array.IndexOf(_watch, dragged));
         using (Column(id: key)
-            .Width(318).Pad(10, 16, 10, 10).Gap(10)
+            .Width(318).Pad(10).PadTop(16).Gap(10)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border))
         {
             using (Row().Pad(8, 0).ItemsCenter())
@@ -851,7 +851,7 @@ public sealed partial class StocksPage : GalleryView
         float area = Colors.IsDark ? 0.3f : 0.2f;
         ColorF tone = UpDown(change);
         using (Column(id: key, role: Role.Group, label: "Market index")
-            .FillWidth().Pad(8, 14, 8, 6).Gap(8)
+            .FillWidth().PadX(8).PadTop(14).PadBottom(6).Gap(8)
             .BorderTop(1, Colors.Border))
         {
             using (Row().FillWidth().ItemsEnd())
@@ -863,7 +863,7 @@ public sealed partial class StocksPage : GalleryView
                 }
 
                 Text($"{arrow} {percent:+0.00;−0.00}%")
-                    .Pad(0, 0, 0, 3)
+                    .PadBottom(3)
                     .Animate(Colors.Spring).FontSize(Look.Small).Bold().TextColor(tone);
             }
 
@@ -980,7 +980,7 @@ public sealed partial class StocksPage : GalleryView
                     {
                         Text($"{shown:N2}").FontSize(40).Bold();
                         Text($"{arrow} {Math.Abs(change):N2} ({percent:+0.00;−0.00}%)")
-                            .Pad(0, 0, 0, 8)
+                            .PadBottom(8)
                             .Animate(Colors.Spring).FontSize(Look.Lead).Bold().TextColor(UpDown(change));
                     }
 
@@ -1334,7 +1334,7 @@ public sealed partial class StocksPage : GalleryView
                 }
             }
 
-            using (Column().FillWidth().Pad(0, 4, 0, 0).Gap(6))
+            using (Column().FillWidth().PadTop(4).Gap(6))
             {
                 using (TicketLine(1, "Market price"))
                 {

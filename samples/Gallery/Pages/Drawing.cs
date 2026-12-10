@@ -85,7 +85,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
         using (Card(2, "Shadows",
             "Offset, blur, spread and colour, as CSS's box-shadow, following the corners. "
             + "Press the last card to raise it."))
-        using (Row().Pad(4, 4, 4, 24).Gap(20).WrapItems(balance: true))
+        using (Row().Pad(4).PadBottom(24).Gap(20).WrapItems(balance: true))
         {
             for (int i = 0; i < Elevations.Length; i++)
             {

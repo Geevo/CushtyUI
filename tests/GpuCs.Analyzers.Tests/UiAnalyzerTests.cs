@@ -415,6 +415,46 @@ public class UiAnalyzerTests
         await Assert.That(found011[2]).StartsWith("This type hides the page's Row() call");
     }
 
+    // GPUCS013: a page's command taking the window's context, which its bare calls reach; a method that isn't a
+    // command, or a command on a class that isn't a page, keeps its parameter.
+    [Test]
+    public async Task ACommandGivenTheContextIsFound()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
+            private sealed class CopyPage : ComponentView<M>
+            {
+                [Command]
+                private void Copy(UiContext ui) { }
+
+                [Command]
+                private void Pick(UiContext ui, int row) { }
+
+                [Command]
+                private void Save() { }
+
+                private void Helper(UiContext ui) { }
+
+                protected override void Render()
+                {
+                }
+            }
+
+            private sealed class NotAPage
+            {
+                [Command]
+                private void Copy(UiContext ui) { }
+            }
+            """);
+
+        string[] found013 = [.. found
+            .Where(diagnostic => diagnostic.Id == "GPUCS013")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .Order()];
+        await Assert.That(found013.Length).IsEqualTo(2);
+        await Assert.That(found013[0]).StartsWith("Copy takes the window's context");
+        await Assert.That(found013[1]).StartsWith("Pick takes the window's context");
+    }
+
     // GPUCS012: a container kept in an Element local can't go in the using that closes it and has no RowsOnScreen.
     // Passing one where an element is asked for, or returning one after its using, is what the conversion is for.
     [Test]

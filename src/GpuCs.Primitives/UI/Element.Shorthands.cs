@@ -4,13 +4,47 @@ namespace GpuCs.UI;
 
 public readonly partial struct Element<TMsg>
 {
-    /// <summary>Horizontal padding only (left and right).</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> PadX(float horizontal) => Pad(horizontal, 0);
+    /// <summary>Padding left and right, the top and bottom left as they were: <c>.Pad(8).PadX(16)</c>.</summary>
+    public Element<TMsg> PadX(float horizontal)
+    {
+        Desc.Layout.Padding = Desc.Layout.Padding with { Left = horizontal, Right = horizontal };
+        return this;
+    }
 
-    /// <summary>Vertical padding only (top and bottom).</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> PadY(float vertical) => Pad(0, vertical);
+    /// <summary>Padding top and bottom, the left and right left as they were: <c>.PadX(16).PadY(8)</c>.</summary>
+    public Element<TMsg> PadY(float vertical)
+    {
+        Desc.Layout.Padding = Desc.Layout.Padding with { Top = vertical, Bottom = vertical };
+        return this;
+    }
+
+    /// <summary>Padding above, the other sides left as they were: <c>.Pad(12).PadTop(16)</c>.</summary>
+    public Element<TMsg> PadTop(float top)
+    {
+        Desc.Layout.Padding = Desc.Layout.Padding with { Top = top };
+        return this;
+    }
+
+    /// <summary>Padding below, the other sides left as they were.</summary>
+    public Element<TMsg> PadBottom(float bottom)
+    {
+        Desc.Layout.Padding = Desc.Layout.Padding with { Bottom = bottom };
+        return this;
+    }
+
+    /// <summary>Padding on the left, the other sides left as they were.</summary>
+    public Element<TMsg> PadLeft(float left)
+    {
+        Desc.Layout.Padding = Desc.Layout.Padding with { Left = left };
+        return this;
+    }
+
+    /// <summary>Padding on the right, the other sides left as they were.</summary>
+    public Element<TMsg> PadRight(float right)
+    {
+        Desc.Layout.Padding = Desc.Layout.Padding with { Right = right };
+        return this;
+    }
 
     /// <summary>Aligns children to the start of the cross axis (<see cref="Align.Start"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -104,7 +104,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
 
                 // Its path: from where it was (0) to where it's going (1) over a second and a half.
                 using (Column()
-                    .Height(150).FillWidth().Pad(0, 12, 0, 8)
+                    .Height(150).FillWidth().PadTop(12).PadBottom(8)
                     .Fill(Colors.Background).Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
                 {
                     // A line at the target, 1, on the 130 px plot under the 12 px padding.

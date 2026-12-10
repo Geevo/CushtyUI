@@ -288,7 +288,7 @@ public static partial class UiComponents
                 RichTextState cell = cells[column];
                 Container<TMsg> para = ui.Paragraph(id: column, role: header ? Role.ColumnHeader : Role.TableCell)
                     .Wrap()
-                    .Pad(new Edges(0, 8, 12, 8))
+                    .PadRight(12).PadY(8)
                     .TextAlign(table.Alignments[column])
                     .Font(header ? style.Bold : style.Regular)
                     .FontSize(size)
@@ -496,7 +496,7 @@ public static partial class UiComponents
         float indent = block.IsList ? block.Level * Ui<TMsg>.RichIndent : 0;
         Element<TMsg> row = ui.Box(id: state.BlockId(blockIndex))
             .Direction(Axis.Row)
-            .Pad(new Edges(indent, top, 0, 0))
+            .PadLeft(indent).PadTop(top)
             .AlignItems(Align.Start);
         if (block.IsList && !editable)
         {
@@ -509,7 +509,7 @@ public static partial class UiComponents
             {
                 ui.Text($"{state.ListNumber(blockIndex)}.", id: 1, role: Role.Decoration)
                     .Width(Ui<TMsg>.RichIndent)
-                    .Pad(new Edges(0, 0, 6, 0))
+                    .PadRight(6)
                     .TextAlign(TextAlign.End)
                     .Font(style.Regular)
                     .FontSize(size)
@@ -524,7 +524,7 @@ public static partial class UiComponents
                     .Height(MathF.Round(size * lineHeight))
                     .AlignItems(Align.Center)
                     .Justify(Justify.End)
-                    .Pad(new Edges(0, 0, 8, 0)))
+                    .PadRight(8))
                 {
                     Element<TMsg> bullet = ui.Box(id: 1).Size(dot, dot);
                     switch (block.Level % 3)
@@ -731,7 +731,7 @@ public static partial class UiComponents
             .Height(MathF.Round(size * lineHeight))
             .AlignItems(Align.Center)
             .Justify(Justify.End)
-            .Pad(new Edges(0, 0, 8, 0)))
+            .PadRight(8))
         {
             Element<TMsg> check = ui.Box(id: 1)
                 .Size(box, box)

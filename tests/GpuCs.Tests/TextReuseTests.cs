@@ -17,16 +17,16 @@ public class TextReuseTests
             Root.Fill(Colors.Background).Pad(20);
             using var list = Column().Id("list").Role(Role.List).Label("Rows")
                 .Height(400).Virtualize(Rows, 30).Scrollbars();
-            foreach (int i in list.RowsOnScreen)
+            foreach (int item in list.RowsOnScreen)
             {
-                using var row = Row().Id(1000 + i).Height(30).Gap(8);
-                Text($"f-{i:D5}");
-                for (int tag = 0; tag < i % 3; tag++)
+                using var row = Row().Id(1000 + item).Height(30).Gap(8);
+                Text($"f-{item:D5}");
+                for (int tag = 0; tag < item % 3; tag++)
                 {
                     Text("tag");
                 }
 
-                Text($"{i % 28 + 1} Nov 2025, {i % 24:D2}:{i % 60:D2}");
+                Text($"{item % 28 + 1} Nov 2025, {item % 24:D2}:{item % 60:D2}");
             }
         }
         protected override void Update(UiContext ui, SubMsg message) { }

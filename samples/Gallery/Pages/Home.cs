@@ -82,7 +82,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         ColorF to = Look.Partner(_app.Accent).ReadableOn(white, 7f);
         ColorF shadow = Colors.Accent.WithAlpha(Colors.IsDark ? 0.30f : 0.28f);
         using (Column()
-            .Pad(52, 52, 40, 52).Gap(40).AlignItems(align)
+            .Pad(52).PadRight(40).Gap(40).AlignItems(align)
             .Radius(28).Clip().Direction(direction).LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
         {
             // Light in the gradient, for the glass to bend: a bright pool, a dark one, and two rings.
@@ -117,7 +117,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                         + "and lists that scroll 100,000 rows without allocating a byte.")
                     .MaxWidth(500)
                     .FontSize(Look.Lead + 1).TextColor(white.WithAlpha(0.88f)).Wrap().LineHeight(1.5f);
-                using (Row().Pad(0, 8, 0, 0).Gap(12))
+                using (Row().PadTop(8).Gap(12))
                 {
                     ColorF darkAccent = Colors.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
                     PillButton(1, "Explore components", Look.Arrow, GoCommand(Page.Text), white, darkAccent);
@@ -230,7 +230,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     {
         using (Tile(key, icon))
         {
-            Text($"{value}").Pad(0, 8, 0, 0).FontSize(28).Bold();
+            Text($"{value}").PadTop(8).FontSize(28).Bold();
             Text(caption).FontSize(Look.Small).Muted();
         }
     }
@@ -239,7 +239,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     {
         using (Tile(2, Look.Wave))
         {
-            Text($"{_app.RenderStats.RenderCount + 1}").Pad(0, 8, 0, 0).FontSize(28).Bold();
+            Text($"{_app.RenderStats.RenderCount + 1}").PadTop(8).FontSize(28).Bold();
             Text("renders so far, this one too").FontSize(Look.Small).Muted().Wrap();
         }
     }
@@ -249,7 +249,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(3, Look.Bolt))
         {
             Text($"{_app.RenderStats.LastUpdateMs:0.00} ms")
-                .Pad(0, 8, 0, 0)
+                .PadTop(8)
                 .FontSize(28).Bold();
             Text("to build and lay out the last one")
                 .FontSize(Look.Small).Muted().Wrap();
@@ -261,7 +261,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(4, Look.Chip))
         {
             Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B")
-                .Pad(0, 8, 0, 0)
+                .PadTop(8)
                 .FontSize(28).Bold();
             Text("allocated by the last one").FontSize(Look.Small).Muted().Wrap();
         }
@@ -289,7 +289,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 Icon(Look.Arrow).Decorative().Size(16).Muted();
             }
 
-            Text(feature.Title).Pad(0, 6, 0, 0).FontSize(Look.Lead).Bold();
+            Text(feature.Title).PadTop(6).FontSize(Look.Lead).Bold();
             Text(feature.Text).FontSize(Look.Small).Muted().Wrap().LineHeight(1.45f);
         }
     }

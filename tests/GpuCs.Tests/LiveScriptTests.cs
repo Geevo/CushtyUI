@@ -20,9 +20,9 @@ public class LiveScriptTests
             TextField(Editor, "Field").Id(1).Width(300);
             using var list = Column().Id(2).Role(Role.List).Label("Rows")
                 .Height(300).Virtualize(1000, 30).Scrollbars();
-            foreach (int i in list.RowsOnScreen)
+            foreach (int row in list.RowsOnScreen)
             {
-                Text($"Row {i}").Id(i).Height(30);
+                Text($"Row {row}").Id(row).Height(30);
             }
         }
         protected override void Update(UiContext ui, LMsg msg) { }

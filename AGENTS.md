@@ -58,13 +58,13 @@ The loop for a page you wrote:
 
 ## The compiler finds the rest
 
-The analyzers (GPUCS001 to 012, in the README) run in every app's build. Fix what they report rather than
+The analyzers (GPUCS001 to 013, in the README) run in every app's build. Fix what they report rather than
 silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an element in a
 loop with no id, an icon button with no name, a lambda capturing a local in a render, a container with no `using`,
-an `if` round a setter that takes a bool or a nullable, page state named as a call (`Table`), a container kept as an
-`Element`. A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a `Container` (`Row()`, `Column()`,
-`Card()`, `Within(...)`) goes in one. A GPUCS100 warning means the build isn't on gpu-cs's own native
-libraries: in a worktree, link the checkout's `native/out`.
+an `if` round a setter that takes a bool or a nullable, page state named as a call (`Table`), a container kept as
+an `Element`, a command taking a `UiContext`. A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a
+`Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. A GPUCS100 warning means the build isn't on
+gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 
 ## Writing pages
 
@@ -86,7 +86,8 @@ libraries: in a worktree, link the checkout's `native/out`.
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
-- Padding is `.Pad(12)`, `.Pad(12, 8)`, `.PadX(12)` and `.PadY(8)`, one side `.Pad(new Edges(Top: 8))`. A fixed
+- Padding is `.Pad(12)`, `.Pad(12, 8)`, `.PadX(12)` and `.PadY(8)`, one side `.PadTop(8)`, and each after the
+  first changes only its sides: `.Pad(12).PadTop(16)`. A fixed
   value takes the short form (`.ItemsCenter()`, `.SelfStart()`, `.ScrollY()`, `.Muted()`), a value worked out
   from state the long one (`.AlignItems(align)`).
 - A layout that changes with the window: `Below(1200)` or `ByWidth(1200, narrow, wide)`, so `sweep`

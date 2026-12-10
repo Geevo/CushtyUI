@@ -49,7 +49,7 @@ public static partial class UiComponents
         Element<TMsg> bar = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(10)
-            .Pad(new Edges(24, 12, 16, 12))
+            .PadLeft(24).PadRight(16).PadY(12)
             .AlignItems(Align.Center)
             .Fill(theme.RaisedSurface)
             .Border(border, theme.Border)

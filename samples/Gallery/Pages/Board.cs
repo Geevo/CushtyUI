@@ -323,7 +323,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         }
 
         using (Column(id: column + 1, role: Role.Group, label: ColumnNames[column])
-            .Share().Pad(8, 12, 8, 8).Gap(10)
+            .Share().Pad(8).PadTop(12).Gap(10)
             .Fill(fill).Radius(Look.CardRadius).Border(1, border))
         {
             ColumnHeader(column, refuses, dot);

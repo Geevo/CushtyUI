@@ -296,7 +296,7 @@ public sealed partial class MenusPage : GalleryView
         };
         TextAlign align = (TextAlign)_note.Align;
         float size = NoteSizePx[_note.Size];
-        using (Column(id: key).MinHeight(190).FillWidth().Pad(28, 22, 28, 16).Gap(10).Fill(paper))
+        using (Column(id: key).MinHeight(190).FillWidth().PadX(28).PadTop(22).PadBottom(16).Gap(10).Fill(paper))
         {
             if (_note.Blank)
             {

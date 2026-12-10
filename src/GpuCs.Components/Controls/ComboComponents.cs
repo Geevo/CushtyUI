@@ -300,12 +300,11 @@ public static partial class UiComponents
                 .Control(state);
             using (list)
             {
-                VirtualWindow rows = list.RowsOnScreen;
                 ReadOnlySpan<char> typed = state.Editor.Text.Trim();
-                foreach (int i in rows)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    string? description = descriptions != null && i < descriptions.Count ? descriptions[i] : null;
-                    ComboRow(ui, state, suggestions[i], description, typed, i, changed);
+                    string? description = descriptions != null && row < descriptions.Count ? descriptions[row] : null;
+                    ComboRow(ui, state, suggestions[row], description, typed, row, changed);
                 }
             }
         }
@@ -469,13 +468,12 @@ public static partial class UiComponents
                 .Control(combo);
             using (list)
             {
-                VirtualWindow rows = list.RowsOnScreen;
                 ReadOnlySpan<char> query = state.Query.Text.Trim();
-                foreach (int i in rows)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    PaletteCommand<TMsg> found = commands[shownCommands[i]];
+                    PaletteCommand<TMsg> found = commands[shownCommands[row]];
                     bool recent = query.IsEmpty && state.IsRecent(found.Name, found.Group);
-                    PaletteRow(ui, state, found, query, i, recent, reserveIconColumn);
+                    PaletteRow(ui, state, found, query, row, recent, reserveIconColumn);
                 }
             }
         }

@@ -292,7 +292,7 @@ public static partial class UiComponents
         Element<TMsg> slot = ui.Box(id: toast.Id)
             .Direction(Axis.Column)
             .FillWidth()
-            .Pad(new Edges(ToastShadowRoom, 2, ToastShadowRoom, ToastShadowRoom))
+            .Pad(ToastShadowRoom).PadTop(2)
             .Clip()
             .Part(ControlPart.Toast, state, toast.Id);
         if (state.IsLeaving(index))
@@ -311,7 +311,7 @@ public static partial class UiComponents
                 .FillWidth()
                 .Gap(10)
                 .AlignItems(Align.Center)
-                .Pad(new Edges(12, 10, 6, 10))
+                .PadLeft(12).PadRight(6).PadY(10)
                 .Radius(8)
                 .Fill(theme.RaisedSurface)
                 .HoverFill(theme.RaisedSurface)

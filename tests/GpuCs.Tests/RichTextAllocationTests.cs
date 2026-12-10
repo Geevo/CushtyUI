@@ -153,11 +153,11 @@ public class RichTextAllocationTests
         {
             using (var list = ui.Column().Id(1).Grow().Virtualize(400, 64).Selectable())
             {
-                foreach (int i in list.RowsOnScreen)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    using (ui.Paragraph().Id(i).Height(64).Wrap().Pad(4))
+                    using (ui.Paragraph().Id(row).Height(64).Wrap().Pad(4))
                     {
-                        ui.Span($"Message {i} from ");
+                        ui.Span($"Message {row} from ");
                         ui.Span("Ada").Bold();
                         ui.Span(": the build is ");
                         ui.Span("green").TextColor(new ColorF(0.4f, 0.9f, 0.5f));

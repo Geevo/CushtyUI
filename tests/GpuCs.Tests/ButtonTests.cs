@@ -228,7 +228,7 @@ public class ButtonTests
             {
                 ui.Button("Change plan", Msg.None, ButtonKind.Primary).Id(1);
                 ui.Button("Cancel plan", Msg.None, ButtonKind.Destructive).Id(2);
-                ui.Button("Manage billing", Msg.None, ButtonKind.Link).Id(3).Pad(6, 4, 6, 4);
+                ui.Button("Manage billing", Msg.None, ButtonKind.Link).Id(3).Pad(6, 4);
             }
         })
         { Theme = dark ? Theme.Dark : Theme.Light };

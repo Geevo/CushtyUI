@@ -1476,7 +1476,7 @@ public sealed partial class RmmPage : GalleryView
     private void AlertsCard(int key)
     {
         using (Column(id: key, role: Role.Group, label: "Alerts")
-            .Width(340).Pad(16, 18, 16, 16).Gap(12)
+            .Width(340).Pad(16).PadTop(18).Gap(12)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border))
         {
             using (Row().FillWidth().Gap(8).ItemsCenter())

@@ -62,6 +62,27 @@ public class ElementTreeTests
         return tree.LayoutRect(id);
     }
 
+    // PadX, PadY and the one-side setters change only their own sides, so they chain after Pad and each other:
+    // PadY after PadX keeps the left and right, and PadTop after Pad keeps the other three.
+    [Test]
+    public async Task PaddingBySideChangesOnlyItsSides()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 300);
+        ui.Root.Pad(8).PadX(16).PadTop(2);
+        ui.Box().Height(20);
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(16, 2, 368, 20));
+
+        ui.Reset(400, 300);
+        ui.Root.PadX(12).PadY(4).PadRight(20).ItemsStart();
+        ui.Box().Height(20).Width(10);
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(12, 4, 10, 20));
+    }
+
     [Test]
     public async Task ColumnStacksChildrenWithPaddingAndGap()
     {
@@ -84,7 +105,7 @@ public class ElementTreeTests
     {
         var (tree, ui, _) = Make();
         ui.Reset(400, 300);
-        using (ui.Column().Pad(0, 8, 0, 0))
+        using (ui.Column().PadTop(8))
         {
             ui.Box().Height(10);
         }

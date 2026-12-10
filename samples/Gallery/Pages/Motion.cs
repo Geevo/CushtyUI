@@ -95,7 +95,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             }
 
             Button("Send them all", SendAllPillsCommand).SelfStart();
-            using (Row().Pad(12, 0, 0, 0).Gap(32).ItemsCenter().WrapItems())
+            using (Row().PadLeft(12).Gap(32).ItemsCenter().WrapItems())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
                 using (Column().Gap(12))

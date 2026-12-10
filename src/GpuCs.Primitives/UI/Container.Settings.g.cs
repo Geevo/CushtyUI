@@ -195,14 +195,6 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Pad(float, float, float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Pad(float left, float top, float right, float bottom)
-    {
-        _element.Pad(left, top, right, bottom);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Gap(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Gap(float gap)
@@ -1621,6 +1613,38 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> PadY(float vertical)
     {
         _element.PadY(vertical);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PadTop(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PadTop(float top)
+    {
+        _element.PadTop(top);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PadBottom(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PadBottom(float bottom)
+    {
+        _element.PadBottom(bottom);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PadLeft(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PadLeft(float left)
+    {
+        _element.PadLeft(left);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PadRight(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PadRight(float right)
+    {
+        _element.PadRight(right);
         return this;
     }
 

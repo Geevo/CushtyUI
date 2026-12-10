@@ -30,7 +30,7 @@ internal static class Scenes
 
     public static void Shapes(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12);
+        ui.Root.Pad(16).PadLeft(16 + dx).PadTop(16 + dy).Gap(12);
         using (ui.Row().Gap(12))
         {
             ui.Box().Size(60, 60).Fill(Accent);
@@ -56,7 +56,7 @@ internal static class Scenes
 
     public static void Effects(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Pad(new Edges(24 + dx, 24 + dy, 24, 24)).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
+        ui.Root.Pad(24).PadLeft(24 + dx).PadTop(24 + dy).Gap(28).Fill(new ColorF(0.93f, 0.94f, 0.96f));
         var ink = new ColorF(0.05f, 0.08f, 0.15f, 0.35f);
         using (ui.Row().Gap(28))
         {
@@ -92,7 +92,7 @@ internal static class Scenes
 
     public static void Text(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(8);
+        ui.Root.Pad(16).PadLeft(16 + dx).PadTop(16 + dy).Gap(8);
         ui.Text("Headless golden — Quick brown fox 0123456789").FontSize(12);
         ui.Text("Headless golden — Quick brown fox 0123456789");
         ui.Text("Semibold 20 px: Ωμέγα Кириллица").FontSize(20).Bold();
@@ -484,7 +484,7 @@ internal static class Icons
 
     public static void Scene(Ui<Msg> ui, float dx, float dy)
     {
-        ui.Root.Pad(new Edges(16 + dx, 16 + dy, 16, 16)).Gap(12).Fill(new ColorF(0.95f, 0.95f, 0.97f));
+        ui.Root.Pad(16).PadLeft(16 + dx).PadTop(16 + dy).Gap(12).Fill(new ColorF(0.95f, 0.95f, 0.97f));
         var ink = new ColorF(0.1f, 0.12f, 0.18f);
         foreach (float size in (ReadOnlySpan<float>)[16, 24, 48])
         {

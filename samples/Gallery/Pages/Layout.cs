@@ -386,7 +386,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             }
 
             using (Row(role: Role.Group, label: "Colours")
-                .Height(112).FillWidth().Pad(0, 0, 0, 12).Gap(10).ScrollX()
+                .Height(112).FillWidth().PadBottom(12).Gap(10).ScrollX()
                 .Scrollbars())
             {
                 for (int i = 0; i < 12; i++)

@@ -606,14 +606,14 @@ public class TransformTests
             using (ui.Column().Id(1).Grow().Pad(20))
             using (var list = ui.Column().Id(2).Grow().Rotate(4).Scale(0.9f).Virtualize(400, 40))
             {
-                foreach (int i in list.RowsOnScreen)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    using (ui.Row().Id(i)
+                    using (ui.Row().Id(row)
                         .Height(40).Pad(6).Gap(6).AlignItems(Align.Center)
-                        .Translate(i % 3 * 4, 0))
+                        .Translate(row % 3 * 4, 0))
                     {
                         ui.Icon(Icons.Heart).Size(18, 18).TextColor(Edge);
-                        ui.Text($"Row {i}").FontSize(13);
+                        ui.Text($"Row {row}").FontSize(13);
                     }
                 }
             }

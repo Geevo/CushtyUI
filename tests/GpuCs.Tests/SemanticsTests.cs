@@ -179,9 +179,9 @@ public class SemanticsTests
             ui.Text("Help").Id(1).Pad(6).Tooltip("Opens the manual");
             using (var listElement = ui.Column().Id(2).Height(100).Virtualize(1000, 20).Label("Messages"))
             {
-                foreach (int i in listElement.RowsOnScreen)
+                foreach (int row in listElement.RowsOnScreen)
                 {
-                    ui.Text($"Message {i}").Id(i).Height(20);
+                    ui.Text($"Message {row}").Id(row).Height(20);
                 }
             }
         });

@@ -202,9 +202,9 @@ public class MotionTests
             ui.Reset(400, 600);
             using (var listElement = ui.Column().Id(1).Height(400).Virtualize(Count, RowHeight))
             {
-                foreach (int i in listElement.RowsOnScreen)
+                foreach (int row in listElement.RowsOnScreen)
                 {
-                    ui.Text($"Row {i}").Fill(ColorF.White); // with no id: matched by slot
+                    ui.Text($"Row {row}").Fill(ColorF.White); // with no id: matched by slot
                 }
             }
         }

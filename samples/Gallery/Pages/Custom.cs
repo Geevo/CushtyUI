@@ -665,7 +665,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             "OnDrag turns it as the pointer goes up or right, OnWheel a step a notch, and OnStep takes the arrows, " +
             "Page keys, Home and End. Value and ValueText make it a slider to a screen reader."))
         using (Row()
-            .FillWidth().Pad(24, 22, 24, 18).Gap(28).ItemsCenter().WrapItems()
+            .FillWidth().PadX(24).PadTop(22).PadBottom(18).Gap(28).ItemsCenter().WrapItems()
             .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
         {
             for (int i = 0; i < _knobs.Length; i++)

@@ -318,7 +318,7 @@ public sealed partial class GalleryApp : ComponentApp
     // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
     private void RenderTitleBar()
     {
-        using (TitleBar().Pad(16, 0, 0, 0))
+        using (TitleBar().PadLeft(16))
         {
             WindowButtons(TitleBarSide.Start);
             Text("gpu-cs · Gallery").Grow().FontSize(Look.Small).TextColor(Colors.Text);
@@ -331,7 +331,7 @@ public sealed partial class GalleryApp : ComponentApp
         // One width at every window size: 248 under 1200 px and 284 over it jumped 36 px in a frame as a resize
         // crossed the breakpoint, which the user saw as the sidebar stretching.
         using (Column().Width(248).FillHeight().Pad(14))
-        using (Column().Grow().Pad(14, 18, 14, 14).Gap(14).Radius(Look.PanelRadius).Glass())
+        using (Column().Grow().Pad(14).PadTop(18).Gap(14).Radius(Look.PanelRadius).Glass())
         {
             // The mark and the name.
             using (Row().Pad(6, 2).Gap(12).ItemsCenter())
@@ -359,7 +359,7 @@ public sealed partial class GalleryApp : ComponentApp
             {
                 Icon(Look.Search).Decorative().Size(16).Muted();
                 TextField(_search, "Search pages", id: "search", label: "Search pages")
-                    .Grow().PadY(6)
+                    .Grow().Pad(0, 6)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
                 if (_search.Text.Length == 0)
                 {
@@ -387,7 +387,7 @@ public sealed partial class GalleryApp : ComponentApp
                     {
                         group = entry.Group;
                         Text(group, id: 500 + i).Decorative()
-                            .Pad(10, 14, 10, 6)
+                            .PadX(10).PadTop(14).PadBottom(6)
                             .FontSize(Look.Caption).Bold().Muted();
                     }
 
@@ -405,7 +405,7 @@ public sealed partial class GalleryApp : ComponentApp
 
             // Look: light, dark or system, and the accent.
             using (Column()
-                .Pad(4, 12, 4, 4).Gap(12)
+                .Pad(4).PadTop(12).Gap(12)
                 .BorderTop(1, Colors.Border))
             {
                 using (Segmented(label: "Appearance"))

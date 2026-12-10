@@ -55,9 +55,9 @@ public static class TreeRenderer
 
         using (Container<TMsg> open = ui.Open(list))
         {
-            foreach (int i in open.RowsOnScreen)
+            foreach (int row in open.RowsOnScreen)
             {
-                RenderItem(ui, state, in rows[i], i, changed);
+                RenderItem(ui, state, in rows[row], row, changed);
             }
         }
 
@@ -71,7 +71,7 @@ public static class TreeRenderer
         bool selected = index == state.Selected;
         Element<TMsg> item = ui.Box(id: row.Id >= 0 ? row.Id : index)
             .Direction(Axis.Row)
-            .Pad(new Edges(0, 0, 8, 0))
+            .PadRight(8)
             .Gap(4)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))

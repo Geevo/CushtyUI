@@ -53,9 +53,9 @@ public class ScrollbarTests
             ui.Reset(400, 600);
             using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(Rows, RowHeight).Scrollbars())
             {
-                foreach (int i in list.RowsOnScreen)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    ui.Text("Row").Id(i).HoverFill(ColorF.Black);
+                    ui.Text("Row").Id(row).HoverFill(ColorF.Black);
                 }
             }
 
@@ -386,9 +386,9 @@ public class ScrollbarTests
         protected override void Render()
         {
             using var list = Column().Id(2).Height(ListHeight).Virtualize(ManyRows, RowHeight).Scrollbars();
-            foreach (int i in list.RowsOnScreen)
+            foreach (int row in list.RowsOnScreen)
             {
-                Text("Row").Id(i).HoverFill(ColorF.Black);
+                Text("Row").Id(row).HoverFill(ColorF.Black);
             }
         }
         protected override void Update(UiContext ui, Msg message) { }

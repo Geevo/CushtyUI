@@ -78,6 +78,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "declare it a Container",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS012");
 
+    public static readonly DiagnosticDescriptor CommandTakesContext = new(
+        "GPUCS013", "A command given the window's context",
+        "{0} takes the window's context, which a page's command reaches in bare calls (Now, Focus(\"id\"), "
+            + "SetClipboard(text), OpenWindow(...), Context for the rest); drop the parameter",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS013");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         StringEachRender,
@@ -90,6 +96,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         SetterInAnIf,
         MemberHidesCall,
         ContainerAsElement,
+        CommandTakesContext,
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -136,6 +143,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(context => SetterIf(context, types), SyntaxKind.IfStatement);
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
+            INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
+            INamedTypeSymbol? uiContext = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiContext");
+            if (command != null && uiContext != null)
+            {
+                start.RegisterSymbolAction(
+                    context => TakesContext(context, types, command, uiContext), SymbolKind.Method);
+            }
         });
     }
 
@@ -956,6 +970,34 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             {
                 context.ReportDiagnostic(
                     Diagnostic.Create(MemberHidesCall, member.Locations[0], member.Name, kind));
+            }
+        }
+    }
+
+    // GPUCS013: a page's [Command] method with a UiContext parameter. The page's bare calls reach the window the
+    // command runs for, as a render's do, so the parameter is a second way to write the same thing.
+    private static void TakesContext(
+        SymbolAnalysisContext context, Types types, INamedTypeSymbol command, INamedTypeSymbol uiContext)
+    {
+        var method = (IMethodSymbol)context.Symbol;
+        if (method.ContainingType is not { } page || !IsPage(page, types))
+        {
+            return;
+        }
+
+        bool isCommand = method.GetAttributes()
+            .Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, command));
+        if (!isCommand)
+        {
+            return;
+        }
+
+        foreach (IParameterSymbol parameter in method.Parameters)
+        {
+            if (SymbolEqualityComparer.Default.Equals(parameter.Type, uiContext) && parameter.Locations.Length > 0)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(CommandTakesContext, parameter.Locations[0], method.Name));
             }
         }
     }

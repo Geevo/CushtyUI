@@ -233,7 +233,7 @@ public sealed partial class SettingsPage : GalleryView
             for (int i = 0; i < NotificationNames.Length; i++)
             {
                 using (Row(id: i)
-                    .FillWidth().Pad(0, 4, 0, 12).Gap(16).ItemsCenter()
+                    .FillWidth().PadTop(4).PadBottom(12).Gap(16).ItemsCenter()
                     .BorderBottom(1, Colors.Border))
                 {
                     using (Column().Grow().Gap(2))
@@ -298,7 +298,7 @@ public sealed partial class SettingsPage : GalleryView
         ColorF fill = Avatars.ReadableFill(_avatarColour.Color.WithAlpha(1));
         ReadOnlySpan<char> initials = Avatars.Initials(_fullName.Text, _initials);
         ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : "No name";
-        using (Row().Pad(8, 4, 8, 16).Gap(10).ItemsCenter())
+        using (Row().PadX(8).PadTop(4).PadBottom(16).Gap(10).ItemsCenter())
         {
             using (Column().Decorative().Size(Size).Center().Fill(fill).Radius(Size / 2))
             {

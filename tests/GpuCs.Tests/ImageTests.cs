@@ -299,11 +299,11 @@ public class ImageTests
         {
             using (var list = ui.Column().Id(1).Grow().Virtualize(200, 60).Gap(4))
             {
-                foreach (int i in list.RowsOnScreen)
+                foreach (int row in list.RowsOnScreen)
                 {
-                    using (ui.Row().Id(i).Height(60).Gap(8))
+                    using (ui.Row().Id(row).Height(60).Gap(8))
                     {
-                        ui.Image(i % 2 == 0 ? TestImages.Photo : TestImages.Badge)
+                        ui.Image(row % 2 == 0 ? TestImages.Photo : TestImages.Badge)
                             .Size(90, 60)
                             .Fit(ImageFit.Cover).Radius(6);
                         ui.Box().Grow().Height(60).Fill(Scenes.Panel);
