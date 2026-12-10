@@ -8,7 +8,9 @@ namespace GpuCs.Web;
 
 /// <summary>
 /// Application contract hosted by <see cref="WebHost{TMsg}"/>. Uses the same Elm-style <c>Render</c> +
-/// <c>Update</c> model as desktop <c>gpu-cs</c> apps, with zero desktop dependencies.
+/// <c>Update</c> model as desktop <c>gpu-cs</c> apps, with zero desktop dependencies. A page derived from
+/// <c>ComponentView&lt;TMsg&gt;</c> has its <c>Render(Ui)</c> already and writes <c>Render()</c> in bare calls, as a
+/// desktop page does: <c>sealed class Counter : ComponentView&lt;int&gt;, IWebApp&lt;int&gt;</c>.
 /// </summary>
 public interface IWebApp<TMsg> where TMsg : struct
 {

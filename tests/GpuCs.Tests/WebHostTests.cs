@@ -105,7 +105,7 @@ internal sealed class FakeWebBridge : IWebBridge
     public void SetTextInputActive(bool active) => TextInputActive = active;
 }
 
-internal sealed class CounterWebApp : IWebApp<int>
+internal sealed class CounterWebApp : ComponentView<int>, IWebApp<int>
 {
     public int Clicks { get; private set; }
 
@@ -119,12 +119,12 @@ internal sealed class CounterWebApp : IWebApp<int>
         }
     }
 
-    public void Render(Ui<int> ui)
+    protected override void Render()
     {
-        using (ui.Column().Grow().Pad(16).Gap(8).Fill(ui.Theme.Background))
+        using (Column().Grow().Pad(16).Gap(8).Fill(Colors.Background))
         {
-            ui.Button("Tap", 1, ButtonKind.Primary).Width(120).Height(40);
-            ui.Text($"Clicks: {Clicks}");
+            Button("Tap", 1, ButtonKind.Primary).Width(120).Height(40);
+            Text($"Clicks: {Clicks}");
         }
     }
 }

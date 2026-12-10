@@ -19,9 +19,14 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
     private readonly GalleryApp _app = app;
     private readonly Func<RichTextState> _document = document;
     private readonly TextEditor _address = new();
+    private LinkView? _link;
 
-    /// <summary>Whether the link dialog is open; the page shows it with <see cref="LinkDialog"/>.</summary>
+    /// <summary>Whether the link dialog is open; the page shows it with <c>Show(toolbar.Link)</c>.</summary>
     public bool LinkOpen { get; private set; }
+
+    /// <summary>The link dialog, a view of its own: the page shows it where its dialogs go while
+    /// <see cref="LinkOpen"/>.</summary>
+    public UiView Link => _link ??= new LinkView(this);
 
     private RichTextState Document => _document();
 
@@ -112,43 +117,47 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         }
     }
 
-    public void LinkDialog(Ui<Command> ui)
+    // The link dialog: the toolbar's address and commands, drawn where the page puts its dialogs.
+    private sealed class LinkView(RichToolbar toolbar) : ComponentView
     {
-        RichTextState document = Document;
-        bool editing = document.LinkAt(document.Caret) != null
-            || document.LinkAt(document.SelectionStart) != null;
-        string explanation;
-        if (editing)
+        protected override void Render()
         {
-            explanation = "The whole link changes, wherever the caret is in it.";
-        }
-        else if (document.HasSelection)
-        {
-            explanation = "The selected text links to this address.";
-        }
-        else
-        {
-            explanation = "The address goes in at the caret, as a link.";
-        }
-
-        using (ui.Dialog().OnDismiss(CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
-        {
-            ui.DialogTitle(editing ? "Edit the link" : "Add a link");
-            ui.Text(explanation).Muted().Wrap();
-            ui.TextField(_address, "https://", id: "address", label: "Address").FillWidth();
-            bool empty = _address.Text.Trim().Length == 0;
-            using (ui.Row().Gap(8))
+            RichTextState document = toolbar.Document;
+            bool editing = document.LinkAt(document.Caret) != null
+                || document.LinkAt(document.SelectionStart) != null;
+            string explanation;
+            if (editing)
             {
-                if (editing)
-                {
-                    ui.Button("Remove", RemoveLinkCommand).MinWidth(80);
-                }
+                explanation = "The whole link changes, wherever the caret is in it.";
+            }
+            else if (document.HasSelection)
+            {
+                explanation = "The selected text links to this address.";
+            }
+            else
+            {
+                explanation = "The address goes in at the caret, as a link.";
+            }
 
-                ui.Box().Grow();
-                ui.Button("Cancel", CancelLinkCommand).MinWidth(80);
-                ui.Button(editing ? "Save" : "Add", SaveLinkCommand, ButtonKind.Primary)
-                    .MinWidth(80)
-                    .Disabled(empty).Default();
+            using (Dialog().OnDismiss(toolbar.CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
+            {
+                DialogTitle(editing ? "Edit the link" : "Add a link");
+                Text(explanation).Muted().Wrap();
+                TextField(toolbar._address, "https://", id: "address", label: "Address").FillWidth();
+                bool empty = toolbar._address.Text.Trim().Length == 0;
+                using (Row().Gap(8))
+                {
+                    if (editing)
+                    {
+                        Button("Remove", toolbar.RemoveLinkCommand).MinWidth(80);
+                    }
+
+                    Box().Grow();
+                    Button("Cancel", toolbar.CancelLinkCommand).MinWidth(80);
+                    Button(editing ? "Save" : "Add", toolbar.SaveLinkCommand, ButtonKind.Primary)
+                        .MinWidth(80)
+                        .Disabled(empty).Default();
+                }
             }
         }
     }

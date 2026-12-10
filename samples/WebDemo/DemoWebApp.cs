@@ -4,7 +4,9 @@ using GpuCs.Web;
 
 public readonly record struct DemoMsg(int Kind, int Value = 0);
 
-public sealed class DemoWebApp : IWebApp<DemoMsg>
+// A page like a desktop one, Render() in bare calls: ComponentView gives the calls and the Render(Ui) the web host
+// calls through IWebApp.
+public sealed class DemoWebApp : ComponentView<DemoMsg>, IWebApp<DemoMsg>
 {
     private const int MsgIncrement = 1;
     private const int MsgDecrement = 2;
@@ -36,34 +38,33 @@ public sealed class DemoWebApp : IWebApp<DemoMsg>
         }
     }
 
-    public void Render(Ui<DemoMsg> ui)
+    protected override void Render()
     {
-        Theme colors = ui.Theme;
-        using (ui.Column().Grow().Pad(32).Gap(18).Fill(colors.Background))
+        using (Column().Grow().Pad(32).Gap(18).Fill(Colors.Background))
         {
-            using (ui.Row().FillWidth().ItemsCenter().Gap(12))
+            using (Row().FillWidth().ItemsCenter().Gap(12))
             {
-                ui.Text("gpu-cs on WebAssembly (WebGPU)").FontSize(22).Bold();
-                ui.Spacer();
-                ui.Button(_dark ? "Light" : "Dark", new DemoMsg(MsgToggleTheme), ButtonKind.Ghost);
+                Text("gpu-cs on WebAssembly (WebGPU)").FontSize(22).Bold();
+                Spacer();
+                Button(_dark ? "Light" : "Dark", new DemoMsg(MsgToggleTheme), ButtonKind.Ghost);
             }
 
-            ui.Text("Provider-agnostic GpuCs.Web + WebGPU WGSL + Canvas2D text, idle = 0 rAF ticks.")
+            Text("Provider-agnostic GpuCs.Web + WebGPU WGSL + Canvas2D text, idle = 0 rAF ticks.")
                 .FontSize(13)
                 .Muted();
 
-            using (ui.Segmented(label: "View").Accent().SelfStart())
+            using (Segmented(label: "View").Accent().SelfStart())
             {
-                ui.Segment("Overview", _tab == 0, new DemoMsg(MsgPickTab, 0));
-                ui.Segment("Interactive", _tab == 1, new DemoMsg(MsgPickTab, 1));
-                ui.Segment("Benchmarks", _tab == 2, new DemoMsg(MsgPickTab, 2));
+                Segment("Overview", _tab == 0, new DemoMsg(MsgPickTab, 0));
+                Segment("Interactive", _tab == 1, new DemoMsg(MsgPickTab, 1));
+                Segment("Benchmarks", _tab == 2, new DemoMsg(MsgPickTab, 2));
             }
 
-            using (ui.Card(Axis.Row).Pad(20).Gap(16).ItemsCenter().SelfStart())
+            using (Card(Axis.Row).Pad(20).Gap(16).ItemsCenter().SelfStart())
             {
-                ui.Button("−", new DemoMsg(MsgDecrement)).Label("Decrement");
-                ui.Text($"Count: {_count}").FontSize(18).Bold();
-                ui.Button("+", new DemoMsg(MsgIncrement), ButtonKind.Primary).Label("Increment");
+                Button("−", new DemoMsg(MsgDecrement)).Label("Decrement");
+                Text($"Count: {_count}").FontSize(18).Bold();
+                Button("+", new DemoMsg(MsgIncrement), ButtonKind.Primary).Label("Increment");
             }
         }
     }

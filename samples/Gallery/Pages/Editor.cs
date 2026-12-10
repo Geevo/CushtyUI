@@ -252,7 +252,7 @@ public sealed partial class EditorPage : GalleryView
 
         if (_toolbar.LinkOpen)
         {
-            _toolbar.LinkDialog(CurrentUi);
+            Show(_toolbar.Link);
         }
 
         if (HasDocument(_closing))

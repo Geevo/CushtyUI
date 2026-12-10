@@ -115,7 +115,7 @@ public sealed partial class RichPage : GalleryView
 
         if (_toolbar.LinkOpen)
         {
-            _toolbar.LinkDialog(CurrentUi);
+            Show(_toolbar.Link);
         }
     }
 
