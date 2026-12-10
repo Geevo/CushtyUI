@@ -288,15 +288,7 @@ public sealed partial class InboxPage : GalleryView
         {
             using (Row().FillWidth().Pad(14).PadBottom(10).Gap(10).ItemsCenter())
             {
-                using (Row()
-                    .Height(36).Grow().PadX(10).Gap(8).ItemsCenter()
-                    .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
-                {
-                    Icon(Look.Search).Decorative().Size(16).Muted();
-                    TextField(_search, "Search mail", id: "mail-search", label: "Search mail")
-                        .Grow().PadX(0).PadY(6)
-                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
-                }
+                SearchField(_search, "Search mail", id: "mail-search", label: "Search mail").Height(36).Grow();
 
                 using (Segmented(label: "Show"))
                 {

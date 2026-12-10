@@ -297,6 +297,21 @@ public abstract partial class ComponentApp
             editor, placeholder, revealed, toggleReveal, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.SearchField{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> SearchField(
+        TextEditor editor,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.SearchField(
+            editor, placeholder, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.NumberField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> NumberField(

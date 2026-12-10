@@ -327,9 +327,9 @@ public sealed partial class ElementTree<TMsg>
         {
             return;
         }
-        // A number or password field's box is not a group: its text field carries the box's name.
+        // A number, password or search field's box is not a group: its text field carries the box's name.
         bool emit = role != Role.Group
-            || (_labels[node] != null && _nodes[node].Part is not (ControlPart.NumberField or ControlPart.PasswordBox))
+            || (_labels[node] != null && !IsFieldBox(_nodes[node].Part))
             || CardTitle(node) >= 0;
         int self = parent;
         if (emit)

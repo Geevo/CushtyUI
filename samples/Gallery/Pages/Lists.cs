@@ -376,16 +376,9 @@ public sealed partial class ListsPage : GalleryView
     {
         using (Row().Gap(12).ItemsCenter())
         {
-            using (Row()
-                .Width(320).Height(38).PadX(12).Gap(8).ItemsCenter()
-                .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
-            {
-                Icon(Look.Search).Decorative().Size(16).Muted();
-                TextField(_peopleSearch, "Search people", label: "Search people")
-                    .Grow().Pad(0)
-                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .OnChange(FilterPeopleCommand);
-            }
+            SearchField(_peopleSearch, "Search people", label: "Search people")
+                .Width(320).Height(38)
+                .OnChange(FilterPeopleCommand);
 
             Text($"{_shownCount:N0} of {PeopleCount:N0}").Small().Muted();
             Spacer();

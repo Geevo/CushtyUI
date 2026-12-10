@@ -151,12 +151,14 @@ public sealed partial class ElementTree<TMsg>
 
         int box = _nodes[field].Parent;
         bool ringsRound = box >= 0
-            && _nodes[box].Part is ControlPart.NumberField
-                or ControlPart.PasswordBox
-                or ControlPart.Combo
-                or ControlPart.ChipField;
+            && (IsFieldBox(_nodes[box].Part) || _nodes[box].Part is ControlPart.Combo or ControlPart.ChipField);
         return ringsRound ? box : field;
     }
+
+    // A box round a field's text, which takes the field's name, focus, ring and keys: a number, password or search
+    // field's.
+    internal static bool IsFieldBox(ControlPart part) =>
+        part is ControlPart.NumberField or ControlPart.PasswordBox or ControlPart.SearchBox;
 
     // The field's text inside its box (a number field's, beside a stepper).
     private int FieldTextIn(int box)

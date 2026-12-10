@@ -7026,11 +7026,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 editor.Insert("\n");
                 break;
             case Keys.Escape:
-                // A field with its own OnKey sees Escape first (a search field clears on it, then can call
-                // Focus(-1) to leave); one without leaves the field.
+                // A field binding Escape runs its command; a search field with text clears it, as an edit the
+                // page's OnChange hears; any other leaves the field.
                 if (TakesKey(node, Keys.Escape))
                 {
                     return EditResult.None;
+                }
+
+                if (editor.Text.Length > 0 && _nodes[node].Parent is >= 0 and int box
+                    && _nodes[box].Part == ControlPart.SearchBox)
+                {
+                    editor.SelectAll();
+                    editor.DeleteBackward(word: false);
+                    break;
                 }
 
                 if (InDismissible(node))

@@ -497,6 +497,39 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SearchFieldCore{TMsg}(Ui{TMsg}, TextEditor, string?, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> SearchField<TMsg>(
+        this Ui<TMsg> ui,
+        TextEditor editor,
+        string? placeholder = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SearchFieldCore(ui, editor, placeholder, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="NumberFieldCore{TMsg}(Ui{TMsg}, NumberState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> NumberField<TMsg>(

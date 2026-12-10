@@ -138,6 +138,8 @@ public enum ControlPart : byte
     ColumnTitles,
     // The cell the keyboard is on in a table that selects cells: the focus ring goes round it, not its row.
     ActiveCell,
+    // The box round a search field's icon and text: it clears on Escape.
+    SearchBox,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>

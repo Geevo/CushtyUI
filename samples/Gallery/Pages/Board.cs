@@ -178,15 +178,8 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     {
         using (Row(id: key).FillWidth().Gap(14).ItemsCenter().WrapItems())
         {
-            using (Row()
-                .Width(250).Height(36).MinWidth(160).Shrink(true).PadX(10).Gap(8).ItemsCenter()
-                .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
-            {
-                Icon(Look.Search).Decorative().Size(16).Muted();
-                TextField(_search, "Search cards", id: "board-search", label: "Search cards")
-                    .Grow().PadX(0).PadY(6)
-                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent);
-            }
+            SearchField(_search, "Search cards", id: "board-search", label: "Search cards")
+                .Width(250).Height(36).MinWidth(160).Shrink(true);
 
             using (Segmented(label: "Tag"))
             {

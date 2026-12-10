@@ -116,6 +116,33 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <summary>
+    /// A search field: a search icon before its text. Escape clears what it holds, an edit its OnChange hears, and
+    /// with nothing to clear leaves it, unless the page binds Escape. Its box takes the layout, the name, OnChange and
+    /// OnKey, as a password field's does.
+    /// </summary>
+    private static Element<TMsg> SearchFieldCore<TMsg>(
+        Ui<TMsg> ui,
+        TextEditor editor,
+        string? placeholder = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        Element<TMsg> box = FieldBox(ui, ControlPart.SearchBox, callerFile, callerLine, callerMember)
+            .PadLeft(10)
+            .Gap(8)
+            .AlignItems(Align.Center);
+        using (ui.Open(box))
+        {
+            ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
+            FieldText(ui, editor, placeholder, masked: false, null, default).Id(2).PadLeft(0);
+        }
+
+        return box;
+    }
+
     /// <summary>A password field whose characters show as dots.</summary>
     private static Element<TMsg> PasswordFieldCore<TMsg>(
         Ui<TMsg> ui,

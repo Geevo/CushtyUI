@@ -67,7 +67,7 @@ COMPONENT_NAMES = {
     "ContextMenu", "TitleBar",
     "Expander", "Accordion", "Banner", "BannerWithContent", "Toasts",
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette",
-    "NumberField", "PasswordField", "DateField", "ColorField", "Field",
+    "NumberField", "PasswordField", "SearchField", "DateField", "ColorField", "Field",
     "Split", "TreeView", "Table", "TableRow",
     "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
 }
@@ -105,6 +105,7 @@ CALLS = [
     ("PasswordField", "TextEditor editor, string? placeholder = null", "editor, placeholder", False),
     ("PasswordField", "TextEditor editor, string? placeholder, bool revealed, TMsg toggleReveal",
      "editor, placeholder, revealed, toggleReveal", False),
+    ("SearchField", "TextEditor editor, string? placeholder = null", "editor, placeholder", False),
     ("NumberField", "NumberState state, TMsg changed", "state, changed", False),
     ("DateField", "DateState state, TMsg changed", "state, changed", False),
     ("ColorField", "ColorState state, TMsg changed", "state, changed", False),

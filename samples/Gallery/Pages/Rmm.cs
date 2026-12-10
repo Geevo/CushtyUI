@@ -921,16 +921,9 @@ public sealed partial class RmmPage : GalleryView
                     }
                 }
 
-                using (Row()
-                    .Width(230).Height(36).PadX(10).Gap(8).ItemsCenter()
-                    .Fill(Colors.Field).Radius(Look.ControlRadius).Border(1, Colors.FieldBorder).RingsFocus())
-                {
-                    Icon(Look.Search).Decorative().Size(16).Muted();
-                    TextField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
-                        .Grow().PadX(0).PadY(6)
-                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                        .OnChange(SearchChangedCommand);
-                }
+                SearchField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
+                    .Width(230).Height(36)
+                    .OnChange(SearchChangedCommand);
             }
 
             Divider();

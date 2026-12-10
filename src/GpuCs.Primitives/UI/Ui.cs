@@ -3524,14 +3524,22 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    // The text a password or search field's box is round, made right after the box (a search field's after its
+    // icon); for any other element, itself.
+    private int FieldText => Desc.Part switch
+    {
+        ControlPart.PasswordBox => Index + 1,
+        ControlPart.SearchBox => Index + 2,
+        _ => Index,
+    };
+
     /// <summary>For a <c>TextField</c>: delivered after each edit the user makes to its text (typing, deleting,
     /// pasting, undo), not when the app sets the text. A search box reads the new text here to filter as it is
     /// typed.</summary>
     public Element<TMsg> OnChange(TMsg message)
     {
-        // A password field is a box round its text: the text is what is edited, so it takes the message.
-        int edited = Desc.Part == ControlPart.PasswordBox ? Index + 1 : Index;
-        ref ElementDesc<TMsg> desc = ref _ui.Items[edited];
+        // A password or search field is a box round its text: the text is what is edited, so it takes the message.
+        ref ElementDesc<TMsg> desc = ref _ui.Items[FieldText];
         desc.Change = message;
         desc.HasChange = true;
         return this;
@@ -3581,10 +3589,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
             desc.Description = message;
         }
 
-        // A password field draws the border round its text, which is what a screen reader meets: the text says it.
-        if (desc.Part == ControlPart.PasswordBox)
+        // A password or search field draws the border round its text, which is what a screen reader meets: the text
+        // says it.
+        if (FieldText != Index)
         {
-            ref ElementDesc<TMsg> text = ref _ui.Items[Index + 1];
+            ref ElementDesc<TMsg> text = ref _ui.Items[FieldText];
             text.Invalid = true;
             text.Description = desc.Description;
         }
