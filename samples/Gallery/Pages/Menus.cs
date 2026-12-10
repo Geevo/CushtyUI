@@ -192,7 +192,7 @@ public sealed partial class MenusPage : GalleryView
                 bool picked = _lastCommand.Length > 0;
                 Box().Decorative().Size(8).Fill(picked ? Colors.Success : Colors.Track).Radius(4);
                 Text(picked ? _lastCommand : "Nothing picked yet.")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
         }
     }
@@ -318,7 +318,7 @@ public sealed partial class MenusPage : GalleryView
             {
                 Text(_note.Blank ? "0 words" : NoteWords)
                     .FillWidth()
-                    .FontSize(Look.Caption).TextColor(muted).TextAlign(TextAlign.End);
+                    .Caption().TextColor(muted).TextAlign(TextAlign.End);
             }
         }
     }
@@ -364,7 +364,7 @@ public sealed partial class MenusPage : GalleryView
             {
                 Button("Put them back", ResetFilesCommand);
                 Text(_fileStatus.Length == 0 ? "Right-click a folder." : _fileStatus)
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
         }
     }
@@ -392,7 +392,7 @@ public sealed partial class MenusPage : GalleryView
                 }
             }
 
-            Text(_files[file]).Decorative().FillWidth().FontSize(Look.Small).Bold().Ellipsis();
+            Text(_files[file]).Decorative().FillWidth().Small().Bold().Ellipsis();
             if (_fileMenu == file)
             {
                 FileMenu(file);
@@ -469,7 +469,7 @@ public sealed partial class MenusPage : GalleryView
                                 Text(Sides[i]).Bold();
                                 Text("Opened on this side of its button.")
                                     .MaxWidth(200)
-                                    .FontSize(Look.Small).Muted().Wrap();
+                                    .Small().Muted().Wrap();
                             }
                         }
                     }
@@ -520,11 +520,11 @@ public sealed partial class MenusPage : GalleryView
             {
                 Button(Look.Search, "Run a command", OpenPaletteCommand);
                 Span<char> keys = stackalloc char[32];
-                Text(keys[..PaletteChord.Format(keys)]).FontSize(Look.Small).Muted();
+                Text(keys[..PaletteChord.Format(keys)]).Small().Muted();
             }
 
             string last = _palette.LastTaken ?? "Nothing run from the palette yet.";
-            Text(last).FontSize(Look.Small).Muted();
+            Text(last).Small().Muted();
             CommandPalette(_palette, _paletteCommands, ClosePaletteCommand, "Search the note's commands");
         }
     }
@@ -554,7 +554,7 @@ public sealed partial class MenusPage : GalleryView
 
             string watching = _watching ? "Watching." : "Not watching.";
             Text($"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}")
-                .FontSize(Look.Small).Muted();
+                .Small().Muted();
         }
     }
 

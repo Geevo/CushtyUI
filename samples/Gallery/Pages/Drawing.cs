@@ -93,7 +93,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     .Width(132).Height(96).Pad(14).Justify(Justify.End)
                     .Fill(Colors.RaisedSurface).Radius(14).Shadow(Dark(ElevationShadows[i], Colors)))
                 {
-                    Text(Elevations[i]).FontSize(Look.Small).Bold();
+                    Text(Elevations[i]).Small().Bold();
                 }
             }
 
@@ -106,7 +106,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             {
                 Icon(Look.Bolt).Decorative().Size(18).TextColor(Colors.AccentText);
                 Text(_lifted ? "Press to lower" : "Press to raise").Decorative()
-                    .FontSize(Look.Small).Bold();
+                    .Small().Bold();
             }
 
             ColorF glowFrom = Colors.Accent.ReadableOn(Colors.OnAccent);
@@ -115,14 +115,14 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 .Width(132).Height(96).Pad(14).Justify(Justify.End)
                 .Radius(14).LinearGradient(glowFrom, glowTo, 135).Shadow(0, 12, 28, Colors.Accent.WithAlpha(0.45f)))
             {
-                Text("A coloured glow").FontSize(Look.Small).Bold().TextColor(Colors.OnAccent);
+                Text("A coloured glow").Small().Bold().TextColor(Colors.OnAccent);
             }
 
             using (Column()
                 .Width(132).Height(96).Pad(14).Justify(Justify.End)
                 .Fill(Colors.RaisedSurface).Radius(14).Shadow(0, 0, 0, Colors.Accent.WithAlpha(0.5f), spread: 4))
             {
-                Text("Spread, no blur: a ring").FontSize(Look.Small).Bold().Wrap();
+                Text("Spread, no blur: a ring").Small().Bold().Wrap();
             }
         }
     }
@@ -136,7 +136,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             using (Row().Gap(16).ItemsCenter())
             {
                 Slider(_angle, label: "Angle").Width(320);
-                Text($"{_angle.Value:0}°").FontSize(Look.Small).Muted();
+                Text($"{_angle.Value:0}°").Small().Muted();
             }
 
             using (Grid().Gap(16).Columns(3))
@@ -213,7 +213,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                         Element radius = _corner.Value >= 60
                             ? Text("60 px: a circle")
                             : Text($"{_corner.Value:0} px");
-                        radius.FontSize(Look.Small).Muted();
+                        radius.Small().Muted();
                     }
 
                     using (Segmented(label: "Line").SelfStart())
@@ -258,7 +258,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             using (Column().Gap(14))
             {
                 VectorPath icon = Icons[_icon].Path;
-                Text(Icons[_icon].Name).FontSize(Look.Heading).Bold();
+                Text(Icons[_icon].Name).Heading().Bold();
                 using (Row().Decorative().Gap(18).ItemsEnd())
                 {
                     Icon(icon).Size(16);
@@ -275,7 +275,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 Text(
                     "16, 24 and 48 px, then on the accent. Each is drawn at its size, not scaled from a bitmap.")
                     .MaxWidth(300)
-                    .FontSize(Look.Small).Muted().Wrap();
+                    .Small().Muted().Wrap();
             }
         }
     }
@@ -308,7 +308,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     }
                 }
 
-                Text(FitNote()).MaxWidth(300).FontSize(Look.Small).Muted().Wrap();
+                Text(FitNote()).MaxWidth(300).Small().Muted().Wrap();
                 using (Row().Gap(10))
                 {
                     Button("Open a picture…", OpenPictureCommand);
@@ -319,7 +319,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 }
 
                 ColorF noteColor = Picture.State == ImageState.Failed ? Colors.Error : Colors.MutedText;
-                PictureNote().Wrap().MaxWidth(300).FontSize(Look.Small).TextColor(noteColor);
+                PictureNote().Wrap().MaxWidth(300).Small().TextColor(noteColor);
             }
         }
     }
@@ -371,7 +371,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                         1 => Text("Pressed once."),
                         _ => Text($"Pressed {_presses} times."),
                     };
-                    pressed.Wrap().FontSize(Look.Small).Bold();
+                    pressed.Wrap().Small().Bold();
                     Button("Press me", PressCommand, ButtonKind.Primary);
                 }
 
@@ -387,7 +387,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     }
 
                     Text("Spun by the compositor, so the app isn't woken for it.")
-                        .FontSize(Look.Small).Muted().Wrap().TextAlign(TextAlign.Center);
+                        .Small().Muted().Wrap().TextAlign(TextAlign.Center);
                 }
             }
         }
@@ -423,12 +423,12 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     private void SwatchLabel(string label) =>
         Text(label)
             .PadX(8).PadY(4).SelfStart()
-            .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).FontSize(Look.Small).Bold();
+            .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).Small().Bold();
 
     private Container Edge(int key) =>
         Column(id: key).Width(150).Height(72).Pad(12).Justify(Justify.Center).Radius(Look.ControlRadius);
 
-    private void EdgeLabel(string label) => Text(label).FontSize(Look.Small).Wrap();
+    private void EdgeLabel(string label) => Text(label).Small().Wrap();
 
     private string FitNote() => _fit switch
     {

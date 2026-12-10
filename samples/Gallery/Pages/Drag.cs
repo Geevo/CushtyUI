@@ -186,11 +186,11 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                     "The list is the drop target. Drag.Slot says where the row would land, from the rows' own "
                         + "sizes, and DropGap draws the gap there. The row and its Lifted preview share a Morph key, "
                         + "so it lifts out of the list and settles back in.")
-                    .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                    .Small().Muted().Wrap().LineHeight(1.4f);
                 if (_taskMoved >= 0)
                 {
                     int place = Array.IndexOf(_order, _taskMoved) + 1;
-                    Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.").FontSize(Look.Small).Wrap();
+                    Text($"Moved “{TaskNames[_taskMoved]}” to place {place}.").Small().Wrap();
                 }
 
                 Button("Put them back", ResetTasksCommand);
@@ -212,7 +212,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         {
             Grip(1, Colors.MutedText.WithAlpha(0.7f));
             Text(TaskNames[id]).Grow().Ellipsis();
-            Text($"{shown + 1}").FontSize(Look.Small).Muted();
+            Text($"{shown + 1}").Small().Muted();
         }
     }
 
@@ -261,7 +261,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             {
                 if (placed == SortFiles.Length)
                 {
-                    Text("Nothing left to sort.").FontSize(Look.Small).Muted();
+                    Text("Nothing left to sort.").Small().Muted();
                 }
 
                 for (int i = 0; i < SortFiles.Length; i++)
@@ -285,13 +285,13 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             {
                 if (placed == 0)
                 {
-                    Text("Seven files to sort.").FontSize(Look.Small).Muted();
+                    Text("Seven files to sort.").Small().Muted();
                 }
                 else
                 {
                     ColorF scoreColor = right == placed ? Colors.Success : Colors.MutedText;
                     Text($"{right} of {placed} in the right group.")
-                        .FontSize(Look.Small).TextColor(scoreColor);
+                        .Small().TextColor(scoreColor);
                 }
 
                 Button("Start again", ResetFilesCommand);
@@ -320,7 +320,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 Text(BucketNames[bucket]).Grow().Bold();
                 if (closed)
                 {
-                    Text("Closed").FontSize(Look.Caption).Muted();
+                    Text("Closed").Caption().Muted();
                 }
             }
 
@@ -348,10 +348,10 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             .Cursor(cursor).Disabled(locked).Draggable(FilePayload + file))
         {
             Icon(BucketIcons[SortKinds[file]]).Decorative().Size(14).Muted();
-            Text(SortFiles[file]).FontSize(Look.Small);
+            Text(SortFiles[file]).Small();
             if (locked)
             {
-                Text("locked").FontSize(Look.Caption).Muted();
+                Text("locked").Caption().Muted();
             }
         }
     }
@@ -378,7 +378,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 {
                     Text("Drop stickers here.")
                         .FillWidth().Absolute(0, BoardHeight / 2 - 10)
-                        .FontSize(Look.Small).Muted().TextAlign(TextAlign.Center);
+                        .Small().Muted().TextAlign(TextAlign.Center);
                 }
 
                 for (int sticker = 0; sticker < _stickers; sticker++)
@@ -404,12 +404,12 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 if (_stickers == MaxStickers)
                 {
                     Text("The board is full: it holds twelve.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
                 else
                 {
                     Text($"{_stickers} of {MaxStickers} on the board.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
 
                 Button("Clear the board", ClearBoardCommand);
@@ -429,7 +429,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             .Fill(fill).Radius(Look.ControlRadius).Border(borderWidth, border).OnDrop(DropInBinCommand))
         {
             Icon(Look.Trash).Decorative().Size(22).TextColor(iconColor);
-            Text("Bin").FontSize(Look.Small).Muted();
+            Text("Bin").Small().Muted();
         }
     }
 
@@ -481,11 +481,11 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             {
                 if (left == 0)
                 {
-                    Text("All clear.").FontSize(Look.Small).Muted();
+                    Text("All clear.").Small().Muted();
                 }
                 else
                 {
-                    Text($"{left} left.").FontSize(Look.Small).Muted();
+                    Text($"{left} left.").Small().Muted();
                 }
 
                 Button("Bring them back", ResetSwipesCommand);
@@ -522,7 +522,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 using (Column().Grow().Gap(2))
                 {
                     Text(SwipeTitles[notice]).Bold().Ellipsis();
-                    Text(SwipeTexts[notice]).FontSize(Look.Small).Muted().Ellipsis();
+                    Text(SwipeTexts[notice]).Small().Muted().Ellipsis();
                 }
             }
         }
@@ -571,20 +571,20 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 {
                     Text(_droppedText)
                         .MaxWidth(560)
-                        .FontSize(Look.Small).Muted().Wrap().TextAlign(TextAlign.Center);
+                        .Small().Muted().Wrap().TextAlign(TextAlign.Center);
                 }
 
                 for (int i = 0; i < _droppedFiles.Count && i < MaxFilesShown; i++)
                 {
                     Text(_droppedFiles[i], id: 10 + i)
                         .MaxWidth(560)
-                        .FontSize(Look.Small).Muted().Ellipsis();
+                        .Small().Muted().Ellipsis();
                 }
 
                 if (_droppedFiles.Count > MaxFilesShown)
                 {
                     Text($"and {_droppedFiles.Count - MaxFilesShown} more.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
 
@@ -613,7 +613,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                         .Cursor(PointerCursor.Grab).OnDrag(_outDrag[chip], DragOutCommand(chip)))
                     {
                         Icon(icon).Decorative().Size(14).Muted();
-                        Text(OutNames[chip]).FontSize(Look.Small);
+                        Text(OutNames[chip]).Small();
                     }
                 }
             }
@@ -622,11 +622,11 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             {
                 // Asked before the drag, so a file manager needn't prepare files the system can't take.
                 Text("This system can't drag out to other apps yet.")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
             else if (_outcome.Length > 0)
             {
-                Text(_outcome).FontSize(Look.Small).Muted();
+                Text(_outcome).Small().Muted();
             }
         }
     }
@@ -663,7 +663,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 .Fill(Colors.RaisedSurface).Radius(16).Border(1, Colors.Accent).Shadow(0, 8, 18, shadow))
             {
                 Icon(BucketIcons[SortKinds[file]]).Size(14).TextColor(Colors.AccentText);
-                Text(SortFiles[file]).FontSize(Look.Small);
+                Text(SortFiles[file]).Small();
             }
         }
         else if (PayloadIn(payload, NewStickerPayload, 4) || PayloadIn(payload, StickerPayload, MaxStickers))

@@ -868,7 +868,7 @@ public sealed partial class RmmPage : GalleryView
             {
                 Text($"{online} online").FontSize(28).Bold();
                 Text($"of {devices.Length} · {devices.Length - online} not responding")
-                    .FontSize(Look.Small).Muted().Wrap();
+                    .Small().Muted().Wrap();
             }
 
             using (SummaryTile(2, "Alerts"))
@@ -876,7 +876,7 @@ public sealed partial class RmmPage : GalleryView
                 Text($"{critical + warnings} open")
                     .Animate(Colors.Spring).FontSize(28).Bold().TextColor(alertsColour);
                 Text($"{critical} critical · {warnings} {(warnings == 1 ? "warning" : "warnings")}")
-                    .FontSize(Look.Small).Muted().Wrap();
+                    .Small().Muted().Wrap();
             }
 
             using (SummaryTile(3, "Patching"))
@@ -885,20 +885,20 @@ public sealed partial class RmmPage : GalleryView
                 if (waiting == 0)
                 {
                     Text("Every device is up to date")
-                        .FontSize(Look.Small).Muted().Wrap();
+                        .Small().Muted().Wrap();
                 }
                 else
                 {
                     string devicesWord = behind == 1 ? "device" : "devices";
                     Text($"up to date · {waiting} updates waiting on {behind} {devicesWord}")
-                        .FontSize(Look.Small).Muted().Wrap();
+                        .Small().Muted().Wrap();
                 }
             }
 
             using (SummaryTile(4, "Backups"))
             {
                 Text($"{backups} of {devices.Length}").FontSize(28).Bold();
-                Text("Last night at 01:00").FontSize(Look.Small).Muted().Wrap();
+                Text("Last night at 01:00").Small().Muted().Wrap();
             }
         }
     }
@@ -911,8 +911,8 @@ public sealed partial class RmmPage : GalleryView
         {
             using (Row().FillWidth().PadX(14).PadY(10).Gap(12).ItemsCenter())
             {
-                Text("Devices").FontSize(Look.Lead).Bold();
-                Text($"{_rowCount} shown").Grow().FontSize(Look.Caption).Muted();
+                Text("Devices").Lead().Bold();
+                Text($"{_rowCount} shown").Grow().Caption().Muted();
                 using (Segmented(label: "Show"))
                 {
                     for (int i = 0; i < Filters.Length; i++)
@@ -1061,7 +1061,7 @@ public sealed partial class RmmPage : GalleryView
             {
                 using (Column().Share().Gap(12))
                 {
-                    Text("Disks").FontSize(Look.Caption).Bold().Muted();
+                    Text("Disks").Caption().Bold().Muted();
                     Volume(2, "C:", device.DiskUsed, device.DiskGb);
                     if (device.Disk2Gb > 0)
                     {
@@ -1095,7 +1095,7 @@ public sealed partial class RmmPage : GalleryView
             {
                 Text(device.Name).FontSize(Look.Lead + 2).Bold();
                 Text($"{Clients[device.Client]} · {device.Who}")
-                    .FontSize(Look.Small).Muted().Wrap();
+                    .Small().Muted().Wrap();
             }
 
             StatePill(3, device);
@@ -1160,7 +1160,7 @@ public sealed partial class RmmPage : GalleryView
                     .Fill(Colors.Warning.WithAlpha(0.14f)).Radius(8))
                 {
                     Icon(Look.Revert).Decorative().Size(14).TextColor(Colors.Warning);
-                    Text("Restart to finish installing").FontSize(Look.Small).TextColor(Colors.Warning);
+                    Text("Restart to finish installing").Small().TextColor(Colors.Warning);
                 }
             }
         }
@@ -1227,7 +1227,7 @@ public sealed partial class RmmPage : GalleryView
     {
         using (Column(id: key).Share().Gap(10))
         {
-            Text("Activity").FontSize(Look.Caption).Bold().Muted();
+            Text("Activity").Caption().Bold().Muted();
             using (Column(role: Role.List, label: "Activity").FillWidth().Gap(8).Animate(Colors.Spring))
             {
                 int shown = 0;
@@ -1273,7 +1273,7 @@ public sealed partial class RmmPage : GalleryView
             .Fill(fill).Radius(14).Animate(Colors.Spring))
         {
             Box().Decorative().Size(8).Fill(colour).Radius(4);
-            Text(state).FontSize(Look.Small).Bold().TextColor(Colors.Readable(colour, fill));
+            Text(state).Small().Bold().TextColor(Colors.Readable(colour, fill));
         }
     }
 
@@ -1295,21 +1295,21 @@ public sealed partial class RmmPage : GalleryView
                 Spinner(label: "Working").Size(16);
                 if (device.State == DeviceState.Restarting)
                 {
-                    Text("Restarting. It reports in again once Windows is up.").FontSize(Look.Small);
+                    Text("Restarting. It reports in again once Windows is up.").Small();
                 }
                 else if (device.State == DeviceState.Waking)
                 {
-                    Text("Wake packet sent. Waiting for it to start.").FontSize(Look.Small);
+                    Text("Wake packet sent. Waiting for it to start.").Small();
                 }
                 else if (device.Updating)
                 {
                     Text(
                         $"Installing update {device.PatchesStart - device.Patches + 1} of {device.PatchesStart}")
-                        .FontSize(Look.Small);
+                        .Small();
                 }
                 else
                 {
-                    Text($"Running {Scripts[device.Script]}…").FontSize(Look.Small);
+                    Text($"Running {Scripts[device.Script]}…").Small();
                 }
             }
 
@@ -1324,7 +1324,7 @@ public sealed partial class RmmPage : GalleryView
     private Container Fact(int key, string name)
     {
         Container fact = Column(id: key, role: Role.Group, label: name).Gap(4);
-        Text(name).FontSize(Look.Caption).Muted();
+        Text(name).Caption().Muted();
         return fact;
     }
 
@@ -1335,10 +1335,10 @@ public sealed partial class RmmPage : GalleryView
         {
             using (Row().FillWidth().ItemsCenter())
             {
-                Text(name).Grow().FontSize(Look.Caption).Bold().Muted();
+                Text(name).Grow().Caption().Bold().Muted();
                 if (float.IsNaN(now))
                 {
-                    Text("No data").FontSize(Look.Small).Muted();
+                    Text("No data").Small().Muted();
                 }
                 else
                 {
@@ -1364,8 +1364,8 @@ public sealed partial class RmmPage : GalleryView
 
             using (Row().FillWidth())
             {
-                Text("60 s ago").Grow().FontSize(Look.Caption).Muted();
-                Text("Now").FontSize(Look.Caption).Muted();
+                Text("60 s ago").Grow().Caption().Muted();
+                Text("Now").Caption().Muted();
             }
         }
     }
@@ -1386,11 +1386,11 @@ public sealed partial class RmmPage : GalleryView
                 if (size >= 1000)
                 {
                     Text($"{used * size / 1000:0.0} of {size / 1000:0.0} TB")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
                 else
                 {
-                    Text($"{used * size:0} of {size:0} GB").FontSize(Look.Small).Muted();
+                    Text($"{used * size:0} of {size:0} GB").Small().Muted();
                 }
             }
 
@@ -1421,31 +1421,31 @@ public sealed partial class RmmPage : GalleryView
                 switch (kind)
                 {
                     case LogKind.Scan when arg == 0:
-                        Text("Patch scan: up to date").FontSize(Look.Small).Wrap();
+                        Text("Patch scan: up to date").Small().Wrap();
                         break;
                     case LogKind.Scan:
-                        Text($"Patch scan: {arg:0} updates available").FontSize(Look.Small).Wrap();
+                        Text($"Patch scan: {arg:0} updates available").Small().Wrap();
                         break;
                     case LogKind.BackupDone:
-                        Text($"Backup finished, {arg:0.0} GB").FontSize(Look.Small).Wrap();
+                        Text($"Backup finished, {arg:0.0} GB").Small().Wrap();
                         break;
                     case LogKind.RestartAsked:
-                        Text("Restart sent by you").FontSize(Look.Small).Wrap();
+                        Text("Restart sent by you").Small().Wrap();
                         break;
                     case LogKind.Back:
-                        Text("Back online after a restart").FontSize(Look.Small).Wrap();
+                        Text("Back online after a restart").Small().Wrap();
                         break;
                     case LogKind.WakeAsked:
-                        Text("Wake sent by you").FontSize(Look.Small).Wrap();
+                        Text("Wake sent by you").Small().Wrap();
                         break;
                     case LogKind.Woke:
-                        Text("Woke up and reported in").FontSize(Look.Small).Wrap();
+                        Text("Woke up and reported in").Small().Wrap();
                         break;
                     case LogKind.UpdatesStarted:
-                        Text($"Installing {arg:0} updates, sent by you").FontSize(Look.Small).Wrap();
+                        Text($"Installing {arg:0} updates, sent by you").Small().Wrap();
                         break;
                     case LogKind.UpdatesDone:
-                        Text($"Installed {arg:0} updates").FontSize(Look.Small).Wrap();
+                        Text($"Installed {arg:0} updates").Small().Wrap();
                         break;
                     case LogKind.Script:
                         int script = (int)(arg / ScriptStride);
@@ -1453,21 +1453,21 @@ public sealed partial class RmmPage : GalleryView
                         switch (script)
                         {
                             case ScriptCleanUp:
-                                Text($"Clean up disk: {result:0.0} GB freed").FontSize(Look.Small).Wrap();
+                                Text($"Clean up disk: {result:0.0} GB freed").Small().Wrap();
                                 break;
                             case ScriptBackup:
                                 Text($"Run backup now: {result:0.0} GB backed up")
-                                    .FontSize(Look.Small).Wrap();
+                                    .Small().Wrap();
                                 break;
                             default:
-                                Text($"{Scripts[script]}: done").FontSize(Look.Small).Wrap();
+                                Text($"{Scripts[script]}: done").Small().Wrap();
                                 break;
                         }
 
                         break;
                 }
 
-                Text(Ago(buffer, _clock - _logAt[slot])).FontSize(Look.Caption).Muted();
+                Text(Ago(buffer, _clock - _logAt[slot])).Caption().Muted();
             }
         }
     }
@@ -1495,10 +1495,10 @@ public sealed partial class RmmPage : GalleryView
                 ColorF errorTint = Colors.Error.WithAlpha(0.16f);
                 ColorF badgeFill = open == 0 ? Colors.Track : errorTint;
                 ColorF badgeInk = open == 0 ? Colors.MutedText : Colors.Readable(Colors.Error, errorTint);
-                Text("Alerts").FontSize(Look.Lead).Bold();
+                Text("Alerts").Lead().Bold();
                 Text($"{open}")
                     .PadX(7).PadY(2)
-                    .Fill(badgeFill).Radius(9).FontSize(Look.Caption).Bold().TextColor(badgeInk)
+                    .Fill(badgeFill).Radius(9).Caption().Bold().TextColor(badgeInk)
                     .Tooltip("Open alerts");
                 Spacer();
                 Button("Acknowledge all", AcknowledgeAllCommand).Disabled(_alertCount == 0);
@@ -1519,7 +1519,7 @@ public sealed partial class RmmPage : GalleryView
                     {
                         Icon(Look.Check).Decorative().Size(28).TextColor(Colors.Success);
                         Text("All clear").Bold();
-                        Text("New alerts show up here.").FontSize(Look.Small).Muted();
+                        Text("New alerts show up here.").Small().Muted();
                     }
                 }
             }
@@ -1580,10 +1580,10 @@ public sealed partial class RmmPage : GalleryView
                 }
 
                 Text($"{device.Name} · {Ago(buffer, _clock - _alertAt[alert])}")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
                 if (cleared)
                 {
-                    Text("Cleared").FontSize(Look.Caption).Bold().TextColor(Colors.Success);
+                    Text("Cleared").Caption().Bold().TextColor(Colors.Success);
                 }
                 else if (_alertRepeats[alert] > 0)
                 {
@@ -1598,7 +1598,7 @@ public sealed partial class RmmPage : GalleryView
                         again = Text($"Back again, {_alertRepeats[alert] + 1} times now");
                     }
 
-                    again.FontSize(Look.Caption).Bold().TextColor(colour);
+                    again.Caption().Bold().TextColor(colour);
                 }
             }
 

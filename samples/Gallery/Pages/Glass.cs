@@ -162,7 +162,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                     .OnClick(DismissCommand(id)))
                 {
                     Text(note).Decorative().Bold().Wrap();
-                    Text("Just now").Decorative().FontSize(Look.Caption);
+                    Text("Just now").Decorative().Caption();
                 }
             }
         }
@@ -175,9 +175,9 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             .FillWidth().Pad(20).Gap(10)
             .Radius(26).Glass(look))
         {
-            Text("Now playing").FontSize(Look.Small).Bold();
+            Text("Now playing").Small().Bold();
             Text("Glass Hours").FontSize(Look.Heading + 6).Bold();
-            Text("The Refractions").FontSize(Look.Small);
+            Text("The Refractions").Small();
             Progress(0.42f, label: "Position");
             using (Row().Gap(12).ItemsCenter())
             {
@@ -275,9 +275,9 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
     {
         using (Row(id: key).Gap(10).ItemsCenter())
         {
-            Text(label, id: "label").Width(44).FontSize(Look.Small);
+            Text(label, id: "label").Width(44).Small();
             Slider(state).Grow().LabelledBy("label");
-            Text($"{state.Value:F0}").Width(26).FontSize(Look.Small).TextAlign(TextAlign.End);
+            Text($"{state.Value:F0}").Width(26).Small().TextAlign(TextAlign.End);
         }
     }
 

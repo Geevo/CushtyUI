@@ -22,12 +22,12 @@ public abstract class GalleryView : ComponentView
         {
             using (Row().Gap(12).ItemsCenter())
             {
-                Text(kind).Grow().FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
+                Text(kind).Grow().Caption().Bold().TextColor(Colors.AccentText);
                 CodeButton(2, spot);
             }
 
-            Text(title).FontSize(Look.Title).Bold().LineHeight(1.1f);
-            Text(text).MaxWidth(680).FontSize(Look.Lead).Muted().Wrap().LineHeight(1.45f);
+            Text(title).Title().Bold().LineHeight(1.1f);
+            Text(text).MaxWidth(680).Lead().Muted().Wrap().LineHeight(1.45f);
         }
     }
 
@@ -47,8 +47,8 @@ public abstract class GalleryView : ComponentView
         {
             using (Column().Grow().Gap(4))
             {
-                Text(title).FontSize(Look.Lead).Bold();
-                Text(text).FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                Text(title).Lead().Bold();
+                Text(text).Small().Muted().Wrap().LineHeight(1.4f);
             }
 
             CodeButton(2, spot);
@@ -77,7 +77,7 @@ public abstract class GalleryView : ComponentView
         Container tile = Column(id: key, role: Role.Group, label: title)
             .FillWidth().PadX(20).PadY(18).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
-        Text(title).FontSize(Look.Caption).Bold().Muted();
+        Text(title).Caption().Bold().Muted();
         return tile;
     }
 

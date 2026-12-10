@@ -134,8 +134,30 @@ public sealed record Theme
     /// <summary>The shadow under a <c>Card</c>: a faint one, as a card sits on the page rather than over it.</summary>
     public BoxShadow CardShadow { get; init; }
 
-    /// <summary>Font size (logical px) of text that doesn't set <c>FontSize</c>.</summary>
+    /// <summary>
+    /// Font size (logical px) of text that doesn't set <c>FontSize</c>, the body of the type scale that
+    /// <c>.Caption()</c>, <c>.Small()</c>, <c>.Body()</c>, <c>.Lead()</c>, <c>.Heading()</c>, <c>.Title()</c> and
+    /// <c>.Display()</c> set text to.
+    /// </summary>
     public float FontSize { get; init; } = 14;
+
+    /// <summary>The type scale's size for a caption, a timestamp or a hint (<c>.Caption()</c>).</summary>
+    public float CaptionSize { get; init; } = 12;
+
+    /// <summary>The type scale's size for secondary text, a little under the body (<c>.Small()</c>).</summary>
+    public float SmallSize { get; init; } = 13;
+
+    /// <summary>The type scale's size for a lead paragraph or a card's title (<c>.Lead()</c>).</summary>
+    public float LeadSize { get; init; } = 16;
+
+    /// <summary>The type scale's size for a section's heading (<c>.Heading()</c>).</summary>
+    public float HeadingSize { get; init; } = 18;
+
+    /// <summary>The type scale's size for a page's title (<c>.Title()</c>).</summary>
+    public float TitleSize { get; init; } = 24;
+
+    /// <summary>The type scale's largest size, for a hero's headline or a big number (<c>.Display()</c>).</summary>
+    public float DisplaySize { get; init; } = 32;
 
     /// <summary>
     /// Which way text that doesn't set <c>TextDirection</c> runs: left to right unless set, as a browser's page is, so

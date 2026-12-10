@@ -552,7 +552,7 @@ public sealed partial class FilesPage : GalleryView
                 ColorF color = last ? Colors.Text : Colors.MutedText;
                 Text(folder.Name, id: 10 + (level * 2), role: Role.Button, label: folder.Name)
                     .PadX(6).PadY(4)
-                    .HoverFill(Colors.Hover).Radius(6).FontSize(Look.Small).TextColor(color)
+                    .HoverFill(Colors.Hover).Radius(6).Small().TextColor(color)
                     .OnClick(OpenCrumbCommand(level)).Bold(last);
                 if (!last)
                 {
@@ -648,20 +648,20 @@ public sealed partial class FilesPage : GalleryView
             if (_table.SelectedCount > 0)
             {
                 Text($"{_table.SelectedCount:N0} of {_count:N0} selected")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
                 if (_selectedBytes > 0)
                 {
-                    SizeText(_selectedBytes, 2).FontSize(Look.Small).Muted();
+                    SizeText(_selectedBytes, 2).Small().Muted();
                 }
             }
             else if (_count < folders + files)
             {
                 Text($"{_count:N0} of {folders + files:N0} match")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
             else
             {
-                Text($"{folders} folders, {files:N0} files").FontSize(Look.Small).Muted();
+                Text($"{folders} folders, {files:N0} files").Small().Muted();
             }
         }
     }

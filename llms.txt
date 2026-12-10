@@ -35,7 +35,8 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
 ```csharp
 // Program.cs. Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
 // Fonts = new UiFontFiles { Regular = "Fonts/Inter-Regular.ttf", Bold = "Fonts/Inter-SemiBold.ttf" }
-return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 });
+var options = new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 };
+return DesktopHost.Run(new NotesApp(), options);
 
 // NotesApp.cs
 public sealed partial class NotesApp : ComponentApp
@@ -48,8 +49,8 @@ public sealed partial class NotesApp : ComponentApp
     {
         using (Column().Grow().Pad(24).Gap(12))
         {
-            Text("Notes").FontSize(24).Bold();
-            Text($"{_notes.Count} to do").TextColor(Colors.MutedText);
+            Text("Notes").Title().Bold();
+            Text($"{_notes.Count} to do").Muted();
             foreach ((int id, string text) in _notes)
             {
                 using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
@@ -224,7 +225,10 @@ means the dialog's element (`click "Refund" button`).
 - Theme colours (`Colors`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
   OnAccent Error ErrorFill Success SuccessFill Warning Field FieldBorder Hover Pressed Stripe Selection FocusRing
   Scrim`;
-  `theme.Readable(text, fill, under)` for a colour of your own that has to read. A scrollbar easier to grab:
+  `theme.Readable(text, fill, under)` for a colour of your own that has to read.
+- Text sizes from the theme's scale: `.Caption() .Small() .Body() .Lead() .Heading() .Title() .Display()`, 12 to 32
+  px unless the theme sets `CaptionSize` to `DisplaySize` (`Theme.Dark with { TitleSize = 28 }`); `.FontSize(n)` for
+  a size off the scale. A scrollbar easier to grab:
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;
   `.Scrollbars(gutter: true)` keeps text out from under the bars (code, a document).
 

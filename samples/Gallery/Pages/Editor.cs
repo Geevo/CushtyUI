@@ -238,8 +238,8 @@ public sealed partial class EditorPage : GalleryView
                     .Fill(veil))
                 {
                     Icon(Look.Open).Size(32).TextColor(Colors.AccentText);
-                    Text("Drop to open it in a new tab").FontSize(Look.Lead).Bold();
-                    Text("Markdown, HTML or plain text").FontSize(Look.Small).Muted();
+                    Text("Drop to open it in a new tab").Lead().Bold();
+                    Text("Markdown, HTML or plain text").Small().Muted();
                 }
             }
         }
@@ -549,7 +549,7 @@ public sealed partial class EditorPage : GalleryView
         ColorF iconColor = selected ? Colors.AccentText : Colors.MutedText;
         ColorF nameColor = selected ? Colors.Text : Colors.MutedText;
         Icon(Look.Doc).Decorative().Size(14).TextColor(iconColor);
-        Text(doc.Name).FontSize(Look.Small).TextColor(nameColor).Ellipsis().Bold(selected);
+        Text(doc.Name).Small().TextColor(nameColor).Ellipsis().Bold(selected);
         bool dirty = doc.Dirty;
         string closeLabel = dirty ? "Close (not saved)" : "Close";
         string closeTip = dirty ? "Not saved. Close" : "Close";
@@ -651,17 +651,17 @@ public sealed partial class EditorPage : GalleryView
             }
             else if (matches == 0)
             {
-                Text("No matches").Width(110).FontSize(Look.Small).TextColor(Colors.Error);
+                Text("No matches").Width(110).Small().TextColor(Colors.Error);
             }
             else if (current >= 0)
             {
                 Text($"{current + 1} of {matches}")
                     .Width(110)
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
             else
             {
-                Text($"{matches} matches").Width(110).FontSize(Look.Small).Muted();
+                Text($"{matches} matches").Width(110).Small().Muted();
             }
 
             bool none = matches == 0;
@@ -679,7 +679,7 @@ public sealed partial class EditorPage : GalleryView
                 .Fill(caseFill).HoverFill(caseHover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
             {
-                Text("Aa").Decorative().FontSize(Look.Small).Bold().TextColor(caseText);
+                Text("Aa").Decorative().Small().Bold().TextColor(caseText);
             }
 
             Box().Grow();
@@ -747,7 +747,7 @@ public sealed partial class EditorPage : GalleryView
                 {
                     Text("Headings show here. Start a line with # and a space to add one.", id: -1)
                         .PadX(8).PadY(6)
-                        .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                        .Small().Muted().Wrap().LineHeight(1.4f);
                 }
             }
         }
@@ -776,9 +776,9 @@ public sealed partial class EditorPage : GalleryView
         using (Column().FillWidth().Grow().Gap(14).Center().Fill(Colors.Background))
         {
             Icon(Look.Doc).Decorative().Size(40).TextColor(Colors.MutedText.WithAlpha(0.6f));
-            Text("No document open").FontSize(Look.Lead).Bold();
+            Text("No document open").Lead().Bold();
             Text("Start a new one, open a file, or drop one here.")
-                .FontSize(Look.Small).Muted();
+                .Small().Muted();
             using (Row().Gap(8))
             {
                 Button("New document", NewCommand, ButtonKind.Primary);
@@ -793,7 +793,7 @@ public sealed partial class EditorPage : GalleryView
         {
             if (Current is not { } doc)
             {
-                Text("Ready").FontSize(Look.Caption).Muted();
+                Text("Ready").Caption().Muted();
                 return;
             }
 
@@ -807,27 +807,27 @@ public sealed partial class EditorPage : GalleryView
             string kind = RichToolbar.BlockNames[(int)block.Kind];
             if (block.IsList)
             {
-                Text($"{kind}, level {block.Level + 1}").FontSize(Look.Caption).Muted();
+                Text($"{kind}, level {block.Level + 1}").Caption().Muted();
             }
             else
             {
-                Text(kind).FontSize(Look.Caption).Muted();
+                Text(kind).Caption().Muted();
             }
 
             if (doc.Words == 1)
             {
-                Text("1 word").FontSize(Look.Caption).Muted();
+                Text("1 word").Caption().Muted();
             }
             else
             {
-                Text($"{doc.Words:N0} words").FontSize(Look.Caption).Muted();
+                Text($"{doc.Words:N0} words").Caption().Muted();
             }
 
-            Text($"{doc.Chars:N0} characters").FontSize(Look.Caption).Muted();
+            Text($"{doc.Chars:N0} characters").Caption().Muted();
             Box().Grow();
             Text($"{Zooms[_zoom]}%", role: Role.Button, label: "Actual size")
                 .PadX(6).PadY(2)
-                .HoverFill(Colors.Hover).Radius(5).FontSize(Look.Caption).Muted()
+                .HoverFill(Colors.Hover).Radius(5).Caption().Muted()
                 .Tooltip("Actual size (Ctrl+0)").OnClick(ZoomCommand(0));
 
             // A dot and a word for where the document stands: edited, saved to its file, or never saved.
@@ -841,11 +841,11 @@ public sealed partial class EditorPage : GalleryView
             using (Row().MaxWidth(420).Gap(6).ItemsCenter())
             {
                 Box().Decorative().Size(7).Fill(dot).Radius(4);
-                Text(status).FontSize(Look.Caption).Muted();
+                Text(status).Caption().Muted();
                 if (onDisk)
                 {
                     Text(doc.Shown!)
-                        .FontSize(Look.Caption).TextColor(Colors.MutedText.WithAlpha(0.75f)).Ellipsis();
+                        .Caption().TextColor(Colors.MutedText.WithAlpha(0.75f)).Ellipsis();
                 }
             }
         }
@@ -925,8 +925,8 @@ public sealed partial class EditorPage : GalleryView
                     {
                         Text(Shortcuts[i].Keys)
                             .PadX(6).PadY(2)
-                            .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).FontSize(Look.Caption).Bold();
-                        Text(Shortcuts[i].Does).FontSize(Look.Small).Muted().Ellipsis();
+                            .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).Caption().Bold();
+                        Text(Shortcuts[i].Does).Small().Muted().Ellipsis();
                     }
                 }
             }

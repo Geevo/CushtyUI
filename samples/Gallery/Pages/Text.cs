@@ -56,7 +56,7 @@ public sealed partial class TextPage : GalleryView
                 using (Row(id: i + 1).Gap(16).ItemsCenter())
                 {
                     Text(step.Name).Grow().FontSize(step.Size).Ellipsis().LineHeight(1.15f).Bold(step.Bold);
-                    Text($"{step.Size:0} px").FontSize(Look.Caption).Muted();
+                    Text($"{step.Size:0} px").Caption().Muted();
                 }
             }
         }
@@ -93,9 +93,9 @@ public sealed partial class TextPage : GalleryView
                     Span(", ");
                     Span("italic").Italic();
                     Span(", ");
-                    Span("larger").FontSize(Look.Heading).Bold();
+                    Span("larger").Heading().Bold();
                     Span(" and ");
-                    Span("smaller").FontSize(Look.Caption);
+                    Span("smaller").Caption();
                     Span(" text, ");
                     Span("colour").Bold().TextColor(Colors.AccentText);
                     Span(" and ");
@@ -119,7 +119,7 @@ public sealed partial class TextPage : GalleryView
                     clicks = Text($"The link was pressed {_linkClicks} times.");
                 }
 
-                clicks.FontSize(Look.Small).Muted();
+                clicks.Small().Muted();
             }
         }
 
@@ -128,7 +128,7 @@ public sealed partial class TextPage : GalleryView
             using (Row().Gap(16).ItemsCenter())
             {
                 Slider(_textWidth, label: "Width").Width(320);
-                Text($"{_textWidth.Value:0} px wide").FontSize(Look.Small).Muted();
+                Text($"{_textWidth.Value:0} px wide").Small().Muted();
             }
 
             ColorF boxFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.08f : 0.05f);
@@ -185,7 +185,7 @@ public sealed partial class TextPage : GalleryView
                 Text(Scripts[i], id: i + 1)
                     .TextDirection(TextDirection.Auto)
                     .PadX(12).PadY(10)
-                    .Fill(Colors.Hover).Radius(Look.ControlRadius).FontSize(Look.Lead).Ellipsis();
+                    .Fill(Colors.Hover).Radius(Look.ControlRadius).Lead().Ellipsis();
             }
         }
     }

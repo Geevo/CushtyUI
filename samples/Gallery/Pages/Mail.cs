@@ -108,7 +108,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border)
             .Shadow(0, 1, 2, shadow).Clip())
         {
-            Text("New message").FontSize(Look.Heading).Bold();
+            Text("New message").Heading().Bold();
             if (_outside.Length > 0)
             {
                 Banner(NoticeKind.Warning, _outside).Transition(Transition.Fade());
@@ -148,7 +148,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
 
             using (Row().FillWidth().Gap(12).ItemsCenter())
             {
-                Text(_status).Grow().FontSize(Look.Small).Muted();
+                Text(_status).Grow().Small().Muted();
                 SpellingDrop();
                 Button("Discard", DiscardCommand);
                 Button("Send", SendCommand, ButtonKind.Primary).Disabled(_to.Chips.Count == 0);
@@ -336,7 +336,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             .Tooltip(name).OnClick(click).Expanded(open);
         if (value != null)
         {
-            Text(value).Decorative().FontSize(Look.Small);
+            Text(value).Decorative().Small();
         }
         else
         {
@@ -372,7 +372,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         ColorF hoverFill = on ? Colors.Pressed : Colors.Hover;
         using (Container tool = Paragraph(id: key, role: Role.Button, label: name)
             .MinWidth(32).MinHeight(32).PadX(8).PadY(4)
-            .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).FontSize(Look.Small)
+            .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).Small()
             .TextAlign(TextAlign.Center)
             .Tooltip(name).OnClick(click).Checked(on))
         {
@@ -492,12 +492,12 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
             Text("HTML").Bold();
             Text(_sentHtml!)
                 .Pad(8)
-                .Fill(Colors.Hover).Radius(4).FontSize(Look.Small).Font(GalleryFonts.Code ?? FontId.Regular).Wrap()
+                .Fill(Colors.Hover).Radius(4).Small().Font(GalleryFonts.Code ?? FontId.Regular).Wrap()
                 .Selectable();
             Text("Plain text").Bold();
             Text(_sentPlain!)
                 .Pad(8)
-                .Fill(Colors.Hover).Radius(4).FontSize(Look.Small).Wrap().Selectable();
+                .Fill(Colors.Hover).Radius(4).Small().Wrap().Selectable();
             using (Row().Gap(8).Justify(Justify.End))
             {
                 Button("Close", CloseSentCommand, ButtonKind.Primary).MinWidth(80).Default();

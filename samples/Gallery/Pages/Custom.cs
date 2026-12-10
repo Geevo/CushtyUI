@@ -481,7 +481,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 {
                     Text(Letters[letter], id: 100 + letter, role: Role.Heading)
                         .FillWidth().Height(LetterHeight).PadX(14)
-                        .FontSize(Look.Small).Bold().TextColor(Colors.AccentText).Fill(Colors.Hover);
+                        .Small().Bold().TextColor(Colors.AccentText).Fill(Colors.Hover);
                 }
 
                 for (int count = NamesUnder(letter); count > 0; count--)
@@ -514,7 +514,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         float track = PaneHeight - 8;
         using (Column(id: key).Gap(8))
         {
-            Text("Overlay pill").FontSize(Look.Small).Bold();
+            Text("Overlay pill").Small().Bold();
             using (NameList("Names, overlay pill", scroll, PaneWidth))
             using (Bar(2, "Place, overlay pill", scroll)
                 .Absolute(PaneWidth - BarWidth, 4).Size(BarWidth, track))
@@ -536,7 +536,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         float middle = BarWidth / 2;
         using (Column(id: key).Gap(8))
         {
-            Text("Rail and knob").FontSize(Look.Small).Bold();
+            Text("Rail and knob").Small().Bold();
             using (NameList("Names, rail and knob", scroll, PaneWidth - BarWidth))
             using (Bar(2, "Place, rail and knob", scroll)
                 .Absolute(PaneWidth - BarWidth - 4, 12).Size(BarWidth, track))
@@ -554,7 +554,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     int percent = (int)MathF.Round(scroll.Fraction * 100);
                     Text(Percents[percent]).Decorative()
                         .Absolute(-58, knobTop - 4).Width(52).Height(24)
-                        .TextAlign(TextAlign.Center).FontSize(Look.Small).Bold()
+                        .TextAlign(TextAlign.Center).Small().Bold()
                         .Fill(Colors.Accent).TextColor(Colors.OnAccent).Radius(12);
                 }
             }
@@ -570,7 +570,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         ColorF thumbColor = held ? Colors.ScrollbarActive : Colors.Scrollbar;
         using (Column(id: key).Gap(8))
         {
-            Text("Steppers and grip").FontSize(Look.Small).Bold();
+            Text("Steppers and grip").Small().Bold();
             using (NameList("Names, steppers and grip", scroll, PaneWidth - BarWidth))
             using (Column()
                 .Absolute(PaneWidth - BarWidth - 1, 1).Size(BarWidth, PaneHeight - 2).PadY(2)
@@ -625,7 +625,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
 
         using (Column(id: key).Gap(8))
         {
-            Text("A to Z index").FontSize(Look.Small).Bold();
+            Text("A to Z index").Small().Bold();
             using (NameList("Names, A to Z", scroll, PaneWidth - BarWidth, lettered: true))
             using (Column(role: Role.Slider, label: "Place, A to Z")
                 .Absolute(PaneWidth - BarWidth - 2, 6).Size(BarWidth, rail)
@@ -641,7 +641,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     bool lit = slot == inView / 2;
                     Text(Letters[slot * 2], id: slot + 1).Decorative()
                         .Absolute(0, slot * 2 * letterStep).Width(BarWidth).Height(2 * letterStep)
-                        .TextAlign(TextAlign.Center).FontSize(Look.Small).Bold(lit)
+                        .TextAlign(TextAlign.Center).Small().Bold(lit)
                         .TextColor(lit ? Colors.AccentText : Colors.MutedText);
                 }
 
@@ -650,7 +650,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     float bubbleTop = Math.Clamp(LetterRailOf.Letter * letterStep - 18, 0, rail - 40);
                     Text(Letters[LetterRailOf.Letter]).Decorative()
                         .Absolute(-52, bubbleTop).Size(40)
-                        .TextAlign(TextAlign.Center).FontSize(Look.Heading).Bold()
+                        .TextAlign(TextAlign.Center).Heading().Bold()
                         .Fill(Colors.Accent).TextColor(Colors.OnAccent).Radius(20);
                 }
             }
@@ -677,7 +677,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 "Drag up or right, scroll, or focus one and use the arrows. Locked is disabled: it dims and "
                     + "takes nothing.")
                 .Width(220)
-                .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                .Small().Muted().Wrap().LineHeight(1.4f);
         }
     }
 
@@ -745,7 +745,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Column().Decorative().Gap(1).ItemsCenter())
             {
                 Text(Percents[knob.Value]).Bold();
-                Text(KnobNames[index]).FontSize(Look.Small).Muted();
+                Text(KnobNames[index]).Small().Muted();
             }
         }
     }
@@ -763,24 +763,24 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         {
             using (Column().Gap(8))
             {
-                Text("Your rating").FontSize(Look.Small).Bold().Muted();
+                Text("Your rating").Small().Bold().Muted();
                 StarRow(2, _rating, "Your rating", false);
                 int shown = _rating.Hovered > 0 ? _rating.Hovered : _rating.Value;
                 Text(StarWords[shown]).Decorative()
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
 
             using (Column().Gap(8))
             {
-                Text("Disabled").FontSize(Look.Small).Bold().Muted();
+                Text("Disabled").Small().Bold().Muted();
                 StarRow(2, _ratingOff, "Rating, disabled", true);
                 Text(StarWords[_ratingOff.Value]).Decorative()
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
 
             using (Column().Gap(8))
             {
-                Text("Shown only").FontSize(Look.Small).Bold().Muted();
+                Text("Shown only").Small().Bold().Muted();
                 using (Row(role: Role.Image, label: "4 out of 5 stars").Gap(2).ItemsCenter())
                 {
                     for (int i = 1; i <= 5; i++)
@@ -790,7 +790,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     }
                 }
 
-                Text("An image with a name").FontSize(Look.Small).Muted();
+                Text("An image with a name").Small().Muted();
             }
         }
     }
@@ -887,7 +887,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 Text(
                     "Warmth runs left to right and brightness bottom to top. The dot springs when a key or a "
                         + "slider moves it, and follows the pointer exactly while it's held.")
-                    .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                    .Small().Muted().Wrap().LineHeight(1.4f);
             }
         }
     }
@@ -898,8 +898,8 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
         {
             using (Row().Decorative().FillWidth())
             {
-                Text(name).Grow().FontSize(Look.Small).Bold();
-                Text(Percents[(int)state.Value]).FontSize(Look.Small).Muted();
+                Text(name).Grow().Small().Bold();
+                Text(Percents[(int)state.Value]).Small().Muted();
             }
 
             Slider(state, label: name).FillWidth();
@@ -923,7 +923,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 "Both are read as switches, on or off, with their names. The built-in Switch is these same "
                     + "few lines.")
                 .Width(240)
-                .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                .Small().Muted().Wrap().LineHeight(1.4f);
         }
     }
 
@@ -992,7 +992,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             using (Column().Decorative().Gap(2))
             {
                 Text("Alarm").Bold();
-                Text(_alarm ? "7:30 tomorrow" : "Off").FontSize(Look.Small).Muted();
+                Text(_alarm ? "7:30 tomorrow" : "Off").Small().Muted();
             }
         }
     }
@@ -1031,7 +1031,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                     _ => "Nothing loaded yet.",
                 };
                 ColorF statusColor = _loadState == 3 ? Colors.Error : Colors.MutedText;
-                Text(status).FontSize(Look.Small).TextColor(statusColor);
+                Text(status).Small().TextColor(statusColor);
             }
 
             if (_loadState == 2 && _fetched != null)

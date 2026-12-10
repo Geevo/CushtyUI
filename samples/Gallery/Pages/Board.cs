@@ -202,7 +202,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             int done = _columnCount[DoneColumn];
             using (Column().Width(180).Gap(6))
             {
-                Text($"{done} of {_cards} done").FontSize(Look.Small).Muted();
+                Text($"{done} of {_cards} done").Small().Muted();
                 Progress(_cards == 0 ? 0 : (float)done / _cards, label: "Cards done").FillWidth();
             }
 
@@ -331,7 +331,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             {
                 Text("Doing is full. Finish something first.")
                     .PadX(6)
-                    .FontSize(Look.Caption).TextColor(Colors.Error);
+                    .Caption().TextColor(Colors.Error);
             }
 
             // The list is the drop target.
@@ -356,7 +356,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
                 if (shown == 0 && gap < 0)
                 {
                     string empty = _columnCount[column] == 0 ? "Nothing here yet." : "No card matches.";
-                    Text(empty).PadX(8).PadY(10).FontSize(Look.Small).Muted();
+                    Text(empty).PadX(8).PadY(10).Small().Muted();
                 }
             }
         }
@@ -375,13 +375,13 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             {
                 Text($"{_columnCount[column]}/{DoingLimit}")
                     .PadX(7).PadY(1)
-                    .Fill(countFill).Radius(9).FontSize(Look.Caption).TextColor(countText);
+                    .Fill(countFill).Radius(9).Caption().TextColor(countText);
             }
             else
             {
                 Text($"{_columnCount[column]}")
                     .PadX(7).PadY(1)
-                    .Fill(countFill).Radius(9).FontSize(Look.Caption).TextColor(countText);
+                    .Fill(countFill).Radius(9).Caption().TextColor(countText);
             }
 
             Spacer();
@@ -458,7 +458,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             .PadX(7).PadY(2).SelfStart()
             .Fill(tagFill).Radius(6).FontSize(Look.Caption - 0.5f).Bold()
             .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
-        Text(_cardTitle[card]).Decorative().FontSize(Look.Body).Bold().Ellipsis();
+        Text(_cardTitle[card]).Decorative().Body().Bold().Ellipsis();
         using (Row().Decorative().Gap(10).ItemsCenter())
         {
             Face(1, _cardWho[card], 22);
@@ -469,10 +469,10 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             Icon(Look.Clock).Size(14).TextColor(dueColour);
             // Each $"..." on its own: under a ?: it would be a string made every frame.
             Element dueText = due > 30 ? Text($"Dec {due - 30}") : Text($"Nov {due}");
-            dueText.FontSize(Look.Caption).TextColor(dueColour);
+            dueText.Caption().TextColor(dueColour);
             ColorF stepColour = steps > 0 && done == steps ? Colors.Success : Colors.MutedText;
             Icon(Look.Steps).Size(14).TextColor(stepColour);
-            Text($"{done}/{steps}").FontSize(Look.Caption).TextColor(stepColour);
+            Text($"{done}/{steps}").Caption().TextColor(stepColour);
         }
     }
 
@@ -511,9 +511,9 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             {
                 Text(TagNames[_cardTag[card]])
                     .PadX(7).PadY(2)
-                    .Fill(tagFill).Radius(6).FontSize(Look.Caption).Bold()
+                    .Fill(tagFill).Radius(6).Caption().Bold()
                     .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
-                Text($"in {ColumnNames[column]}").FontSize(Look.Small).Muted();
+                Text($"in {ColumnNames[column]}").Small().Muted();
             }
 
             DialogTitle(_cardTitle[card]);
@@ -521,16 +521,16 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             using (Row().Gap(10).ItemsCenter())
             {
                 Face(1, _cardWho[card], 26);
-                Text(People[_cardWho[card]]).FontSize(Look.Small);
+                Text(People[_cardWho[card]]).Small();
                 Spacer();
                 Icon(Look.Clock).Decorative().Size(15).Muted();
-                Text($"Due {DueText(_cardDue[card])}").FontSize(Look.Small);
+                Text($"Due {DueText(_cardDue[card])}").Small();
             }
 
             string[] steps = _cardSteps[card];
             using (Column(role: Role.Group, label: "Checklist").Gap(2))
             {
-                Text("Checklist").Pad(4).FontSize(Look.Caption).Bold().Muted();
+                Text("Checklist").Pad(4).Caption().Bold().Muted();
                 for (int step = 0; step < steps.Length; step++)
                 {
                     bool stepDone = (_cardDone[card] & (1 << step)) != 0;
@@ -539,7 +539,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
 
                 if (steps.Length == 0)
                 {
-                    Text("No steps.").PadX(4).PadY(2).FontSize(Look.Small).Muted();
+                    Text("No steps.").PadX(4).PadY(2).Small().Muted();
                 }
             }
 

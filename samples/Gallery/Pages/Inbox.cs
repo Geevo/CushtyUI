@@ -233,7 +233,7 @@ public sealed partial class InboxPage : GalleryView
         {
             if (!narrow)
             {
-                Text("Folders").PadX(10).PadY(6).FontSize(Look.Caption).Bold().Muted();
+                Text("Folders").PadX(10).PadY(6).Caption().Bold().Muted();
             }
 
             for (int folder = 0; folder < MailFolders.Length; folder++)
@@ -276,7 +276,7 @@ public sealed partial class InboxPage : GalleryView
                         ColorF countFill = on ? Colors.Selection : default;
                         ColorF countColor = Colors.Readable(countText, countFill, StageFill());
                         Text($"{count:N0}").Decorative()
-                            .FontSize(Look.Caption).TextColor(countColor).Bold(folder == 0);
+                            .Caption().TextColor(countColor).Bold(folder == 0);
                     }
                 }
             }
@@ -306,7 +306,7 @@ public sealed partial class InboxPage : GalleryView
                 }
             }
 
-            Text($"{_shown:N0} shown").PadX(18).FontSize(Look.Caption).Muted();
+            Text($"{_shown:N0} shown").PadX(18).Caption().Muted();
             using (Container list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Pad(8).PadTop(6).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
@@ -333,7 +333,7 @@ public sealed partial class InboxPage : GalleryView
                     empty = "Nothing here.";
                 }
 
-                Text(empty).PadX(18).FontSize(Look.Small).Muted();
+                Text(empty).PadX(18).Small().Muted();
             }
         }
     }
@@ -366,7 +366,7 @@ public sealed partial class InboxPage : GalleryView
             using (Column().Decorative().Size(36).Center().Fill(avatar).Radius(18))
             {
                 Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                Text(initials).FontSize(Look.Caption).Bold().TextColor(Colors.Readable(tone, avatar, under));
+                Text(initials).Caption().Bold().TextColor(Colors.Readable(tone, avatar, under));
             }
 
             using (Column().Decorative().Grow().Gap(3))
@@ -377,12 +377,12 @@ public sealed partial class InboxPage : GalleryView
                         .Grow()
                         .FontSize(Look.Small + 0.5f).Ellipsis().Bold(unread);
                     ColorF whenColor = Colors.Readable(unread ? Colors.Accent : Colors.MutedText, under);
-                    When(mail, 2).FontSize(Look.Caption).TextColor(whenColor).Bold(unread);
+                    When(mail, 2).Caption().TextColor(whenColor).Bold(unread);
                 }
 
-                Text(MailTopics[MailTopicOf(mail)]).FontSize(Look.Small).Ellipsis().Bold(unread);
+                Text(MailTopics[MailTopicOf(mail)]).Small().Ellipsis().Bold(unread);
                 Text(MailLines[MailLineOf(mail, 0)])
-                    .FontSize(Look.Small).TextColor(Colors.Readable(Colors.MutedText, under)).Ellipsis();
+                    .Small().TextColor(Colors.Readable(Colors.MutedText, under)).Ellipsis();
             }
 
             using (Column(label: "Star")
@@ -439,7 +439,7 @@ public sealed partial class InboxPage : GalleryView
                     Icon(Look.Mail).Decorative()
                         .Size(40)
                         .TextColor(Colors.MutedText.WithAlpha(0.6f));
-                    Text("Pick a message to read it.").FontSize(Look.Small).Muted();
+                    Text("Pick a message to read it.").Small().Muted();
                 }
 
                 return;
@@ -462,7 +462,7 @@ public sealed partial class InboxPage : GalleryView
                 IconButton(2, star, starred ? "Unstar" : "Star", starColor, ToggleStarCommand(mail));
                 IconButton(3, Look.Mail, "Mark as unread", Colors.MutedText, MarkUnreadCommand(mail));
                 Spacer();
-                Text($"{mail + 1:N0} of {MailCount:N0}").FontSize(Look.Caption).Muted();
+                Text($"{mail + 1:N0} of {MailCount:N0}").Caption().Muted();
             }
 
             Divider();
@@ -479,15 +479,15 @@ public sealed partial class InboxPage : GalleryView
                     using (Column().Decorative().Size(40).Center().Fill(avatar).Radius(20))
                     {
                         Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                        Text(initials).FontSize(Look.Small).Bold().TextColor(Colors.Readable(tone, avatar));
+                        Text(initials).Small().Bold().TextColor(Colors.Readable(tone, avatar));
                     }
 
                     using (Column().Share().Gap(2))
                     {
                         Text($"{MailFirst[first]} {MailLast[last]}").Bold().Ellipsis();
                         Text($"{MailFirstLow[first]}@{MailLastLow[last]}.example, to me")
-                            .FontSize(Look.Small).Muted().Ellipsis();
-                        FullDate(mail, 3).FontSize(Look.Small).Muted().Ellipsis();
+                            .Small().Muted().Ellipsis();
+                        FullDate(mail, 3).Small().Muted().Ellipsis();
                     }
                 }
 

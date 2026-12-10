@@ -1776,6 +1776,62 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Caption()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Caption()
+    {
+        _element.Caption();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Small()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Small()
+    {
+        _element.Small();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Body()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Body()
+    {
+        _element.Body();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Lead()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Lead()
+    {
+        _element.Lead();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Heading()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Heading()
+    {
+        _element.Heading();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Title()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Title()
+    {
+        _element.Title();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Display()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Display()
+    {
+        _element.Display();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Decorative()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Decorative()

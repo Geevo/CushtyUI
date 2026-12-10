@@ -59,7 +59,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 {
                     Text("What it does well").FontSize(Look.Heading + 4).Bold();
                     Text("Each card opens a page that shows it working.")
-                        .FontSize(Look.Body).Muted();
+                        .Body().Muted();
                 }
             }
 
@@ -107,11 +107,11 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                     .Fill(white.WithAlpha(0.18f)).Pill().Border(1, white.WithAlpha(0.25f)))
                 {
                     Icon(Look.Sparkle).Decorative().Size(13).TextColor(white);
-                    Text("The gpu-cs gallery").FontSize(Look.Caption).Bold().TextColor(white);
+                    Text("The gpu-cs gallery").Caption().Bold().TextColor(white);
                 }
 
                 Text("Every pixel,\non the GPU.")
-                    .FontSize(Look.Display).Bold().TextColor(white).LineHeight(1.04f);
+                    .Display().Bold().TextColor(white).LineHeight(1.04f);
                 Text(
                     "A C# UI toolkit with springs on the render thread, glass that bends what is behind it, "
                         + "and lists that scroll 100,000 rows without allocating a byte.")
@@ -154,7 +154,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                     {
                         Text("Boost").Bold().TextColor(white);
                         string state = _heroOn ? "On, at full speed" : "Off";
-                        Text(state).FontSize(Look.Caption).TextColor(white.WithAlpha(0.9f));
+                        Text(state).Caption().TextColor(white.WithAlpha(0.9f));
                     }
 
                     Switch(_heroOn, BoostCommand, label: "Boost");
@@ -164,8 +164,8 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 {
                     using (Row())
                     {
-                        Text("Level").Grow().FontSize(Look.Small).TextColor(white.WithAlpha(0.92f));
-                        Text($"{_heroLevel.Value:0}%").FontSize(Look.Small).Bold().TextColor(white);
+                        Text("Level").Grow().Small().TextColor(white.WithAlpha(0.92f));
+                        Text($"{_heroLevel.Value:0}%").Small().Bold().TextColor(white);
                     }
 
                     Slider(_heroLevel, label: "Level").FillWidth();
@@ -231,7 +231,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(key, icon))
         {
             Text($"{value}").PadTop(8).FontSize(28).Bold();
-            Text(caption).FontSize(Look.Small).Muted();
+            Text(caption).Small().Muted();
         }
     }
 
@@ -240,7 +240,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(2, Look.Wave))
         {
             Text($"{_app.RenderStats.RenderCount + 1}").PadTop(8).FontSize(28).Bold();
-            Text("renders so far, this one too").FontSize(Look.Small).Muted().Wrap();
+            Text("renders so far, this one too").Small().Muted().Wrap();
         }
     }
 
@@ -252,7 +252,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 .PadTop(8)
                 .FontSize(28).Bold();
             Text("to build and lay out the last one")
-                .FontSize(Look.Small).Muted().Wrap();
+                .Small().Muted().Wrap();
         }
     }
 
@@ -263,7 +263,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B")
                 .PadTop(8)
                 .FontSize(28).Bold();
-            Text("allocated by the last one").FontSize(Look.Small).Muted().Wrap();
+            Text("allocated by the last one").Small().Muted().Wrap();
         }
     }
 
@@ -289,8 +289,8 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 Icon(Look.Arrow).Decorative().Size(16).Muted();
             }
 
-            Text(feature.Title).PadTop(6).FontSize(Look.Lead).Bold();
-            Text(feature.Text).FontSize(Look.Small).Muted().Wrap().LineHeight(1.45f);
+            Text(feature.Title).PadTop(6).Lead().Bold();
+            Text(feature.Text).Small().Muted().Wrap().LineHeight(1.45f);
         }
     }
 

@@ -120,7 +120,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     Text(
                         $"new SpringSpec({_springDuration.Value:0.00}, {_springBounce.Value:0.00}): "
                             + $"stiffness {spec.Stiffness:0}, damping {spec.Damping:0.0}.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
         }
@@ -144,7 +144,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
 
                 Text(
                     "A button becomes its own spinner while it works, then a check. It goes back by itself.")
-                    .FontSize(Look.Small).Muted().Wrap();
+                    .Small().Muted().Wrap();
             }
 
             using (Column().Gap(14))
@@ -154,7 +154,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 {
                     Text("A round button opens into a panel and closes back into it.")
                         .Width(260).Absolute(0, 72)
-                        .FontSize(Look.Small).Muted().Wrap();
+                        .Small().Muted().Wrap();
                     using (Column(role: Role.Button, label: "Open the note")
                         .Size(56).Center().Absolute(0, 0)
                         .Fill(Colors.Accent).Radius(28).Shadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f))
@@ -174,14 +174,14 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     {
                         using (Row().ItemsCenter())
                         {
-                            Text("A quick note").Grow().FontSize(Look.Lead).Bold();
+                            Text("A quick note").Grow().Lead().Bold();
                             Button("Close", TogglePanelCommand);
                         }
 
                         Text(
                             "The round button opened into this panel. Close it and the panel shrinks back into "
                                 + "the button, its text fading as it goes.")
-                            .FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+                            .Small().Muted().Wrap().LineHeight(1.4f);
                     }
                 }
             }
@@ -250,11 +250,11 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     .Absolute(rect.X, rect.Y)
                     .Radius(circle ? 75 : 20).LinearGradient(from, to, 135).Morph(7003).Transition(SlideTransition()))
                 {
-                    Text(SlideTitles[_slide]).FontSize(Look.Lead).Bold().TextColor(new ColorF(1, 1, 1));
+                    Text(SlideTitles[_slide]).Lead().Bold().TextColor(new ColorF(1, 1, 1));
                     if (!circle)
                     {
                         Text(SlideTexts[_slide])
-                            .FontSize(Look.Small).TextColor(new ColorF(1, 1, 1, 0.92f)).Wrap();
+                            .Small().TextColor(new ColorF(1, 1, 1, 0.92f)).Wrap();
                     }
                 }
             }
@@ -295,12 +295,12 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 if (_clusterPicked < 0)
                 {
                     Text("Press + and the actions run out of it.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
                 else
                 {
                     Text($"You picked {ClusterNames[_clusterPicked]}.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
         }
@@ -379,9 +379,9 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     .Width(320).Height(108).Pad(20).Gap(6).Justify(Justify.Center).Absolute(162, 46)
                     .Radius(26).Glass())
                 {
-                    Text("Glass").FontSize(Look.Lead).Bold();
+                    Text("Glass").Lead().Bold();
                     Text("Its tint, blur and lens come from the theme.")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
 
@@ -415,7 +415,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 {
                     using (Row(id: i + 1).Gap(16).ItemsCenter())
                     {
-                        Text(MoveNames[i]).Width(130).FontSize(Look.Small);
+                        Text(MoveNames[i]).Width(130).Small();
                         using (Column().Width(420).Height(40).Fill(Colors.Hover).Radius(20))
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
@@ -437,7 +437,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 }
             }
 
-            Text(LessMotionNote()).FontSize(Look.Small).Muted().Wrap();
+            Text(LessMotionNote()).Small().Muted().Wrap();
         }
     }
 
@@ -456,8 +456,8 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             {
             }
 
-            Text(LaneNames[lane]).FontSize(Look.Small).Bold();
-            Text(LaneNotes[lane]).FontSize(Look.Caption).Muted();
+            Text(LaneNames[lane]).Small().Bold();
+            Text(LaneNotes[lane]).Caption().Muted();
         }
     }
 
@@ -465,7 +465,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
     {
         using (Row(id: key).Gap(12).ItemsCenter())
         {
-            Text(label).Width(64).FontSize(Look.Small);
+            Text(label).Width(64).Small();
             Slider(state, label: label).Width(240);
         }
     }

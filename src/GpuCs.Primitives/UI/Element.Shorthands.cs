@@ -113,6 +113,34 @@ public readonly partial struct Element<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> Muted() => TextColor(_ui.Theme.MutedText);
 
+    /// <summary>Sets the font size to the theme's CaptionSize (a caption, a timestamp or a hint).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Caption() => FontSize(_ui.Theme.CaptionSize);
+
+    /// <summary>Sets the font size to the theme's SmallSize (secondary text).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Small() => FontSize(_ui.Theme.SmallSize);
+
+    /// <summary>Sets the font size to the theme's FontSize (body text, where an element set another size).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Body() => FontSize(_ui.Theme.FontSize);
+
+    /// <summary>Sets the font size to the theme's LeadSize (a lead paragraph or a card's title).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Lead() => FontSize(_ui.Theme.LeadSize);
+
+    /// <summary>Sets the font size to the theme's HeadingSize (a section's heading; its role stays text).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Heading() => FontSize(_ui.Theme.HeadingSize);
+
+    /// <summary>Sets the font size to the theme's TitleSize (a page's title).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Title() => FontSize(_ui.Theme.TitleSize);
+
+    /// <summary>Sets the font size to the theme's DisplaySize (a hero's headline or a big number).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> Display() => FontSize(_ui.Theme.DisplaySize);
+
     /// <summary>Marks this element as purely decorative (<see cref="GpuCs.UI.Role.Decoration"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> Decorative() => Role(GpuCs.UI.Role.Decoration);

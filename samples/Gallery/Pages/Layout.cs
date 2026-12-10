@@ -146,11 +146,11 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
 
                 using (Row().Gap(10).ItemsCenter())
                 {
-                    Text("Gap").FontSize(Look.Small).Muted();
+                    Text("Gap").Small().Muted();
                     Slider(_gap, label: "Gap").Width(140);
                     Text($"{_gap.Value:0} px")
                         .Width(40)
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
 
@@ -223,7 +223,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                         .PressedFill(Colors.Accent.WithAlpha(0.40f)).Radius(10)
                         .OnClick(CycleWeightCommand(i)).Grow(weight))
                     {
-                        Text(text).Decorative().FontSize(Look.Small).Bold().TextColor(Colors.Text);
+                        Text(text).Decorative().Small().Bold().TextColor(Colors.Text);
                     }
                 }
 
@@ -231,7 +231,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     .Width(72).FillHeight().Center()
                     .Radius(10).Border(1, Colors.FieldBorder))
                 {
-                    Text("72 px").FontSize(Look.Small).Muted();
+                    Text("72 px").Small().Muted();
                 }
             }
 
@@ -240,7 +240,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                 bool even = _grow[0] == 1 && _grow[1] == 1 && _grow[2] == 1;
                 Button("Even them out", EvenWeightsCommand).Disabled(even);
                 Text("Weights go 1, 2, 3, then back to 1.")
-                    .FontSize(Look.Small).Muted().Wrap();
+                    .Small().Muted().Wrap();
             }
         }
     }
@@ -287,7 +287,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                         }
 
                         Text(GridTileNames[i])
-                            .FontSize(Look.Caption).TextColor(Colors.Readable(Colors.MutedText, fill));
+                            .Caption().TextColor(Colors.Readable(Colors.MutedText, fill));
                         float valueSize = big && !Below(GalleryApp.Wide) ? Look.Heading : Look.Body;
                         Text(TileValues[i]).FontSize(valueSize).Bold();
                     }
@@ -310,7 +310,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                 .FillWidth().Gap(16).ItemsCenter().OnResize(MeasureRoomCommand))
             {
                 Slider(_wrapWidth, label: "Width").Width(320);
-                Text($"{WrapShown:0} px wide").FontSize(Look.Small).Muted();
+                Text($"{WrapShown:0} px wide").Small().Muted();
             }
 
             using (Row(role: Role.Group, label: "Tags")
@@ -321,7 +321,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                 {
                     Text(Tags[i], id: i + 1)
                         .PadX(12).PadY(6)
-                        .Fill(Colors.Surface).Pill().Border(1, Colors.Border).FontSize(Look.Small);
+                        .Fill(Colors.Surface).Pill().Border(1, Colors.Border).Small();
                 }
             }
         }
@@ -358,7 +358,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
         {
             Text(name).Bold();
             ReadOnlySpan<char> text = size < 0 ? "Takes the rest" : Format($"{size:0} px {unit}");
-            Text(text).FontSize(Look.Small).Muted();
+            Text(text).Small().Muted();
         }
     }
 
@@ -380,7 +380,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     {
                         // The bullet moved down 7 px to sit on the first line's middle.
                         Box().Decorative().Size(6).Fill(Colors.Accent).Radius(3).Translate(0, 7);
-                        Text(Notes[i]).Grow().FontSize(Look.Small).Wrap().LineHeight(1.4f);
+                        Text(Notes[i]).Grow().Small().Wrap().LineHeight(1.4f);
                     }
                 }
             }
@@ -463,19 +463,19 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                         .Size(22).Center().Absolute(38, -4)
                         .Fill(Colors.ErrorFill).Radius(11).Border(2, Colors.Surface))
                     {
-                        Text("3").FontSize(Look.Caption).Bold().TextColor(ColorF.White);
+                        Text("3").Caption().Bold().TextColor(ColorF.White);
                     }
                 }
             }
 
             using (Grid().ItemsCenter().Columns(Track.Px(20), Track.Fr(1), Track.Px(56)).Gap(10, 8))
             {
-                Text("x").FontSize(Look.Small).Muted();
+                Text("x").Small().Muted();
                 Slider(_placeX, label: "x").FillWidth();
-                Text($"{PlaceX:0} px").FontSize(Look.Small).Muted();
-                Text("y").FontSize(Look.Small).Muted();
+                Text($"{PlaceX:0} px").Small().Muted();
+                Text("y").Small().Muted();
                 Slider(_placeY, label: "y").FillWidth();
-                Text($"{PlaceY:0} px").FontSize(Look.Small).Muted();
+                Text($"{PlaceY:0} px").Small().Muted();
             }
         }
     }
@@ -502,9 +502,9 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             // Keyed by the tab, so each tab's panel is an element of its own.
             using (TabPanel(id: 10 + _tab, label: SectionTabs[_tab]).MinHeight(120).Gap(10))
             {
-                Text(SectionTabs[_tab]).FontSize(Look.Heading).Bold();
+                Text(SectionTabs[_tab]).Heading().Bold();
                 Text(TabTexts[_tab])
-                    .FontSize(Look.Small).Muted().Wrap().LineHeight(1.45f);
+                    .Small().Muted().Wrap().LineHeight(1.45f);
             }
         }
     }
@@ -530,7 +530,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     using (Expander(Questions[i], _openQuestion == i, OpenQuestionCommand(i), id: i + 1))
                     {
                         Text(Answers[i])
-                            .FontSize(Look.Small).Muted().Wrap().LineHeight(1.45f);
+                            .Small().Muted().Wrap().LineHeight(1.45f);
                     }
                 }
             }
@@ -544,7 +544,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             .PadX(12).PadY(8).SelfStart()
             .Fill(StageFill()).Radius(8).Border(1, Colors.Border))
         {
-            Text(code).FontSize(Look.Small).TextColor(Colors.AccentText).Selectable();
+            Text(code).Small().TextColor(Colors.AccentText).Selectable();
         }
     }
 

@@ -106,8 +106,8 @@ public sealed partial class RichPage : GalleryView
                     {
                         Text(Shortcuts[i].Keys)
                             .PadX(6).PadY(2)
-                            .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).FontSize(Look.Caption).Bold();
-                        Text(Shortcuts[i].Does).FontSize(Look.Small).Muted().Ellipsis();
+                            .Fill(Colors.Hover).Radius(6).Border(1, Colors.Border).Caption().Bold();
+                        Text(Shortcuts[i].Does).Small().Muted().Ellipsis();
                     }
                 }
             }
@@ -157,7 +157,7 @@ public sealed partial class RichPage : GalleryView
                     .Height(360).FillWidth().PadX(16).PadY(12).ScrollY().Scrollbars()
                     .Fill(Colors.Field).Radius(Colors.Radius).Border(1, Colors.FieldBorder).Selectable())
                 {
-                    Element text = Text(_written).FontSize(Look.Small).Wrap().LineHeight(1.5f);
+                    Element text = Text(_written).Small().Wrap().LineHeight(1.5f);
                     if (GalleryFonts.Code is { } mono)
                     {
                         text.Font(mono);
@@ -178,7 +178,7 @@ public sealed partial class RichPage : GalleryView
             };
             using (Row().Gap(16).ItemsCenter())
             {
-                Text(status).Grow().FontSize(Look.Small).Muted().Ellipsis();
+                Text(status).Grow().Small().Muted().Ellipsis();
                 Button("Start again", StartAgainCommand);
             }
         }
@@ -204,13 +204,13 @@ public sealed partial class RichPage : GalleryView
             {
                 using (Column().Gap(8))
                 {
-                    Text("On the clipboard").FontSize(Look.Caption).Bold().Muted();
+                    Text("On the clipboard").Caption().Bold().Muted();
                     using (Column()
                         .Height(200).FillWidth().PadX(12).PadY(10).ScrollY().Scrollbars()
                         .Fill(Colors.Hover).Radius(Colors.Radius).Selectable())
                     {
                         Element raw = Text(Snippets[_snippet].Html)
-                            .FontSize(Look.Caption).Muted().Wrap().LineHeight(1.5f);
+                            .Caption().Muted().Wrap().LineHeight(1.5f);
                         if (GalleryFonts.Code is { } mono)
                         {
                             raw.Font(mono);
@@ -220,7 +220,7 @@ public sealed partial class RichPage : GalleryView
 
                 using (Column().Gap(8))
                 {
-                    Text("In the editor").FontSize(Look.Caption).Bold().Muted();
+                    Text("In the editor").Caption().Bold().Muted();
                     RichTextEditor(_pasted, ChangedCommand, Style(), label: "Pasted")
                         .Height(200).FillWidth();
                 }

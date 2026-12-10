@@ -85,6 +85,8 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 - Text with numbers in it: `Text($"{n} items")`, or `Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
+- Text sizes from the theme's scale, `.Small()`, `.Heading()`, `.Title()` and the rest, not `.FontSize(24)`: an
+  app's look changes in its theme, and every page with it.
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
 - Padding is `.Pad(12)` on every side, `.PadX(12)` and `.PadY(8)`, one side `.PadTop(8)`, and each after the
   first changes only its sides: `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`. A column stretches its children but a

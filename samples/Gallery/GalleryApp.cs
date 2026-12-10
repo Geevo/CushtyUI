@@ -186,7 +186,7 @@ public sealed partial class GalleryApp : ComponentApp
                     ReadOnlySpan<char> where = spot.Line > 0
                         ? Format($"Pages/{spot.File}, from line {spot.Line}")
                         : Format($"Pages/{spot.File}, the whole page");
-                    Text(where).FontSize(Look.Small).Muted();
+                    Text(where).Small().Muted();
                 }
 
                 Button("Copy", CopyCodeCommand);
@@ -320,7 +320,7 @@ public sealed partial class GalleryApp : ComponentApp
         using (TitleBar().PadLeft(16))
         {
             WindowButtons(TitleBarSide.Start);
-            Text("gpu-cs · Gallery").Grow().FontSize(Look.Small).TextColor(Colors.Text);
+            Text("gpu-cs · Gallery").Grow().Small().TextColor(Colors.Text);
             WindowButtons();
         }
     }
@@ -344,8 +344,8 @@ public sealed partial class GalleryApp : ComponentApp
 
                 using (Column().Gap(1))
                 {
-                    Text("gpu-cs").FontSize(Look.Lead).Bold();
-                    Text("Gallery").FontSize(Look.Caption).Muted();
+                    Text("gpu-cs").Lead().Bold();
+                    Text("Gallery").Caption().Muted();
                 }
             }
 
@@ -387,7 +387,7 @@ public sealed partial class GalleryApp : ComponentApp
                         group = entry.Group;
                         Text(group, id: 500 + i).Decorative()
                             .PadX(10).PadTop(14).PadBottom(6)
-                            .FontSize(Look.Caption).Bold().Muted();
+                            .Caption().Bold().Muted();
                     }
 
                     NavItem(i, entry);
@@ -398,7 +398,7 @@ public sealed partial class GalleryApp : ComponentApp
                 {
                     Text("No page matches.")
                         .PadX(10).PadY(8)
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
 

@@ -90,7 +90,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                 .Width(narrow ? 270 : 320).FillHeight().Pad(22).Gap(16)
                 .BorderRight(1, Colors.Border))
             {
-                Text("The spring").FontSize(Look.Lead).Bold();
+                Text("The spring").Lead().Bold();
                 using (Segmented(label: "Spring").FillWidth())
                 {
                     for (int i = 0; i < Presets.Length; i++)
@@ -128,7 +128,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
 
                 Text(Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"))
                     .PadX(10).PadY(6)
-                    .Fill(Colors.Hover).Radius(8).FontSize(Look.Small).Muted();
+                    .Fill(Colors.Hover).Radius(8).Small().Muted();
             }
 
             // The stage.
@@ -171,7 +171,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                         .Shadow(0, 6, 18, Colors.Accent.WithAlpha(0.4f))
                         .Animate(spec);
                     Text(Format($"{_sends} sent")).Decorative()
-                        .FontSize(Look.Small).Muted().Pin(Align.Start, Align.Start, 16, 14);
+                        .Small().Muted().Pin(Align.Start, Align.Start, 16, 14);
                 }
 
                 // Hover colour on the same spring.
@@ -179,7 +179,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                     .FillWidth().Pad(16).Gap(10).ItemsCenter()
                     .BorderTop(1, Colors.Border))
                 {
-                    Text("Hover").Width(52).FontSize(Look.Small).Muted();
+                    Text("Hover").Width(52).Small().Muted();
                     for (int i = 0; i < Tiles; i++)
                     {
                         Box(id: 10 + i).Decorative()
@@ -198,11 +198,11 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
         {
             using (Row())
             {
-                Text(label).Decorative().Grow().FontSize(Look.Small).Bold();
+                Text(label).Decorative().Grow().Small().Bold();
                 ReadOnlySpan<char> value = seconds
                     ? Format($"{state.Value:0.00} s")
                     : Format($"{state.Value:0.00}");
-                Text(value).FontSize(Look.Small).Muted();
+                Text(value).Small().Muted();
             }
 
             Slider(state, TuneCommand, label: label).FillWidth();
@@ -213,8 +213,8 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
     {
         using (Column(id: key).Gap(2))
         {
-            Text(name).FontSize(Look.Caption).Muted();
-            Text(value).FontSize(Look.Heading).Bold();
+            Text(name).Caption().Muted();
+            Text(value).Heading().Bold();
         }
     }
 

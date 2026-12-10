@@ -280,7 +280,7 @@ public sealed partial class ListsPage : GalleryView
             PeopleList();
             if (_shownCount == 0)
             {
-                Text("No one by that name.").FontSize(Look.Small).Muted();
+                Text("No one by that name.").Small().Muted();
             }
         }
 
@@ -318,7 +318,7 @@ public sealed partial class ListsPage : GalleryView
                 }
             }
 
-            OrderStatus().FontSize(Look.Small).Muted();
+            OrderStatus().Small().Muted();
         }
 
         using (Card(6, "A table read as it scrolls",
@@ -338,7 +338,7 @@ public sealed partial class ListsPage : GalleryView
                 }
             }
 
-            EventStatus().FontSize(Look.Small).Muted();
+            EventStatus().Small().Muted();
         }
 
         using (Grid().Gap(16).Columns(Track.Fr(2), Track.Fr(3)))
@@ -353,7 +353,7 @@ public sealed partial class ListsPage : GalleryView
                     TreeView(_folders, _treeRows, _treeCount, FoldersChangedCommand, label: "Project");
                 }
 
-                FolderStatus().FontSize(Look.Small).Muted().Ellipsis();
+                FolderStatus().Small().Muted().Ellipsis();
             }
 
             using (Card(2, "A grid", "Tiles that wrap into columns. Click to pick as many as you like."))
@@ -366,7 +366,7 @@ public sealed partial class ListsPage : GalleryView
                     }
                 }
 
-                TileStatus().FontSize(Look.Small).Muted();
+                TileStatus().Small().Muted();
             }
         }
     }
@@ -387,13 +387,13 @@ public sealed partial class ListsPage : GalleryView
                     .OnChange(FilterPeopleCommand);
             }
 
-            Text($"{_shownCount:N0} of {PeopleCount:N0}").FontSize(Look.Small).Muted();
+            Text($"{_shownCount:N0} of {PeopleCount:N0}").Small().Muted();
             Spacer();
             if (_person >= 0)
             {
                 ref Person person = ref _people[_person];
                 Text($"Selected: {FirstNames[person.First]} {LastNames[person.Last]}")
-                    .FontSize(Look.Small).TextColor(Colors.AccentText);
+                    .Small().TextColor(Colors.AccentText);
             }
         }
     }
@@ -439,7 +439,7 @@ public sealed partial class ListsPage : GalleryView
             {
                 using (Row().Height(LetterHeading).PadX(12).ItemsEnd())
                 {
-                    Text(last.AsSpan(0, 1)).FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
+                    Text(last.AsSpan(0, 1)).Caption().Bold().TextColor(Colors.AccentText);
                 }
             }
 
@@ -458,7 +458,7 @@ public sealed partial class ListsPage : GalleryView
                     .Fill(tint).Radius(17))
                 {
                     Span<char> initials = [first[0], last[0]];
-                    Text(initials).FontSize(Look.Caption).Bold().TextColor(Colors.Readable(tone, tint));
+                    Text(initials).Caption().Bold().TextColor(Colors.Readable(tone, tint));
                 }
 
                 using (Column().Grow().Gap(2))
@@ -466,12 +466,12 @@ public sealed partial class ListsPage : GalleryView
                     char initial = (char)('A' + person.Initial);
                     Text($"{first} {initial}. {last}").Bold().Ellipsis();
                     Text($"{Roles[person.Role]} · {SampleData.Cities[person.City]}")
-                        .FontSize(Look.Small).Muted().Ellipsis();
+                        .Small().Muted().Ellipsis();
                 }
 
                 int joinedYear = 2015 + (person.Joined / 12);
                 Text($"Joined {Months[person.Joined % 12]} {joinedYear}")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
         }
     }
@@ -539,7 +539,7 @@ public sealed partial class ListsPage : GalleryView
 
             Spacer();
             Text(TileNames[tile]).Bold().Ellipsis();
-            Text($"{items} items").FontSize(Look.Caption).Muted();
+            Text($"{items} items").Caption().Muted();
         }
     }
 

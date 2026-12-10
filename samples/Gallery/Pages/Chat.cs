@@ -618,7 +618,7 @@ public sealed partial class ChatPage : GalleryView
                 using (Column().Gap(1))
                 {
                     Text("Lanternfish Studio").Bold();
-                    Text("7 people").FontSize(Look.Caption).Muted();
+                    Text("7 people").Caption().Muted();
                 }
             }
 
@@ -672,7 +672,7 @@ public sealed partial class ChatPage : GalleryView
             {
                 Text($"{channel.Unread}", label: "unread")
                     .PadX(7).PadY(1)
-                    .Fill(Colors.Accent).Radius(9).Transition(Transition.Zoom()).FontSize(Look.Caption).Bold()
+                    .Fill(Colors.Accent).Radius(9).Transition(Transition.Zoom()).Caption().Bold()
                     .TextColor(Colors.OnAccent);
             }
         }
@@ -720,7 +720,7 @@ public sealed partial class ChatPage : GalleryView
                         .Transition(Transition.Fade()).Pin(Align.Center, Align.Start, 0, 12))
                     {
                         Spinner(label: "Loading").Size(14);
-                        Text("Loading earlier messages").FontSize(Look.Small).Muted();
+                        Text("Loading earlier messages").Small().Muted();
                     }
                 }
 
@@ -750,15 +750,15 @@ public sealed partial class ChatPage : GalleryView
 
             using (Column().Grow().Gap(2))
             {
-                Text(channel.Name).FontSize(Look.Lead).Bold();
+                Text(channel.Name).Lead().Bold();
                 if (channel.Direct)
                 {
                     string presence = channel.With == Away ? "Away · back at four" : "Active now";
-                    Text(presence).FontSize(Look.Caption).Muted();
+                    Text(presence).Caption().Muted();
                 }
                 else
                 {
-                    Text(channel.Topic).FontSize(Look.Caption).Muted().Ellipsis();
+                    Text(channel.Topic).Caption().Muted().Ellipsis();
                 }
             }
 
@@ -797,11 +797,11 @@ public sealed partial class ChatPage : GalleryView
             if (hasNew)
             {
                 Text($"{channel.NewBelow} new {(channel.NewBelow == 1 ? "message" : "messages")}")
-                    .FontSize(Look.Small).Bold().TextColor(ink);
+                    .Small().Bold().TextColor(ink);
             }
             else
             {
-                Text("Jump to latest").FontSize(Look.Small).Bold().TextColor(ink);
+                Text("Jump to latest").Small().Bold().TextColor(ink);
             }
         }
     }
@@ -830,7 +830,7 @@ public sealed partial class ChatPage : GalleryView
                     .FillWidth().PadX(20).PadY(14).Gap(12).ItemsCenter())
                 {
                     Box().Height(1).Grow().Fill(Colors.Border);
-                    Text(Day(buffer, day)).FontSize(Look.Caption).Bold().Muted();
+                    Text(Day(buffer, day)).Caption().Bold().Muted();
                     Box().Height(1).Grow().Fill(Colors.Border);
                 }
             }
@@ -883,7 +883,7 @@ public sealed partial class ChatPage : GalleryView
                 using (Row().Gap(8).ItemsEnd())
                 {
                     Text(People[message.Who]).Bold();
-                    Text(Time(buffer, message.At)).FontSize(Look.Caption).Muted();
+                    Text(Time(buffer, message.At)).Caption().Muted();
                 }
             }
 
@@ -897,8 +897,8 @@ public sealed partial class ChatPage : GalleryView
                     Box().Decorative().Width(3).Height(32).Fill(Colours[quoted.Who]).Radius(2);
                     using (Column().Grow().Gap(1))
                     {
-                        Text(People[quoted.Who]).FontSize(Look.Caption).Bold();
-                        Text(quoted.Text).FontSize(Look.Small).Muted().Ellipsis();
+                        Text(People[quoted.Who]).Caption().Bold();
+                        Text(quoted.Text).Small().Muted().Ellipsis();
                     }
                 }
             }
@@ -940,7 +940,7 @@ public sealed partial class ChatPage : GalleryView
                     status = "Seen";
                 }
 
-                Text(status).FontSize(Look.Caption).Muted();
+                Text(status).Caption().Muted();
             }
         }
     }
@@ -993,7 +993,7 @@ public sealed partial class ChatPage : GalleryView
             .OnClick(click).Selected(mine))
         {
             Icon(icon).Decorative().Size(12).TextColor(ink);
-            Text($"{count}").FontSize(Look.Caption).Bold().TextColor(ink);
+            Text($"{count}").Caption().Bold().TextColor(ink);
         }
     }
 
@@ -1027,7 +1027,7 @@ public sealed partial class ChatPage : GalleryView
                                 .Fill(Colors.MutedText).Radius(3).Bounce(1.1f, 0.8f, dot * 0.15f);
                         }
 
-                        Text(Typing[_typingWho]).FontSize(Look.Caption).Muted();
+                        Text(Typing[_typingWho]).Caption().Muted();
                     }
                 }
             }
@@ -1041,10 +1041,10 @@ public sealed partial class ChatPage : GalleryView
                         .Transition(Transition.Fade()))
                     {
                         Icon(Look.Undo).Decorative().Size(14).TextColor(Colors.AccentText);
-                        Text(Replying[quoted.Who]).FontSize(Look.Caption).Bold().TextColor(Colors.AccentText);
+                        Text(Replying[quoted.Who]).Caption().Bold().TextColor(Colors.AccentText);
                         Text(quoted.Text)
                             .Grow()
-                            .FontSize(Look.Caption).Muted().Ellipsis();
+                            .Caption().Muted().Ellipsis();
                         Tool(4, Look.Plus, "Cancel reply", CancelReplyCommand);
                     }
                 }

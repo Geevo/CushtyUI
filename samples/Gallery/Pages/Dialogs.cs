@@ -117,7 +117,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                     }
 
                     Text(title).Bold().TextColor(titleColor);
-                    Text(state).FontSize(Look.Small).Muted();
+                    Text(state).Small().Muted();
                 }
 
                 if (_docGone)
@@ -184,7 +184,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             bool empty = _rename.Text.Trim().Length == 0;
             if (empty)
             {
-                Text("The name can't be empty.").FontSize(Look.Small).TextColor(Colors.Error);
+                Text("The name can't be empty.").Small().TextColor(Colors.Error);
             }
 
             using (Row().Gap(8).Justify(Justify.End))
@@ -312,7 +312,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             }
 
             Text($"{_archived} archived. {toasts.Count} toasts held; three show at once.")
-                .FontSize(Look.Small).Muted();
+                .Small().Muted();
             bool closed = _toastLog.Length > 0;
             Status(3, closed ? _toastLog : "No toast has closed yet.", closed);
         }
@@ -345,11 +345,11 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             using (ProgressRing(_storage / 100f, 12, Colors.Accent, partner, label: "Storage used").Size(132))
             {
-                Text($"{_storage}%").FontSize(Look.Title).Bold();
+                Text($"{_storage}%").Title().Bold();
                 // The figure on the ring's centre, and what it counts under it, out of the flow.
                 Text("used")
                     .Pin(Align.Center, Align.Center, 0, 26)
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
 
             using (Row().Gap(8))
@@ -379,7 +379,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 ReadOnlySpan<char> sent = _upload >= 1
                     ? "Uploaded"
                     : Format($"{_upload * UploadMb:0.0} of {UploadMb:0.0} MB");
-                Text(sent).FontSize(Look.Small).Muted();
+                Text(sent).Small().Muted();
             }
 
             Progress(_upload, label: "Upload").FillWidth();
@@ -427,7 +427,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 }
 
                 Text("Mail").Grow().Bold();
-                Text(_syncing ? "Syncing..." : _syncStatus).FontSize(Look.Small).Muted();
+                Text(_syncing ? "Syncing..." : _syncStatus).Small().Muted();
             }
 
             if (_syncing)
@@ -510,7 +510,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             using (Column().Gap(2))
             {
                 Text("Mara Okafor").Bold();
-                Text("Design lead at Maple & Oak").FontSize(Look.Small).Muted();
+                Text("Design lead at Maple & Oak").Small().Muted();
             }
         }
 
@@ -582,7 +582,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
             {
                 ColorF titleColor = _picked.Length == 0 ? Colors.MutedText : Colors.Text;
-                Text(_pickTitle).FontSize(Look.Small).Bold().TextColor(titleColor);
+                Text(_pickTitle).Small().Bold().TextColor(titleColor);
                 int shown = Math.Min(_picked.Length, 4);
                 VectorPath icon = _pickKind == FileDialogKind.Folder ? Look.Folder : Look.Doc;
                 for (int i = 0; i < shown; i++)
@@ -590,14 +590,14 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                     using (Row(id: 10 + i).Gap(8).ItemsCenter())
                     {
                         Icon(icon).Decorative().Size(15).Muted();
-                        Text(_picked[i]).Grow().FontSize(Look.Small).Ellipsis();
+                        Text(_picked[i]).Grow().Small().Ellipsis();
                     }
                 }
 
                 if (_picked.Length > shown)
                 {
                     Text($"and {_picked.Length - shown} more")
-                        .FontSize(Look.Small).Muted();
+                        .Small().Muted();
                 }
             }
         }
@@ -631,7 +631,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         using (Row(id: key).Gap(8).ItemsCenter())
         {
             Box().Decorative().Size(8).Fill(lit ? Colors.Success : Colors.Track).Radius(4);
-            Text(text).FontSize(Look.Small).Muted().Wrap();
+            Text(text).Small().Muted().Wrap();
         }
     }
 
@@ -1001,8 +1001,8 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : Compone
     {
         Theme theme = Colors;
         Root.Fill(theme.Background).Pad(18).Gap(14);
-        Text("Accent").FontSize(Look.Lead).Bold();
-        Text("Changes the gallery behind.").FontSize(Look.Small).Muted();
+        Text("Accent").Lead().Bold();
+        Text("Changes the gallery behind.").Small().Muted();
         using (RadioGroup(label: "Accent").Gap(4))
         {
             for (int i = 0; i < Look.AccentNames.Length; i++)
@@ -1047,8 +1047,8 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : Componen
     {
         Theme theme = Colors;
         Root.Fill(theme.Background).Pad(20).Gap(14);
-        Text("Export the note").FontSize(Look.Lead).Bold();
-        Text("The gallery waits until this window closes.").FontSize(Look.Small).Muted();
+        Text("Export the note").Lead().Bold();
+        Text("The gallery waits until this window closes.").Small().Muted();
         using (RadioGroup(label: "Format").Gap(6))
         {
             for (int i = 0; i < Formats.Length; i++)

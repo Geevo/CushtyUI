@@ -110,7 +110,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                     (false, true) => "Bluetooth only.",
                     _ => "Both radios off.",
                 };
-                Text(radios).FontSize(Look.Small).Muted();
+                Text(radios).Small().Muted();
             }
         }
 
@@ -176,7 +176,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                                 Icon(Look.Check).Decorative().Size(14).TextColor(Colors.OnAccent);
                             }
 
-                            Text(Topics[i]).Decorative().FontSize(Look.Small).TextColor(text);
+                            Text(Topics[i]).Decorative().Small().TextColor(text);
                         }
                     }
                 }
@@ -198,12 +198,12 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
             Box().Decorative().Size(8).Fill(dot).Radius(4);
             if (empty != null)
             {
-                Text(empty).FontSize(Look.Small).Muted();
+                Text(empty).Small().Muted();
             }
             else
             {
                 Text($"{ButtonNames[_lastButton]} pressed. {_buttonClicks} presses so far.")
-                    .FontSize(Look.Small).Muted();
+                    .Small().Muted();
             }
         }
     }

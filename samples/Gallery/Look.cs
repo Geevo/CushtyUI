@@ -48,6 +48,14 @@ public static class Look
 
     private static readonly Theme DarkBase = Theme.Dark with
     {
+        // The gallery's type scale (Look's), which .Caption() to .Display() set text to.
+        CaptionSize = Caption,
+        SmallSize = Small,
+        FontSize = Body,
+        LeadSize = Lead,
+        HeadingSize = Heading,
+        TitleSize = Title,
+        DisplaySize = Display,
         // A thin bar that widens and comes up under the pointer, so it's easy to grab.
         ScrollbarHoverThickness = 10,
         ScrollbarHover = new ColorF(1, 1, 1, 0.5f),
@@ -73,7 +81,6 @@ public static class Look
         TooltipText = ColorF.FromRgb(0xECEDF1),
         Scrim = new ColorF(0, 0, 0, 0.6f),
         Radius = ControlRadius,
-        FontSize = Body,
         Spring = new GpuCs.Motion.SpringSpec(0.26, 0.12),
         Glass = Theme.Dark.Glass with
         {
@@ -86,6 +93,14 @@ public static class Look
 
     private static readonly Theme LightBase = Theme.Light with
     {
+        // The gallery's type scale (Look's), which .Caption() to .Display() set text to.
+        CaptionSize = Caption,
+        SmallSize = Small,
+        FontSize = Body,
+        LeadSize = Lead,
+        HeadingSize = Heading,
+        TitleSize = Title,
+        DisplaySize = Display,
         // A thin bar that widens and comes up under the pointer, so it's easy to grab.
         ScrollbarHoverThickness = 10,
         ScrollbarHover = new ColorF(0, 0, 0, 0.5f),
@@ -112,7 +127,6 @@ public static class Look
         TooltipText = ColorF.FromRgb(0xFFFFFF),
         Scrim = new ColorF(0.05f, 0.06f, 0.10f, 0.35f),
         Radius = ControlRadius,
-        FontSize = Body,
         Spring = new GpuCs.Motion.SpringSpec(0.26, 0.12),
         Glass = Theme.Light.Glass with
         {

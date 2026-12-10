@@ -126,7 +126,7 @@ public sealed partial class SettingsPage : GalleryView
         using (ActionBar(label: "Unsaved changes"))
         {
             StatusDot(dotColor);
-            Text(message).Grow().FontSize(Look.Small).TextColor(messageColor).Wrap();
+            Text(message).Grow().Small().TextColor(messageColor).Wrap();
             Button("Discard", DiscardCommand);
             Button("Save changes", SaveCommand, ButtonKind.Primary).Disabled(passwordsDiffer);
         }
@@ -195,7 +195,7 @@ public sealed partial class SettingsPage : GalleryView
         using (Row().Gap(8).ItemsCenter())
         {
             StatusDot(dotColor);
-            Text(status).FontSize(Look.Small).TextColor(statusColor);
+            Text(status).Small().TextColor(statusColor);
         }
     }
 
@@ -238,8 +238,8 @@ public sealed partial class SettingsPage : GalleryView
                 {
                     using (Column().Grow().Gap(2))
                     {
-                        Text(NotificationNames[i]).Decorative().FontSize(Look.Body);
-                        Text(NotificationDescriptions[i]).FontSize(Look.Caption).Muted().Wrap();
+                        Text(NotificationNames[i]).Decorative().Body();
+                        Text(NotificationDescriptions[i]).Caption().Muted().Wrap();
                     }
 
                     Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
@@ -267,8 +267,8 @@ public sealed partial class SettingsPage : GalleryView
         Container group = Column(id: heading).FillWidth().Gap(14);
         using (Column().Gap(3))
         {
-            Text(heading).FontSize(Look.Heading).Bold();
-            Text(description).FontSize(Look.Small).Muted().Wrap().LineHeight(1.4f);
+            Text(heading).Heading().Bold();
+            Text(description).Small().Muted().Wrap().LineHeight(1.4f);
         }
 
         return group;
@@ -278,10 +278,10 @@ public sealed partial class SettingsPage : GalleryView
     private Container LabelledField(string label, string hint = "")
     {
         Container field = Column(id: label).FillWidth().Gap(6);
-        Text(label).Decorative().FontSize(Look.Small).Bold();
+        Text(label).Decorative().Small().Bold();
         if (hint.Length > 0)
         {
-            Text(hint).FontSize(Look.Caption).Muted().Wrap();
+            Text(hint).Caption().Muted().Wrap();
         }
 
         return field;
@@ -307,8 +307,8 @@ public sealed partial class SettingsPage : GalleryView
 
             using (Column().Grow().Gap(1))
             {
-                Text(name).FontSize(Look.Small).Bold().Ellipsis();
-                Text(_jobRole.Text).FontSize(Look.Caption).Muted().Ellipsis();
+                Text(name).Small().Bold().Ellipsis();
+                Text(_jobRole.Text).Caption().Muted().Ellipsis();
             }
         }
     }
