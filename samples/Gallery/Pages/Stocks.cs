@@ -1524,7 +1524,7 @@ public sealed partial class StocksPage : GalleryView
         text.Id(key).Share().TextAlign(TextAlign.End);
 
     [Command]
-    private void Select(UiContext ui, int stock)
+    private void Select(int stock)
     {
         if (stock == _stock)
         {
@@ -1538,11 +1538,11 @@ public sealed partial class StocksPage : GalleryView
             _orderLimit.Set(Math.Round(Price(_stock), 1));
         }
 
-        ChartRetarget(ui.Now, rescale: true);
+        ChartRetarget(Now, rescale: true);
     }
 
     [Command]
-    private void PickRange(UiContext ui, int range)
+    private void PickRange(int range)
     {
         if (range == _range)
         {
@@ -1551,7 +1551,7 @@ public sealed partial class StocksPage : GalleryView
 
         _range = range;
         _hover = -1;
-        ChartRetarget(ui.Now);
+        ChartRetarget(Now);
     }
 
     [Command]
@@ -1683,7 +1683,7 @@ public sealed partial class StocksPage : GalleryView
 
     // Up and Down pick the stock above or below; Alt+Up and Alt+Down move it in the list.
     [Command]
-    private void WatchKey(UiContext ui, int at)
+    private void WatchKey(int at)
     {
         int step = 0;
         if (_rowKey.Is(Keys.Up) || _rowKey.Is(Keys.Up, KeyModifiers.Alt))
@@ -1713,10 +1713,10 @@ public sealed partial class StocksPage : GalleryView
             {
                 _stock = stock;
                 _hover = -1;
-                ChartRetarget(ui.Now, rescale: true);
+                ChartRetarget(Now, rescale: true);
             }
         }
 
-        _tree.FocusById(RowKeys[stock], ui.Now);
+        _tree.FocusById(RowKeys[stock], Now);
     }
 }

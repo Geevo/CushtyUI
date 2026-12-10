@@ -71,14 +71,15 @@ libraries: in a worktree, link the checkout's `native/out`.
 - `Render()` describes the window from state, in bare calls on the page: `Row()`, `Text(...)`, `Button(...)`,
   `Colors.Surface`, with no `ui.` in front. A click runs a command: a method marked `[Command]` on a
   `partial` page makes `SaveCommand`, or `RemoveCommand(id)` for one taking a value. The window renders after any
-  command; a field that keeps its own value needs none.
+  command; a field that keeps its own value needs none. A command reaches the window in bare calls as a render does:
+  `Now`, `Focus("email")`, `SetClipboard(text)`, `OpenWindow(...)`, `ShowFileDialog(...)`, `Context` for the rest.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
   `using (Card(Axis.Row).Gap(12).Pad(16)) { ... }`.
   A virtual list walks its rows on screen inside its using: `foreach (int row in list.RowsOnScreen)`. A popup
   anchored to a button goes inside it: `using (Within(Button("Sort", ToggleSortCommand))) { ... }`.
 - An element is known by the line that made it, so most need no id. Give one to a loop's rows that can be added,
-  removed or moved (`id: order.Id`), to anything found by name (`ui.Focus("email")` in a command,
+  removed or moved (`id: order.Id`), to anything found by name (`Focus("email")` in a command,
   `.LabelledBy("label")`), and to one element made on two lines that should stay one.
 - Colours from `Colors` (`Colors.Accent`, `Colors.AccentText`, `Colors.Readable(text, fill, under)`), not literals.
 - Text with numbers in it: `Text($"{n} items")`, or `Format($"...")` for a call taking a span. A format

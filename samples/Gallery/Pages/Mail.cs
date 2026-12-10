@@ -801,19 +801,19 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     }
 
     [Command]
-    private void Cut(UiContext ui) => CopySelection(ui, cut: true);
+    private void Cut() => CopySelection(cut: true);
 
     [Command]
-    private void Copy(UiContext ui) => CopySelection(ui, cut: false);
+    private void Copy() => CopySelection(cut: false);
 
-    private void CopySelection(UiContext ui, bool cut)
+    private void CopySelection(bool cut)
     {
         _context = false;
         if (_contextOnSubject)
         {
             if (_subject.HasSelection)
             {
-                ui.TextInput?.SetClipboardText(_subject.SelectedText);
+                SetClipboard(_subject.SelectedText);
                 if (cut)
                 {
                     _subject.DeleteBackward();
@@ -822,7 +822,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         }
         else if (_body.HasSelection)
         {
-            ui.TextInput?.SetClipboard(_body.SelectedText(), _body.SelectedHtml());
+            SetClipboard(_body.SelectedText(), _body.SelectedHtml());
             if (cut)
             {
                 _body.DeleteBackward();
@@ -833,10 +833,10 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     }
 
     [Command]
-    private void Paste(UiContext ui)
+    private void Paste()
     {
         _context = false;
-        if (ui.TextInput is { } input)
+        if (Context.TextInput is { } input)
         {
             if (_contextOnSubject)
             {

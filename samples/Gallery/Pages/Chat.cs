@@ -1150,7 +1150,7 @@ public sealed partial class ChatPage : GalleryView
         // Sending from up the history goes to the end to show it.
         if (!channel.Rows.AtEnd)
         {
-            _app.ScrollToRow("chat-list", channel.Messages.Count - 1);
+            ScrollToRow("chat-list", channel.Messages.Count - 1);
         }
     }
 
@@ -1170,7 +1170,7 @@ public sealed partial class ChatPage : GalleryView
             _channels[_current].NewBelow = 0;
         }
 
-        _app.Focus("chat-box");
+        Focus("chat-box");
     }
 
     // The list scrolled to its end or near its start: what came in is read, and older history starts to load.
@@ -1195,7 +1195,7 @@ public sealed partial class ChatPage : GalleryView
     {
         Channel channel = _channels[_current];
         channel.NewBelow = 0;
-        _app.ScrollToRow("chat-list", channel.Messages.Count - 1);
+        ScrollToRow("chat-list", channel.Messages.Count - 1);
     }
 
     [Command]
@@ -1220,7 +1220,7 @@ public sealed partial class ChatPage : GalleryView
     private void Send()
     {
         SendDraft(_channels[_current]);
-        _app.Focus("chat-box");
+        Focus("chat-box");
     }
 
     [Command]
@@ -1245,7 +1245,7 @@ public sealed partial class ChatPage : GalleryView
     private void Reply(int id)
     {
         _replyTo = id;
-        _app.Focus("chat-box");
+        Focus("chat-box");
     }
 
     [Command]
@@ -1261,7 +1261,7 @@ public sealed partial class ChatPage : GalleryView
             return;
         }
 
-        _app.ScrollToRow("chat-list", index);
+        ScrollToRow("chat-list", index);
         _flash = id;
         _flashUntil = _clock + 1.6;
     }

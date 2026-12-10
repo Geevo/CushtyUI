@@ -37,7 +37,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected Element<TMsg> Root => CurrentUi.Root;
 
     /// <summary>The monotonic clock time of this render pass, in seconds.</summary>
-    protected double Now => CurrentUi.Now;
+    protected double Now => _ui != null ? _ui.Now : Running.Now;
 
     /// <summary>
     /// Puts what follows in the <c>using</c> round it in an element that doesn't open as it's made: a popup anchored
@@ -53,7 +53,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected bool CustomFrame => CurrentUi.CustomFrame;
 
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
-    protected bool CanDragOut => CurrentUi.CanDragOut;
+    protected bool CanDragOut => _ui != null ? _ui.CanDragOut : Running.CanDragOut;
 
     /// <summary>Where the last context menu was requested, in logical pixels.</summary>
     protected Vector2 ContextPoint => CurrentUi.ContextPoint;
@@ -78,6 +78,101 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <summary>Describes this view's UI from its current state.</summary>
     protected abstract void Render();
+
+    // The window and app a command, an Update or a render runs for: what a view's calls below reach, outside its
+    // render as in it.
+    private static UiContext Running => CommandScope.Context
+        ?? throw new InvalidOperationException("A view reaches its window in a command, an Update or a render.");
+
+    private static UiApp<TMsg> RunningApp => CommandScope.App as UiApp<TMsg>
+        ?? throw new InvalidOperationException("A view reaches its app in a command, an Update or a render.");
+
+    /// <summary>
+    /// The window's context, in a command or a render, for what has no bare call of its own (its size, the
+    /// compositor's visuals).
+    /// </summary>
+    protected UiContext Context => Running;
+
+    /// <summary>Whether this runs under <c>--headless</c> or in a test, with no desktop to open a file manager on.
+    /// </summary>
+    protected bool IsHeadless => Running.IsHeadless;
+
+    /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
+    protected void SetClipboard(ReadOnlySpan<char> text) => Running.SetClipboardText(text);
+
+    /// <summary>Puts <paramref name="text"/> on the clipboard with <paramref name="html"/> beside it, for an app
+    /// that pastes formatting.</summary>
+    protected void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+        Running.TextInput?.SetClipboard(text, html);
+
+    /// <summary>The text on the clipboard, empty when there is none.</summary>
+    protected string ClipboardText() => Running.ClipboardText();
+
+    /// <inheritdoc cref="UiContext.OpenWindow"/>
+    protected AppWindow OpenWindow(AppBase app, WindowOptions? options = null) => Running.OpenWindow(app, options);
+
+    /// <inheritdoc cref="UiContext.CloseWindow"/>
+    protected void CloseWindow() => Running.CloseWindow();
+
+    /// <inheritdoc cref="UiContext.OpenUrl"/>
+    protected bool OpenUrl(string url) => Running.OpenUrl(url);
+
+    /// <inheritdoc cref="UiContext.Quit"/>
+    protected void Quit() => Running.Quit();
+
+    /// <inheritdoc cref="UiApp{TMsg}.Focus(string)"/>
+    protected void Focus(string id) => RunningApp.Focus(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.Focus(int)"/>
+    protected void Focus(int id) => RunningApp.Focus(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(string)"/>
+    protected void ScrollIntoView(string id) => RunningApp.ScrollIntoView(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.SelectAllText(string)"/>
+    protected void SelectAllText(string id) => RunningApp.SelectAllText(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
+    protected void ScrollToRow(string listId, int row) => RunningApp.ScrollToRow(listId, row);
+
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(string)"/>
+    protected Vector2 ScrollOffsetOf(string id) => RunningApp.ScrollOffsetOf(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollTo(string, float, float)"/>
+    protected void ScrollTo(string id, float y, float x = float.NaN) => RunningApp.ScrollTo(id, y, x);
+
+    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(string)"/>
+    protected RectF BoundsOf(string id) => RunningApp.BoundsOf(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(int)"/>
+    protected RectF BoundsOf(int id) => RunningApp.BoundsOf(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(string)"/>
+    protected bool PointerIsIn(string id) => RunningApp.PointerIsIn(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(int)"/>
+    protected bool PointerIsIn(int id) => RunningApp.PointerIsIn(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(string)"/>
+    protected bool FocusIsIn(string id) => RunningApp.FocusIsIn(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(int)"/>
+    protected bool FocusIsIn(int id) => RunningApp.FocusIsIn(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.Modifiers"/>
+    protected KeyModifiers Modifiers => RunningApp.Modifiers;
+
+    /// <inheritdoc cref="UiApp{TMsg}.ShowFileDialog(UiContext, FileDialog, TMsg)"/>
+    protected void ShowFileDialog(FileDialog dialog, TMsg onAnswer) => RunningApp.ShowFileDialog(dialog, onAnswer);
+
+    /// <inheritdoc cref="UiApp{TMsg}.DragOut(UiContext, DragOutData, TMsg)"/>
+    protected bool DragOut(DragOutData data, TMsg ended) => RunningApp.DragOut(data, ended);
+
+    /// <inheritdoc cref="UiApp{TMsg}.FileDialogAnswer"/>
+    protected FileDialogResult FileDialogAnswer => RunningApp.FileDialogAnswer;
+
+    /// <inheritdoc cref="UiApp{TMsg}.DragOutAnswer"/>
+    protected DragOutResult DragOutAnswer => RunningApp.DragOutAnswer;
 
     /// <summary>Renders a child view into the current builder.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

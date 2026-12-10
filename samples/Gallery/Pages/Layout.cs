@@ -195,7 +195,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             }
 
             ReadOnlySpan<char> call = Format(
-                $"ui.{Directions[_direction]}().Justify(Justify.{JustifyNames[_justify]})"
+                $"{Directions[_direction]}().Justify(Justify.{JustifyNames[_justify]})"
                 + $".AlignItems(Align.{AlignNames[_align]}).Gap({_gap.Value:0})");
             Code(3, call);
         }

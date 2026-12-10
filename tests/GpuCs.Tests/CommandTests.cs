@@ -51,6 +51,60 @@ internal sealed class CommandApp : ComponentApp
     private static readonly string[] Names = ["Profile", "Security", "Alerts"];
 }
 
+/// <summary>
+/// A view whose command reaches the window with bare calls, as a page's render does: the clock, the clipboard, the
+/// focus and whether it runs headless, with no <c>UiContext</c> handed to it.
+/// </summary>
+internal sealed class BareCommandView : ComponentView
+{
+    public readonly TextEditor Name = new();
+    public double CopiedAt = -1;
+    public bool CopiedHeadless;
+
+    private static readonly Action<BareCommandView> CopyAction = static view => view.Copy();
+
+    private Command CopyCommand => Command.Of(this, CopyAction);
+
+    private void Copy()
+    {
+        CopiedAt = Now;
+        CopiedHeadless = IsHeadless;
+        SetClipboard("copied");
+        Focus("name");
+    }
+
+    /// <summary>Now read outside a command or a render: there's no window to read it from.</summary>
+    public double NowOutside() => Now;
+
+    protected override void Render()
+    {
+        TextField(Name, "", id: "name", label: "Name");
+        Button("Copy", CopyCommand);
+    }
+}
+
+/// <summary>An app that shows <see cref="BareCommandView"/>, and reads its own clock in a command.</summary>
+internal sealed class BareCommandApp : ComponentApp
+{
+    public readonly BareCommandView View = new();
+    public double TickedAt = -1;
+    public double RenderedAt = -1;
+
+    private static readonly Action<BareCommandApp> TickAction = static app => app.Tick();
+
+    private Command TickCommand => Command.Of(this, TickAction);
+
+    private void Tick() => TickedAt = Now;
+
+    protected override void Render()
+    {
+        RenderedAt = Now;
+        Root.Pad(16).Gap(8);
+        Show(View);
+        Button("Tick", TickCommand);
+    }
+}
+
 /// <summary>A page with a field given no command: what it shows is read from the field's state as it renders.</summary>
 internal sealed class QuietFieldApp : ComponentApp
 {
@@ -315,6 +369,32 @@ public class CommandTests
         await Assert.That(app.Saves).IsEqualTo(1);
         await Assert.That(app.Shown).IsEqualTo(2);
         await Assert.That(host.Find("Alerts", Role.Tab).Is(SemanticState.Selected)).IsTrue();
+    }
+
+    // A command written with bare calls reaches the window it runs for, a view's as an app's: Now is the clock as
+    // the command runs, not as the last render began, and the clipboard, the focus and IsHeadless are the window's.
+    // Outside a command or a render a view has no window, and says so.
+    [Test]
+    public async Task ACommandsBareCallsReachItsWindow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BareCommandApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        double rendered = app.RenderedAt;
+        host.Clock.Set(host.Now + 5);
+        host.Click("Copy", Role.Button);
+        host.Settle();
+        await Assert.That(app.View.CopiedAt).IsEqualTo(rendered + 5);
+        await Assert.That(app.View.CopiedHeadless).IsTrue();
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo("copied");
+        await Assert.That(host.Find("Name", Role.TextField).Is(SemanticState.Focused)).IsTrue();
+
+        host.Clock.Set(host.Now + 3);
+        double before = host.Now;
+        host.Click("Tick", Role.Button);
+        await Assert.That(app.TickedAt).IsEqualTo(before);
+        await Assert.That(app.View.NowOutside).Throws<InvalidOperationException>();
     }
 
     [Test]

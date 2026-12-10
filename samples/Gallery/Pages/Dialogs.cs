@@ -754,18 +754,18 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
     // Restart and Retry pretend to take a moment; Free up space closes its banner.
     [Command]
-    private void BannerAction(UiContext ui, int banner)
+    private void BannerAction(int banner)
     {
         const double BannerWait = 1.6; // seconds a banner's action pretends to take
         if (banner == 0)
         {
             _update = 1;
-            _bannerDue = ui.Now + BannerWait;
+            _bannerDue = Now + BannerWait;
         }
         else if (banner == 2)
         {
             _retry = 1;
-            _bannerDue = ui.Now + BannerWait;
+            _bannerDue = Now + BannerWait;
         }
         else
         {
@@ -830,10 +830,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
     // ---- Progress ----
 
     [Command]
-    private void RunUpload(UiContext ui)
+    private void RunUpload()
     {
         _uploading = !_uploading;
-        _uploadNext = _uploading ? ui.Now + UploadTick : double.PositiveInfinity;
+        _uploadNext = _uploading ? Now + UploadTick : double.PositiveInfinity;
     }
 
     [Command]
@@ -846,10 +846,10 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
     }
 
     [Command]
-    private void RunSync(UiContext ui)
+    private void RunSync()
     {
         _syncing = !_syncing;
-        _syncEnd = _syncing ? ui.Now + 2.5 : double.PositiveInfinity;
+        _syncEnd = _syncing ? Now + 2.5 : double.PositiveInfinity;
         if (!_syncing)
         {
             _syncStatus = "Stopped. Nothing new.";
@@ -859,22 +859,22 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
     // ---- File dialogs and windows ----
 
     [Command]
-    private void PickFile(UiContext ui, FileDialogKind kind)
+    private void PickFile(FileDialogKind kind)
     {
         _pickKind = kind;
-        gallery.ShowFileDialog(ui, MakeFileDialog(_pickKind), FilePickedCommand);
+        ShowFileDialog(MakeFileDialog(_pickKind), FilePickedCommand);
     }
 
     [Command]
     private void FilePicked()
     {
-        FileDialogResult answer = gallery.FileDialogAnswer;
+        FileDialogResult answer = FileDialogAnswer;
         _picked = answer.Paths;
         _pickTitle = PickTitle(answer);
     }
 
     [Command]
-    private void TogglePalette(UiContext ui)
+    private void TogglePalette()
     {
         if (_palette is { IsOpen: true })
         {
@@ -883,12 +883,12 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         else
         {
             var options = new WindowOptions { Title = "Palette", Width = 300, Height = 360, Resizable = false };
-            _palette = ui.OpenWindow(new PaletteApp(gallery, this) { Theme = gallery.Theme }, options);
+            _palette = OpenWindow(new PaletteApp(gallery, this) { Theme = gallery.Theme }, options);
         }
     }
 
     [Command]
-    private void OpenExport(UiContext ui)
+    private void OpenExport()
     {
         var options = new WindowOptions
         {
@@ -898,7 +898,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             Resizable = false,
             Modal = true,
         };
-        _export = ui.OpenWindow(new ExportApp(gallery, this) { Theme = gallery.Theme }, options);
+        _export = OpenWindow(new ExportApp(gallery, this) { Theme = gallery.Theme }, options);
     }
 
     // The export window's answer.

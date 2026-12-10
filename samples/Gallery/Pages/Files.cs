@@ -808,7 +808,7 @@ public sealed partial class FilesPage : GalleryView
     private void CancelDelete()
     {
         _confirm = 0;
-        _app.Focus("fb-table");
+        Focus("fb-table");
     }
 
     [Command]
@@ -816,7 +816,7 @@ public sealed partial class FilesPage : GalleryView
     {
         _confirm = 0;
         DeleteSelected();
-        _app.Focus("fb-table");
+        Focus("fb-table");
     }
 
     // A folder in the tree selected, opened or closed.
@@ -866,7 +866,7 @@ public sealed partial class FilesPage : GalleryView
         _table.Anchor = row;
         _table.FocusRow = row;
         SelectionChanged();
-        _app.ScrollToRow("fb-table", row);
+        ScrollToRow("fb-table", row);
     }
 
     // Deletes the selected rows: files are marked gone, folders leave their parent. The row after the last one

@@ -159,8 +159,8 @@ means the dialog's element (`click "Refund" button`).
   in the command;
   `OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and
   `Now` for anything a render shows by time. Headless: `dragfile "name"` holds one, `dropfile`, `leavedrag`.
-- Drags out to other apps: in an `OnDrag`'s command while it moves, `app.DragOut(ui, DragOutData.FromFiles(path),
-  DraggedOutCommand)` hands the press to the system (Wayland and X11; false elsewhere, as `ui.CanDragOut` says
+- Drags out to other apps: in an `OnDrag`'s command while it moves, `DragOut(DragOutData.FromFiles(path),
+  DraggedOutCommand)` hands the press to the system (Wayland and X11; false elsewhere, as `CanDragOut` says
   beforehand), and `DragOutAnswer` says Copied,
   Moved or Cancelled in that command. Headless: `dragout copied` ends the last one.
 - State and input: a control holds its state in an object you keep in a field. `TextField(editor, "hint")` with
@@ -170,8 +170,8 @@ means the dialog's element (`click "Refund" button`).
   field it gets Up, Down, Enter and Escape: a search box moving through its results). Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
   side buttons too. `WindowTitle(text)` in a render renames the window. Something
-  of your own that takes the focus: `.Focusable()`. From a command taking the context,
-  `[Command] void Invite(UiContext ui)`: `ui.Focus("id")`, `ScrollIntoView("id")` (an
+  of your own that takes the focus: `.Focusable()`. From a command, in bare calls as in a
+  render: `Focus("id")`, `ScrollIntoView("id")` (an
   error that appears under a field), `ScrollToRow("listId", row)` (a row of a Virtualize list that isn't realised
   yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
   `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
@@ -179,11 +179,11 @@ means the dialog's element (`click "Refund" button`).
   `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `BoundsOf`, `PointerIsIn("id")` and
   `FocusIsIn("id")` (a panel closing on a timer stays while used; `.OnFocusChange(Msg)` on a box hears the focus
   come into it or leave it); an id
-  is an int, a long or a string, `id: "ing-7-name"` then `ui.Focus("ing-7-name")`. A miss (no element with that id) is
-  printed by the headless script as `note:`. `ui.SetClipboardText(text)` and `ui.ClipboardText()` copy and paste;
-  `ui.IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `.Error("Wrong password")`
+  is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
+  printed by the headless script as `note:`. `SetClipboard(text)` and `ClipboardText()` copy and paste;
+  `IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `.Error("Wrong password")`
   on a field turns its border, and its focus ring, red and marks it invalid.
-- Files and popups: `ShowFileDialog(ui, new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
+- Files and popups: `ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
   OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
   answers it). `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Left Right BelowEnd AboveEnd`). An app styled like a web page sets

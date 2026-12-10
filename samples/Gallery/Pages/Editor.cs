@@ -1009,7 +1009,7 @@ public sealed partial class EditorPage : GalleryView
     {
         if (Current is { } doc)
         {
-            _app.Focus(doc.Key);
+            Focus(doc.Key);
         }
     }
 
@@ -1182,7 +1182,7 @@ public sealed partial class EditorPage : GalleryView
     }
 
     // A save dialog for the document at `at` (or an export of it, in format `export`), in its own format first.
-    private void AskPath(UiContext ui, int at, int export)
+    private void AskPath(int at, int export)
     {
         Document doc = _documents[at];
         _saving = at;
@@ -1220,15 +1220,15 @@ public sealed partial class EditorPage : GalleryView
             Location = System.IO.Path.Combine(folder, name),
             Filters = filters,
         };
-        _app.ShowFileDialog(ui, dialog, SavedCommand);
+        ShowFileDialog(dialog, SavedCommand);
     }
 
-    private void SaveTab(UiContext ui, int at)
+    private void SaveTab(int at)
     {
         Document doc = _documents[at];
         if (doc.Path == null)
         {
-            AskPath(ui, at, -1);
+            AskPath(at, -1);
             return;
         }
 
@@ -1311,7 +1311,7 @@ public sealed partial class EditorPage : GalleryView
     }
 
     [Command]
-    private void OpenFiles(UiContext ui)
+    private void OpenFiles()
     {
         CloseMenus();
         var dialog = new FileDialog
@@ -1321,14 +1321,14 @@ public sealed partial class EditorPage : GalleryView
             AllowMany = true,
             Filters = Filters,
         };
-        _app.ShowFileDialog(ui, dialog, OpenedCommand);
+        ShowFileDialog(dialog, OpenedCommand);
     }
 
     [Command]
     private void Opened()
     {
         CloseMenus();
-        FileDialogResult answer = _app.FileDialogAnswer;
+        FileDialogResult answer = FileDialogAnswer;
         foreach (string path in answer.Paths)
         {
             OpenFile(path);
@@ -1355,32 +1355,32 @@ public sealed partial class EditorPage : GalleryView
     }
 
     [Command]
-    private void Save(UiContext ui)
+    private void Save()
     {
         CloseMenus();
         if (Current != null)
         {
-            SaveTab(ui, _tab);
+            SaveTab(_tab);
         }
     }
 
     [Command]
-    private void SaveAs(UiContext ui)
+    private void SaveAs()
     {
         CloseMenus();
         if (Current != null)
         {
-            AskPath(ui, _tab, -1);
+            AskPath(_tab, -1);
         }
     }
 
     [Command]
-    private void Export(UiContext ui, int format)
+    private void Export(int format)
     {
         CloseMenus();
         if (Current != null)
         {
-            AskPath(ui, _tab, format);
+            AskPath(_tab, format);
         }
     }
 
@@ -1389,7 +1389,7 @@ public sealed partial class EditorPage : GalleryView
     private void Saved()
     {
         CloseMenus();
-        FileDialogResult answer = _app.FileDialogAnswer;
+        FileDialogResult answer = FileDialogAnswer;
         int at = _saving;
         _saving = -1;
         if (answer.Error is { } saveError)
@@ -1445,7 +1445,7 @@ public sealed partial class EditorPage : GalleryView
     }
 
     [Command]
-    private void SaveAndClose(UiContext ui)
+    private void SaveAndClose()
     {
         CloseMenus();
         int tab = _closing;
@@ -1453,7 +1453,7 @@ public sealed partial class EditorPage : GalleryView
         _closeAfterSave = true;
         if (HasDocument(tab))
         {
-            SaveTab(ui, tab);
+            SaveTab(tab);
         }
     }
 
@@ -1548,12 +1548,12 @@ public sealed partial class EditorPage : GalleryView
     }
 
     [Command]
-    private void Cut(UiContext ui) => CopySelection(ui, cut: true);
+    private void Cut() => CopySelection(cut: true);
 
     [Command]
-    private void Copy(UiContext ui) => CopySelection(ui, cut: false);
+    private void Copy() => CopySelection(cut: false);
 
-    private void CopySelection(UiContext ui, bool cut)
+    private void CopySelection(bool cut)
     {
         CloseMenus();
         if (Current == null)
@@ -1568,7 +1568,7 @@ public sealed partial class EditorPage : GalleryView
             return;
         }
 
-        ui.TextInput?.SetClipboard(state.SelectedText(), state.SelectedHtml());
+        SetClipboard(state.SelectedText(), state.SelectedHtml());
         if (cut)
         {
             state.DeleteBackward();
@@ -1578,7 +1578,7 @@ public sealed partial class EditorPage : GalleryView
     }
 
     [Command]
-    private void Paste(UiContext ui)
+    private void Paste()
     {
         CloseMenus();
         if (Current == null)
@@ -1587,7 +1587,7 @@ public sealed partial class EditorPage : GalleryView
         }
 
         _context = false;
-        if (ui.TextInput is not { } input)
+        if (Context.TextInput is not { } input)
         {
             return;
         }
@@ -1631,7 +1631,7 @@ public sealed partial class EditorPage : GalleryView
         _findOpen = true;
         RunFind();
         _find.SelectAll();
-        _app.Focus("ed-find");
+        Focus("ed-find");
     }
 
     [Command]
@@ -1698,7 +1698,7 @@ public sealed partial class EditorPage : GalleryView
 
     // Jumps to the heading whose block has the id given, scrolling it into view.
     [Command]
-    private void GoToHeading(UiContext ui, int blockId)
+    private void GoToHeading(int blockId)
     {
         CloseMenus();
         if (Current is not { } doc)
@@ -1712,8 +1712,8 @@ public sealed partial class EditorPage : GalleryView
             if (state.BlockId(block) == blockId)
             {
                 state.MoveTo(state.BlockStart(block));
-                _app.Tree.ScrollRichToBlock(doc.Key, block, ui.Now);
-                _app.Focus(doc.Key);
+                _app.Tree.ScrollRichToBlock(doc.Key, block, Now);
+                Focus(doc.Key);
                 return;
             }
         }

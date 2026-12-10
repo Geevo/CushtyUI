@@ -526,10 +526,10 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
     private void SendBall() => _ballRight = !_ballRight;
 
     [Command]
-    private void Save(UiContext ui)
+    private void Save()
     {
         _save = Saving;
-        _saveDue = ui.Now + 1.4;
+        _saveDue = Now + 1.4;
     }
 
     [Command]

@@ -96,8 +96,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>The window's root element.</summary>
     protected Element<TMsg> Root => _ui.Root;
 
-    /// <summary>The monotonic clock time of this render pass, in seconds.</summary>
-    protected double Now => _ui.Now;
+    /// <summary>
+    /// The window's clock, in seconds: in a render the time the render began, in a command (or <see cref="Update"/>)
+    /// the time now, for an animation that starts there.
+    /// </summary>
+    protected double Now => CommandScope.InCommand && _context != null ? _context.Now : _ui.Now;
 
     /// <summary>The system text scale factor.</summary>
     protected float TextScale => _ui.TextScale;
@@ -106,7 +109,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     protected bool CustomFrame => _ui.CustomFrame;
 
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
-    protected bool CanDragOut => _ui.CanDragOut;
+    protected bool CanDragOut => CommandScope.InCommand && _context != null ? _context.CanDragOut : _ui.CanDragOut;
 
     /// <summary>Where the last context menu was requested, in logical pixels.</summary>
     protected Vector2 ContextPoint => _ui.ContextPoint;
@@ -597,6 +600,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     {
         SynchronizationContext? outer = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_sync);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
@@ -604,6 +608,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
         finally
         {
+            CommandScope.Leave(scope);
             SynchronizationContext.SetSynchronizationContext(outer);
             long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
             if (took > _slowestUpdate)
@@ -627,7 +632,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private void TimedRender()
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        Render();
+        CommandScope.Saved scope = CommandScope.Enter(_context, this, inCommand: false);
+        try
+        {
+            Render();
+        }
+        finally
+        {
+            CommandScope.Leave(scope);
+        }
+
         long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
         RenderStats.AppRenderSeconds += took / (double)System.Diagnostics.Stopwatch.Frequency;
         if (took > _slowestRender)
@@ -668,17 +682,19 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     }
 
     // The app's timer, with its context current as in Deliver, so an await begun in OnTick carries on on this thread
-    // and the window renders after it.
+    // and the window renders after it, and a view's bare calls reach the window as in a command.
     private void Tick(UiContext ui)
     {
         SynchronizationContext? outer = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_sync);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
         try
         {
             OnTick(ui);
         }
         finally
         {
+            CommandScope.Leave(scope);
             SynchronizationContext.SetSynchronizationContext(outer);
         }
     }
@@ -693,12 +709,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         SynchronizationContext? outer = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(_sync);
+        CommandScope.Saved scope = CommandScope.Enter(_context, this, inCommand: true);
         try
         {
             return _sync.RunQueued();
         }
         finally
         {
+            CommandScope.Leave(scope);
             SynchronizationContext.SetSynchronizationContext(outer);
         }
     }
@@ -852,7 +870,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Spelling = _spelling,
         };
         _tree.Attach(_ui);
-        Started(ui);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+        try
+        {
+            Started(ui);
+        }
+        finally
+        {
+            CommandScope.Leave(scope);
+        }
+
         Rebuild(ui, animate: false);
     }
 
@@ -1749,7 +1776,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 _invalid |= tree.VirtualWindowsStale;
                 break;
             case PlatformEventKind.KeyDown:
-                OnKeyDown(ui, in platformEvent);
+                CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+                try
+                {
+                    OnKeyDown(ui, in platformEvent);
+                }
+                finally
+                {
+                    CommandScope.Leave(scope);
+                }
+
                 break;
         }
 
@@ -2793,7 +2829,48 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private Inspector? _inspector;
 
     /// <summary>This window's context once started (for windows of the app that work with it).</summary>
-    internal UiContext? Context => _context;
+    // The window's context once the app has started, null before.
+    internal UiContext? StartedContext => _context;
+
+    /// <summary>
+    /// The window's context, for what has no bare call of its own here (its size, its clock, the compositor's
+    /// visuals); throws before the window has started.
+    /// </summary>
+    public UiContext Context =>
+        _context ?? throw new InvalidOperationException("The window's context is there once the app has started.");
+
+    /// <summary>Whether this runs under <c>--headless</c> or in a test, with no desktop to open a file manager on.
+    /// </summary>
+    protected bool IsHeadless => Context.IsHeadless;
+
+    /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
+    protected void SetClipboard(ReadOnlySpan<char> text) => Context.SetClipboardText(text);
+
+    /// <summary>Puts <paramref name="text"/> on the clipboard with <paramref name="html"/> beside it, for an app
+    /// that pastes formatting.</summary>
+    protected void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+        Context.TextInput?.SetClipboard(text, html);
+
+    /// <summary>The text on the clipboard, empty when there is none.</summary>
+    protected string ClipboardText() => Context.ClipboardText();
+
+    /// <inheritdoc cref="UiContext.OpenWindow"/>
+    protected AppWindow OpenWindow(AppBase app, WindowOptions? options = null) => Context.OpenWindow(app, options);
+
+    /// <inheritdoc cref="UiContext.CloseWindow"/>
+    protected void CloseWindow() => Context.CloseWindow();
+
+    /// <inheritdoc cref="UiContext.OpenUrl"/>
+    protected bool OpenUrl(string url) => Context.OpenUrl(url);
+
+    /// <inheritdoc cref="UiContext.Quit"/>
+    protected void Quit() => Context.Quit();
+
+    /// <inheritdoc cref="ShowFileDialog(UiContext, FileDialog, TMsg)"/>
+    public void ShowFileDialog(FileDialog dialog, TMsg onAnswer) => ShowFileDialog(Context, dialog, onAnswer);
+
+    /// <inheritdoc cref="DragOut(UiContext, DragOutData, TMsg)"/>
+    public bool DragOut(DragOutData data, TMsg ended) => DragOut(Context, data, ended);
     private readonly TouchGestures _touch = new();
     private int _touchedHit = -1; // what was under the finger as it went down
     private uint _touchedIdentity; //   and which element that was, its id being used again once it's gone
@@ -2860,7 +2937,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         Inspector inspector = _inspector;
         InspectorClosed(inspector);
-        inspector.CloseWindow();
+        inspector.CloseIfStarted();
     }
 
     void IInspected.InspectorClosed(Inspector inspector) => InspectorClosed(inspector);

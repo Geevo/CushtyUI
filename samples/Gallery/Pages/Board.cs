@@ -652,12 +652,12 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         if (_cardKey.Is(Keys.Left, KeyModifiers.Alt) && column > 0)
         {
             MoveCard(card, column - 1, at);
-            _app.Focus(CardKeyBase + card);
+            Focus(CardKeyBase + card);
         }
         else if (_cardKey.Is(Keys.Right, KeyModifiers.Alt) && column < 3)
         {
             MoveCard(card, column + 1, at);
-            _app.Focus(CardKeyBase + card);
+            Focus(CardKeyBase + card);
         }
         else if (_cardKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
         {

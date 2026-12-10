@@ -131,7 +131,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     private bool IsOpen(int id, int depth) => (depth < OpenDepth) != _toggled.Contains(id);
 
-    internal void CloseWindow() => Context?.CloseWindow();
+    internal void CloseIfStarted() => StartedContext?.CloseWindow();
 
     // Called by the inspected window --------------------------------------------------------------
 

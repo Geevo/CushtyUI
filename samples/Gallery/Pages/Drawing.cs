@@ -479,7 +479,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     private void PickFit(int fit) => _fit = fit;
 
     [Command]
-    private void OpenPicture(UiContext ui)
+    private void OpenPicture()
     {
         var dialog = new FileDialog
         {
@@ -487,13 +487,13 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             Title = "Open a picture",
             Filters = PictureFilters,
         };
-        _app.ShowFileDialog(ui, dialog, PictureOpenedCommand);
+        ShowFileDialog(dialog, PictureOpenedCommand);
     }
 
     [Command]
     private void PictureOpened()
     {
-        FileDialogResult answer = _app.FileDialogAnswer;
+        FileDialogResult answer = FileDialogAnswer;
         if (answer.Cancelled || answer.Error != null || answer.Paths.Length == 0)
         {
             return;

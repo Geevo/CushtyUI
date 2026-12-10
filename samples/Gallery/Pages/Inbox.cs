@@ -7,7 +7,7 @@ using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
 
-public sealed partial class InboxPage(GalleryApp app) : GalleryView
+public sealed partial class InboxPage : GalleryView
 {
     private const int MailCount = 100_000;
     private const int MailRowHeight = 68;
@@ -73,7 +73,6 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
     private bool _ready;
     private readonly TextEditor _search = new(48);
     private readonly KeyState _rowKey = new();
-    private readonly GalleryApp _app = app;
 
     // The names in lower case for the made-up addresses, the accent taken off.
     private static string[] Lower(string[] names)
@@ -562,8 +561,8 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
         row = Math.Clamp(row, 0, _shown - 1);
         _open = _rows[row];
         SetFlag(_open, MailUnread, false);
-        _app.ScrollToRow("mail-list", row);
-        _app.Focus(MailRowKey + row);
+        ScrollToRow("mail-list", row);
+        Focus(MailRowKey + row);
     }
 
     [Command]
@@ -653,7 +652,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
             Archive(mail);
             if (_shown > 0)
             {
-                _app.Focus(MailRowKey + Math.Min(row, _shown - 1));
+                Focus(MailRowKey + Math.Min(row, _shown - 1));
             }
         }
         else

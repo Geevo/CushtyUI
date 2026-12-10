@@ -164,9 +164,9 @@ public sealed partial class GalleryApp : ComponentApp
     private void CloseCode() => _code = -1;
 
     [Command]
-    private void CopyCode(UiContext ui)
+    private void CopyCode()
     {
-        ui.TextInput?.SetClipboardText(_codeText);
+        SetClipboard(_codeText);
         _toasts.Show("Copied the code.", NoticeKind.Success, timeout: 2);
     }
 
@@ -241,7 +241,7 @@ public sealed partial class GalleryApp : ComponentApp
                 Show(_motionPage ??= new MotionPage(this));
                 break;
             case Page.Drag:
-                Show(_drag ??= new DragPage(Drag, this));
+                Show(_drag ??= new DragPage(Drag));
                 break;
             case Page.Custom:
                 Show(Custom);
@@ -250,7 +250,7 @@ public sealed partial class GalleryApp : ComponentApp
                 Show(_board ??= new BoardPage(this));
                 break;
             case Page.Inbox:
-                Show(_inbox ??= new InboxPage(this));
+                Show(_inbox ??= new InboxPage());
                 break;
             case Page.Files:
                 Show(_files ??= new FilesPage(this));
@@ -464,7 +464,7 @@ public sealed partial class GalleryApp : ComponentApp
 
     // Enter opens the first page that matches; Escape clears the search, or leaves the field when it is empty.
     [Command]
-    private void SearchKey(UiContext ui)
+    private void SearchKey()
     {
         if (_searchKey.Is(Keys.Enter) || _searchKey.Is(Keys.KeypadEnter))
         {
@@ -487,7 +487,7 @@ public sealed partial class GalleryApp : ComponentApp
             }
             else
             {
-                Tree.Focus(-1, ui.Now);
+                Tree.Focus(-1, Now);
             }
         }
         else
@@ -568,7 +568,7 @@ public sealed partial class GalleryApp : ComponentApp
     private void ThemeWindows() => _dialogs?.ThemeWindows(Theme);
 
     [Command]
-    private void FocusSearch(UiContext ui) => Tree.FocusById("search", ui.Now);
+    private void FocusSearch() => Focus("search");
 
     // A toast closed or its action was pressed: the pages whose toasts have an Undo, or count what closed, hear it.
     [Command]

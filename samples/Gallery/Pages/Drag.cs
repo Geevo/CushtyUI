@@ -9,7 +9,7 @@ using GpuCs.Text;
 using GpuCs.UI;
 
 // The drag in progress comes from the window: its payload, where it is and what it carries.
-public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryView
+public sealed partial class DragPage(DragState drag) : GalleryView
 {
     // Payloads: a task is 1-12, a file 100-107, a sticker from the tray 200-203, a sticker on the board 300-311.
     private const int TaskPayload = 1;
@@ -859,7 +859,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
     }
 
     [Command]
-    private void DragOut(UiContext ui, int chip)
+    private void DragOut(int chip)
     {
         PointerDrag held = _outDrag[chip];
         if (held.Phase == DragPhase.Down)
@@ -879,7 +879,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             // A real file for the target to copy: a note written to the temporary folder as the drag starts.
             string folder = Path.Combine(Path.GetTempPath(), "gpu-cs-gallery");
             string note = Path.Combine(folder, OutNames[0]);
-            if (!ui.IsHeadless)
+            if (!IsHeadless)
             {
                 Directory.CreateDirectory(folder);
                 File.WriteAllText(note, OutText + "\n");
@@ -892,7 +892,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
             data = DragOutData.FromText(OutText);
         }
 
-        _draggingOut = app.DragOut(ui, data, DraggedOutCommand);
+        _draggingOut = DragOut(data, DraggedOutCommand);
         _outcome = _draggingOut ? "" : "This platform can't drag out to other apps yet.";
     }
 
@@ -900,7 +900,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
     private void DraggedOut()
     {
         _draggingOut = false;
-        _outcome = app.DragOutAnswer switch
+        _outcome = DragOutAnswer switch
         {
             DragOutResult.Copied => "The other app took a copy.",
             DragOutResult.Moved => "The other app moved it.",
