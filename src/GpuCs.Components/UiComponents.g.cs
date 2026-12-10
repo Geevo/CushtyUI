@@ -286,7 +286,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, VectorPath?, string, int, string)"/>
+    /// <inheritdoc cref="TabCore{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -294,13 +294,14 @@ public static partial class UiComponents
         bool selected,
         TMsg select,
         GpuCs.Imaging.VectorPath? icon = null,
+        int count = 0,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = TabCore(ui, selected, select, label, icon, callerFile, callerLine, callerMember);
+        Element<TMsg> element = TabCore(ui, selected, select, label, icon, count, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -806,6 +807,41 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = BadgeCore(ui, text, kind, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="AvatarCore{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Avatar<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> name,
+        ColorF color,
+        float size = 32,
+        AvatarLook look = AvatarLook.Solid,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = AvatarCore(ui, name, color, size, look, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

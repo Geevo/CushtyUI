@@ -59,7 +59,7 @@ SWITCHES = [
 
 # Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + ComponentView/ComponentApp forwarders).
 COMPONENT_NAMES = {
-    "Card", "ActionBar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal",
+    "Card", "ActionBar", "Avatar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal",
     "Button", "Checkbox", "RadioGroup", "Radio", "Switch", "ListBox", "ListItem", "TabPanel",
     "DialogTitle", "MessageBox", "Confirm",
     "Tabs", "Tab", "Segmented", "Segment", "Slider",
@@ -96,8 +96,8 @@ CALLS = [
     ("Button",
      "GpuCs.Imaging.VectorPath icon, TMsg click, ButtonKind kind = ButtonKind.Standard",
      "click, icon, default, kind", False),
-    ("Tab", "ReadOnlySpan<char> label, bool selected, TMsg select, GpuCs.Imaging.VectorPath? icon = null",
-     "selected, select, label, icon", False),
+    ("Tab", "ReadOnlySpan<char> label, bool selected, TMsg select, GpuCs.Imaging.VectorPath? icon = null, int count = 0",
+     "selected, select, label, icon, count", False),
     ("Segment", "ReadOnlySpan<char> label, bool selected, TMsg select", "selected, select, label", False),
     ("Switch", "ReadOnlySpan<char> text, bool on, TMsg toggle, SwitchStyle? style = null", "on, toggle, text, style", False),
     ("Switch", "bool on, TMsg toggle, SwitchStyle? style = null", "on, toggle, default, style", False),
@@ -126,6 +126,8 @@ CALLS = [
     ("Spinner", "", "", False),
     ("Skeleton", "", "", False),
     ("Badge", "ReadOnlySpan<char> text, NoticeKind kind = NoticeKind.Info", "text, kind", False),
+    ("Avatar", "ReadOnlySpan<char> name, ColorF color, float size = 32, AvatarLook look = AvatarLook.Solid",
+     "name, color, size, look", False),
     ("Banner", "NoticeKind kind, ReadOnlySpan<char> text", "kind, text", False),
     ("Banner", "NoticeKind kind, ReadOnlySpan<char> text, TMsg close", "kind, text, close", False),
     ("Banner", "NoticeKind kind", "kind", False),

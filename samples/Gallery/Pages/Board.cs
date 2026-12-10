@@ -32,7 +32,6 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         ColorF.FromRgb(0x8B5CF6), ColorF.FromRgb(0x3B82F6), ColorF.FromRgb(0xE09A10), ColorF.FromRgb(0x14A894),
     ];
     private static readonly string[] People = ["Maya", "Jonah", "Priya", "Leo"];
-    private static readonly string[] Initials = ["MA", "JO", "PR", "LE"];
     private static readonly ColorF[] PeopleColors =
     [
         ColorF.FromRgb(0xF2506A), ColorF.FromRgb(0x2BB894), ColorF.FromRgb(0x4F8CFF), ColorF.FromRgb(0xF29A16),
@@ -209,17 +208,8 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element Face(int key, int who, float size)
-    {
-        using (Container face = Column(id: key)
-            .Size(size).Center()
-            .Fill(PeopleColors[who].ReadableOn(ColorF.White)).Radius(size / 2)
-            .Tooltip(People[who]))
-        {
-            Text(Initials[who]).Decorative().FontSize(size * 0.34f).Bold().TextColor(ColorF.White);
-            return face;
-        }
-    }
+    private Element Face(int key, int who, float size) =>
+        Avatar(People[who], PeopleColors[who], size, id: key).Tooltip(People[who]);
 
     private bool Passes(int card)
     {

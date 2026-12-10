@@ -371,7 +371,7 @@ public sealed partial class GalleryApp : ComponentApp
             }
 
             // The pages, by group.
-            using (Column().Grow().Gap(2).ScrollY())
+            using (Tabs(TabLook.Sidebar, label: "Pages").Grow().ScrollY())
             {
                 ReadOnlySpan<char> query = _search.Text.Trim();
                 string group = "";
@@ -392,7 +392,7 @@ public sealed partial class GalleryApp : ComponentApp
                             .Caption().Bold().Muted();
                     }
 
-                    NavItem(i, entry);
+                    Tab(entry.Name, entry.Page == _page, GoCommand(entry.Page), entry.Icon, id: i + 1);
                     shown++;
                 }
 
@@ -442,24 +442,6 @@ public sealed partial class GalleryApp : ComponentApp
                     }
                 }
             }
-        }
-    }
-
-    private void NavItem(int key, in Entry entry)
-    {
-        bool selected = entry.Page == _page;
-        float selectedAlpha = Colors.IsDark ? 0.20f : 0.12f;
-        ColorF fill = selected ? Colors.Accent.WithAlpha(selectedAlpha) : ColorF.Transparent;
-        ColorF hoverFill = selected ? fill : Colors.Hover;
-        ColorF iconColor = selected ? Colors.AccentText : Colors.MutedText;
-        using (Row(id: key + 1, label: entry.Name)
-            .PadX(10).PadY(8).Gap(11).ItemsCenter()
-            .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(Look.ControlRadius)
-            .OnClick(GoCommand(entry.Page)).Role(Role.Tab, selected))
-        {
-            Icon(entry.Icon).Decorative().Size(18).TextColor(iconColor);
-            Text(entry.Name).Decorative()
-                .FontSize(Look.Small + 0.5f).TextColor(Colors.Text).Bold(selected);
         }
     }
 

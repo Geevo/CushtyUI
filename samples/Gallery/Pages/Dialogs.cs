@@ -500,12 +500,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         Transition appear = Transition.Fade();
         using (Row().Gap(12).ItemsCenter().Transition(appear))
         {
-            using (Column().Decorative()
-                .Size(ProfileAvatar).Center()
-                .Fill(Colors.AccentFill).Radius(ProfileAvatar / 2))
-            {
-                Text("MO").Bold().TextColor(Colors.OnAccent);
-            }
+            Avatar("Mara Okafor", Colors.Accent, ProfileAvatar).Decorative();
 
             using (Column().Gap(2))
             {

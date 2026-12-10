@@ -667,11 +667,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.DropletTabs(bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.TabList(TabLook)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> DropletTabs(bool droplet = true)
+    public Container<TMsg> TabList(TabLook look)
     {
-        _element.DropletTabs(droplet);
+        _element.TabList(look);
         return this;
     }
 

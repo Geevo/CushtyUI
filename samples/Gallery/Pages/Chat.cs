@@ -62,7 +62,6 @@ public sealed partial class ChatPage : GalleryView
     private static readonly string[] Typing = Array.ConvertAll(FirstNames, first => first + " is typing…");
     private static readonly string[] Replying = Array.ConvertAll(FirstNames, first => "Replying to " + first);
     private static readonly string[] SeenBy = Array.ConvertAll(FirstNames, first => "Seen by " + first);
-    private static readonly string[] Initials = ["YO", "ID", "TW", "AO", "FB", "NH", "KL"];
     private static readonly ColorF[] Colours =
     [
         ColorF.FromRgb(0x6366F1), ColorF.FromRgb(0xF2506A), ColorF.FromRgb(0x2BB894), ColorF.FromRgb(0xF29A16),
@@ -677,16 +676,8 @@ public sealed partial class ChatPage : GalleryView
         }
     }
 
-    private Element Face(int key, int who, float size)
-    {
-        using (Container face = Column(id: key).Decorative()
-            .Size(size).Center()
-            .Fill(Colours[who].ReadableOn(ColorF.White)).Radius(size / 2))
-        {
-            Text(Initials[who]).FontSize(size * 0.36f).Bold().TextColor(ColorF.White);
-            return face;
-        }
-    }
+    private Element Face(int key, int who, float size) =>
+        Avatar(People[who], Colours[who], size, id: key).Decorative();
 
     private void Conversation(int key)
     {

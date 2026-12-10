@@ -18,7 +18,24 @@ public enum Align : byte { Stretch, Start, Center, End }
 /// How <c>Tabs</c> look: a row with an underline under the selected tab, a row with a droplet over it, or a sidebar
 /// with a fill on the selected tab. Tabs in every look can display icons.
 /// </summary>
-public enum TabLook : byte { Underline, Droplet, Sidebar }
+/// <summary>How a tab list (<c>Tabs</c>) looks.</summary>
+public enum TabLook : byte
+{
+    /// <summary>A row of tabs with an underline that slides to the selected one.</summary>
+    Underline,
+
+    /// <summary>A row of tabs with a pill over the selected one that slides and stretches to it.</summary>
+    Droplet,
+
+    /// <summary>A column of rows, each its icon and label, the selected one tinted in the accent.</summary>
+    Sidebar,
+
+    /// <summary>
+    /// A sidebar narrowed to its icons: each tab is its icon alone, its label its accessible name. Name it to sight
+    /// too with <c>.Tooltip(name)</c>.
+    /// </summary>
+    Rail,
+}
 
 public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
 

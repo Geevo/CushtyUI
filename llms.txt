@@ -141,7 +141,9 @@ means the dialog's element (`click "Refund" button`).
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
-  Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`.
+  Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
+- A sidebar: `using (Tabs(TabLook.Sidebar, label: "Folders")) { Tab("Inbox", on, PickCommand(0), icon, count: n); }`;
+  `TabLook.Rail` shows the icons alone (add `.Tooltip(name)` to each tab).
 - A text button already has a name. Give an icon-only button `label: "Close"`. Add `id: "email"` when code calls
   `Focus("email")`, or use a data id for a row whose identity must survive reordering.
 - `ComboBox(state, values, Changed, descriptions: labels)`: each value with what it's for beside it, muted.

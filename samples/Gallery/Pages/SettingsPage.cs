@@ -295,15 +295,10 @@ public sealed partial class SettingsPage : GalleryView
     private void Avatar()
     {
         const float Size = 40;
-        ColorF fill = Avatars.ReadableFill(_avatarColour.Color.WithAlpha(1));
-        ReadOnlySpan<char> initials = Avatars.Initials(_fullName.Text, _initials);
         ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : "No name";
         using (Row().PadX(8).PadTop(4).PadBottom(16).Gap(10).ItemsCenter())
         {
-            using (Column().Decorative().Size(Size).Center().Fill(fill).Radius(Size / 2))
-            {
-                Text(initials).FontSize(Size * 0.36f).Bold().TextColor(Avatars.TextColorOn(fill));
-            }
+            Avatar(_fullName.Text, _avatarColour.Color, Size).Decorative();
 
             using (Column().Grow().Gap(1))
             {
@@ -312,8 +307,6 @@ public sealed partial class SettingsPage : GalleryView
             }
         }
     }
-
-    private readonly char[] _initials = new char[2];
 
     // ---- What clicks and edits do ----
 
@@ -408,45 +401,5 @@ public sealed partial class SettingsPage : GalleryView
         var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
         return new DateState(today.AddDays(24), today, today.AddYears(1), culture) { Today = today };
-    }
-}
-
-// An avatar's colours and letters: white or near-black text, whichever reads, on a fill darkened until one does.
-internal static class Avatars
-{
-    private static readonly ColorF Ink = new(0.07f, 0.07f, 0.09f, 1);
-
-    public static ColorF TextColorOn(ColorF fill) =>
-        ColorF.White.Contrast(fill) >= Ink.Contrast(fill) ? ColorF.White : Ink;
-
-    // A colour in the middle, as indigo is, takes neither to 4.5:1, so it darkens until white does.
-    public static ColorF ReadableFill(ColorF fill)
-    {
-        const int MostSteps = 12;
-        for (int i = 0; i < MostSteps && TextColorOn(fill).Contrast(fill) < 4.5f; i++)
-        {
-            fill = fill.Mix(ColorF.Black, 0.06f);
-        }
-
-        return fill;
-    }
-
-    // The first letters of the first and last words, written into letters.
-    public static ReadOnlySpan<char> Initials(ReadOnlySpan<char> name, char[] letters)
-    {
-        name = name.Trim();
-        int count = 0;
-        if (name.Length > 0)
-        {
-            letters[count++] = char.ToUpperInvariant(name[0]);
-        }
-
-        int space = name.LastIndexOf(' ');
-        if (space >= 0 && space + 1 < name.Length)
-        {
-            letters[count++] = char.ToUpperInvariant(name[space + 1]);
-        }
-
-        return letters.AsSpan(0, count);
     }
 }

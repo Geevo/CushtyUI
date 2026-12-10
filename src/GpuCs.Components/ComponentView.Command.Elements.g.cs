@@ -167,13 +167,14 @@ public abstract partial class ComponentView
         bool selected,
         Command select,
         GpuCs.Imaging.VectorPath? icon = null,
+        int count = 0,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Tab(
-            label, selected, select, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, selected, select, icon, count, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Segment{TMsg}"/>
@@ -449,6 +450,23 @@ public abstract partial class ComponentView
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Badge(
             text, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Avatar{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Avatar(
+        ReadOnlySpan<char> name,
+        ColorF color,
+        float size = 32,
+        AvatarLook look = AvatarLook.Solid,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Avatar(
+            name, color, size, look, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Banner{TMsg}(

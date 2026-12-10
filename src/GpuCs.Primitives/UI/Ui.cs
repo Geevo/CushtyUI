@@ -75,6 +75,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
     public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
     public bool Droplet;            // a tab list whose indicator is a droplet over the whole tab, not an underline
+    public TabLook TabLook;         // a tab list's look, which its tabs take
     public bool AccentPill;         // a segmented control whose active pill uses AccentFill and OnAccent text
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
     public bool NoFocusRing;        // shows its focus some other way (a caret): no ring
@@ -895,7 +896,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
             float? fixedHeight = parent.Layout.Height.Kind == SizeKind.Fixed ? parent.Layout.Height.Value : null;
             return new OpenContainer(
-                parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.Droplet, parent.AccentPill,
+                parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.TabLook, parent.AccentPill,
                 fixedHeight, parent.Part);
         }
     }
@@ -2742,12 +2743,13 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// On a tab list: its selection indicator covers the whole selected tab, as a segmented control's pill does,
-    /// rather than underlining it.
+    /// On a tab list: how it and its tabs look. A droplet's selection indicator covers the whole selected tab, as a
+    /// segmented control's pill does, rather than underlining it.
     /// </summary>
-    public Element<TMsg> DropletTabs(bool droplet = true)
+    public Element<TMsg> TabList(TabLook look)
     {
-        Desc.Droplet = droplet;
+        Desc.TabLook = look;
+        Desc.Droplet = look == GpuCs.UI.TabLook.Droplet;
         return this;
     }
 

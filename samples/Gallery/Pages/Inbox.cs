@@ -226,58 +226,33 @@ public sealed partial class InboxPage : GalleryView
     {
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
         bool narrow = Below(GalleryApp.Wide);
-        using (Column(role: Role.Group, label: "Folders")
-            .Width(narrow ? 62 : 180).FillHeight().Pad(12).PadTop(16).Gap(2)
+        TabLook look = narrow ? TabLook.Rail : TabLook.Sidebar;
+        using (Tabs(look, label: "Folders")
+            .Width(narrow ? 62 : 180).FillHeight().Pad(12).PadTop(16)
             .Fill(StageFill()))
         {
             if (!narrow)
             {
-                Text("Folders").PadX(10).PadY(6).Caption().Bold().Muted();
+                Text("Folders").Decorative().PadX(10).PadY(6).Caption().Bold().Muted();
             }
 
             for (int folder = 0; folder < MailFolders.Length; folder++)
             {
-                bool on = folder == _folder;
-                ColorF fill = on ? Colors.Selection : ColorF.Transparent;
-                ColorF hoverFill = on ? Colors.Selection : Colors.Hover;
-                using (Row(id: folder + 2, label: MailFolders[folder])
-                    .Height(36).FillWidth().PadX(10).Gap(10).ItemsCenter()
-                    .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(Look.ControlRadius - 2)
-                    .Tooltip(narrow ? MailFolders[folder] : null).OnClick(PickFolderCommand(folder)).Role(Role.Tab, on))
+                VectorPath icon = folder switch
                 {
-                    VectorPath icon = folder switch
-                    {
-                        0 => Look.Inbox,
-                        1 => Look.Star,
-                        _ => Look.Archive,
-                    };
-                    Icon(icon).Decorative()
-                        .Size(17)
-                        .TextColor(on ? Colors.AccentText : Colors.MutedText);
-                    if (narrow)
-                    {
-                        continue;
-                    }
-
-                    Text(MailFolders[folder]).Decorative()
-                        .Grow()
-                        .FontSize(Look.Small + 0.5f).Bold(on);
-                    int count = folder switch
-                    {
-                        0 => _unreadInInbox,
-                        1 => _starredCount,
-                        _ => _archivedCount,
-                    };
-                    if (count > 0)
-                    {
-                        // The inbox's count of unread is in the accent, the others muted.
-                        ColorF countText = folder == 0 ? Colors.Accent : Colors.MutedText;
-                        ColorF countFill = on ? Colors.Selection : default;
-                        ColorF countColor = Colors.Readable(countText, countFill, StageFill());
-                        Text($"{count:N0}").Decorative()
-                            .Caption().TextColor(countColor).Bold(folder == 0);
-                    }
-                }
+                    0 => Look.Inbox,
+                    1 => Look.Star,
+                    _ => Look.Archive,
+                };
+                int count = folder switch
+                {
+                    0 => _unreadInInbox,
+                    1 => _starredCount,
+                    _ => _archivedCount,
+                };
+                string name = MailFolders[folder];
+                Tab(name, folder == _folder, PickFolderCommand(folder), icon, count, id: folder + 2)
+                    .Tooltip(narrow ? name : null);
             }
         }
     }
@@ -359,12 +334,7 @@ public sealed partial class InboxPage : GalleryView
         {
             ColorF dot = unread ? Colors.Accent : ColorF.Transparent;
             Box().Decorative().Size(7).Fill(dot).Radius(3.5f);
-            ColorF avatar = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
-            using (Column().Decorative().Size(36).Center().Fill(avatar).Radius(18))
-            {
-                Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                Text(initials).Caption().Bold().TextColor(Colors.Readable(tone, avatar, under));
-            }
+            Avatar(Format($"{MailFirst[first]} {MailLast[last]}"), tone, 36, AvatarLook.Soft).Decorative();
 
             using (Column().Decorative().Grow().Gap(3))
             {
@@ -472,12 +442,7 @@ public sealed partial class InboxPage : GalleryView
                     .FontSize(Look.Heading + 2).Bold().Wrap().LineHeight(1.25f);
                 using (Row().FillWidth().Gap(12).ItemsCenter())
                 {
-                    ColorF avatar = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
-                    using (Column().Decorative().Size(40).Center().Fill(avatar).Radius(20))
-                    {
-                        Span<char> initials = [MailFirst[first][0], MailLast[last][0]];
-                        Text(initials).Small().Bold().TextColor(Colors.Readable(tone, avatar));
-                    }
+                    Avatar(Format($"{MailFirst[first]} {MailLast[last]}"), tone, 40, AvatarLook.Soft).Decorative();
 
                     using (Column().Share().Gap(2))
                     {

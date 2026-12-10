@@ -21,21 +21,22 @@ public static partial class UiComponents
     {
         // Shrink acts along the parent's main axis. In a row it lets the strip start at its content width.
         bool? shrinkAcross = ui.Parent.Direction == Axis.Row ? true : null;
-        Element<TMsg> list = look == TabLook.Sidebar
+        bool sidebar = look is TabLook.Sidebar or TabLook.Rail;
+        Element<TMsg> list = sidebar
             ? ui.Column(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember).Gap(2)
             : ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
                 .Gap(2)
                 .Shrink(shrinkAcross)
                 .Scroll(ScrollMode.Horizontal);
         bool droplet = look == TabLook.Droplet;
-        list.Role(Role.TabList).RovingFocus(Roving.Tabs).DropletTabs(droplet);
+        list.Role(Role.TabList).RovingFocus(Roving.Tabs).TabList(look);
         if (droplet)
         {
             // The list clips what scrolls, and the droplet's spring and stretch carry it past the first and last tab.
             list.PadX(Ui<TMsg>.DropletRoom);
         }
 
-        if (look != TabLook.Sidebar)
+        if (!sidebar)
         {
             Theme theme = ui.Theme;
             Element<TMsg> indicator = droplet
@@ -49,8 +50,9 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// One tab of <see cref="Tabs{TMsg}"/> with an optional icon beside its label. Clicking it, or moving to it with
-    /// the arrow keys, delivers <paramref name="select"/>.
+    /// One tab of <see cref="Tabs{TMsg}"/> with an optional icon beside its label, and <paramref name="count"/> after
+    /// it when there is one (unread mail, open tasks). Clicking it, or moving to it with the arrow keys, delivers
+    /// <paramref name="select"/>.
     /// </summary>
     private static Element<TMsg> TabCore<TMsg>(
         Ui<TMsg> ui,
@@ -58,6 +60,7 @@ public static partial class UiComponents
         TMsg select,
         ReadOnlySpan<char> label,
         VectorPath? icon = null,
+        int count = 0,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -65,12 +68,13 @@ public static partial class UiComponents
         Theme theme = ui.Theme;
         OpenContainer parent = ui.Parent;
         bool inTabs = parent.Roving == Roving.Tabs;
-        if (inTabs && parent.Direction == Axis.Column)
+        if (inTabs && parent.TabLook is TabLook.Sidebar or TabLook.Rail)
         {
-            return SidebarTab(ui, selected, select, label, icon, callerFile, callerLine, callerMember);
+            bool rail = parent.TabLook == TabLook.Rail && icon != null;
+            return SidebarTab(ui, selected, select, label, icon, count, rail, callerFile, callerLine, callerMember);
         }
 
-        bool droplet = parent.DropletTabs;
+        bool droplet = parent.TabLook == TabLook.Droplet;
         ColorF foreground = selected ? theme.Text : theme.MutedText;
         Element<TMsg> tab = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .PadX(droplet ? 16 : 12).PadY(8)
@@ -91,44 +95,67 @@ public static partial class UiComponents
             }
 
             ui.Text(label, id: 2).TextColor(foreground).Animate(theme.Spring);
+            if (count > 0)
+            {
+                ui.Text($"{count:N0}", id: 3, role: Role.Decoration)
+                    .FontSize(theme.CaptionSize).TextColor(theme.MutedText);
+            }
         }
 
         return tab;
     }
 
-    // A tab of a sidebar (Tabs(TabLook.Sidebar)): a row with its icon, filled with a tint of the accent when selected.
+    // A tab of a sidebar (Tabs(TabLook.Sidebar)): a row with its icon, filled with a tint of the accent when selected,
+    // its count at the end; on a rail, its icon alone.
     private static Element<TMsg> SidebarTab<TMsg>(
         Ui<TMsg> ui,
         bool selected,
         TMsg select,
         ReadOnlySpan<char> label,
         VectorPath? icon,
+        int count,
+        bool rail,
         string callerFile,
         int callerLine,
         string callerMember) where TMsg : struct
     {
+        // How much accent the selected tab's tint takes, more on a dark page, where a tint shows less.
+        const float TintLight = 0.12f;
+        const float TintDark = 0.20f;
+        const float IconSize = 18;
+
         Theme theme = ui.Theme;
-        float tint = theme.IsDark ? 0.20f : 0.12f;
-        ColorF fill = selected ? theme.Accent.WithAlpha(tint) : ColorF.Transparent;
+        ColorF fill = selected ? theme.Accent.WithAlpha(theme.IsDark ? TintDark : TintLight) : ColorF.Transparent;
+        // Between body text and small: a sidebar's labels are read often but sit beside the page's own text.
+        float fontSize = (theme.SmallSize + theme.FontSize) / 2;
         Element<TMsg> tab = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .Gap(10)
-            .PadX(10).PadY(9)
-            .AlignItems(Align.Center)
-            .Radius(theme.Radius)
-            .Fill(fill)
-            .HoverFill(selected ? fill : theme.Hover)
-            .PressedFill(theme.Pressed)
+            .PadX(10).PadY(8).Gap(11).AlignItems(Align.Center)
+            .Fill(fill).HoverFill(selected ? fill : theme.Hover).PressedFill(theme.Pressed).Radius(theme.Radius)
             .OnClick(select)
             .Role(Role.Tab, selected);
         using (ui.Open(tab))
         {
             if (icon != null)
             {
-                ui.Icon(icon).Size(16, 16).TextColor(selected ? theme.AccentText : theme.MutedText)
-                    .Role(Role.Decoration);
+                ui.Icon(icon, id: 1, role: Role.Decoration)
+                    .Size(IconSize)
+                    .TextColor(selected ? theme.AccentText : theme.MutedText);
             }
 
-            ui.Text(label).Bold(selected);
+            if (rail)
+            {
+                tab.Label(label);
+                return tab;
+            }
+
+            ui.Text(label, id: 2)
+                .Grow()
+                .FontSize(fontSize).TextColor(theme.Text).Bold(selected);
+            if (count > 0)
+            {
+                ui.Text($"{count:N0}", id: 3, role: Role.Decoration)
+                    .FontSize(theme.CaptionSize).TextColor(theme.Readable(theme.MutedText, fill)).Bold(selected);
+            }
         }
 
         return tab;
