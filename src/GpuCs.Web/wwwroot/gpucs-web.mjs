@@ -1224,3 +1224,474 @@ export class GpuCsWebRuntime {
         return [width, height, left, top, 0];
     }
 }
+
+// Semantic state bits (GpuCs.UI.SemanticState).
+const S_FOCUSABLE = 2;
+const S_CHECKED = 4;
+const S_PLACEHOLDER = 64;
+const S_DISABLED = 128;
+const S_BUSY = 256;
+const S_INVALID = 512;
+const S_SELECTED = 16384;
+const S_EXPANDED = 32768;
+const S_EXPANDABLE = 65536;
+const S_MIXED = 262144;
+const S_MODAL = 524288;
+
+// Actions sent back (GpuCs.Web.SemanticAction).
+export const SemanticAction = Object.freeze({
+    Focus: 0, Activate: 1, SetValue: 2, ReplaceText: 3, Select: 4, Expand: 5, Collapse: 6, ScrollIntoView: 7,
+});
+
+const CHECKABLE = new Set(["checkbox", "switch", "radio", "menuitemcheckbox"]);
+const SELECTABLE = new Set(["tab", "option", "row", "treeitem", "gridcell"]);
+const POPUP = new Set(["combobox", "menuitem", "button"]);
+
+/**
+ * The app's semantic tree as hidden DOM elements over the canvas (GpuCs.Web.WebSemantics on the C# side), for the
+ * browser's accessibility tree: each element keeps its DOM node while it lives, so the browser, a screen reader and
+ * its place in the page are kept across changes, and only what changed is touched. The elements take no pointer
+ * input (the canvas does) and draw nothing; the DOM focus follows the app's, and what the DOM is asked to do (a
+ * click, a focus, a value set) goes back through `act(action, id, number, start, end, text)`.
+ */
+export class SemanticsMirror {
+    constructor(canvas, callbacks) {
+        this.canvas = canvas;
+        this.act = callbacks.act;
+        this.textEditing = callbacks.textEditing ?? (() => {});
+        this.textInput = callbacks.textInput ?? (() => {});
+        this.isOwnInput = callbacks.isOwnInput ?? (() => false);
+        this.elements = new Map();
+        this.focus = -1;
+        this.focusing = false;
+        this.composing = false;
+
+        const layer = document.createElement("div");
+        layer.setAttribute("data-gpucs-semantics", "");
+        layer.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:visible;"
+            + "pointer-events:none;z-index:0;";
+        canvas.after(layer);
+        this.layer = layer;
+
+        // What appears and should be said without moving there (toasts, status, alerts).
+        this.polite = this.liveRegion("polite");
+        this.assertive = this.liveRegion("assertive");
+
+        layer.addEventListener("click", (e) => {
+            const el = this.owner(e.target);
+            if (el) {
+                e.preventDefault();
+                this.act(SemanticAction.Activate, el._gid, 0, 0, 0, "");
+            }
+        });
+        layer.addEventListener("focusin", (e) => {
+            const el = this.owner(e.target);
+            if (el && !this.focusing && el._gid !== this.focus) {
+                this.act(SemanticAction.Focus, el._gid, 0, 0, 0, "");
+            }
+        });
+        layer.addEventListener("input", (e) => this.onInput(e));
+        layer.addEventListener("compositionstart", () => { this.composing = true; });
+        layer.addEventListener("compositionupdate", (e) => {
+            const text = e.data ?? "";
+            this.textEditing(text, text.length);
+        });
+        layer.addEventListener("compositionend", (e) => {
+            this.composing = false;
+            this.textEditing("", 0);
+            const el = this.owner(e.target);
+            if (e.data) {
+                this.textInput(e.data);
+            }
+            if (el) {
+                el._model = el.value;
+            }
+        });
+        document.addEventListener("selectionchange", () => this.onSelectionChange());
+        this.place();
+        new ResizeObserver(() => this.place()).observe(canvas);
+        window.addEventListener("scroll", () => this.place(), { passive: true });
+    }
+
+    liveRegion(politeness) {
+        const region = document.createElement("div");
+        region.setAttribute("aria-live", politeness);
+        region.setAttribute("aria-atomic", "true");
+        region.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;"
+            + "clip-path:inset(50%);white-space:nowrap;";
+        this.layer.after(region);
+        return region;
+    }
+
+    // The layer sits over the canvas, in its logical px.
+    place() {
+        const r = this.canvas.getBoundingClientRect();
+        this.layer.style.left = `${r.left}px`;
+        this.layer.style.top = `${r.top}px`;
+    }
+
+    owner(target) {
+        let el = target;
+        while (el && el !== this.layer) {
+            if (el._gid !== undefined) {
+                return el;
+            }
+            el = el.parentNode;
+        }
+        return null;
+    }
+
+    /** Whether an element is one of the mirror's text fields (what typing goes into while it has the focus). */
+    isTextTarget(el) {
+        return !!el && el._gid !== undefined && el._text === true;
+    }
+
+    /** Focuses the mirrored text field the app has focused, if there is one; true when it did. */
+    focusTextTarget() {
+        const el = this.elements.get(this.focus);
+        if (!el || !el._text) {
+            return false;
+        }
+        this.focusing = true;
+        el.focus({ preventScroll: true });
+        this.focusing = false;
+        return document.activeElement === el;
+    }
+
+    create(tag) {
+        let el;
+        switch (tag) {
+            case "input":
+            case "password":
+                el = document.createElement("input");
+                el.type = tag === "password" ? "password" : "text";
+                el.setAttribute("autocomplete", "off");
+                el.setAttribute("spellcheck", "false");
+                el._text = true;
+                break;
+            case "textarea":
+                el = document.createElement("textarea");
+                el.setAttribute("spellcheck", "false");
+                el._text = true;
+                break;
+            case "range":
+                el = document.createElement("input");
+                el.type = "range";
+                break;
+            case "span":
+                el = document.createElement("span");
+                break;
+            default:
+                el = document.createElement("div");
+                break;
+        }
+        el._tag = tag;
+        el.style.cssText = "position:absolute;margin:0;padding:0;border:0;opacity:0;overflow:hidden;"
+            + "white-space:pre;font:12px sans-serif;color:transparent;background:transparent;outline:none;"
+            + "caret-color:transparent;box-sizing:border-box;appearance:none;";
+        return el;
+    }
+
+    /** Applies the changes the app sent (removed elements, changed nodes, the order, announcements and the focus). */
+    update(json) {
+        const changes = JSON.parse(json);
+        for (const id of changes.removed ?? []) {
+            const el = this.elements.get(id);
+            if (el) {
+                el.remove();
+                this.elements.delete(id);
+            }
+        }
+
+        for (const node of changes.nodes ?? []) {
+            let el = this.elements.get(node.i);
+            if (el && el._tag !== node.t) {
+                // A role that needs another kind of element: it is made again, its children moved over.
+                const made = this.create(node.t);
+                while (el.firstChild) {
+                    made.appendChild(el.firstChild);
+                }
+                el.replaceWith(made);
+                el = made;
+                this.elements.set(node.i, el);
+            }
+            if (!el) {
+                el = this.create(node.t);
+                this.elements.set(node.i, el);
+            }
+            el._gid = node.i;
+            this.describe(el, node);
+            el._x = node.x ?? 0;
+            el._y = node.y ?? 0;
+            el._w = node.w ?? 0;
+            el._h = node.h ?? 0;
+        }
+
+        if (changes.order) {
+            this.arrange(changes.order);
+        }
+
+        for (const node of changes.nodes ?? []) {
+            const el = this.elements.get(node.i);
+            if (el) {
+                this.position(el);
+            }
+        }
+
+        for (const said of changes.announce ?? []) {
+            const region = said.assertive ? this.assertive : this.polite;
+            region.textContent = "";
+            setTimeout(() => { region.textContent = said.text; }, 50);
+        }
+
+        if (changes.focus !== undefined) {
+            this.focus = changes.focus;
+        }
+        this.followFocus();
+    }
+
+    // Each element in its parent, in the tree's order. An element already in place isn't touched, so the DOM changes
+    // (and the browser re-reads) only where the structure did.
+    arrange(order) {
+        const last = new Map();
+        for (let i = 0; i < order.length; i += 2) {
+            const el = this.elements.get(order[i]);
+            if (!el) {
+                continue;
+            }
+            const parentId = order[i + 1];
+            const parent = parentId < 0 ? this.layer : (this.elements.get(parentId) ?? this.layer);
+            const before = last.get(parent) ?? null;
+            const wanted = before ? before.nextSibling : parent.firstChild;
+            if (el.parentNode !== parent || wanted !== el) {
+                parent.insertBefore(el, wanted);
+            }
+            last.set(parent, el);
+        }
+    }
+
+    describe(el, node) {
+        const role = node.r ?? null;
+        if (role) {
+            el.setAttribute("role", role);
+        } else {
+            el.removeAttribute("role");
+        }
+
+        const state = node.s ?? 0;
+        const name = node.n ?? "";
+        if (node.t === "span") {
+            if (el.firstChild?.nodeType !== Node.TEXT_NODE || el.firstChild.data !== name) {
+                // Text: its words are its content, read in browse mode.
+                const text = el.firstChild?.nodeType === Node.TEXT_NODE ? el.firstChild : null;
+                if (text) {
+                    text.data = name;
+                } else {
+                    el.insertBefore(document.createTextNode(name), el.firstChild);
+                }
+            }
+        } else if (el._text) {
+            // A field's name is its label, or its placeholder while empty.
+            const placeholder = (state & S_PLACEHOLDER) !== 0;
+            setAttr(el, "aria-label", placeholder ? null : (name || null));
+            setAttr(el, "placeholder", placeholder ? name : null);
+        } else {
+            setAttr(el, "aria-label", name || null);
+        }
+
+        setAttr(el, "aria-description", node.d || null);
+        setAttr(el, "aria-level", node.l ? String(node.l) : null);
+        setAttr(el, "aria-disabled", (state & S_DISABLED) ? "true" : null);
+        setAttr(el, "aria-invalid", (state & S_INVALID) ? "true" : null);
+        setAttr(el, "aria-busy", (state & S_BUSY) ? "true" : null);
+        setAttr(el, "aria-modal", (state & S_MODAL) ? "true" : null);
+
+        const checkable = role ? CHECKABLE.has(role) : false;
+        const checked = (state & S_MIXED) ? "mixed" : ((state & S_CHECKED) ? "true" : "false");
+        setAttr(el, "aria-checked", checkable ? checked : null);
+        const selectable = role ? SELECTABLE.has(role) : false;
+        setAttr(el, "aria-selected", selectable ? ((state & S_SELECTED) ? "true" : "false") : null);
+        const expandable = (state & S_EXPANDABLE) !== 0 || node.p === true;
+        setAttr(el, "aria-expanded", expandable ? ((state & S_EXPANDED) ? "true" : "false") : null);
+        const popup = (state & S_EXPANDABLE) !== 0 && role && POPUP.has(role);
+        setAttr(el, "aria-haspopup", popup ? (role === "combobox" ? "listbox" : "menu") : null);
+        el._focusable = (state & S_FOCUSABLE) !== 0;
+        setAttr(el, "tabindex", el._focusable || el._gid === this.focus ? "-1" : null);
+
+        if (node.lo !== undefined) {
+            const number = node.nu ?? null;
+            if (node.t === "range") {
+                el.min = String(node.lo ?? 0);
+                el.max = String(node.hi ?? 100);
+                el.step = node.st ? String(node.st) : "any";
+                if (number !== null) {
+                    el.value = String(number);
+                }
+            } else {
+                setAttr(el, "aria-valuemin", node.lo !== null ? String(node.lo) : null);
+                setAttr(el, "aria-valuemax", node.hi !== null ? String(node.hi) : null);
+                setAttr(el, "aria-valuenow", number !== null ? String(number) : null);
+            }
+            const text = node.v ?? null;
+            setAttr(el, "aria-valuetext", text !== null && text !== String(number) ? text : null);
+        }
+
+        if (el._text) {
+            const value = (state & S_PLACEHOLDER) ? "" : (node.v ?? "");
+            if (!this.composing && el.value !== value) {
+                el.value = value;
+            }
+            if (!this.composing) {
+                el._model = value;
+            }
+            if (node.c !== undefined) {
+                el._caret = node.c;
+                el._anchor = node.a ?? node.c;
+                this.showSelection(el);
+            }
+        }
+    }
+
+    showSelection(el) {
+        if (document.activeElement !== el || el._caret === undefined || this.composing) {
+            return;
+        }
+        const start = Math.min(el._anchor, el._caret);
+        const end = Math.max(el._anchor, el._caret);
+        if (el.selectionStart !== start || el.selectionEnd !== end) {
+            el.setSelectionRange(start, end, el._caret < el._anchor ? "backward" : "forward");
+        }
+        el._sel = [el.selectionStart, el.selectionEnd];
+    }
+
+    // Absolute positions inside the parent element (which is itself positioned), from window coordinates.
+    position(el) {
+        const parent = el.parentNode;
+        const px = parent && parent._gid !== undefined ? parent._x : 0;
+        const py = parent && parent._gid !== undefined ? parent._y : 0;
+        el.style.left = `${el._x - px}px`;
+        el.style.top = `${el._y - py}px`;
+        el.style.width = `${Math.max(1, el._w)}px`;
+        el.style.height = `${Math.max(1, el._h)}px`;
+    }
+
+    /** Elements that moved: per element a little-endian int id and four floats (x, y, width, height). */
+    move(bytes) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const moved = [];
+        for (let at = 0; at + 20 <= bytes.byteLength; at += 20) {
+            const el = this.elements.get(view.getInt32(at, true));
+            if (!el) {
+                continue;
+            }
+            el._x = view.getFloat32(at + 4, true);
+            el._y = view.getFloat32(at + 8, true);
+            el._w = view.getFloat32(at + 12, true);
+            el._h = view.getFloat32(at + 16, true);
+            moved.push(el);
+        }
+        for (const el of moved) {
+            this.position(el);
+            for (const child of el.children) {
+                if (child._gid !== undefined) {
+                    this.position(child);
+                }
+            }
+        }
+    }
+
+    // The DOM focus follows the app's while the page's focus is the app's (the canvas, the body, or the mirror).
+    followFocus() {
+        const active = document.activeElement;
+        const ours = !active || active === document.body || active === this.canvas
+            || this.layer.contains(active) || this.isOwnInput(active);
+        if (!ours) {
+            return;
+        }
+        if (this.focus < 0) {
+            if (this.layer.contains(active)) {
+                this.focusing = true;
+                active.blur();
+                this.focusing = false;
+            }
+            return;
+        }
+        const el = this.elements.get(this.focus);
+        if (!el || active === el) {
+            return;
+        }
+        el.setAttribute("tabindex", "-1");
+        this.focusing = true;
+        el.focus({ preventScroll: true });
+        this.focusing = false;
+        if (el._text) {
+            this.showSelection(el);
+        }
+    }
+
+    onInput(e) {
+        const el = this.owner(e.target);
+        if (!el) {
+            return;
+        }
+        if (el._tag === "range") {
+            this.act(SemanticAction.SetValue, el._gid, el.valueAsNumber, 0, 0, "");
+            return;
+        }
+        if (!el._text || this.composing || e.isComposing) {
+            return;
+        }
+        const type = e.inputType ?? "";
+        if (type.includes("Composition")) {
+            return;
+        }
+        // Keys that edit (deleting, undo, a new line) reach the app as keys: the browser's own edit is undone.
+        if (type.startsWith("delete") || type.startsWith("history") || type.startsWith("format")
+            || type === "insertLineBreak" || type === "insertParagraph" || type === "insertFromPaste") {
+            el.value = el._model ?? "";
+            return;
+        }
+        // Typing, and a value set by a screen reader or a script: the characters that changed, as one edit.
+        const was = el._model ?? "";
+        const now = el.value;
+        let start = 0;
+        while (start < was.length && start < now.length && was[start] === now[start]) {
+            start++;
+        }
+        let suffix = 0;
+        while (suffix < was.length - start && suffix < now.length - start
+            && was[was.length - 1 - suffix] === now[now.length - 1 - suffix]) {
+            suffix++;
+        }
+        el._model = now;
+        el._sel = [el.selectionStart, el.selectionEnd];
+        this.act(SemanticAction.ReplaceText, el._gid, 0, start, was.length - suffix,
+            now.slice(start, now.length - suffix));
+    }
+
+    onSelectionChange() {
+        const el = document.activeElement;
+        if (!this.isTextTarget(el) || this.composing || el.selectionStart === null) {
+            return;
+        }
+        const sel = [el.selectionStart, el.selectionEnd];
+        if (el._sel && el._sel[0] === sel[0] && el._sel[1] === sel[1]) {
+            return;
+        }
+        el._sel = sel;
+        const backward = el.selectionDirection === "backward";
+        const anchor = backward ? sel[1] : sel[0];
+        const caret = backward ? sel[0] : sel[1];
+        this.act(SemanticAction.Select, el._gid, 0, anchor, caret, "");
+    }
+}
+
+function setAttr(el, name, value) {
+    if (value === null || value === undefined) {
+        if (el.hasAttribute(name)) {
+            el.removeAttribute(name);
+        }
+    } else if (el.getAttribute(name) !== value) {
+        el.setAttribute(name, value);
+    }
+}

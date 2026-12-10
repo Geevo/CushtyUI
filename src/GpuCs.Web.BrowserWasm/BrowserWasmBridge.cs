@@ -137,6 +137,19 @@ public sealed partial class BrowserWasmBridge : IWebBridge
     public void SetTextInputArea(float x, float y, float width, float height, float caretX) =>
         HostSetTextInputArea(x, y, width, height, caretX);
 
+    public bool MirrorsSemantics => true;
+
+    public void UpdateSemantics(string changes) => HostUpdateSemantics(changes);
+
+    public void MoveSemantics(ReadOnlySpan<byte> moves) =>
+        HostMoveSemantics(MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(moves), moves.Length));
+
+    [JSImport("updateSemantics", ModuleName)]
+    private static partial void HostUpdateSemantics(string changes);
+
+    [JSImport("moveSemantics", ModuleName)]
+    private static partial void HostMoveSemantics([JSMarshalAs<JSType.MemoryView>] Span<byte> moves);
+
     [JSImport("nowSeconds", ModuleName)]
     private static partial double HostNowSeconds();
 

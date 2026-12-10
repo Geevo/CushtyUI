@@ -25,6 +25,73 @@ public sealed partial class ElementTree<TMsg>
 
     private int _semanticChanges;
 
+    private PresentationSnapshot.Entry[] _presented = [];
+    private int[] _entryOf = [];
+
+    /// <inheritdoc/>
+    public bool TryGetBounds(ReadOnlySpan<int> visualIds, Span<RectF> bounds)
+    {
+        if (Snapshot == null)
+        {
+            return false;
+        }
+
+        // Where each visual's presented entry is, by visual id: one pass over the snapshot for all of them.
+        int count = Snapshot.CopyEntries(ref _presented);
+        if (_entryOf.Length < _highWater + 1)
+        {
+            _entryOf = new int[Math.Max(_highWater + 1, _entryOf.Length * 2)];
+        }
+
+        _entryOf.AsSpan(0, _highWater + 1).Fill(-1);
+        for (int i = 0; i < count; i++)
+        {
+            int id = _presented[i].Id;
+            if (id > 0 && id <= _highWater)
+            {
+                _entryOf[id] = i;
+            }
+        }
+
+        for (int i = 0; i < visualIds.Length; i++)
+        {
+            int node = NodeOf(visualIds[i]);
+            if (node < 0)
+            {
+                continue;
+            }
+
+            int entry = _entryOf[node + 1];
+            if (entry >= 0)
+            {
+                Presented(in _presented[entry], out bounds[i], out _);
+            }
+            else
+            {
+                RectF laidOut = _nodes[node].HasSentRect ? _nodes[node].SentRect : _nodes[node].Rect;
+                bounds[i] = NotDrawnBounds(node, laidOut);
+            }
+        }
+
+        return true;
+    }
+
+    // Where a drawn element is, as its semantic node says (after scrolling, motion and clipping): the bounds, and the
+    // part inside its clips or, drawn through a transform, the bounding box of what is drawn.
+    private void Presented(in PresentationSnapshot.Entry entry, out RectF bounds, out RectF visible)
+    {
+        visible = entry.Bounds.Intersect(entry.Clip);
+        bounds = visible.Width > 0 && visible.Height > 0 ? visible : entry.Bounds;
+        if (entry.Transform != 0 && Snapshot!.TryGetScreenBounds(entry.Id, out RectF screen))
+        {
+            visible = screen;
+            if (screen.Width > 0 && screen.Height > 0)
+            {
+                bounds = screen;
+            }
+        }
+    }
+
     /// <inheritdoc/>
     public long SemanticVersion => ((long)_semanticChanges << 32) | (uint)(FocusedEditor?.Version ?? 0);
 
@@ -764,18 +831,7 @@ public sealed partial class ElementTree<TMsg>
         if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
         {
             opacity = entry.Opacity;
-            RectF visible = entry.Bounds.Intersect(entry.Clip);
-            bounds = visible.Width > 0 && visible.Height > 0 ? visible : entry.Bounds;
-            // Drawn through a transform: where it is on screen (the bounding box of what is drawn).
-            if (entry.Transform != 0 && Snapshot.TryGetScreenBounds(index + 1, out RectF screen))
-            {
-                visible = screen;
-                if (screen.Width > 0 && screen.Height > 0)
-                {
-                    bounds = screen;
-                }
-            }
-
+            Presented(in entry, out bounds, out RectF visible);
             if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0)
             {
                 state |= SemanticState.Visible;

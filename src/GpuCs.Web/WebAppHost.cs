@@ -73,6 +73,7 @@ public sealed class WebAppHost : IDisposable
     private readonly WebTextInput _textInput;
     private readonly UiContext _ui;
     private readonly WebGpuRenderer _renderer;
+    private WebSemantics? _semantics;
 
     private bool _started;
     private bool _animating;
@@ -123,6 +124,9 @@ public sealed class WebAppHost : IDisposable
     public int FramesRendered { get; private set; }
     public bool IsFrameScheduled => _rafScheduled;
 
+    /// <summary>The app's semantic tree as mirrored into the page, or null when the provider doesn't.</summary>
+    public WebSemantics? Semantics => _semantics;
+
     public void OnFrame(double nowSeconds)
     {
         _rafScheduled = false;
@@ -133,6 +137,12 @@ public sealed class WebAppHost : IDisposable
             _started = true;
             _app.OnStart(_ui);
             _ui.Commit();
+
+            // The app's tree is there once it has started.
+            if (_bridge.MirrorsSemantics && _app.SemanticTree is { } tree && _app.SemanticActions is { } actions)
+            {
+                _semantics = new WebSemantics(tree, actions, _bridge);
+            }
         }
         else if (nowSeconds >= _app.NextTimer(_ui))
         {
@@ -164,6 +174,7 @@ public sealed class WebAppHost : IDisposable
         }
 
         _compositor.BuildScene(_scene, nowSeconds);
+        _semantics?.Publish();
 
         FrameStatus status = _renderer.BeginFrame();
         if (status == FrameStatus.SurfaceReconfigured)
@@ -351,6 +362,26 @@ public sealed class WebAppHost : IDisposable
             SystemTheme = theme,
         };
         DispatchEvent(in ev);
+    }
+
+    /// <summary>
+    /// What the page's mirrored element <paramref name="visualId"/> was asked to do (see <see cref="SemanticAction"/>),
+    /// done as the desktop bridges do it, then committed and drawn as input is.
+    /// </summary>
+    public void OnSemanticAction(int action, int visualId, double number, int start, int end, string? text)
+    {
+        if (!_started || _semantics == null)
+        {
+            return;
+        }
+
+        _clock.Current = _bridge.NowSeconds();
+        _semantics.Act((SemanticAction)action, visualId, number, start, end, text);
+        _app.OnEventsHandled(_ui);
+        _ui.Commit();
+        DrainCommands();
+        _compositor.WriteSnapshot(_snapshot, _clock.Current);
+        ScheduleFrame();
     }
 
     public void Dispose()

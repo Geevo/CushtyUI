@@ -308,6 +308,14 @@ public interface ISemanticTree
     /// element is gone, so two elements at one id, one after the other, have different numbers.
     /// </summary>
     uint Identity(int visualId) => 0;
+
+    /// <summary>
+    /// Where each of these elements is now, as <see cref="SemanticNode.Bounds"/> would say, without describing the
+    /// tree: presented bounds move with scrolling and motion while <see cref="SemanticVersion"/> stays. An element
+    /// that is gone keeps what <paramref name="bounds"/> held. False when the tree can't say. Allocates nothing once
+    /// its buffers have grown, so a bridge can follow scrolling each frame.
+    /// </summary>
+    bool TryGetBounds(ReadOnlySpan<int> visualIds, Span<RectF> bounds) => false;
 }
 
 /// <summary>

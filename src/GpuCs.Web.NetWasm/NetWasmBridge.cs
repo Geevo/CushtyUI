@@ -18,6 +18,7 @@ public sealed class NetWasmBridge : IWebBridge
     private byte[] _glassScratch = new byte[16 * 80];
     private byte[] _liquidScratch = new byte[64 * 48];
     private byte[] _atlasScratch = new byte[256 * 256];
+    private byte[] _moveScratch = new byte[20 * 64];
 
     public double NowSeconds() => HostNowSeconds();
 
@@ -155,6 +156,16 @@ public sealed class NetWasmBridge : IWebBridge
     public void SetTextInputArea(float x, float y, float width, float height, float caretX) =>
         HostSetTextInputArea(x, y, width, height, caretX);
 
+    public bool MirrorsSemantics => true;
+
+    public void UpdateSemantics(string changes) => HostUpdateSemantics(changes);
+
+    public void MoveSemantics(ReadOnlySpan<byte> moves)
+    {
+        CopyInto(moves, ref _moveScratch);
+        HostMoveSemantics(_moveScratch, moves.Length);
+    }
+
     private static void CopyInto(ReadOnlySpan<byte> source, ref byte[] scratch)
     {
         if (source.IsEmpty)
@@ -254,4 +265,10 @@ public sealed class NetWasmBridge : IWebBridge
 
     [JSImport("setTextInputArea", ModuleName)]
     private static extern void HostSetTextInputArea(float x, float y, float width, float height, float caretX);
+
+    [JSImport("updateSemantics", ModuleName)]
+    private static extern void HostUpdateSemantics(string changes);
+
+    [JSImport("moveSemantics", ModuleName)]
+    private static extern void HostMoveSemantics(byte[] moves, int length);
 }

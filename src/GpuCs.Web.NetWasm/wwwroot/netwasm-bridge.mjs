@@ -1,5 +1,5 @@
 // Thin NetWasm.Sdk adapter over the provider-agnostic GpuCsWebRuntime.
-import { GpuCsWebRuntime } from "./gpucs-web.mjs";
+import { GpuCsWebRuntime, SemanticsMirror } from "./gpucs-web.mjs";
 
 const CURSOR_MAP = {
     Default: "default",
@@ -23,6 +23,7 @@ export function createNetWasmBridge(canvas) {
     let frameCallback = null;
     let imeInput = null;
     let imeComposing = false;
+    let mirror = null;
     let lastMetrics = [0, 0, 0];
     let lastRasterInfo = [0, 0, 0, 0, 0];
     let lastRasterBytes = new Uint8Array(0);
@@ -77,7 +78,10 @@ export function createNetWasmBridge(canvas) {
         setTextInputActive: (active) => {
             if (!imeInput) { return; }
             if (active) {
-                imeInput.focus({ preventScroll: true });
+                // Typing goes into the mirrored field when there is one, so a screen reader reads the field it is in.
+                if (!mirror?.focusTextTarget()) {
+                    imeInput.focus({ preventScroll: true });
+                }
             } else {
                 imeInput.blur();
                 imeInput.value = "";
@@ -90,6 +94,8 @@ export function createNetWasmBridge(canvas) {
             imeInput.style.left = `${Math.round(r.left + caretX)}px`;
             imeInput.style.top = `${Math.round(r.top + y + h)}px`;
         },
+        updateSemantics: (changes) => mirror?.update(changes),
+        moveSemantics: (bytes, len) => { if (len > 0) { mirror?.move(bytes.subarray(0, len)); } },
     };
 
     async function mount(exports) {
@@ -174,6 +180,15 @@ export function createNetWasmBridge(canvas) {
             if (text && e.inputType !== "insertFromPaste") { exports.onTextInput(text); }
         });
 
+        // The semantic tree as hidden DOM elements, for the browser's accessibility tree.
+        mirror = new SemanticsMirror(canvas, {
+            act: (action, id, number, start, end, text) =>
+                exports.onSemanticAction(action, id, number, start, end, text),
+            textEditing: (text, caret) => exports.onTextEditing?.(text, caret),
+            textInput: (text) => exports.onTextInput(text),
+            isOwnInput: (el) => el === imeInput,
+        });
+
         window.addEventListener("keydown", (e) => {
             if (imeComposing || e.isComposing) { return; }
             const key = mapKey(e);
@@ -187,7 +202,8 @@ export function createNetWasmBridge(canvas) {
                 }
                 exports.onKeyDown(key, mods(e), e.repeat);
             }
-            if (e.key.length === 1 && !primary && !e.altKey && document.activeElement !== imeInput) {
+            const typing = document.activeElement === imeInput || mirror.isTextTarget(document.activeElement);
+            if (e.key.length === 1 && !primary && !e.altKey && !typing) {
                 exports.onTextInput(e.key);
             }
         });

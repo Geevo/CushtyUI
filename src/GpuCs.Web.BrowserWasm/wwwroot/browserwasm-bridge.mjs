@@ -1,10 +1,12 @@
 // Thin .NET 10 browser-wasm [JSImport] adapter over the provider-agnostic GpuCsWebRuntime.
-import { GpuCsWebRuntime } from "./gpucs-web.mjs";
+import { GpuCsWebRuntime, SemanticsMirror } from "./gpucs-web.mjs";
 
 let runtime = null;
 let frameCallback = null;
 let imeInput = null;
 let imeComposing = false;
+let mirror = null;
+let moveStage = new Uint8Array(20 * 64);
 let lastRasterBytes = new Uint8Array(0);
 let scratchRaster = new Uint8Array(256 * 256);
 let quadStage = new Uint8Array(512 * 128);
@@ -123,6 +125,15 @@ export async function mountCanvas(canvas, exports) {
         }
     });
 
+    // The semantic tree as hidden DOM elements, for the browser's accessibility tree.
+    mirror = new SemanticsMirror(canvas, {
+        act: (action, id, number, start, end, text) =>
+            exports.OnSemanticAction(action, id, number, start, end, text),
+        textEditing: (text, caret) => exports.OnTextEditing?.(text, caret),
+        textInput: (text) => exports.OnTextInput(text),
+        isOwnInput: (el) => el === imeInput,
+    });
+
     window.addEventListener("keydown", (e) => {
         if (imeComposing || e.isComposing) {
             return;
@@ -140,7 +151,8 @@ export async function mountCanvas(canvas, exports) {
             }
             exports.OnKeyDown(key, mods(e), e.repeat);
         }
-        if (e.key.length === 1 && !primary && !e.altKey && document.activeElement !== imeInput) {
+        const typing = document.activeElement === imeInput || mirror.isTextTarget(document.activeElement);
+        if (e.key.length === 1 && !primary && !e.altKey && !typing) {
             exports.OnTextInput(e.key);
         }
     });
@@ -290,7 +302,10 @@ export function setTextInputActive(active) {
         return;
     }
     if (active) {
-        imeInput.focus({ preventScroll: true });
+        // Typing goes into the mirrored field when there is one, so a screen reader reads the field it is in.
+        if (!mirror?.focusTextTarget()) {
+            imeInput.focus({ preventScroll: true });
+        }
     } else {
         imeInput.blur();
         imeInput.value = "";
@@ -304,4 +319,14 @@ export function setTextInputArea(x, y, w, h, caretX) {
     const r = runtime.canvas.getBoundingClientRect();
     imeInput.style.left = `${Math.round(r.left + caretX)}px`;
     imeInput.style.top = `${Math.round(r.top + y + h)}px`;
+}
+export function updateSemantics(changes) { mirror?.update(changes); }
+export function moveSemantics(movesView) {
+    if (!mirror || movesView.byteLength === 0) {
+        return;
+    }
+
+    const res = copyMemoryView(movesView, moveStage);
+    moveStage = res.buf;
+    mirror.move(res.slice);
 }
