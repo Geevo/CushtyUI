@@ -26,7 +26,8 @@ public class WebSemanticsTests
     {
         foreach (JsonElement node in update.GetProperty("nodes").EnumerateArray())
         {
-            bool roleMatches = node.TryGetProperty("r", out JsonElement nodeRole) ? nodeRole.GetString() == role : role == "";
+            bool hasRole = node.TryGetProperty("r", out JsonElement nodeRole);
+            bool roleMatches = hasRole ? nodeRole.GetString() == role : role == "";
             if (node.GetProperty("n").GetString() == name && roleMatches)
             {
                 return node.GetProperty("i").GetInt32();
