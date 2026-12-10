@@ -958,7 +958,7 @@ public class PasswordFieldTests
         await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
         RectF box = app.BoundsOf("password");
         ReadOnlySpan<byte> edge = host.Capture().Pixel((int)box.X, (int)(box.Y + box.Height / 2));
-        ColorF error = app.Theme.Error;
+        ColorF error = app.Theme.Resolve(host.Ui.SystemTheme).Error;
         int[] edgeColour = [edge[0], edge[1], edge[2]];
         int[] errorColour = [(int)(error.R * 255), (int)(error.G * 255), (int)(error.B * 255)];
         for (int channel = 0; channel < 3; channel++)

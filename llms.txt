@@ -1,7 +1,7 @@
 # gpu-cs
 
 > A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. SDL3 for windows, input and
-> drawing (SDL_GPU), springs on a render thread. Apps describe the window from state in `Render(ui)`, a
+> drawing (SDL_GPU), springs on a render thread. Apps describe the window from state in `Render()`, a
 > container's children nested in its `using` block and its settings chained after the call, and change state in
 > `[Command]` methods; steady frames allocate nothing.
 
@@ -43,11 +43,10 @@ public sealed partial class NotesApp : ComponentApp
     private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
     private int _nextId = 2;
 
-    public NotesApp() => Theme = Theme.System; // follow the OS's light or dark (the default is Dark); sweep checks both
-
+    // The window follows the OS's light or dark and fills itself with the theme's background; sweep checks both.
     protected override void Render()
     {
-        using (Column().Grow().Pad(24).Gap(12).Fill(Colors.Background))
+        using (Column().Grow().Pad(24).Gap(12))
         {
             Text("Notes").FontSize(24).Bold();
             Text($"{_notes.Count} to do").TextColor(Colors.MutedText);

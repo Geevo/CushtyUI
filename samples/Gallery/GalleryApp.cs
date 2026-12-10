@@ -110,7 +110,6 @@ public sealed partial class GalleryApp : ComponentApp
 
     protected override void Render()
     {
-        Root.Fill(Colors.Background);
         Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
         Glow();
         if (CustomFrame)

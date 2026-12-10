@@ -40,7 +40,7 @@ public sealed class DemoWebApp : ComponentView<DemoMsg>, IWebApp<DemoMsg>
 
     protected override void Render()
     {
-        using (Column().Grow().Pad(32).Gap(18).Fill(Colors.Background))
+        using (Column().Grow().Pad(32).Gap(18))
         {
             using (Row().FillWidth().ItemsCenter().Gap(12))
             {

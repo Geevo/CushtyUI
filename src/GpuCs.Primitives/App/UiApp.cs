@@ -188,10 +188,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public void Invalidate() => _invalid = true;
 
     /// <summary>
-    /// The window's theme: <see cref="GpuCs.UI.Theme.Dark"/> (the default), <see cref="GpuCs.UI.Theme.Light"/>,
-    /// <see cref="GpuCs.UI.Theme.System"/> to follow the OS, or one of the app's own. Setting it re-renders, and
-    /// every colour fades to the new theme together (in one frame with <see cref="MotionMode.Off"/> or reduced
-    /// motion); <c>ui.Theme</c> in <see cref="Render"/> is the resolved one.
+    /// The window's theme: <see cref="GpuCs.UI.Theme.System"/> to follow the OS (the default),
+    /// <see cref="GpuCs.UI.Theme.Dark"/>, <see cref="GpuCs.UI.Theme.Light"/>, or one of the app's own. Setting it
+    /// re-renders, and every colour fades to the new theme together (in one frame with <see cref="MotionMode.Off"/>
+    /// or reduced motion). <c>Colors</c> in <see cref="Render"/> is the resolved one, light or dark; this, set to
+    /// System, is not.
     /// </summary>
     public Theme Theme
     {
@@ -208,7 +209,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
     }
 
-    private Theme _theme = Theme.Dark;
+    private Theme _theme = Theme.System;
 
     /// <inheritdoc/>
     public override bool FollowsSystemTheme => _theme.FollowsSystem;

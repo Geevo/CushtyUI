@@ -118,7 +118,7 @@ public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
 
         if (status != FrameStatus.DeviceLost)
         {
-            ColorF clear = _app.Theme.Background;
+            ColorF clear = ResolvedTheme.Background;
             _renderer.EndFrame(_scene, clear, _scale, _glyphs);
             FramesRendered++;
         }
@@ -310,9 +310,12 @@ public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
 
     public void Dispose() => _renderer.Dispose();
 
+    // The app's theme as drawn: one that follows the system is Dark here, the browser's preference not yet asked.
+    private Theme ResolvedTheme => _app.Theme.Resolve(SystemTheme.Unknown);
+
     private void RenderApp(double now, bool animate)
     {
-        _ui.Theme = _app.Theme;
+        _ui.Theme = ResolvedTheme;
         _ui.Now = now;
         _ui.Reset(_logicalWidth, _logicalHeight);
         _app.Render(_ui);
