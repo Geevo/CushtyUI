@@ -157,9 +157,11 @@ internal sealed class RenderLoop
     private void Run()
     {
         IRenderer renderer;
+        Dwm = OperatingSystem.IsWindows() ? DwmFramePacing.TryCreate(_surface) : null;
+        bool dwmPaces = Dwm != null && !DwmFramePacing.PacingDisabled;
         try
         {
-            renderer = CreateRenderer(_initialWidth, _initialHeight);
+            renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
@@ -167,17 +169,16 @@ internal sealed class RenderLoop
         catch (Exception error)
         {
             Error = error;
+            Dwm?.Dispose();
             _ready.Set();
             return;
         }
 
         _ready.Set();
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
-        Dwm = OperatingSystem.IsWindows() ? DwmFramePacing.TryCreate(_surface) : null;
         _pacer = (IFramePacer?)Feedback ?? Dwm;
         _waitForComposition = Dwm == null ? null : Dwm.WaitForComposition;
         bool waylandPaces = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
-        bool dwmPaces = Dwm != null && !DwmFramePacing.PacingDisabled;
         _snapshot.PaceAtFrameStart = waylandPaces || dwmPaces;
         if (_options.LiveStats && Feedback != null)
         {
@@ -206,10 +207,17 @@ internal sealed class RenderLoop
         }
     }
 
-    private IRenderer CreateRenderer(int pixelWidth, int pixelHeight)
+    // Where DWM's timing paces the frames, they are presented without waiting for a vertical blank (Mailbox: a sync
+    // interval of 0, the newest frame taking a queued one's place), as the pacer already starts each one for its
+    // refresh. Under FIFO a present first waits for a blank and DWM composes it at the next one, and the GPU waits
+    // for a buffer DWM still holds: scrolling at 240 Hz reached the screen 14 ms after its present, against 7 ms.
+    private IRenderer CreateRenderer(int pixelWidth, int pixelHeight, bool dwmPaces)
     {
+        PresentPacing pacing = dwmPaces && _options.Pacing == PresentPacing.Fifo
+            ? PresentPacing.Mailbox
+            : _options.Pacing;
         IRenderer renderer = RendererFactory.CreateWindowed(
-            _options.Renderer, _surface, pixelWidth, pixelHeight, _options.Pacing);
+            _options.Renderer, _surface, pixelWidth, pixelHeight, pacing);
         renderer.GpuTimes = Stats.GpuUs;
         Stats.GpuTimingSupported = renderer.GpuTimingSupported;
         return renderer;

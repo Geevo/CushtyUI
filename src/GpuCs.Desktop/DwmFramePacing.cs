@@ -107,6 +107,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     private long _lastMissed;            // DWM's missed-frame count when last read
     private bool _lastContinuing;
     private long _lastSubmit;
+    private long _lastShown;             // the refresh the last frame presented was made for (0 = none yet)
     private long _frameStart;            // when the frame being made started
     private long _sampled;               // when its state was sampled: right after the swapchain image was acquired
     private long _beforePresent;         // when Present was called
@@ -231,14 +232,31 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     {
     }
 
+    /// <summary>
+    /// The refresh a frame that can be ready by <paramref name="ready"/> is made for: the first at or after it, but
+    /// never one a frame was already presented for (<paramref name="lastShown"/>, 0 for none). Presented without
+    /// waiting for a blank, a second frame for the same refresh would only replace the first, unseen.
+    /// </summary>
+    internal static long Target(long ready, long lastShown, long vblank, long period)
+    {
+        long periods = ready >= vblank
+            ? (ready - vblank + period - 1) / period
+            : -((vblank - ready) / period);
+        long first = vblank + (periods * period);
+        // Each is worked out from the vertical blank DWM gave when it was, and the same refresh comes out a few ticks
+        // apart from two of them: within half a refresh is the same one.
+        return lastShown != 0 && first < lastShown + (period / 2) ? lastShown + period : first;
+    }
+
     // the app thread's paced work, run once, just before a paced frame samples its state
     private Action? _beforeStart;
     private bool _paceThisFrame;
 
     /// <summary>
-    /// Before the acquire. Dawn's FIFO swapchain has two buffers, so the next frame cannot be acquired until the one
-    /// before it has flipped, whenever it starts: waiting here would only move the wait. A frame of a continuing
-    /// animation is paced in <see cref="Acquired"/> instead, with the image held; here only the choice is made.
+    /// Before the acquire, only the choice is made; a frame paced waits in <see cref="Acquired"/>, with the image
+    /// held. A frame of a continuing animation is paced, and so is one that would otherwise be ready for a refresh a
+    /// frame was already presented for: the frames are presented without waiting for a blank, and that one would
+    /// only replace the other, unseen.
     /// </summary>
     public void Pace(Func<bool> stop, Action beforeStart)
     {
@@ -258,7 +276,12 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         }
 
         bool run = _lastContinuing && now - _lastSubmit < 3 * _period;
-        if (!run || PacingDisabled || _work >= _period)
+        // The last frame's refresh is still to come: this one, however quick, would only take its place.
+        bool taken = now < _lastShown;
+        // A frame for a refresh of its own starts at once unless it continues an animation that takes less than a
+        // refresh; one whose refresh is taken waits, however long frames take.
+        bool atOnce = !run || _work >= _period;
+        if (PacingDisabled || (atOnce && !taken))
         {
             beforeStart();
             return;
@@ -319,9 +342,10 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         _paceThisFrame = false;
         long lead = _work + _margin;
         long now = time;
-        long target = NextRefresh(now + lead);
+        long target = Target(now + lead, _lastShown, _vblank, _period);
         long millisecond = _frequency / 1000;
-        long start = target - lead;
+        // Never before the last frame's refresh, which a frame quicker than its lead would otherwise beat to it.
+        long start = Math.Max(target - lead, _lastShown);
         long wakeApp = start - (AppMarginMs * millisecond);
         bool woken = false;
         while (true)
@@ -355,9 +379,8 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         _frameStart = _sampled = Stopwatch.GetTimestamp();
     }
 
-    // Present blocks until the refresh under FIFO, so what a frame cost, and when it will be seen, are read from just
-    // before the call: after it returns the refresh that shows the frame has passed, and the frame looked a refresh
-    // older and 8 ms more work than it was.
+    // What a frame cost, and when it will be seen, are read from just before the present: under FIFO it blocks until
+    // the refresh, and after it returns the frame looked a refresh older and 8 ms more work than it was.
     public void BeforePresent(long inputStamp, bool continuing)
     {
         _lastContinuing = continuing;
@@ -373,8 +396,11 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
             // The recent peak: a frame that overran it was late.
             long work = Math.Min(now - _frameStart, _frequency / 30);
             _work = work > _work ? work : _work + ((work - _work) / 128);
-            // The refresh that shows this frame, taken as the first at least 0.5 ms from now.
-            long shown = NextRefresh(now + (_frequency / 2000));
+            // The refresh that shows this frame: the first at least the margin DWM needs from now, the same margin
+            // frames are aimed with. Booked for the first 0.5 ms on, a frame presented inside the margin was taken
+            // a refresh later than booked, and the next frame, aimed at that one, took its place unseen.
+            long shown = NextRefresh(now + _margin);
+            _lastShown = shown;
             SampleToRefreshMs.Add((shown - (_sampled != 0 ? _sampled : _frameStart)) * 1000.0 / _frequency);
             SubmitToRefreshMs.Add((shown - now) * 1000.0 / _frequency);
         }

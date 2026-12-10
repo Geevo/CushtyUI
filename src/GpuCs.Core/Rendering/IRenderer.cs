@@ -15,7 +15,11 @@ public enum RendererBackend : byte
 
 public enum PresentPacing
 {
-    /// <summary>Vsync-locked FIFO. Always supported; paces the render loop to the display refresh.</summary>
+    /// <summary>
+    /// Vsync-locked FIFO. Always supported; paces the render loop to the display refresh. On Windows, where DWM's
+    /// timing paces the frames to its refreshes, presented as Mailbox instead, which reaches the screen a refresh or
+    /// two sooner; <c>GPUCS_PACING=fifo</c> keeps FIFO there.
+    /// </summary>
     Fifo,
     /// <summary>Lowest latency without tearing when supported (falls back to Fifo).</summary>
     Mailbox,
