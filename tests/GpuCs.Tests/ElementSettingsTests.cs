@@ -12,16 +12,16 @@ namespace GpuCs.Tests;
 /// </summary>
 public class ElementSettingsTests
 {
-    internal sealed class BarApp : UiApp<int>
+    internal sealed class BarApp : ComponentApp<int>
     {
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
             ColorF red = new(1, 0, 0);
             ColorF blue = new(0, 0, 1);
-            ui.Box(id: 1).Width(200).Height(40).Gradient(GradientFill.Linear(red, blue, 90));
-            using (ui.Column(id: 2, role: Role.Group, label: "Tab").Width(100).Height(30))
+            Box(id: 1).Width(200).Height(40).Gradient(GradientFill.Linear(red, blue, 90));
+            using (Column(id: 2, role: Role.Group, label: "Tab").Width(100).Height(30))
             {
-                ui.Box(id: 3, role: Role.Group, label: "Underline")
+                Box(id: 3, role: Role.Group, label: "Underline")
                     .Width(60).Height(2).Pin(Align.Center, Align.End, 4, 1)
                     .Fill(blue);
             }
@@ -61,28 +61,28 @@ public class ElementSettingsTests
     }
 
     // A setting worked out in a local may be absent: given, it's set; null, the element is left as it was.
-    internal sealed class MaybeApp : UiApp<int>
+    internal sealed class MaybeApp : ComponentApp<int>
     {
         public int Clicked;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
             Length? side = 50;
             Length? noSide = null;
             int? open = 7;
             int? noOpen = null;
-            ui.Box(id: 4, role: Role.Button, label: "Given").Width(side).Height(side).OnClick(open);
-            ui.Box(id: 5, role: Role.Button, label: "Absent")
+            Box(id: 4, role: Role.Button, label: "Given").Width(side).Height(side).OnClick(open);
+            Box(id: 5, role: Role.Button, label: "Absent")
                 .Width(80).Height(30).Width(noSide).Height(noSide)
                 .OnClick(noOpen);
-            using (ui.Row(id: 6, role: Role.Group, label: "Centred").Width(200).Height(60).Center(true))
+            using (Row(id: 6, role: Role.Group, label: "Centred").Width(200).Height(60).Center(true))
             {
-                ui.Box(id: 7, role: Role.Group, label: "Middle").Width(20).Height(20);
+                Box(id: 7, role: Role.Group, label: "Middle").Width(20).Height(20);
             }
 
-            using (ui.Row(id: 8, role: Role.Group, label: "Not centred").Width(200).Height(60).Center(false))
+            using (Row(id: 8, role: Role.Group, label: "Not centred").Width(200).Height(60).Center(false))
             {
-                ui.Box(id: 9, role: Role.Group, label: "Start").Width(20).Height(20);
+                Box(id: 9, role: Role.Group, label: "Start").Width(20).Height(20);
             }
         }
 

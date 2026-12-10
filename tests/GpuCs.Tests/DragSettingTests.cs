@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 /// A sidebar the user widens by dragging its edge and puts back with a double click: the edge takes
 /// its drag and its double click as named settings, as it takes a click, where they could only be chained on.
 /// </summary>
-internal sealed partial class SidebarEdgeApp : UiApp
+internal sealed partial class SidebarEdgeApp : ComponentApp
 {
     private const float DefaultWidth = 256;
     private readonly PointerDrag _edge = new();
@@ -30,18 +30,18 @@ internal sealed partial class SidebarEdgeApp : UiApp
     [Command]
     private void EdgeReset() => Width = DefaultWidth;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Row(id: 1).FillWidth().FillHeight())
+        using (Row(id: 1).FillWidth().FillHeight())
         {
-            ui.Column(id: 2, label: "Sidebar").Width(Width).FillHeight().Dispose();
-            ui.Box(id: 4).Grow();
+            Column(id: 2, label: "Sidebar").Width(Width).FillHeight().Dispose();
+            Box(id: 4).Grow();
             // Last, so it is over both sides of the edge, with a line down its middle while the pointer is on it.
-            using (ui.Row(id: 3, role: Role.Separator, label: "Resize the sidebar")
+            using (Row(id: 3, role: Role.Separator, label: "Resize the sidebar")
                 .Width(16).FillHeight().Justify(Justify.Center).Absolute(Width - 8, 0)
                 .OnDoubleClick(EdgeResetCommand).OnDrag(_edge, EdgeMovedCommand))
             {
-                ui.Box(id: 5).Width(4).FillHeight().Fill(new ColorF(1, 0, 0, 1)).ShowOnHover();
+                Box(id: 5).Width(4).FillHeight().Fill(new ColorF(1, 0, 0, 1)).ShowOnHover();
             }
         }
     }

@@ -23,7 +23,7 @@ public class MenuBarTests
 
         MenuBarHost.ClickOn(host, file);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(0);
+        await Assert.That(app.OpenMenu).IsEqualTo(0);
         await Assert.That(host.Find("File", Role.MenuItem).Is(SemanticState.Expanded)).IsTrue();
         await Assert.That(MenuBarHost.Has(host, "New", Role.MenuItem)).IsTrue();
 
@@ -33,7 +33,7 @@ public class MenuBarTests
         // Clicking the open title closes it again.
         MenuBarHost.ClickOn(host, host.Find("File", Role.MenuItem));
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
     }
 
     [Test]
@@ -49,22 +49,22 @@ public class MenuBarTests
         // With nothing open, resting on a title opens nothing.
         MenuBarHost.MoveOver(host, edit);
         host.Advance(0.5);
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
 
         MenuBarHost.ClickOn(host, file);
         host.Settle();
         MenuBarHost.MoveOver(host, edit);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(1);
+        await Assert.That(app.OpenMenu).IsEqualTo(1);
         MenuBarHost.MoveOver(host, view);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(2);
+        await Assert.That(app.OpenMenu).IsEqualTo(2);
 
         // A press outside closes it; the press doesn't reach the button under it.
         SemanticNode behind = host.Find("Behind", Role.Button);
         MenuBarHost.ClickOn(host, behind);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Assert.That(app.Behinds).IsEqualTo(0);
     }
 
@@ -86,10 +86,10 @@ public class MenuBarTests
 
         MenuBarHost.ClickOn(host, host.Find("View", Role.MenuItem));
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(2);
+        await Assert.That(app.OpenMenu).IsEqualTo(2);
         host.ContextClick(x, y);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Assert.That(app.BehindMenus).IsEqualTo(goesOn ? 1 : 0);
         await Assert.That(app.Behinds).IsEqualTo(0);
 
@@ -97,7 +97,7 @@ public class MenuBarTests
         host.Settle();
         MenuBarHost.ClickOn(host, behind);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Assert.That(app.Behinds).IsEqualTo(0);
     }
 
@@ -113,7 +113,7 @@ public class MenuBarTests
         MenuBarHost.ClickOn(host, host.Find("Save", Role.MenuItem));
         host.Settle();
         await Assert.That(app.Saves).IsEqualTo(1);
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
 
         MenuBarHost.ClickOn(host, host.Find("View", Role.MenuItem));
         host.Settle();
@@ -161,7 +161,7 @@ public class MenuBarTests
         MenuBarHost.ClickOn(host, host.Find("Dark", Role.CheckMenuItem));
         host.Settle();
         await Assert.That(app.ThemeIndex).IsEqualTo(2);
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
 
         // With the submenu open, a press on an item of the parent menu picks it.
         MenuBarHost.ClickOn(host, host.Find("View", Role.MenuItem));
@@ -173,7 +173,7 @@ public class MenuBarTests
         MenuBarHost.ClickOn(host, host.Find("Wrap", Role.CheckMenuItem));
         host.Settle();
         await Assert.That(app.Wrap).IsFalse();
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
     }
 
     [Test]
@@ -188,7 +188,7 @@ public class MenuBarTests
         host.Key(Keys.F10);
         host.Settle();
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("File");
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         host.Key(Keys.Right);
         host.Settle();
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Edit");
@@ -200,7 +200,7 @@ public class MenuBarTests
         // Down opens the menu and focuses its first item.
         host.Key(Keys.Down);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(2);
+        await Assert.That(app.OpenMenu).IsEqualTo(2);
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Wrap");
 
         // Right on a submenu opens it; Left closes it and goes back to its item.
@@ -222,16 +222,16 @@ public class MenuBarTests
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Wrap");
         host.Key(Keys.Right);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(0); // wraps to File
+        await Assert.That(app.OpenMenu).IsEqualTo(0); // wraps to File
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("New");
         host.Key(Keys.Left);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(2);
+        await Assert.That(app.OpenMenu).IsEqualTo(2);
 
         // Escape closes the menu and leaves the focus on its title; Escape again leaves the bar.
         host.Key(Keys.Escape);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("View");
 
         // Enter on a title opens it too, and Enter on an item picks it.
@@ -241,12 +241,12 @@ public class MenuBarTests
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("File");
         host.Key(Keys.Enter);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(0);
+        await Assert.That(app.OpenMenu).IsEqualTo(0);
         host.Key(Keys.Down);
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Saves).IsEqualTo(1);
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
     }
 
     [Test]
@@ -260,7 +260,7 @@ public class MenuBarTests
         host.Key(Keys.Right);
         host.Key(Keys.Down);
         host.Settle();
-        await Assert.That(app.Menu).IsEqualTo(1);
+        await Assert.That(app.OpenMenu).IsEqualTo(1);
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Redo"); // Undo is disabled
         host.Key(Keys.R);
         host.Settle();
@@ -274,7 +274,7 @@ public class MenuBarTests
         host.Key(Keys.Q); // nothing starts with Q: stays
         host.Settle();
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo("Redo");
-        await Assert.That(app.Menu).IsEqualTo(1);
+        await Assert.That(app.OpenMenu).IsEqualTo(1);
     }
 
     [Test]
@@ -303,7 +303,7 @@ public class MenuBarTests
     public async Task AMenuWithASubmenuMatchesItsGolden(bool dark, float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new BarApp { Theme = dark ? Theme.Dark : Theme.Light, Menu = 2, Sub = 0 };
+        var app = new BarApp { Theme = dark ? Theme.Dark : Theme.Light, OpenMenu = 2, Sub = 0 };
         using HeadlessHost host = MenuBarHost.Open(app, fonts, scale);
         host.Settle();
         MenuBarHost.MoveOver(host, host.Find("Dark", Role.CheckMenuItem));
@@ -403,7 +403,7 @@ public class MenuBarTests
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.ThemeIndex).IsEqualTo(1);
         await Assert.That(app.Closes).IsEqualTo(40);
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Allocations.AssertNone(bytes);
     }
 }

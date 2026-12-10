@@ -178,25 +178,25 @@ public class TextLayoutTests
         await Assert.That(bold).IsGreaterThan(regular + 2);
     }
 
-    internal sealed class SpacedApp : UiApp<PickMsg>
+    internal sealed class SpacedApp : ComponentApp<PickMsg>
     {
         public int Selected;
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).Pad(20).Gap(8).AlignItems(Align.Start))
+            using (Column(id: 1).Pad(20).Gap(8).AlignItems(Align.Start))
             {
-                ui.Text("What should we build", id: 2).FontSize(30);
-                ui.Text("What should we build?", id: 3).FontSize(30).LetterSpacing(-0.75f);
-                ui.Text("Medium weight", id: 4, label: "Regular face").FontSize(14);
-                ui.Text("Medium weight", id: 5, label: "Bold face").FontSize(14).Font(FontId.Bold);
-                using (ui.ListBox(id: 6, label: "Threads"))
+                Text("What should we build", id: 2).FontSize(30);
+                Text("What should we build?", id: 3).FontSize(30).LetterSpacing(-0.75f);
+                Text("Medium weight", id: 4, label: "Regular face").FontSize(14);
+                Text("Medium weight", id: 5, label: "Bold face").FontSize(14).Font(FontId.Bold);
+                using (ListBox(id: 6, label: "Threads"))
                 {
                     for (int i = 0; i < 3; i++)
                     {
-                        using (ui.ListItem(i == Selected, new PickMsg(i), id: i).Height(40))
+                        using (ListItem(i == Selected, new PickMsg(i), id: i).Height(40))
                         {
-                            ui.Text($"Thread {i}");
+                            Text($"Thread {i}");
                         }
                     }
                 }

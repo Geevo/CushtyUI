@@ -9,12 +9,12 @@ public class TableLoadTests
 {
     // A list read a page at a time: rows come only when the app adds them, so what shows while they're fetched can be
     // looked at first.
-    internal sealed class PagedApp : UiApp<int>
+    internal sealed class PagedApp : ComponentApp<int>
     {
         public const int Changed = 1, Arrive = 2;
         public const int Page = 100, Last = 300;
 
-        public readonly TableState Table = new(new TableColumn("Order", 160), new TableColumn("Customer", 200))
+        public readonly TableState TableState = new(new TableColumn("Order", 160), new TableColumn("Customer", 200))
         {
             MoreToLoad = true,
         };
@@ -23,19 +23,19 @@ public class TableLoadTests
         public readonly List<int> Asks = [];
         public int MostDescribed = -1;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (Element<int> grid = ui.Table(Table, Count, Changed).Id(1).Label("Orders"))
+            Root.Fill(Colors.Background);
+            using (Element<int> grid = Table(TableState, Count, Changed).Id(1).Label("Orders"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     MostDescribed = Math.Max(MostDescribed, row);
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        ui.Text("Order").Id(1);
-                        ui.Text("Customer").Id(2);
+                        Text("Order").Id(1);
+                        Text("Customer").Id(2);
                     }
                 }
             }
@@ -43,15 +43,15 @@ public class TableLoadTests
 
         protected override void Update(UiContext ui, int message)
         {
-            if (message == Changed && Table.Action == TableAction.LoadMore)
+            if (message == Changed && TableState.Action == TableAction.LoadMore)
             {
-                Asks.Add(Table.Target);
+                Asks.Add(TableState.Target);
             }
             else if (message == Arrive)
             {
                 Count = Math.Min(Count + Page, Last);
-                Table.MoreToLoad = Count < Last;
-                Table.Loading = false;
+                TableState.MoreToLoad = Count < Last;
+                TableState.Loading = false;
             }
         }
     }
@@ -80,7 +80,7 @@ public class TableLoadTests
 
         ToTheEnd(host);
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("100");
-        await Assert.That(app.Table.Loading).IsTrue();
+        await Assert.That(app.TableState.Loading).IsTrue();
 
         // The row after the last, in the body and on screen, the app's rows stopping before it.
         SemanticNode? loading = LoadingRow(host);
@@ -122,7 +122,7 @@ public class TableLoadTests
 
         ToTheEnd(host);
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("100,200");
-        await Assert.That(app.Table.MoreToLoad).IsFalse();
+        await Assert.That(app.TableState.MoreToLoad).IsFalse();
         await Assert.That(LoadingRow(host)).IsNull();
     }
 
@@ -138,23 +138,23 @@ public class TableLoadTests
     }
 
     // A table whose rows the app has at hand: each ask is answered at once with one row more.
-    private sealed class RowAtATimeApp : UiApp<int>
+    private sealed class RowAtATimeApp : ComponentApp<int>
     {
-        public readonly TableState Table = new(new TableColumn("Order", 160)) { MoreToLoad = true };
+        public readonly TableState TableState = new(new TableColumn("Order", 160)) { MoreToLoad = true };
         public int Count = 1;
         public int DeepestRebuild;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (Element<int> grid = ui.Table(Table, Count, 1).Id(1).Label("Orders"))
+            Root.Fill(Colors.Background);
+            using (Element<int> grid = Table(TableState, Count, 1).Id(1).Label("Orders"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        ui.Text("Order").Id(1);
+                        Text("Order").Id(1);
                     }
                 }
             }
@@ -162,7 +162,7 @@ public class TableLoadTests
 
         protected override void Update(UiContext ui, int message)
         {
-            if (Table.Action != TableAction.LoadMore)
+            if (TableState.Action != TableAction.LoadMore)
             {
                 return;
             }
@@ -177,7 +177,7 @@ public class TableLoadTests
 
             DeepestRebuild = Math.Max(DeepestRebuild, rebuilds);
             Count++;
-            Table.Loading = false;
+            TableState.Loading = false;
         }
     }
 
@@ -221,12 +221,12 @@ public class TableLoadTests
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4");
 
         app.Count = 0;
-        app.Table.Loading = false;
-        app.Table.MoreToLoad = false;
+        app.TableState.Loading = false;
+        app.TableState.MoreToLoad = false;
         app.Invalidate();
         host.Settle();
         app.Count = 4;
-        app.Table.MoreToLoad = true;
+        app.TableState.MoreToLoad = true;
         app.Invalidate();
         host.Settle();
         await Assert.That(string.Join(",", app.Asks)).IsEqualTo("4,4");
@@ -234,9 +234,10 @@ public class TableLoadTests
 
     // A table as tall as its rows on a page that scrolls, below what the page shows at first, or (Sideways) in a strip
     // that scrolls sideways, past its right end.
-    private sealed class PageTableApp : UiApp<int>
+    private sealed class PageTableApp : ComponentApp<int>
     {
-        public readonly TableState Table = new(new TableColumn("Order", 160)) { MoreToLoad = true, FitRows = true };
+        public readonly TableState TableState =
+            new(new TableColumn("Order", 160)) { MoreToLoad = true, FitRows = true };
         public readonly List<int> Asks = [];
         public bool Sideways;
         public int Count = 100;
@@ -245,21 +246,21 @@ public class TableLoadTests
         // and moved back up into it when negative.
         public float? Moved;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
+            Root.Fill(Colors.Background);
             if (Moved is { } moved)
             {
-                using (ui.Column(id: 5).Width(400).Height(200).Clip().Label("Pane"))
+                using (Column(id: 5).Width(400).Height(200).Clip().Label("Pane"))
                 {
                     if (moved < 0)
                     {
-                        ui.Box(id: 2).Height(-moved).Width(10).Shrink(false);
+                        Box(id: 2).Height(-moved).Width(10).Shrink(false);
                     }
 
-                    using (ui.Column(id: 6).Translate(0, moved))
+                    using (Column(id: 6).Translate(0, moved))
                     {
-                        Orders(ui, 3);
+                        Orders(CurrentUi, 3);
                     }
                 }
 
@@ -268,31 +269,31 @@ public class TableLoadTests
 
             if (Sideways)
             {
-                using (ui.Row(id: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
+                using (Row(id: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
                 {
-                    ui.Box(id: 2).Width(450).Height(10).Shrink(false);
-                    Orders(ui, 3);
+                    Box(id: 2).Width(450).Height(10).Shrink(false);
+                    Orders(CurrentUi, 3);
                 }
 
                 return;
             }
 
-            using (ui.Column(id: 1).Height(200).FillWidth().Scroll().Label("Page"))
+            using (Column(id: 1).Height(200).FillWidth().Scroll().Label("Page"))
             {
-                ui.Box(id: 2).Height(450).FillWidth();
-                Orders(ui, 3);
+                Box(id: 2).Height(450).FillWidth();
+                Orders(CurrentUi, 3);
             }
         }
 
         private void Orders(Ui<int> ui, int key)
         {
-            using (Element<int> grid = ui.Table(Table, Count, 1).Id(key).Width(300).Shrink(false)
+            using (Element<int> grid = ui.Table(TableState, Count, 1).Id(key).Width(300).Shrink(false)
                 .Label("Orders"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (ui.TableRow(TableState, row))
                     {
                         ui.Text("Order").Id(1);
                     }
@@ -302,9 +303,9 @@ public class TableLoadTests
 
         protected override void Update(UiContext ui, int message)
         {
-            if (Table.Action == TableAction.LoadMore)
+            if (TableState.Action == TableAction.LoadMore)
             {
-                Asks.Add(Table.Target);
+                Asks.Add(TableState.Target);
             }
         }
     }

@@ -12,23 +12,23 @@ namespace GpuCs.Tests;
 /// <summary>What comes in fades in and what goes fades out.</summary>
 public class AppearMotionTests
 {
-    private sealed class ToggleApp : UiApp<SMsg>
+    private sealed class ToggleApp : ComponentApp<SMsg>
     {
         public bool Shown;
-        protected override void Render(Ui<SMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).Width(300).Pad(16).Gap(8))
+            using (Column().Id(1).Width(300).Pad(16).Gap(8))
             {
-                ui.Button("Toggle", new SMsg(Act.Save)).Id(1);
+                Button("Toggle", new SMsg(Act.Save)).Id(1);
                 if (Shown)
                 {
-                    using (ui.Column().Id(2).Pad(8).Fill(ui.Theme.Accent).Role(Role.Group).Label("Extra"))
+                    using (Column().Id(2).Pad(8).Fill(Colors.Accent).Role(Role.Group).Label("Extra"))
                     {
-                        ui.Text("More options").Id(1);
+                        Text("More options").Id(1);
                     }
                 }
 
-                ui.Text("Below").Id(3);
+                Text("Below").Id(3);
             }
         }
         protected override void Update(UiContext ui, SMsg message) => Shown = !Shown;

@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // Tab away, hears the focus come in and go out, and nothing as it moves between the field's own parts.
 public class FocusChangeTests
 {
-    private sealed class PathApp : UiApp<SubMsg>
+    private sealed class PathApp : ComponentApp<SubMsg>
     {
         private readonly TextEditor _path = new("/docs/notes");
         private readonly TextEditor _filter = new();
@@ -17,23 +17,23 @@ public class FocusChangeTests
         public int Heard;
         public bool HeldLast;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.AlignItems(Align.Start);
+            Root.AlignItems(Align.Start);
             if (Editing)
             {
-                using (ui.Row(id: "path").Gap(8).OnFocusChange(new SubMsg(1)))
+                using (Row(id: "path").Gap(8).OnFocusChange(new SubMsg(1)))
                 {
-                    ui.TextField(_path).Id(1).Width(200).Label("Path");
-                    ui.TextField(_filter).Id(2).Width(120).Label("Filter");
+                    TextField(_path).Id(1).Width(200).Label("Path");
+                    TextField(_filter).Id(2).Width(120).Label("Filter");
                 }
             }
             else
             {
-                ui.Text("docs / notes").Id("crumbs");
+                Text("docs / notes").Id("crumbs");
             }
 
-            ui.Button("List", new SubMsg(2)).Id("list");
+            Button("List", new SubMsg(2)).Id("list");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

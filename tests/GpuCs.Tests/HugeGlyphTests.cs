@@ -69,12 +69,12 @@ public class HugeGlyphTests
     }
 }
 
-internal sealed class HugeGlyphPage : UiApp
+internal sealed class HugeGlyphPage : ComponentApp
 {
     public float Top;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Text("I").FontSize(6000).Absolute(40, Top);
+        Text("I").FontSize(6000).Absolute(40, Top);
     }
 }

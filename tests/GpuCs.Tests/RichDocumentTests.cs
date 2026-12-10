@@ -544,7 +544,7 @@ public class RichDocumentTests
         await Assert.That(padded).IsGreaterThan(bare * 1.5f);
     }
 
-    internal sealed class TimelineApp : UiApp<PickMsg>
+    internal sealed class TimelineApp : ComponentApp<PickMsg>
     {
         private static readonly RichTextState Tight = RichTextState.FromMarkdown("Tight words");
         private static readonly RichTextState Loose = RichTextState.FromMarkdown("Loose words");
@@ -552,16 +552,16 @@ public class RichDocumentTests
         private static readonly RichTextState Bare = RichTextState.FromMarkdown("A " + Spans);
         private static readonly RichTextState Padded = RichTextState.FromMarkdown("B " + Spans);
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).Pad(20).Gap(8).AlignItems(Align.Start))
+            using (Column(id: 1).Pad(20).Gap(8).AlignItems(Align.Start))
             {
-                ui.RichText(Tight, id: 2);
-                ui.RichText(Loose, new RichTextStyle { LineHeight = 2 }, id: 3);
-                using (ui.Column(id: 4).Width(200))
+                RichText(Tight, id: 2);
+                RichText(Loose, new RichTextStyle { LineHeight = 2 }, id: 3);
+                using (Column(id: 4).Width(200))
                 {
-                    ui.RichText(Bare, id: 1);
-                    ui.RichText(Padded, new RichTextStyle { InlineCodePadding = (6, 2) }, id: 2);
+                    RichText(Bare, id: 1);
+                    RichText(Padded, new RichTextStyle { InlineCodePadding = (6, 2) }, id: 2);
                 }
             }
         }

@@ -8,49 +8,49 @@ namespace GpuCs.Tests;
 
 public readonly record struct SplitMsg(int Kind);
 
-internal sealed class SplitApp : UiApp<SplitMsg>
+internal sealed class SplitApp : ComponentApp<SplitMsg>
 {
     public const int Width = 640, Height = 400;
-    public SplitState Split = new(200, 120, 160);
+    public SplitState Panes = new(200, 120, 160);
     public readonly SplitState Stack = new(150, 60, 60);
-    public bool Column;
+    public bool Stacked;
     public int Moves;
 
-    protected override void Render(Ui<SplitMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Pad(8))
+        Root.Fill(Colors.Background);
+        using (Row().Id(1).Pad(8))
         {
-            ui.Button("Before", new SplitMsg(9)).Id(1);
+            Button("Before", new SplitMsg(9)).Id(1);
         }
 
-        using (ui.Split(Split, new SplitMsg(1)).Id(2).Label("Panes"))
+        using (Split(Panes, new SplitMsg(1)).Id(2).Label("Panes"))
         {
-            using (ui.Column().Id(1).Fill(ui.Theme.Surface).Pad(8))
+            using (Column().Id(1).Fill(Colors.Surface).Pad(8))
             {
-                ui.Text("Left").Id(1);
+                Text("Left").Id(1);
             }
 
-            if (Column)
+            if (Stacked)
             {
-                using (ui.Split(Stack, new SplitMsg(2)).Id(2).Direction(Axis.Column))
+                using (Split(Stack, new SplitMsg(2)).Id(2).Direction(Axis.Column))
                 {
-                    using (ui.Column().Id(1).Pad(8))
+                    using (Column().Id(1).Pad(8))
                     {
-                        ui.Text("Top").Id(1);
+                        Text("Top").Id(1);
                     }
 
-                    using (ui.Column().Id(2).Pad(8))
+                    using (Column().Id(2).Pad(8))
                     {
-                        ui.Text("Bottom").Id(1);
+                        Text("Bottom").Id(1);
                     }
                 }
             }
             else
             {
-                using (ui.Column().Id(2).Pad(8))
+                using (Column().Id(2).Pad(8))
                 {
-                    ui.Text("Right").Id(1);
+                    Text("Right").Id(1);
                 }
             }
         }
@@ -115,15 +115,15 @@ public class SplitTests
         host.PointerDown(divider.Bounds.X + 2, y);
         host.PointerMove(divider.Bounds.X + 62, y);
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(260f);
+        await Assert.That(app.Panes.Position).IsEqualTo(260f);
         await Assert.That(Divider(host).Bounds.X).IsEqualTo(260f);
         host.PointerMove(10, y); // past the first pane's minimum
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(120f);
+        await Assert.That(app.Panes.Position).IsEqualTo(120f);
         host.PointerMove(SplitApp.Width - 1, y); // past the second's
         host.PointerUp(SplitApp.Width - 1, y);
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(SplitApp.Width - Ui<SplitMsg>.DividerSize - 160f);
+        await Assert.That(app.Panes.Position).IsEqualTo(SplitApp.Width - Ui<SplitMsg>.DividerSize - 160f);
         await Assert.That(app.Moves).IsGreaterThan(0);
         host.PointerMove(SplitApp.Width / 2, y - 40);
         await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Default);
@@ -142,26 +142,26 @@ public class SplitTests
         await Assert.That(Divider(host).Is(SemanticState.Focused)).IsTrue();
         host.Key(Keys.Right);
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(210f);
+        await Assert.That(app.Panes.Position).IsEqualTo(210f);
         host.Key(Keys.Left, KeyModifiers.Shift);
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(209f);
+        await Assert.That(app.Panes.Position).IsEqualTo(209f);
         host.Key(Keys.Home);
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(120f);
+        await Assert.That(app.Panes.Position).IsEqualTo(120f);
         host.Key(Keys.End);
         host.Settle();
         await Assert.That(Divider(host).Value).IsEqualTo($"{SplitApp.Width - Ui<SplitMsg>.DividerSize - 160}");
         host.Key(Keys.Up); // across a side-by-side split: not its key
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(SplitApp.Width - Ui<SplitMsg>.DividerSize - 160f);
+        await Assert.That(app.Panes.Position).IsEqualTo(SplitApp.Width - Ui<SplitMsg>.DividerSize - 160f);
     }
 
     [Test]
     public async Task AStackedSplitMovesUpAndDown()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SplitApp { Column = true };
+        var app = new SplitApp { Stacked = true };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode divider = Divider(host, 1);
@@ -182,11 +182,11 @@ public class SplitTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SplitApp();
-        app.Split.Position = 420;
+        app.Panes.Position = 420;
         using HeadlessHost host = Open(app, fonts, width: 480);
         host.Settle();
         await Assert.That(Divider(host).Bounds.X).IsEqualTo(480 - Ui<SplitMsg>.DividerSize - 160f);
-        await Assert.That(app.Split.Position).IsEqualTo(420f);
+        await Assert.That(app.Panes.Position).IsEqualTo(420f);
     }
 
     // A preview pane beside a list is 320 px, dragged between 220 and 900, and keeps its size as the window grows,
@@ -196,7 +196,7 @@ public class SplitTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SplitApp();
-        app.Split = new SplitState(
+        app.Panes = new SplitState(
             position: 320, minFirst: 120, minSecond: 220, maxSecond: 400, sized: SplitPane.Second);
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
@@ -209,7 +209,7 @@ public class SplitTests
         host.PointerMove(10, y); // the second pane would pass its maximum
         host.PointerUp(10, y);
         host.Settle();
-        await Assert.That(app.Split.Position).IsEqualTo(400f);
+        await Assert.That(app.Panes.Position).IsEqualTo(400f);
         await Assert.That(Divider(host).Bounds.X).IsEqualTo(900 - divider - 400);
         await Assert.That(Divider(host).Value).IsEqualTo($"{900 - divider - 400}");
     }

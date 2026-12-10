@@ -12,7 +12,7 @@ public enum InsAct : byte { None, Save }
 public readonly record struct InsMsg(InsAct Act);
 
 /// <summary>A small window whose lines the tests know: each builder call notes the line it is on.</summary>
-internal sealed class InspectedApp : UiApp<InsMsg>
+internal sealed class InspectedApp : ComponentApp<InsMsg>
 {
     public int Saves;
     public int SaveLine, RowLine, TextLine, CountLine, CheckLine, BadgeLine;
@@ -20,23 +20,23 @@ internal sealed class InspectedApp : UiApp<InsMsg>
     // The line after the call, where the element it marks is made.
     private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
 
-    protected override void Render(Ui<InsMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(20).Gap(10).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1));
+        Root.Pad(20).Gap(10).Fill(new ColorF(0.1f, 0.1f, 0.1f, 1));
         RowLine = NextLine();
-        using (ui.Row().Id(1).Gap(8))
+        using (Row().Id(1).Gap(8))
         {
             SaveLine = NextLine();
-            ui.Button("Save", new InsMsg(InsAct.Save)).Id(1).Width(120).Height(40);
+            Button("Save", new InsMsg(InsAct.Save)).Id(1).Width(120).Height(40);
             TextLine = NextLine();
-            ui.Text("Plain words").Id(2);
+            Text("Plain words").Id(2);
             CheckLine = NextLine();
-            ui.Checkbox("Remember", false, new InsMsg(InsAct.None)).Id(3);
+            Checkbox("Remember", false, new InsMsg(InsAct.None)).Id(3);
         }
 
         CountLine = NextLine();
-        ui.Text($"Saved {Saves} times").Id(2);
-        Badge(ui);
+        Text($"Saved {Saves} times").Id(2);
+        Badge(CurrentUi);
     }
 
     private void Badge(Ui<InsMsg> ui)

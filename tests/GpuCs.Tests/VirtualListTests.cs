@@ -310,14 +310,14 @@ public class VirtualListTests
     }
 
     // A long virtual list whose rows take the focus; End on a row scrolls to the last row and focuses it.
-    private sealed class ListApp : UiApp<SubMsg>
+    private sealed class ListApp : ComponentApp<SubMsg>
     {
         private const int Rows = 100_000;
         private readonly KeyState _key = new();
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(20);
-            using var list = ui.Column()
+            Root.Fill(Colors.Background).Pad(20);
+            using var list = Column()
                 .Id("list")
                 .Height(400)
                 .Virtualize(Rows, 40)
@@ -327,7 +327,7 @@ public class VirtualListTests
             VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
-                ui.Text($"Row {i}")
+                Text($"Row {i}")
                     .Id(1000 + i)
                     .Height(40)
                     .OnKey(_key, new SubMsg(1, i))
@@ -482,7 +482,7 @@ public class VirtualListTests
 /// Two lists of a thousand rows side by side, one open as it's made and asked for its rows on screen, the other
 /// opened by Begin() the old way: both describe the same rows.
 /// </summary>
-internal sealed class RowsOnScreenApp : UiApp
+internal sealed class RowsOnScreenApp : ComponentApp
 {
     public const int Count = 1000;
     public const float RowHeight = 30;
@@ -490,35 +490,35 @@ internal sealed class RowsOnScreenApp : UiApp
     public VirtualWindow Begun;
     public string? Refused;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Row(id: 1).Height(300).FillWidth())
+        using (Row(id: 1).Height(300).FillWidth())
         {
-            using (Element<Command> list = ui.Column(id: 1).Share().Scrollbars()
+            using (Element<Command> list = Column(id: 1).Share().Scrollbars()
                 .Virtualize(Count, RowHeight))
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 Nested = rows;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    ui.Text("Nested row", id: row).Height(RowHeight);
+                    Text("Nested row", id: row).Height(RowHeight);
                 }
             }
 
-            using (Element<Command> listElement = ui.Column(id: 2).Share().Scrollbars()
+            using (Element<Command> listElement = Column(id: 2).Share().Scrollbars()
                 .Virtualize(Count, RowHeight))
             {
                 VirtualWindow rows = listElement.RowsOnScreen;
                 Begun = new VirtualWindow(rows.First, rows.End);
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    ui.Text("Begun row", id: row).Height(RowHeight);
+                    Text("Begun row", id: row).Height(RowHeight);
                 }
             }
 
-            using (Element<Command> late = ui.Column(id: 3).Share().Virtualize(Count, RowHeight))
+            using (Element<Command> late = Column(id: 3).Share().Virtualize(Count, RowHeight))
             {
-                ui.Text("Already in it", id: -1);
+                Text("Already in it", id: -1);
                 try
                 {
                     _ = late.RowsOnScreen;

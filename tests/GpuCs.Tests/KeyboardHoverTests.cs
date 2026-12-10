@@ -13,22 +13,22 @@ public class KeyboardHoverTests
 {
     private enum Act { Toggle, Pick }
 
-    private sealed class MenuApp : UiApp<Act>
+    private sealed class MenuApp : ComponentApp<Act>
     {
         public bool MenuOpen;
 
-        protected override void Render(Ui<Act> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(16).Gap(8).AlignItems(Align.Start);
-            using (ui.Open(ui.Button("Font", Act.Toggle, id: 1)))
+            Root.Pad(16).Gap(8).AlignItems(Align.Start);
+            using (Within(Button("Font", Act.Toggle, id: 1)))
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu(id: "menu").OnDismiss(Act.Toggle))
+                    using (Menu(id: "menu").OnDismiss(Act.Toggle))
                     {
-                        ui.MenuItem("Sans", Act.Pick, id: 1);
-                        ui.MenuItem("Serif", Act.Pick, id: 2);
-                        ui.MenuItem("Mono", Act.Pick, id: 3);
+                        MenuItem("Sans", Act.Pick, id: 1);
+                        MenuItem("Serif", Act.Pick, id: 2);
+                        MenuItem("Mono", Act.Pick, id: 3);
                     }
                 }
             }
@@ -75,7 +75,7 @@ public class KeyboardHoverTests
         await Assert.That(Hovered(host, "Mono", Role.MenuItem)).IsTrue();
     }
 
-    private sealed class FilesApp : UiApp<int>
+    private sealed class FilesApp : ComponentApp<int>
     {
         public readonly TreeState Files = new() { RowHeight = 24 };
         public readonly TreeRow[] Rows = MakeRows();
@@ -91,10 +91,10 @@ public class KeyboardHoverTests
             return rows;
         }
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            ui.TreeView(Files, Rows, Rows.Length, 1, id: 1, label: "Files");
+            Root.Fill(Colors.Background);
+            TreeView(Files, Rows, Rows.Length, 1, id: 1, label: "Files");
         }
 
         protected override void Update(UiContext ui, int message)

@@ -6,9 +6,9 @@ namespace GpuCs.Tests;
 
 public class OffscreenDeviceTests
 {
-    private sealed class TestApp : UiApp<Msg>
+    private sealed class TestApp : ComponentApp<Msg>
     {
-        protected override void Render(Ui<Msg> ui) { ui.Root.Fill(ui.Theme.Background); ui.Text("hi"); }
+        protected override void Render() { Root.Fill(Colors.Background); Text("hi"); }
         protected override void Update(UiContext ui, Msg message) { }
     }
 

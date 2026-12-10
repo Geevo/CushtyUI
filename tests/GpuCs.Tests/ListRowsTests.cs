@@ -110,7 +110,7 @@ public class ListRowsTests
     }
 
     // A reader of ten million lines.
-    private sealed class HugeReaderApp : UiApp<SubMsg>
+    private sealed class HugeReaderApp : ComponentApp<SubMsg>
     {
         public const int Count = 10_000_000;
         public const float Top = 40, ListHeight = 300;
@@ -121,24 +121,24 @@ public class ListRowsTests
 
         public static string Line(int line) => $"Line {line}";
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row().Id(1).Height(Top))
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Row().Id(1).Height(Top))
             {
-                ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1, 9_000_000)).Role(Role.Button).Label("Go deep");
-                ui.Box().Id(2).Size(30, 30).OnClick(new SubMsg(2, 7_500_000)).Role(Role.Button).Label("Reveal");
+                Box().Id(1).Size(30, 30).OnClick(new SubMsg(1, 9_000_000)).Role(Role.Button).Label("Go deep");
+                Box().Id(2).Size(30, 30).OnClick(new SubMsg(2, 7_500_000)).Role(Role.Button).Label("Reveal");
             }
 
             ShownTop = Rows.TopRow;
-            using (var list = ui.Column().Id("reader")
+            using (var list = Column().Id("reader")
                 .Width(300).Height(ListHeight).Gap(2).Scrollbars()
                 .Virtualize(Rows, new SubMsg(3)))
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text(Line(i)).Id(i);
+                    Text(Line(i)).Id(i);
                 }
             }
         }
@@ -249,7 +249,7 @@ public class ListRowsTests
         await Assert.That(host.Check()).IsEmpty();
     }
 
-    private sealed class ChatApp : UiApp<SubMsg>
+    private sealed class ChatApp : ComponentApp<SubMsg>
     {
         public const float Top = 40, ListHeight = 300;
         public readonly List<string> Messages = [];
@@ -273,23 +273,23 @@ public class ListRowsTests
                 + " and the van leaves at seven."
             : $"Message {number}: fine";
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row().Id(1).Height(Top))
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Row().Id(1).Height(Top))
             {
-                ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1)).Role(Role.Button).Label("Add");
-                ui.Box().Id(2).Size(30, 30).OnClick(new SubMsg(2)).Role(Role.Button).Label("Older");
+                Box().Id(1).Size(30, 30).OnClick(new SubMsg(1)).Role(Role.Button).Label("Add");
+                Box().Id(2).Size(30, 30).OnClick(new SubMsg(2)).Role(Role.Button).Label("Older");
             }
 
-            using (var list = ui.Column().Id("chat")
+            using (var list = Column().Id("chat")
                 .Width(300).Height(ListHeight).Gap(4)
                 .Virtualize(Rows, new SubMsg(3)).StickToEnd())
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
+                    Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
                 }
             }
         }
@@ -406,7 +406,7 @@ public class ListRowsTests
     }
 
     // A reader of wrapped lines, which says the line at the top and goes to a line with context above it.
-    private sealed class ReaderApp : UiApp<SubMsg>
+    private sealed class ReaderApp : ComponentApp<SubMsg>
     {
         public const float Top = 40, ListHeight = 300;
         public readonly string[] Lines =
@@ -421,24 +421,24 @@ public class ListRowsTests
 
         public ReaderApp() => Rows.Reset(Lines.Length);
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row().Id(1).Height(Top))
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Row().Id(1).Height(Top))
             {
-                ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1, 250)).Role(Role.Button).Label("Go to 250");
-                ui.Box().Id(2).Size(30, 30).OnClick(new SubMsg(1, 499)).Role(Role.Button).Label("Go to the end");
+                Box().Id(1).Size(30, 30).OnClick(new SubMsg(1, 250)).Role(Role.Button).Label("Go to 250");
+                Box().Id(2).Size(30, 30).OnClick(new SubMsg(1, 499)).Role(Role.Button).Label("Go to the end");
             }
 
             ShownTop = Rows.TopRow;
-            using (var list = ui.Column().Id("reader")
+            using (var list = Column().Id("reader")
                 .Width(300).Height(ListHeight)
                 .Virtualize(Rows, new SubMsg(2), new SubMsg(3)))
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text(Lines[i]).Id(i).Wrap();
+                    Text(Lines[i]).Id(i).Wrap();
                 }
             }
         }
@@ -498,7 +498,7 @@ public class ListRowsTests
     }
 
     // Two chats on one list: each keeps its own place.
-    private sealed class TwoChatsApp : UiApp<SubMsg>
+    private sealed class TwoChatsApp : ComponentApp<SubMsg>
     {
         public readonly List<string>[] Messages = [[], []];
         public readonly ListRows[] Rows = [new(30), new(30)];
@@ -520,19 +520,19 @@ public class ListRowsTests
             }
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            ui.Box().Id(1).Size(30, 30).OnClick(new SubMsg(1)).Role(Role.Button).Label("Switch");
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            Box().Id(1).Size(30, 30).OnClick(new SubMsg(1)).Role(Role.Button).Label("Switch");
             List<string> messages = Messages[Chat];
-            using (var list = ui.Column().Id("chat")
+            using (var list = Column().Id("chat")
                 .Width(300).Height(ChatApp.ListHeight).Gap(4)
                 .Virtualize(Rows[Chat], new SubMsg(3)).StickToEnd())
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text(messages[i]).Id(messages[i].GetHashCode()).Wrap();
+                    Text(messages[i]).Id(messages[i].GetHashCode()).Wrap();
                 }
             }
         }
@@ -599,7 +599,7 @@ public class ListRowsTests
 
     // A chat whose list shares a column with a composer that grows a line at a time: the list gets shorter, not the
     // messages fewer.
-    private sealed class ResizingChatApp : UiApp<SubMsg>
+    private sealed class ResizingChatApp : ComponentApp<SubMsg>
     {
         public const float Height = 360;
         public readonly List<string> Messages = [];
@@ -621,23 +621,23 @@ public class ListRowsTests
             Rows.Reset(Messages.Count);
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Column().Id(1).Width(300).Height(Height))
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Column().Id(1).Width(300).Height(Height))
             {
-                using (var list = ui.Column().Id("chat")
+                using (var list = Column().Id("chat")
                     .FillWidth().Grow().Pad(8).Gap(4)
                     .Virtualize(Rows, new SubMsg(0)).StickToEnd())
                 {
                     VirtualWindow rows = list.RowsOnScreen;
                     for (int i = rows.First; i < rows.End; i++)
                     {
-                        ui.Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
+                        Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
                     }
                 }
 
-                ui.Box().Id(2).Role(Role.Group).Label("Composer")
+                Box().Id(2).Role(Role.Group).Label("Composer")
                     .FillWidth().Height(Composer)
                     .Fill(new ColorF(0.2f, 0.2f, 0.2f, 1));
             }

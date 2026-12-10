@@ -102,26 +102,26 @@ public class RestTrimTests
     }
 }
 
-internal sealed class RestTrimPage : UiApp
+internal sealed class RestTrimPage : ComponentApp
 {
     public const int FewRows = 10;
 
     public int Rows = FewRows;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Column().Scroll())
+        using (Column().Scroll())
         {
             for (int i = 0; i < Rows; i++)
             {
-                ui.Text(ui.Format($"Row {i}"), id: i);
+                Text(Format($"Row {i}"), id: i);
             }
         }
     }
 }
 
 // Shows as many rows as the last message posted to it says.
-internal sealed class PostedRowsPage : UiApp<int>
+internal sealed class PostedRowsPage : ComponentApp<int>
 {
     private int _rows = RestTrimPage.FewRows;
 
@@ -130,13 +130,13 @@ internal sealed class PostedRowsPage : UiApp<int>
         _rows = message;
     }
 
-    protected override void Render(Ui<int> ui)
+    protected override void Render()
     {
-        using (ui.Column().Scroll())
+        using (Column().Scroll())
         {
             for (int i = 0; i < _rows; i++)
             {
-                ui.Text(ui.Format($"Row {i}"), id: i);
+                Text(Format($"Row {i}"), id: i);
             }
         }
     }

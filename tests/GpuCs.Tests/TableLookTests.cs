@@ -52,7 +52,7 @@ public class TableLookTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.Striped = true;
+        app.TableState.Striped = true;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         RgbaImage striped = host.Capture();
@@ -85,7 +85,7 @@ public class TableLookTests
         for (int i = 0; i < densities.Length; i++)
         {
             var app = new TableApp();
-            app.Table.Density = densities[i];
+            app.TableState.Density = densities[i];
             using HeadlessHost host = Open(app, fonts);
             host.Settle();
             rows[i] = host.Find(TableApp.Name(1)).Bounds.Y - host.Find(TableApp.Name(0)).Bounds.Y;

@@ -11,7 +11,7 @@ public enum Act : byte { None, Wifi, Dark, Volume, OpenFont, CloseFont, PickFont
 public readonly record struct SMsg(Act Act, int Arg = 0);
 
 /// <summary>A small settings screen with every control, driven only by role and name in the tests.</summary>
-internal sealed class SettingsApp : UiApp<SMsg>
+internal sealed class SettingsApp : ComponentApp<SMsg>
 {
     public static readonly string[] Fonts = ["Inter", "Noto Sans", "Source Serif"];
     public bool Wifi = true, Dark;
@@ -20,32 +20,32 @@ internal sealed class SettingsApp : UiApp<SMsg>
     public readonly TextEditor Name = new();
     private bool _fontOpen;
 
-    protected override void Render(Ui<SMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(16).Gap(8);
-        ui.Text("Settings").FontSize(18).Bold();
-        ui.Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(1);
-        ui.Switch("Dark mode", Dark, new SMsg(Act.Dark)).Id(2);
-        ui.Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
-        ui.TextField(Name, "Your name").Id(4).Width(200);
-        using (ui.Row().Id(5).Width(200).Pad(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
+        Root.Pad(16).Gap(8);
+        Text("Settings").FontSize(18).Bold();
+        Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(1);
+        Switch("Dark mode", Dark, new SMsg(Act.Dark)).Id(2);
+        Slider(Volume, new SMsg(Act.Volume)).Id(3).Width(200).Label("Volume");
+        TextField(Name, "Your name").Id(4).Width(200);
+        using (Row().Id(5).Width(200).Pad(10, 6).Radius(6).Fill(Theme.Dark.Field).Label("Font")
             .OnClick(new SMsg(_fontOpen ? Act.CloseFont : Act.OpenFont)))
         {
-            ui.Text(Fonts[Font]).Grow();
+            Text(Fonts[Font]).Grow();
             if (_fontOpen)
             {
-                using (ui.Popup().Id(1).OnDismiss(new SMsg(Act.CloseFont)))
+                using (Popup().Id(1).OnDismiss(new SMsg(Act.CloseFont)))
                 {
                     for (int i = 0; i < Fonts.Length; i++)
                     {
-                        ui.Text(Fonts[i]).Id(i).Pad(8, 4).OnClick(new SMsg(Act.PickFont, i));
+                        Text(Fonts[i]).Id(i).Pad(8, 4).OnClick(new SMsg(Act.PickFont, i));
                     }
                 }
             }
         }
 
-        ui.Text("Save").Id(6).Pad(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
-        ui.Text("Saved").Id(7).Opacity(0); // invisible: dumped as hidden
+        Text("Save").Id(6).Pad(14, 7).Radius(6).Fill(Theme.Dark.Accent).OnClick(new SMsg(Act.Save));
+        Text("Saved").Id(7).Opacity(0); // invisible: dumped as hidden
     }
 
     protected override void Update(UiContext ui, SMsg message)
@@ -226,14 +226,14 @@ public class SemanticsTests
     }
 }
 
-internal sealed class DocumentApp : UiApp<int>
+internal sealed class DocumentApp : ComponentApp<int>
 {
-    protected override void Render(Ui<int> ui)
+    protected override void Render()
     {
-        using (ui.Column().Id(1).Grow().Role(Role.Document).Label("Text"))
+        using (Column().Id(1).Grow().Role(Role.Document).Label("Text"))
         {
-            ui.Text("First line").Id(1);
-            ui.Text("Second line").Id(2);
+            Text("First line").Id(1);
+            Text("Second line").Id(2);
         }
     }
 

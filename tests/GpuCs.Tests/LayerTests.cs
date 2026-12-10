@@ -15,55 +15,55 @@ public class LayerTests
 
     private static readonly ColorF Red = new(1, 0, 0, 1), Blue = new(0, 0, 1, 1);
 
-    private sealed class LayerApp(int mode) : UiApp<LayerMsg>
+    private sealed class LayerApp(int mode) : ComponentApp<LayerMsg>
     {
-        protected override void Render(Ui<LayerMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).Size(300, 200).Fill(ColorF.White))
+            using (Column().Id(1).Size(300, 200).Fill(ColorF.White))
             {
                 switch (mode)
                 {
                     case 0: // a red box half faded, filled by a blue child
-                        using (ui.Column().Id(2).Absolute(10, 10).Size(100, 100).Fill(Red).Opacity(0.5f))
+                        using (Column().Id(2).Absolute(10, 10).Size(100, 100).Fill(Red).Opacity(0.5f))
                         {
-                            ui.Box().Id(3).Size(100, 100).Fill(Blue);
+                            Box().Id(3).Size(100, 100).Fill(Blue);
                         }
 
                         break;
                     case 1: // the same inside a group of its own, half faded too
-                        using (ui.Column().Id(2).Absolute(10, 10).Size(100, 100).Opacity(0.5f))
-                        using (ui.Column().Id(3).Size(100, 100).Fill(Red).Opacity(0.5f))
+                        using (Column().Id(2).Absolute(10, 10).Size(100, 100).Opacity(0.5f))
+                        using (Column().Id(3).Size(100, 100).Fill(Red).Opacity(0.5f))
                         {
-                            ui.Box().Id(4).Size(100, 100).Fill(Blue);
+                            Box().Id(4).Size(100, 100).Fill(Blue);
                         }
 
                         break;
                     case 2: // a group whose two children don't overlap
-                        using (ui.Row().Id(2).Absolute(10, 10).Opacity(0.5f))
+                        using (Row().Id(2).Absolute(10, 10).Opacity(0.5f))
                         {
-                            ui.Box().Id(3).Size(50, 50).Fill(Red);
-                            ui.Box().Id(4).Size(50, 50).Fill(Blue);
+                            Box().Id(3).Size(50, 50).Fill(Red);
+                            Box().Id(4).Size(50, 50).Fill(Blue);
                         }
 
                         break;
                     case 3: // mode 0 scaled up twice about its centre: the layer covers what the scale reaches
-                        using (ui.Column().Id(2).Absolute(100, 50).Size(50, 50).Fill(Red).Opacity(0.5f).Scale(2))
+                        using (Column().Id(2).Absolute(100, 50).Size(50, 50).Fill(Red).Opacity(0.5f).Scale(2))
                         {
-                            ui.Box().Id(3).Size(50, 50).Fill(Blue);
+                            Box().Id(3).Size(50, 50).Fill(Blue);
                         }
 
                         break;
                     case 4: // a shadow past the group's box is in the layer
-                        using (ui.Column().Id(2).Absolute(50, 50).Size(100, 100).Fill(Red).Opacity(0.5f))
+                        using (Column().Id(2).Absolute(50, 50).Size(100, 100).Fill(Red).Opacity(0.5f))
                         {
-                            ui.Box().Id(3).Size(100, 100).Fill(Blue).Shadow(0, 0, 8, ColorF.Black);
+                            Box().Id(3).Size(100, 100).Fill(Blue).Shadow(0, 0, 8, ColorF.Black);
                         }
 
                         break;
                     case 5: // glass reads what is under it, so a group holding it fades part by part
-                        using (ui.Column().Id(2).Absolute(10, 10).Size(100, 100).Fill(Red).Opacity(0.5f))
+                        using (Column().Id(2).Absolute(10, 10).Size(100, 100).Fill(Red).Opacity(0.5f))
                         {
-                            ui.Box().Id(3).Size(100, 100).Glass();
+                            Box().Id(3).Size(100, 100).Glass();
                         }
 
                         break;

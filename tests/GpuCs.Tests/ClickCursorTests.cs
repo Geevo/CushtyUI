@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 /// An app that looks like a web page shows the hand over what it can click, as a web page's buttons, rows and menu
 /// items do; a desktop app keeps the arrow.
 /// </summary>
-internal sealed partial class ClickCursorApp : UiApp
+internal sealed partial class ClickCursorApp : ComponentApp
 {
     private readonly TextEditor _name = new();
 
@@ -20,20 +20,20 @@ internal sealed partial class ClickCursorApp : UiApp
     {
     }
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Column(id: 1).Pad(16).Gap(8))
+        using (Column(id: 1).Pad(16).Gap(8))
         {
-            ui.Button("Save", SaveCommand, id: 2);
-            ui.Button("Sent", SaveCommand, id: 3).Disabled();
-            using (ui.Row(id: 4, role: Role.Button, label: "Thread").Pad(8).OnClick(SaveCommand))
+            Button("Save", SaveCommand, id: 2);
+            Button("Sent", SaveCommand, id: 3).Disabled();
+            using (Row(id: 4, role: Role.Button, label: "Thread").Pad(8).OnClick(SaveCommand))
             {
-                ui.Text("Plan the invoice export", id: 5);
+                Text("Plan the invoice export", id: 5);
             }
 
-            ui.Text("Just words", id: 6);
-            ui.TextField(_name, "Name", id: 7, label: "Name").Width(200);
-            ui.Button("Drag me", SaveCommand, id: 8).Cursor(PointerCursor.Grab);
+            Text("Just words", id: 6);
+            TextField(_name, "Name", id: 7, label: "Name").Width(200);
+            Button("Drag me", SaveCommand, id: 8).Cursor(PointerCursor.Grab);
         }
     }
 }

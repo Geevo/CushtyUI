@@ -10,26 +10,26 @@ namespace GpuCs.Tests;
 public readonly record struct Pick(int Index);
 
 /// <summary>A button, a radio group of five sizes ("Medium" disabled), and a text field after it.</summary>
-internal sealed class RadioApp : UiApp<Pick>
+internal sealed class RadioApp : ComponentApp<Pick>
 {
     public static readonly string[] Sizes = ["Small", "Medium", "Large", "Huge", "Giant"];
     public int Selected = 2;
     public int Picks;
     public readonly GpuCs.Text.TextEditor After = new();
 
-    protected override void Render(Ui<Pick> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(12).Gap(8);
-        ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
-        using (ui.RadioGroup().Label("Size").Id(1))
+        Root.Pad(12).Gap(8);
+        Box().Size(80, 24).Fill(Colors.Surface).OnClick(new Pick(-1)).Label("Before");
+        using (RadioGroup().Label("Size").Id(1))
         {
             for (int i = 0; i < Sizes.Length; i++)
             {
-                ui.Radio(Sizes[i], Selected == i, new Pick(i)).Id(10 + i).Disabled(i == 1);
+                Radio(Sizes[i], Selected == i, new Pick(i)).Id(10 + i).Disabled(i == 1);
             }
         }
 
-        ui.TextField(After).Width(160).Label("After");
+        TextField(After).Width(160).Label("After");
     }
 
     protected override void Update(UiContext ui, Pick message)
@@ -49,7 +49,7 @@ internal sealed class RadioApp : UiApp<Pick>
 /// A select of 30 countries ("Chile" disabled, "Canada" with a second line, "Austria" with an icon) between two
 /// buttons.
 /// </summary>
-internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
+internal sealed class SelectApp(bool atBottom = false) : ComponentApp<Pick>
 {
     public static readonly SelectOption[] Countries =
     [
@@ -62,17 +62,17 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
     public readonly SelectState Country = new(2);
     public int Changes;
 
-    protected override void Render(Ui<Pick> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(12).Gap(8);
+        Root.Pad(12).Gap(8);
         if (atBottom)
         {
-            ui.Spacer();
+            Spacer();
         }
 
-        ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Before");
-        ui.Select(Country, Countries, new Pick(0)).Id(1).Width(140).Label("Country");
-        ui.Box().Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("After");
+        Box().Size(80, 24).Fill(Colors.Surface).OnClick(new Pick(-1)).Label("Before");
+        Select(Country, Countries, new Pick(0)).Id(1).Width(140).Label("Country");
+        Box().Size(80, 24).Fill(Colors.Surface).OnClick(new Pick(-1)).Label("After");
     }
 
     protected override void Update(UiContext ui, Pick message)
@@ -85,7 +85,7 @@ internal sealed class SelectApp(bool atBottom = false) : UiApp<Pick>
 }
 
 /// <summary>Twelve tabs (the fourth disabled) in a row too narrow for them, a panel, and a button below.</summary>
-internal sealed class TabsApp : UiApp<Pick>
+internal sealed class TabsApp : ComponentApp<Pick>
 {
     public static readonly string[] Names =
     [
@@ -95,23 +95,23 @@ internal sealed class TabsApp : UiApp<Pick>
     public int Selected;
     public int Changes;
 
-    protected override void Render(Ui<Pick> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(12).Gap(8);
-        using (ui.Tabs().Id(1).Label("Folders"))
+        Root.Pad(12).Gap(8);
+        using (Tabs().Id(1).Label("Folders"))
         {
             for (int i = 0; i < Names.Length; i++)
             {
-                ui.Tab(Names[i], i == Selected, new Pick(i)).Id(i + 1).Disabled(i == 3);
+                Tab(Names[i], i == Selected, new Pick(i)).Id(i + 1).Disabled(i == 3);
             }
         }
 
-        using (ui.TabPanel().Id(2).Label(Names[Selected]))
+        using (TabPanel().Id(2).Label(Names[Selected]))
         {
-            ui.Text(Names[Selected]);
+            Text(Names[Selected]);
         }
 
-        ui.Box().Id(3).Size(80, 24).Fill(ui.Theme.Surface).OnClick(new Pick(-1)).Label("Below");
+        Box().Id(3).Size(80, 24).Fill(Colors.Surface).OnClick(new Pick(-1)).Label("Below");
     }
 
     protected override void Update(UiContext ui, Pick message)
@@ -127,35 +127,35 @@ internal sealed class TabsApp : UiApp<Pick>
 }
 
 /// <summary>One of each new control, for the screen reader check.</summary>
-internal sealed class ChoicesApp : UiApp<Pick>
+internal sealed class ChoicesApp : ComponentApp<Pick>
 {
     private static readonly SelectOption[] Countries = ["Austria", "Brazil", "Canada"];
     private readonly SelectState _country = new(1);
     private int _size = 1, _tab;
 
-    protected override void Render(Ui<Pick> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(12).Gap(8);
-        using (ui.RadioGroup().Id(1).Label("Size"))
+        Root.Pad(12).Gap(8);
+        using (RadioGroup().Id(1).Label("Size"))
         {
-            ui.Radio("Small", _size == 0, new Pick(0)).Id(1);
-            ui.Radio("Medium", _size == 1, new Pick(1)).Id(2);
-            ui.Radio("Large", _size == 2, new Pick(2)).Id(3);
+            Radio("Small", _size == 0, new Pick(0)).Id(1);
+            Radio("Medium", _size == 1, new Pick(1)).Id(2);
+            Radio("Large", _size == 2, new Pick(2)).Id(3);
         }
 
-        ui.Select(_country, Countries, new Pick(-1)).Id(2).Width(160).Label("Country");
-        using (ui.Tabs().Id(3).Label("Folders"))
+        Select(_country, Countries, new Pick(-1)).Id(2).Width(160).Label("Country");
+        using (Tabs().Id(3).Label("Folders"))
         {
-            ui.Tab("Inbox", _tab == 0, new Pick(10)).Id(1);
-            ui.Tab("Sent", _tab == 1, new Pick(11)).Id(2);
+            Tab("Inbox", _tab == 0, new Pick(10)).Id(1);
+            Tab("Sent", _tab == 1, new Pick(11)).Id(2);
         }
 
-        using (ui.TabPanel().Id(4).Label(_tab == 0 ? "Inbox" : "Sent"))
+        using (TabPanel().Id(4).Label(_tab == 0 ? "Inbox" : "Sent"))
         {
-            ui.Progress(0.4f).Id(1).Width(160).Label("Upload");
+            Progress(0.4f).Id(1).Width(160).Label("Upload");
         }
 
-        ui.Spinner().Id(5).Label("Loading");
+        Spinner().Id(5).Label("Loading");
     }
 
     protected override void Update(UiContext ui, Pick message)

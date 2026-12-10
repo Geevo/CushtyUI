@@ -9,11 +9,11 @@ namespace GpuCs.Tests;
 // to save as it closes: the size it was opened with while maximized, the size it is given otherwise.
 public class WindowPlacementTests
 {
-    private sealed class BlankApp : UiApp<SubMsg>
+    private sealed class BlankApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Text("Files");
+            Text("Files");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

@@ -33,7 +33,7 @@ The loop for a page you wrote:
 
 1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
    4.5:1, rows with no id and more, one line a problem with `file:line` and a fix in the framework's calls.
-2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`ui.Below`, `ui.ByWidth`,
+2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`Below`, `ByWidth`,
    a container's `panel.Below`) and its own size, light and dark. A layout breaks most often at a breakpoint
    itself. A state the page reaches by input (an error shown, a dialog open) is checked by getting there first:
    `click "Invite"; sweep`.
@@ -66,25 +66,27 @@ warning means the build isn't on gpu-cs's own native libraries: in a worktree, l
 
 ## Writing pages
 
-- `Render(ui)` describes the window from state. A click runs a command: a method marked `[Command]` on a
+- `Render()` describes the window from state, in bare calls on the page: `Row()`, `Text(...)`, `Button(...)`,
+  `Colors.Surface`, with no `ui.` in front. A click runs a command: a method marked `[Command]` on a
   `partial` page makes `SaveCommand`, or `RemoveCommand(id)` for one taking a value. The window renders after any
   command; a field that keeps its own value needs none.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
-  `using (ui.Card(Axis.Row).Gap(12).Pad(16)) { ... }`.
-  A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`.
+  `using (Card(Axis.Row).Gap(12).Pad(16)) { ... }`.
+  A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`. A popup
+  anchored to a button goes inside it: `using (Within(Button("Sort", ToggleSortCommand))) { ... }`.
 - An element is known by the line that made it, so most need no id. Give one to a loop's rows that can be added,
-  removed or moved (`id: order.Id`), to anything found by name (`ui.Focus("email")`, `.LabelledBy("label")`), and
-  to one element made on two lines that should stay one.
-- Colours from `ui.Theme` (`t.Accent`, `t.AccentText`, `t.Readable(text, fill, under)`), not literals.
-- Text with numbers in it: `ui.Text($"{n} items")`, or `ui.Format($"...")` for a call taking a span. A format
-  goes after a colon in the hole and a culture first, `ui.Text(culture, $"{date:dddd d MMMM}")`, never
+  removed or moved (`id: order.Id`), to anything found by name (`ui.Focus("email")` in a command,
+  `.LabelledBy("label")`), and to one element made on two lines that should stay one.
+- Colours from `Colors` (`Colors.Accent`, `Colors.AccentText`, `Colors.Readable(text, fill, under)`), not literals.
+- Text with numbers in it: `Text($"{n} items")`, or `Format($"...")` for a call taking a span. A format
+  goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
 - Padding is `.Pad(12)`, `.Pad(12, 8)`, `.PadX(12)` and `.PadY(8)`, one side `.Pad(new Edges(Top: 8))`. A fixed
   value takes the short form (`.ItemsCenter()`, `.SelfStart()`, `.ScrollY()`, `.Muted()`), a value worked out
   from state the long one (`.AlignItems(align)`).
-- A layout that changes with the window: `ui.Below(1200)` or `ui.ByWidth(1200, narrow, wide)`, so `sweep`
+- A layout that changes with the window: `Below(1200)` or `ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.
 - Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(id)`.
@@ -105,7 +107,7 @@ warnings (the Gallery, src and tests), and `CodeStyleTests` keeps lines to 120 c
   `_editorZoom`). `NamingTests` checks the rewritten folders.
 - What an element is goes in its call: its content, then `id:`, `role:` and `label:`. Everything else chains
   after it, layout first, then look, then input. A chain too long for a line breaks with each line one kind of
-  setting. Work out conditional values in a local before the call (`bool stacked = ui.Below(900);` then
+  setting. Work out conditional values in a local before the call (`bool stacked = Below(900);` then
   `.FillWidth(stacked)`).
 - `dotnet format whitespace <project>` fixes the layout, and the build names the rest.
 

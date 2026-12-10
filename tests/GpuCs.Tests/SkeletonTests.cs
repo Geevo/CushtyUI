@@ -12,14 +12,14 @@ public class SkeletonTests
 {
     private const int WindowWidth = 600;
 
-    private sealed class AvatarApp : UiApp<SubMsg>
+    private sealed class AvatarApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(id: 1, label: "Profile").Pad(100, 60).Busy())
+            Root.Fill(Colors.Background);
+            using (Column(id: 1, label: "Profile").Pad(100, 60).Busy())
             {
-                ui.Skeleton(id: 1).Size(60).Radius(30);
+                Skeleton(id: 1).Size(60).Radius(30);
             }
         }
 

@@ -256,8 +256,8 @@ public class HeadlessTests
         }
 
         var app = new SpellApp(SpellingTests.Prose());
-        app.Field.Multiline = true;
-        app.Field.SetText(text.ToString());
+        app.Editor.Multiline = true;
+        app.Editor.SetText(text.ToString());
         using HeadlessHost host = SpellingTests.Open(app, fonts);
         host.Settle(3);
         host.Focus("Subject", Role.TextField);

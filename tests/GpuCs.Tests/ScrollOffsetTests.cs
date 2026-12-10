@@ -10,35 +10,35 @@ namespace GpuCs.Tests;
 // history: Back goes to the rows as they were scrolled, not only to the focused one.
 public class ScrollOffsetTests
 {
-    private sealed class PlacesApp : UiApp<TableMsg>
+    private sealed class PlacesApp : ComponentApp<TableMsg>
     {
-        public readonly TableState Table = new(
+        public readonly TableState TableState = new(
             new TableColumn("Name", 180, Share: 1),
             new TableColumn("Size", 100, Align: TextAlign.End));
         public int Count = 1000;
 
-        protected override void Render(Ui<TableMsg> ui)
+        protected override void Render()
         {
-            ui.Root.AlignItems(Align.Stretch);
-            using (Element<TableMsg> grid = ui.Table(Table, Count, new TableMsg(1))
+            Root.AlignItems(Align.Stretch);
+            using (Element<TableMsg> grid = Table(TableState, Count, new TableMsg(1))
                 .Id("files").Label("Files").Height(300))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        ui.Text(TableApp.Name(row)).Id(1);
-                        ui.Text(TableApp.Size(row)).Id(2);
+                        Text(TableApp.Name(row)).Id(1);
+                        Text(TableApp.Size(row)).Id(2);
                     }
                 }
             }
 
-            using (ui.Column(id: "notes").Height(200).Scroll(ScrollMode.Vertical))
+            using (Column(id: "notes").Height(200).Scroll(ScrollMode.Vertical))
             {
                 for (int line = 0; line < 60; line++)
                 {
-                    ui.Text(TableApp.Name(line), id: line);
+                    Text(TableApp.Name(line), id: line);
                 }
             }
         }
@@ -83,7 +83,7 @@ public class ScrollOffsetTests
         // Past the end it stops at the end, as a scroller does; a key nothing has is said so.
         app.ScrollTo("files", 1e7f);
         host.Settle();
-        float end = (1000 * app.Table.RowHeight) + 8 - (table.Height - 33);
+        float end = (1000 * app.TableState.RowHeight) + 8 - (table.Height - 33);
         await Assert.That(app.ScrollOffsetOf("files").Y).IsLessThanOrEqualTo(end + 40);
         await Assert.That(host.Find(TableApp.Name(999)).Bounds.Bottom).IsLessThanOrEqualTo(table.Bottom + 1);
         app.ScrollTo("nothing", 10);

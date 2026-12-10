@@ -18,7 +18,7 @@ public class TableColumnTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.MovableColumns = true;
+        app.TableState.MovableColumns = true;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode name = host.Find("Name", Role.ColumnHeader);
@@ -27,9 +27,9 @@ public class TableColumnTests
         host.DragTo(Middle(size), y, name.Bounds.X + 10, y);
         host.Settle();
 
-        await Assert.That(string.Join(",", app.Table.ColumnOrder.ToArray())).IsEqualTo("1,0,2");
+        await Assert.That(string.Join(",", app.TableState.ColumnOrder.ToArray())).IsEqualTo("1,0,2");
         await Assert.That(app.Last).IsEqualTo(TableAction.MoveColumn);
-        await Assert.That(app.Table.Target).IsEqualTo(1);
+        await Assert.That(app.TableState.Target).IsEqualTo(1);
         await Assert.That(app.Sorts).IsEqualTo(0);
 
         // The title and the cells under it are both first now, the widths going with them.
@@ -52,8 +52,8 @@ public class TableColumnTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.MovableColumns = true;
-        app.Table.Columns[0] = app.Table.Columns[0] with { Share = 1 };
+        app.TableState.MovableColumns = true;
+        app.TableState.Columns[0] = app.TableState.Columns[0] with { Share = 1 };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
 
@@ -64,7 +64,7 @@ public class TableColumnTests
         host.DragTo(Middle(name), y, Middle(name) + 24, y, release: false);
         host.Settle();
 
-        await Assert.That(app.Table.MovingColumnIndex).IsEqualTo(0);
+        await Assert.That(app.TableState.MovingColumnIndex).IsEqualTo(0);
         await Assert.That(host.Find("0 KB", Role.TableCell).Bounds.X).IsEqualTo(sizeCellLeft).Within(1f);
         await Assert.That(host.Find("Size", Role.ColumnHeader).Bounds.X).IsEqualTo(sizeTitleLeft).Within(1f);
     }
@@ -74,11 +74,11 @@ public class TableColumnTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.MovableColumns = true;
-        app.Table.MoveColumn(2, 0);
+        app.TableState.MovableColumns = true;
+        app.TableState.MoveColumn(2, 0);
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
-        await Assert.That(string.Join(",", app.Table.ColumnOrder.ToArray())).IsEqualTo("2,0,1");
+        await Assert.That(string.Join(",", app.TableState.ColumnOrder.ToArray())).IsEqualTo("2,0,1");
         float kind = host.Find("Kind", Role.ColumnHeader).Bounds.X;
         await Assert.That(kind).IsLessThan(host.Find("Name", Role.ColumnHeader).Bounds.X);
         await Assert.That(host.Find("file000000").Bounds.X).IsGreaterThanOrEqualTo(120f);
@@ -99,7 +99,7 @@ public class TableColumnTests
         host.Settle();
 
         // "file000000" and the cell's padding, well under the 180 px it was made with.
-        float fitted = app.Table.Widths[0];
+        float fitted = app.TableState.Widths[0];
         await Assert.That(fitted).IsLessThan(140f);
         await Assert.That(fitted).IsGreaterThan(60f);
         await Assert.That(app.Last).IsEqualTo(TableAction.Resize);
@@ -113,7 +113,7 @@ public class TableColumnTests
         host.Click(fittedEdge, y);
         host.Click(fittedEdge, y, clicks: 2);
         host.Settle();
-        await Assert.That(app.Table.Widths[0]).IsEqualTo(fitted);
+        await Assert.That(app.TableState.Widths[0]).IsEqualTo(fitted);
 
         // A press hides a tooltip until the pointer leaves: off the edge and back.
         host.PointerMove(fittedEdge, y + 100);
@@ -129,8 +129,8 @@ public class TableColumnTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.EdgeDoubleClick = EdgeDoubleClick.Reset;
-        app.Table.Widths[0] = 250;
+        app.TableState.EdgeDoubleClick = EdgeDoubleClick.Reset;
+        app.TableState.Widths[0] = 250;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode name = host.Find("Name", Role.ColumnHeader);
@@ -139,7 +139,7 @@ public class TableColumnTests
         host.Click(edge, y);
         host.Click(edge, y, clicks: 2);
         host.Settle();
-        await Assert.That(app.Table.Widths[0]).IsEqualTo(180f);
+        await Assert.That(app.TableState.Widths[0]).IsEqualTo(180f);
         await Assert.That(app.Last).IsEqualTo(TableAction.Resize);
         await Assert.That(app.Sorts).IsEqualTo(0);
 
@@ -160,9 +160,9 @@ public class TableColumnTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.ScrollSideways = true;
-        app.Table.PinnedAtStart = 1;
-        app.Table.PinnedAtEnd = 1;
+        app.TableState.ScrollSideways = true;
+        app.TableState.PinnedAtStart = 1;
+        app.TableState.PinnedAtEnd = 1;
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 320, Fonts = fonts });
         host.Settle();
         RectF Bounds(int id) => host.Snapshot.TryGetBounds(id, out RectF bounds) ? bounds : default;
@@ -219,9 +219,9 @@ public class TableColumnTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.ScrollSideways = true;
-        app.Table.MovableColumns = true;
-        app.Table.PinnedAtStart = 1;
+        app.TableState.ScrollSideways = true;
+        app.TableState.MovableColumns = true;
+        app.TableState.PinnedAtStart = 1;
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 360, Height = 320, Fonts = fonts });
         host.Settle();
         SemanticNode name = host.Find("Name", Role.ColumnHeader);
@@ -229,7 +229,7 @@ public class TableColumnTests
         float y = name.Bounds.Y + (name.Bounds.Height / 2);
         host.DragTo(Middle(kind), y, name.Bounds.Right + 10, y);
         host.Settle();
-        await Assert.That(string.Join(",", app.Table.ColumnOrder.ToArray())).IsEqualTo("0,2,1");
+        await Assert.That(string.Join(",", app.TableState.ColumnOrder.ToArray())).IsEqualTo("0,2,1");
 
         RectF title = host.Find("Name", Role.ColumnHeader).Bounds;
         RgbaImage before = host.Capture();
@@ -240,24 +240,24 @@ public class TableColumnTests
     }
 
     // A row of fields made at one place in a loop, one to a column, in a table whose columns the app moves.
-    private sealed class FieldsApp : UiApp<int>
+    private sealed class FieldsApp : ComponentApp<int>
     {
-        public readonly TableState Table = new(new TableColumn("Alpha", 160), new TableColumn("Beta", 160));
+        public readonly TableState TableState = new(new TableColumn("Alpha", 160), new TableColumn("Beta", 160));
         public readonly TextEditor[] Editors = [new TextEditor(), new TextEditor()];
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (Element<int> grid = ui.Table(Table, 1, 1).Id(1).Label("Fields"))
+            Root.Fill(Colors.Background);
+            using (Element<int> grid = Table(TableState, 1, 1).Id(1).Label("Fields"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
                         for (int column = 0; column < Editors.Length; column++)
                         {
-                            ui.TextField(Editors[column], label: Table.Columns[column].Header);
+                            TextField(Editors[column], label: TableState.Columns[column].Header);
                         }
                     }
                 }
@@ -280,7 +280,7 @@ public class TableColumnTests
         host.Settle();
         host.Click("Beta", Role.TextField);
         host.Settle();
-        app.Table.MoveColumn(1, 0);
+        app.TableState.MoveColumn(1, 0);
         app.Invalidate();
         host.Settle();
         host.Type("x");

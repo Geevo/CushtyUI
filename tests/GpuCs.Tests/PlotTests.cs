@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 // and draws again when a value changes in place. A NaN value leaves a gap.
 public class PlotTests
 {
-    private sealed class PlotApp : UiApp<SubMsg>
+    private sealed class PlotApp : ComponentApp<SubMsg>
     {
         public readonly PlotSeries Series = new(5);
 
@@ -18,11 +18,11 @@ public class PlotTests
             Series.Set([0, 1, 2, 3, 4]);
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(50);
-            ui.Plot(Series, 4, 0.5f).Size(400, 200).TextColor(new ColorF(1, 1, 1, 1)).Label("Prices");
-            ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(50);
+            Plot(Series, 4, 0.5f).Size(400, 200).TextColor(new ColorF(1, 1, 1, 1)).Label("Prices");
+            Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
         }
 
         public float NextValue;

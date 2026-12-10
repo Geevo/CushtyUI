@@ -11,14 +11,14 @@ namespace GpuCs.Tests;
 [NotInParallel(nameof(HotReloadTests))] // PatchedApp.Heading is one for both tests
 public class HotReloadTests
 {
-    private sealed class PatchedApp : UiApp<SubMsg>
+    private sealed class PatchedApp : ComponentApp<SubMsg>
     {
         // Stands in for the code a patch replaces: what Render says before and after.
         public static string Heading { get; set; } = "Before";
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Text(Heading);
+            Text(Heading);
         }
 
         protected override void Update(UiContext ui, SubMsg message)

@@ -282,15 +282,15 @@ public class HeadlessScriptTests
         await Assert.That(app.Clicks).IsEqualTo(2); // each press clicks, as the DOM's click, click, dblclick
     }
 
-    private sealed class TwiceApp : UiApp<LiveScriptTests.LMsg>
+    private sealed class TwiceApp : ComponentApp<LiveScriptTests.LMsg>
     {
         public int Clicks, Doubles;
-        protected override void Render(Ui<LiveScriptTests.LMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).Height(300).Scroll())
+            using (Column().Id(1).Height(300).Scroll())
             {
-                ui.Box().Id(1).Height(1500).Role(Role.Decoration);
-                ui.Box().Id(2).Size(80, 40)
+                Box().Id(1).Height(1500).Role(Role.Decoration);
+                Box().Id(2).Size(80, 40)
                     .OnClick(new LiveScriptTests.LMsg(1)).OnDoubleClick(new LiveScriptTests.LMsg(2))
                     .Role(Role.Button).Label("Tile");
             }
@@ -325,17 +325,17 @@ public class HeadlessScriptTests
         await Assert.That(output.ToString()).Contains("frames of 360x14");
     }
 
-    private sealed class FarDownApp : UiApp<SubMsg>
+    private sealed class FarDownApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(id: 1).FillWidth().FillHeight().Pad(20).Gap(900).Scroll(ScrollMode.Vertical))
+            Root.Fill(Colors.Background);
+            using (Column(id: 1).FillWidth().FillHeight().Pad(20).Gap(900).Scroll(ScrollMode.Vertical))
             {
-                ui.Text("Top", id: 1);
-                using (ui.Column(id: 2, label: "Far down").Busy())
+                Text("Top", id: 1);
+                using (Column(id: 2, label: "Far down").Busy())
                 {
-                    ui.Skeleton(id: 1).Width(200);
+                    Skeleton(id: 1).Width(200);
                 }
             }
         }

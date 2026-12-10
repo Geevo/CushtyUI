@@ -452,15 +452,15 @@ public class TextFieldTests
 
     // ---- OnChange and opening URLs --------------------------------------------------------------------------------
 
-    private sealed class ChangeApp(TextEditor editor) : UiApp<Msg>
+    private sealed class ChangeApp(TextEditor editor) : ComponentApp<Msg>
     {
         public int Changes, Clicks;
         public void Rerender() => Invalidate();
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(10).Gap(10);
-            ui.TextField(editor).Width(200).Label("Name").OnChange(Msg.Toggle);
-            ui.Button("Open", Msg.Inner);
+            Root.Pad(10).Gap(10);
+            TextField(editor).Width(200).Label("Name").OnChange(Msg.Toggle);
+            Button("Open", Msg.Inner);
         }
 
         protected override void Update(UiContext ui, Msg message)
@@ -592,18 +592,18 @@ public class TextFieldTests
         await Assert.That(Focused(host)).IsFalse();
     }
 
-    internal sealed class ComposerApp : UiApp<PickMsg>
+    internal sealed class ComposerApp : ComponentApp<PickMsg>
     {
         public readonly TextEditor Prompt = new() { Multiline = true };
         public readonly KeyState Pressed = new();
         public readonly List<int> Seen = [];
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).Pad(20).Gap(8))
+            using (Column(id: 1).Pad(20).Gap(8))
             {
-                ui.TextField(Prompt, "Message", id: 1).Width(300).OnKey(Pressed, new PickMsg(0));
-                ui.Button("After", new PickMsg(1), id: 2);
+                TextField(Prompt, "Message", id: 1).Width(300).OnKey(Pressed, new PickMsg(0));
+                Button("After", new PickMsg(1), id: 2);
             }
         }
 
@@ -628,17 +628,17 @@ public class TextFieldTests
         await Assert.That(Blue(host, "Message")).IsFalse();
     }
 
-    internal sealed class RingApp : UiApp<PickMsg>
+    internal sealed class RingApp : ComponentApp<PickMsg>
     {
         public readonly TextEditor Ringed = new();
         public readonly TextEditor Plain = new();
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).Pad(20).Gap(20))
+            using (Column(id: 1).Pad(20).Gap(20))
             {
-                ui.TextField(Ringed, "Ringed", id: 1).Width(300);
-                ui.TextField(Plain, "Message", id: 2).Width(300).FocusRing(false);
+                TextField(Ringed, "Ringed", id: 1).Width(300);
+                TextField(Plain, "Message", id: 2).Width(300).FocusRing(false);
             }
         }
 
@@ -660,16 +660,16 @@ public class TextFieldTests
     // A search field grown in a toolbar with a button after it, as an app port's: typing a long text widened the
     // field past its room, pushing the button on, and a field that is a group of its own (here its opacity) passed
     // its clip through to its text, drawn left of it as it scrolled to the caret.
-    private sealed class ToolbarApp(TextEditor editor) : UiApp<Msg>
+    private sealed class ToolbarApp(TextEditor editor) : ComponentApp<Msg>
     {
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row(id: 1).Width(400).Gap(0))
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Row(id: 1).Width(400).Gap(0))
             {
-                ui.Box(id: 1).Width(60).Height(30).Fill(new ColorF(0, 0, 1, 1));
-                ui.TextField(editor, id: 2, label: "Search").Grow().Opacity(0.95f);
-                ui.Box(id: 3, role: Role.Button, label: "Add").Width(80).Height(30);
+                Box(id: 1).Width(60).Height(30).Fill(new ColorF(0, 0, 1, 1));
+                TextField(editor, id: 2, label: "Search").Grow().Opacity(0.95f);
+                Box(id: 3, role: Role.Button, label: "Add").Width(80).Height(30);
             }
         }
 

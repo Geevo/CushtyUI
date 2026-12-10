@@ -9,9 +9,10 @@ namespace GpuCs.Tests;
 // system, which keeps it until the release, and hears how the target took it.
 public class DragOutTests
 {
-    private sealed class FilesApp : UiApp<TableMsg>
+    private sealed class FilesApp : ComponentApp<TableMsg>
     {
-        public readonly TableState Table = new(new TableColumn("Name", 200, Share: 1), new TableColumn("Size", 100));
+        public readonly TableState TableState =
+            new(new TableColumn("Name", 200, Share: 1), new TableColumn("Size", 100));
         public readonly PointerDrag NameDrag = new();
         public bool HandedOff;
         public bool Refused;
@@ -21,17 +22,17 @@ public class DragOutTests
         public DragOutResult? Ended;
         public int EndedThread = -1;
 
-        protected override void Render(Ui<TableMsg> ui)
+        protected override void Render()
         {
-            using (Element<TableMsg> grid = ui.Table(Table, 6, new TableMsg(1)).Id(1).Label("Files"))
+            using (Element<TableMsg> grid = Table(TableState, 6, new TableMsg(1)).Id(1).Label("Files"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        ui.Text(TableApp.Name(row)).Id(1).OnDrag(NameDrag, new TableMsg(2));
-                        ui.Text(TableApp.Size(row)).Id(2);
+                        Text(TableApp.Name(row)).Id(1).OnDrag(NameDrag, new TableMsg(2));
+                        Text(TableApp.Size(row)).Id(2);
                     }
                 }
             }
@@ -109,7 +110,7 @@ public class DragOutTests
         host.Settle();
         await Assert.That(app.MovesAfter).IsEqualTo(0);
         await Assert.That(app.Ups).IsEqualTo(1);
-        await Assert.That(app.Table.Action).IsNotEqualTo(TableAction.Activate);
+        await Assert.That(app.TableState.Action).IsNotEqualTo(TableAction.Activate);
 
         // The target moved the file: the system says so from its own thread, and Update hears it on the app's.
         int appThread = Environment.CurrentManagedThreadId;
@@ -128,16 +129,16 @@ public class DragOutTests
         await Assert.That(app.UpCancelled).IsFalse();
     }
 
-    private sealed class AskingApp : UiApp<TableMsg>
+    private sealed class AskingApp : ComponentApp<TableMsg>
     {
         public bool RenderSaw;
         public bool CommandSaw;
         public bool Begun;
 
-        protected override void Render(Ui<TableMsg> ui)
+        protected override void Render()
         {
-            RenderSaw = ui.CanDragOut;
-            ui.Text("Report 1.txt").Id(1).OnClick(new TableMsg(1));
+            RenderSaw = CanDragOut;
+            Text("Report 1.txt").Id(1).OnClick(new TableMsg(1));
         }
 
         protected override void Update(UiContext ui, TableMsg message)

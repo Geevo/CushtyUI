@@ -21,7 +21,7 @@ public class LargeTreeTests
         var options = new HeadlessOptions { Width = 1280, Height = 800, Fonts = fonts };
         var maker = new Maker(21);
         Node root = maker.Page(Elements, 760);
-        var app = new RandomTreeTests.TreeApp { Root = root.Copy() };
+        var app = new RandomTreeTests.TreeApp { Top = root.Copy() };
         using var host = new HeadlessHost(app, options);
         host.Settle();
 
@@ -134,7 +134,7 @@ public class LargeTreeTests
     // What a frame where nothing changed takes an element, in nanoseconds.
     private static double PerElement(Node root, HeadlessOptions options, out string seen)
     {
-        var app = new RandomTreeTests.TreeApp { Root = root.Copy() };
+        var app = new RandomTreeTests.TreeApp { Top = root.Copy() };
         using var host = new HeadlessHost(app, options);
         host.Settle();
         Frame same = Fastest(app, host, () => app.Show(root.Copy()));

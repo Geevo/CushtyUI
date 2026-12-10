@@ -400,20 +400,20 @@ public class MarkdownTests
         await Assert.That(bytes).IsEqualTo(0L);
     }
 
-    internal sealed class TableApp : UiApp<PickMsg>
+    internal sealed class TableApp : ComponentApp<PickMsg>
     {
         public int Renders;
 
-        private static readonly MarkdownTable Table =
+        private static readonly MarkdownTable Source =
             MarkdownDocument.Parse("| Step | Tool |\n|---|---|\n| Read | `read` |\n| Edit | `edit` |").Parts[0].Table!;
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
             Renders++;
-            using (ui.Column(id: 1).FillWidth().Pad(20))
+            using (Column(id: 1).FillWidth().Pad(20))
             {
-                ui.MarkdownTable(Table, id: 2);
-                ui.Button("Again", new PickMsg(0), id: 3);
+                MarkdownTable(Source, id: 2);
+                Button("Again", new PickMsg(0), id: 3);
             }
         }
 
@@ -424,19 +424,19 @@ public class MarkdownTests
 
     // A README in an app port's reader: its links drew as links and did nothing, no click, no Tab stop, not in the
     // tree; the paragraph was one text element.
-    internal sealed class LinkApp : UiApp<PickMsg>
+    internal sealed class LinkApp : ComponentApp<PickMsg>
     {
         public readonly List<string?> Opened = [];
 
         public readonly MarkdownDocument Document = MarkdownDocument.Parse(
             "A small tool, with a [link](docs/usage.md) in it.\n\n| Site |\n|---|\n| [home](https://example.com) |");
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth().Pad(20))
+            using (Column(id: 1).FillWidth().Pad(20))
             {
-                ui.Button("Before", new PickMsg(0), id: 1);
-                ui.Markdown(Document, new PickMsg(1), id: 2);
+                Button("Before", new PickMsg(0), id: 1);
+                Markdown(Document, new PickMsg(1), id: 2);
             }
         }
 
@@ -471,15 +471,15 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md https://example.com");
     }
 
-    internal sealed class StructureApp(string markdown) : UiApp<PickMsg>
+    internal sealed class StructureApp(string markdown) : ComponentApp<PickMsg>
     {
         private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth().Pad(20))
+            using (Column(id: 1).FillWidth().Pad(20))
             {
-                ui.Markdown(_document, id: 2);
+                Markdown(_document, id: 2);
             }
         }
 
@@ -590,7 +590,7 @@ public class MarkdownTests
         await Assert.That(host.Check()).IsEmpty();
     }
 
-    internal sealed class ImageApp : UiApp<PickMsg>
+    internal sealed class ImageApp : ComponentApp<PickMsg>
     {
         public readonly List<string?> Opened = [];
         public readonly List<string> Loaded = [];
@@ -628,11 +628,11 @@ public class MarkdownTests
             return ImageSource.FromPixels(width, height, rgba);
         }
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth().Pad(20))
+            using (Column(id: 1).FillWidth().Pad(20))
             {
-                ui.Markdown(Document, new PickMsg(1), id: 2);
+                Markdown(Document, new PickMsg(1), id: 2);
             }
         }
 
@@ -740,15 +740,15 @@ public class MarkdownTests
         await Assert.That(new string(buffer, 0, length)).IsEqualTo("Steps:\nFirst item\nSecond item\nDone.");
     }
 
-    internal sealed class SelectApp(string markdown) : UiApp<PickMsg>
+    internal sealed class SelectApp(string markdown) : ComponentApp<PickMsg>
     {
         private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth().Pad(20).Selectable())
+            using (Column(id: 1).FillWidth().Pad(20).Selectable())
             {
-                ui.Markdown(_document, id: 2);
+                Markdown(_document, id: 2);
             }
         }
 

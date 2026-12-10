@@ -12,10 +12,10 @@ namespace GpuCs.Tests;
 public readonly record struct SpellMsg(int Kind);
 
 // A spellchecked field and rich editor in a window.
-internal sealed class SpellApp : UiApp<SpellMsg>
+internal sealed class SpellApp : ComponentApp<SpellMsg>
 {
     public const int Width = 560, Height = 360;
-    public readonly TextEditor Field = new();
+    public readonly TextEditor Editor = new();
     public readonly RichTextState Body;
     public bool On = true;
     public Action? Do; // run in Update, as an app's menu would
@@ -26,13 +26,13 @@ internal sealed class SpellApp : UiApp<SpellMsg>
         Body = body ?? new RichTextState();
     }
 
-    protected override void Render(Ui<SpellMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight())
+        Root.Fill(Colors.Background).Pad(24);
+        using (Column().Id(1).Gap(12).FillWidth().FillHeight())
         {
-            ui.TextField(Field, "Subject").Id(1).Width(400).Spellcheck(On);
-            ui.RichTextEditor(Body, new SpellMsg(1), new SpellMsg(2),
+            TextField(Editor, "Subject").Id(1).Width(400).Spellcheck(On);
+            RichTextEditor(Body, new SpellMsg(1), new SpellMsg(2),
                     new RichTextStyle { Code = new FontId(4) }, "Message")
                 .Id(2).FillWidth().Grow().Spellcheck(On);
         }
@@ -311,18 +311,18 @@ public class SpellingTests
             .IsEqualTo("0-4:True 11-14:True");
 
         // a suggestion replaces the word, and one undo brings it back
-        Misspelling misspelling = app.Field.SpellingAt(1)!.Value;
+        Misspelling misspelling = app.Editor.SpellingAt(1)!.Value;
         await Assert.That(misspelling.Word).IsEqualTo("helo");
         await Assert.That(misspelling.Suggestions).Contains("hello");
-        app.Do = () => app.Field.ReplaceSpelling(misspelling, "hello");
+        app.Do = () => app.Editor.ReplaceSpelling(misspelling, "hello");
         app.Post(new SpellMsg(4));
         host.Settle();
-        await Assert.That(app.Field.Text.ToString()).IsEqualTo("hello there teh");
+        await Assert.That(app.Editor.Text.ToString()).IsEqualTo("hello there teh");
         await Assert.That(Squiggles(host)).IsEqualTo(1);
-        app.Do = () => app.Field.Undo();
+        app.Do = () => app.Editor.Undo();
         app.Post(new SpellMsg(4));
         host.Settle();
-        await Assert.That(app.Field.Text.ToString()).IsEqualTo("helo there teh");
+        await Assert.That(app.Editor.Text.ToString()).IsEqualTo("helo there teh");
         await Assert.That(Squiggles(host)).IsEqualTo(2);
 
         // turned off, the squiggles go
@@ -447,14 +447,14 @@ public class SpellingTests
         }
 
         var app = new SpellApp(Prose());
-        app.Field.Multiline = true;
-        app.Field.SetText(text.ToString());
+        app.Editor.Multiline = true;
+        app.Editor.SetText(text.ToString());
         using HeadlessHost host = Open(app, fonts);
         host.Settle(3);
         host.Focus("Subject", Role.TextField);
         host.Settle();
-        int length = app.Field.Text.Length;
-        await Assert.That(app.Field.SpellMarks!.Count).IsGreaterThan(300);
+        int length = app.Editor.Text.Length;
+        await Assert.That(app.Editor.SpellMarks!.Count).IsGreaterThan(300);
         void Round()
         {
             host.Key(Keys.Home, KeyModifiers.Ctrl);
@@ -486,7 +486,7 @@ public class SpellingTests
             Round(); // past the undo history filling to its cap (500 steps)
         }
 
-        await Assert.That(app.Field.Text.Length).IsEqualTo(length);
+        await Assert.That(app.Editor.Text.Length).IsEqualTo(length);
         long bytes;
         using (NoGc.Region())
         {
@@ -499,7 +499,7 @@ public class SpellingTests
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        await Assert.That(app.Field.Text.Length).IsEqualTo(length);
+        await Assert.That(app.Editor.Text.Length).IsEqualTo(length);
         await Allocations.AssertNone(bytes);
     }
 
@@ -513,7 +513,7 @@ public class SpellingTests
 
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SpellApp(Prose());
-        app.Field.SetText("teh cat sat");
+        app.Editor.SetText("teh cat sat");
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
             Width = SpellApp.Width,
@@ -523,11 +523,11 @@ public class SpellingTests
             Accessibility = true,
         });
         host.Settle(3);
-        await Assert.That(app.Field.SpellMarks!.Count).IsEqualTo(1);
+        await Assert.That(app.Editor.SpellMarks!.Count).IsEqualTo(1);
         var (code, log) = AccessibilityTests.RunAtSpi(host, "spelling");
         await Assert.That(code).IsEqualTo(0).Because(log);
-        await Assert.That(app.Field.Text.ToString()).IsEqualTo("the cat sat");
-        await Assert.That(app.Field.SpellMarks!.Count).IsEqualTo(0);
+        await Assert.That(app.Editor.Text.ToString()).IsEqualTo("the cat sat");
+        await Assert.That(app.Editor.SpellMarks!.Count).IsEqualTo(0);
     }
 
     [Test]

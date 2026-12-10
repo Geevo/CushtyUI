@@ -150,13 +150,13 @@ public class TerminalTests
         await Assert.That(line.TrimEnd()).IsEqualTo(expected.TrimEnd());
     }
 
-    internal sealed class DrawApp : UiApp<TermMsg>
+    internal sealed class DrawApp : ComponentApp<TermMsg>
     {
         public readonly TerminalBuffer Buffer = new(40, 6, scrollback: 100);
 
-        protected override void Render(Ui<TermMsg> ui) =>
-            ui.Terminal(
-                Buffer, TerminalColors.For(ui.Theme), FontId.Regular, FontId.Bold, id: "term", label: "Terminal")
+        protected override void Render() =>
+            Terminal(
+                Buffer, TerminalColors.For(Colors), FontId.Regular, FontId.Bold, id: "term", label: "Terminal")
                 .FillWidth().FillHeight();
 
         protected override void Update(UiContext ui, TermMsg message)

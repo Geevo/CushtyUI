@@ -109,7 +109,7 @@ public class DialogTests
         MenuBarHost.ClickOn(host, file);
         host.Settle();
         await Assert.That(app.Behinds).IsEqualTo(0);
-        await Assert.That(app.Menu).IsEqualTo(-1);
+        await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Assert.That(app.Closes).IsEqualTo(0); // a press outside doesn't dismiss a dialog
         await Assert.That(app.Asking).IsEqualTo(BAct.Confirm);
 
@@ -394,29 +394,29 @@ public class DialogTests
     }
 
     // A window used as a dialog: a field, a multi-line note, Cancel and a default Export; a menu that opens on Menu.
-    private sealed class ExportWindowApp : UiApp<SubMsg>
+    private sealed class ExportWindowApp : ComponentApp<SubMsg>
     {
         public int Exports, Cancels;
         public bool MenuOpen;
         private readonly TextEditor _name = new("Note"), _note = new() { Multiline = true };
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
-            ui.TextField(_name).Id("name").Label("Name");
-            ui.TextField(_note).Id("note").Label("Note").Height(60);
-            using (ui.Open(ui.Button("Menu", new SubMsg(3)).Id(3)))
+            Root.Fill(Colors.Background).Pad(20).Gap(8);
+            TextField(_name).Id("name").Label("Name");
+            TextField(_note).Id("note").Label("Note").Height(60);
+            using (Within(Button("Menu", new SubMsg(3)).Id(3)))
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu().OnDismiss(new SubMsg(4)))
+                    using (Menu().OnDismiss(new SubMsg(4)))
                     {
-                        ui.MenuItem("Close", new SubMsg(4)).Id(1);
+                        MenuItem("Close", new SubMsg(4)).Id(1);
                     }
                 }
             }
 
-            ui.Button("Cancel", new SubMsg(1)).Id(4);
-            ui.Button("Export", new SubMsg(2), ButtonKind.Primary).Id(5).Default();
+            Button("Cancel", new SubMsg(1)).Id(4);
+            Button("Export", new SubMsg(2), ButtonKind.Primary).Id(5).Default();
         }
         protected override void Update(UiContext ui, SubMsg message)
         {
@@ -436,17 +436,17 @@ public class DialogTests
     }
 
     // A dialog asking whether to replace a file, with a box to tick for every other one and Keep both as its default.
-    private sealed class ReplaceApp : UiApp<SubMsg>
+    private sealed class ReplaceApp : ComponentApp<SubMsg>
     {
         public bool ForAll;
         public int Kept;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            using (ui.Dialog(id: 1, label: "Replace notes.txt?").OnDismiss(new SubMsg(0)))
+            using (Dialog(id: 1, label: "Replace notes.txt?").OnDismiss(new SubMsg(0)))
             {
-                ui.Checkbox("Do this for every other item", ForAll, new SubMsg(1)).Id(1);
-                ui.Button("Keep both", new SubMsg(2), ButtonKind.Primary).Id(2).Default();
+                Checkbox("Do this for every other item", ForAll, new SubMsg(1)).Id(1);
+                Button("Keep both", new SubMsg(2), ButtonKind.Primary).Id(2).Default();
             }
         }
 
@@ -487,29 +487,29 @@ public class DialogTests
     }
 
     // A dialog taller than a short window: two boxes side by side, a note, a box to tick and a row of buttons.
-    private sealed class TallReplaceApp : UiApp<SubMsg>
+    private sealed class TallReplaceApp : ComponentApp<SubMsg>
     {
         public int Kept;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            using (ui.Dialog(id: 1, label: "Replace notes.txt?").Width(540).MaxWidth(540).OnDismiss(new SubMsg(0)))
+            using (Dialog(id: 1, label: "Replace notes.txt?").Width(540).MaxWidth(540).OnDismiss(new SubMsg(0)))
             {
-                ui.DialogTitle("Replace notes.txt?");
-                ui.Text("An item with this name is already in the folder.", id: 2).Wrap();
-                using (ui.Grid(id: 3).FillWidth().Gap(10).Columns(2))
+                DialogTitle("Replace notes.txt?");
+                Text("An item with this name is already in the folder.", id: 2).Wrap();
+                using (Grid(id: 3).FillWidth().Gap(10).Columns(2))
                 {
-                    ui.Box(id: 1).Height(160).Fill(ui.Theme.Field);
-                    ui.Box(id: 2).Height(160).Fill(ui.Theme.Field);
+                    Box(id: 1).Height(160).Fill(Colors.Field);
+                    Box(id: 2).Height(160).Fill(Colors.Field);
                 }
 
-                ui.Text("Same size and date: these are probably the same file.", id: 4);
-                ui.Checkbox("Do this for every other item", false, new SubMsg(1), id: 5);
-                using (ui.Row(id: 6).FillWidth().Gap(8))
+                Text("Same size and date: these are probably the same file.", id: 4);
+                Checkbox("Do this for every other item", false, new SubMsg(1), id: 5);
+                using (Row(id: 6).FillWidth().Gap(8))
                 {
-                    ui.Button("Cancel", new SubMsg(0), id: 1);
-                    ui.Spacer(id: 2);
-                    ui.Button("Keep both", new SubMsg(2), ButtonKind.Primary, id: 3).Default();
+                    Button("Cancel", new SubMsg(0), id: 1);
+                    Spacer(id: 2);
+                    Button("Keep both", new SubMsg(2), ButtonKind.Primary, id: 3).Default();
                 }
             }
         }
@@ -578,20 +578,20 @@ public class DialogTests
         await Assert.That(host.Check().Count(problem => problem.Code == "small-target")).IsEqualTo(0);
     }
 
-    internal sealed class BehindApp : UiApp<PaletteMsg>
+    internal sealed class BehindApp : ComponentApp<PaletteMsg>
     {
-        protected override void Render(Ui<PaletteMsg> ui)
+        protected override void Render()
         {
             // Two small buttons side by side, crowding each other: under a dialog, they can't be clicked.
-            using (ui.Row(id: 1).Pad(20).Gap(2))
+            using (Row(id: 1).Pad(20).Gap(2))
             {
-                ui.Button("A", new PaletteMsg(1)).Id(1).Size(16, 16).Pad(0);
-                ui.Button("B", new PaletteMsg(2)).Id(2).Size(16, 16).Pad(0);
+                Button("A", new PaletteMsg(1)).Id(1).Size(16, 16).Pad(0);
+                Button("B", new PaletteMsg(2)).Id(2).Size(16, 16).Pad(0);
             }
 
-            using (ui.Dialog(id: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
+            using (Dialog(id: 2, label: "Palette").OnDismiss(new PaletteMsg(0)).DialogTop(100))
             {
-                ui.Button("Close", new PaletteMsg(3)).Id(1);
+                Button("Close", new PaletteMsg(3)).Id(1);
             }
         }
 
@@ -632,19 +632,19 @@ public class DialogTests
         await Assert.That(differing).IsEqualTo(0);
     }
 
-    internal sealed class ListUnderApp : UiApp<PaletteMsg>
+    internal sealed class ListUnderApp : ComponentApp<PaletteMsg>
     {
-        protected override void Render(Ui<PaletteMsg> ui)
+        protected override void Render()
         {
             // A list with a bar, 300 px wide in a 400 px window, and a dialog over all of it but the window's edges.
-            using (ui.Column(id: 1).Width(300).Height(300).Scroll(ScrollMode.Vertical).Scrollbars())
+            using (Column(id: 1).Width(300).Height(300).Scroll(ScrollMode.Vertical).Scrollbars())
             {
-                ui.Box(id: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
+                Box(id: 1).Height(3000).FillWidth().Fill(new ColorF(0, 0, 0));
             }
 
-            using (ui.Dialog(id: 2, label: "Code").Width(360).Height(380).Pad(0).DialogTop(10))
+            using (Dialog(id: 2, label: "Code").Width(360).Height(380).Pad(0).DialogTop(10))
             {
-                ui.Text("Over the list", id: 1);
+                Text("Over the list", id: 1);
             }
         }
 
@@ -823,39 +823,39 @@ public class DialogTests
     }
 
     // Buttons that open one of three dialogs, all described under one key: one with a field, a confirm, a message box.
-    internal sealed class DialogsApp(bool toasts) : UiApp<SubMsg>
+    internal sealed class DialogsApp(bool toasts) : ComponentApp<SubMsg>
     {
         public int Open;
         private readonly TextEditor _name = new("Note");
         private readonly ToastState _toasts = new();
         private readonly RichTextState _rich = new();
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
-            ui.Button("Rename", new SubMsg(1, 1)).Id(1);
-            ui.Button("Delete", new SubMsg(1, 2)).Id(2);
-            ui.Button("About", new SubMsg(1, 3)).Id(3);
+            Root.Fill(Colors.Background).Pad(20).Gap(8);
+            Button("Rename", new SubMsg(1, 1)).Id(1);
+            Button("Delete", new SubMsg(1, 2)).Id(2);
+            Button("About", new SubMsg(1, 3)).Id(3);
             switch (Open)
             {
                 case 1:
-                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Rename"))
+                    using (Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Rename"))
                     {
-                        ui.TextField(_name).Id("name").Label("Name");
-                        ui.Button("Save", new SubMsg(0), ButtonKind.Primary).Id(2).Default();
+                        TextField(_name).Id("name").Label("Name");
+                        Button("Save", new SubMsg(0), ButtonKind.Primary).Id(2).Default();
                     }
 
                     break;
                 case 2:
-                    ui.Confirm("Delete it?", "It goes for good.", "Delete",
+                    Confirm("Delete it?", "It goes for good.", "Delete",
                         new SubMsg(0), new SubMsg(0), ButtonKind.Destructive).Id(900);
                     break;
                 case 3:
-                    ui.MessageBox("About", "A test.", new SubMsg(0)).Id(900);
+                    MessageBox("About", "A test.", new SubMsg(0)).Id(900);
                     break;
                 case 4:
-                    using (ui.Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Reply"))
+                    using (Dialog().Id(900).OnDismiss(new SubMsg(0)).Label("Reply"))
                     {
-                        ui.RichTextEditor(_rich, new SubMsg(5)).Id("rich").Label("Message").Height(80);
+                        RichTextEditor(_rich, new SubMsg(5)).Id("rich").Label("Message").Height(80);
                     }
 
                     break;
@@ -863,7 +863,7 @@ public class DialogTests
 
             if (toasts)
             {
-                ui.Toasts(_toasts, new SubMsg(0));
+                Toasts(_toasts, new SubMsg(0));
             }
         }
         protected override void Update(UiContext ui, SubMsg message)
@@ -877,23 +877,23 @@ public class DialogTests
 
     public readonly record struct PaletteMsg(int Value);
 
-    internal sealed class PaletteApp : UiApp<PaletteMsg>
+    internal sealed class PaletteApp : ComponentApp<PaletteMsg>
     {
         public float Top;
         public float CardHeight = 150;
         public ColorF? ScrimFill;
         public float ScrimBlur;
 
-        protected override void Render(Ui<PaletteMsg> ui)
+        protected override void Render()
         {
             // Under the dialog: black on the left half, white on the right.
-            using (ui.Row(id: 1).FillWidth().FillHeight())
+            using (Row(id: 1).FillWidth().FillHeight())
             {
-                ui.Box(id: 1).FillHeight().Grow().Fill(new ColorF(0, 0, 0));
-                ui.Box(id: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
+                Box(id: 1).FillHeight().Grow().Fill(new ColorF(0, 0, 0));
+                Box(id: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
             }
 
-            Element<PaletteMsg> dialog = ui.Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Pad(0);
+            Element<PaletteMsg> dialog = Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Pad(0);
             if (Top > 0)
             {
                 dialog.DialogTop(Top);
@@ -906,7 +906,7 @@ public class DialogTests
 
             using (dialog)
             {
-                ui.Text("Search", id: 1);
+                Text("Search", id: 1);
             }
         }
 
@@ -971,23 +971,23 @@ public class DialogTests
 // card too, as a file manager's Add dialog takes them; a dialog that takes none leaves the scrim refusing them.
 public class DialogFileDropTests
 {
-    private sealed class AddApp : UiApp<SubMsg>
+    private sealed class AddApp : ComponentApp<SubMsg>
     {
         public bool TakesFiles = true;
         public int Drops;
         public readonly List<string> Files = [];
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            using (Element<SubMsg> dialog = ui.Dialog(id: 1, label: "Add files").OnDismiss(new SubMsg(0)))
+            using (Element<SubMsg> dialog = Dialog(id: 1, label: "Add files").OnDismiss(new SubMsg(0)))
             {
                 if (TakesFiles)
                 {
                     dialog.OnFileDrop(new SubMsg(3));
                 }
 
-                ui.Text("Drop files here or choose them.").Id(1);
-                ui.Button("Add", new SubMsg(2), ButtonKind.Primary).Id(2).Default();
+                Text("Drop files here or choose them.").Id(1);
+                Button("Add", new SubMsg(2), ButtonKind.Primary).Id(2).Default();
             }
         }
 
@@ -1027,21 +1027,21 @@ public class DialogFileDropTests
     }
 
     // A dialog made inside the page's drop zone, taking no files itself.
-    private sealed class ZoneApp : UiApp<SubMsg>
+    private sealed class ZoneApp : ComponentApp<SubMsg>
     {
         public bool Asking = true;
         public int Drops;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments"))
+            using (Column().Id(1).FillWidth().FillHeight().OnFileDrop(new SubMsg(3)).Label("Attachments"))
             {
-                ui.Text("Drop attachments here").Id(1);
+                Text("Drop attachments here").Id(1);
                 if (Asking)
                 {
-                    using (ui.Dialog(id: 2, label: "Sending"))
+                    using (Dialog(id: 2, label: "Sending"))
                     {
-                        ui.Button("Done", new SubMsg(4)).Id(1);
+                        Button("Done", new SubMsg(4)).Id(1);
                     }
                 }
             }
@@ -1084,25 +1084,25 @@ public class DialogFileDropTests
     }
 
     // A dialog with no label of its own, its title a DialogTitle, and one over it that has no title.
-    private sealed class TitledDialogApp : UiApp<SubMsg>
+    private sealed class TitledDialogApp : ComponentApp<SubMsg>
     {
         public bool Second;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            using (ui.Dialog(id: 1).OnDismiss(new SubMsg(0)))
+            using (Dialog(id: 1).OnDismiss(new SubMsg(0)))
             {
-                ui.DialogTitle("Extract files");
-                ui.Text("To the folder beside the archive.", id: 2);
-                ui.Button("Extract", new SubMsg(1), ButtonKind.Primary, id: 3).Default();
+                DialogTitle("Extract files");
+                Text("To the folder beside the archive.", id: 2);
+                Button("Extract", new SubMsg(1), ButtonKind.Primary, id: 3).Default();
             }
 
             if (Second)
             {
-                using (ui.Dialog(id: 2).OnDismiss(new SubMsg(0)))
+                using (Dialog(id: 2).OnDismiss(new SubMsg(0)))
                 {
-                    ui.Text("Working…", id: 1);
-                    ui.Button("Stop", new SubMsg(0), id: 2);
+                    Text("Working…", id: 1);
+                    Button("Stop", new SubMsg(0), id: 2);
                 }
             }
         }

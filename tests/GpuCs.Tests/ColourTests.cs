@@ -165,17 +165,17 @@ public class ColourTests
     }
 
     // A title placed over a banner, as a wordmark sits over a coloured wash: white on blue, in a light window.
-    internal sealed class BannerApp(ColorF banner) : UiApp<PickMsg>
+    internal sealed class BannerApp(ColorF banner) : ComponentApp<PickMsg>
     {
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).Width(300).Height(80))
+            using (Column(id: 1).Width(300).Height(80))
             {
-                ui.Box(id: 2).Height(50).FillWidth().Fill(banner);
-                ui.Box(id: 3).FillWidth().Grow().Fill(ui.Theme.Background);
-                using (ui.Row(id: 4).Height(40).FillWidth().Pad(12, 0).AlignItems(Align.Center).Absolute(0, 0))
+                Box(id: 2).Height(50).FillWidth().Fill(banner);
+                Box(id: 3).FillWidth().Grow().Fill(Colors.Background);
+                using (Row(id: 4).Height(40).FillWidth().Pad(12, 0).AlignItems(Align.Center).Absolute(0, 0))
                 {
-                    ui.Text("Northwind Code").TextColor(new ColorF(1, 1, 1, 1));
+                    Text("Northwind Code").TextColor(new ColorF(1, 1, 1, 1));
                 }
             }
         }

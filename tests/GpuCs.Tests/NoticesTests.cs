@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 public readonly record struct NoticeMsg(int Kind, int Arg = 0);
 
 // Notices and disclosure: banners, an expander, an accordion and toasts.
-internal sealed class NoticesApp : UiApp<NoticeMsg>
+internal sealed class NoticesApp : ComponentApp<NoticeMsg>
 {
     public const int Width = 640, Height = 600;
     public const int Toggle = 1, Section = 2, BannerClosed = 3, Restart = 4, ShowToast = 5, ToastChanged = 6, Proxy = 7,
@@ -23,16 +23,16 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
     public bool BannerAction { get; init; } = true;
     public bool ErrorShown = true;
     public readonly TextEditor Host = new();
-    public ToastState Toasts { get; init; } = new();
+    public ToastState Notices { get; init; } = new();
     public readonly int[] Counts = new int[16];
     public readonly List<(ToastEvent, int)> ToastEvents = [];
 
     public void Rerender() => Invalidate();
 
-    protected override void Render(Ui<NoticeMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).FillWidth())
+        Root.Fill(Colors.Background).Pad(24);
+        using (Column().Id(1).Gap(12).FillWidth())
         {
             if (BannerShown)
             {
@@ -40,55 +40,55 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
                 var close = new NoticeMsg(BannerClosed);
                 if (BannerAction)
                 {
-                    using (ui.BannerWithContent(NoticeKind.Info, Text, close, id: 1))
+                    using (BannerWithContent(NoticeKind.Info, Text, close, id: 1))
                     {
-                        ui.Button("Restart", new NoticeMsg(Restart)).Id(1).Pad(10, 5);
+                        Button("Restart", new NoticeMsg(Restart)).Id(1).Pad(10, 5);
                     }
                 }
                 else
                 {
-                    ui.Banner(NoticeKind.Info, Text, close, id: 1);
+                    Banner(NoticeKind.Info, Text, close, id: 1);
                 }
             }
 
             if (ErrorShown)
             {
-                ui.Banner(NoticeKind.Error, "Couldn't reach the server.").Id(2);
+                Banner(NoticeKind.Error, "Couldn't reach the server.").Id(2);
             }
 
-            using (ui.Expander("Advanced", Advanced, new NoticeMsg(Toggle)).Id(3))
+            using (Expander("Advanced", Advanced, new NoticeMsg(Toggle)).Id(3))
             {
-                ui.Checkbox("Use a proxy", UseProxy, new NoticeMsg(Proxy)).Id(1);
-                ui.TextField(Host, "Proxy host").Id(2).Width(240).Label("Proxy host");
+                Checkbox("Use a proxy", UseProxy, new NoticeMsg(Proxy)).Id(1);
+                TextField(Host, "Proxy host").Id(2).Width(240).Label("Proxy host");
             }
 
-            using (ui.Accordion().Id(4).Animate(ui.Theme.Spring))
+            using (Accordion().Id(4).Animate(Colors.Spring))
             {
-                using (ui.Expander("General", OpenSection == 1, new NoticeMsg(Section, 1)).Id(1))
+                using (Expander("General", OpenSection == 1, new NoticeMsg(Section, 1)).Id(1))
                 {
-                    ui.Text("Start at login, language and updates.").Id(1).Wrap();
+                    Text("Start at login, language and updates.").Id(1).Wrap();
                 }
 
-                using (ui.Expander("Privacy", OpenSection == 2, new NoticeMsg(Section, 2)).Id(2))
+                using (Expander("Privacy", OpenSection == 2, new NoticeMsg(Section, 2)).Id(2))
                 {
-                    ui.Text("What is shared, and with whom.").Id(1).Wrap();
+                    Text("What is shared, and with whom.").Id(1).Wrap();
                 }
 
-                using (ui.Expander("About", OpenSection == 3, new NoticeMsg(Section, 3)).Id(3))
+                using (Expander("About", OpenSection == 3, new NoticeMsg(Section, 3)).Id(3))
                 {
-                    ui.Text("Version 23.").Id(1);
+                    Text("Version 23.").Id(1);
                 }
             }
 
-            ui.Button("Show toast", new NoticeMsg(ShowToast)).Id(5);
+            Button("Show toast", new NoticeMsg(ShowToast)).Id(5);
         }
 
-        ui.Toasts(Toasts, new NoticeMsg(ToastChanged)).Id(9);
+        Toasts(Notices, new NoticeMsg(ToastChanged)).Id(9);
         if (Asking)
         {
-            using (ui.Dialog(id: 10, label: "Sending"))
+            using (Dialog(id: 10, label: "Sending"))
             {
-                ui.Button("Done", new NoticeMsg(Done)).Id(1);
+                Button("Done", new NoticeMsg(Done)).Id(1);
             }
         }
     }
@@ -111,25 +111,25 @@ internal sealed class NoticesApp : UiApp<NoticeMsg>
                 UseProxy = !UseProxy;
                 break;
             case ShowToast:
-                Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+                Notices.Show("Message sent.", NoticeKind.Success, "Undo");
                 break;
             case ToastChanged:
-                ToastEvents.Add((Toasts.Event, Toasts.Target));
+                ToastEvents.Add((Notices.Event, Notices.Target));
                 break;
         }
     }
 }
 
 // An expander keyed by name, which a button focuses.
-internal sealed class KeyedExpanderApp : UiApp<NoticeMsg>
+internal sealed class KeyedExpanderApp : ComponentApp<NoticeMsg>
 {
-    protected override void Render(Ui<NoticeMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        ui.Button("Go to advanced", new NoticeMsg(1)).Id("go");
-        using (ui.Expander("Advanced", false, new NoticeMsg(2)).Id("advanced"))
+        Root.Fill(Colors.Background).Pad(24);
+        Button("Go to advanced", new NoticeMsg(1)).Id("go");
+        using (Expander("Advanced", false, new NoticeMsg(2)).Id("advanced"))
         {
-            ui.Text("Proxy settings.").Id(1);
+            Text("Proxy settings.").Id(1);
         }
     }
 
@@ -306,7 +306,7 @@ public class NoticesTests
         await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
         await Assert.That(app.ToastEvents.Count).IsEqualTo(1);
         await Assert.That(app.ToastEvents[0].Item1).IsEqualTo(ToastEvent.TimedOut);
-        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+        await Assert.That(app.Notices.Count).IsEqualTo(0);
 
         // Hovered, its time stops; after the pointer leaves it gets at least a second more.
         host.Key(Keys.Enter);
@@ -344,7 +344,7 @@ public class NoticesTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new NoticesApp { Asking = true };
         using HeadlessHost host = Open(app, fonts);
-        app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo", timeout: 0);
+        app.Notices.Show("Message sent.", NoticeKind.Success, "Undo", timeout: 0);
         app.Rerender();
         host.Settle();
         await Assert.That(host.Find("Done", Role.Button).Is(SemanticState.Focused)).IsTrue();
@@ -369,24 +369,24 @@ public class NoticesTests
     public async Task AToastPutOutOfViewKeepsTheTimeItHadLeft()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new NoticesApp { Toasts = new ToastState(maxVisible: 1) };
+        var app = new NoticesApp { Notices = new ToastState(maxVisible: 1) };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
-        int draft = app.Toasts.Show("Draft saved.", timeout: 6);
+        int draft = app.Notices.Show("Draft saved.", timeout: 6);
         app.Rerender();
         host.Settle();
         host.Advance(2);
-        int upload = app.Toasts.Show("Uploading.", timeout: 0);
+        int upload = app.Notices.Show("Uploading.", timeout: 0);
         app.Rerender();
         host.Settle();
         await Assert.That(Has(host, "Draft saved.", Role.Notification)).IsFalse();
         host.Advance(10);
         host.Settle();
-        await Assert.That(app.Toasts.Contains(draft)).IsTrue();
+        await Assert.That(app.Notices.Contains(draft)).IsTrue();
         await Assert.That(app.ToastEvents.Count).IsEqualTo(0);
 
         // Back in view, it has the time it had left: its 6 s less the 2 s and the settling.
-        app.Toasts.Dismiss(upload);
+        app.Notices.Dismiss(upload);
         app.Rerender();
         host.Settle();
         await Assert.That(Has(host, "Draft saved.", Role.Notification)).IsTrue();
@@ -408,13 +408,13 @@ public class NoticesTests
         var app = new NoticesApp();
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
-        int first = app.Toasts.Show("Draft saved.", timeout: 4);
-        int second = app.Toasts.Show("Message sent.", timeout: 4);
+        int first = app.Notices.Show("Draft saved.", timeout: 4);
+        int second = app.Notices.Show("Message sent.", timeout: 4);
         app.Rerender();
         host.Settle();
         host.Advance(4.5);
         host.Settle();
-        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+        await Assert.That(app.Notices.Count).IsEqualTo(0);
         await Assert.That(app.ToastEvents.Count).IsEqualTo(2);
         await Assert.That(app.ToastEvents[0]).IsEqualTo((ToastEvent.TimedOut, first));
         await Assert.That(app.ToastEvents[1]).IsEqualTo((ToastEvent.TimedOut, second));
@@ -427,8 +427,8 @@ public class NoticesTests
         var app = new NoticesApp { BannerShown = false };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
-        int first = app.Toasts.Show("Draft saved.");
-        int second = app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+        int first = app.Notices.Show("Draft saved.");
+        int second = app.Notices.Show("Message sent.", NoticeKind.Success, "Undo");
         app.Rerender();
         host.Settle();
         // Newest at the bottom, the older one above it.
@@ -449,7 +449,7 @@ public class NoticesTests
         host.Settle();
         await Assert.That(app.ToastEvents[^1]).IsEqualTo((ToastEvent.Closed, first));
         host.Advance(0.5); // it is gone once it has shrunk away
-        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+        await Assert.That(app.Notices.Count).IsEqualTo(0);
     }
 
     [Test]
@@ -459,7 +459,7 @@ public class NoticesTests
         var app = new NoticesApp();
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
-        app.Toasts.Show("Upload failed.", NoticeKind.Error);
+        app.Notices.Show("Upload failed.", NoticeKind.Error);
         app.Rerender();
         host.Settle();
         await Assert.That(host.Find("Upload failed.", Role.Alert).Is(SemanticState.Focused)).IsFalse();
@@ -467,7 +467,7 @@ public class NoticesTests
         await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsTrue();
         for (int i = 0; i < 4; i++)
         {
-            app.Toasts.Show($"Note {i}");
+            app.Notices.Show($"Note {i}");
         }
 
         app.Rerender();
@@ -485,7 +485,7 @@ public class NoticesTests
         host.Advance(5.5);
         host.Settle();
         await Assert.That(Has(host, "Upload failed.", Role.Alert)).IsTrue();
-        await Assert.That(app.Toasts.Count).IsEqualTo(1);
+        await Assert.That(app.Notices.Count).IsEqualTo(1);
     }
 
     [Test]
@@ -497,8 +497,8 @@ public class NoticesTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new NoticesApp { Theme = dark ? Theme.Dark : Theme.Light, Advanced = true, OpenSection = 2 };
-        app.Toasts.Show("Draft saved.", NoticeKind.Info);
-        app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+        app.Notices.Show("Draft saved.", NoticeKind.Info);
+        app.Notices.Show("Message sent.", NoticeKind.Success, "Undo");
         using HeadlessHost host = Open(app, fonts, scale);
         host.Settle();
         host.PointerMove(4, NoticesApp.Height - 4);
@@ -585,7 +585,7 @@ public class NoticesTests
         }
 
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(app.Toasts.Count).IsEqualTo(0);
+        await Assert.That(app.Notices.Count).IsEqualTo(0);
         await Assert.That(app.Advanced).IsFalse();
         await Assert.That(app.ToastEvents.Count).IsGreaterThanOrEqualTo(60);
         await Allocations.AssertNone(bytes);
@@ -607,18 +607,18 @@ public class NoticesTests
 }
 
 // A banner of the page's own words: a bold title before the reason, then an action, as a failure banner reads.
-internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
+internal sealed class OwnWordsBannerApp : ComponentApp<NoticeMsg>
 {
     public int Closed;
     public bool Dismissible { get; init; } = true;
     public bool PageOnClose { get; init; }
     public int PageClosed;
 
-    protected override void Render(Ui<NoticeMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
+        Root.Fill(Colors.Background).Pad(24);
         NoticeMsg? close = Dismissible ? new NoticeMsg(NoticesApp.BannerClosed) : null;
-        Element<NoticeMsg> banner = ui.BannerWithContent(NoticeKind.Error, close: close, id: 1);
+        Element<NoticeMsg> banner = BannerWithContent(NoticeKind.Error, close: close, id: 1);
         if (PageOnClose)
         {
             banner.OnClose((_, _) => PageClosed++);
@@ -626,13 +626,13 @@ internal sealed class OwnWordsBannerApp : UiApp<NoticeMsg>
 
         using (banner)
         {
-            using (ui.Paragraph(id: 1))
+            using (Paragraph(id: 1))
             {
-                ui.Span("Couldn't open notes.zip.", id: 1).Bold();
-                ui.Span(" It could not be read as an archive.", id: 2);
+                Span("Couldn't open notes.zip.", id: 1).Bold();
+                Span(" It could not be read as an archive.", id: 2);
             }
 
-            ui.Button("Retry", new NoticeMsg(NoticesApp.Restart), id: 2);
+            Button("Retry", new NoticeMsg(NoticesApp.Restart), id: 2);
         }
     }
 

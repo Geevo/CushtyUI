@@ -11,28 +11,28 @@ namespace GpuCs.Tests;
 // reply buttons, a mail row's archive. And an overlay pinned to the bottom middle of its parent.
 public class ShowOnHoverTests
 {
-    private sealed class RowsApp : UiApp<SubMsg>
+    private sealed class RowsApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            Root.Fill(new ColorF(0, 0, 0, 1));
             for (int row = 0; row < 2; row++)
             {
-                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
+                using (Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
                 {
-                    ui.Box().Id(1).Grow();
+                    Box().Id(1).Grow();
                     // The actions: a group, so the box itself has no hover fill of its own; the button inside does.
-                    using (ui.Row().Id(2).Pad(4).ShowOnHover())
+                    using (Row().Id(2).Pad(4).ShowOnHover())
                     {
-                        ui.Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
+                        Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HoverFill(new ColorF(0, 0, 1, 1))
                             .OnClick(new SubMsg(row + 1)).Role(Role.Button).Label(row == 0 ? "First" : "Second");
                     }
                 }
             }
             // Pinned to the bottom middle of a 300 by 200 box, 10 up.
-            using (ui.Column().Id(9).Absolute(0, 100).Size(300, 200))
+            using (Column().Id(9).Absolute(0, 100).Size(300, 200))
             {
-                ui.Box().Id(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
+                Box().Id(1).Size(40, 20).Pin(Align.Center, Align.End, 0, -10).Role(Role.Button).Label("Pinned");
             }
         }
 
@@ -140,15 +140,15 @@ public class ShowOnHoverTests
         await Assert.That(Red(host, age)).IsTrue();
     }
 
-    internal sealed class StatusApp : UiApp<PickMsg>
+    internal sealed class StatusApp : ComponentApp<PickMsg>
     {
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
-            using (ui.Row(id: 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Row(id: 1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
             {
-                ui.Box().Id(1).Grow();
-                ui.Box().Id(2).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HideOnHover().Role(Role.Image).Label("Age");
+                Box().Id(1).Grow();
+                Box().Id(2).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).HideOnHover().Role(Role.Image).Label("Age");
             }
         }
 
@@ -158,20 +158,20 @@ public class ShowOnHoverTests
     }
     // A panel that closes on a timer asks first whether the pointer or the focus is in it: each message records what
     // the page read, a posted one standing in for the timer.
-    private sealed class PanelApp : UiApp<SubMsg>
+    private sealed class PanelApp : ComponentApp<SubMsg>
     {
         public bool PointerInside, FocusInside;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(20);
-            using (ui.Column(id: "panel").Width(200).Pad(12).Fill(ui.Theme.Surface))
+            Root.Fill(Colors.Background).Pad(20).Gap(20);
+            using (Column(id: "panel").Width(200).Pad(12).Fill(Colors.Surface))
             {
-                ui.Text("Operations", id: 1);
-                ui.Button("Show in folder", new SubMsg(1), id: 2);
+                Text("Operations", id: 1);
+                Button("Show in folder", new SubMsg(1), id: 2);
             }
 
-            ui.Button("Elsewhere", new SubMsg(2), id: "elsewhere");
+            Button("Elsewhere", new SubMsg(2), id: "elsewhere");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

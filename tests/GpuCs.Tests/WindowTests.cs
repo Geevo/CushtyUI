@@ -22,25 +22,25 @@ public enum WAct : byte
 public readonly record struct WMsg(WAct Act);
 
 /// <summary>A main window that opens a settings window, a modal dialog and file dialogs.</summary>
-internal sealed class MainWindowApp : UiApp<WMsg>
+internal sealed class MainWindowApp : ComponentApp<WMsg>
 {
     public int Clicks, Applied, Confirmed, Cancelled, Closes;
     public bool Dirty;
     public string[] Opened = [];
     public string? SavedTo;
-    public AppWindow? Settings, Dialog;
+    public AppWindow? Settings, DialogWindow;
     public SettingsWindowApp? SettingsApp;
 
-    protected override void Render(Ui<WMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8).Gap(4);
-        ui.Text("Open settings").Height(24).OnClick(new WMsg(WAct.OpenSettings));
-        ui.Text("Open dialog").Height(24).OnClick(new WMsg(WAct.OpenDialog));
-        ui.Text("Open file").Height(24).OnClick(new WMsg(WAct.OpenFile));
-        ui.Text("Save as").Height(24).OnClick(new WMsg(WAct.SaveAs));
-        ui.Text("Count").Height(24).OnClick(new WMsg(WAct.Count));
-        ui.Text($"Clicks {Clicks}").Height(24);
-        ui.Text($"Applied {Applied}").Height(24);
+        Root.Pad(8).Gap(4);
+        Text("Open settings").Height(24).OnClick(new WMsg(WAct.OpenSettings));
+        Text("Open dialog").Height(24).OnClick(new WMsg(WAct.OpenDialog));
+        Text("Open file").Height(24).OnClick(new WMsg(WAct.OpenFile));
+        Text("Save as").Height(24).OnClick(new WMsg(WAct.SaveAs));
+        Text("Count").Height(24).OnClick(new WMsg(WAct.Count));
+        Text($"Clicks {Clicks}").Height(24);
+        Text($"Applied {Applied}").Height(24);
     }
 
     protected override void Update(UiContext ui, WMsg message)
@@ -53,7 +53,7 @@ internal sealed class MainWindowApp : UiApp<WMsg>
                     new WindowOptions { Title = "Settings", Width = 300, Height = 200 });
                 break;
             case WAct.OpenDialog:
-                Dialog = ui.OpenWindow(new ConfirmApp(this),
+                DialogWindow = ui.OpenWindow(new ConfirmApp(this),
                     new WindowOptions { Title = "Confirm", Width = 240, Height = 120, Modal = true });
                 break;
             case WAct.OpenFile:
@@ -106,20 +106,20 @@ public enum SetAct : byte { None, Apply, Toggle, About, Close }
 
 public readonly record struct SetMsg(SetAct Act);
 
-internal sealed class SettingsWindowApp(MainWindowApp main) : UiApp<SetMsg>
+internal sealed class SettingsWindowApp(MainWindowApp main) : ComponentApp<SetMsg>
 {
     public bool On, Closed;
     public int Toggles;
     public AppWindow? About;
     public AboutApp? AboutApp;
 
-    protected override void Render(Ui<SetMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8).Gap(4);
-        ui.Switch("Dark mode", On, new SetMsg(SetAct.Toggle));
-        ui.Text("Apply").Height(24).OnClick(new SetMsg(SetAct.Apply));
-        ui.Text("About").Height(24).OnClick(new SetMsg(SetAct.About));
-        ui.Text("Close").Height(24).OnClick(new SetMsg(SetAct.Close));
+        Root.Pad(8).Gap(4);
+        Switch("Dark mode", On, new SetMsg(SetAct.Toggle));
+        Text("Apply").Height(24).OnClick(new SetMsg(SetAct.Apply));
+        Text("About").Height(24).OnClick(new SetMsg(SetAct.About));
+        Text("Close").Height(24).OnClick(new SetMsg(SetAct.Close));
     }
 
     protected override void Update(UiContext ui, SetMsg message)
@@ -145,20 +145,20 @@ internal sealed class SettingsWindowApp(MainWindowApp main) : UiApp<SetMsg>
     public override void OnClosed(UiContext ui) => Closed = true;
 }
 
-internal sealed class AboutApp : UiApp<SetMsg>
+internal sealed class AboutApp : ComponentApp<SetMsg>
 {
     public bool Closed;
-    protected override void Render(Ui<SetMsg> ui) => ui.Text("gpu-cs");
+    protected override void Render() => Text("gpu-cs");
     protected override void Update(UiContext ui, SetMsg message) { }
     public override void OnClosed(UiContext ui) => Closed = true;
 }
 
-internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
+internal sealed class ConfirmApp(MainWindowApp main) : ComponentApp<SetMsg>
 {
-    protected override void Render(Ui<SetMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8);
-        ui.Text("OK").Height(24).OnClick(new SetMsg(SetAct.Apply));
+        Root.Pad(8);
+        Text("OK").Height(24).OnClick(new SetMsg(SetAct.Apply));
     }
 
     protected override void Update(UiContext ui, SetMsg message)
@@ -169,14 +169,14 @@ internal sealed class ConfirmApp(MainWindowApp main) : UiApp<SetMsg>
 }
 
 // A main window that opens a window holding one button, named as asked; each press is counted by its name.
-internal sealed class OneButtonMainApp : UiApp<WMsg>
+internal sealed class OneButtonMainApp : ComponentApp<WMsg>
 {
     public readonly Dictionary<string, int> Presses = [];
 
-    protected override void Render(Ui<WMsg> ui)
+    protected override void Render()
     {
-        ui.Button("Open Preview", new WMsg(WAct.OpenSettings)).Id(1);
-        ui.Button("Open Discard", new WMsg(WAct.OpenDialog)).Id(2);
+        Button("Open Preview", new WMsg(WAct.OpenSettings)).Id(1);
+        Button("Open Discard", new WMsg(WAct.OpenDialog)).Id(2);
     }
 
     protected override void Update(UiContext ui, WMsg message)
@@ -186,16 +186,16 @@ internal sealed class OneButtonMainApp : UiApp<WMsg>
     }
 }
 
-internal sealed class OneButtonApp(OneButtonMainApp main, string name) : UiApp<SetMsg>
+internal sealed class OneButtonApp(OneButtonMainApp main, string name) : ComponentApp<SetMsg>
 {
-    protected override void Render(Ui<SetMsg> ui) => ui.Button(name, new SetMsg(SetAct.Apply)).Id(1);
+    protected override void Render() => Button(name, new SetMsg(SetAct.Apply)).Id(1);
 
     protected override void Update(UiContext ui, SetMsg message) =>
         main.Presses[name] = main.Presses.GetValueOrDefault(name) + 1;
 }
 
 // One button in its window, Preview or Discard keyed differently, or none; it counts the presses of each.
-internal sealed class SwapButtonApp : UiApp<SetMsg>
+internal sealed class SwapButtonApp : ComponentApp<SetMsg>
 {
     public readonly Dictionary<string, int> Presses = [];
     public string? Shown = "Preview";
@@ -206,13 +206,13 @@ internal sealed class SwapButtonApp : UiApp<SetMsg>
         Invalidate();
     }
 
-    protected override void Render(Ui<SetMsg> ui)
+    protected override void Render()
     {
-        ui.Text("Buttons").Id(10);
+        Text("Buttons").Id(10);
         int key = Shown == "Preview" ? 1 : 2;
         if (Shown != null)
         {
-            ui.Button(Shown, new SetMsg(SetAct.Apply)).Id(key);
+            Button(Shown, new SetMsg(SetAct.Apply)).Id(key);
         }
     }
 
@@ -367,7 +367,7 @@ public class WindowTests
             HeadlessHost dialog = host.Active;
             await Assert.That(dialog.Title).IsEqualTo("Confirm");
             await Assert.That(host.Ui.Blocked).IsTrue();
-            await Assert.That(app.Dialog!.Parent).IsEqualTo(host.Window);
+            await Assert.That(app.DialogWindow!.Parent).IsEqualTo(host.Window);
 
             // Pointer, keys and assistive actions on the owner do nothing; a click raises the dialog.
             host.Activate("Main");

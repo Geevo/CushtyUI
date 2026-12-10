@@ -49,19 +49,19 @@ public partial class RandomTreeTests
     }
 
     // Draws whatever description it is given; the test changes it and asks for a render.
-    internal sealed class TreeApp : UiApp<SubMsg>
+    internal sealed class TreeApp : ComponentApp<SubMsg>
     {
-        public Node Root { get; set; } = new();
+        public Node Top { get; set; } = new();
 
         public void Show(Node root)
         {
-            Root = root;
+            Top = root;
             Invalidate();
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            Draw(ui, Root);
+            Draw(CurrentUi, Top);
         }
 
         protected override void Update(UiContext ui, SubMsg message)
@@ -427,7 +427,7 @@ public partial class RandomTreeTests
         var options = new HeadlessOptions { Width = 640, Height = 480, Fonts = fonts };
         var maker = new Maker(seed);
         Node root = maker.Root(shape);
-        var app = new TreeApp { Root = root.Copy() };
+        var app = new TreeApp { Top = root.Copy() };
         using var host = new HeadlessHost(app, options);
         host.Settle();
         var scene = new SceneT();
@@ -444,7 +444,7 @@ public partial class RandomTreeTests
             host.Settle();
             string updated = Picture(host, scene);
 
-            using var fresh = new HeadlessHost(new TreeApp { Root = root.Copy() }, options);
+            using var fresh = new HeadlessHost(new TreeApp { Top = root.Copy() }, options);
             fresh.Settle();
             string made = Picture(fresh, scene);
             if (updated != made)

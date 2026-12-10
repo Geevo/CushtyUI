@@ -11,17 +11,17 @@ public class ReorderTests
 {
     private static readonly float[] Widths = [60, 120, 80];
 
-    private sealed class TabsApp : UiApp<SubMsg>
+    private sealed class TabsApp : ComponentApp<SubMsg>
     {
         public readonly List<int> Order = [0, 1, 2];
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(40);
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(40);
             int dragged = Drag.Active ? (int)Drag.Payload : -1;
             var drop = new SubMsg(1);
-            int gap = dragged < 0 ? -1 : ui.DropSlot(drop, Order.IndexOf(dragged));
-            using (ui.Row().Id(1)
+            int gap = dragged < 0 ? -1 : DropSlot(drop, Order.IndexOf(dragged));
+            using (Row().Id(1)
                 .Width(500).Height(40).Gap(4)
                 .OnDrop(drop).Animate(SpringSpec.Snappy).Label("Strip"))
             {
@@ -30,7 +30,7 @@ public class ReorderTests
                 {
                     if (shown == gap)
                     {
-                        ui.DropGap().Id(-1);
+                        DropGap().Id(-1);
                         gap = -1;
                     }
 
@@ -46,16 +46,16 @@ public class ReorderTests
                     }
 
                     shown++;
-                    ui.Box().Id(10 + id).Size(Widths[id], 40).Fill(new ColorF(0.3f, 0.3f, 0.3f, 1))
+                    Box().Id(10 + id).Size(Widths[id], 40).Fill(new ColorF(0.3f, 0.3f, 0.3f, 1))
                         .Draggable(id, DragAxis.Horizontal).Role(Role.Tab).Label($"Tab {id}");
                 }
             }
 
             if (dragged >= 0)
             {
-                using (ui.DragPreview().Id(99))
+                using (DragPreview().Id(99))
                 {
-                    ui.Box().Id(1)
+                    Box().Id(1)
                         .Size(Drag.SourceSize.X, Drag.SourceSize.Y)
                         .Fill(new ColorF(0.5f, 0.5f, 0.5f, 1)).Lifted();
                 }

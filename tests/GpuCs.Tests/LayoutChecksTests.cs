@@ -14,7 +14,7 @@ namespace GpuCs.Tests;
 [NotInParallel]
 public class LayoutChecksTests
 {
-    internal sealed class PageApp(bool broken) : UiApp<SubMsg>
+    internal sealed class PageApp(bool broken) : ComponentApp<SubMsg>
     {
         public readonly Dictionary<string, int> Lines = [];
         public bool Allocate;
@@ -31,21 +31,21 @@ public class LayoutChecksTests
             return line + 1;
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            Theme theme = ui.Theme;
-            ui.Root.Pad(10).Gap(10);
+            Theme theme = Colors;
+            Root.Pad(10).Gap(10);
             if (Allocate)
             {
-                ui.Text(DateTime.Now.Ticks.ToString()).Id(99); // a string made each render
+                Text(DateTime.Now.Ticks.ToString()).Id(99); // a string made each render
             }
 
-            using (ui.Row().Id(1).Gap(8))
+            using (Row().Id(1).Gap(8))
             {
                 for (int i = 0; i < Names.Length; i++)
                 {
                     NextLine("no-id");
-                    Element<SubMsg> label = ui.Text(Names[i]);
+                    Element<SubMsg> label = Text(Names[i]);
                     if (!broken)
                     {
                         label.Id(Names[i]);
@@ -53,20 +53,20 @@ public class LayoutChecksTests
                 }
             }
 
-            using (ui.Row().Id(2).Width(300).Gap(10).WrapItems(balance: !broken))
+            using (Row().Id(2).Width(300).Gap(10).WrapItems(balance: !broken))
             {
                 for (int i = 0; i < 4; i++)
                 {
                     NextLine("lone-item");
-                    ui.Box().Id(i + 1).Size(80, 50);
+                    Box().Id(i + 1).Size(80, 50);
                 }
             }
 
-            using (ui.Grid().Id(3).Width(300).Columns(2).Gap(10))
+            using (Grid().Id(3).Width(300).Columns(2).Gap(10))
             {
-                ui.Box().Id(1).FillWidth().Height(20);
+                Box().Id(1).FillWidth().Height(20);
                 NextLine("cell-fill");
-                Element<SubMsg> box = ui.Box().Id(2).Height(20);
+                Element<SubMsg> box = Box().Id(2).Height(20);
                 if (broken)
                 {
                     box.Width(60);
@@ -78,19 +78,19 @@ public class LayoutChecksTests
             }
 
             NextLine("no-padding");
-            using (ui.Column().Id(4)
+            using (Column().Id(4)
                 .Width(200).Fill(theme.Surface).Border(1, theme.Border)
                 .Pad(broken ? 0 : 12).MinHeight(60))
             {
-                ui.Text("Card title").Id(1);
+                Text("Card title").Id(1);
             }
 
             // In a row, which takes its children's width: the text fits its own box, the box runs past the card.
-            using (ui.Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Pad(12))
-            using (ui.Row().Id(1))
+            using (Column().Id(5).Width(160).Fill(theme.Surface).Border(1, theme.Border).Pad(12))
+            using (Row().Id(1))
             {
                 NextLine("spills");
-                Element<SubMsg> caption = ui.Text("A caption far longer than its card is wide").Id(1);
+                Element<SubMsg> caption = Text("A caption far longer than its card is wide").Id(1);
                 if (!broken)
                 {
                     caption.Wrap();
@@ -250,29 +250,29 @@ public class LayoutChecksTests
 
     // A notice in a column of at most 440 px, centred in a page that scrolls down, as wide as the one long path in it
     // that has no place to break: it runs out of both sides of the window, and nothing scrolls sideways to it.
-    internal sealed class NoticeApp : UiApp<int>
+    internal sealed class NoticeApp : ComponentApp<int>
     {
         public const string Path = @"D:\Backups\2026\November\Projects\HarbourLights\Exports\FinalFinal\"
             + "PhotographsForTheCatalogue_2026_11_24.tar.zst";
 
         public int ColumnLine;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth().Grow().Pad(24).Center().Scroll(ScrollMode.Vertical))
+            using (Column(id: 1).FillWidth().Grow().Pad(24).Center().Scroll(ScrollMode.Vertical))
             {
                 ColumnLine = LineAfter();
-                using (ui.Column(id: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
+                using (Column(id: 1).MaxWidth(440).Gap(8).AlignItems(Align.Center))
                 {
-                    ui.Text("Open an archive", id: 1, role: Role.Heading).FontSize(20).Bold();
-                    using (ui.Row(id: 2, role: Role.Alert, label: "The archive could not be opened")
+                    Text("Open an archive", id: 1, role: Role.Heading).FontSize(20).Bold();
+                    using (Row(id: 2, role: Role.Alert, label: "The archive could not be opened")
                         .Pad(12, 10).Gap(10)
-                        .Border(1, ui.Theme.Error))
+                        .Border(1, Colors.Error))
                     {
-                        using (ui.Column(id: 1).Gap(2))
+                        using (Column(id: 1).Gap(2))
                         {
-                            ui.Text("The archive could not be opened", id: 1).Bold();
-                            ui.Text(Path, id: 2).TextColor(ui.Theme.MutedText);
+                            Text("The archive could not be opened", id: 1).Bold();
+                            Text(Path, id: 2).TextColor(Colors.MutedText);
                         }
                     }
                 }
@@ -305,7 +305,7 @@ public class LayoutChecksTests
     // A reader scrolls by line itself: its rows are moved up by how far into the top line the view is, and an
     // unwrapped line runs past the view's right edge. Clipped, check called both cut off; said to scroll itself,
     // nothing is, and keys and the wheel its handlers leave don't move the rows natively.
-    internal sealed class ReaderApp : UiApp<Msg>
+    internal sealed class ReaderApp : ComponentApp<Msg>
     {
         public static readonly string[] Lines =
         [
@@ -314,17 +314,17 @@ public class LayoutChecksTests
 
         public bool ScrollsItself { get; init; }
 
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
             ScrollMode axes = ScrollsItself ? ScrollMode.Both : ScrollMode.None;
-            using (ui.Column(id: 1, label: "Reader").Width(300).Height(100).ScrollsItself(axes).Clip()
+            using (Column(id: 1, label: "Reader").Width(300).Height(100).ScrollsItself(axes).Clip()
                 .Focusable())
             {
-                using (ui.Column(id: 1).Translate(0, -7))
+                using (Column(id: 1).Translate(0, -7))
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        ui.Text(Lines[line], id: line).Height(20).Shrink(false);
+                        Text(Lines[line], id: line).Height(20).Shrink(false);
                     }
                 }
             }
@@ -386,19 +386,19 @@ public class LayoutChecksTests
             .Because(string.Join("\n", problems));
     }
 
-    internal sealed class LinesApp : UiApp<ScrollAndFocusTests.PanelMsg>
+    internal sealed class LinesApp : ComponentApp<ScrollAndFocusTests.PanelMsg>
     {
-        protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth())
+            using (Column(id: 1).FillWidth())
             {
                 for (int i = 0; i < 3; i++)
                 {
                     // A wrapped added line, two lines tall, its number and text at its top.
-                    using (ui.Row(id: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
+                    using (Row(id: i).FillWidth().Fill(new ColorF(0.75f, 0.92f, 0.8f)))
                     {
-                        ui.Text($"{i + 1}", id: 1).Width(40).Pad(12, 0);
-                        ui.Text("const total = clamp(12, 0, 999) + offset;", id: 2).Width(120).Wrap();
+                        Text($"{i + 1}", id: 1).Width(40).Pad(12, 0);
+                        Text("const total = clamp(12, 0, 999) + offset;", id: 2).Width(120).Wrap();
                     }
                 }
             }
@@ -411,22 +411,22 @@ public class LayoutChecksTests
 
     // A text reader's line-number gutter: a filled column that scrolls itself, its numbers flush in their 20 px
     // lines to stay level with the text and moved by Translate as the text scrolls. Where they rest is the app's.
-    internal sealed class GutterApp(bool scrollsItself, float scrolled) : UiApp<ScrollAndFocusTests.PanelMsg>
+    internal sealed class GutterApp(bool scrollsItself, float scrolled) : ComponentApp<ScrollAndFocusTests.PanelMsg>
     {
         private static readonly string[] Numbers = [.. Enumerable.Range(1, 30).Select(line => $"{line}")];
 
-        protected override void Render(Ui<ScrollAndFocusTests.PanelMsg> ui)
+        protected override void Render()
         {
             ScrollMode moves = scrollsItself ? ScrollMode.Vertical : ScrollMode.None;
-            using (ui.Row(id: 1).FillWidth())
+            using (Row(id: 1).FillWidth())
             {
-                using (ui.Column().Id(2).Width(56).Height(200).Fill(ui.Theme.Surface).Clip().ScrollsItself(moves))
+                using (Column().Id(2).Width(56).Height(200).Fill(Colors.Surface).Clip().ScrollsItself(moves))
                 {
-                    using (ui.Column().Id(3).Translate(0, -scrolled))
+                    using (Column().Id(3).Translate(0, -scrolled))
                     {
                         for (int line = 0; line < Numbers.Length; line++)
                         {
-                            ui.Text(Numbers[line]).Id(line).Height(20).Width(56).Pad(0, 0, 8, 0)
+                            Text(Numbers[line]).Id(line).Height(20).Width(56).Pad(0, 0, 8, 0)
                                 .TextAlign(TextAlign.End);
                         }
                     }
@@ -470,24 +470,24 @@ public class LayoutChecksTests
         await Assert.That(found).DoesNotContain("no-padding");
     }
 
-    internal sealed class CodeApp : UiApp<int>
+    internal sealed class CodeApp : ComponentApp<int>
     {
         private const string LongLine = "string names = string.Join(\", \", projects.Select(project => project.Name));";
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1, role: Role.ScrollView, label: "Program.cs")
+            using (Column(id: 1, role: Role.ScrollView, label: "Program.cs")
                 .Width(240).Height(120).Pad(0, 6).Scroll(ScrollMode.Both)
-                .Fill(ui.Theme.Surface).Border(1, ui.Theme.Border))
+                .Fill(Colors.Surface).Border(1, Colors.Border))
             {
                 for (int line = 0; line < 2; line++)
                 {
-                    using (ui.Row(id: line).Height(20).FillWidth().AlignItems(Align.Center))
+                    using (Row(id: line).Height(20).FillWidth().AlignItems(Align.Center))
                     {
-                        ui.Text(ui.Format($"{line + 1}"), role: Role.Decoration).Width(32).TextAlign(TextAlign.End);
-                        using (ui.Paragraph(id: "text").Grow())
+                        Text(Format($"{line + 1}"), role: Role.Decoration).Width(32).TextAlign(TextAlign.End);
+                        using (Paragraph(id: "text").Grow())
                         {
-                            ui.Span(line == 0 ? "short line" : LongLine, id: 0);
+                            Span(line == 0 ? "short line" : LongLine, id: 0);
                         }
                     }
                 }
@@ -502,7 +502,7 @@ public class LayoutChecksTests
 
 // A reader that scrolls itself: its rows are a column moved up by Translate, and each line is pinned sideways inside a
 // row that clips it, by as far as the view is scrolled sideways.
-internal sealed partial class MovedReaderApp : UiApp
+internal sealed partial class MovedReaderApp : ComponentApp
 {
     public static readonly string[] Lines =
     [
@@ -520,24 +520,24 @@ internal sealed partial class MovedReaderApp : UiApp
     [Command]
     private void Right() => _left = 2000;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Column(id: 1).Pad(16).Gap(8))
+        using (Column(id: 1).Pad(16).Gap(8))
         {
-            ui.Button("Down", DownCommand, id: 1);
-            ui.Button("Right", RightCommand, id: 2);
-            using (ui.Column(id: 3, label: "Reader").Width(300).Height(200).ScrollsItself(ScrollMode.Both).Clip())
+            Button("Down", DownCommand, id: 1);
+            Button("Right", RightCommand, id: 2);
+            using (Column(id: 3, label: "Reader").Width(300).Height(200).ScrollsItself(ScrollMode.Both).Clip())
             {
-                using (ui.Column(id: 1).Translate(0, -_shift))
+                using (Column(id: 1).Translate(0, -_shift))
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        using (ui.Row(id: line).Height(20).FillWidth())
+                        using (Row(id: line).Height(20).FillWidth())
                         {
-                            ui.Text(ui.Format($"{line + 1}"), id: 1).Width(40);
-                            using (ui.Row(id: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
+                            Text(Format($"{line + 1}"), id: 1).Width(40);
+                            using (Row(id: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
                             {
-                                ui.Text(Lines[line], id: 1)
+                                Text(Lines[line], id: 1)
                                     .Height(20).Shrink(false).Pin(Align.Start, Align.Start, -_left, 0);
                             }
                         }

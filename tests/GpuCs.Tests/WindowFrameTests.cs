@@ -12,7 +12,7 @@ public class WindowFrameTests
 {
     private readonly record struct FrameMsg(int Act);
 
-    private sealed class FramedApp : UiApp<FrameMsg>
+    private sealed class FramedApp : ComponentApp<FrameMsg>
     {
         public int Acted, CloseAsked;
         public bool Asking;
@@ -20,32 +20,32 @@ public class WindowFrameTests
 
         public FramedApp() => Theme = Theme.Dark;
 
-        protected override void Render(Ui<FrameMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).Grow())
+            using (Column().Id(1).Grow())
             {
-                Element<FrameMsg> bar = ui.TitleBar().Id(1);
+                Element<FrameMsg> bar = TitleBar().Id(1);
                 if (BarMenu)
                 {
                     bar.OnContextMenu(new FrameMsg(100));
                 }
 
-                using (ui.Open(bar))
+                using (Within(bar))
                 {
-                    ui.WindowButtons(TitleBarSide.Start);
-                    ui.Text("Notes").Id(1).Grow().Pad(12, 0);
-                    ui.Button("Share", new FrameMsg(1)).Id(2);
-                    ui.WindowButtons();
+                    WindowButtons(TitleBarSide.Start);
+                    Text("Notes").Id(1).Grow().Pad(12, 0);
+                    Button("Share", new FrameMsg(1)).Id(2);
+                    WindowButtons();
                 }
 
-                ui.Box().Id(2).Grow();
+                Box().Id(2).Grow();
             }
 
             if (Asking)
             {
-                using (ui.Dialog(id: 2, label: "Discard changes?").DialogTop(100).OnDismiss(new FrameMsg(0)))
+                using (Dialog(id: 2, label: "Discard changes?").DialogTop(100).OnDismiss(new FrameMsg(0)))
                 {
-                    ui.Text("Your edits will be lost.").Id(1);
+                    Text("Your edits will be lost.").Id(1);
                 }
             }
         }
@@ -127,19 +127,19 @@ public class WindowFrameTests
     }
 
     // An app's own top bar taller than the desktop's, 40 px.
-    private sealed class TallBarApp : UiApp
+    private sealed class TallBarApp : ComponentApp
     {
-        protected override void Render(Ui<Command> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).Grow())
+            using (Column(id: 1).Grow())
             {
-                using (ui.Row(id: 1).Height(40).FillWidth().AlignItems(Align.Center).WindowDrag())
+                using (Row(id: 1).Height(40).FillWidth().AlignItems(Align.Center).WindowDrag())
                 {
-                    ui.Text("Notes", id: 1).Grow();
-                    ui.WindowButtons();
+                    Text("Notes", id: 1).Grow();
+                    WindowButtons();
                 }
 
-                ui.Box(id: 2).Grow();
+                Box(id: 2).Grow();
             }
         }
     }
@@ -319,11 +319,11 @@ public class WindowFrameTests
         await Assert.That(hovered).IsEqualTo(under + 0.15f * (text - under)).Within(1f); // 10% to 15%
     }
 
-    private sealed class SwatchApp : UiApp<FrameMsg>
+    private sealed class SwatchApp : ComponentApp<FrameMsg>
     {
-        protected override void Render(Ui<FrameMsg> ui)
+        protected override void Render()
         {
-            ui.Box().Id(1).OnClick(new FrameMsg(1))
+            Box().Id(1).OnClick(new FrameMsg(1))
                 .Size(100, 100)
                 .Fill(ColorF.Black).HoverFill(ColorF.White).PaintSpring(SpringSpec.Decay(0.071));
         }

@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 public readonly record struct TreeViewMsg(int Kind);
 
 // Three folders: Alpha (two files), Beta (200 files: more than fit), Gamma (empty).
-internal sealed class TreeApp : UiApp<TreeViewMsg>
+internal sealed class TreeApp : ComponentApp<TreeViewMsg>
 {
     public const int Width = 400, Height = 300;
     public readonly TreeState Files = new();
@@ -52,15 +52,15 @@ internal sealed class TreeApp : UiApp<TreeViewMsg>
         return label == "Alpha" ? 0 : label == "Beta" ? 1 : -1;
     }
 
-    protected override void Render(Ui<TreeViewMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Pad(8))
+        Root.Fill(Colors.Background);
+        using (Row().Id(1).Pad(8))
         {
-            ui.Button("Before", new TreeViewMsg(9)).Id(1);
+            Button("Before", new TreeViewMsg(9)).Id(1);
         }
 
-        ui.TreeView(Files, Rows, Count, new TreeViewMsg(1)).Id(2).Label("Files");
+        TreeView(Files, Rows, Count, new TreeViewMsg(1)).Id(2).Label("Files");
     }
 
     protected override void Update(UiContext ctx, TreeViewMsg msg)
@@ -371,7 +371,7 @@ public class TreeViewTests
         await Assert.That(second.Y - first.Y).IsEqualTo(22f);
     }
 
-    internal sealed class FilesApp(float rowHeight) : UiApp<int>
+    internal sealed class FilesApp(float rowHeight) : ComponentApp<int>
     {
         private static readonly VectorPath Square = VectorPath.Parse("M2 2h12v12H2z", 16);
 
@@ -384,10 +384,10 @@ public class TreeViewTests
             new("App.csproj", Icon: Square),
         ];
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            ui.TreeView(Files, Rows, Rows.Length, 1, id: 1, label: "Files");
+            Root.Fill(Colors.Background);
+            TreeView(Files, Rows, Rows.Length, 1, id: 1, label: "Files");
         }
 
         protected override void Update(UiContext ctx, int msg)

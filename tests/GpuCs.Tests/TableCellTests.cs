@@ -12,7 +12,7 @@ public class TableCellTests
     private static HeadlessHost Open(TableApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
 
-    private static string Cell(TableApp app) => $"{app.Table.FocusRow}:{app.Table.FocusColumn}";
+    private static string Cell(TableApp app) => $"{app.TableState.FocusRow}:{app.TableState.FocusColumn}";
 
     private static string Pixel(RgbaImage image, float x, float y)
     {
@@ -25,7 +25,7 @@ public class TableCellTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.CellSelection = true;
+        app.TableState.CellSelection = true;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         host.Click(TableApp.Size(0));
@@ -43,7 +43,7 @@ public class TableCellTests
         host.Key(Keys.Left);
         host.Settle();
         await Assert.That(Cell(app)).IsEqualTo("1:1");
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
         await Assert.That(host.Find(TableApp.Size(1), Role.TableCell).Is(SemanticState.Selected)).IsTrue();
 
         // Ctrl adds no row, and Ctrl+A selects none: one cell is chosen at a time.
@@ -51,7 +51,7 @@ public class TableCellTests
         host.Key(Keys.A, KeyModifiers.Ctrl);
         host.Settle();
         await Assert.That(Cell(app)).IsEqualTo("3:0");
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
         await Assert.That(host.Check()).IsEmpty();
     }
 
@@ -60,9 +60,9 @@ public class TableCellTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.CellSelection = true;
-        app.Table.MovableColumns = true;
-        app.Table.MoveColumn(2, 0);
+        app.TableState.CellSelection = true;
+        app.TableState.MovableColumns = true;
+        app.TableState.MoveColumn(2, 0);
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode kind = host.Find("Kind", Role.ColumnHeader);
@@ -84,7 +84,7 @@ public class TableCellTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.CellSelection = true;
+        app.TableState.CellSelection = true;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         host.Click(TableApp.Name(1));
@@ -159,33 +159,33 @@ public class TableCellTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.CellSelection = true;
-        app.Table.SpaceToggles = true;
+        app.TableState.CellSelection = true;
+        app.TableState.SpaceToggles = true;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         host.Click(TableApp.Size(0));
         host.Settle();
         host.Key(Keys.Space, modifiers);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
-        await Assert.That(app.Table.IsSelected(0)).IsTrue();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.IsSelected(0)).IsTrue();
         await Assert.That(host.Find(TableApp.Size(0), Role.TableCell).Is(SemanticState.Selected)).IsTrue();
     }
 
     // A table made with no columns, its rows still there.
-    private sealed class NoColumnsApp : UiApp<int>
+    private sealed class NoColumnsApp : ComponentApp<int>
     {
-        public readonly TableState Table = new() { CellSelection = true };
+        public readonly TableState TableState = new() { CellSelection = true };
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (Element<int> grid = ui.Table(Table, 5, 1).Id(1).Label("Nothing"))
+            Root.Fill(Colors.Background);
+            using (Element<int> grid = Table(TableState, 5, 1).Id(1).Label("Nothing"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
                     }
                 }
@@ -212,7 +212,7 @@ public class TableCellTests
         host.Key(Keys.Right);
         host.Key(Keys.Left);
         host.Settle();
-        await Assert.That(app.Table.FocusColumn).IsEqualTo(-1);
-        await Assert.That(app.Table.FocusRow).IsGreaterThan(0);
+        await Assert.That(app.TableState.FocusColumn).IsEqualTo(-1);
+        await Assert.That(app.TableState.FocusRow).IsGreaterThan(0);
     }
 }

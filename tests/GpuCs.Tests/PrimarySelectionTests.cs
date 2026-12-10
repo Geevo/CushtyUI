@@ -14,7 +14,7 @@ public class PrimarySelectionTests
 {
     private enum Act { Edited, RichEdited }
 
-    private sealed class FormApp : UiApp<Act>
+    private sealed class FormApp : ComponentApp<Act>
     {
         public readonly TextEditor Name = new() { Value = "hello world" };
         public readonly TextEditor Note = new() { Value = "abc" };
@@ -22,19 +22,19 @@ public class PrimarySelectionTests
         public readonly RichTextState Body = new("body");
         public int Edits, RichEdits;
 
-        protected override void Render(Ui<Act> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(16).Gap(8).AlignItems(Align.Start);
-            ui.TextField(Name, id: 1, label: "Name").Width(240).OnChange(Act.Edited);
-            ui.TextField(Note, id: 2, label: "Note").Width(240).OnChange(Act.Edited);
-            ui.PasswordField(Secret, id: 3, label: "Secret").Width(240);
-            using (ui.Column(id: 4).Width(300).Selectable())
+            Root.Pad(16).Gap(8).AlignItems(Align.Start);
+            TextField(Name, id: 1, label: "Name").Width(240).OnChange(Act.Edited);
+            TextField(Note, id: 2, label: "Note").Width(240).OnChange(Act.Edited);
+            PasswordField(Secret, id: 3, label: "Secret").Width(240);
+            using (Column(id: 4).Width(300).Selectable())
             {
-                ui.Text("Selectable words here", id: 1);
+                Text("Selectable words here", id: 1);
             }
 
-            ui.RichTextEditor(Body, Act.RichEdited, id: 5, label: "Body").Width(300).Height(60);
-            ui.Box(id: 6).Width(100).Height(20);
+            RichTextEditor(Body, Act.RichEdited, id: 5, label: "Body").Width(300).Height(60);
+            Box(id: 6).Width(100).Height(20);
         }
 
         protected override void Update(UiContext ui, Act message)

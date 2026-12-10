@@ -94,38 +94,38 @@ public class TabGroupTests
     }
 }
 
-internal sealed class TabGroupPage : UiApp
+internal sealed class TabGroupPage : ComponentApp
 {
     public int PanelIndex;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(10).Gap(10).Direction(Axis.Row);
-        Stop(ui, "Start").Focusable();
-        using (ui.Column().Id("Panel").Gap(4).TabGroup(PanelIndex))
+        Root.Pad(10).Gap(10).Direction(Axis.Row);
+        Stop(CurrentUi, "Start").Focusable();
+        using (Column().Id("Panel").Gap(4).TabGroup(PanelIndex))
         {
-            Stop(ui, "Panel two").TabIndex(2);
-            Stop(ui, "Panel plain").Focusable();
-            Stop(ui, "Panel one").TabIndex(1);
+            Stop(CurrentUi, "Panel two").TabIndex(2);
+            Stop(CurrentUi, "Panel plain").Focusable();
+            Stop(CurrentUi, "Panel one").TabIndex(1);
         }
 
-        Stop(ui, "Late").TabIndex(1);
+        Stop(CurrentUi, "Late").TabIndex(1);
     }
 
     private static Element<Command> Stop(Ui<Command> ui, string name) =>
         ui.Box().Id(name).Size(80, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
 }
 
-internal sealed class UnfocusableClickPage : UiApp<int>
+internal sealed class UnfocusableClickPage : ComponentApp<int>
 {
     public int Clicks;
 
-    protected override void Render(Ui<int> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(10).Gap(10).Direction(Axis.Row);
-        ui.Text("First").Id(1).Pad(8).OnClick(0);
-        ui.Box().Id(2).Size(120, 32).Fill(ui.Theme.Surface).Label("Location").OnClick(1).Focusable(false);
-        ui.Text("Last").Id(3).Pad(8).OnClick(0);
+        Root.Pad(10).Gap(10).Direction(Axis.Row);
+        Text("First").Id(1).Pad(8).OnClick(0);
+        Box().Id(2).Size(120, 32).Fill(Colors.Surface).Label("Location").OnClick(1).Focusable(false);
+        Text("Last").Id(3).Pad(8).OnClick(0);
     }
 
     protected override void Update(UiContext ctx, int msg)

@@ -9,11 +9,11 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-public abstract partial class UiApp
+public abstract partial class UiApp<TMsg>
 {
-    /// <inheritdoc cref="Ui{Command}.Box(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Box(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Box(
+    protected Element<TMsg> Box(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -24,9 +24,9 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Divider(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Divider(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Divider(
+    protected Element<TMsg> Divider(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -37,9 +37,9 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.VDivider(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.VDivider(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> VDivider(
+    protected Element<TMsg> VDivider(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -50,10 +50,10 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Row(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Row(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Row(
+    protected Element<TMsg> Row(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -64,10 +64,10 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Column(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Column(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Column(
+    protected Element<TMsg> Column(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -78,9 +78,9 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Text(string, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Text(string, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Text(
+    protected Element<TMsg> Text(
         string text,
         ElementId? id = null,
         Role? role = null,
@@ -92,9 +92,9 @@ public abstract partial class UiApp
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Text(ReadOnlySpan{char}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Text(ReadOnlySpan{char}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Text(
+    protected Element<TMsg> Text(
         ReadOnlySpan<char> text,
         ElementId? id = null,
         Role? role = null,
@@ -106,17 +106,10 @@ public abstract partial class UiApp
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Text(
-    ///     ref UiTextHandler{Command},
-    ///     ElementId?,
-    ///     Role?,
-    ///     string?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Text(ref UiTextHandler{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Text(
-        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<Command> text,
+    protected Element<TMsg> Text(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -127,9 +120,9 @@ public abstract partial class UiApp
             ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Text(
+    /// <inheritdoc cref="Ui{TMsg}.Text(
     ///     IFormatProvider?,
-    ///     ref UiTextHandler{Command},
+    ///     ref UiTextHandler{TMsg},
     ///     ElementId?,
     ///     Role?,
     ///     string?,
@@ -137,9 +130,9 @@ public abstract partial class UiApp
     ///     int,
     ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Text(
+    protected Element<TMsg> Text(
         IFormatProvider? provider,
-        [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<Command> text,
+        [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -150,9 +143,9 @@ public abstract partial class UiApp
             provider, ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Icon(VectorPath, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Icon(VectorPath, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Icon(
+    protected Element<TMsg> Icon(
         GpuCs.Imaging.VectorPath path,
         ElementId? id = null,
         Role? role = null,
@@ -164,9 +157,9 @@ public abstract partial class UiApp
             path, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.TextField(TextEditor, string?, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.TextField(TextEditor, string?, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> TextField(
+    protected Element<TMsg> TextField(
         TextEditor editor,
         string? placeholder = null,
         ElementId? id = null,
@@ -179,10 +172,10 @@ public abstract partial class UiApp
             editor, placeholder, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Grid(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Grid(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Grid(
+    protected Element<TMsg> Grid(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -193,10 +186,10 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Paragraph(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Paragraph(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Paragraph(
+    protected Element<TMsg> Paragraph(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -207,7 +200,7 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Paragraph(
+    /// <inheritdoc cref="Ui{TMsg}.Paragraph(
     ///     StyledText,
     ///     ReadOnlySpan{SpanLook},
     ///     ElementId?,
@@ -217,7 +210,7 @@ public abstract partial class UiApp
     ///     int,
     ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Paragraph(
+    protected Element<TMsg> Paragraph(
         StyledText text,
         ReadOnlySpan<SpanLook> looks,
         ElementId? id = null,
@@ -230,9 +223,9 @@ public abstract partial class UiApp
             text, looks, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Span(string, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Span(string, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Span(
+    protected Element<TMsg> Span(
         string text,
         ElementId? id = null,
         Role? role = null,
@@ -244,9 +237,9 @@ public abstract partial class UiApp
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Span(ReadOnlySpan{char}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Span(ReadOnlySpan{char}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Span(
+    protected Element<TMsg> Span(
         ReadOnlySpan<char> text,
         ElementId? id = null,
         Role? role = null,
@@ -258,17 +251,10 @@ public abstract partial class UiApp
             text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Span(
-    ///     ref UiTextHandler{Command},
-    ///     ElementId?,
-    ///     Role?,
-    ///     string?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Span(ref UiTextHandler{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Span(
-        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<Command> text,
+    protected Element<TMsg> Span(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -279,9 +265,9 @@ public abstract partial class UiApp
             ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Spacer(float, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Spacer(float, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Spacer(
+    protected Element<TMsg> Spacer(
         float weight = 1,
         ElementId? id = null,
         Role? role = null,
@@ -293,9 +279,9 @@ public abstract partial class UiApp
             weight, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Image(ImageSource, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Image(ImageSource, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Image(
+    protected Element<TMsg> Image(
         ImageSource source,
         ElementId? id = null,
         Role? role = null,
@@ -307,9 +293,9 @@ public abstract partial class UiApp
             source, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Plot(PlotSeries, float, float, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Plot(PlotSeries, float, float, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Plot(
+    protected Element<TMsg> Plot(
         PlotSeries series,
         float lineWidth = 2,
         float area = 0,
@@ -323,10 +309,10 @@ public abstract partial class UiApp
             series, lineWidth, area, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Popup(PopupPlacement, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Popup(PopupPlacement, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Popup(
+    protected Element<TMsg> Popup(
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
@@ -338,10 +324,10 @@ public abstract partial class UiApp
             placement, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.Dialog(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.Dialog(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Dialog(
+    protected Element<TMsg> Dialog(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -352,10 +338,10 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.DragPreview(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.DragPreview(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> DragPreview(
+    protected Element<TMsg> DragPreview(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -366,9 +352,9 @@ public abstract partial class UiApp
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="Ui{Command}.DropGap(ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.DropGap(ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> DropGap(
+    protected Element<TMsg> DropGap(
         ElementId? id = null,
         Role? role = null,
         string? label = null,

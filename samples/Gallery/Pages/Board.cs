@@ -99,8 +99,9 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     private readonly KeyState _cardKey = new();
     private readonly GalleryApp _app = app;
 
-    // The drag in progress, if any: the window's.
-    private DragState Drag => _app.Drag;
+    // The drag in progress, if any: the window's, which a drop's command reads too, outside Render, where the
+    // page's own Drag (the render's) isn't there.
+    private new DragState Drag => _app.Drag;
 
     private void Seed()
     {

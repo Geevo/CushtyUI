@@ -14,7 +14,7 @@ public class HeldDragGivenUpTests
 
     private enum Act { Drag, Remove, Disable, Dialog, Close }
 
-    private sealed class PadApp : UiApp<Act>
+    private sealed class PadApp : ComponentApp<Act>
     {
         public readonly PointerDrag Pad = new();
         public readonly List<(DragPhase Phase, bool Cancelled)> Drags = [];
@@ -22,15 +22,15 @@ public class HeldDragGivenUpTests
         public bool Disabled;
         public bool DialogOpen;
 
-        protected override void Render(Ui<Act> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(16);
+            Root.Fill(Colors.Background).Pad(16);
             if (Shown)
             {
-                ui.Box()
+                Box()
                     .Id(1)
                     .Size(120, 60)
-                    .Fill(ui.Theme.Surface)
+                    .Fill(Colors.Surface)
                     .Label("Pad")
                     .Role(Role.Group)
                     .Disabled(Disabled)
@@ -39,9 +39,9 @@ public class HeldDragGivenUpTests
 
             if (DialogOpen)
             {
-                using (ui.Dialog().Id(2).OnDismiss(Act.Close).Label("Note"))
+                using (Dialog().Id(2).OnDismiss(Act.Close).Label("Note"))
                 {
-                    ui.Button("Close", Act.Close, id: 1);
+                    Button("Close", Act.Close, id: 1);
                 }
             }
         }

@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 /// A page whose clicks are commands, written as the generator writes them for <c>[Command]</c> methods (this project
 /// builds without it): a static delegate made once and the page it's called on.
 /// </summary>
-internal sealed class CommandApp : UiApp
+internal sealed class CommandApp : ComponentApp
 {
     public int Saves;
     public int Shown;
@@ -28,31 +28,31 @@ internal sealed class CommandApp : UiApp
     private void Show(int tab) => Shown = tab;
     private void ToggleError() => Error = !Error;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(16).Gap(8);
-        using (ui.Tabs().Label("Sections"))
+        Root.Pad(16).Gap(8);
+        using (Tabs().Label("Sections"))
         {
             for (int tab = 0; tab < 3; tab++)
             {
-                ui.Tab(Names[tab], tab == Shown, ShowCommand(tab)).Id(tab);
+                Tab(Names[tab], tab == Shown, ShowCommand(tab)).Id(tab);
             }
         }
 
         if (Error)
         {
-            ui.Text("The passwords don't match.");
+            Text("The passwords don't match.");
         }
 
-        ui.Button("Check", ToggleErrorCommand);
-        ui.Button("Save", SaveCommand);
+        Button("Check", ToggleErrorCommand);
+        Button("Save", SaveCommand);
     }
 
     private static readonly string[] Names = ["Profile", "Security", "Alerts"];
 }
 
 /// <summary>A page with a field given no command: what it shows is read from the field's state as it renders.</summary>
-internal sealed class QuietFieldApp : UiApp
+internal sealed class QuietFieldApp : ComponentApp
 {
     public readonly NumberState ItemsPerPage = new(25, 10, 200, 5);
     public readonly SliderState Volume = new(0, 100, value: 40, step: 1);
@@ -60,37 +60,37 @@ internal sealed class QuietFieldApp : UiApp
     public double ShownItemsPerPage;
     public float ShownVolume;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
         Renders++;
         ShownItemsPerPage = ItemsPerPage.Value;
         ShownVolume = Volume.Value;
-        ui.Root.Pad(16).Gap(8);
-        ui.NumberField(ItemsPerPage, label: "Items per page").Width(130);
-        ui.Slider(Volume, label: "Volume").Width(200);
+        Root.Pad(16).Gap(8);
+        NumberField(ItemsPerPage, label: "Items per page").Width(130);
+        Slider(Volume, label: "Volume").Width(200);
     }
 }
 
 /// <summary>
 /// A report of checksums: a table for its rows and columns, which keeps its own selection and sort, given no command.
 /// </summary>
-internal sealed class QuietTableApp : UiApp
+internal sealed class QuietTableApp : ComponentApp
 {
     public readonly TableState Checksums = new(new TableColumn("File", 160), new TableColumn("CRC32", 100));
     public int ShownSelected;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
         ShownSelected = Checksums.SelectedCount;
-        using (Element<Command> table = ui.Table(Checksums, 20, id: "checksums", label: "Checksums").Grow())
+        using (Element<Command> table = Table(Checksums, 20, id: "checksums", label: "Checksums").Grow())
         {
             VirtualWindow rows = table.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Checksums, row))
+                using (TableRow(Checksums, row))
                 {
-                    ui.Text($"file {row}.txt", id: 1);
-                    ui.Text("1c291ca3", id: 2);
+                    Text($"file {row}.txt", id: 1);
+                    Text("1c291ca3", id: 2);
                 }
             }
         }
@@ -101,7 +101,7 @@ internal sealed class QuietTableApp : UiApp
 /// A page whose commands do work off the app thread, as opening a file or asking a server would: one awaits it in an
 /// <c>async void</c> command, one starts a task it doesn't await and tracks it, one never finishes.
 /// </summary>
-internal sealed class BackgroundWorkApp : UiApp
+internal sealed class BackgroundWorkApp : ComponentApp
 {
     private static readonly Action<BackgroundWorkApp> OpenAction = static app => app.Open();
     private static readonly Action<BackgroundWorkApp> RefreshAction = static app => app.Refresh();
@@ -171,19 +171,19 @@ internal sealed class BackgroundWorkApp : UiApp
         Status = replace ? "Copied, notes.txt replaced" : "Copied";
     }
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(16).Gap(8);
-        ui.Button("Open", OpenCommand);
-        ui.Button("Refresh", RefreshCommand);
-        ui.Button("Hang", HangCommand);
-        ui.Button("Copy", CopyCommand);
+        Root.Pad(16).Gap(8);
+        Button("Open", OpenCommand);
+        Button("Refresh", RefreshCommand);
+        Button("Hang", HangCommand);
+        Button("Copy", CopyCommand);
         if (Question != null)
         {
-            ui.Button("Replace", ReplaceCommand);
+            Button("Replace", ReplaceCommand);
         }
 
-        ui.Text(Status);
+        Text(Status);
     }
 }
 
@@ -191,7 +191,7 @@ internal sealed class BackgroundWorkApp : UiApp
 /// A page whose command awaits: what it loads arrives on another thread, and the code after the await changes the
 /// page, as after loading from a server.
 /// </summary>
-internal sealed class AsyncCommandApp : UiApp
+internal sealed class AsyncCommandApp : ComponentApp
 {
     private static readonly Action<AsyncCommandApp> LoadAction = static app => app.Load();
 
@@ -212,12 +212,12 @@ internal sealed class AsyncCommandApp : UiApp
         _status = answer;
     }
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
         Shown = _status;
-        ui.Root.Pad(16).Gap(8);
-        ui.Button("Load", LoadCommand);
-        ui.Text(_status);
+        Root.Pad(16).Gap(8);
+        Button("Load", LoadCommand);
+        Text(_status);
     }
 }
 
@@ -225,7 +225,7 @@ internal sealed class AsyncCommandApp : UiApp
 /// A page whose timer awaits, as a search begun a moment after the last key is: what follows the await changes the
 /// page, on the app's thread, and the window renders it.
 /// </summary>
-internal sealed class TimedSearchApp : UiApp
+internal sealed class TimedSearchApp : ComponentApp
 {
     public readonly TaskCompletionSource<string> Found = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int AppThread = -1;
@@ -245,10 +245,10 @@ internal sealed class TimedSearchApp : UiApp
         _status = answer;
     }
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
         Shown = _status;
-        ui.Text(_status);
+        Text(_status);
     }
 }
 
@@ -283,16 +283,16 @@ internal sealed class InvitePage(UiApp app)
     }
 }
 
-internal sealed class InviteApp : UiApp
+internal sealed class InviteApp : ComponentApp
 {
     public readonly InvitePage Page;
 
     public InviteApp() => Page = new InvitePage(this);
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(16).Gap(8);
-        Page.Render(ui);
+        Root.Pad(16).Gap(8);
+        Page.Render(CurrentUi);
     }
 }
 

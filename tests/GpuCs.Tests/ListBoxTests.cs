@@ -14,36 +14,36 @@ public readonly record struct PickMsg(int Row);
 /// </summary>
 public class ListBoxTests
 {
-    internal sealed class ListApp(int count, bool virtualize) : UiApp<PickMsg>
+    internal sealed class ListApp(int count, bool virtualize) : ComponentApp<PickMsg>
     {
         public int Selected;
         public int Picks;
 
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).Gap(8);
-            ui.Button("Before", new PickMsg(-2)).Id(1);
-            Element<PickMsg> list = ui.ListBox().Id(2).Label("Orders").Height(200);
+            Root.Pad(20).Gap(8);
+            Button("Before", new PickMsg(-2)).Id(1);
+            Element<PickMsg> list = ListBox().Id(2).Label("Orders").Height(200);
             if (virtualize)
             {
                 list.Virtualize(count, 32).Scrollbars();
             }
 
-            using (ui.Open(list))
+            using (Within(list))
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int i = virtualize ? rows.First : 0; i < (virtualize ? rows.End : count); i++)
                 {
-                    using (ui.ListItem(i == Selected, new PickMsg(i))
+                    using (ListItem(i == Selected, new PickMsg(i))
                         .Id(i)
                         .Height(virtualize ? 32 : float.NaN))
                     {
-                        ui.Text($"Order {i}");
+                        Text($"Order {i}");
                     }
                 }
             }
 
-            ui.Button("After", new PickMsg(-1)).Id(3);
+            Button("After", new PickMsg(-1)).Id(3);
         }
 
         protected override void Update(UiContext ui, PickMsg message)

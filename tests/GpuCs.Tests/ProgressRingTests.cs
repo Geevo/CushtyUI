@@ -8,23 +8,23 @@ namespace GpuCs.Tests;
 // going from one end's to the other's along it, leaves its inside clear for what it holds, and springs to a new value.
 public class ProgressRingTests
 {
-    private sealed class RingApp : UiApp<SubMsg>
+    private sealed class RingApp : ComponentApp<SubMsg>
     {
         public float Value = 0.5f;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
             var red = new ColorF(1, 0, 0, 1);
             var blue = new ColorF(0, 0, 1, 1);
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(50);
-            using (ui.ProgressRing(Value, 20, red, blue, label: "Done")
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(50);
+            using (ProgressRing(Value, 20, red, blue, label: "Done")
                 .Width(200).Height(200)
                 .Border(20, new ColorF(0, 1, 0, 1)))
             {
-                ui.Text("50 %");
+                Text("50 %");
             }
 
-            ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("More");
+            Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("More");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

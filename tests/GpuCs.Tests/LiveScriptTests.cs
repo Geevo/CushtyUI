@@ -11,33 +11,33 @@ public class LiveScriptTests
 {
     internal readonly record struct LMsg(int Id);
 
-    private sealed class ListApp : UiApp<LMsg>
+    private sealed class ListApp : ComponentApp<LMsg>
     {
-        public readonly TextEditor Field = new(64);
-        protected override void Render(Ui<LMsg> ui)
+        public readonly TextEditor Editor = new(64);
+        protected override void Render()
         {
-            ui.Root.Pad(10).Gap(10);
-            ui.TextField(Field, "Field").Id(1).Width(300);
-            using var list = ui.Column().Id(2).Role(Role.List).Label("Rows")
+            Root.Pad(10).Gap(10);
+            TextField(Editor, "Field").Id(1).Width(300);
+            using var list = Column().Id(2).Role(Role.List).Label("Rows")
                 .Height(300).Virtualize(1000, 30).Scrollbars();
             VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
-                ui.Text($"Row {i}").Id(i).Height(30);
+                Text($"Row {i}").Id(i).Height(30);
             }
         }
         protected override void Update(UiContext ui, LMsg msg) { }
     }
 
-    internal sealed class FarApp : UiApp<LMsg>
+    internal sealed class FarApp : ComponentApp<LMsg>
     {
         public int Clicks;
-        protected override void Render(Ui<LMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).Height(300).Scroll())
+            using (Column().Id(1).Height(300).Scroll())
             {
-                ui.Box().Id(1).Height(1500).Role(Role.Decoration);
-                ui.Button("Far", new LMsg(1)).Id(2);
+                Box().Id(1).Height(1500).Role(Role.Decoration);
+                Button("Far", new LMsg(1)).Id(2);
             }
         }
         protected override void Update(UiContext ui, LMsg msg) => Clicks++;
@@ -81,7 +81,7 @@ public class LiveScriptTests
             """click "Field"; type "ab\b" 0.09; measure; wheel "Rows" 1 dy=40 flip=10; wait 1; quit""");
         int resets = Run(host, app, script);
 
-        await Assert.That(app.Field.Text.ToString()).IsEqualTo("a");
+        await Assert.That(app.Editor.Text.ToString()).IsEqualTo("a");
         await Assert.That(Shows(host, "Row 0")).IsFalse(); // 60 ticks of 40 px: far down the list
         await Assert.That(resets).IsEqualTo(1);
         await Assert.That(host.QuitRequested).IsTrue();
@@ -186,7 +186,7 @@ public class LiveScriptTests
 }
 
 // A quick command and a slow one, whose render after is slow too.
-internal sealed partial class SlowWorkPage : UiApp
+internal sealed partial class SlowWorkPage : ComponentApp
 {
     public int Quick;
     private bool _heavy;
@@ -205,15 +205,15 @@ internal sealed partial class SlowWorkPage : UiApp
         _heavy = true;
     }
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(10).Gap(10);
+        Root.Pad(10).Gap(10);
         if (_heavy)
         {
             Thread.Sleep(30);
         }
 
-        ui.Button("Quick", QuickOneCommand, id: 1);
-        ui.Button("Slow", SlowCommand, id: 2);
+        Button("Quick", QuickOneCommand, id: 1);
+        Button("Slow", SlowCommand, id: 2);
     }
 }

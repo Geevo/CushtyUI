@@ -270,15 +270,15 @@ public class MotionTests
         host.PointerUp(x + 40, y);
     }
 
-    private sealed class NotesApp : UiApp<SMsg>
+    private sealed class NotesApp : ComponentApp<SMsg>
     {
         public readonly TextEditor Notes = new(2048) { Multiline = true };
-        protected override void Render(Ui<SMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column().Id(1).Width(320).Pad(16).Gap(12))
+            using (Column().Id(1).Width(320).Pad(16).Gap(12))
             {
-                ui.TextField(Notes, "Notes").Id(1);
-                ui.Text("Below").Id(2);
+                TextField(Notes, "Notes").Id(1);
+                Text("Below").Id(2);
             }
         }
         protected override void Update(UiContext ui, SMsg message) { }

@@ -14,17 +14,17 @@ public class ShortcutScopeTests
 {
     private enum Pane { Left, Right }
 
-    private sealed class PanesApp : UiApp<Pane>
+    private sealed class PanesApp : ComponentApp<Pane>
     {
         public readonly List<Pane> Found = [];
         public readonly TextEditor RightField = new("");
 
-        protected override void Render(Ui<Pane> ui)
+        protected override void Render()
         {
-            using (ui.Row().Pad(8).Gap(8))
+            using (Row().Pad(8).Gap(8))
             {
-                PaneOf(ui, Pane.Left, "Left notes");
-                PaneOf(ui, Pane.Right, "Right notes");
+                PaneOf(CurrentUi, Pane.Left, "Left notes");
+                PaneOf(CurrentUi, Pane.Right, "Right notes");
             }
         }
 
@@ -65,15 +65,15 @@ public class ShortcutScopeTests
         await Assert.That(host.Check().Count(problem => problem.Code == "shortcut")).IsEqualTo(0);
     }
 
-    private sealed class ClashApp : UiApp<int>
+    private sealed class ClashApp : ComponentApp<int>
     {
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            using (ui.Row().Pad(8).Gap(8))
+            using (Row().Pad(8).Gap(8))
             {
-                ui.Button("Save", 1).Shortcut(Keys.S, KeyModifiers.Ctrl);
-                ui.Button("Save all", 2).Shortcut(Keys.S, KeyModifiers.Ctrl);
-                ui.Button("Find", 3).Shortcut(Keys.F, KeyModifiers.Ctrl);
+                Button("Save", 1).Shortcut(Keys.S, KeyModifiers.Ctrl);
+                Button("Save all", 2).Shortcut(Keys.S, KeyModifiers.Ctrl);
+                Button("Find", 3).Shortcut(Keys.F, KeyModifiers.Ctrl);
             }
         }
 

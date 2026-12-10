@@ -12,7 +12,7 @@ namespace GpuCs.Tests;
 public readonly record struct FieldsMsg(int Kind);
 
 // Fields together: a number, a decimal, a password, a date and a colour, in a form.
-internal sealed class FieldsApp : UiApp<FieldsMsg>
+internal sealed class FieldsApp : ComponentApp<FieldsMsg>
 {
     public const int Width = 560, Height = 520;
     public static readonly CultureInfo Culture = MondayFirst();
@@ -38,42 +38,42 @@ internal sealed class FieldsApp : UiApp<FieldsMsg>
         return culture;
     }
 
-    protected override void Render(Ui<FieldsMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12))
+        Root.Fill(Colors.Background).Pad(24);
+        using (Column().Id(1).Gap(12))
         {
-            using (Field(ui, 1, "Quantity"))
+            using (Field(CurrentUi, 1, "Quantity"))
             {
-                ui.NumberField(Quantity, new FieldsMsg(1)).Id(2).Width(120).Label("Quantity");
+                NumberField(Quantity, new FieldsMsg(1)).Id(2).Width(120).Label("Quantity");
             }
 
-            using (Field(ui, 2, "Price"))
+            using (Field(CurrentUi, 2, "Price"))
             {
-                ui.NumberField(Price, new FieldsMsg(2)).Id(2).Width(140).Label("Price");
+                NumberField(Price, new FieldsMsg(2)).Id(2).Width(140).Label("Price");
             }
 
-            using (Field(ui, 3, "Password"))
+            using (Field(CurrentUi, 3, "Password"))
             {
-                ui.PasswordField(Password, "Required", Revealed, new FieldsMsg(3)).Id(2).Width(220).Label("Password");
+                PasswordField(Password, "Required", Revealed, new FieldsMsg(3)).Id(2).Width(220).Label("Password");
             }
 
-            using (Field(ui, 4, "Start date"))
+            using (Field(CurrentUi, 4, "Start date"))
             {
-                ui.DateField(Start, new FieldsMsg(4)).Id(2).Width(180).Label("Start date");
+                DateField(Start, new FieldsMsg(4)).Id(2).Width(180).Label("Start date");
             }
 
-            using (Field(ui, 5, "Accent"))
+            using (Field(CurrentUi, 5, "Accent"))
             {
-                ui.ColorField(Accent, new FieldsMsg(5)).Id(2).Width(160).Label("Accent");
+                ColorField(Accent, new FieldsMsg(5)).Id(2).Width(160).Label("Accent");
             }
         }
 
         if (Asking)
         {
-            using (ui.Dialog(id: 2, label: "Saving"))
+            using (Dialog(id: 2, label: "Saving"))
             {
-                ui.Button("Done", new FieldsMsg(6)).Id(1);
+                Button("Done", new FieldsMsg(6)).Id(1);
             }
         }
     }
@@ -866,14 +866,14 @@ public class FieldsTests
 
 // A password field that appears in an open dialog and is focused by its key, with a change message on each edit.
 // A date field alone, in a culture of the app's choosing.
-internal sealed class CalendarApp(DateState date) : UiApp<FieldsMsg>
+internal sealed class CalendarApp(DateState date) : ComponentApp<FieldsMsg>
 {
     public readonly DateState Date = date;
 
-    protected override void Render(Ui<FieldsMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        ui.DateField(Date, new FieldsMsg(4)).Id(1).Width(180).Label("Day");
+        Root.Fill(Colors.Background).Pad(24);
+        DateField(Date, new FieldsMsg(4)).Id(1).Width(180).Label("Day");
     }
 
     protected override void Update(UiContext ui, FieldsMsg message)
@@ -881,18 +881,18 @@ internal sealed class CalendarApp(DateState date) : UiApp<FieldsMsg>
     }
 }
 
-internal sealed class AskPasswordApp : UiApp<FieldsMsg>
+internal sealed class AskPasswordApp : ComponentApp<FieldsMsg>
 {
     public readonly TextEditor Password = new();
     public int Changes;
     public bool Wrong;
 
-    protected override void Render(Ui<FieldsMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(12);
-        ui.Button("Ask", new FieldsMsg(1), id: "ask");
+        Root.Fill(Colors.Background).Pad(20).Gap(12);
+        Button("Ask", new FieldsMsg(1), id: "ask");
         string? error = Wrong ? "Wrong password" : null;
-        ui.PasswordField(Password, id: "password", label: "Password")
+        PasswordField(Password, id: "password", label: "Password")
             .Width(220)
             .OnChange(new FieldsMsg(2)).Error(error);
     }

@@ -343,37 +343,37 @@ public class LayoutTests
         await Assert.That(app.ChartWidth).IsEqualTo(380f);
     }
 
-    internal sealed class FitApp : UiApp<SubMsg>
+    internal sealed class FitApp : ComponentApp<SubMsg>
     {
         public float ChartWidth, BoxWidth = 300;
         public RectF Laid(string key) => Tree.TryGetLaidOutBounds(key, out RectF bounds) ? bounds : default;
         public bool Sideways;
-        public readonly TableState Table = new(new TableColumn("Name", 200, 80), new TableColumn("Size", 100, 60),
+        public readonly TableState TableState = new(new TableColumn("Name", 200, 80), new TableColumn("Size", 100, 60),
             new TableColumn("Kind", 100, 60));
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            Table.ScrollSideways = Sideways;
-            ui.Root.Fill(ui.Theme.Background).Pad(10).Gap(10);
+            TableState.ScrollSideways = Sideways;
+            Root.Fill(Colors.Background).Pad(10).Gap(10);
             // A label that grows to push the price to the end, in a box too narrow for both.
-            using (ui.Row().Id(1).Width(BoxWidth).Gap(8))
+            using (Row().Id(1).Width(BoxWidth).Gap(8))
             {
-                ui.Text("Estimated cost").Id("label").Grow();
-                ui.Text("$1,831.70").Id("price");
+                Text("Estimated cost").Id("label").Grow();
+                Text("$1,831.70").Id("price");
             }
 
-            ui.Box().Id("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
-            using (ui.Column().Id(3).Width(BoxWidth).Height(120))
-            using (Element<SubMsg> grid = ui.Table(Table, 3, new SubMsg(2)).Id(1).Label("Files"))
+            Box().Id("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
+            using (Column().Id(3).Width(BoxWidth).Height(120))
+            using (Element<SubMsg> grid = Table(TableState, 3, new SubMsg(2)).Id(1).Label("Files"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        ui.Text($"n{row}").Id(1);
-                        ui.Text($"s{row}").Id(2);
-                        ui.Text($"k{row}").Id(3);
+                        Text($"n{row}").Id(1);
+                        Text($"s{row}").Id(2);
+                        Text($"k{row}").Id(3);
                     }
                 }
             }

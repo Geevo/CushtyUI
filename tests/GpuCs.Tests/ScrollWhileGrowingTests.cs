@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 /// </summary>
 public class ScrollWhileGrowingTests
 {
-    private sealed class StreamingChat : UiApp<SubMsg>
+    private sealed class StreamingChat : ComponentApp<SubMsg>
     {
         public const float ListHeight = 300;
         public readonly List<string> Messages = [];
@@ -27,17 +27,17 @@ public class ScrollWhileGrowingTests
             Rows.Reset(Messages.Count);
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (var list = ui.Column().Id("chat").Role(Role.List).Label("Chat")
+            Root.Fill(Colors.Background);
+            using (var list = Column().Id("chat").Role(Role.List).Label("Chat")
                 .Width(300).Height(ListHeight).Gap(4)
                 .Virtualize(Rows, new SubMsg(0)).Scrollbars())
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 for (int i = rows.First; i < rows.End; i++)
                 {
-                    ui.Text(Messages[i]).Id(i).Wrap();
+                    Text(Messages[i]).Id(i).Wrap();
                 }
             }
         }

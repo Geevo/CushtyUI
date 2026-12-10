@@ -30,16 +30,16 @@ public class ToggleTests
         KnobOff = ColorF.FromRgb(0x0000ff),
     };
 
-    internal sealed class SwitchApp : UiApp<SwitchMsg>
+    internal sealed class SwitchApp : ComponentApp<SwitchMsg>
     {
         public bool On = true;
 
-        protected override void Render(Ui<SwitchMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ColorF.FromRgb(0xffffff));
-            using (ui.Row(id: "row").Pad(20))
+            Root.Fill(ColorF.FromRgb(0xffffff));
+            using (Row(id: "row").Pad(20))
             {
-                ui.Switch(On, new SwitchMsg(1), id: "switch", label: "Grouping", style: Small);
+                Switch(On, new SwitchMsg(1), id: "switch", label: "Grouping", style: Small);
             }
         }
 
@@ -112,17 +112,17 @@ public class ToggleTests
         await Assert.That(sink.Creates).IsEqualTo(0);
     }
 
-    private sealed class WarningApp : UiApp<SwitchMsg>
+    private sealed class WarningApp : ComponentApp<SwitchMsg>
     {
-        protected override void Render(Ui<SwitchMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ColorF.FromRgb(0xffffff));
+            Root.Fill(ColorF.FromRgb(0xffffff));
             ColorF warning = ColorF.FromRgb(0xff0000);
-            using (ui.Column(id: "column").Pad(20).Gap(8))
+            using (Column(id: "column").Pad(20).Gap(8))
             {
-                ui.Checkbox("Replace the file", true, new SwitchMsg(1), id: "replace").TextColor(warning);
-                ui.Radio("Replace the file", true, new SwitchMsg(2), id: "radio").TextColor(warning);
-                ui.Switch("Replace the file", true, new SwitchMsg(3), id: "switch").TextColor(warning);
+                Checkbox("Replace the file", true, new SwitchMsg(1), id: "replace").TextColor(warning);
+                Radio("Replace the file", true, new SwitchMsg(2), id: "radio").TextColor(warning);
+                Switch("Replace the file", true, new SwitchMsg(3), id: "switch").TextColor(warning);
             }
         }
 

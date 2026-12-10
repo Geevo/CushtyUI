@@ -8,32 +8,32 @@ namespace GpuCs.Tests;
 // such an element does too. It is still drawn and read, and taking hits again blocks the control again.
 public class HitTestTests
 {
-    private sealed class ShadeApp : UiApp<SubMsg>
+    private sealed class ShadeApp : ComponentApp<SubMsg>
     {
         public bool ShadeTakesHits;
         public bool ShadeHoldsABox;
         public bool ShadeIsClear;
         public int Clicks;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            Theme theme = ui.Theme;
+            Theme theme = Colors;
             ColorF? shade = ShadeIsClear ? null : theme.Scrim;
-            ui.Root.AlignItems(Align.Start);
-            using (ui.Column(id: 1).Width(200).Height(60))
+            Root.AlignItems(Align.Start);
+            using (Column(id: 1).Width(200).Height(60))
             {
-                ui.Box(id: 1, role: Role.Button, label: "Save")
+                Box(id: 1, role: Role.Button, label: "Save")
                     .Width(200).Height(60)
                     .Fill(theme.AccentFill)
                     .OnClick(new SubMsg(1));
-                using (ui.Column(id: 2, role: Role.Status, label: "3 new")
+                using (Column(id: 2, role: Role.Status, label: "3 new")
                     .Width(200).Height(60).Absolute(0, 0)
                     .Fill(shade)
                     .HitTest(ShadeTakesHits))
                 {
                     if (ShadeHoldsABox)
                     {
-                        ui.Box(id: 1).Width(200).Height(60).Fill(shade);
+                        Box(id: 1).Width(200).Height(60).Fill(shade);
                     }
                 }
             }
@@ -46,25 +46,25 @@ public class HitTestTests
     }
 
     // A styled paragraph lying over a button, its spans kept from render to render once given.
-    private sealed class StyledShadeApp : UiApp<SubMsg>
+    private sealed class StyledShadeApp : ComponentApp<SubMsg>
     {
         private static readonly StyledText Note = new("three new mails here", [new(0, 5, 0), new(10, 5, 1)]);
 
         public bool NoteTakesHits = true;
         public int Clicks;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            Theme theme = ui.Theme;
+            Theme theme = Colors;
             ReadOnlySpan<SpanLook> looks = [new(theme.Accent), new(Bold: true)];
-            ui.Root.AlignItems(Align.Start);
-            using (ui.Column(id: 1).Width(200).Height(60))
+            Root.AlignItems(Align.Start);
+            using (Column(id: 1).Width(200).Height(60))
             {
-                ui.Box(id: 1, role: Role.Button, label: "Save")
+                Box(id: 1, role: Role.Button, label: "Save")
                     .Width(200).Height(60)
                     .Fill(theme.AccentFill)
                     .OnClick(new SubMsg(1));
-                ui.Paragraph(Note, looks, id: 2)
+                Paragraph(Note, looks, id: 2)
                     .Width(200).Height(60).Absolute(0, 0)
                     .HitTest(NoteTakesHits);
             }

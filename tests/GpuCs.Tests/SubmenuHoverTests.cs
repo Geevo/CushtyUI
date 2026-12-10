@@ -9,31 +9,31 @@ public class SubmenuHoverTests
     private static readonly string[] Subs = ["Size", "Align", "Colour"];
 
     // An open menu of three submenus side by side and a plain item; one submenu open at a time, by index.
-    private sealed class SubsApp : UiApp<SubMsg>
+    private sealed class SubsApp : ComponentApp<SubMsg>
     {
         public int Sub = -1, Opens, Closes;
         public string Inside = "Inside";
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column().Id(1).Absolute(20, 20).Size(80, 28))
-            using (ui.Menu().Id(2).OnDismiss(new SubMsg(2)))
+            Root.Fill(Colors.Background);
+            using (Column().Id(1).Absolute(20, 20).Size(80, 28))
+            using (Menu().Id(2).OnDismiss(new SubMsg(2)))
             {
                 for (int i = 0; i < Subs.Length; i++)
                 {
-                    using (ui.SubMenu(Subs[i], Sub == i, new SubMsg(Sub == i ? 0 : 1, i)).Id(i + 1))
+                    using (SubMenu(Subs[i], Sub == i, new SubMsg(Sub == i ? 0 : 1, i)).Id(i + 1))
                     {
                         if (Sub == i)
                         {
-                            using (ui.Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)))
+                            using (Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)))
                             {
-                                ui.MenuItem(Inside, new SubMsg(2)).Id(1);
+                                MenuItem(Inside, new SubMsg(2)).Id(1);
                             }
                         }
                     }
                 }
 
-                ui.MenuItem("Plain", new SubMsg(2)).Id(9);
+                MenuItem("Plain", new SubMsg(2)).Id(9);
             }
         }
         protected override void Update(UiContext ui, SubMsg message)

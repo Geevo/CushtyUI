@@ -9,10 +9,10 @@ namespace GpuCs.Tests;
 
 public readonly record struct TableMsg(int Kind);
 
-internal sealed class TableApp : UiApp<TableMsg>
+internal sealed class TableApp : ComponentApp<TableMsg>
 {
     public const int Width = 480, Height = 320;
-    public readonly TableState Table = new(
+    public readonly TableState TableState = new(
         new TableColumn("Name", 180),
         new TableColumn("Size", 100, Align: TextAlign.End),
         new TableColumn("Kind", 120, Sortable: false));
@@ -23,24 +23,24 @@ internal sealed class TableApp : UiApp<TableMsg>
     public int FocusOnActivate = -1; // an Enter opens a folder: the app chooses this row of what it lists
     public ElementTree<TableMsg> AppTree => Tree;
 
-    protected override void Render(Ui<TableMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Pad(8))
+        Root.Fill(Colors.Background);
+        using (Row().Id(1).Pad(8))
         {
-            ui.Button("Before", new TableMsg(9)).Id(1);
+            Button("Before", new TableMsg(9)).Id(1);
         }
 
-        using (Element<TableMsg> grid = ui.Table(Table, Count, new TableMsg(1)).Id(2).Label("Files"))
+        using (Element<TableMsg> grid = Table(TableState, Count, new TableMsg(1)).Id(2).Label("Files"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row))
+                using (TableRow(TableState, row))
                 {
-                    ui.Text(Name(row)).Id(1);
-                    ui.Text(Size(row)).Id(2);
-                    ui.Text("File").Id(3);
+                    Text(Name(row)).Id(1);
+                    Text(Size(row)).Id(2);
+                    Text("File").Id(3);
                 }
             }
         }
@@ -57,26 +57,26 @@ internal sealed class TableApp : UiApp<TableMsg>
             return;
         }
 
-        Last = Table.Action;
-        if (Table.Action == TableAction.Sort)
+        Last = TableState.Action;
+        if (TableState.Action == TableAction.Sort)
         {
             Sorts++;
         }
 
-        if (Table.Action == TableAction.Resize)
+        if (TableState.Action == TableAction.Resize)
         {
             Resizes++;
         }
 
-        if (Table.Action == TableAction.Activate)
+        if (TableState.Action == TableAction.Activate)
         {
-            Activated = Table.Target;
+            Activated = TableState.Target;
             if (FocusOnActivate >= 0)
             {
-                Table.ClearSelection();
-                Table.Select(FocusOnActivate);
-                Table.FocusRow = FocusOnActivate;
-                Table.Anchor = FocusOnActivate;
+                TableState.ClearSelection();
+                TableState.Select(FocusOnActivate);
+                TableState.FocusRow = FocusOnActivate;
+                TableState.Anchor = FocusOnActivate;
             }
         }
     }
@@ -84,24 +84,24 @@ internal sealed class TableApp : UiApp<TableMsg>
 
 // A table keyed by name: a button selects its last row, scrolls to it and focuses the table, as a page's type-ahead
 // would.
-internal sealed class KeyedTableApp : UiApp<TableMsg>
+internal sealed class KeyedTableApp : ComponentApp<TableMsg>
 {
     public const int Rows = 500;
-    public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+    public readonly TableState TableState = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
 
-    protected override void Render(Ui<TableMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        ui.Button("Last", new TableMsg(2)).Id("last");
-        using (Element<TableMsg> grid = ui.Table(Table, Rows, new TableMsg(1)).Id("files").Label("Files"))
+        Root.Fill(Colors.Background);
+        Button("Last", new TableMsg(2)).Id("last");
+        using (Element<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("files").Label("Files"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row))
+                using (TableRow(TableState, row))
                 {
-                    ui.Text(TableApp.Name(row)).Id(1);
-                    ui.Text(TableApp.Size(row)).Id(2);
+                    Text(TableApp.Name(row)).Id(1);
+                    Text(TableApp.Size(row)).Id(2);
                 }
             }
         }
@@ -114,43 +114,43 @@ internal sealed class KeyedTableApp : UiApp<TableMsg>
             return;
         }
 
-        Table.ClearSelection();
-        Table.Select(Rows - 1);
-        Table.FocusRow = Rows - 1;
+        TableState.ClearSelection();
+        TableState.Select(Rows - 1);
+        TableState.FocusRow = Rows - 1;
         ScrollToRow("files", Rows - 1);
         Focus("files");
     }
 }
 
 // A table of 300 fruit, sixty of each, that selects a row by the name typed on it.
-internal sealed class TypeAheadTableApp : UiApp<TableMsg>
+internal sealed class TypeAheadTableApp : ComponentApp<TableMsg>
 {
     public const int Rows = 300;
     private static readonly string[] Fruit = ["apple", "banana", "cherry", "citrus", "date"];
     private static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"{Fruit[row / 60]} {row}")];
-    public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+    public readonly TableState TableState = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
     public readonly List<TableAction> Actions = [];
     public int Heard;
 
     public TypeAheadTableApp()
     {
-        Table.TypeAhead = row => Names[row];
+        TableState.TypeAhead = row => Names[row];
     }
 
     public static string Name(int row) => Names[row];
 
-    protected override void Render(Ui<TableMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (Element<TableMsg> grid = ui.Table(Table, Rows, new TableMsg(1)).Id("fruit").Label("Fruit"))
+        Root.Fill(Colors.Background);
+        using (Element<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("fruit").Label("Fruit"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row))
+                using (TableRow(TableState, row))
                 {
-                    ui.Text(Names[row]).Id(1);
-                    ui.Text(TableApp.Size(row)).Id(2);
+                    Text(Names[row]).Id(1);
+                    Text(TableApp.Size(row)).Id(2);
                 }
             }
         }
@@ -159,28 +159,28 @@ internal sealed class TypeAheadTableApp : UiApp<TableMsg>
     protected override void Update(UiContext ctx, TableMsg msg)
     {
         Heard++;
-        Actions.Add(Table.Action);
+        Actions.Add(TableState.Action);
     }
 }
 
 // A table whose odd rows are striped with a fill of the page's own.
-internal sealed class StripedTableApp : UiApp<TableMsg>
+internal sealed class StripedTableApp : ComponentApp<TableMsg>
 {
-    public readonly TableState Table = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
+    public readonly TableState TableState = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
 
-    protected override void Render(Ui<TableMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (Element<TableMsg> grid = ui.Table(Table, 20, new TableMsg(1)).Id("files").Label("Files"))
+        Root.Fill(Colors.Background);
+        using (Element<TableMsg> grid = Table(TableState, 20, new TableMsg(1)).Id("files").Label("Files"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                ColorF? stripe = row % 2 == 1 ? ui.Theme.Accent : null;
-                using (ui.TableRow(Table, row).Fill(stripe))
+                ColorF? stripe = row % 2 == 1 ? Colors.Accent : null;
+                using (TableRow(TableState, row).Fill(stripe))
                 {
-                    ui.Text(TableApp.Name(row)).Id(1);
-                    ui.Text(TableApp.Size(row)).Id(2);
+                    Text(TableApp.Name(row)).Id(1);
+                    Text(TableApp.Size(row)).Id(2);
                 }
             }
         }
@@ -192,10 +192,10 @@ internal sealed class StripedTableApp : UiApp<TableMsg>
 }
 
 // Six columns wider than the window, some with minimums near their widths, as a file search's are.
-internal sealed class NarrowTableApp : UiApp<TableMsg>
+internal sealed class NarrowTableApp : ComponentApp<TableMsg>
 {
     public const int Width = 560;
-    public readonly TableState Table = new(
+    public readonly TableState TableState = new(
         new TableColumn("Name", 300, 120),
         new TableColumn("Location", 220, 64),
         new TableColumn("Size", 96, 60),
@@ -203,19 +203,19 @@ internal sealed class NarrowTableApp : UiApp<TableMsg>
         new TableColumn("Modified", 168, 90),
         new TableColumn("Type", 160, 70));
 
-    protected override void Render(Ui<TableMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (Element<TableMsg> grid = ui.Table(Table, 3, new TableMsg(1)).Id("found").Label("Found"))
+        Root.Fill(Colors.Background);
+        using (Element<TableMsg> grid = Table(TableState, 3, new TableMsg(1)).Id("found").Label("Found"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
             {
-                using (ui.TableRow(Table, row))
+                using (TableRow(TableState, row))
                 {
                     for (int column = 0; column < 6; column++)
                     {
-                        ui.Text("x").Id(column);
+                        Text("x").Id(column);
                     }
                 }
             }
@@ -262,15 +262,15 @@ public class TableTests
 
         host.Click("Size", Role.ColumnHeader);
         host.Settle();
-        await Assert.That(app.Table.SortColumn).IsEqualTo(1);
-        await Assert.That(app.Table.SortDescending).IsFalse();
+        await Assert.That(app.TableState.SortColumn).IsEqualTo(1);
+        await Assert.That(app.TableState.SortDescending).IsFalse();
         await Assert.That(host.Find("Size", Role.ColumnHeader).Description).IsEqualTo("sorted ascending");
         host.Click("Size", Role.ColumnHeader);
         host.Settle();
-        await Assert.That(app.Table.SortDescending).IsTrue();
+        await Assert.That(app.TableState.SortDescending).IsTrue();
         host.Click("Kind", Role.ColumnHeader); // not sortable
         host.Settle();
-        await Assert.That(app.Table.SortColumn).IsEqualTo(1);
+        await Assert.That(app.TableState.SortColumn).IsEqualTo(1);
         await Assert.That(app.Sorts).IsEqualTo(2);
     }
 
@@ -282,17 +282,17 @@ public class TableTests
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         ClickRow(host, 1);
-        await Assert.That(app.Table.IsSelected(1)).IsTrue();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.IsSelected(1)).IsTrue();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
         await Assert.That(Row(host, 1).Is(SemanticState.Selected)).IsTrue();
         await Assert.That(Row(host, 1).Is(SemanticState.Focused)).IsTrue();
         ClickRow(host, 4, KeyModifiers.Shift);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(4);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(4);
         ClickRow(host, 2, KeyModifiers.Ctrl);
-        await Assert.That(app.Table.IsSelected(2)).IsFalse();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.IsSelected(2)).IsFalse();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
         ClickRow(host, 6);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
         ClickRow(host, 6, clicks: 2);
         await Assert.That(app.Activated).IsEqualTo(6);
     }
@@ -314,8 +314,8 @@ public class TableTests
         await Assert.That(Row(host, 3).Is(SemanticState.Focused)).IsFalse();
         host.Key(Keys.Down);
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(1);
-        await Assert.That(app.Table.IsSelected(1)).IsTrue();
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(1);
+        await Assert.That(app.TableState.IsSelected(1)).IsTrue();
     }
 
     [Test]
@@ -331,24 +331,24 @@ public class TableTests
         await Assert.That(Row(host, 0).Is(SemanticState.Focused)).IsTrue();
         host.Key(Keys.Down);
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(1);
-        await Assert.That(app.Table.IsSelected(1)).IsTrue();
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(1);
+        await Assert.That(app.TableState.IsSelected(1)).IsTrue();
         host.Key(Keys.Down, KeyModifiers.Shift);
         host.Key(Keys.Down, KeyModifiers.Shift);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
         host.Key(Keys.Down, KeyModifiers.Ctrl); // moves without selecting
         host.Key(Keys.Space, KeyModifiers.Ctrl); // and adds that row
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(4);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(4);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(4);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(4);
         host.Key(Keys.A, KeyModifiers.Ctrl);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(100_000);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(100_000);
         host.Key(Keys.End);
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(99_999);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(99_999);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
         SemanticNode last = Row(host, 99_999);
         await Assert.That(last.Is(SemanticState.Focused)).IsTrue();
         await Assert.That(last.Is(SemanticState.Visible)).IsTrue();
@@ -372,11 +372,11 @@ public class TableTests
         host.PointerDown(edge, y);
         host.PointerMove(edge + 40, y);
         host.Settle();
-        await Assert.That(app.Table.Widths[0]).IsEqualTo(220f);
+        await Assert.That(app.TableState.Widths[0]).IsEqualTo(220f);
         host.PointerMove(edge - 400, y); // not under the minimum
         host.PointerUp(edge - 400, y);
         host.Settle();
-        await Assert.That(app.Table.Widths[0]).IsEqualTo(40f);
+        await Assert.That(app.TableState.Widths[0]).IsEqualTo(40f);
         await Assert.That(host.Find("Name", Role.ColumnHeader).Bounds.Width).IsEqualTo(40f);
         await Assert.That(host.Find(TableApp.Name(0), Role.TableCell).Bounds.Width).IsLessThanOrEqualTo(40f);
         await Assert.That(app.Resizes).IsGreaterThan(0);
@@ -390,12 +390,12 @@ public class TableTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.Columns[0] = app.Table.Columns[0] with { Share = 1 };
+        app.TableState.Columns[0] = app.TableState.Columns[0] with { Share = 1 };
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode size = host.Find("Size", Role.ColumnHeader);
         float edge = size.Bounds.X + size.Bounds.Width - 3, y = size.Bounds.Y + size.Bounds.Height / 2;
-        float width = app.Table.Widths[1];
+        float width = app.TableState.Widths[1];
         host.PointerMove(edge, y);
         host.PointerDown(edge, y);
         foreach (int by in (int[])[8, 48, 68, 20])
@@ -407,12 +407,12 @@ public class TableTests
                 host.Advance(1.0 / 60);
             }
 
-            await Assert.That(app.Table.Widths[1]).IsEqualTo(width + by).Within(1);
+            await Assert.That(app.TableState.Widths[1]).IsEqualTo(width + by).Within(1);
         }
 
         host.PointerUp(edge + 20, y);
         host.Settle();
-        await Assert.That(app.Table.Widths[1]).IsEqualTo(width + 20).Within(1);
+        await Assert.That(app.TableState.Widths[1]).IsEqualTo(width + 20).Within(1);
     }
 
     // Narrower than its columns (400 px in a 300 px window), a table with ScrollSideways scrolls its rows sideways and
@@ -424,7 +424,7 @@ public class TableTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new TableApp();
-        app.Table.ScrollSideways = sideways;
+        app.TableState.ScrollSideways = sideways;
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 320, Fonts = fonts });
         host.Settle();
         float Left(int id) => host.Snapshot.TryGetBounds(id, out RectF bounds) ? bounds.X : float.NaN;
@@ -557,7 +557,7 @@ public class TableTests
             SemanticNode cell = host.Find(cells[column], Role.TableCell);
             await Assert.That(cell.Bounds.X).IsEqualTo(title.Bounds.X).Within(0.5f).Because(titles[column]);
             await Assert.That(cell.Bounds.Width).IsEqualTo(title.Bounds.Width).Within(0.5f).Because(titles[column]);
-            await Assert.That(title.Bounds.Width).IsGreaterThanOrEqualTo(app.Table.Columns[column].MinWidth)
+            await Assert.That(title.Bounds.Width).IsGreaterThanOrEqualTo(app.TableState.Columns[column].MinWidth)
                 .Because(titles[column]);
         }
 
@@ -631,8 +631,8 @@ public class TableTests
 
         host.Type("ci");
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(180);
-        await Assert.That(app.Table.IsSelected(180) && app.Table.SelectedCount == 1).IsTrue();
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(180);
+        await Assert.That(app.TableState.IsSelected(180) && app.TableState.SelectedCount == 1).IsTrue();
         await Assert.That(app.Heard).IsGreaterThan(heard);
         SemanticNode cell = host.Find(TypeAheadTableApp.Name(180), Role.TableCell);
         SemanticNode table = host.Find("Fruit", Role.Table);
@@ -650,13 +650,13 @@ public class TableTests
         host.Advance(0.2);
         host.Type("b");
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(61).Because("a letter again steps to the next it starts");
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(61).Because("a letter again steps to the next it starts");
         await Assert.That(host.Semantics().Any(node => node.Role == Role.Status && node.Name == "bb")).IsTrue();
 
         host.Advance(1.2);
         host.Type("zz");
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(61).Because("a name no row has leaves the row");
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(61).Because("a name no row has leaves the row");
     }
 
     // Ctrl+Shift+click adds the anchor's range to what is selected, as Explorer does, rather than replacing it; a
@@ -676,16 +676,16 @@ public class TableTests
         host.Click(Cell(3).X, Cell(3).Y, KeyModifiers.Ctrl);
         host.Click(Cell(5).X, Cell(5).Y, KeyModifiers.Ctrl | KeyModifiers.Shift);
         host.Settle();
-        string selected = string.Join(' ', Enumerable.Range(0, 8).Where(app.Table.IsSelected));
+        string selected = string.Join(' ', Enumerable.Range(0, 8).Where(app.TableState.IsSelected));
         await Assert.That(selected).IsEqualTo("0 3 4 5");
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(4);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(4);
 
         app.Actions.Clear();
         host.Click(Cell(7).X, Cell(7).Y, KeyModifiers.Ctrl, clicks: 1);
         host.Click(Cell(7).X, Cell(7).Y, KeyModifiers.Ctrl, clicks: 2);
         host.Settle();
         await Assert.That(app.Actions).Contains(TableAction.Activate);
-        await Assert.That(app.Table.IsSelected(7) && app.Table.IsSelected(0)).IsTrue()
+        await Assert.That(app.TableState.IsSelected(7) && app.TableState.IsSelected(0)).IsTrue()
             .Because("the second click of a Ctrl double click doesn't toggle the row off again");
 
         app.Actions.Clear();
@@ -713,7 +713,7 @@ public class TableTests
         var output = new StringWriter();
         int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
         await Assert.That(code).IsEqualTo(0).Because(output.ToString());
-        string selected = string.Join(' ', Enumerable.Range(0, 8).Where(app.Table.IsSelected));
+        string selected = string.Join(' ', Enumerable.Range(0, 8).Where(app.TableState.IsSelected));
         await Assert.That(selected).IsEqualTo("0 2 3 4");
     }
 
@@ -730,13 +730,13 @@ public class TableTests
         host.Settle();
         host.Click(TypeAheadTableApp.Name(0), Role.TableCell);
         host.Key(Keys.Space);
-        await Assert.That(app.Table.IsSelected(0)).IsTrue().Because("plain Space selects the row");
+        await Assert.That(app.TableState.IsSelected(0)).IsTrue().Because("plain Space selects the row");
 
-        app.Table.SpaceToggles = true;
+        app.TableState.SpaceToggles = true;
         host.Key(Keys.Space);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(0);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(0);
         host.Key(Keys.Space);
-        await Assert.That(app.Table.IsSelected(0) && app.Table.SelectedCount == 1).IsTrue();
+        await Assert.That(app.TableState.IsSelected(0) && app.TableState.SelectedCount == 1).IsTrue();
     }
 
     // A first letter looks from the row after the focused one, selected or not, so the row the table is on isn't
@@ -754,11 +754,11 @@ public class TableTests
         host.Click(first.X, first.Y);
         host.Click(first.X, first.Y, KeyModifiers.Ctrl); // deselected, still focused
         host.Settle();
-        await Assert.That(app.Table.SelectedCount == 0 && app.Table.FocusRow == 0).IsTrue();
+        await Assert.That(app.TableState.SelectedCount == 0 && app.TableState.FocusRow == 0).IsTrue();
 
         host.Type("a");
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(1);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(1);
     }
 
     // Type-ahead landing on a row out of view scrolls it to the middle of the table, not to its bottom edge.
@@ -776,19 +776,19 @@ public class TableTests
 
         host.Type("d");
         host.Settle();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(240);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(240);
         SemanticNode cell = host.Find(TypeAheadTableApp.Name(240), Role.TableCell);
         SemanticNode table = host.Find("Fruit", Role.Table);
         float header = host.Find("Name", Role.ColumnHeader).Bounds.Bottom;
         float middle = (header + table.Bounds.Bottom) / 2;
-        await Assert.That(Math.Abs(cell.Bounds.Center.Y - middle)).IsLessThan(app.Table.RowHeight);
+        await Assert.That(Math.Abs(cell.Bounds.Center.Y - middle)).IsLessThan(app.TableState.RowHeight);
 
         host.Type("x"); // "dx" names nothing; the row stays
         host.Advance(1.2);
         host.Type("d"); // the next date, in view already: no scroll
         host.Settle();
         float before = cell.Bounds.Y;
-        await Assert.That(app.Table.FocusRow).IsEqualTo(241);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(241);
         SemanticNode next = host.Find(TypeAheadTableApp.Name(240), Role.TableCell);
         await Assert.That(next.Bounds.Y).IsEqualTo(before).Because("a row in view isn't moved to the middle");
     }
@@ -820,9 +820,9 @@ public class TableTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new StripedTableApp();
-        app.Table.Reset(20);
-        app.Table.Select(0);
-        app.Table.Select(1);
+        app.TableState.Reset(20);
+        app.TableState.Select(0);
+        app.TableState.Select(1);
         using var striped = new HeadlessHost(
             app,
             new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });

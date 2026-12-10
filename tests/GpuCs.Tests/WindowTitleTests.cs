@@ -11,23 +11,23 @@ namespace GpuCs.Tests;
 // Forward keys, are one shortcut a page can take.
 public class WindowTitleTests
 {
-    private sealed class FolderApp : UiApp<SubMsg>
+    private sealed class FolderApp : ComponentApp<SubMsg>
     {
         public string? Folder = "Documents";
         public int Back;
         public int Forward;
         public readonly TextEditor Search = new();
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
             if (Folder != null)
             {
-                ui.WindowTitle(Folder);
+                WindowTitle(Folder);
             }
 
-            ui.Shortcut(Keys.BrowserBack, KeyModifiers.None, new SubMsg(1));
-            ui.Shortcut(Keys.BrowserForward, KeyModifiers.None, new SubMsg(2));
-            ui.TextField(Search, id: 1, label: "Search");
+            Shortcut(Keys.BrowserBack, KeyModifiers.None, new SubMsg(1));
+            Shortcut(Keys.BrowserForward, KeyModifiers.None, new SubMsg(2));
+            TextField(Search, id: 1, label: "Search");
         }
 
         protected override void Update(UiContext ui, SubMsg message)

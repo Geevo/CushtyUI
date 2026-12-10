@@ -13,7 +13,7 @@ public enum In : byte { Inner, Outer, Drag, Toggle, Step, Posted, Wheel, Twice }
 public readonly record struct InMsg(In Kind, string? Text = null);
 
 // Input hooks on plain boxes: tab order, key bubbling, a drag, steps and an expandable element.
-internal sealed class InputApp : UiApp<InMsg>
+internal sealed class InputApp : ComponentApp<InMsg>
 {
     public const int Width = 480, Height = 400;
     public readonly List<string> Log = [];
@@ -33,37 +33,37 @@ internal sealed class InputApp : UiApp<InMsg>
         protected override bool OnKey() => Key != Keys.F2;
     }
 
-    protected override void Render(Ui<InMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(16);
-        using (ui.Column().Id(1).Gap(8))
+        Root.Fill(Colors.Background).Pad(16);
+        using (Column().Id(1).Gap(8))
         {
-            using (ui.Row().Id(1).Gap(8))
+            using (Row().Id(1).Gap(8))
             {
-                Stop(ui, "Three").TabIndex(3);
-                Stop(ui, "One").TabIndex(1);
-                Stop(ui, "Plain").Focusable();
-                Stop(ui, "Skipped").TabIndex(-1);
-                Stop(ui, "Plain two").Focusable();
+                Stop(CurrentUi, "Three").TabIndex(3);
+                Stop(CurrentUi, "One").TabIndex(1);
+                Stop(CurrentUi, "Plain").Focusable();
+                Stop(CurrentUi, "Skipped").TabIndex(-1);
+                Stop(CurrentUi, "Plain two").Focusable();
             }
 
-            using (ui.Column().Id(2).Pad(8).OnKey(OuterKeys, new InMsg(In.Outer)))
+            using (Column().Id(2).Pad(8).OnKey(OuterKeys, new InMsg(In.Outer)))
             {
-                Stop(ui, "Inner").Focusable().OnKey(InnerKeys, new InMsg(In.Inner));
+                Stop(CurrentUi, "Inner").Focusable().OnKey(InnerKeys, new InMsg(In.Inner));
             }
 
-            ui.Box()
+            Box()
                 .Id(3)
                 .Size(120, 60)
-                .Fill(ui.Theme.Surface)
+                .Fill(Colors.Surface)
                 .Label("Pad")
                 .Role(Role.Group)
                 .OnDrag(Pad, new InMsg(In.Drag))
                 .OnWheel(Wheel, new InMsg(In.Wheel))
                 .OnDoubleClick(new InMsg(In.Twice))
                 .Cursor(PointerCursor.Crosshair);
-            Stop(ui, "More").Role(Role.Button).Expanded(Open).OnClick(new InMsg(In.Toggle));
-            ui.Box().Id(5).Size(120, 20).Label("Level").OnStep(Steps, new InMsg(In.Step)).Value(Level, 0, 10, 1);
+            Stop(CurrentUi, "More").Role(Role.Button).Expanded(Open).OnClick(new InMsg(In.Toggle));
+            Box().Id(5).Size(120, 20).Label("Level").OnStep(Steps, new InMsg(In.Step)).Value(Level, 0, 10, 1);
         }
     }
 
@@ -237,17 +237,17 @@ public class CustomInputTests
     }
 
     // A knob whose cursor says whether it's held, as a page draws one.
-    internal sealed class GrabApp : UiApp<int>
+    internal sealed class GrabApp : ComponentApp<int>
     {
         public readonly PointerDrag Knob = new();
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
             PointerCursor cursor = Knob.Held ? PointerCursor.Grabbing : PointerCursor.Grab;
-            ui.Root.Fill(ui.Theme.Background).Pad(40);
-            ui.Box(id: 1, role: Role.Slider, label: "Knob")
+            Root.Fill(Colors.Background).Pad(40);
+            Box(id: 1, role: Role.Slider, label: "Knob")
                 .Size(80)
-                .Fill(ui.Theme.Accent)
+                .Fill(Colors.Accent)
                 .OnDrag(Knob, 1).Cursor(cursor)
                 .Value(0, 0, 10, 1);
         }
@@ -275,25 +275,25 @@ public class CustomInputTests
     }
 
     // A click swaps the element under the pointer for another with a cursor of its own, in the same place.
-    internal sealed class SwapApp : UiApp<int>
+    internal sealed class SwapApp : ComponentApp<int>
     {
         public bool Swapped;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(40);
+            Root.Fill(Colors.Background).Pad(40);
             if (Swapped)
             {
-                ui.Box(id: 2, role: Role.Button, label: "After")
+                Box(id: 2, role: Role.Button, label: "After")
                     .Size(80)
-                    .Fill(ui.Theme.Accent)
+                    .Fill(Colors.Accent)
                     .Cursor(PointerCursor.Text);
             }
             else
             {
-                ui.Box(id: 1, role: Role.Button, label: "Before")
+                Box(id: 1, role: Role.Button, label: "Before")
                     .Size(80)
-                    .Fill(ui.Theme.Accent)
+                    .Fill(Colors.Accent)
                     .OnClick(1)
                     .Cursor(PointerCursor.Pointer);
             }
@@ -462,14 +462,14 @@ public class CustomInputTests
         await Assert.That(app.Received.ToString()).IsEqualTo("ls -l");
     }
 
-    internal sealed class TypingApp : UiApp<TerminalTests.TermMsg>
+    internal sealed class TypingApp : ComponentApp<TerminalTests.TermMsg>
     {
         public readonly TextState Typed = new();
         public readonly System.Text.StringBuilder Received = new();
 
-        protected override void Render(Ui<TerminalTests.TermMsg> ui)
+        protected override void Render()
         {
-            ui.Box(id: "surface", label: "Surface").Width(200).Height(100)
+            Box(id: "surface", label: "Surface").Width(200).Height(100)
                 .Focusable()
                 .OnText(Typed, new TerminalTests.TermMsg(1));
         }

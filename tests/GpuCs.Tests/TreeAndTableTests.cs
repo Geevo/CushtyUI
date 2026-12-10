@@ -10,12 +10,12 @@ namespace GpuCs.Tests;
 public readonly record struct ListsMsg(int Kind);
 
 // A tree of folders beside a 100,000-row table, in a splitter.
-internal sealed class ListsApp : UiApp<ListsMsg>
+internal sealed class ListsApp : ComponentApp<ListsMsg>
 {
     public const int Width = 720, Height = 400;
-    public readonly SplitState Split = new(200, 120, 160);
+    public readonly SplitState Panes = new(200, 120, 160);
     public readonly TreeState Folders = new();
-    public readonly TableState Table = new(
+    public readonly TableState TableState = new(
         new TableColumn("Name", 160),
         new TableColumn("Size", 90, Align: TextAlign.End),
         new TableColumn("Kind", 100, Sortable: false));
@@ -49,29 +49,29 @@ internal sealed class ListsApp : UiApp<ListsMsg>
         Rows[Count++] = new TreeRow("Gamma");
     }
 
-    protected override void Render(Ui<ListsMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        using (ui.Split(Split, new ListsMsg(1)).Id(1).Grow(1).Label("Panes"))
+        Root.Fill(Colors.Background);
+        using (Split(Panes, new ListsMsg(1)).Id(1).Grow(1).Label("Panes"))
         {
-            using (ui.Column().Id(1).Fill(ui.Theme.Surface))
+            using (Column().Id(1).Fill(Colors.Surface))
             {
-                ui.TreeView(Folders, Rows, Count, new ListsMsg(2)).Id(1).Label("Folders");
+                TreeView(Folders, Rows, Count, new ListsMsg(2)).Id(1).Label("Folders");
             }
 
-            using (ui.Column().Id(2))
-            using (Element<ListsMsg> grid = ui.Table(Table, TableApp.Rows, new ListsMsg(3))
+            using (Column().Id(2))
+            using (Element<ListsMsg> grid = Table(TableState, TableApp.Rows, new ListsMsg(3))
                 .Id(1)
                 .Label("Files"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        ui.Text(TableApp.Name(row)).Id(1);
-                        ui.Text(TableApp.Size(row)).Id(2);
-                        ui.Text("File").Id(3).TextColor(ui.Theme.MutedText);
+                        Text(TableApp.Name(row)).Id(1);
+                        Text(TableApp.Size(row)).Id(2);
+                        Text("File").Id(3).TextColor(Colors.MutedText);
                     }
                 }
             }
@@ -280,9 +280,9 @@ public class TreeAndTableTests
 
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.Open[0]).IsFalse();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(0);
-        await Assert.That(app.Split.Position).IsEqualTo(200f);
-        await Assert.That(app.Table.Widths[0]).IsEqualTo(160f);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(0);
+        await Assert.That(app.Panes.Position).IsEqualTo(200f);
+        await Assert.That(app.TableState.Widths[0]).IsEqualTo(160f);
         await Allocations.AssertNone(bytes);
     }
 }

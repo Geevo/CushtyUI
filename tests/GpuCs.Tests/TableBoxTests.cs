@@ -10,9 +10,9 @@ namespace GpuCs.Tests;
 // and selects the rows it spans, as a file manager's details view does, scrolling them at their edge.
 public class TableBoxTests
 {
-    private sealed class BoxApp : UiApp<TableMsg>
+    private sealed class BoxApp : ComponentApp<TableMsg>
     {
-        public readonly TableState Table = new(
+        public readonly TableState TableState = new(
             new TableColumn("Name", 180, Share: 1),
             new TableColumn("Size", 100, Align: TextAlign.End));
         public readonly PointerDrag NameDrag = new();
@@ -24,46 +24,46 @@ public class TableBoxTests
         public int Opened = -1;
         public readonly List<string> Actions = [];
 
-        protected override void Render(Ui<TableMsg> ui)
+        protected override void Render()
         {
-            Element<TableMsg> table = ui.Table(Table, Count, new TableMsg(1)).Id(1).Label("Files").Disabled(Off);
-            using (ui.Open(table))
+            Element<TableMsg> table = Table(TableState, Count, new TableMsg(1)).Id(1).Label("Files").Disabled(Off);
+            using (Within(table))
             {
                 VirtualWindow rows = table.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
-                    using (ui.TableRow(Table, row))
+                    using (TableRow(TableState, row))
                     {
-                        Element<TableMsg> name = ui.Text(TableApp.Name(row)).Id(1);
+                        Element<TableMsg> name = Text(TableApp.Name(row)).Id(1);
                         if (NameDrags)
                         {
                             name.OnDrag(NameDrag, new TableMsg(2)); // dragged out, as files are
                         }
 
-                        ui.Text(TableApp.Size(row)).Id(2);
+                        Text(TableApp.Size(row)).Id(2);
                     }
                 }
             }
 
             if (Asking)
             {
-                using (ui.Dialog(id: 2, label: "Copying"))
+                using (Dialog(id: 2, label: "Copying"))
                 {
-                    ui.Button("Done", new TableMsg(3)).Id(1);
+                    Button("Done", new TableMsg(3)).Id(1);
                 }
             }
         }
 
         protected override void Update(UiContext ui, TableMsg message)
         {
-            Actions.Add(Table.Boxing ? $"{Table.Action} held" : Table.Action.ToString());
+            Actions.Add(TableState.Boxing ? $"{TableState.Action} held" : TableState.Action.ToString());
             if (message.Kind == 2)
             {
                 Drags++;
             }
-            else if (Table.Action == TableAction.Activate)
+            else if (TableState.Action == TableAction.Activate)
             {
-                Opened = Table.FocusRow;
+                Opened = TableState.FocusRow;
             }
         }
     }
@@ -91,9 +91,9 @@ public class TableBoxTests
         (float x1, float y1) = SizeCell(host, 5);
         host.DragTo(x0, y0, x1 - 60, y1, release: false);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(5);
-        await Assert.That(app.Table.IsSelected(0) || app.Table.IsSelected(6)).IsFalse();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(5);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(5);
+        await Assert.That(app.TableState.IsSelected(0) || app.TableState.IsSelected(6)).IsFalse();
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(5);
         await Assert.That(BoxShown(app)).IsTrue();
         await Assert.That(app.Tree.TryGetBounds("gpu-cs.table.box", out RectF box)).IsTrue();
         await Assert.That(box.Width).IsEqualTo(60).Within(1);
@@ -103,10 +103,10 @@ public class TableBoxTests
         (float x2, float y2) = SizeCell(host, 3);
         host.PointerMove(x2, y2);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
         host.PointerUp(x2, y2);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
         await Assert.That(BoxShown(app)).IsFalse();
     }
 
@@ -125,7 +125,7 @@ public class TableBoxTests
         (float x1, float y1) = SizeCell(host, 3);
         host.DragTo(x0, y0, x1, y1, release: false);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
         app.Off = !dialog;
         app.Asking = dialog;
         app.Invalidate();
@@ -137,7 +137,7 @@ public class TableBoxTests
         host.Settle();
         host.PointerUp(x2, y2);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
         await Assert.That(app.Actions).IsEmpty();
         await Assert.That(BoxShown(app)).IsFalse();
         await Assert.That(MenuBarHost.Focused(host)).IsEqualTo(focusedBefore);
@@ -160,16 +160,16 @@ public class TableBoxTests
         (float x1, float y1) = SizeCell(host, 3);
         host.DragTo(x0, y0, x1, y1, release: false);
         host.Settle();
-        await Assert.That(app.Table.Boxing).IsTrue();
+        await Assert.That(app.TableState.Boxing).IsTrue();
         await Assert.That(app.Actions).Contains("Select held"); // each row the box crosses
         app.Actions.Clear();
         host.PointerMove(x1 - 10, y1); // within the same rows: nothing changes
         host.Settle();
         host.PointerUp(x1 - 10, y1);
         host.Settle();
-        await Assert.That(app.Table.Boxing).IsFalse();
+        await Assert.That(app.TableState.Boxing).IsFalse();
         await Assert.That(string.Join(", ", app.Actions)).IsEqualTo("Select");
-        await Assert.That(app.Table.FocusRow).IsEqualTo(3);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(3);
     }
 
     // The keyboard goes on from the row at the box's end, down or up, as it does from a row clicked.
@@ -186,13 +186,13 @@ public class TableBoxTests
         (float x1, float y1) = SizeCell(host, to);
         host.DragTo(x0, y0, x1 - 60, y1);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(5);
-        await Assert.That(app.Table.FocusRow).IsEqualTo(to);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(5);
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(to);
 
         host.Key(next > to ? Keys.Down : Keys.Up);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
-        await Assert.That(app.Table.IsSelected(next)).IsTrue();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.IsSelected(next)).IsTrue();
     }
 
     [Test]
@@ -205,8 +205,8 @@ public class TableBoxTests
         (float x, float y) = SizeCell(host, 4);
         host.DragTo(x, y, x + 3, y + 2);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
-        await Assert.That(app.Table.IsSelected(4)).IsTrue();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.IsSelected(4)).IsTrue();
         await Assert.That(BoxShown(app)).IsFalse();
     }
 
@@ -247,14 +247,14 @@ public class TableBoxTests
 
         host.PointerUp(x1, y1);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(4);
-        await Assert.That(app.Table.IsSelected(10)).IsTrue();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(4);
+        await Assert.That(app.TableState.IsSelected(10)).IsTrue();
 
         // Without Ctrl, the box is the selection.
         host.DragTo(x0, y0, x1, y1);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
-        await Assert.That(app.Table.IsSelected(10)).IsFalse();
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.IsSelected(10)).IsFalse();
     }
 
     [Test]
@@ -274,13 +274,13 @@ public class TableBoxTests
         // A press under the rows clears the selection.
         host.Click(x0, under);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(0);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(0);
 
         host.DragTo(x0, under, x0 - 40, y1);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(3);
-        await Assert.That(app.Table.IsSelected(15) && app.Table.IsSelected(17)).IsTrue();
-        await Assert.That(app.Table.FocusRow).IsEqualTo(15);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(3);
+        await Assert.That(app.TableState.IsSelected(15) && app.TableState.IsSelected(17)).IsTrue();
+        await Assert.That(app.TableState.FocusRow).IsEqualTo(15);
     }
 
     // A name cell the app drags (out to another app, as a file) keeps its drag; the rest of the row draws a box.
@@ -296,14 +296,14 @@ public class TableBoxTests
         host.DragTo(name.X + 10, name.Y + (name.Height / 2), name.X + 10, y1);
         host.Settle();
         await Assert.That(app.Drags).IsGreaterThan(0);
-        await Assert.That(app.Table.SelectedCount).IsLessThanOrEqualTo(1);
+        await Assert.That(app.TableState.SelectedCount).IsLessThanOrEqualTo(1);
 
         int drags = app.Drags;
         (float x0, float y0) = SizeCell(host, 1);
         host.DragTo(x0, y0, x1, y1);
         host.Settle();
         await Assert.That(app.Drags).IsEqualTo(drags);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(5);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(5);
     }
 
     // The system counts quick presses a few px apart as a double click, so a press on a row just after one on the row
@@ -321,7 +321,7 @@ public class TableBoxTests
         host.Click(x, below, clicks: 2);
         host.Settle();
         await Assert.That(app.Opened).IsEqualTo(-1);
-        await Assert.That(app.Table.IsSelected(5)).IsTrue();
+        await Assert.That(app.TableState.IsSelected(5)).IsTrue();
 
         host.Click(x, below, clicks: 3);
         host.Settle();
@@ -340,14 +340,14 @@ public class TableBoxTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BoxApp();
-        app.Table.SelectionBox = false;
+        app.TableState.SelectionBox = false;
         using HeadlessHost host = Host(app, fonts);
         host.Settle();
         (float x0, float y0) = SizeCell(host, 1);
         (float x1, float y1) = SizeCell(host, 5);
         host.DragTo(x0, y0, x1, y1);
         host.Settle();
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(1);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(1);
         await Assert.That(BoxShown(app)).IsFalse();
     }
 
@@ -362,17 +362,17 @@ public class TableBoxTests
         (float x0, float y0) = SizeCell(host, 2);
         host.DragTo(x0, y0, x0, 716, release: false);
         host.Advance(1);
-        int selected = app.Table.SelectedCount;
-        int focus = app.Table.FocusRow;
-        await Assert.That(app.Table.IsSelected(2)).IsTrue();
-        await Assert.That(app.Table.IsSelected(1)).IsFalse();
+        int selected = app.TableState.SelectedCount;
+        int focus = app.TableState.FocusRow;
+        await Assert.That(app.TableState.IsSelected(2)).IsTrue();
+        await Assert.That(app.TableState.IsSelected(1)).IsFalse();
         // 720 px shows about 24 rows; a second at the edge brings in about 30 more.
         await Assert.That(focus).IsGreaterThan(30);
         await Assert.That(selected).IsEqualTo(focus - 1);
 
         host.PointerUp(x0, 716);
         host.Advance(0.5);
-        await Assert.That(app.Table.SelectedCount).IsEqualTo(selected).Within(1);
+        await Assert.That(app.TableState.SelectedCount).IsEqualTo(selected).Within(1);
         await Assert.That(BoxShown(app)).IsFalse();
     }
 }

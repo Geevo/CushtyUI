@@ -15,24 +15,24 @@ namespace GpuCs.Tests;
 // under the pointer reads as hovered. On a spring from rest three or four rows were lit alike.
 public class HoverFeedbackTests
 {
-    private sealed class ListApp(bool animated = false) : UiApp<SubMsg>
+    private sealed class ListApp(bool animated = false) : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            Root.Fill(new ColorF(0, 0, 0, 1));
             if (animated)
             {
-                ui.Root.Animate(new GpuCs.Motion.SpringSpec(0.18)); // as a tree's rows are, to open and close
+                Root.Animate(new GpuCs.Motion.SpringSpec(0.18)); // as a tree's rows are, to open and close
             }
 
             for (int row = 0; row < 3; row++)
             {
-                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)))
+                using (Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)))
                 {
-                    ui.Box().Id(1).Grow();
-                    using (ui.Row().Id(2).Pad(4).ShowOnHover())
+                    Box().Id(1).Grow();
+                    using (Row().Id(2).Pad(4).ShowOnHover())
                     {
-                        ui.Box()
+                        Box()
                             .Id(1)
                             .Size(24, 24)
                             .Fill(new ColorF(1, 0, 0, 1))
@@ -47,14 +47,14 @@ public class HoverFeedbackTests
     }
 
     // The same rows with space between them: a checkbox list, a settings page.
-    private sealed class SpacedApp : UiApp<SubMsg>
+    private sealed class SpacedApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Gap(20);
+            Root.Fill(new ColorF(0, 0, 0, 1)).Gap(20);
             for (int row = 0; row < 2; row++)
             {
-                ui.Box()
+                Box()
                     .Id(row + 1)
                     .Width(300)
                     .Height(30)
@@ -239,14 +239,14 @@ public class HoverFeedbackTests
         await Assert.That(worst).IsLessThan(0.002f);  // in colour: only coverage changed
     }
 
-    private sealed class MenuApp : UiApp<Msg>
+    private sealed class MenuApp : ComponentApp<Msg>
     {
         public static readonly ColorF Hover = new(0.3f, 0.3f, 0.4f);
         public ElementTree<Msg> AppTree => Tree;
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).Gap(8).AlignItems(Align.Start);
-            using (ui.Row()
+            Root.Pad(20).Gap(8).AlignItems(Align.Start);
+            using (Row()
                 .Id(2)
                 .Width(200)
                 .Height(30)
@@ -255,38 +255,38 @@ public class HoverFeedbackTests
                 .OnClick(Msg.Inner)
                 .Tooltip("Font"))
             {
-                ui.Text("Fira Sans").Grow();
-                using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
+                Text("Fira Sans").Grow();
+                using (Popup().Id(3).OnDismiss(Msg.Remove))
                 {
                     for (int i = 0; i < 5; i++)
                     {
-                        ui.Text("Item").Id(i).Pad(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
+                        Text("Item").Id(i).Pad(8, 6).Radius(5).HoverFill(Hover).OnClick(Msg.Toggle);
                     }
                 }
             }
 
-            ui.Text("Reset").Id(5).Pad(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
+            Text("Reset").Id(5).Pad(14, 7).HoverFill(new ColorF(0.5f, 0.2f, 0.2f)).OnClick(Msg.Toggle);
         }
         protected override void Update(UiContext ui, Msg message) { }
     }
 
     // A row of a table whose name cell takes a drag of its own: the cell is what the pointer hovers there.
-    private sealed class CellApp : UiApp<SubMsg>
+    private sealed class CellApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1));
+            Root.Fill(new ColorF(0, 0, 0, 1));
             for (int row = 0; row < 2; row++)
             {
-                using (ui.Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)))
+                using (Row().Id(row + 1).Width(300).Height(40).HoverFill(new ColorF(1, 1, 1, 1)))
                 {
-                    ui.Box()
+                    Box()
                         .Id(1)
                         .Size(100, 40)
                         .HoverFill(new ColorF(0, 0, 1, 1))
                         .Role(Role.Button)
                         .Label($"Name {row}");
-                    ui.Box().Id(2).Grow();
+                    Box().Id(2).Grow();
                 }
             }
         }

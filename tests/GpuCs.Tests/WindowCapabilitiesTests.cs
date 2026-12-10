@@ -14,14 +14,14 @@ public class WindowCapabilitiesTests
 {
     private enum Act { Share }
 
-    private sealed class FramedApp : UiApp<Act>
+    private sealed class FramedApp : ComponentApp<Act>
     {
-        protected override void Render(Ui<Act> ui)
+        protected override void Render()
         {
-            using (ui.TitleBar().Id(1))
+            using (TitleBar().Id(1))
             {
-                ui.Text("Notes").Id(1).Grow().Pad(12, 0);
-                ui.WindowButtons();
+                Text("Notes").Id(1).Grow().Pad(12, 0);
+                WindowButtons();
             }
         }
 

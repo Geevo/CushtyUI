@@ -95,12 +95,12 @@ public class TooltipTests
         await Assert.That(bubble.X).IsEqualTo(pointerX).Within(0.5f);
     }
 
-    private sealed class TallCardApp : UiApp<Msg>
+    private sealed class TallCardApp : ComponentApp<Msg>
     {
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20);
-            ui.Box().Id(1).Width(400).Height(240).Label("Order 1042").Tooltip("Placed on Monday");
+            Root.Pad(20);
+            Box().Id(1).Width(400).Height(240).Label("Order 1042").Tooltip("Placed on Monday");
         }
 
         protected override void Update(UiContext ui, Msg message)
@@ -138,14 +138,14 @@ public class TooltipTests
     }
 
     // A button whose tooltip says what it will do, which a message changes while the pointer rests on it.
-    private sealed class ChangingTipApp : UiApp<int>
+    private sealed class ChangingTipApp : ComponentApp<int>
     {
         public string? Tip = "Mute";
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).AlignItems(Align.Start).Fill(ui.Theme.Background);
-            ui.Button("Sound", 1, id: 1).Tooltip(Tip);
+            Root.Pad(20).AlignItems(Align.Start).Fill(Colors.Background);
+            Button("Sound", 1, id: 1).Tooltip(Tip);
         }
 
         protected override void Update(UiContext ui, int message)

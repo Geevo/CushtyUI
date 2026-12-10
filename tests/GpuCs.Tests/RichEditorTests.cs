@@ -13,7 +13,7 @@ namespace GpuCs.Tests;
 public readonly record struct RichMsg(int Kind);
 
 // The rich-text editor in a window, with a plain field beside it to take the focus.
-internal sealed class RichApp(RichTextState? body = null) : UiApp<RichMsg>
+internal sealed class RichApp(RichTextState? body = null) : ComponentApp<RichMsg>
 {
     public const int Width = 560, Height = 420;
     public const int Changed = 1, Link = 2;
@@ -22,13 +22,13 @@ internal sealed class RichApp(RichTextState? body = null) : UiApp<RichMsg>
     public readonly TextEditor Other = new();
     public int Changes, Links;
 
-    protected override void Render(Ui<RichMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(12).FillWidth().FillHeight())
+        Root.Fill(Colors.Background).Pad(24);
+        using (Column().Id(1).Gap(12).FillWidth().FillHeight())
         {
-            ui.TextField(Other, "Subject").Id(1).Width(300);
-            ui.RichTextEditor(
+            TextField(Other, "Subject").Id(1).Width(300);
+            RichTextEditor(
                     Body,
                     new RichMsg(Changed),
                     new RichMsg(Link),
@@ -601,7 +601,7 @@ public class RichEditorTests
         await Assert.That(LinkShows(host)).IsTrue();
     }
 
-    private sealed class LongDocApp : UiApp<SubMsg>
+    private sealed class LongDocApp : ComponentApp<SubMsg>
     {
         public readonly RichTextState Rich;
 
@@ -617,13 +617,13 @@ public class RichEditorTests
             Rich = RichTextState.FromHtml(html.ToString());
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(20).Gap(8);
-            ui.Button("Find", new SubMsg(1)).Id(1);
-            ui.Button("Top", new SubMsg(2)).Id(2);
-            ui.Button("Last", new SubMsg(3)).Id(3);
-            ui.RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Id("doc").Label("Doc").Height(200).FillWidth();
+            Root.Fill(Colors.Background).Pad(20).Gap(8);
+            Button("Find", new SubMsg(1)).Id(1);
+            Button("Top", new SubMsg(2)).Id(2);
+            Button("Last", new SubMsg(3)).Id(3);
+            RichTextEditor(Rich, new SubMsg(0), new SubMsg(0)).Id("doc").Label("Doc").Height(200).FillWidth();
         }
 
         protected override void Update(UiContext ui, SubMsg message)

@@ -13,17 +13,17 @@ public class UiContextTests
 {
     private enum Msg { Copy, Paste }
 
-    private sealed class CopyingApp : UiApp<Msg>
+    private sealed class CopyingApp : ComponentApp<Msg>
     {
         public string Pasted = "";
         public bool Headless;
 
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            using (ui.Row().Gap(8))
+            using (Row().Gap(8))
             {
-                ui.Button("Copy", Msg.Copy);
-                ui.Button("Paste", Msg.Paste);
+                Button("Copy", Msg.Copy);
+                Button("Paste", Msg.Paste);
             }
         }
 

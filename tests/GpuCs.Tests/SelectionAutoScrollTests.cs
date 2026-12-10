@@ -8,7 +8,7 @@ internal readonly record struct ReaderMsg(int Kind);
 
 // A column of 200 selectable lines 20 px tall in a box 200 px tall: one Scroll() box, or a reader that scrolls itself
 // by its OnWheel and keeps only the ten lines on screen in the tree.
-internal sealed class LinesApp : UiApp<ReaderMsg>
+internal sealed class LinesApp : ComponentApp<ReaderMsg>
 {
     public const int Lines = 200;
     public const float LineHeight = 20;
@@ -18,34 +18,34 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
     private readonly WheelState _wheel = new();
     private float _carry;
 
-    protected override void Render(Ui<ReaderMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(0);
+        Root.Pad(0);
         if (!SelfScrolls)
         {
-            using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
+            using (Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
                 .Scroll()
                 .Selectable())
             {
                 for (int line = 0; line < Lines; line++)
                 {
-                    ui.Text($"Line {line}", id: line + 1).Height(LineHeight);
+                    Text($"Line {line}", id: line + 1).Height(LineHeight);
                 }
             }
 
             return;
         }
 
-        using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
+        using (Column(id: "view", role: Role.Group, label: "Text").Width(300).Height(ViewHeight)
             .ScrollsItself()
             .OnWheel(_wheel, new ReaderMsg(1)))
         {
-            using (ui.Column(id: "rows").FillWidth().Selectable())
+            using (Column(id: "rows").FillWidth().Selectable())
             {
                 int last = Math.Min(Lines, Top + (int)(ViewHeight / LineHeight));
                 for (int line = Top; line < last; line++)
                 {
-                    ui.Text($"Line {line}", id: line + 1).Height(LineHeight);
+                    Text($"Line {line}", id: line + 1).Height(LineHeight);
                 }
             }
         }
@@ -61,7 +61,7 @@ internal sealed class LinesApp : UiApp<ReaderMsg>
 }
 
 // One line 1,200 px wide in a box 200 px wide: a Scroll(Both) box, or one that scrolls itself both ways by its OnWheel.
-internal sealed class WideLineApp : UiApp<ReaderMsg>
+internal sealed class WideLineApp : ComponentApp<ReaderMsg>
 {
     public const float ViewWidth = 200;
     public const float LineWidth = 1200;
@@ -70,30 +70,30 @@ internal sealed class WideLineApp : UiApp<ReaderMsg>
     public float Left, Down;
     private readonly WheelState _wheel = new();
 
-    protected override void Render(Ui<ReaderMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(0);
+        Root.Pad(0);
         if (!SelfScrolls)
         {
-            using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
+            using (Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
                 .Scroll(ScrollMode.Both)
                 .Selectable())
             {
-                ui.Text(Line, id: 1).Width(LineWidth).Height(20);
-                ui.Text("Below", id: 2).Width(LineWidth).Height(200);
+                Text(Line, id: 1).Width(LineWidth).Height(20);
+                Text("Below", id: 2).Width(LineWidth).Height(200);
             }
 
             return;
         }
 
-        using (ui.Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
+        using (Column(id: "view", role: Role.Group, label: "Text").Width(ViewWidth).Height(100)
             .ScrollsItself(ScrollMode.Both)
             .OnWheel(_wheel, new ReaderMsg(1)))
         {
-            using (ui.Column(id: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
+            using (Column(id: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
             {
-                ui.Text(Line, id: 1).Width(LineWidth).Height(20);
-                ui.Text("Below", id: 2).Width(LineWidth).Height(200);
+                Text(Line, id: 1).Width(LineWidth).Height(20);
+                Text("Below", id: 2).Width(LineWidth).Height(200);
             }
         }
     }

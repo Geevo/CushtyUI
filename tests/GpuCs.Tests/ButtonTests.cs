@@ -7,18 +7,18 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>A standard, a primary and a destructive button in a row.</summary>
-internal sealed class ButtonApp : UiApp<Pick>
+internal sealed class ButtonApp : ComponentApp<Pick>
 {
     public int Last = -1, Clicks;
 
-    protected override void Render(Ui<Pick> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(12).Gap(8).Fill(ui.Theme.Background);
-        using (ui.Row().Id(1).Gap(8))
+        Root.Pad(12).Gap(8).Fill(Colors.Background);
+        using (Row().Id(1).Gap(8))
         {
-            ui.Button("Cancel", new Pick(0)).Id(1);
-            ui.Button("Save", new Pick(1), ButtonKind.Primary).Id(2);
-            ui.Button("Delete", new Pick(2), ButtonKind.Destructive).Id(3);
+            Button("Cancel", new Pick(0)).Id(1);
+            Button("Save", new Pick(1), ButtonKind.Primary).Id(2);
+            Button("Delete", new Pick(2), ButtonKind.Destructive).Id(3);
         }
     }
 
@@ -33,21 +33,21 @@ public class ButtonTests
 {
     // A plain and an icon button, each 150 px, with a caption too long for them, ellipsised, right to left and
     // turning green under the pointer.
-    internal sealed class CaptionApp : UiApp<Pick>
+    internal sealed class CaptionApp : ComponentApp<Pick>
     {
         public const string Caption = "A caption far too long for its button to hold";
         public const string IconCaption = "Another caption far too long for its button";
         public static readonly ColorF Green = new(0, 1, 0, 1);
 
-        protected override void Render(Ui<Pick> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(12).Gap(8).Fill(ui.Theme.Background);
-            ui.Button(Caption, new Pick(0), id: 1)
+            Root.Pad(12).Gap(8).Fill(Colors.Background);
+            Button(Caption, new Pick(0), id: 1)
                 .Width(150)
                 .Ellipsis()
                 .TextDirection(TextDirection.RightToLeft)
                 .HoverTextColor(Green);
-            ui.Button(Icons.Plus, IconCaption, new Pick(1), id: 2)
+            Button(Icons.Plus, IconCaption, new Pick(1), id: 2)
                 .Width(150)
                 .Ellipsis()
                 .TextDirection(TextDirection.RightToLeft)

@@ -126,15 +126,15 @@ public class InternationalTextTests
         await Assert.That(layout.Lines[0].Rtl).IsTrue();
     }
 
-    internal sealed class CodeApp : UiApp<int>
+    internal sealed class CodeApp : ComponentApp<int>
     {
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(20);
-            using (ui.Column(id: 1, role: Role.Group, label: "Code").Width(400))
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(20);
+            using (Column(id: 1, role: Role.Group, label: "Code").Width(400))
             {
                 var style = new RichTextStyle { CodeFill = new ColorF(0, 0, 0, 1) };
-                ui.CodeBlock("\"שלום\" + name;\nnext();", style: style);
+                CodeBlock("\"שלום\" + name;\nnext();", style: style);
             }
         }
 
@@ -170,12 +170,12 @@ public class InternationalTextTests
         await Assert.That(leftmost - code.X).IsLessThan(20f);
     }
 
-    internal sealed class NameApp : UiApp<int>
+    internal sealed class NameApp : ComponentApp<int>
     {
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(20);
-            ui.Text("שלום.txt", id: 1, role: Role.Group, label: "Name")
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(20);
+            Text("שלום.txt", id: 1, role: Role.Group, label: "Name")
                 .Width(400)
                 .TextColor(new ColorF(1, 1, 1, 1));
         }

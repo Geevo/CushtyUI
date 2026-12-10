@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 public readonly record struct TouchMsg(int Row);
 
 /// <summary>A list 300 px tall of 40 rows 30 px tall, each counting its clicks.</summary>
-internal sealed class TouchApp : UiApp<TouchMsg>
+internal sealed class TouchApp : ComponentApp<TouchMsg>
 {
     public const int Rows = 40, RowHeight = 30, ListHeight = 300;
     public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Row {row}")];
@@ -20,21 +20,21 @@ internal sealed class TouchApp : UiApp<TouchMsg>
 
     public void Rerender() => Invalidate();
 
-    protected override void Render(Ui<TouchMsg> ui)
+    protected override void Render()
     {
-        using (ui.Column().Id(1).Width(200).Height(ListHeight).Scroll().Gap(0).Fill(Scenes.Panel).Label("List"))
+        using (Column().Id(1).Width(200).Height(ListHeight).Scroll().Gap(0).Fill(Scenes.Panel).Label("List"))
         {
             for (int row = 0; row < Rows; row++)
             {
-                ui.Text(Names[row]).Id(row).Height(RowHeight).Pad(8, 6).OnClick(new TouchMsg(row));
+                Text(Names[row]).Id(row).Height(RowHeight).Pad(8, 6).OnClick(new TouchMsg(row));
             }
         }
 
         if (Asking)
         {
-            using (ui.Dialog(id: 2, label: "Unsaved"))
+            using (Dialog(id: 2, label: "Unsaved"))
             {
-                ui.Button("Discard", new TouchMsg(Discard)).Id(1);
+                Button("Discard", new TouchMsg(Discard)).Id(1);
             }
         }
     }
@@ -53,7 +53,7 @@ internal sealed class TouchApp : UiApp<TouchMsg>
 }
 
 // One button at one place, which the test swaps for another of another key, or takes away.
-internal sealed class SwapApp : UiApp<TouchMsg>
+internal sealed class SwapApp : ComponentApp<TouchMsg>
 {
     public const int Preview = 1, Discard = 2;
     public int Shown = Preview;
@@ -61,12 +61,12 @@ internal sealed class SwapApp : UiApp<TouchMsg>
 
     public void Rerender() => Invalidate();
 
-    protected override void Render(Ui<TouchMsg> ui)
+    protected override void Render()
     {
         string name = Shown == Preview ? "Preview" : "Discard";
         if (Shown != 0)
         {
-            ui.Button(name, new TouchMsg(Shown)).Id(Shown).Absolute(40, 40).Size(120, 40);
+            Button(name, new TouchMsg(Shown)).Id(Shown).Absolute(40, 40).Size(120, 40);
         }
     }
 

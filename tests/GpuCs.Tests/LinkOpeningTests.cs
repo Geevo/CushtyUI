@@ -56,11 +56,11 @@ public class LinkOpeningTests
 
     private enum Msg { Open }
 
-    private sealed class OpeningApp(IReadOnlyList<string> addresses) : UiApp<Msg>
+    private sealed class OpeningApp(IReadOnlyList<string> addresses) : ComponentApp<Msg>
     {
         public int Opened;
 
-        protected override void Render(Ui<Msg> ui) => ui.Button("Open", Msg.Open);
+        protected override void Render() => Button("Open", Msg.Open);
 
         protected override void Update(UiContext ui, Msg message)
         {

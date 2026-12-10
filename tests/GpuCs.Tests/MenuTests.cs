@@ -18,20 +18,20 @@ public class MenuTests
 
     // An open menu: an item with an icon and a shortcut, an item with neither icon, a check item, and a submenu with
     // an icon.
-    private sealed class IconMenuApp(bool icons) : UiApp<Msg>
+    private sealed class IconMenuApp(bool icons) : ComponentApp<Msg>
     {
         public ElementTree<Msg> AppTree => Tree;
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column().Id(1).Absolute(20, 20).Size(80, 28))
-            using (ui.Menu().Id(2).OnDismiss(Msg.None))
+            Root.Fill(Colors.Background);
+            using (Column().Id(1).Absolute(20, 20).Size(80, 28))
+            using (Menu().Id(2).OnDismiss(Msg.None))
             {
-                ui.MenuItem("New", Msg.Toggle, new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Id(1);
-                ui.MenuItem("Quit", Msg.Remove, new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Id(2);
-                ui.MenuCheck("Wrap lines", true, Msg.Inner,
+                MenuItem("New", Msg.Toggle, new KeyChord(Keys.N, KeyModifiers.Ctrl), icons ? Plus : null).Id(1);
+                MenuItem("Quit", Msg.Remove, new KeyChord(Keys.Q, KeyModifiers.Ctrl)).Id(2);
+                MenuCheck("Wrap lines", true, Msg.Inner,
                     new KeyChord(Keys.W, KeyModifiers.Ctrl | KeyModifiers.Shift)).Id(3);
-                using (ui.SubMenu("Theme", false, Msg.Toggle, icons ? Plus : null).Id(4))
+                using (SubMenu("Theme", false, Msg.Toggle, icons ? Plus : null).Id(4))
                 {
                 }
             }

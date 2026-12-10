@@ -13,19 +13,19 @@ public class MultilineFieldTests
 {
     private readonly record struct FMsg(int Id);
 
-    private sealed class FieldApp(float? height) : UiApp<FMsg>
+    private sealed class FieldApp(float? height) : ComponentApp<FMsg>
     {
         public readonly TextEditor Notes = new(4096) { Multiline = true };
-        protected override void Render(Ui<FMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(10).Gap(10);
-            Element<FMsg> field = ui.TextField(Notes, "Notes").Id(1).Width(300);
+            Root.Pad(10).Gap(10);
+            Element<FMsg> field = TextField(Notes, "Notes").Id(1).Width(300);
             if (height is float fixedHeight)
             {
                 field.Height(fixedHeight);
             }
 
-            ui.Text("Below").Id(2);
+            Text("Below").Id(2);
         }
         protected override void Update(UiContext ui, FMsg msg) { }
     }
@@ -113,24 +113,24 @@ public class MultilineFieldTests
         host.Type("Running late");
         host.Key(Keys.Enter, KeyModifiers.Shift);
         host.Type("ten minutes");
-        await Assert.That(app.Box.Text.ToString()).IsEqualTo("Running late\nten minutes");
+        await Assert.That(app.Editor.Text.ToString()).IsEqualTo("Running late\nten minutes");
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Sent.Count).IsEqualTo(1);
         await Assert.That(app.Sent[0]).IsEqualTo("Running late\nten minutes");
-        await Assert.That(app.Box.Text.Length).IsEqualTo(0);
+        await Assert.That(app.Editor.Text.Length).IsEqualTo(0);
     }
 
-    private sealed class ComposerApp : UiApp<SubMsg>
+    private sealed class ComposerApp : ComponentApp<SubMsg>
     {
-        public readonly TextEditor Box = new(256) { Multiline = true, EnterSends = true };
+        public readonly TextEditor Editor = new(256) { Multiline = true, EnterSends = true };
         public readonly KeyState Keys = new();
         public readonly List<string> Sent = [];
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
-            ui.TextField(Box, "Message").Id("box").Width(300).Label("Message").OnKey(Keys, new SubMsg(1));
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
+            TextField(Editor, "Message").Id("box").Width(300).Label("Message").OnKey(Keys, new SubMsg(1));
         }
 
         protected override void Update(UiContext ui, SubMsg message)
@@ -142,8 +142,8 @@ public class MultilineFieldTests
 
             if (Keys.Is(GpuCs.Platform.Keys.Enter))
             {
-                Sent.Add(Box.Text.ToString());
-                Box.SetText("");
+                Sent.Add(Editor.Text.ToString());
+                Editor.SetText("");
             }
             else
             {

@@ -9,23 +9,23 @@ namespace GpuCs.Tests;
 /// A using round a Box, which doesn't open: its children went in the row it was in, and the error named the row.
 /// GPUCS008 finds it as it's typed; at run time the error names the Box.
 /// </summary>
-internal sealed class UsingBoxApp : UiApp
+internal sealed class UsingBoxApp : ComponentApp
 {
     public int BoxLine;
     public string? Refused;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Row(id: 1).Gap(8))
+        using (Row(id: 1).Gap(8))
         {
             try
             {
                 BoxLine = NextLine();
 #pragma warning disable GPUCS008 // the mistake under test
-                using (ui.Box(id: 2).Pad(8))
+                using (Box(id: 2).Pad(8))
 #pragma warning restore GPUCS008
                 {
-                    ui.Text("In the row, not the box", id: 3);
+                    Text("In the row, not the box", id: 3);
                 }
             }
             catch (InvalidOperationException error)

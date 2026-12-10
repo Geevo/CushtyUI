@@ -11,15 +11,15 @@ public class ShuffledContinuationTests
 {
     private readonly record struct Search(string Query);
 
-    private sealed class SearchApp(bool keepsNewest) : UiApp<Search>
+    private sealed class SearchApp(bool keepsNewest) : ComponentApp<Search>
     {
         public string Shown = "";
         private int _asked;
 
-        protected override void Render(Ui<Search> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(16);
-            ui.Text(Shown, id: 1);
+            Root.Pad(16);
+            Text(Shown, id: 1);
         }
 
         protected override async void Update(UiContext ui, Search message)

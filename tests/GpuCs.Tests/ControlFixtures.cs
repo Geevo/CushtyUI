@@ -50,29 +50,29 @@ internal static class ControlFixtures
     }
 
     // A real UiApp, driven the way DesktopHost drives it.
-    internal sealed class ControlsApp : UiApp<Msg>
+    internal sealed class ControlsApp : ComponentApp<Msg>
     {
         public readonly SliderState Volume = new(0, 100, 0, step: 1);
         public readonly int[] Received = new int[4];
         public bool Open;
         public ElementTree<Msg> AppTree => Tree;
 
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(10).Gap(10).AlignItems(Align.Start);
-            ui.Slider(Volume, Msg.None).Id(1).Width(216);
-            using (ui.Column().Id(2).Width(120).Height(30).OnClick(Msg.Inner).Tooltip("Opens the menu"))
+            Root.Pad(10).Gap(10).AlignItems(Align.Start);
+            Slider(Volume, Msg.None).Id(1).Width(216);
+            using (Column().Id(2).Width(120).Height(30).OnClick(Msg.Inner).Tooltip("Opens the menu"))
             {
                 if (Open)
                 {
-                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
+                    using (Popup().Id(3).OnDismiss(Msg.Remove))
                     {
-                        ui.Box().Id(4).Height(80);
+                        Box().Id(4).Height(80);
                     }
                 }
             }
 
-            ui.Box().Id(5).Width(300).Height(40).OnClick(Msg.Toggle);
+            Box().Id(5).Width(300).Height(40).OnClick(Msg.Toggle);
         }
 
         protected override void Update(UiContext ui, Msg message)
@@ -142,30 +142,30 @@ internal static class ControlFixtures
         return (host, app);
     }
 
-    internal sealed class KeyMenuApp : UiApp<Msg>
+    internal sealed class KeyMenuApp : ComponentApp<Msg>
     {
         public bool Open;
         public int Picked;
         public ElementTree<Msg> AppTree => Tree;
-        protected override void Render(Ui<Msg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).Gap(8).AlignItems(Align.Start);
-            using (ui.Row().Id(2).Width(200).Height(30).OnClick(Msg.Toggle))
+            Root.Pad(20).Gap(8).AlignItems(Align.Start);
+            using (Row().Id(2).Width(200).Height(30).OnClick(Msg.Toggle))
             {
-                ui.Text("Font").Grow();
+                Text("Font").Grow();
                 if (Open)
                 {
-                    using (ui.Popup().Id(3).OnDismiss(Msg.Remove))
+                    using (Popup().Id(3).OnDismiss(Msg.Remove))
                     {
                         for (int i = 0; i < 5; i++)
                         {
-                            ui.Text("Item").Id(i).Pad(8, 6).OnClick(Msg.Inner);
+                            Text("Item").Id(i).Pad(8, 6).OnClick(Msg.Inner);
                         }
                     }
                 }
             }
 
-            ui.Text("Reset").Id(5).Pad(14, 7).OnClick(Msg.None);
+            Text("Reset").Id(5).Pad(14, 7).OnClick(Msg.None);
         }
         protected override void Update(UiContext ui, Msg message)
         {

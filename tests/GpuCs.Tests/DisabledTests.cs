@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>A form whose "Save" button and options group can be turned off.</summary>
-internal sealed class DisabledApp : UiApp<SMsg>
+internal sealed class DisabledApp : ComponentApp<SMsg>
 {
     public bool SaveOff, GroupOff;
     public int Saves, Cancels, Toggles, Slides;
@@ -22,29 +22,29 @@ internal sealed class DisabledApp : UiApp<SMsg>
         Invalidate();
     }
 
-    protected override void Render(Ui<SMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8).Gap(6).AlignItems(Align.Start);
-        using (ui.Row().Gap(8))
+        Root.Pad(8).Gap(6).AlignItems(Align.Start);
+        using (Row().Gap(8))
         {
-            ui.Text("Save")
+            Text("Save")
                 .Id(1)
                 .Pad(8, 4)
                 .Fill(Scenes.Accent)
                 .OnClick(new SMsg(Act.Save))
                 .Disabled(SaveOff)
                 .Tooltip("Writes to disk");
-            ui.Text("Cancel").Id(2).Pad(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
+            Text("Cancel").Id(2).Pad(8, 4).Fill(Scenes.Panel).OnClick(new SMsg(Act.Dark));
         }
 
-        using (ui.Column().Id(3).Gap(6).Disabled(GroupOff))
+        using (Column().Id(3).Gap(6).Disabled(GroupOff))
         {
-            ui.Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(4);
-            ui.Slider(Volume, new SMsg(Act.Volume)).Id(5).Width(160).Label("Volume");
-            ui.TextField(Name).Id(6).Width(160).Label("Name");
+            Checkbox("Wi-Fi", Wifi, new SMsg(Act.Wifi)).Id(4);
+            Slider(Volume, new SMsg(Act.Volume)).Id(5).Width(160).Label("Volume");
+            TextField(Name).Id(6).Width(160).Label("Name");
         }
 
-        ui.Image(TestImages.Badge).Id(7).Size(24, 24).Label("Logo");
+        Image(TestImages.Badge).Id(7).Size(24, 24).Label("Logo");
     }
 
     protected override void Update(UiContext ui, SMsg message)
@@ -198,17 +198,17 @@ public class DisabledTests
     }
 
     // A page that scrolls holding a pane that scrolls, which can be disabled.
-    private sealed class DisabledPaneApp : UiApp<int>
+    private sealed class DisabledPaneApp : ComponentApp<int>
     {
         public bool PaneOff = true;
         public bool AskOpen;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(id: 1, label: "Page").Width(400).Height(400).Scroll(ScrollMode.Vertical))
+            Root.Fill(Colors.Background);
+            using (Column(id: 1, label: "Page").Width(400).Height(400).Scroll(ScrollMode.Vertical))
             {
-                using (ui.Column(id: 1, label: "Pane")
+                using (Column(id: 1, label: "Pane")
                     .Width(200).Height(300).Shrink(false)
                     .Scroll(ScrollMode.Vertical)
                     .Scrollbars()
@@ -216,18 +216,18 @@ public class DisabledTests
                 {
                     for (int row = 0; row < 100; row++)
                     {
-                        ui.Text("Row").Id(row).Height(30);
+                        Text("Row").Id(row).Height(30);
                     }
                 }
 
-                ui.Box(id: 2).Height(1000).Shrink(false);
+                Box(id: 2).Height(1000).Shrink(false);
             }
 
             if (AskOpen)
             {
-                using (ui.Dialog(id: 2, label: "Discard changes?").OnDismiss(0))
+                using (Dialog(id: 2, label: "Discard changes?").OnDismiss(0))
                 {
-                    ui.Text("Your edits will be lost.").Id(1);
+                    Text("Your edits will be lost.").Id(1);
                 }
             }
         }

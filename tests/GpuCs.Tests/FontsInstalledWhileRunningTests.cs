@@ -131,11 +131,11 @@ public class FontsInstalledWhileRunningTests
     }
 }
 
-internal sealed class HebrewPage : UiApp
+internal sealed class HebrewPage : ComponentApp
 {
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        ui.Text(Hebrew);
+        Text(Hebrew);
     }
 
     private const string Hebrew = "שלום עולם";

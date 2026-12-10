@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 public readonly record struct ComboMsg(int Kind);
 
 // An editable combo box and a chip field, with the app filtering their suggestions.
-internal sealed class ComboApp : UiApp<ComboMsg>
+internal sealed class ComboApp : ComponentApp<ComboMsg>
 {
     public const int Width = 560, Height = 420;
     public const int CountryChanged = 1, FruitChanged = 2, ToChanged = 3, Other = 4;
@@ -42,18 +42,18 @@ internal sealed class ComboApp : UiApp<ComboMsg>
 
     public void Rerender() => Invalidate();
 
-    protected override void Render(Ui<ComboMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background).Pad(24);
-        using (ui.Column().Id(1).Gap(14).FillWidth())
+        Root.Fill(Colors.Background).Pad(24);
+        using (Column().Id(1).Gap(14).FillWidth())
         {
-            ui.ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Id(1).Width(420).Label("To");
-            ui.ComboBox(Country, CountryList, new ComboMsg(CountryChanged), "Country")
+            ChipField(To, ToList, new ComboMsg(ToChanged), "Recipients").Id(1).Width(420).Label("To");
+            ComboBox(Country, CountryList, new ComboMsg(CountryChanged), "Country")
                 .Id(2)
                 .Width(260)
                 .Label("Country");
-            ui.ComboBox(Fruit, FruitList, new ComboMsg(FruitChanged), "Fruit").Id(3).Width(260).Label("Fruit");
-            ui.Button("Other", new ComboMsg(Other)).Id(4);
+            ComboBox(Fruit, FruitList, new ComboMsg(FruitChanged), "Fruit").Id(3).Width(260).Label("Fruit");
+            Button("Other", new ComboMsg(Other)).Id(4);
         }
     }
 
@@ -578,26 +578,26 @@ public class ComboTests
 // A combo box's suggestions with what each is for beside it, as a datalist's labels are: split sizes with their discs.
 public class ComboDescriptionTests
 {
-    private sealed class SplitApp : UiApp<SubMsg>
+    private sealed class SplitApp : ComponentApp<SubMsg>
     {
-        public readonly ComboState Split = new();
+        public readonly ComboState SplitSize = new();
         public readonly List<string> Sizes = ["10m", "700m", "4092m", "4480m"];
         public readonly List<string> Meant = ["10 MB", "700 MB (CD)", "4092 MB (FAT32)", "4480 MB (DVD)"];
         public bool OnADialog;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.AlignItems(Align.Start).Pad(16);
+            Root.AlignItems(Align.Start).Pad(16);
             if (!OnADialog)
             {
-                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");
+                ComboBox(SplitSize, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");
                 return;
             }
 
-            ui.Box(id: 2).Width(400).Height(300).Fill(ui.Theme.Surface); // the page under the dialog
-            using (ui.Dialog(id: 3, label: "New archive").Width(320).OnDismiss(new SubMsg(0)))
+            Box(id: 2).Width(400).Height(300).Fill(Colors.Surface); // the page under the dialog
+            using (Dialog(id: 3, label: "New archive").Width(320).OnDismiss(new SubMsg(0)))
             {
-                ui.ComboBox(Split, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");
+                ComboBox(SplitSize, Sizes, new SubMsg(1), "Size", descriptions: Meant).Id(1).Width(260).Label("Split");
             }
         }
 
@@ -631,7 +631,7 @@ public class ComboDescriptionTests
         host.Key(Keys.Down);
         host.Key(Keys.Enter);
         host.Settle();
-        await Assert.That(app.Split.Editor.Text.ToString()).IsEqualTo("700m");
+        await Assert.That(app.SplitSize.Editor.Text.ToString()).IsEqualTo("700m");
     }
 
     // The description is readable on the highlighted option, in light and dark and in a dark theme an app made whose

@@ -11,7 +11,7 @@ public enum MAct : byte { None, Open, Menu, CloseMenu, Archive, Delete, New, Sav
 public readonly record struct MMsg(MAct Act, int Arg = 0);
 
 /// <summary>A message list: rows open on click and have a context menu; Save, Find and New have shortcuts.</summary>
-internal sealed class MenuApp : UiApp<MMsg>
+internal sealed class MenuApp : ComponentApp<MMsg>
 {
     public const int Rows = 40;
     public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Message {row}")];
@@ -27,23 +27,23 @@ internal sealed class MenuApp : UiApp<MMsg>
         Invalidate();
     }
 
-    protected override void Render(Ui<MMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8).Gap(6);
-        ui.Shortcut(Keys.N, KeyModifiers.Ctrl, new MMsg(MAct.New));
-        ui.Shortcut(Keys.A, KeyModifiers.Ctrl, new MMsg(MAct.SelectAll)); // a text field's own Ctrl+A wins
-        using (ui.Row().Gap(8))
+        Root.Pad(8).Gap(6);
+        Shortcut(Keys.N, KeyModifiers.Ctrl, new MMsg(MAct.New));
+        Shortcut(Keys.A, KeyModifiers.Ctrl, new MMsg(MAct.SelectAll)); // a text field's own Ctrl+A wins
+        using (Row().Gap(8))
         {
-            ui.Text("Save")
+            Text("Save")
                 .Id(1)
                 .Pad(8, 4)
                 .Fill(Scenes.Panel)
                 .OnClick(new MMsg(MAct.Save))
                 .Shortcut(Keys.S, KeyModifiers.Ctrl)
                 .Disabled(SaveOff);
-            ui.TextField(Search).Id(2).Width(160).Label("Search");
-            ui.Text("Find").Id(3).Pad(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
-            ui.Text("Find next")
+            TextField(Search).Id(2).Width(160).Label("Search");
+            Text("Find").Id(3).Pad(8, 4).Fill(Scenes.Panel).OnClick(new MMsg(MAct.Find)).Shortcut('/');
+            Text("Find next")
                 .Id(4)
                 .Pad(8, 4)
                 .Fill(Scenes.Panel)
@@ -51,20 +51,20 @@ internal sealed class MenuApp : UiApp<MMsg>
                 .Shortcut(Keys.F3);
         }
 
-        using (ui.Column().Id(5).Grow().Scroll().Gap(2))
+        using (Column().Id(5).Grow().Scroll().Gap(2))
         {
             for (int i = 0; i < Rows; i++)
             {
-                using (ui.Row().Id(i).Height(28).Pad(8, 4).Fill(Scenes.Panel)
+                using (Row().Id(i).Height(28).Pad(8, 4).Fill(Scenes.Panel)
                     .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3))
                 {
-                    ui.Text(Names[i]);
+                    Text(Names[i]);
                     if (MenuFor == i)
                     {
-                        using (ui.ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)))
+                        using (ContextMenu().Id("menu").OnDismiss(new MMsg(MAct.CloseMenu)))
                         {
-                            ui.Text("Archive").Id(1).Pad(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
-                            ui.Text("Delete")
+                            Text("Archive").Id(1).Pad(8, 4).OnClick(new MMsg(MAct.Archive, i)).Shortcut(Keys.E);
+                            Text("Delete")
                                 .Id(2)
                                 .Pad(8, 4)
                                 .OnClick(new MMsg(MAct.Delete, i))
@@ -544,22 +544,22 @@ public class ContextMenuAndShortcutTests
 }
 
 // A row's context menu taller than the room below the pointer, with headings over its groups.
-internal sealed class TallMenuApp : UiApp<MMsg>
+internal sealed class TallMenuApp : ComponentApp<MMsg>
 {
     public static readonly string[] Items =
         ["Open", "Extract", "Copy", "Move", "Delete", "Properties", "Name", "Size", "Date"];
 
     public bool Open, Icons, Scrolls;
 
-    protected override void Render(Ui<MMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8);
-        using (ui.Column().Id("files").Role(Role.Group).Label("Files").FillWidth().Grow()
+        Root.Pad(8);
+        using (Column().Id("files").Role(Role.Group).Label("Files").FillWidth().Grow()
             .OnContextMenu(new MMsg(MAct.Menu)))
         {
             if (Open)
             {
-                Menu(ui);
+                Menu(CurrentUi);
             }
         }
     }

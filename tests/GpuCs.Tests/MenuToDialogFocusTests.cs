@@ -10,31 +10,31 @@ public class MenuToDialogFocusTests
 {
     private enum Act { Toggle, Rename, Close }
 
-    private sealed class RenameApp : UiApp<Act>
+    private sealed class RenameApp : ComponentApp<Act>
     {
         public bool MenuOpen, DialogOpen;
 
-        protected override void Render(Ui<Act> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(16).Gap(8).AlignItems(Align.Start);
-            ui.Button("Before", Act.Close, id: 1);
-            using (ui.Open(ui.Button("Actions", Act.Toggle, id: 2)))
+            Root.Pad(16).Gap(8).AlignItems(Align.Start);
+            Button("Before", Act.Close, id: 1);
+            using (Within(Button("Actions", Act.Toggle, id: 2)))
             {
                 if (MenuOpen)
                 {
-                    using (ui.Menu(id: "menu").OnDismiss(Act.Toggle))
+                    using (Menu(id: "menu").OnDismiss(Act.Toggle))
                     {
-                        ui.MenuItem("Rename", Act.Rename, id: 1);
+                        MenuItem("Rename", Act.Rename, id: 1);
                     }
                 }
             }
 
             if (DialogOpen)
             {
-                using (ui.Dialog(id: "dialog", label: "Rename").Pad(16).Gap(8).OnDismiss(Act.Close))
+                using (Dialog(id: "dialog", label: "Rename").Pad(16).Gap(8).OnDismiss(Act.Close))
                 {
-                    ui.Text("A new name");
-                    ui.Button("Done", Act.Close, id: 1);
+                    Text("A new name");
+                    Button("Done", Act.Close, id: 1);
                 }
             }
         }

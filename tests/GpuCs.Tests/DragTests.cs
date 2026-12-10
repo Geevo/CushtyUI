@@ -13,7 +13,7 @@ public readonly record struct DMsg(DAct Act, int List = 0, int Index = 0);
 /// <summary>
 /// Two lists whose rows can be dragged within and between them, and a box that takes files from other apps.
 /// </summary>
-internal sealed class DragApp : UiApp<DMsg>
+internal sealed class DragApp : ComponentApp<DMsg>
 {
     public static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(index => $"Item {index}")];
     public readonly List<int>[] Lists = [[.. Enumerable.Range(0, 30)], [.. Enumerable.Range(100, 5)]];
@@ -21,7 +21,7 @@ internal sealed class DragApp : UiApp<DMsg>
     public bool ArchiveOff;
     public (long Payload, int List, int Index) LastDrop = (-1, -1, -1);
     public List<string> Files = [];
-    public string? Text;
+    public string? DroppedText;
     // What Render saw during the last drag (drawn as the preview and the insertion highlight).
     public int RendersDragging, OverRow = -1, OverRowList = -1, OverList = -1;
     public bool OverFiles;
@@ -41,10 +41,10 @@ internal sealed class DragApp : UiApp<DMsg>
         Invalidate();
     }
 
-    protected override void Render(Ui<DMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(0).Gap(8).Direction(Axis.Row).AlignItems(Align.Start);
-        if (ui.Drag.Active)
+        Root.Pad(0).Gap(8).Direction(Axis.Row).AlignItems(Align.Start);
+        if (Drag.Active)
         {
             RendersDragging++;
         }
@@ -54,12 +54,12 @@ internal sealed class DragApp : UiApp<DMsg>
         for (int list = 0; list < 2; list++)
         {
             var listDrop = new DMsg(DAct.OnList, list);
-            if (ui.IsDragOver(listDrop))
+            if (IsDragOver(listDrop))
             {
                 OverList = list;
             }
 
-            using (ui.Column().Id(list + 1).Width(200).Height(300).Scroll().Gap(0).Fill(Scenes.Panel)
+            using (Column().Id(list + 1).Width(200).Height(300).Scroll().Gap(0).Fill(Scenes.Panel)
                 .OnDrop(listDrop).Label(list == 0 ? "Inbox" : "Archive").Disabled(list == 1 && ArchiveOff))
             {
                 List<int> items = Lists[list];
@@ -67,13 +67,13 @@ internal sealed class DragApp : UiApp<DMsg>
                 {
                     int id = items[i];
                     var rowDrop = new DMsg(DAct.OnRow, list, i);
-                    bool over = ui.IsDragOver(rowDrop);
+                    bool over = IsDragOver(rowDrop);
                     if (over)
                     {
                         (OverRow, OverRowList) = (i, list);
                     }
 
-                    ui.Text(Names[id]).Id(id)
+                    Text(Names[id]).Id(id)
                         .Height(30).Pad(8, 6)
                         .Fill(over ? Scenes.Accent : Scenes.Panel)
                         .Draggable(id).OnClick(new DMsg(DAct.Open, list, id))
@@ -83,30 +83,30 @@ internal sealed class DragApp : UiApp<DMsg>
         }
 
         var files = new DMsg(DAct.Files);
-        OverFiles = ui.IsDragOver(files);
-        using (ui.Column().Id(3)
+        OverFiles = IsDragOver(files);
+        using (Column().Id(3)
             .Size(150, 100)
             .Fill(OverFiles ? Scenes.Accent : Scenes.Panel)
             .OnFileDrop(files).Label("Attachments"))
         {
-            ui.Text("Drop files here");
+            Text("Drop files here");
         }
 
         if (Asking)
         {
-            using (ui.Dialog(id: 4, label: "Saving"))
+            using (Dialog(id: 4, label: "Saving"))
             {
-                ui.Button("Done", new DMsg(DAct.None)).Id(1);
+                Button("Done", new DMsg(DAct.None)).Id(1);
             }
         }
 
-        if (ui.Drag.Active && !ui.Drag.External)
+        if (Drag.Active && !Drag.External)
         {
-            using (ui.DragPreview().Id("preview")
-                .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
+            using (DragPreview().Id("preview")
+                .Size(Drag.SourceSize.X, Drag.SourceSize.Y)
                 .Opacity(0.85f).Fill(Scenes.Accent))
             {
-                ui.Text(Names[(int)ui.Drag.Payload]).Pad(8, 6);
+                Text(Names[(int)Drag.Payload]).Pad(8, 6);
             }
         }
     }
@@ -148,7 +148,7 @@ internal sealed class DragApp : UiApp<DMsg>
             case DAct.Files:
                 FileDrops++;
                 Files = [.. Drag.Files];
-                Text = Drag.Text;
+                DroppedText = Drag.Text;
                 break;
         }
     }
@@ -405,7 +405,7 @@ public class DragTests
 
             host.DropText(box.X, box.Y, "hello from another app");
             host.Settle();
-            await Assert.That((app.FileDrops, app.Text)).IsEqualTo((2, "hello from another app"));
+            await Assert.That((app.FileDrops, app.DroppedText)).IsEqualTo((2, "hello from another app"));
 
             // An empty item (SDL hands one over for some sources) is no data: the drop does nothing.
             host.DropFiles(box.X, box.Y, "");
@@ -447,7 +447,7 @@ public class DragTests
             await Assert.That(code).IsEqualTo(0).Because(output.ToString());
             await Assert.That(app.Lists[1].Contains(1)).IsTrue();
             await Assert.That(app.FileDrops).IsEqualTo(2);
-            await Assert.That(app.Text).IsEqualTo("some text");
+            await Assert.That(app.DroppedText).IsEqualTo("some text");
         }
     }
 
@@ -498,7 +498,7 @@ public class DragTests
     }
 
     /// <summary>A card with two lines of text and a dot, lifted a little larger as it drags.</summary>
-    private sealed class CardDragApp : UiApp<DMsg>
+    private sealed class CardDragApp : ComponentApp<DMsg>
     {
 
         protected override void Update(UiContext ctx, DMsg msg) { }
@@ -521,24 +521,24 @@ public class DragTests
             .Parse("M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5V12l3 2")
             .WithStroke(1.75f, GpuCs.Imaging.LineCap.Round, GpuCs.Imaging.LineJoin.Round);
 
-        protected override void Render(Ui<DMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).Fill(new ColorF(1, 1, 1));
-            using (ui.Column().Id(1)
+            Root.Pad(20).Fill(new ColorF(1, 1, 1));
+            using (Column().Id(1)
                 .Size(180, 90).Pad(12).Gap(6)
                 .Radius(10).Fill(Scenes.Panel).Morph(77).Draggable(1))
             {
-                Face(ui);
+                Face(CurrentUi);
             }
 
-            if (ui.Drag.Active)
+            if (Drag.Active)
             {
-                using (ui.DragPreview().Id(2))
-                using (ui.Column().Id(1)
+                using (DragPreview().Id(2))
+                using (Column().Id(1)
                     .Size(180, 90).Pad(12).Gap(6)
                     .Radius(10).Fill(Scenes.Panel).Scale(1.03f).Morph(77))
                 {
-                    Face(ui);
+                    Face(CurrentUi);
                 }
             }
         }
@@ -600,30 +600,30 @@ public readonly record struct HintMsg(HintAct Act);
 /// A page that shows a drop card only while a drag from another app is over the window, as a file manager's
 /// "drop to extract" hint, and notes the clock each render.
 /// </summary>
-internal sealed class DropHintApp : UiApp<HintMsg>
+internal sealed class DropHintApp : ComponentApp<HintMsg>
 {
     public bool Hinting;
     public bool Twin;
     public double RenderedAt;
     public readonly List<HintAct> Heard = [];
 
-    protected override void Render(Ui<HintMsg> ui)
+    protected override void Render()
     {
-        RenderedAt = ui.Now;
-        ui.OnFileDrag(new HintMsg(HintAct.Enter), new HintMsg(HintAct.Leave));
-        ui.Root.Pad(16);
-        ui.Text("Archive");
+        RenderedAt = Now;
+        OnFileDrag(new HintMsg(HintAct.Enter), new HintMsg(HintAct.Leave));
+        Root.Pad(16);
+        Text("Archive");
         if (Twin)
         {
-            ui.Button("Drop to extract", new HintMsg(HintAct.Leave), id: "twin");
+            Button("Drop to extract", new HintMsg(HintAct.Leave), id: "twin");
         }
 
         if (Hinting)
         {
-            using (ui.Column().Id("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
+            using (Column().Id("hint").Role(Role.Group).Label("Drop to extract").Size(200, 120)
                 .OnFileDrop(new HintMsg(HintAct.Files)))
             {
-                ui.Text("Drop to extract");
+                Text("Drop to extract");
             }
         }
     }

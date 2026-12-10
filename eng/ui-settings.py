@@ -401,10 +401,9 @@ def main():
         root,
         "src/GpuCs.Primitives/App/UiApp.Elements.g.cs",
         "GpuCs.UI",
-        "public abstract partial class UiApp",
+        "public abstract partial class UiApp<TMsg>",
         "CurrentUi",
         extra_usings=[],
-        msg_type="Command",
         calls=primitive_calls,
     )
     write_components(root, component_calls)

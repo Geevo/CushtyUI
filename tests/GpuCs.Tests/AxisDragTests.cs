@@ -9,14 +9,14 @@ namespace GpuCs.Tests;
 // pointer goes, so the preview slides and the drop lands on the strip. A preview scaled up keeps its edges.
 public class AxisDragTests
 {
-    private sealed class StripApp : UiApp<SubMsg>
+    private sealed class StripApp : ComponentApp<SubMsg>
     {
         public int Drops;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(40).Gap(8);
-            using (ui.Row()
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(40).Gap(8);
+            using (Row()
                 .Id(1)
                 .Width(400)
                 .Height(40)
@@ -26,7 +26,7 @@ public class AxisDragTests
             {
                 for (int i = 0; i < 3; i++)
                 {
-                    ui.Box()
+                    Box()
                         .Id(10 + i)
                         .Size(100, 40)
                         .Fill(new ColorF(0.2f, 0.2f, 0.2f, 1))
@@ -36,13 +36,13 @@ public class AxisDragTests
                 }
             }
 
-            if (ui.Drag.Active)
+            if (Drag.Active)
             {
-                using (ui.DragPreview().Id(99))
+                using (DragPreview().Id(99))
                 {
-                    ui.Box()
+                    Box()
                         .Id(1)
-                        .Size(ui.Drag.SourceSize.X, ui.Drag.SourceSize.Y)
+                        .Size(Drag.SourceSize.X, Drag.SourceSize.Y)
                         .Fill(new ColorF(1, 1, 1, 1))
                         .Scale(1.2f);
                 }
@@ -95,28 +95,28 @@ public class AxisDragTests
 
     // A list of twelve rows in a page that scrolls, the dragged row left out of the list while it's held, as the
     // Gallery's Reorder card does.
-    private sealed class ListInPageApp : UiApp<SubMsg>
+    private sealed class ListInPageApp : ComponentApp<SubMsg>
     {
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1).FillWidth().FillHeight().Pad(80).Scroll(ScrollMode.Vertical))
+            using (Column(id: 1).FillWidth().FillHeight().Pad(80).Scroll(ScrollMode.Vertical))
             {
-                using (ui.Column(id: 1, label: "List").Width(300).Height(200).Scroll(ScrollMode.Vertical))
-                using (ui.Column(id: 1).FillWidth().OnDrop(new SubMsg(1)))
+                using (Column(id: 1, label: "List").Width(300).Height(200).Scroll(ScrollMode.Vertical))
+                using (Column(id: 1).FillWidth().OnDrop(new SubMsg(1)))
                 {
                     for (int row = 0; row < 12; row++)
                     {
-                        if (ui.Drag.Active && ui.Drag.Payload == row)
+                        if (Drag.Active && Drag.Payload == row)
                         {
                             continue;
                         }
 
-                        ui.Box(id: 10 + row, label: RowNames[row]).Height(40).FillWidth()
+                        Box(id: 10 + row, label: RowNames[row]).Height(40).FillWidth()
                             .Draggable(row, DragAxis.Vertical);
                     }
                 }
 
-                ui.Box(id: 2).Width(300).Height(1000);
+                Box(id: 2).Width(300).Height(1000);
             }
         }
 

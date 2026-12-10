@@ -13,9 +13,9 @@ using SceneT = GpuCs.Scene.Scene;
 namespace GpuCs.Tests;
 
 /// <summary>A UiApp whose render and update are supplied by the test.</summary>
-internal sealed class SceneApp(Action<Ui<Msg>> render, Action<Msg>? update = null) : UiApp<Msg>
+internal sealed class SceneApp(Action<Ui<Msg>> render, Action<Msg>? update = null) : ComponentApp<Msg>
 {
-    protected override void Render(Ui<Msg> ui) => render(ui);
+    protected override void Render() => render(CurrentUi);
     protected override void Update(UiContext ui, Msg message) => update?.Invoke(message);
     public void Rerender() => Invalidate();
 }
@@ -198,14 +198,14 @@ public readonly record struct BMsg(BAct Act, int Arg = 0);
 /// Menus and dialogs together: a menu bar (File, Edit, View with checks and a Theme submenu), a segmented
 /// control, a button behind any dialog, and a message box or a confirm.
 /// </summary>
-internal sealed class BarApp : UiApp<BMsg>
+internal sealed class BarApp : ComponentApp<BMsg>
 {
     public const int Width = 640, Height = 400;
     public static readonly string[] Titles = ["File", "Edit", "View"];
     public static readonly string[] ThemeNames = ["System", "Light", "Dark"];
     public static readonly string[] Views = ["Edit", "Preview", "Split"];
 
-    public int Menu = -1, Sub = -1, View, ThemeIndex, News, Saves, Quits, Discards, Closes, Behinds, BehindMenus;
+    public int OpenMenu = -1, Sub = -1, View, ThemeIndex, News, Saves, Quits, Discards, Closes, Behinds, BehindMenus;
     public bool Wrap = true;
     public BAct Asking; // About, Confirm (primary) or Discard (destructive)
     public BMsg Last;
@@ -217,49 +217,49 @@ internal sealed class BarApp : UiApp<BMsg>
         Invalidate();
     }
 
-    protected override void Render(Ui<BMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Fill(ui.Theme.Background);
-        ui.Shortcut(Keys.S, KeyModifiers.Ctrl, new BMsg(BAct.Save));
-        using (ui.MenuBar().Id(1))
+        Root.Fill(Colors.Background);
+        Shortcut(Keys.S, KeyModifiers.Ctrl, new BMsg(BAct.Save));
+        using (MenuBar().Id(1))
         {
             for (int menu = 0; menu < Titles.Length; menu++)
             {
-                using (ui.MenuTitle(
+                using (MenuTitle(
                         Titles[menu],
-                        Menu == menu,
-                        new BMsg(Menu == menu ? BAct.CloseMenu : BAct.OpenMenu, menu))
+                        OpenMenu == menu,
+                        new BMsg(OpenMenu == menu ? BAct.CloseMenu : BAct.OpenMenu, menu))
                     .Id(menu))
                 {
-                    if (Menu == menu)
+                    if (OpenMenu == menu)
                     {
-                        MenuOf(ui, menu);
+                        MenuOf(CurrentUi, menu);
                     }
                 }
             }
         }
 
-        using (ui.Row().Id(2).Pad(12).Gap(12).AlignItems(Align.Center))
+        using (Row().Id(2).Pad(12).Gap(12).AlignItems(Align.Center))
         {
-            ui.Button("Behind", new BMsg(BAct.Behind)).Id(1).OnContextMenu(new BMsg(BAct.BehindMenu));
-            using (ui.Segmented().Id(2).Label("View"))
+            Button("Behind", new BMsg(BAct.Behind)).Id(1).OnContextMenu(new BMsg(BAct.BehindMenu));
+            using (Segmented().Id(2).Label("View"))
             {
                 for (int view = 0; view < Views.Length; view++)
                 {
-                    ui.Segment(Views[view], View == view, new BMsg(BAct.View, view)).Id(view);
+                    Segment(Views[view], View == view, new BMsg(BAct.View, view)).Id(view);
                 }
             }
 
-            ui.Button("After", new BMsg(BAct.Behind, 1)).Id(3);
+            Button("After", new BMsg(BAct.Behind, 1)).Id(3);
         }
 
         switch (Asking)
         {
             case BAct.About:
-                ui.MessageBox("About", "A test of dialogs.", new BMsg(BAct.Close)).Id(3);
+                MessageBox("About", "A test of dialogs.", new BMsg(BAct.Close)).Id(3);
                 break;
             case BAct.Confirm:
-                ui.Confirm(
+                Confirm(
                         "Save changes?",
                         "The document has changes.",
                         "Save",
@@ -268,20 +268,20 @@ internal sealed class BarApp : UiApp<BMsg>
                     .Id(3);
                 break;
             case BAct.Note:
-                using (ui.Dialog().Id(3).OnDismiss(new BMsg(BAct.Close)).Label("Note"))
+                using (Dialog().Id(3).OnDismiss(new BMsg(BAct.Close)).Label("Note"))
                 {
-                    ui.DialogTitle("Note");
-                    ui.TextField(Note).Id(1).Height(80).Label("Text");
-                    using (ui.Row().Id(2).Gap(8))
+                    DialogTitle("Note");
+                    TextField(Note).Id(1).Height(80).Label("Text");
+                    using (Row().Id(2).Gap(8))
                     {
-                        ui.Button("Add", new BMsg(BAct.Save), ButtonKind.Primary).Id(1).Default();
-                        ui.Button("Cancel", new BMsg(BAct.Close)).Id(2);
+                        Button("Add", new BMsg(BAct.Save), ButtonKind.Primary).Id(1).Default();
+                        Button("Cancel", new BMsg(BAct.Close)).Id(2);
                     }
                 }
 
                 break;
             case BAct.Discard:
-                ui.Confirm(
+                Confirm(
                         "Discard changes?",
                         "They will be lost.",
                         "Discard",
@@ -340,14 +340,14 @@ internal sealed class BarApp : UiApp<BMsg>
         Last = message;
         if (message.Act is not (BAct.OpenMenu or BAct.OpenSub or BAct.CloseSub))
         {
-            Menu = -1;
+            OpenMenu = -1;
             Sub = -1;
         }
 
         switch (message.Act)
         {
             case BAct.OpenMenu:
-                Menu = message.Arg;
+                OpenMenu = message.Arg;
                 Sub = -1;
                 break;
             case BAct.OpenSub:

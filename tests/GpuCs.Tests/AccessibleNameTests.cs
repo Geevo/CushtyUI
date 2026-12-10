@@ -9,37 +9,37 @@ namespace GpuCs.Tests;
 /// Every way a control gets its name and description: Label, LabelledBy, placeholder, tooltip, DescribedBy,
 /// Description.
 /// </summary>
-internal sealed class NamingApp : UiApp<SMsg>
+internal sealed class NamingApp : ComponentApp<SMsg>
 {
     private readonly SliderState _a = new(0, 10, 1, step: 1), _b = new(0, 10, 2, step: 1), _c = new(0, 10, 3, step: 1);
     private readonly TextEditor _name = new(), _search = new();
 
-    protected override void Render(Ui<SMsg> ui)
+    protected override void Render()
     {
-        ui.Root.Pad(8).Gap(4);
+        Root.Pad(8).Gap(4);
         // Two copies of one component: both use the key "label", and each slider finds the one in its own row.
-        using (ui.Row().Id(1).Gap(4))
+        using (Row().Id(1).Gap(4))
         {
-            ui.Text("Volume").Id("label");
-            ui.Slider(_a, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
+            Text("Volume").Id("label");
+            Slider(_a, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
         }
 
-        using (ui.Row().Id(2).Gap(4))
+        using (Row().Id(2).Gap(4))
         {
-            ui.Text("Zoom").Id("label");
-            ui.Slider(_b, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
+            Text("Zoom").Id("label");
+            Slider(_b, new SMsg(Act.Volume)).Id(1).Width(80).LabelledBy("label");
         }
 
-        ui.Slider(_c, new SMsg(Act.Volume)).Id(3).Width(80).LabelledBy("label").Label("Explicit"); // Label wins
-        ui.Text("Full name").Id("name");
-        ui.TextField(_name, "e.g. Ada").Id(4).Width(120).LabelledBy("name"); // beats the placeholder
-        ui.TextField(_search, "Search").Id(5).Width(120);                    // placeholder is the fallback name
-        ui.Box().Id(6).Size(20, 20).OnClick(new SMsg(Act.Save)).Tooltip("Delete"); // icon button: tooltip names it
-        ui.Text("Help").Id(7).Tooltip("Opens the manual");                          // tooltip describes it
-        ui.Text("Save").Id(8).OnClick(new SMsg(Act.Save)).DescribedBy("hint");
-        ui.Text("Writes to disk").Id("hint");
-        ui.Text("Go").Id(9).OnClick(new SMsg(Act.Save)).Description("Starts the run");
-        ui.Box().Id(10).Size(20, 20).OnClick(new SMsg(Act.Save));                   // nothing to say: unnamed
+        Slider(_c, new SMsg(Act.Volume)).Id(3).Width(80).LabelledBy("label").Label("Explicit"); // Label wins
+        Text("Full name").Id("name");
+        TextField(_name, "e.g. Ada").Id(4).Width(120).LabelledBy("name"); // beats the placeholder
+        TextField(_search, "Search").Id(5).Width(120);                    // placeholder is the fallback name
+        Box().Id(6).Size(20, 20).OnClick(new SMsg(Act.Save)).Tooltip("Delete"); // icon button: tooltip names it
+        Text("Help").Id(7).Tooltip("Opens the manual");                          // tooltip describes it
+        Text("Save").Id(8).OnClick(new SMsg(Act.Save)).DescribedBy("hint");
+        Text("Writes to disk").Id("hint");
+        Text("Go").Id(9).OnClick(new SMsg(Act.Save)).Description("Starts the run");
+        Box().Id(10).Size(20, 20).OnClick(new SMsg(Act.Save));                   // nothing to say: unnamed
     }
 
     protected override void Update(UiContext ui, SMsg message) { }

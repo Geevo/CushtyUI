@@ -14,19 +14,19 @@ namespace GpuCs.Tests;
 /// A menu for a button at the end of a bar lines its end up with the button's, as a menu over a composer's last
 /// control does; a popup could only line up with its anchor's start, and ran off to the right.
 /// </summary>
-internal sealed partial class PopupEndApp(PopupPlacement placement) : UiApp
+internal sealed partial class PopupEndApp(PopupPlacement placement) : ComponentApp
 {
     private readonly PopupPlacement _placement = placement;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        using (ui.Column(id: 1).FillWidth().FillHeight().AlignItems(Align.Center).Justify(Justify.Center))
+        using (Column(id: 1).FillWidth().FillHeight().AlignItems(Align.Center).Justify(Justify.Center))
         {
-            using (ui.Row(id: 2, role: Role.Button, label: "Full access").Width(80).Height(24))
+            using (Row(id: 2, role: Role.Button, label: "Full access").Width(80).Height(24))
             {
-                using (ui.Popup(_placement, id: 3, label: "Permissions").Width(240).Height(60))
+                using (Popup(_placement, id: 3, label: "Permissions").Width(240).Height(60))
                 {
-                    ui.Text("Allow commands and edits without prompts.", id: 4).Wrap();
+                    Text("Allow commands and edits without prompts.", id: 4).Wrap();
                 }
             }
         }
@@ -34,24 +34,24 @@ internal sealed partial class PopupEndApp(PopupPlacement placement) : UiApp
 }
 
 /// <summary>A menu opening from a button inside a card, running past the card as a menu does.</summary>
-internal sealed partial class CardMenuApp : UiApp
+internal sealed partial class CardMenuApp : ComponentApp
 {
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        using (ui.Column(id: 1).FillWidth().FillHeight().Pad(40).Justify(Justify.End))
+        Theme theme = Colors;
+        using (Column(id: 1).FillWidth().FillHeight().Pad(40).Justify(Justify.End))
         {
-            using (ui.Column(id: 2).Width(220).Pad(12).Fill(theme.Surface).Border(1, theme.Border))
+            using (Column(id: 2).Width(220).Pad(12).Fill(theme.Surface).Border(1, theme.Border))
             {
-                using (ui.Row(id: 3).Gap(8))
+                using (Row(id: 3).Gap(8))
                 {
-                    ui.Text("Ask anything", id: 4).Grow();
-                    using (ui.Row(id: 5, role: Role.Button, label: "Dictate").Size(32))
+                    Text("Ask anything", id: 4).Grow();
+                    using (Row(id: 5, role: Role.Button, label: "Dictate").Size(32))
                     {
-                        using (ui.Popup(PopupPlacement.AboveEnd, id: 6, role: Role.Dialog, label: "Set up voice input")
+                        using (Popup(PopupPlacement.AboveEnd, id: 6, role: Role.Dialog, label: "Set up voice input")
                             .Width(300).Pad(14))
                         {
-                            ui.Text("Voice input needs a speech model and a microphone.", id: 7).Wrap();
+                            Text("Voice input needs a speech model and a microphone.", id: 7).Wrap();
                         }
                     }
                 }

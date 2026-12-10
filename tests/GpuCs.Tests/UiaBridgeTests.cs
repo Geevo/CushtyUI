@@ -164,7 +164,7 @@ public class UiaBridgeTests
         using var host = new HeadlessHost(app,
             new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts, Render = false });
         host.Settle();
-        app.Table.Select(0);
+        app.TableState.Select(0);
         app.Invalidate();
         host.Settle();
         using UiaBridge bridge = Bridge(host);
@@ -172,13 +172,13 @@ public class UiaBridgeTests
         second.AddToSelection();
         bridge.Pump();
         host.Settle();
-        await Assert.That(app.Table.IsSelected(0)).IsTrue();
-        await Assert.That(app.Table.IsSelected(1)).IsTrue();
+        await Assert.That(app.TableState.IsSelected(0)).IsTrue();
+        await Assert.That(app.TableState.IsSelected(1)).IsTrue();
         second.RemoveFromSelection();
         bridge.Pump();
         host.Settle();
-        await Assert.That(app.Table.IsSelected(0)).IsTrue();
-        await Assert.That(app.Table.IsSelected(1)).IsFalse();
+        await Assert.That(app.TableState.IsSelected(0)).IsTrue();
+        await Assert.That(app.TableState.IsSelected(1)).IsFalse();
     }
 
     private static readonly SelectOption[] Sizes = ["Small", "Medium", "Large"];

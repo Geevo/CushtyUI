@@ -1,29 +1,29 @@
 // A page of many plain elements, none in a virtual list, with one counter in its header: a click changes that
 // one thing and the page describes all of its rows again. Four elements a row.
-public sealed partial class StressApp(int rows) : UiApp
+public sealed partial class StressApp(int rows) : ComponentApp
 {
     private int _count;
 
-    protected override void Render(Ui<Command> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        using (ui.Column().Grow().Pad(16).Gap(8).Fill(theme.Background))
+        Theme theme = Colors;
+        using (Column().Grow().Pad(16).Gap(8).Fill(theme.Background))
         {
-            using (ui.Row().Gap(12))
+            using (Row().Gap(12))
             {
-                ui.Text($"{rows} rows, count {_count}");
-                ui.Button(BumpCommand, "Bump", ButtonKind.Primary);
+                Text($"{rows} rows, count {_count}");
+                Button(BumpCommand, "Bump", ButtonKind.Primary);
             }
 
-            using (ui.Column().Grow().Gap(4).Scroll(ScrollMode.Vertical).Scrollbars())
+            using (Column().Grow().Gap(4).Scroll(ScrollMode.Vertical).Scrollbars())
             {
                 for (int row = 0; row < rows; row++)
                 {
-                    using (ui.Row(id: row).Gap(8).Pad(8, 4).Fill(theme.Surface).Radius(6))
+                    using (Row(id: row).Gap(8).Pad(8, 4).Fill(theme.Surface).Radius(6))
                     {
-                        ui.Text($"Row {row}").Grow();
-                        ui.Text($"{row * 7 % 1000}").TextColor(theme.MutedText);
-                        ui.Box().Width(40).Height(12).Fill(theme.Accent).Radius(4);
+                        Text($"Row {row}").Grow();
+                        Text($"{row * 7 % 1000}").TextColor(theme.MutedText);
+                        Box().Width(40).Height(12).Fill(theme.Accent).Radius(4);
                     }
                 }
             }

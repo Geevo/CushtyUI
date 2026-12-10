@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 // the same page written well reports nothing, including what looks like a problem and isn't.
 public class ElementChecksTests
 {
-    internal sealed class PageApp : UiApp<SubMsg>
+    internal sealed class PageApp : ComponentApp<SubMsg>
     {
         private readonly bool _broken;
 
@@ -33,75 +33,75 @@ public class ElementChecksTests
             return line + 1;
         }
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
             var dark = new ColorF(0.2f, 0.2f, 0.2f, 1);
-            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10).Gap(10);
+            Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10).Gap(10);
 
             NextLine("unnamed");
-            ui.Box().Id(1).Size(40, 40).Role(Role.Button).Label(_broken ? "" : "Play");
+            Box().Id(1).Size(40, 40).Role(Role.Button).Label(_broken ? "" : "Play");
 
             NextLine("text-fit");
-            ui.Text("A line far too long for its box").Id(2).Width(80).Ellipsis(!_broken);
+            Text("A line far too long for its box").Id(2).Width(80).Ellipsis(!_broken);
 
-            using (ui.Column().Id(3).Width(200).Height(30).Clip())
+            using (Column().Id(3).Width(200).Height(30).Clip())
             {
                 NextLine("cut-off");
-                ui.Box().Id(1).Size(120, _broken ? 60 : 30).Role(Role.Button).Label("Tall");
+                Box().Id(1).Size(120, _broken ? 60 : 30).Role(Role.Button).Label("Tall");
             }
             // Content taller than a scroller just scrolls, and what it hides is no target to crowd the next row.
-            using (ui.Column().Id(4).Width(200).Height(30).Scroll())
+            using (Column().Id(4).Width(200).Height(30).Scroll())
             {
-                ui.Box().Id(1).Size(120, 60).Role(Role.Button).Label("Scrolled");
+                Box().Id(1).Size(120, 60).Role(Role.Button).Label("Scrolled");
             }
 
             NextLine("off-window");
-            ui.Text("Far out").Id(5).Absolute(_broken ? 395 : 300, 10);
+            Text("Far out").Id(5).Absolute(_broken ? 395 : 300, 10);
             // A glow past the edge is fine: nothing in it to read or use.
-            ui.Box().Id(6).Absolute(300, -100).Size(400, 400).Fill(new ColorF(1, 1, 1, 0.02f)).Role(Role.Decoration);
+            Box().Id(6).Absolute(300, -100).Size(400, 400).Fill(new ColorF(1, 1, 1, 0.02f)).Role(Role.Decoration);
 
-            using (ui.Row().Id(7).Gap(_broken ? 2 : 30))
+            using (Row().Id(7).Gap(_broken ? 2 : 30))
             {
                 NextLine("small-target");
-                ui.Box().Id(1).Size(16, 16).Role(Role.Button).Label("Bold");
-                ui.Box().Id(2).Size(16, 16).Role(Role.Button).Label("Italic");
+                Box().Id(1).Size(16, 16).Role(Role.Button).Label("Bold");
+                Box().Id(2).Size(16, 16).Role(Role.Button).Label("Italic");
             }
 
             // An avatar: hidden from a screen reader, but its initials are still there to read.
             // On a gradient, so the frame leaves its colour as the app gave it (on a flat fill it's made readable).
-            using (ui.Column().Id(8).LinearGradient(dark, dark).Pad(4).Role(Role.Decoration))
+            using (Column().Id(8).LinearGradient(dark, dark).Pad(4).Role(Role.Decoration))
             {
                 NextLine("contrast");
-                ui.Text("Faint").Id(1)
+                Text("Faint").Id(1)
                     .TextColor(_broken ? new ColorF(0.3f, 0.3f, 0.3f, 1) : new ColorF(0.9f, 0.9f, 0.9f, 1));
                 // Disabled text may be faint.
-                ui.Text("Off").Id(2).TextColor(new ColorF(0.3f, 0.3f, 0.3f, 1)).Disabled();
+                Text("Off").Id(2).TextColor(new ColorF(0.3f, 0.3f, 0.3f, 1)).Disabled();
             }
 
             // A row the scroller shows only half of is as big as it was, not a 15 px target crowding the row above.
-            using (ui.Column().Id(10).Width(200).Height(45).Scroll())
+            using (Column().Id(10).Width(200).Height(45).Scroll())
             {
                 for (int row = 0; row < 3; row++)
                 {
-                    ui.Box().Id(row + 1).Height(30).Width(Length.Fill()).Role(Role.Option).Label($"Row {row}");
+                    Box().Id(row + 1).Height(30).Width(Length.Fill()).Role(Role.Option).Label($"Row {row}");
                 }
             }
 
             // Text that fits its box, in a card drawn at half size: what's on screen is smaller, the layout isn't.
-            using (ui.Column().Id(9).Width(200).Scale(0.5f))
+            using (Column().Id(9).Width(200).Scale(0.5f))
             {
-                ui.Text("Fits when laid out").Id(1);
+                Text("Fits when laid out").Id(1);
                 // A name used twice: the script shows both rather than guessing.
-                ui.Text("Twice").Id(2);
-                ui.Text("Twice").Id(3);
+                Text("Twice").Id(2);
+                Text("Twice").Id(3);
             }
 
             // A name pressed into a letter or two by what's beside it fits, ending in …, but can't be read.
-            using (ui.Row().Id(11).Width(_broken ? 60 : 300))
+            using (Row().Id(11).Width(_broken ? 60 : 300))
             {
-                ui.Box().Id(1).Size(30, 20).Fill(dark).Role(Role.Decoration);
+                Box().Id(1).Size(30, 20).Fill(dark).Role(Role.Decoration);
                 NextLine("squeezed");
-                ui.Text("Kofi Park").Id(2).Ellipsis();
+                Text("Kofi Park").Id(2).Ellipsis();
             }
         }
 
@@ -143,19 +143,19 @@ public class ElementChecksTests
 
     // White text on a gradient from a deep blue to a pale one, on a dark page: it reads at one end and not the other.
     // The check used to skip a gradient's fill and measure against the page, which passed it.
-    private sealed class GradientApp(bool readable) : UiApp<SubMsg>
+    private sealed class GradientApp(bool readable) : ComponentApp<SubMsg>
     {
         public int Line;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
             ColorF deep = new(0.05f, 0.10f, 0.45f), pale = new(0.70f, 0.85f, 1f);
-            ui.Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10);
-            using (ui.Column().Id(1).Size(200, 80).Pad(12)
+            Root.Fill(new ColorF(0.1f, 0.1f, 0.1f, 1)).Pad(10);
+            using (Column().Id(1).Size(200, 80).Pad(12)
                 .LinearGradient(deep, readable ? pale.ReadableOn(ColorF.White) : pale, 90))
             {
                 Line = NextLine(); // the compiler's line: NativeAOT has no line numbers in stack frames
-                ui.Text("On a gradient").Id(1).TextColor(ColorF.White);
+                Text("On a gradient").Id(1).TextColor(ColorF.White);
             }
         }
 

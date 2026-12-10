@@ -9,25 +9,25 @@ public class TextReuseTests
 {
     // Rows of different shapes: a name, none to two short tags, and a longer date. Rows that scroll in
     // take their text layouts from the ones rows scrolling out gave back.
-    private sealed class MixedRowsApp : UiApp<SubMsg>
+    private sealed class MixedRowsApp : ComponentApp<SubMsg>
     {
         private const int Rows = 10_000;
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background).Pad(20);
-            using var list = ui.Column().Id("list").Role(Role.List).Label("Rows")
+            Root.Fill(Colors.Background).Pad(20);
+            using var list = Column().Id("list").Role(Role.List).Label("Rows")
                 .Height(400).Virtualize(Rows, 30).Scrollbars();
             VirtualWindow rows = list.RowsOnScreen;
             for (int i = rows.First; i < rows.End; i++)
             {
-                using var row = ui.Row().Id(1000 + i).Height(30).Gap(8);
-                ui.Text($"f-{i:D5}");
+                using var row = Row().Id(1000 + i).Height(30).Gap(8);
+                Text($"f-{i:D5}");
                 for (int tag = 0; tag < i % 3; tag++)
                 {
-                    ui.Text("tag");
+                    Text("tag");
                 }
 
-                ui.Text($"{i % 28 + 1} Nov 2025, {i % 24:D2}:{i % 60:D2}");
+                Text($"{i % 28 + 1} Nov 2025, {i % 24:D2}:{i % 60:D2}");
             }
         }
         protected override void Update(UiContext ui, SubMsg message) { }
@@ -102,18 +102,18 @@ public class TextReuseTests
         await Allocations.AssertNone(bytes);
     }
 
-    private sealed class RowsApp : UiApp<SubMsg>
+    private sealed class RowsApp : ComponentApp<SubMsg>
     {
         // 0 long notes among many short ones, 2 rows with short names, 3 the same rows with longer names,
         // 1 and 4 nothing: a parent makes its new children before it retires the old, so each change
         // starts from the spares alone.
         public int Step;
 
-        protected override void Render(Ui<SubMsg> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
-            ui.Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
-            using (ui.Column())
+            Root.Fill(new ColorF(0, 0, 0, 1)).Pad(10);
+            Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Next");
+            using (Column())
             {
                 if (Step is 1 or 4)
                 {
@@ -124,12 +124,12 @@ public class TextReuseTests
                 {
                     for (int i = 0; i < 8; i++)
                     {
-                        ui.Text("Harbour Street Bakery notes");
+                        Text("Harbour Street Bakery notes");
                     }
 
                     for (int i = 0; i < 200; i++)
                     {
-                        ui.Text("ab");
+                        Text("ab");
                     }
 
                     return;
@@ -138,12 +138,12 @@ public class TextReuseTests
                 // that follow in the same cells need more.
                 for (int row = 0; row < 4; row++)
                 {
-                    using (ui.Row().Id(row + 1))
+                    using (Row().Id(row + 1))
                     {
-                        ui.Text(Step == 3 ? "Copperline Logistics Ltd" : "Northgate Vets");
+                        Text(Step == 3 ? "Copperline Logistics Ltd" : "Northgate Vets");
                         for (int cell = 0; cell < 10; cell++)
                         {
-                            ui.Text("ab");
+                            Text("ab");
                         }
                     }
                 }

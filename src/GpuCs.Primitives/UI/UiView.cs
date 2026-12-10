@@ -58,6 +58,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <summary>Where the last context menu was requested, in logical pixels.</summary>
     protected Vector2 ContextPoint => CurrentUi.ContextPoint;
 
+    /// <summary>The drag in progress, if any: what it carries, how big its source was, where it would land.</summary>
+    protected DragState Drag => CurrentUi.Drag;
+
     /// <summary>Renders this view into <paramref name="ui"/>.</summary>
     public void Render(Ui<TMsg> ui)
     {

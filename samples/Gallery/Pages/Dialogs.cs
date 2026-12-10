@@ -991,32 +991,32 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 public readonly record struct WinMsg(int Act, int Id = 0);
 
 // A small window of accents: picking one changes the gallery's.
-internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<WinMsg>
+internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : ComponentApp<WinMsg>
 {
     private const int PickAccent = 1;
 
     private int _accent = gallery.Accent;
 
-    protected override void Render(Ui<WinMsg> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        ui.Root.Fill(theme.Background).Pad(18).Gap(14);
-        ui.Text("Accent").FontSize(Look.Lead).Bold();
-        ui.Text("Changes the gallery behind.").FontSize(Look.Small).Muted();
-        using (ui.RadioGroup(label: "Accent").Gap(4))
+        Theme theme = Colors;
+        Root.Fill(theme.Background).Pad(18).Gap(14);
+        Text("Accent").FontSize(Look.Lead).Bold();
+        Text("Changes the gallery behind.").FontSize(Look.Small).Muted();
+        using (RadioGroup(label: "Accent").Gap(4))
         {
             for (int i = 0; i < Look.AccentNames.Length; i++)
             {
                 bool picked = i == _accent;
                 ColorF fill = picked ? theme.Selection : ColorF.Transparent;
                 ColorF hoverFill = picked ? theme.Selection : theme.Hover;
-                using (ui.Row(id: i + 1, label: Look.AccentNames[i])
+                using (Row(id: i + 1, label: Look.AccentNames[i])
                     .Pad(8, 6).Gap(12).AlignItems(Align.Center)
                     .Fill(fill).HoverFill(hoverFill).PressedFill(theme.Pressed).Radius(Look.ControlRadius)
                     .OnClick(new WinMsg(PickAccent, i)).Role(Role.RadioButton, picked).RingsFocus())
                 {
-                    ui.Box().Decorative().Size(18).Fill(Look.Accents[i]).Radius(9);
-                    ui.Text(Look.AccentNames[i]);
+                    Box().Decorative().Size(18).Fill(Look.Accents[i]).Radius(9);
+                    Text(Look.AccentNames[i]);
                 }
             }
         }
@@ -1032,7 +1032,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : UiApp<W
 }
 
 // A modal export window: the gallery takes no input until it closes.
-internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<WinMsg>
+internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : ComponentApp<WinMsg>
 {
     private const int PickFormat = 1;
     private const int ToggleImages = 2;
@@ -1043,29 +1043,29 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : UiApp<Wi
     private int _format;
     private bool _images = true;
 
-    protected override void Render(Ui<WinMsg> ui)
+    protected override void Render()
     {
-        Theme theme = ui.Theme;
-        ui.Root.Fill(theme.Background).Pad(20).Gap(14);
-        ui.Text("Export the note").FontSize(Look.Lead).Bold();
-        ui.Text("The gallery waits until this window closes.").FontSize(Look.Small).Muted();
-        using (ui.RadioGroup(label: "Format").Gap(6))
+        Theme theme = Colors;
+        Root.Fill(theme.Background).Pad(20).Gap(14);
+        Text("Export the note").FontSize(Look.Lead).Bold();
+        Text("The gallery waits until this window closes.").FontSize(Look.Small).Muted();
+        using (RadioGroup(label: "Format").Gap(6))
         {
             for (int i = 0; i < Formats.Length; i++)
             {
-                ui.Radio(Formats[i], _format == i, new WinMsg(PickFormat, i), id: i + 1);
+                Radio(Formats[i], _format == i, new WinMsg(PickFormat, i), id: i + 1);
             }
         }
 
-        ui.Checkbox("Include images", _images, new WinMsg(ToggleImages));
-        ui.Spacer();
-        using (ui.Row().Gap(8).Justify(Justify.End))
+        Checkbox("Include images", _images, new WinMsg(ToggleImages));
+        Spacer();
+        using (Row().Gap(8).Justify(Justify.End))
         {
-            ui.Button("Cancel", new WinMsg(CancelExport)).MinWidth(80);
-            ui.Button("Export", new WinMsg(ConfirmExport), ButtonKind.Primary).MinWidth(80).Default();
+            Button("Cancel", new WinMsg(CancelExport)).MinWidth(80);
+            Button("Export", new WinMsg(ConfirmExport), ButtonKind.Primary).MinWidth(80).Default();
         }
 
-        ui.Shortcut(Keys.Escape, KeyModifiers.None, new WinMsg(CancelExport));
+        Shortcut(Keys.Escape, KeyModifiers.None, new WinMsg(CancelExport));
     }
 
     protected override void Update(UiContext ui, WinMsg msg)

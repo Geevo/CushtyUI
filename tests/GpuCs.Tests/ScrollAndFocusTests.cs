@@ -292,15 +292,15 @@ public class ScrollAndFocusTests
         await Assert.That(last.Y).IsGreaterThanOrEqualTo(0f);
     }
 
-    internal sealed class LogApp : UiApp<PickMsg>
+    internal sealed class LogApp : ComponentApp<PickMsg>
     {
-        protected override void Render(Ui<PickMsg> ui)
+        protected override void Render()
         {
-            using (ui.Column(id: 1, label: "Log").Height(200).FillWidth().Scroll(ScrollMode.Vertical).StickToEnd())
+            using (Column(id: 1, label: "Log").Height(200).FillWidth().Scroll(ScrollMode.Vertical).StickToEnd())
             {
                 for (int i = 0; i < 40; i++)
                 {
-                    ui.Text($"Line {i}", id: i).Height(20);
+                    Text($"Line {i}", id: i).Height(20);
                 }
             }
         }
@@ -449,18 +449,18 @@ public class ScrollAndFocusTests
         await Assert.That(Ringed(host, "Details")).IsFalse();
     }
 
-    internal sealed class PanelApp : UiApp<PanelMsg>
+    internal sealed class PanelApp : ComponentApp<PanelMsg>
     {
         public bool Open;
 
-        protected override void Render(Ui<PanelMsg> ui)
+        protected override void Render()
         {
-            using (ui.Row(id: 1).Pad(20).Gap(20))
+            using (Row(id: 1).Pad(20).Gap(20))
             {
-                ui.Button("Details", new PanelMsg(false)).Id(1);
+                Button("Details", new PanelMsg(false)).Id(1);
                 if (!Open)
                 {
-                    ui.Button("Diff", new PanelMsg(true)).Id(2);
+                    Button("Diff", new PanelMsg(true)).Id(2);
                 }
             }
         }

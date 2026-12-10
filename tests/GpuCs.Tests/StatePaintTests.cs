@@ -16,30 +16,30 @@ public class StatePaintTests
     private static readonly ColorF Red = new(1, 0, 0, 1);
     private static readonly ColorF Green = new(0, 1, 0, 1);
 
-    internal sealed class StatesApp : UiApp<int>
+    internal sealed class StatesApp : ComponentApp<int>
     {
         public int Renders;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
             Renders++;
-            ui.Root.Fill(Black).Pad(20).Gap(20);
-            ui.Text("WWWW", id: 1, role: Role.Button, label: "Link")
+            Root.Fill(Black).Pad(20).Gap(20);
+            Text("WWWW", id: 1, role: Role.Button, label: "Link")
                 .FontSize(32).TextColor(Red).HoverTextColor(Green).OnClick(1);
-            ui.Box(id: 2, role: Role.Button, label: "Card")
+            Box(id: 2, role: Role.Button, label: "Card")
                 .Size(120, 60).Fill(Black).Border(6, Red).HoverBorder(Green).OnClick(2);
-            using (ui.Row(id: 3).Gap(20))
+            using (Row(id: 3).Gap(20))
             {
-                ui.Box(id: 1, role: Role.Button, label: "Source").Size(60, 60).Fill(Red).Draggable(7);
-                ui.Box(id: 2, role: Role.Group, label: "Target")
+                Box(id: 1, role: Role.Button, label: "Source").Size(60, 60).Fill(Red).Draggable(7);
+                Box(id: 2, role: Role.Group, label: "Target")
                     .Size(120, 60).Fill(Black).DragOverFill(Green).OnDrop(3);
-                ui.Box(id: 3, role: Role.Group, label: "Other")
+                Box(id: 3, role: Role.Group, label: "Other")
                     .Size(120, 60).Fill(Black).DragOverFill(Green).OnDrop(4);
             }
 
             // An outline with a width of its own on each side: a line along the bottom on hover, down the left
             // while a drag is over it.
-            ui.Box(id: 4, role: Role.Group, label: "Underline")
+            Box(id: 4, role: Role.Group, label: "Underline")
                 .Size(120, 60)
                 .Fill(Black)
                 .HoverBorder((new Edges(0, 0, 0, 6), Green))

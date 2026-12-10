@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 public class PaletteTests
 {
     // An editor's commands, a button that opens the palette with Ctrl+Shift+P, and a line saying what last ran.
-    internal sealed class PaletteApp : UiApp<int>
+    internal sealed class PaletteApp : ComponentApp<int>
     {
         public const int OpenMessage = -1, CloseMessage = -2;
         public static readonly string[] Names =
@@ -29,11 +29,11 @@ public class PaletteTests
             new(Names[6], 6, "Go"),
         ];
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).Gap(8).Fill(ui.Theme.Background);
-            ui.Button("Commands", OpenMessage, id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
-            ui.CommandPalette(Palette, _commands, CloseMessage, id: 2);
+            Root.Pad(20).Gap(8).Fill(Colors.Background);
+            Button("Commands", OpenMessage, id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
+            CommandPalette(Palette, _commands, CloseMessage, id: 2);
         }
 
         protected override void Update(UiContext ui, int message)
@@ -271,17 +271,17 @@ public class PaletteTests
     }
 
     // The app's own list, which it changes in place.
-    private sealed class ShrinkingPaletteApp : UiApp<int>
+    private sealed class ShrinkingPaletteApp : ComponentApp<int>
     {
         public readonly PaletteState Palette = new();
         public readonly List<PaletteCommand<int>> Commands = [new("Open file", 0), new("Save", 1), new("Save all", 2)];
         public readonly List<int> Ran = [];
         public ElementTree<int> AppTree => Tree;
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Pad(20).Fill(ui.Theme.Background);
-            ui.CommandPalette(Palette, Commands, -1, id: 1);
+            Root.Pad(20).Fill(Colors.Background);
+            CommandPalette(Palette, Commands, -1, id: 1);
         }
 
         protected override void Update(UiContext ui, int message)
@@ -410,7 +410,7 @@ public class PaletteTests
     }
 
     // A palette on a page that scrolls, as the Gallery's: made inside the page's scrolling column.
-    private sealed class PagePaletteApp : UiApp<int>
+    private sealed class PagePaletteApp : ComponentApp<int>
     {
         public readonly PaletteState Palette = new();
         public readonly List<PaletteCommand<int>> Commands = [];
@@ -424,21 +424,21 @@ public class PaletteTests
             }
         }
 
-        protected override void Render(Ui<int> ui)
+        protected override void Render()
         {
-            ui.Root.Fill(ui.Theme.Background);
-            using (ui.Column(id: 1).FillWidth().Height(600).Scroll().Label("Page"))
+            Root.Fill(Colors.Background);
+            using (Column(id: 1).FillWidth().Height(600).Scroll().Label("Page"))
             {
-                ui.Text("Top of the page").Id(2).Height(40).Shrink(false);
-                ui.Box(id: 3).Height(3000).FillWidth().Shrink(false);
-                ui.CommandPalette(Palette, Commands, -1, id: 4);
+                Text("Top of the page").Id(2).Height(40).Shrink(false);
+                Box(id: 3).Height(3000).FillWidth().Shrink(false);
+                CommandPalette(Palette, Commands, -1, id: 4);
                 if (ShowPopup)
                 {
-                    using (ui.Column(id: 5).Size(100, 30).Absolute(20, 60))
+                    using (Column(id: 5).Size(100, 30).Absolute(20, 60))
                     {
-                        using (ui.Popup(id: 1).Pad(12).OnDismiss(-1))
+                        using (Popup(id: 1).Pad(12).OnDismiss(-1))
                         {
-                            ui.Text("In a popup").Id(1);
+                            Text("In a popup").Id(1);
                         }
                     }
                 }
