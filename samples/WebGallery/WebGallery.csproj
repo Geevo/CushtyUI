@@ -17,6 +17,7 @@
     <Using Include="GpuCs.Text" />
     <Using Include="GpuCs.UI" />
     <Using Include="GpuCs.UI.Element&lt;GpuCs.UI.Command&gt;" Alias="Element" />
+    <Using Include="GpuCs.UI.Container&lt;GpuCs.UI.Command&gt;" Alias="Container" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
