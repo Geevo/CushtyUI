@@ -1085,7 +1085,7 @@ public sealed partial class EditorPage : GalleryView
             var info = new FileInfo(path);
             if (info.Length > MaxBytes)
             {
-                _app.Toasts.Show($"{info.Name} is too big to open here.", NoticeKind.Error);
+                _app.Notices.Show($"{info.Name} is too big to open here.", NoticeKind.Error);
                 return;
             }
 
@@ -1093,13 +1093,13 @@ public sealed partial class EditorPage : GalleryView
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            _app.Toasts.Show($"Couldn't open {fileName}: {error.Message}", NoticeKind.Error);
+            _app.Notices.Show($"Couldn't open {fileName}: {error.Message}", NoticeKind.Error);
             return;
         }
 
         if (text.AsSpan().Contains('\0'))
         {
-            _app.Toasts.Show($"{fileName} isn't text.", NoticeKind.Error);
+            _app.Notices.Show($"{fileName} isn't text.", NoticeKind.Error);
             return;
         }
 
@@ -1158,7 +1158,7 @@ public sealed partial class EditorPage : GalleryView
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            _app.Toasts.Show($"Couldn't save {System.IO.Path.GetFileName(path)}: {error.Message}", NoticeKind.Error);
+            _app.Notices.Show($"Couldn't save {System.IO.Path.GetFileName(path)}: {error.Message}", NoticeKind.Error);
             return false;
         }
 
@@ -1170,12 +1170,12 @@ public sealed partial class EditorPage : GalleryView
             doc.Saved = doc.State.TextVersion;
             if (moved)
             {
-                _app.Toasts.Show($"Saved {doc.Name}", NoticeKind.Success, timeout: 3);
+                _app.Notices.Show($"Saved {doc.Name}", NoticeKind.Success, timeout: 3);
             }
         }
         else
         {
-            _app.Toasts.Show($"Exported {System.IO.Path.GetFileName(path)}", NoticeKind.Success, timeout: 3);
+            _app.Notices.Show($"Exported {System.IO.Path.GetFileName(path)}", NoticeKind.Success, timeout: 3);
         }
 
         return true;
@@ -1336,7 +1336,7 @@ public sealed partial class EditorPage : GalleryView
 
         if (answer.Error is { } openError)
         {
-            _app.Toasts.Show("The dialog couldn't open: " + openError, NoticeKind.Error);
+            _app.Notices.Show("The dialog couldn't open: " + openError, NoticeKind.Error);
         }
     }
 
@@ -1394,7 +1394,7 @@ public sealed partial class EditorPage : GalleryView
         _saving = -1;
         if (answer.Error is { } saveError)
         {
-            _app.Toasts.Show("The dialog couldn't open: " + saveError, NoticeKind.Error);
+            _app.Notices.Show("The dialog couldn't open: " + saveError, NoticeKind.Error);
         }
 
         if (answer.Path is not { } path || !HasDocument(at))

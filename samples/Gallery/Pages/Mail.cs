@@ -538,7 +538,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         int people = _to.Chips.Count + _copyTo.Chips.Count + _blindCopyTo.Chips.Count;
         _status = people == 1 ? "Sent to 1 person." : $"Sent to {people} people.";
         ClearDraft();
-        _sentToast = _app.Toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+        _sentToast = _app.Notices.Show("Message sent.", NoticeKind.Success, "Undo");
         FilterAll();
     }
 
@@ -553,7 +553,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     /// <summary>The shell's toasts changed: Undo on the sent message's toast brings the draft back.</summary>
     public void ToastChanged()
     {
-        ToastState toasts = _app.Toasts;
+        ToastState toasts = _app.Notices;
         bool undoPressed = toasts.Event == ToastEvent.Action && toasts.Target == _sentToast;
         if (undoPressed && _sent is { } draft)
         {
@@ -645,7 +645,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     {
         if (_body.LinkAction == RichLinkAction.Open && _body.LinkClicked is { } address)
         {
-            _app.Toasts.Show($"Would open {address}", NoticeKind.Info, timeout: 3);
+            _app.Notices.Show($"Would open {address}", NoticeKind.Info, timeout: 3);
             FilterAll();
             return;
         }

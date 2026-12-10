@@ -58,12 +58,13 @@ The loop for a page you wrote:
 
 ## The compiler finds the rest
 
-The analyzers (GPUCS001 to 010, in the README) run in every app's build. Fix what they report rather than
+The analyzers (GPUCS001 to 012, in the README) run in every app's build. Fix what they report rather than
 silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an element in a
 loop with no id, an icon button with no name, a lambda capturing a local in a render, a container with no `using`,
-an `if` round a setter that takes a bool or a nullable. A `using` round a leaf (a `Box`, a `Text`) doesn't compile:
-only a `Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. A GPUCS100
-warning means the build isn't on gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
+an `if` round a setter that takes a bool or a nullable, page state named as a call (`Table`), a container kept as an
+`Element`. A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a `Container` (`Row()`, `Column()`,
+`Card()`, `Within(...)`) goes in one. A GPUCS100 warning means the build isn't on gpu-cs's own native
+libraries: in a worktree, link the checkout's `native/out`.
 
 ## Writing pages
 

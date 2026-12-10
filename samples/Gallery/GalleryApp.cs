@@ -101,7 +101,7 @@ public sealed partial class GalleryApp : ComponentApp
 
     public Page CurrentPage => _page;
     public int Accent => _accent;
-    internal new ToastState Toasts => _toasts;
+    internal ToastState Notices => _toasts;
 
     // What the tests drive on the pages that have them.
     internal CustomPage Custom => _custom ??= new CustomPage(this);

@@ -66,6 +66,18 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         "{0} in an if can stay in the element's chain as {1}, which does nothing for {2}",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS010");
 
+    public static readonly DiagnosticDescriptor MemberHidesCall = new(
+        "GPUCS011", "A page member named as one of the page's calls",
+        "This {1} hides the page's {0}() call: in the page, {0} finds the {1}, so {0}(...) no longer reaches the "
+            + "call; give it another name, such as {0}State",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS011");
+
+    public static readonly DiagnosticDescriptor ContainerAsElement = new(
+        "GPUCS012", "A container kept as an Element",
+        "{0} keeps a container as an Element, which can't go in a using and has no RowsOnScreen or Below; "
+            + "declare it a Container",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS012");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         StringEachRender,
@@ -76,6 +88,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         LambdaEachRender,
         OpenedWithoutUsing,
         SetterInAnIf,
+        MemberHidesCall,
+        ContainerAsElement,
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -120,6 +134,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(
                 context => OpenedAndDropped(context, types), SyntaxKind.ExpressionStatement);
             start.RegisterSyntaxNodeAction(context => SetterIf(context, types), SyntaxKind.IfStatement);
+            start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
+            start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
         });
     }
 
@@ -908,6 +924,107 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
 
         return invocation;
+    }
+
+    // GPUCS011: a page's field, property, event or nested type with the name of one of its bare calls, a TableState
+    // called Table. In the page the name finds the member before the inherited call, so Table(...) is an error
+    // somewhere else (a non-invocable member, a missing overload) rather than at the name that caused it.
+    private static void HidesCall(SymbolAnalysisContext context, Types types)
+    {
+        var page = (INamedTypeSymbol)context.Symbol;
+        if (!IsPage(page, types))
+        {
+            return;
+        }
+
+        foreach (ISymbol member in page.GetMembers())
+        {
+            if (member.IsImplicitlyDeclared || member.IsOverride || member.Locations.Length == 0)
+            {
+                continue;
+            }
+
+            string? kind = member switch
+            {
+                IFieldSymbol => "field",
+                IPropertySymbol => "property",
+                IEventSymbol => "event",
+                INamedTypeSymbol => "type",
+                _ => null,
+            };
+            if (kind != null && IsInheritedCall(page.BaseType, member.Name, types))
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(MemberHidesCall, member.Locations[0], member.Name, kind));
+            }
+        }
+    }
+
+    // A page: a class deriving from one of gpu-cs's page classes (UiApp, UiView, ComponentApp, ComponentView).
+    private static bool IsPage(INamedTypeSymbol type, Types types)
+    {
+        for (INamedTypeSymbol? baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
+        {
+            if (types.IsUi(baseType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Whether one of gpu-cs's page classes above the page has a method by that name the page can call bare.
+    private static bool IsInheritedCall(INamedTypeSymbol? baseType, string name, Types types)
+    {
+        for (; baseType != null; baseType = baseType.BaseType)
+        {
+            if (!types.IsUi(baseType))
+            {
+                continue;
+            }
+
+            foreach (ISymbol member in baseType.GetMembers(name))
+            {
+                if (member is IMethodSymbol { MethodKind: MethodKind.Ordinary } method
+                    && method.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected
+                        or Accessibility.ProtectedOrInternal)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // GPUCS012: Element<M> list = ListBox(); or list = Row(); a container kept in an Element local. The conversion
+    // compiles, but the local can't go in the using that closes it and has lost RowsOnScreen and Below. Passing one
+    // where an element is asked for, or returning one whose using has closed, is what the conversion is for.
+    private static void KeptAsElement(OperationAnalysisContext context, Types types)
+    {
+        var conversion = (IConversionOperation)context.Operation;
+        if (!conversion.IsImplicit
+            || conversion.OperatorMethod == null
+            || !types.IsContainer(conversion.Operand.Type)
+            || types.IsContainer(conversion.Type)
+            || !types.IsElement(conversion.Type))
+        {
+            return;
+        }
+
+        string? local = conversion.Parent switch
+        {
+            IVariableInitializerOperation { Parent: IVariableDeclaratorOperation declarator } =>
+                declarator.Symbol.Name,
+            ISimpleAssignmentOperation { Target: ILocalReferenceOperation target } assignment
+                when assignment.Value == conversion => target.Local.Name,
+            _ => null,
+        };
+        if (local != null)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(ContainerAsElement, conversion.Syntax.GetLocation(), local));
+        }
     }
 
     // [SetsId]: the call keys what it makes.

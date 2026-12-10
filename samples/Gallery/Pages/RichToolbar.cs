@@ -181,7 +181,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         RichTextState document = Document;
         if (document.LinkAction == RichLinkAction.Open && document.LinkClicked is { } address)
         {
-            _app.Toasts.Show($"Would open {address}", NoticeKind.Info);
+            _app.Notices.Show($"Would open {address}", NoticeKind.Info);
             return;
         }
 

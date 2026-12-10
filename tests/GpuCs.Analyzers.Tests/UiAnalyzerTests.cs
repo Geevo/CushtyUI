@@ -384,6 +384,64 @@ public class UiAnalyzerTests
         private static Palette NextPalette() => new();
         """);
 
+    // GPUCS011: state on a page named as one of its calls. In the page the name finds the member, so Table(...) was an
+    // error at each call (a non-invocable member, a missing overload) instead of at the name; 28 test apps had one.
+    [Test]
+    public async Task APageMemberNamedAsACallIsFound()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
+            private sealed class FilesPage : ComponentView<M>
+            {
+                public readonly TableState Table = new(new TableColumn("Name", 100));
+                private bool Menu { get; set; }
+                private sealed class Row { }
+                private readonly TableState _table = new(new TableColumn("Size", 80));
+                public bool Open;
+                public int Count;
+
+                protected override void Render()
+                {
+                }
+            }
+            """);
+
+        string[] found011 = [.. found
+            .Where(diagnostic => diagnostic.Id == "GPUCS011")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .Order()];
+        await Assert.That(found011.Length).IsEqualTo(3);
+        await Assert.That(found011[0]).StartsWith("This field hides the page's Table() call");
+        await Assert.That(found011[1]).StartsWith("This property hides the page's Menu() call");
+        await Assert.That(found011[2]).StartsWith("This type hides the page's Row() call");
+    }
+
+    // GPUCS012: a container kept in an Element local can't go in the using that closes it and has no RowsOnScreen.
+    // Passing one where an element is asked for, or returning one after its using, is what the conversion is for.
+    [Test]
+    public Task AContainerKeptAsAnElementIsFound() => Check("""
+        Element<M> list = ui.ListBox().Height(200); // GPUCS012
+        Element<M> leaf = ui.Box().Height(4);
+        Element<M> later = leaf;
+        later = ui.Row(); // GPUCS012
+        using (Container<M> kept = ui.Column())
+        {
+            Use(ui.Card());
+            Use(kept);
+        }
+
+        Element<M> made = Made(ui);
+        """, helpers: """
+        private static void Use(Element<M> element) { }
+
+        private static Element<M> Made(Ui<M> ui)
+        {
+            using (Container<M> made = ui.Row())
+            {
+                return made;
+            }
+        }
+        """);
+
     [Test]
     public async Task UiViewChecksRunWithoutUiPrefix()
     {

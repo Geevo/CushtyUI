@@ -53,7 +53,7 @@
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <PropertyGroup Condition="'$(GpuCsAnalyzers)' == 'false'">
-    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS009;GPUCS010</NoWarn>
+    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS009;GPUCS010;GPUCS011;GPUCS012</NoWarn>
   </PropertyGroup>
 
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
