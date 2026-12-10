@@ -135,8 +135,7 @@ public class ListRowsTests
                 .Width(300).Height(ListHeight).Gap(2).Scrollbars()
                 .Virtualize(Rows, new SubMsg(3)))
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     Text(Line(i)).Id(i);
                 }
@@ -286,8 +285,7 @@ public class ListRowsTests
                 .Width(300).Height(ListHeight).Gap(4)
                 .Virtualize(Rows, new SubMsg(3)).StickToEnd())
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
                 }
@@ -435,8 +433,7 @@ public class ListRowsTests
                 .Width(300).Height(ListHeight)
                 .Virtualize(Rows, new SubMsg(2), new SubMsg(3)))
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     Text(Lines[i]).Id(i).Wrap();
                 }
@@ -529,8 +526,7 @@ public class ListRowsTests
                 .Width(300).Height(ChatApp.ListHeight).Gap(4)
                 .Virtualize(Rows[Chat], new SubMsg(3)).StickToEnd())
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     Text(messages[i]).Id(messages[i].GetHashCode()).Wrap();
                 }
@@ -630,8 +626,7 @@ public class ListRowsTests
                     .FillWidth().Grow().Pad(8).Gap(4)
                     .Virtualize(Rows, new SubMsg(0)).StickToEnd())
                 {
-                    VirtualWindow rows = list.RowsOnScreen;
-                    for (int i = rows.First; i < rows.End; i++)
+                    foreach (int i in list.RowsOnScreen)
                     {
                         Text(Messages[i]).Id(Messages[i].GetHashCode()).Wrap();
                     }

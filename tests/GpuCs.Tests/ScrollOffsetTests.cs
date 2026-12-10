@@ -23,8 +23,7 @@ public class ScrollOffsetTests
             using (Container<TableMsg> grid = Table(TableState, Count, new TableMsg(1))
                 .Id("files").Label("Files").Height(300))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {

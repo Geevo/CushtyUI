@@ -296,8 +296,7 @@ public class EffectsTests
         {
             using (var list = ui.Column().Id(1).Grow().Virtualize(500, 32))
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     using (ui.Row().Id(i).Height(32).Gap(8).Pad(4))
                     {

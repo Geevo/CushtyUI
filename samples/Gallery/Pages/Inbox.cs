@@ -312,8 +312,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
                 .FillWidth().Grow().Pad(8, 6, 8, 8).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in list.RowsOnScreen)
                 {
                     MessageRow(row);
                 }

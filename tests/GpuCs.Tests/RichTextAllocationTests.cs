@@ -153,8 +153,7 @@ public class RichTextAllocationTests
         {
             using (var list = ui.Column().Id(1).Grow().Virtualize(400, 64).Selectable())
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     using (ui.Paragraph().Id(i).Height(64).Wrap().Pad(4))
                     {

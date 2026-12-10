@@ -64,8 +64,7 @@ internal sealed class ListsApp : ComponentApp<ListsMsg>
                 .Id(1)
                 .Label("Files"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {

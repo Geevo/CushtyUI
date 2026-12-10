@@ -135,8 +135,7 @@ public static partial class UiComponents
             .Selectable();
         using (Container<TMsg> open = ui.Open(root))
         {
-            VirtualWindow rows = open.RowsOnScreen;
-            for (int line = rows.First; line < rows.End; line++)
+            foreach (int line in open.RowsOnScreen)
             {
                 TerminalRow(ui, buffer, colors, font, bold, fontSize, rowHeight, line, cursor);
             }

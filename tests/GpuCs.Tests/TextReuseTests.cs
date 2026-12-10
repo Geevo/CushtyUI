@@ -17,8 +17,7 @@ public class TextReuseTests
             Root.Fill(Colors.Background).Pad(20);
             using var list = Column().Id("list").Role(Role.List).Label("Rows")
                 .Height(400).Virtualize(Rows, 30).Scrollbars();
-            VirtualWindow rows = list.RowsOnScreen;
-            for (int i = rows.First; i < rows.End; i++)
+            foreach (int i in list.RowsOnScreen)
             {
                 using var row = Row().Id(1000 + i).Height(30).Gap(8);
                 Text($"f-{i:D5}");

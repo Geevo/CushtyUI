@@ -58,14 +58,14 @@ public readonly partial struct Container<TMsg> : IDisposable where TMsg : struct
 
     /// <summary>
     /// For a <see cref="Virtualize(int, float)"/> list open as it was made: the rows on screen, to describe from
-    /// <c>First</c> to <c>End - 1</c>. Ask inside its <c>using</c>, once its settings are chained:
+    /// <c>First</c> to <c>End - 1</c>, which a <c>foreach</c> walks. Ask inside its <c>using</c>, once its settings
+    /// are chained:
     /// <code>
     /// using (Container&lt;Msg&gt; list = Column(label: "People").FillWidth().Virtualize(count, 32))
     /// {
-    ///     VirtualWindow rows = list.RowsOnScreen;
-    ///     for (int i = rows.First; i &lt; rows.End; i++)
+    ///     foreach (int person in list.RowsOnScreen)
     ///     {
-    ///         PersonRow(i);
+    ///         PersonRow(person);
     ///     }
     /// }
     /// </code>

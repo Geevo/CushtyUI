@@ -55,8 +55,7 @@ public static class TreeRenderer
 
         using (Container<TMsg> open = ui.Open(list))
         {
-            VirtualWindow window = open.RowsOnScreen;
-            for (int i = window.First; i < window.End; i++)
+            foreach (int i in open.RowsOnScreen)
             {
                 RenderItem(ui, state, in rows[i], i, changed);
             }

@@ -302,7 +302,7 @@ public static partial class UiComponents
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 ReadOnlySpan<char> typed = state.Editor.Text.Trim();
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in rows)
                 {
                     string? description = descriptions != null && i < descriptions.Count ? descriptions[i] : null;
                     ComboRow(ui, state, suggestions[i], description, typed, i, changed);
@@ -471,7 +471,7 @@ public static partial class UiComponents
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 ReadOnlySpan<char> query = state.Query.Text.Trim();
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in rows)
                 {
                     PaletteCommand<TMsg> found = commands[shownCommands[i]];
                     bool recent = query.IsEmpty && state.IsRecent(found.Name, found.Group);

@@ -84,8 +84,7 @@ internal sealed class QuietTableApp : ComponentApp
         ShownSelected = Checksums.SelectedCount;
         using (Container<Command> table = Table(Checksums, 20, id: "checksums", label: "Checksums").Grow())
         {
-            VirtualWindow rows = table.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in table.RowsOnScreen)
             {
                 using (TableRow(Checksums, row))
                 {

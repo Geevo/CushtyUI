@@ -187,9 +187,34 @@ public enum PopupPlacement : byte
 
 /// <summary>
 /// Rows of a virtualised list to describe in this pass: indices [First, End), with the list's current pixel
-/// <see cref="ScrollOffset"/> and <see cref="ViewportSize"/> for syncing overlays.
+/// <see cref="ScrollOffset"/> and <see cref="ViewportSize"/> for syncing overlays. A <c>foreach</c> walks them, and
+/// allocates nothing: <c>foreach (int row in list.RowsOnScreen) { ... }</c>.
 /// </summary>
-public readonly record struct VirtualWindow(int First, int End, float ScrollOffset = 0, float ViewportSize = 0);
+public readonly record struct VirtualWindow(int First, int End, float ScrollOffset = 0, float ViewportSize = 0)
+{
+    /// <summary>The rows from <see cref="First"/> to <see cref="End"/> - 1, for a <c>foreach</c>.</summary>
+    public Rows GetEnumerator() => new(First, End);
+
+    /// <summary>Walks a <see cref="VirtualWindow"/>'s rows in order; a struct, so a <c>foreach</c> allocates nothing.
+    /// </summary>
+    public struct Rows
+    {
+        private readonly int _end;
+        private int _row;
+
+        internal Rows(int first, int end)
+        {
+            _row = first - 1;
+            _end = end;
+        }
+
+        /// <summary>The row the walk is on.</summary>
+        public readonly int Current => _row;
+
+        /// <summary>Moves to the next row, false past the last.</summary>
+        public bool MoveNext() => ++_row < _end;
+    }
+}
 
 /// <summary>Identity paths shared by the builder and the tree: (parent path, sibling key) mixed into 64 bits.</summary>
 internal static class ElementPath

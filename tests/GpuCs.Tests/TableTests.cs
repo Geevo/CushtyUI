@@ -33,8 +33,7 @@ internal sealed class TableApp : ComponentApp<TableMsg>
 
         using (Container<TableMsg> grid = Table(TableState, Count, new TableMsg(1)).Id(2).Label("Files"))
         {
-            VirtualWindow rows = grid.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in grid.RowsOnScreen)
             {
                 using (TableRow(TableState, row))
                 {
@@ -95,8 +94,7 @@ internal sealed class KeyedTableApp : ComponentApp<TableMsg>
         Button("Last", new TableMsg(2)).Id("last");
         using (Container<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("files").Label("Files"))
         {
-            VirtualWindow rows = grid.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in grid.RowsOnScreen)
             {
                 using (TableRow(TableState, row))
                 {
@@ -144,8 +142,7 @@ internal sealed class TypeAheadTableApp : ComponentApp<TableMsg>
         Root.Fill(Colors.Background);
         using (Container<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("fruit").Label("Fruit"))
         {
-            VirtualWindow rows = grid.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in grid.RowsOnScreen)
             {
                 using (TableRow(TableState, row))
                 {
@@ -173,8 +170,7 @@ internal sealed class StripedTableApp : ComponentApp<TableMsg>
         Root.Fill(Colors.Background);
         using (Container<TableMsg> grid = Table(TableState, 20, new TableMsg(1)).Id("files").Label("Files"))
         {
-            VirtualWindow rows = grid.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in grid.RowsOnScreen)
             {
                 ColorF? stripe = row % 2 == 1 ? Colors.Accent : null;
                 using (TableRow(TableState, row).Fill(stripe))
@@ -208,8 +204,7 @@ internal sealed class NarrowTableApp : ComponentApp<TableMsg>
         Root.Fill(Colors.Background);
         using (Container<TableMsg> grid = Table(TableState, 3, new TableMsg(1)).Id("found").Label("Found"))
         {
-            VirtualWindow rows = grid.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in grid.RowsOnScreen)
             {
                 using (TableRow(TableState, row))
                 {
@@ -485,8 +480,7 @@ public class TableTests
             {
                 using (var grid = ui.Table(table, names.Length, Msg.None))
                 {
-                    VirtualWindow rows = grid.RowsOnScreen;
-                    for (int row = rows.First; row < rows.End; row++)
+                    foreach (int row in grid.RowsOnScreen)
                     {
                         using (ui.TableRow(table, row))
                         {

@@ -75,7 +75,7 @@ libraries: in a worktree, link the checkout's `native/out`.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
   `using (Card(Axis.Row).Gap(12).Pad(16)) { ... }`.
-  A virtual list gives its rows first inside its using: `VirtualWindow rows = list.RowsOnScreen;`. A popup
+  A virtual list walks its rows on screen inside its using: `foreach (int row in list.RowsOnScreen)`. A popup
   anchored to a button goes inside it: `using (Within(Button("Sort", ToggleSortCommand))) { ... }`.
 - An element is known by the line that made it, so most need no id. Give one to a loop's rows that can be added,
   removed or moved (`id: order.Id`), to anything found by name (`ui.Focus("email")` in a command,

@@ -121,7 +121,7 @@ public class StockControlsCheckTests
                         table.Select(1);
                     }
 
-                    for (int row = rows.First; row < rows.End; row++)
+                    foreach (int row in rows)
                     {
                         using (ui.TableRow(table, row))
                         {
@@ -177,8 +177,7 @@ public class StockControlsCheckTests
                 using (ui.Column().Id(2).Pad(12).Fill(ui.Theme.Surface).Radius(8))
                 using (var grid = ui.Table(table, kinds.Length, Msg.None))
                 {
-                    VirtualWindow rows = grid.RowsOnScreen;
-                    for (int row = rows.First; row < rows.End; row++)
+                    foreach (int row in grid.RowsOnScreen)
                     {
                         using (ui.TableRow(table, row))
                         {

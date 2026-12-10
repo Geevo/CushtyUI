@@ -299,8 +299,7 @@ public class ImageTests
         {
             using (var list = ui.Column().Id(1).Grow().Virtualize(200, 60).Gap(4))
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     using (ui.Row().Id(i).Height(60).Gap(8))
                     {

@@ -34,8 +34,7 @@ public class ScrollWhileGrowingTests
                 .Width(300).Height(ListHeight).Gap(4)
                 .Virtualize(Rows, new SubMsg(0)).Scrollbars())
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     Text(Messages[i]).Id(i).Wrap();
                 }

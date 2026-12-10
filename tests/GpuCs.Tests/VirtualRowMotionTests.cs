@@ -25,8 +25,7 @@ public class VirtualRowMotionTests
                     .Grow().Virtualize(Ids.Count, 40)
                     .Role(Role.List).Label("Mail"))
                 {
-                    VirtualWindow rows = list.RowsOnScreen;
-                    for (int i = rows.First; i < rows.End; i++)
+                    foreach (int i in list.RowsOnScreen)
                     {
                         Text(Names[Ids[i]]).Id(Ids[i]).Height(40).Role(Role.ListItem).Label(Names[Ids[i]]);
                     }

@@ -489,8 +489,7 @@ public sealed partial class FilesPage : GalleryView
             id: "fb-table",
             label: _shown.Name).OnKey(_tableKey, TableKeyCommand))
         {
-            VirtualWindow rows = table.RowsOnScreen;
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in table.RowsOnScreen)
             {
                 FileRow(row);
             }

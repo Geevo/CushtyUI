@@ -250,8 +250,7 @@ public class TableColumnTests
             Root.Fill(Colors.Background);
             using (Container<int> grid = Table(TableState, 1, 1).Id(1).Label("Fields"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {

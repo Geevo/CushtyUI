@@ -29,8 +29,7 @@ public class TableBoxTests
             Element<TableMsg> table = Table(TableState, Count, new TableMsg(1)).Id(1).Label("Files").Disabled(Off);
             using (Container<TableMsg> open = Within(table))
             {
-                VirtualWindow rows = open.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in open.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {

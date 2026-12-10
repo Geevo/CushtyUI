@@ -28,8 +28,7 @@ public class TableLoadTests
             Root.Fill(Colors.Background);
             using (Container<int> grid = Table(TableState, Count, Changed).Id(1).Label("Orders"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     MostDescribed = Math.Max(MostDescribed, row);
                     using (TableRow(TableState, row))
@@ -149,8 +148,7 @@ public class TableLoadTests
             Root.Fill(Colors.Background);
             using (Container<int> grid = Table(TableState, Count, 1).Id(1).Label("Orders"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {
@@ -290,8 +288,7 @@ public class TableLoadTests
             using (Container<int> grid = ui.Table(TableState, Count, 1).Id(key).Width(300).Shrink(false)
                 .Label("Orders"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (ui.TableRow(TableState, row))
                     {

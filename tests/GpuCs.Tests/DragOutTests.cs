@@ -26,8 +26,7 @@ public class DragOutTests
         {
             using (Container<TableMsg> grid = Table(TableState, 6, new TableMsg(1)).Id(1).Label("Files"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {

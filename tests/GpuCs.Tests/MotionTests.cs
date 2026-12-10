@@ -202,8 +202,7 @@ public class MotionTests
             ui.Reset(400, 600);
             using (var listElement = ui.Column().Id(1).Height(400).Virtualize(Count, RowHeight))
             {
-                VirtualWindow rows = listElement.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in listElement.RowsOnScreen)
                 {
                     ui.Text($"Row {i}").Fill(ColorF.White); // with no id: matched by slot
                 }

@@ -366,8 +366,7 @@ public class LayoutTests
             using (Column().Id(3).Width(BoxWidth).Height(120))
             using (Container<SubMsg> grid = Table(TableState, 3, new SubMsg(2)).Id(1).Label("Files"))
             {
-                VirtualWindow rows = grid.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in grid.RowsOnScreen)
                 {
                     using (TableRow(TableState, row))
                     {

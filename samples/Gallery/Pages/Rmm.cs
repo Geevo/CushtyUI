@@ -943,8 +943,7 @@ public sealed partial class RmmPage : GalleryView
                     id: "rm-table",
                     label: "Devices"))
                 {
-                    VirtualWindow rows = table.RowsOnScreen;
-                    for (int row = rows.First; row < rows.End; row++)
+                    foreach (int row in table.RowsOnScreen)
                     {
                         DeviceRow(row);
                     }

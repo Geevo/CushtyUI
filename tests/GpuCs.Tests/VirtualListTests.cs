@@ -16,6 +16,28 @@ public class VirtualListTests
     private const float Row = 40, ListHeight = 400; // 10 rows per page
     private const int Page = 10;
 
+    // A foreach over the rows on screen walks First to End - 1, as the for loops it replaced did, and none when the
+    // window is empty.
+    [Test]
+    public async Task AForeachWalksTheRowsOnScreen()
+    {
+        var walked = new List<int>();
+        foreach (int row in new VirtualWindow(3, 7))
+        {
+            walked.Add(row);
+        }
+
+        await Assert.That(string.Join(",", walked)).IsEqualTo("3,4,5,6");
+
+        int empty = 0;
+        foreach (int row in new VirtualWindow(5, 5))
+        {
+            empty++;
+        }
+
+        await Assert.That(empty).IsEqualTo(0);
+    }
+
     private static (ElementTree<Msg> Tree, Ui<Msg> Ui, RecordingSink Sink) Make()
     {
         var sink = new RecordingSink();
@@ -34,8 +56,7 @@ public class VirtualListTests
             ui.Text("Header");                                   // a sibling with no id before the list
             using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row))
             {
-                VirtualWindow rows = list.RowsOnScreen;
-                for (int i = rows.First; i < rows.End; i++)
+                foreach (int i in list.RowsOnScreen)
                 {
                     ui.Text($"Row {i}").Id(i).Fill(ColorF.White).HoverFill(ColorF.Black);
                 }
@@ -55,8 +76,7 @@ public class VirtualListTests
                 ui.Text("Header");
                 using (var list = ui.Column().Id(1).Height(ListHeight).Virtualize(count, Row))
                 {
-                    VirtualWindow rows = list.RowsOnScreen;
-                    for (int i = rows.First; i < rows.End; i++)
+                    foreach (int i in list.RowsOnScreen)
                     {
                         ui.Text($"Row {i}").Id(i);
                     }
@@ -241,8 +261,7 @@ public class VirtualListTests
                 ui.Text("Header");
                 using (var listElement = ui.Column().Id(1).Height(800).Virtualize(1000, Row))
                 {
-                    VirtualWindow rows = listElement.RowsOnScreen;
-                    for (int i = rows.First; i < rows.End; i++)
+                    foreach (int i in listElement.RowsOnScreen)
                     {
                         ui.Text($"Row {i}").Id(i);
                     }
@@ -324,8 +343,7 @@ public class VirtualListTests
                 .Scrollbars()
                 .Role(Role.List)
                 .Label("Rows");
-            VirtualWindow rows = list.RowsOnScreen;
-            for (int i = rows.First; i < rows.End; i++)
+            foreach (int i in list.RowsOnScreen)
             {
                 Text($"Row {i}")
                     .Id(1000 + i)
@@ -470,8 +488,7 @@ public class VirtualListTests
             .Height(ListHeight)
             .Virtualize(count, Row)
             .VirtualHeaders(headed, headed.Length, Heading);
-        VirtualWindow rows = list.RowsOnScreen;
-        for (int i = rows.First; i < rows.End; i++)
+        foreach (int i in list.RowsOnScreen)
         {
             ui.Text($"Row {i}").Id(i);
         }
@@ -499,7 +516,7 @@ internal sealed class RowsOnScreenApp : ComponentApp
             {
                 VirtualWindow rows = list.RowsOnScreen;
                 Nested = rows;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in rows)
                 {
                     Text("Nested row", id: row).Height(RowHeight);
                 }
@@ -510,7 +527,7 @@ internal sealed class RowsOnScreenApp : ComponentApp
             {
                 VirtualWindow rows = listElement.RowsOnScreen;
                 Begun = new VirtualWindow(rows.First, rows.End);
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in rows)
                 {
                     Text("Begun row", id: row).Height(RowHeight);
                 }

@@ -312,8 +312,7 @@ public sealed partial class ListsPage : GalleryView
                 OrdersChangedCommand,
                 label: "Orders"))
             {
-                VirtualWindow rows = table.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in table.RowsOnScreen)
                 {
                     OrderItem(row);
                 }
@@ -333,8 +332,7 @@ public sealed partial class ListsPage : GalleryView
                 EventsChangedCommand,
                 label: "Events"))
             {
-                VirtualWindow rows = table.RowsOnScreen;
-                for (int row = rows.First; row < rows.End; row++)
+                foreach (int row in table.RowsOnScreen)
                 {
                     EventItem(row);
                 }
@@ -415,7 +413,7 @@ public sealed partial class ListsPage : GalleryView
                 letter++;
             }
 
-            for (int row = rows.First; row < rows.End; row++)
+            foreach (int row in rows)
             {
                 bool headed = letter < _letterCount && _letters[letter] == row;
                 if (headed)

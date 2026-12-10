@@ -705,8 +705,7 @@ public sealed partial class ChatPage : GalleryView
                     .FillWidth().Grow().Pad(0, 12, 0, 8).Scrollbars()
                     .Virtualize(channel.Rows, EdgesCommand).StickToEnd())
                 {
-                    VirtualWindow rows = list.RowsOnScreen;
-                    for (int i = rows.First; i < rows.End; i++)
+                    foreach (int i in list.RowsOnScreen)
                     {
                         MessageRow(channel, i);
                     }
