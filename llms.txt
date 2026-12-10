@@ -83,7 +83,8 @@ its own content (a text, a command and a label) and its
 input: `Row(id: note.Id).Gap(8).PadX(12).PadY(8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
 A value that may be absent stays in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Danger : null)`),
 and one that takes nothing takes a bool (`.Center(centred)`). A `[Command]` method in a partial
-class becomes `AddCommand`, or `RemoveCommand(id)` for one taking a value; the window renders again after each.
+class becomes `AddCommand`, `RemoveCommand(id)` for one taking a value and `MoveCommand(card, -1)` for one taking
+two; the window renders again after each.
 A field given no command (`DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
 so does a table (`Table(state, count, id: "files")`), which keeps its selection and sort.
 

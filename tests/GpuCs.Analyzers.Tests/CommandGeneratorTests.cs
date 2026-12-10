@@ -6,8 +6,9 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace GpuCs.Analyzers.Tests;
 
-// [Command] Save() gives the page SaveCommand, and Select(Section section) SelectCommand(section): compiled with the
-// generator, then called, so a command that builds but calls the wrong method, or with the wrong value, fails here.
+// [Command] Save() gives the page SaveCommand, Select(Section section) SelectCommand(section) and
+// Move(int card, int by) MoveCommand(card, by): compiled with the generator, then called, so a command that builds
+// but calls the wrong method, or with the wrong values, fails here.
 public class CommandGeneratorTests
 {
     private const string Page = """
@@ -25,8 +26,19 @@ public class CommandGeneratorTests
             [Command] internal void Say(string word) => Word = word;
             [Command] private void Toast(UiContext ui) { }
             [Command] private void Focus(UiContext ui, int row) { }
+            public string Moves = "";
+            [Command] private void Move(int card, int by) => Moves += $"{card}:{by} ";
+            [Command] private void Tag(byte level, int @event) => Moves += $"{level}/{@event} ";
+            [Command] private void File(string word, Section section) => Moves += $"{word} in {section} ";
+            [Command] private void Note(UiContext ui, Section section, string word) { }
             public Command[] Commands() =>
-                [SaveCommand, SelectCommand(Section.Preferences), ResizeCommand(13.5), SayCommand("hello")];
+            [
+                SaveCommand, SelectCommand(Section.Preferences), ResizeCommand(13.5), SayCommand("hello"),
+                MoveCommand(7, -1), TagCommand(200, -5), FileCommand("draft", Section.Security),
+            ];
+            public bool SameValuesAreEqual() =>
+                MoveCommand(7, -1) == MoveCommand(7, -1) && MoveCommand(7, -1) != MoveCommand(-1, 7)
+                && TagCommand(1, 2) == TagCommand(1, 2);
         }
         """;
 
@@ -52,6 +64,9 @@ public class CommandGeneratorTests
         await Assert.That((int)type.GetField("Shown")!.GetValue(page)!).IsEqualTo(2);
         await Assert.That((double)type.GetField("Size")!.GetValue(page)!).IsEqualTo(13.5);
         await Assert.That((string)type.GetField("Word")!.GetValue(page)!).IsEqualTo("hello");
+        await Assert.That((string)type.GetField("Moves")!.GetValue(page)!)
+            .IsEqualTo("7:-1 200/-5 draft in Security ");
+        await Assert.That((bool)type.GetMethod("SameValuesAreEqual")!.Invoke(page, null)!).IsTrue();
     }
 
     [Test]
@@ -67,7 +82,9 @@ public class CommandGeneratorTests
             {
                 [Command] private static void Static() { }
                 [Command] private int Returns() => 1;
-                [Command] private void Two(int row, int column) { }
+                [Command] private void Three(int row, int column, int span) { }
+                [Command] private void Words(string first, string second) { }
+                [Command] private void Wide(long at, int by) { }
             }
             """;
         (_, ImmutableArray<Diagnostic> found) = Run(Wrong);
@@ -77,11 +94,13 @@ public class CommandGeneratorTests
                 .Where(diagnostic => diagnostic.Id == "GPUCS006")
                 .Select(diagnostic => diagnostic.GetMessage()),
         ];
-        await Assert.That(messages.Length).IsEqualTo(4).Because(string.Join("\n", messages));
+        await Assert.That(messages.Length).IsEqualTo(6).Because(string.Join("\n", messages));
         await Assert.That(messages.Any(message => message.Contains("isn't partial"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("static"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("returns a value"))).IsTrue();
-        await Assert.That(messages.Any(message => message.Contains("more than one value"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("more than two values"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("both its values are references"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("more than 8 bytes together"))).IsTrue();
     }
 
     // C# reports a constant and a method of one name as CS0102 at whichever it meets second, which names the

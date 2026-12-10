@@ -10,8 +10,9 @@ namespace GpuCs.Analyzers;
 
 /// <summary>
 /// Makes <c>SaveCommand</c> for a method marked <c>[Command]</c>, <c>void Save()</c>: a property when the method
-/// takes nothing or a <c>UiContext</c>, and a method taking the value when it takes one more,
-/// <c>SelectCommand(section)</c> for <c>Select(Section section)</c>. Each command's delegate is a static field, made
+/// takes nothing or a <c>UiContext</c>, and a method taking the values when it takes one or two more,
+/// <c>SelectCommand(section)</c> for <c>Select(Section section)</c>, <c>MoveCommand(card, -1)</c> for
+/// <c>Move(int card, int by)</c>. Each command's delegate is a static field, made
 /// once, so a page that makes its commands every render allocates nothing for them.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
@@ -27,8 +28,9 @@ public sealed class CommandGenerator : IIncrementalGenerator
         "GpuCs",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A command calls an instance method that returns void and takes nothing, a UiContext, a value, " +
-            "or a UiContext and then a value, in a partial class.");
+        description: "A command calls an instance method that returns void and takes nothing, a UiContext, one or " +
+            "two values, or a UiContext and then one or two values, in a partial class; two values are together up " +
+            "to 8 bytes, or one is a reference.");
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -47,16 +49,14 @@ public sealed class CommandGenerator : IIncrementalGenerator
         string problem = Problem(method, type);
         bool context = method.Parameters.Length > 0
             && method.Parameters[0].Type.ToDisplayString() == ContextName;
-        IParameterSymbol? value = method.Parameters.Length > (context ? 1 : 0)
-            ? method.Parameters[method.Parameters.Length - 1]
-            : null;
+        IEnumerable<IParameterSymbol> values = method.Parameters.Skip(context ? 1 : 0);
         return new CommandMethod(
             type,
             method.Name,
             Accessibility(method.DeclaredAccessibility),
             context,
-            value?.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-            value?.Name,
+            [.. values.Select(value => value.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))],
+            [.. values.Select(value => value.Name)],
             problem,
             node.GetLocation());
     }
@@ -78,15 +78,22 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return "it is generic";
         }
 
-        int values = method.Parameters.Length;
-        if (values > 0 && method.Parameters[0].Type.ToDisplayString() == ContextName)
+        bool context = method.Parameters.Length > 0 && method.Parameters[0].Type.ToDisplayString() == ContextName;
+        ITypeSymbol[] values = [.. method.Parameters.Skip(context ? 1 : 0).Select(parameter => parameter.Type)];
+        if (values.Length > 2)
         {
-            values--;
+            return "it takes more than two values; give it one or two (a row and a step, an index and an enum)";
         }
 
-        if (values > 1)
+        if (values.Length == 2 && values[0].IsReferenceType && values[1].IsReferenceType)
         {
-            return "it takes more than one value; give it one (a row, an index, an enum)";
+            return "both its values are references, and a command holds one; pass one, or an index for the other";
+        }
+
+        if (values.Length == 2 && Size(values[0]) + Size(values[1]) > 8)
+        {
+            return $"its two values, {values[0].Name} and {values[1].Name}, are more than 8 bytes together; "
+                + "a command holds two ints, an int and an enum, or a reference and one such value";
         }
 
         if (method.Parameters.Any(parameter => parameter.RefKind != RefKind.None))
@@ -119,6 +126,25 @@ public sealed class CommandGenerator : IIncrementalGenerator
         }
 
         return "";
+    }
+
+    // The size of a value the command packs, where it is known here: a number, a bool, a char or an enum. Anything
+    // else counts as nothing and is checked as the command is made.
+    private static int Size(ITypeSymbol type)
+    {
+        if (type is INamedTypeSymbol { TypeKind: TypeKind.Enum, EnumUnderlyingType: { } underlying })
+        {
+            type = underlying;
+        }
+
+        return type.SpecialType switch
+        {
+            SpecialType.System_Boolean or SpecialType.System_Byte or SpecialType.System_SByte => 1,
+            SpecialType.System_Char or SpecialType.System_Int16 or SpecialType.System_UInt16 => 2,
+            SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Single => 4,
+            SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Double => 8,
+            _ => 0,
+        };
     }
 
     private static string Kind(ISymbol member) => member switch
@@ -207,7 +233,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
             string name = type.Name + "." + method.Name;
             string field = "s_" + char.ToLowerInvariant(method.Name[0]) + method.Name.Substring(1) + "Command";
             string member = method.Name + "Command";
-            if (method.ValueType == null)
+            if (method.ValueTypes.Length == 0)
             {
                 string handler = method.TakesContext
                     ? $"global::System.Action<{self}, {Context}>"
@@ -222,20 +248,25 @@ public sealed class CommandGenerator : IIncrementalGenerator
             }
             else
             {
+                string types = string.Join(", ", method.ValueTypes);
                 string handler = method.TakesContext
-                    ? $"global::System.Action<{self}, {Context}, {method.ValueType}>"
-                    : $"global::System.Action<{self}, {method.ValueType}>";
+                    ? $"global::System.Action<{self}, {Context}, {types}>"
+                    : $"global::System.Action<{self}, {types}>";
+                string lambdaValues = method.ValueTypes.Length == 1 ? "value" : "first, second";
                 string call = method.TakesContext
-                    ? $"static (target, ui, value) => target.{method.Name}(ui, value)"
-                    : $"static (target, value) => target.{method.Name}(value)";
+                    ? $"static (target, ui, {lambdaValues}) => target.{method.Name}(ui, {lambdaValues})"
+                    : $"static (target, {lambdaValues}) => target.{method.Name}({lambdaValues})";
+                string parameters = string.Join(
+                    ", ", method.ValueTypes.Select((type, index) => $"{type} @{method.ValueNames[index]}"));
+                string arguments = string.Join(", ", method.ValueNames.Select(valueName => "@" + valueName));
+                string refs = string.Join(
+                    " and ", method.ValueNames.Select(valueName => $"<paramref name=\"{valueName}\"/>"));
                 text.AppendLine(
                     $"    private static readonly {handler} {field} = {Command}.Named<{handler}>({call}, \"{name}\");");
+                text.AppendLine($"    /// <summary>Calls <see cref=\"{method.Name}\"/> with {refs}.</summary>");
                 text.AppendLine(
-                    $"    /// <summary>Calls <see cref=\"{method.Name}\"/> with " +
-                    $"<paramref name=\"{method.ValueName}\"/>.</summary>");
-                text.AppendLine(
-                    $"    {method.Access} {Command} {member}({method.ValueType} {method.ValueName}) => " +
-                    $"{Command}.Of(this, {field}, {method.ValueName});");
+                    $"    {method.Access} {Command} {member}({parameters}) => " +
+                    $"{Command}.Of(this, {field}, {arguments});");
             }
         }
 
@@ -252,8 +283,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
         string name,
         string access,
         bool takesContext,
-        string? valueType,
-        string? valueName,
+        string[] valueTypes,
+        string[] valueNames,
         string problem,
         Location location)
     {
@@ -261,8 +292,8 @@ public sealed class CommandGenerator : IIncrementalGenerator
         public string Name { get; } = name;
         public string Access { get; } = access;
         public bool TakesContext { get; } = takesContext;
-        public string? ValueType { get; } = valueType;
-        public string? ValueName { get; } = valueName;
+        public string[] ValueTypes { get; } = valueTypes;
+        public string[] ValueNames { get; } = valueNames;
         public string Problem { get; } = problem;
         public Location Location { get; } = location;
     }

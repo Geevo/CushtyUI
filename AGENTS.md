@@ -70,8 +70,8 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 
 - `Render()` describes the window from state, in bare calls on the page: `Row()`, `Text(...)`, `Button(...)`,
   `Colors.Surface`, with no `ui.` in front. A click runs a command: a method marked `[Command]` on a
-  `partial` page makes `SaveCommand`, or `RemoveCommand(id)` for one taking a value. The window renders after any
-  command; a field that keeps its own value needs none. A command reaches the window in bare calls as a render does:
+  `partial` page makes `SaveCommand`, `RemoveCommand(id)` for one taking a value, or `MoveCommand(card, -1)` for
+  two. The window renders after any command; a field that keeps its own value needs none. A command reaches the window in bare calls as a render does:
   `Now`, `Focus("email")`, `SetClipboard(text)`, `OpenWindow(...)`, `ShowFileDialog(...)`, `Context` for the rest.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,

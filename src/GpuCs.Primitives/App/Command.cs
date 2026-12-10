@@ -14,7 +14,8 @@ namespace GpuCs.UI;
 /// A command holds the page, a delegate made once for the program's life and the value, so making one each render
 /// allocates nothing, where a lambda that uses the page (<c>() =&gt; _section = section</c>) is a new delegate every
 /// render, about 80 bytes each, measured. The value is a value type of up to 8 bytes (an int, an enum, a double)
-/// or a reference.
+/// or a reference; a command taking two, <c>MoveCommand(card, -1)</c>, takes values of up to 8 bytes together (two
+/// ints) or one reference and one such value.
 /// </remarks>
 public readonly struct Command : IEquatable<Command>
 {
@@ -87,6 +88,31 @@ public readonly struct Command : IEquatable<Command>
     {
         (long bits, object? reference) = Pack(value);
         return new(target, handler, Calls<TTarget, TValue>.WithContext, bits, reference);
+    }
+
+    /// <summary>
+    /// A command that calls <paramref name="handler"/> on <paramref name="target"/> with two values: together up to
+    /// 8 bytes (two ints), or one a reference and the other up to 8 bytes.
+    /// </summary>
+    public static Command Of<TTarget, TFirst, TSecond>(
+        TTarget target, Action<TTarget, TFirst, TSecond> handler, TFirst first, TSecond second)
+        where TTarget : class
+    {
+        (long bits, object? reference) = Pair<TFirst, TSecond>.Pack(first, second);
+        return new(target, handler, Calls<TTarget, TFirst, TSecond>.Plain, bits, reference);
+    }
+
+    /// <summary>
+    /// A command that calls <paramref name="handler"/> on <paramref name="target"/> with the window's context and
+    /// two values, as <see cref="Of{TTarget, TFirst, TSecond}(TTarget, Action{TTarget, TFirst, TSecond}, TFirst,
+    /// TSecond)"/>.
+    /// </summary>
+    public static Command Of<TTarget, TFirst, TSecond>(
+        TTarget target, Action<TTarget, UiContext, TFirst, TSecond> handler, TFirst first, TSecond second)
+        where TTarget : class
+    {
+        (long bits, object? reference) = Pair<TFirst, TSecond>.Pack(first, second);
+        return new(target, handler, Calls<TTarget, TFirst, TSecond>.WithContext, bits, reference);
     }
 
     /// <summary>
@@ -181,6 +207,85 @@ public readonly struct Command : IEquatable<Command>
             }
 
             return Unsafe.As<long, TValue>(ref bits);
+        }
+    }
+
+    private static class Calls<TTarget, TFirst, TSecond>
+        where TTarget : class
+    {
+        public static readonly Invoker Plain = static (target, handler, bits, reference, _) =>
+        {
+            (TFirst first, TSecond second) = Pair<TFirst, TSecond>.Unpack(bits, reference);
+            ((Action<TTarget, TFirst, TSecond>)handler)((TTarget)target, first, second);
+        };
+
+        public static readonly Invoker WithContext = static (target, handler, bits, reference, ui) =>
+        {
+            (TFirst first, TSecond second) = Pair<TFirst, TSecond>.Unpack(bits, reference);
+            ((Action<TTarget, UiContext, TFirst, TSecond>)handler)((TTarget)target, ui, first, second);
+        };
+    }
+
+    // Two values in the command's 8 bytes and its reference: two plain values side by side, the first at the start
+    // and the second after it, unaligned, so no padding byte (which could be anything) makes two equal commands
+    // differ; or a reference in the reference and the other value in the bits.
+    private static class Pair<TFirst, TSecond>
+    {
+        private static readonly bool FirstIsReference = RuntimeHelpers.IsReferenceOrContainsReferences<TFirst>();
+        private static readonly bool SecondIsReference = RuntimeHelpers.IsReferenceOrContainsReferences<TSecond>();
+
+        public static (long Bits, object? Reference) Pack(TFirst first, TSecond second)
+        {
+            if (FirstIsReference && SecondIsReference)
+            {
+                throw new ArgumentException(
+                    $"A command's two values hold one reference at most; {typeof(TFirst).Name} and "
+                        + $"{typeof(TSecond).Name} are both references.");
+            }
+
+            if (FirstIsReference)
+            {
+                (long bits, _) = Command.Pack(second);
+                return (bits, Command.Pack(first).Reference);
+            }
+
+            if (SecondIsReference)
+            {
+                (long bits, _) = Command.Pack(first);
+                return (bits, Command.Pack(second).Reference);
+            }
+
+            int size = Unsafe.SizeOf<TFirst>() + Unsafe.SizeOf<TSecond>();
+            if (size > sizeof(long))
+            {
+                throw new ArgumentException(
+                    $"A command's two values are up to 8 bytes together; {typeof(TFirst).Name} and "
+                        + $"{typeof(TSecond).Name} are {size}.");
+            }
+
+            long packed = 0;
+            ref byte start = ref Unsafe.As<long, byte>(ref packed);
+            Unsafe.WriteUnaligned(ref start, first);
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref start, Unsafe.SizeOf<TFirst>()), second);
+            return (packed, null);
+        }
+
+        public static (TFirst First, TSecond Second) Unpack(long bits, object? reference)
+        {
+            if (FirstIsReference)
+            {
+                return ((TFirst)reference!, Unsafe.As<long, TSecond>(ref bits));
+            }
+
+            if (SecondIsReference)
+            {
+                return (Unsafe.As<long, TFirst>(ref bits), (TSecond)reference!);
+            }
+
+            ref byte start = ref Unsafe.As<long, byte>(ref bits);
+            return (
+                Unsafe.ReadUnaligned<TFirst>(ref start),
+                Unsafe.ReadUnaligned<TSecond>(ref Unsafe.Add(ref start, Unsafe.SizeOf<TFirst>())));
         }
     }
 

@@ -898,8 +898,8 @@ public sealed partial class StocksPage : GalleryView
                 .Draggable(RowPayload + stock, DragAxis.Vertical)
                 .OnKey(Keys.Up, PickWatchedCommand(at - 1))
                 .OnKey(Keys.Down, PickWatchedCommand(at + 1))
-                .OnKey(Keys.Up, KeyModifiers.Alt, MoveWatchedUpCommand(at))
-                .OnKey(Keys.Down, KeyModifiers.Alt, MoveWatchedDownCommand(at))
+                .OnKey(Keys.Up, KeyModifiers.Alt, MoveWatchedCommand(at, at - 1))
+                .OnKey(Keys.Down, KeyModifiers.Alt, MoveWatchedCommand(at, at + 1))
                 .Focusable();
         }
 
@@ -1705,11 +1705,6 @@ public sealed partial class StocksPage : GalleryView
     }
 
     [Command]
-    private void MoveWatchedUp(int at) => MoveWatched(at, at - 1);
-
-    [Command]
-    private void MoveWatchedDown(int at) => MoveWatched(at, at + 1);
-
     private void MoveWatched(int at, int to)
     {
         if (to < 0 || to >= StockCount)

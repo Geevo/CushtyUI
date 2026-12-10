@@ -422,10 +422,10 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             .OnClick(OpenCardCommand(card)).Cursor(PointerCursor.Grab)
             .Description(CardDescription(card, column, done, steps))
             .Draggable(CardPayload + card)
-            .OnKey(Keys.Left, KeyModifiers.Alt, MoveCardLeftCommand(card))
-            .OnKey(Keys.Right, KeyModifiers.Alt, MoveCardRightCommand(card))
-            .OnKey(Keys.Up, KeyModifiers.Alt, MoveCardUpCommand(card))
-            .OnKey(Keys.Down, KeyModifiers.Alt, MoveCardDownCommand(card))
+            .OnKey(Keys.Left, KeyModifiers.Alt, MoveCardAcrossCommand(card, -1))
+            .OnKey(Keys.Right, KeyModifiers.Alt, MoveCardAcrossCommand(card, 1))
+            .OnKey(Keys.Up, KeyModifiers.Alt, MoveCardAlongCommand(card, -1))
+            .OnKey(Keys.Down, KeyModifiers.Alt, MoveCardAlongCommand(card, 1))
             .OnKey(Keys.Delete, DeleteCardCommand(card))
             .Focusable())
         {
@@ -648,48 +648,26 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     // Alt and an arrow move the focused card to the next column or along its own, and at an edge do nothing; Delete
     // removes it. A card in another column is a new element there, so the focus follows it by its key.
     [Command]
-    private void MoveCardLeft(int card)
+    private void MoveCardAcross(int card, int by)
     {
         int column = ColumnOf(card);
-        if (column > 0)
+        int to = column + by;
+        if (to >= 0 && to < 4)
         {
-            MoveCard(card, column - 1, PlaceOf(card, column));
+            MoveCard(card, to, PlaceOf(card, column));
             Focus(CardKeyBase + card);
         }
     }
 
     [Command]
-    private void MoveCardRight(int card)
+    private void MoveCardAlong(int card, int by)
     {
         int column = ColumnOf(card);
-        if (column < 3)
-        {
-            MoveCard(card, column + 1, PlaceOf(card, column));
-            Focus(CardKeyBase + card);
-        }
-    }
-
-    [Command]
-    private void MoveCardUp(int card)
-    {
-        int column = ColumnOf(card);
-        int at = PlaceOf(card, column);
-        if (at > 0)
+        int to = PlaceOf(card, column) + by;
+        if (to >= 0 && to < _columnCount[column])
         {
             Take(card);
-            Put(card, column, at - 1);
-        }
-    }
-
-    [Command]
-    private void MoveCardDown(int card)
-    {
-        int column = ColumnOf(card);
-        int at = PlaceOf(card, column);
-        if (at < _columnCount[column] - 1)
-        {
-            Take(card);
-            Put(card, column, at + 1);
+            Put(card, column, to);
         }
     }
 
