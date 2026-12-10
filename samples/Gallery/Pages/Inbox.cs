@@ -72,7 +72,6 @@ public sealed partial class InboxPage : GalleryView
     private bool _stale = true;
     private bool _ready;
     private readonly TextEditor _search = new(48);
-    private readonly KeyState _rowKey = new();
 
     // The names in lower case for the made-up addresses, the accent taken off.
     private static string[] Lower(string[] names)
@@ -357,7 +356,13 @@ public sealed partial class InboxPage : GalleryView
             .OnClick(OpenMessageCommand(mail))
             .Role(Role.Option, open)
             .Description(MailTopics[MailTopicOf(mail)])
-            .OnKey(_rowKey, RowKeyCommand(row))
+            .OnKey(Keys.Down, OpenRowCommand(row + 1))
+            .OnKey(Keys.Up, OpenRowCommand(row - 1))
+            .OnKey(Keys.Home, OpenRowCommand(0))
+            .OnKey(Keys.End, OpenRowCommand(_shown - 1))
+            .OnKey(Keys.S, ToggleStarCommand(mail))
+            .OnKey(Keys.U, MarkUnreadCommand(mail))
+            .OnKey(Keys.E, ArchiveRowCommand(row))
             .Focusable())
         {
             ColorF dot = unread ? Colors.Accent : ColorF.Transparent;
@@ -551,6 +556,8 @@ public sealed partial class InboxPage : GalleryView
         }
     }
 
+    // The arrows, Home and End on a row open the one they move to.
+    [Command]
     private void OpenRow(int row)
     {
         if (_shown == 0)
@@ -605,59 +612,20 @@ public sealed partial class InboxPage : GalleryView
     private void MarkUnread(int mail)
     {
         SetFlag(mail, MailUnread, true);
-        _open = -1;
+        if (_open == mail)
+        {
+            _open = -1;
+        }
     }
 
-    // A key pressed on the list's row: the arrows, Home and End move, S stars, U marks unread and E archives.
+    // E on a row archives its mail and keeps the focus on the row that takes its place.
     [Command]
-    private void RowKey(int row)
+    private void ArchiveRow(int row)
     {
-        if (row >= _shown)
+        Archive(_rows[row]);
+        if (_shown > 0)
         {
-            _rowKey.Handled = false;
-            return;
-        }
-
-        int mail = _rows[row];
-        if (_rowKey.Is(Keys.Down))
-        {
-            OpenRow(row + 1);
-        }
-        else if (_rowKey.Is(Keys.Up))
-        {
-            OpenRow(row - 1);
-        }
-        else if (_rowKey.Is(Keys.Home))
-        {
-            OpenRow(0);
-        }
-        else if (_rowKey.Is(Keys.End))
-        {
-            OpenRow(_shown - 1);
-        }
-        else if (_rowKey.Is(Keys.S))
-        {
-            SetFlag(mail, MailStarred, (_flags[mail] & MailStarred) == 0);
-        }
-        else if (_rowKey.Is(Keys.U))
-        {
-            SetFlag(mail, MailUnread, true);
-            if (_open == mail)
-            {
-                _open = -1;
-            }
-        }
-        else if (_rowKey.Is(Keys.E))
-        {
-            Archive(mail);
-            if (_shown > 0)
-            {
-                Focus(MailRowKey + Math.Min(row, _shown - 1));
-            }
-        }
-        else
-        {
-            _rowKey.Handled = false;
+            Focus(MailRowKey + Math.Min(row, _shown - 1));
         }
     }
 }

@@ -59,7 +59,6 @@ public sealed partial class GalleryApp : ComponentApp
     private int _accent;
     private int _motion = 1;
     private readonly TextEditor _search = new();
-    private readonly KeyState _searchKey = new();
 
     // The stack of toasts in the window's corner, which the shell draws and every page can add to.
     private readonly ToastState _toasts = new(3);
@@ -357,9 +356,12 @@ public sealed partial class GalleryApp : ComponentApp
                 .Fill(searchFill).Radius(Look.ControlRadius).Border(1, Colors.Border).RingsFocus())
             {
                 Icon(Look.Search).Decorative().Size(16).Muted();
+                // Escape clears the search, and with nothing to clear leaves the field, as a field's Escape does.
+                Command? clear = _search.Text.Length > 0 ? ClearSearchCommand : null;
                 TextField(_search, "Search pages", id: "search", label: "Search pages")
                     .Grow().PadX(0).PadY(6)
-                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(_searchKey, SearchKeyCommand);
+                    .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                    .OnKey(Keys.Enter, OpenFirstMatchCommand).OnKey(Keys.Escape, clear);
                 if (_search.Text.Length == 0)
                 {
                     Text("Ctrl K").Decorative()
@@ -461,39 +463,24 @@ public sealed partial class GalleryApp : ComponentApp
         }
     }
 
-    // Enter opens the first page that matches; Escape clears the search, or leaves the field when it is empty.
+    // Enter in the search opens the first page that matches.
     [Command]
-    private void SearchKey()
+    private void OpenFirstMatch()
     {
-        if (_searchKey.Is(Keys.Enter) || _searchKey.Is(Keys.KeypadEnter))
+        ReadOnlySpan<char> query = _search.Text.Trim();
+        for (int i = 0; i < Pages.Length; i++)
         {
-            ReadOnlySpan<char> query = _search.Text.Trim();
-            for (int i = 0; i < Pages.Length; i++)
+            if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
             {
-                if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
-                {
-                    Go(Pages[i].Page);
-                    _search.SetText("");
-                    return;
-                }
-            }
-        }
-        else if (_searchKey.Is(Keys.Escape))
-        {
-            if (_search.Text.Length > 0)
-            {
+                Go(Pages[i].Page);
                 _search.SetText("");
+                return;
             }
-            else
-            {
-                Tree.Focus(-1, Now);
-            }
-        }
-        else
-        {
-            _searchKey.Handled = false;
         }
     }
+
+    [Command]
+    private void ClearSearch() => _search.SetText("");
 
     [Command]
     internal void Go(Page page)

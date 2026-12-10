@@ -78,7 +78,6 @@ public sealed partial class FilesPage : GalleryView
     };
     private readonly SplitState _split = new(230, 160, 320);
     private readonly TextEditor _filter = new(32) { KeepsUndo = false };
-    private readonly KeyState _tableKey = new();
     private TreeRow[] _treeRows = new TreeRow[32];
     private DiskFolder[] _treeFolders = new DiskFolder[32];
     private int _treeCount;
@@ -487,7 +486,7 @@ public sealed partial class FilesPage : GalleryView
             _count,
             TableChangedCommand,
             id: "fb-table",
-            label: _shown.Name).OnKey(_tableKey, TableKeyCommand))
+            label: _shown.Name).OnKey(Keys.Delete, DeleteCommand).OnKey(Keys.Backspace, UpCommand))
         {
             foreach (int row in table.RowsOnScreen)
             {
@@ -706,24 +705,6 @@ public sealed partial class FilesPage : GalleryView
             default:
                 SelectionChanged();
                 break;
-        }
-    }
-
-    // Delete asks to delete what's selected; Backspace goes up a folder.
-    [Command]
-    private void TableKey()
-    {
-        if (_tableKey.Is(Keys.Delete) && _table.SelectedCount > 0)
-        {
-            _confirm = _table.SelectedCount;
-        }
-        else if (_tableKey.Is(Keys.Backspace) && _shown.Parent != null)
-        {
-            Go(_shown.Parent, true);
-        }
-        else
-        {
-            _tableKey.Handled = false;
         }
     }
 

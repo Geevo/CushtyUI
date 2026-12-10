@@ -86,7 +86,6 @@ public sealed partial class DragPage(DragState drag) : GalleryView
     private const float SwipeFlyTo = 460; // off the side, past the width
 
     private readonly int[] _order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-    private readonly KeyState _taskKey = new();
     private int _taskMoved = -1; // the task last moved, for the line under the list
     private readonly int[] _fileBucket = [-1, -1, -1, -1, -1, -1, -1, -1];
     private readonly float[] _stickerX = new float[MaxStickers];
@@ -94,7 +93,6 @@ public sealed partial class DragPage(DragState drag) : GalleryView
     private readonly int[] _stickerKind = new int[MaxStickers];
     private int _stickers;
     private readonly PointerDrag[] _swipe = [new(), new(), new(), new()];
-    private readonly KeyState _swipeKey = new();
     private readonly float[] _swipeX = new float[4];
     private readonly bool[] _swipeHeld = new bool[4];
     private readonly bool[] _gone = new bool[4];
@@ -207,7 +205,8 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             .Fill(fill).Radius(10).Morph(9000 + id)
             .Cursor(PointerCursor.Grab)
             .Draggable(TaskPayload + id, DragAxis.Vertical)
-            .OnKey(_taskKey, TaskKeyCommand(at))
+            .OnKey(Keys.Up, KeyModifiers.Alt, MoveTaskUpCommand(at))
+            .OnKey(Keys.Down, KeyModifiers.Alt, MoveTaskDownCommand(at))
             .Focusable())
         {
             Grip(1, Colors.MutedText.WithAlpha(0.7f));
@@ -515,7 +514,8 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 .Cursor(cursor)
                 .Translate(x, 0)
                 .OnDrag(_swipe[notice], SwipeCommand(notice))
-                .OnKey(_swipeKey, SwipeKeyCommand(notice))
+                .OnKey(Keys.Delete, DismissNoticeCommand(notice))
+                .OnKey(Keys.Backspace, DismissNoticeCommand(notice))
                 .Focusable())
             {
                 Box().Decorative().Size(36).Fill(NoticeColors[notice]).Radius(18);
@@ -700,20 +700,22 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         }
     }
 
+    // Alt and an arrow move the focused task along the list, and at an end do nothing.
     [Command]
-    private void TaskKey(int at)
+    private void MoveTaskUp(int at)
     {
-        if (_taskKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
+        if (at > 0)
         {
             MoveTask(_order[at], at - 1);
         }
-        else if (_taskKey.Is(Keys.Down, KeyModifiers.Alt) && at < _order.Length - 1)
+    }
+
+    [Command]
+    private void MoveTaskDown(int at)
+    {
+        if (at < _order.Length - 1)
         {
             MoveTask(_order[at], at + 1);
-        }
-        else
-        {
-            _taskKey.Handled = false;
         }
     }
 
@@ -823,18 +825,9 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         }
     }
 
+    // Delete or Backspace on a focused notice swipes it away, as a drag past the edge does.
     [Command]
-    private void SwipeKey(int notice)
-    {
-        if (_swipeKey.Is(Keys.Delete) || _swipeKey.Is(Keys.Backspace))
-        {
-            Dismiss(notice, 1);
-        }
-        else
-        {
-            _swipeKey.Handled = false;
-        }
-    }
+    private void DismissNotice(int notice) => Dismiss(notice, 1);
 
     [Command]
     private void ResetSwipes()

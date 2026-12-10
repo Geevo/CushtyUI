@@ -41,7 +41,6 @@ public sealed partial class ChatPage : GalleryView
         public readonly List<Message> Messages = new(256);
         public readonly ListRows Rows = new(44, 256);
         public readonly TextEditor Draft = new(2000) { Multiline = true, EnterSends = true };
-        public readonly KeyState Keys = new();
         public int Unread;
         public int NewBelow;
         public int OlderPages;
@@ -1051,9 +1050,12 @@ public sealed partial class ChatPage : GalleryView
 
                 using (Row().FillWidth().Pad(6).Gap(6).ItemsEnd())
                 {
+                    // Enter sends; Escape drops the reply, and with none leaves the field.
+                    Command? cancelReply = _replyTo >= 0 ? CancelReplyCommand : null;
                     TextField(channel.Draft, channel.Placeholder, id: "chat-box", label: "Message")
                         .MaxHeight(140).Grow().PadX(8).PadY(7)
-                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent).OnKey(channel.Keys, ComposerKeyCommand);
+                        .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
+                        .OnKey(Keys.Enter, SendCommand).OnKey(Keys.Escape, cancelReply);
                     bool empty = IsBlank(channel.Draft);
                     ColorF fill = empty ? Colors.Track : Colors.Accent;
                     ColorF hover = empty ? Colors.Track : ColorF.Over(Colors.Accent, Colors.Hover);
@@ -1196,24 +1198,6 @@ public sealed partial class ChatPage : GalleryView
         Channel channel = _channels[_current];
         channel.NewBelow = 0;
         ScrollToRow("chat-list", channel.Messages.Count - 1);
-    }
-
-    [Command]
-    private void ComposerKey()
-    {
-        Channel channel = _channels[_current];
-        if (channel.Keys.Is(Keys.Enter) || channel.Keys.Is(Keys.KeypadEnter))
-        {
-            SendDraft(channel);
-        }
-        else if (channel.Keys.Is(Keys.Escape) && _replyTo >= 0)
-        {
-            _replyTo = -1;
-        }
-        else
-        {
-            channel.Keys.Handled = false;
-        }
     }
 
     [Command]

@@ -131,7 +131,6 @@ public sealed partial class EditorPage : GalleryView
     private bool _findOpen;
     private bool _findCase;
     private readonly TextEditor _find = new(64) { KeepsUndo = false };
-    private readonly KeyState _findKey = new();
 
     // The blocks that are headings, scanned once per text version of one document.
     private int[] _heads = new int[16];
@@ -638,9 +637,12 @@ public sealed partial class EditorPage : GalleryView
             {
                 Icon(Look.Search).Decorative().Size(15).Muted();
                 TextField(_find, "Find in document", id: "ed-find", label: "Find in document")
-                    .Grow().PadY(4)
+                    .Grow().PadX(0).PadY(4)
                     .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                    .OnChange(FindChangedCommand).OnKey(_findKey, FindKeyCommand);
+                    .OnChange(FindChangedCommand)
+                    .OnKey(Keys.Enter, FindNextCommand)
+                    .OnKey(Keys.Enter, KeyModifiers.Shift, FindPreviousCommand)
+                    .OnKey(Keys.Escape, CloseFindCommand);
             }
 
             int current = state.CurrentMatch;
@@ -1661,29 +1663,6 @@ public sealed partial class EditorPage : GalleryView
     {
         CloseMenus();
         CurrentState.FindPrevious();
-    }
-
-    // In the find field: Enter and Shift+Enter step through the matches, Escape closes the bar.
-    [Command]
-    private void FindKey()
-    {
-        CloseMenus();
-        if (_findKey.Is(Keys.Enter) || _findKey.Is(Keys.KeypadEnter))
-        {
-            CurrentState.FindNext();
-        }
-        else if (_findKey.Is(Keys.Enter, KeyModifiers.Shift))
-        {
-            CurrentState.FindPrevious();
-        }
-        else if (_findKey.Is(Keys.Escape))
-        {
-            CloseFind();
-        }
-        else
-        {
-            _findKey.Handled = false;
-        }
     }
 
     // The selection stays on the match, as in a browser, and the page takes the focus to carry on there.

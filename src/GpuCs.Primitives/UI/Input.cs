@@ -257,6 +257,7 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public bool TabGroup;            // the tab indices inside count among themselves
     public KeyState? Key;
     public TMsg KeyMessage;
+    public int KeyBindings;          // the first of OnKey(key, ...)'s bindings in the render's pool, its index + 1
     public TextState? Text;
     public TMsg TextMessage;
     public PointerDrag? Drag;

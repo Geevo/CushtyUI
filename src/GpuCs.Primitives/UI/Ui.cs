@@ -161,6 +161,14 @@ internal struct WindowShortcut<TMsg> where TMsg : struct
     public TMsg Message;
 }
 
+// A key an element binds with OnKey(key, message), and the element's next one (its index + 1; 0 for none).
+internal struct KeyBinding<TMsg> where TMsg : struct
+{
+    public KeyChord Chord;
+    public TMsg Message;
+    public int Next;
+}
+
 /// <summary>
 /// Where a <see cref="Ui{TMsg}.Popup"/> opens relative to its anchor. It flips to the other side when it doesn't fit.
 /// </summary>
@@ -282,6 +290,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     internal int TrackCount;
     internal WindowShortcut<TMsg>[] Shortcuts = new WindowShortcut<TMsg>[8];
     internal int ShortcutCount;
+    internal KeyBinding<TMsg>[] KeyBindings = new KeyBinding<TMsg>[16];
+    internal int KeyBindingCount;
     internal InputDesc<TMsg>[] Inputs = new InputDesc<TMsg>[16];
     internal int InputCount;
 
@@ -484,6 +494,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         CharCount = 0;
         TrackCount = 0;
         ShortcutCount = 0;
+        KeyBindingCount = 0;
         ContainerAnswers = 0;
         ContainerQueries = 0;
         HasFileDrag = false;
@@ -3659,12 +3670,58 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// Runs <paramref name="command"/> when <paramref name="key"/>, with no modifier, is pressed while this element
+    /// or anything inside it has the focus: <c>.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Escape, CloseCommand)</c>.
+    /// A key it doesn't bind goes on to the elements around it, then shortcuts. <see cref="Keys.Enter"/> is the
+    /// keypad's Enter too, and a held key repeats. On a single-line text field, Escape, Up, Down and Enter come here
+    /// when bound (Escape otherwise leaves the field). Add <c>Focusable</c> for a control that takes the focus itself;
+    /// <c>OnKey(KeyState, ...)</c> sees every key, for a control reading the modifiers or the repeat.
+    /// </summary>
+    public Element<TMsg> OnKey(int key, TMsg command) => OnKey(key, KeyModifiers.None, command);
+
+    /// <summary>
+    /// Runs <paramref name="command"/> when <paramref name="key"/> with exactly <paramref name="modifiers"/> is
+    /// pressed while this element or anything inside it has the focus, as <see cref="OnKey(int, TMsg)"/>:
+    /// <c>.OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)</c>.
+    /// </summary>
+    public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg command)
+    {
+        ref InputDesc<TMsg> input = ref In;
+        if (_ui.KeyBindingCount == _ui.KeyBindings.Length)
+        {
+            Array.Resize(ref _ui.KeyBindings, _ui.KeyBindingCount * 2);
+        }
+
+        _ui.KeyBindings[_ui.KeyBindingCount] = new KeyBinding<TMsg>
+        {
+            Chord = new KeyChord(key, modifiers),
+            Message = command,
+            Next = input.KeyBindings,
+        };
+        input.KeyBindings = ++_ui.KeyBindingCount;
+        return this;
+    }
+
+    /// <summary>
+    /// As <see cref="OnKey(int, TMsg)"/> when <paramref name="command"/> has one; null leaves the key unbound, to go
+    /// on to the elements around: <c>.OnKey(Keys.Escape, replying ? CancelReplyCommand : null)</c>.
+    /// </summary>
+    [SetsNothingForNone]
+    public Element<TMsg> OnKey(int key, TMsg? command) =>
+        command.HasValue ? OnKey(key, KeyModifiers.None, command.Value) : this;
+
+    /// <inheritdoc cref="OnKey(int, TMsg?)"/>
+    [SetsNothingForNone]
+    public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg? command) =>
+        command.HasValue ? OnKey(key, modifiers, command.Value) : this;
+
+    /// <summary>
     /// Delivers <paramref name="message"/> for each key pressed while this element, or anything inside it, has the
-    /// focus, with <paramref name="key"/> filled in. Keys that type go to a focused text field first. Set
-    /// <see cref="KeyState.Handled"/> to false in <c>Update</c> to pass a key on to the elements around this one,
-    /// then shortcuts and <c>OnKeyDown</c>. Add <c>Focusable</c> for a control that takes the focus itself. On a
-    /// single-line text field it also gets Escape, which otherwise leaves the field, and Up, Down and Enter, which
-    /// a search field uses to move through its results and pick one.
+    /// focus, with <paramref name="key"/> filled in: for a control that reads the modifiers or the repeat itself (a
+    /// game, a terminal, a colour pad). A few keys, each with its command, are <see cref="OnKey(int, TMsg)"/>. Keys
+    /// that type go to a focused text field first. Set <see cref="KeyState.Handled"/> to false in <c>Update</c> to
+    /// pass a key on to the elements around this one, then shortcuts and <c>OnKeyDown</c>. On a single-line text
+    /// field it also gets Escape, which otherwise leaves the field, and Up, Down and Enter.
     /// </summary>
     public Element<TMsg> OnKey(KeyState key, TMsg message)
     {

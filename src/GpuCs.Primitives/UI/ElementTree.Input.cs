@@ -839,6 +839,15 @@ public sealed partial class ElementTree<TMsg>
             // Tab moves the focus, unless a field is offering suggestions: then it picks one.
             bool movesFocus = keyCode == Keys.Tab && (modifiers & ~KeyModifiers.Shift) == 0
                 && FocusedEditor is not { Suggesting: true };
+            if (phase == 0 && !movesFocus && BoundKey(input.KeyBindings, keyCode, modifiers) is { } bound)
+            {
+                cursor = (node << 1) | 1;
+                deliver = true;
+                message = bound;
+                ShowRingForKeys();
+                return true;
+            }
+
             if (phase == 0 && input.Key is { } state && !movesFocus)
             {
                 cursor = (node << 1) | 1;
@@ -884,6 +893,48 @@ public sealed partial class ElementTree<TMsg>
         }
 
         cursor = -2;
+        return false;
+    }
+
+    // The command an element's OnKey(key, ...) binds to this key, the keypad's Enter as Enter.
+    private TMsg? BoundKey(int binding, int keyCode, KeyModifiers modifiers)
+    {
+        int key = keyCode == Keys.KeypadEnter ? Keys.Enter : keyCode;
+        for (; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
+        {
+            ref KeyBinding<TMsg> bound = ref _renderKeyBindings[binding - 1];
+            if (bound.Chord.Matches(key, modifiers))
+            {
+                return bound.Message;
+            }
+        }
+
+        return null;
+    }
+
+    // A single-line field gives up Escape, Up and Down (and Enter) to its OnKey: one that sees every key, or one that
+    // binds this one with any modifiers.
+    private bool TakesKey(int node, int keyCode)
+    {
+        if (!_nodes[node].HasInput)
+        {
+            return false;
+        }
+
+        ref InputDesc<TMsg> input = ref _inputs[node];
+        if (input.Key != null)
+        {
+            return true;
+        }
+
+        for (int binding = input.KeyBindings; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
+        {
+            if (_renderKeyBindings[binding - 1].Chord.Key == keyCode)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 

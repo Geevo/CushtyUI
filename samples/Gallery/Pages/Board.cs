@@ -96,7 +96,6 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     private static readonly string[] AddLabels =
         ["Add a card to Ideas", "Add a card to To do", "Add a card to Doing", "Add a card to Done"];
     private readonly TextEditor _search = new();
-    private readonly KeyState _cardKey = new();
     private readonly GalleryApp _app = app;
 
     // The drag in progress, if any: the window's, which a drop's command reads too, outside Render, where the
@@ -423,7 +422,11 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             .OnClick(OpenCardCommand(card)).Cursor(PointerCursor.Grab)
             .Description(CardDescription(card, column, done, steps))
             .Draggable(CardPayload + card)
-            .OnKey(_cardKey, CardKeyCommand(card))
+            .OnKey(Keys.Left, KeyModifiers.Alt, MoveCardLeftCommand(card))
+            .OnKey(Keys.Right, KeyModifiers.Alt, MoveCardRightCommand(card))
+            .OnKey(Keys.Up, KeyModifiers.Alt, MoveCardUpCommand(card))
+            .OnKey(Keys.Down, KeyModifiers.Alt, MoveCardDownCommand(card))
+            .OnKey(Keys.Delete, DeleteCardCommand(card))
             .Focusable())
         {
             CardFace(card, steps, done);
@@ -642,42 +645,58 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         Put(card, to, at);
     }
 
-    // Alt and an arrow move the focused card to the next column or along its own; Delete removes it.
+    // Alt and an arrow move the focused card to the next column or along its own, and at an edge do nothing; Delete
+    // removes it. A card in another column is a new element there, so the focus follows it by its key.
     [Command]
-    private void CardKey(int card)
+    private void MoveCardLeft(int card)
     {
         int column = ColumnOf(card);
-        int at = Array.IndexOf(_column[column], card, 0, _columnCount[column]);
-        // A card in another column is a new element there, so the focus follows it by its key.
-        if (_cardKey.Is(Keys.Left, KeyModifiers.Alt) && column > 0)
+        if (column > 0)
         {
-            MoveCard(card, column - 1, at);
+            MoveCard(card, column - 1, PlaceOf(card, column));
             Focus(CardKeyBase + card);
         }
-        else if (_cardKey.Is(Keys.Right, KeyModifiers.Alt) && column < 3)
+    }
+
+    [Command]
+    private void MoveCardRight(int card)
+    {
+        int column = ColumnOf(card);
+        if (column < 3)
         {
-            MoveCard(card, column + 1, at);
+            MoveCard(card, column + 1, PlaceOf(card, column));
             Focus(CardKeyBase + card);
         }
-        else if (_cardKey.Is(Keys.Up, KeyModifiers.Alt) && at > 0)
+    }
+
+    [Command]
+    private void MoveCardUp(int card)
+    {
+        int column = ColumnOf(card);
+        int at = PlaceOf(card, column);
+        if (at > 0)
         {
             Take(card);
             Put(card, column, at - 1);
         }
-        else if (_cardKey.Is(Keys.Down, KeyModifiers.Alt) && at < _columnCount[column] - 1)
+    }
+
+    [Command]
+    private void MoveCardDown(int card)
+    {
+        int column = ColumnOf(card);
+        int at = PlaceOf(card, column);
+        if (at < _columnCount[column] - 1)
         {
             Take(card);
             Put(card, column, at + 1);
         }
-        else if (_cardKey.Is(Keys.Delete))
-        {
-            Remove(card);
-        }
-        else
-        {
-            _cardKey.Handled = false;
-        }
     }
+
+    [Command]
+    private void DeleteCard(int card) => Remove(card);
+
+    private int PlaceOf(int card, int column) => Array.IndexOf(_column[column], card, 0, _columnCount[column]);
 
     [Command]
     private void AddCard(int column)

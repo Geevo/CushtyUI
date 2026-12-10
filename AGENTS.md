@@ -85,6 +85,8 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 - Text with numbers in it: `Text($"{n} items")`, or `Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
+- Keys one at a time, each with its command: `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Escape, CloseCommand)`.
+  A key not bound goes on by itself; `.OnKey(KeyState, ...)` is for a control that reads every key.
 - Text sizes from the theme's scale, `.Small()`, `.Heading()`, `.Title()` and the rest, not `.FontSize(24)`: an
   app's look changes in its theme, and every page with it.
 - Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.

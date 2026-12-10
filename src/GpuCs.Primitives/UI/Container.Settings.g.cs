@@ -1302,6 +1302,40 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.OnKey(int, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnKey(int key, TMsg command)
+    {
+        _element.OnKey(key, command);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnKey(int, KeyModifiers, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg command)
+    {
+        _element.OnKey(key, modifiers, command);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnKey(int, TMsg?)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnKey(int key, TMsg? command)
+    {
+        _element.OnKey(key, command);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnKey(int, KeyModifiers, TMsg?)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg? command)
+    {
+        _element.OnKey(key, modifiers, command);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.OnKey(KeyState, TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnKey(KeyState key, TMsg message)

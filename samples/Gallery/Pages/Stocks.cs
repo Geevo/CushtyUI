@@ -117,7 +117,6 @@ public sealed partial class StocksPage : GalleryView
     private double _chartLast;
     private float _chartW = 600;
     private readonly PointerState _chartPointer = new();
-    private readonly KeyState _rowKey = new();
 
     // The ticket, the money and the orders waiting for their price.
     private bool _sell;
@@ -897,7 +896,10 @@ public sealed partial class StocksPage : GalleryView
                 .OnClick(SelectCommand(stock))
                 .Role(Role.Option, selected)
                 .Draggable(RowPayload + stock, DragAxis.Vertical)
-                .OnKey(_rowKey, WatchKeyCommand(at))
+                .OnKey(Keys.Up, PickWatchedCommand(at - 1))
+                .OnKey(Keys.Down, PickWatchedCommand(at + 1))
+                .OnKey(Keys.Up, KeyModifiers.Alt, MoveWatchedUpCommand(at))
+                .OnKey(Keys.Down, KeyModifiers.Alt, MoveWatchedDownCommand(at))
                 .Focusable();
         }
 
@@ -1681,42 +1683,42 @@ public sealed partial class StocksPage : GalleryView
         }
     }
 
-    // Up and Down pick the stock above or below; Alt+Up and Alt+Down move it in the list.
+    // Up and Down pick the stock above or below; Alt+Up and Alt+Down move it in the list. An arrow at either end does
+    // nothing.
     [Command]
-    private void WatchKey(int at)
+    private void PickWatched(int at)
     {
-        int step = 0;
-        if (_rowKey.Is(Keys.Up) || _rowKey.Is(Keys.Up, KeyModifiers.Alt))
+        if (at < 0 || at >= StockCount)
         {
-            step = -1;
-        }
-        else if (_rowKey.Is(Keys.Down) || _rowKey.Is(Keys.Down, KeyModifiers.Alt))
-        {
-            step = 1;
-        }
-
-        if (step == 0 || at + step < 0 || at + step >= StockCount)
-        {
-            _rowKey.Handled = step != 0; // an arrow at either end is still ours; any other key isn't
             return;
         }
 
         int stock = _watch[at];
-        if (_rowKey.Modifiers == KeyModifiers.Alt)
+        if (stock != _stock)
         {
-            Reorder.Move(_watch.AsSpan(), at, at + step);
-        }
-        else
-        {
-            stock = _watch[at + step];
-            if (stock != _stock)
-            {
-                _stock = stock;
-                _hover = -1;
-                ChartRetarget(Now, rescale: true);
-            }
+            _stock = stock;
+            _hover = -1;
+            ChartRetarget(Now, rescale: true);
         }
 
+        _tree.FocusById(RowKeys[stock], Now);
+    }
+
+    [Command]
+    private void MoveWatchedUp(int at) => MoveWatched(at, at - 1);
+
+    [Command]
+    private void MoveWatchedDown(int at) => MoveWatched(at, at + 1);
+
+    private void MoveWatched(int at, int to)
+    {
+        if (to < 0 || to >= StockCount)
+        {
+            return;
+        }
+
+        int stock = _watch[at];
+        Reorder.Move(_watch.AsSpan(), at, to);
         _tree.FocusById(RowKeys[stock], Now);
     }
 }

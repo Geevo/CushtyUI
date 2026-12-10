@@ -426,6 +426,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private char[] _chars = [];
     private Track[] _renderTracks = [];
     private InputDesc<TMsg>[] _renderInputs = [];
+    private KeyBinding<TMsg>[] _renderKeyBindings = [];
     // custom controls' handlers and values (Node.HasInput)
     private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256];
     private Track[]?[] _gridTracks = new Track[]?[256]; // a grid's tracks (kept with the slot, reused)
@@ -507,6 +508,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;
         _renderInputs = ui.Inputs;
+        _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
         _toastStack = -1;
         bool firstTheme = !_themeSent;
@@ -6971,8 +6973,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     // So does one offering suggestions, its list moving instead of its caret.
                     if ((!editor.Multiline || editor.Suggesting)
                         && !shift
-                        && _nodes[node].HasInput
-                        && _inputs[node].Key != null)
+                        && TakesKey(node, keyEvent.Key))
                     {
                         return EditResult.None;
                     }
@@ -7027,7 +7028,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             case Keys.Escape:
                 // A field with its own OnKey sees Escape first (a search field clears on it, then can call
                 // Focus(-1) to leave); one without leaves the field.
-                if (_nodes[node].HasInput && _inputs[node].Key != null)
+                if (TakesKey(node, Keys.Escape))
                 {
                     return EditResult.None;
                 }
