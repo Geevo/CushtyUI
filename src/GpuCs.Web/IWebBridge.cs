@@ -91,4 +91,27 @@ public interface IWebBridge
     void SetTextInputArea(float x, float y, float width, float height, float caretX)
     {
     }
+
+    /// <summary>
+    /// Whether the page mirrors the app's semantic tree into DOM elements for the browser's accessibility tree
+    /// (<see cref="WebSemantics"/>); false for a provider or test double that doesn't.
+    /// </summary>
+    bool MirrorsSemantics => false;
+
+    /// <summary>
+    /// The semantic tree's changes since the last call, as JSON: <c>removed</c> ids, changed or added <c>nodes</c>
+    /// in full, the <c>order</c> (id, parent id pairs) when the structure changed, text to <c>announce</c> and the
+    /// <c>focus</c> (see <see cref="WebSemantics"/>).
+    /// </summary>
+    void UpdateSemantics(string changes)
+    {
+    }
+
+    /// <summary>
+    /// Mirrored elements that moved (scrolling, motion): for each, its id and its x, y, width and height in logical
+    /// px, as a little-endian int and four floats.
+    /// </summary>
+    void MoveSemantics(ReadOnlySpan<byte> moves)
+    {
+    }
 }

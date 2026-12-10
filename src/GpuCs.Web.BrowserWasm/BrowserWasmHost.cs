@@ -29,6 +29,7 @@ public static partial class BrowserWasmHost
     private static Action<string>? s_onPaste;
     private static Action<bool>? s_onWindowFocus;
     private static Action<bool>? s_onSystemThemeChanged;
+    private static WebAppHost? s_appHost;
     private static IDisposable? s_activeHost;
 
     public static void Register(AppBase app)
@@ -52,6 +53,7 @@ public static partial class BrowserWasmHost
             s_onPaste = host.OnPaste;
             s_onWindowFocus = host.OnWindowFocus;
             s_onSystemThemeChanged = host.OnSystemThemeChanged;
+            s_appHost = host;
             return host;
         };
     }
@@ -77,6 +79,7 @@ public static partial class BrowserWasmHost
             s_onPaste = null;
             s_onWindowFocus = null;
             s_onSystemThemeChanged = null;
+            s_appHost = null;
             return host;
         };
     }
@@ -135,4 +138,12 @@ public static partial class BrowserWasmHost
 
     [JSExport]
     public static void OnSystemThemeChanged(bool darkMode) => s_onSystemThemeChanged?.Invoke(darkMode);
+
+    /// <summary>
+    /// A mirrored element's DOM was asked to do something (focus, click, a value set): see
+    /// <see cref="WebAppHost.OnSemanticAction"/>.
+    /// </summary>
+    [JSExport]
+    public static void OnSemanticAction(int action, int visualId, double number, int start, int end, string text) =>
+        s_appHost?.OnSemanticAction(action, visualId, number, start, end, text);
 }

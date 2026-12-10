@@ -103,6 +103,14 @@ internal sealed class FakeWebBridge : IWebBridge
     public void SetClipboardText(string text) => LastClipboard = text;
 
     public void SetTextInputActive(bool active) => TextInputActive = active;
+
+    public bool MirrorsSemantics { get; set; }
+    public List<string> SemanticUpdates { get; } = [];
+    public List<byte[]> SemanticMoves { get; } = [];
+
+    public void UpdateSemantics(string changes) => SemanticUpdates.Add(changes);
+
+    public void MoveSemantics(ReadOnlySpan<byte> moves) => SemanticMoves.Add(moves.ToArray());
 }
 
 internal sealed class CounterWebApp : ComponentView<int>, IWebApp<int>

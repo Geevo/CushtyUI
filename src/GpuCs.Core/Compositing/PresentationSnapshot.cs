@@ -293,6 +293,34 @@ public sealed class PresentationSnapshot
     }
 
     /// <summary>
+    /// Every presented entry, copied into <paramref name="into"/> (grown when too small, so allocating only then);
+    /// returns how many. One pass for a reader that wants many visuals' entries, where <see cref="TryGetEntry"/> scans
+    /// the list for each.
+    /// </summary>
+    public int CopyEntries(ref Entry[] into)
+    {
+        var spin = new SpinWait();
+        while (true)
+        {
+            int sequence = BeginRead();
+            Entry[] front = _front;
+            int count = Math.Min(_frontCount, front.Length);
+            if (into.Length < count)
+            {
+                into = new Entry[Math.Max(count, into.Length * 2)];
+            }
+
+            Array.Copy(front, into, count);
+            if (EndRead(sequence))
+            {
+                return count;
+            }
+
+            spin.SpinOnce(sleep1Threshold: -1);
+        }
+    }
+
+    /// <summary>
     /// Presented entry of visual <paramref name="id"/>: bounds, clip and opacity target (ancestors included).
     /// False if it wasn't presented (removed, or clipped out entirely). Linear scan.
     /// </summary>
