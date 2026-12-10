@@ -327,7 +327,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> dialog = ui.Dialog(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+        Container<TMsg> dialog = ui.Dialog(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .OnDismiss(ok)
             .Role(Role.Alert)
             .LabelledBy(Ui<TMsg>.DialogTitleKey)
@@ -357,7 +357,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> dialog = ui.Dialog(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+        Container<TMsg> dialog = ui.Dialog(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .OnDismiss(cancel)
             .Role(Role.Alert)
             .LabelledBy(Ui<TMsg>.DialogTitleKey)

@@ -20,7 +20,7 @@ public class ScrollOffsetTests
         protected override void Render()
         {
             Root.AlignItems(Align.Stretch);
-            using (Element<TableMsg> grid = Table(TableState, Count, new TableMsg(1))
+            using (Container<TableMsg> grid = Table(TableState, Count, new TableMsg(1))
                 .Id("files").Label("Files").Height(300))
             {
                 VirtualWindow rows = grid.RowsOnScreen;

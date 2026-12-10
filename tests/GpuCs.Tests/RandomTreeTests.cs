@@ -108,7 +108,7 @@ public partial class RandomTreeTests
             }
         }
 
-        private static Element<SubMsg> Open(Ui<SubMsg> ui, Node node, ColorF? paint, float? width, float? height)
+        private static Container<SubMsg> Open(Ui<SubMsg> ui, Node node, ColorF? paint, float? width, float? height)
         {
             return node.Kind switch
             {

@@ -44,7 +44,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// to a button, <c>using (Within(Button("Sort", ToggleSortCommand))) { ... }</c>.
     /// </summary>
     [Opens]
-    protected Element<TMsg> Within(Element<TMsg> element) => CurrentUi.Open(element);
+    protected Container<TMsg> Within(Element<TMsg> element) => CurrentUi.Open(element);
 
     /// <summary>The system text scale factor.</summary>
     protected float TextScale => CurrentUi.TextScale;

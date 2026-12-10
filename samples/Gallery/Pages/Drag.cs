@@ -436,7 +436,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
     private void Sticker(int key, int kind, int payload, bool placed, float x, float y)
     {
         float opacity = Dragging(payload) ? 0.3f : 1;
-        using (Element sticker = Column(id: key, role: Role.Image, label: StickerNames[kind])
+        using (Container sticker = Column(id: key, role: Role.Image, label: StickerNames[kind])
             .Size(StickerSize).Center()
             .Fill(StickerColors[kind]).Radius(StickerSize / 2)
             .Shadow(0, 3, 8, new ColorF(0, 0, 0, 0.18f)).Opacity(opacity)
@@ -508,7 +508,7 @@ public sealed partial class DragPage(DragState drag, GalleryApp app) : GalleryVi
         PointerCursor cursor = _swipeHeld[notice] ? PointerCursor.Grabbing : PointerCursor.Grab;
         using (Column(id: notice + 1).Height(slotHeight).FillWidth())
         {
-            using (Element card = Row(role: Role.Group, label: SwipeLabels[notice])
+            using (Container card = Row(role: Role.Group, label: SwipeLabels[notice])
                 .Width(SwipeWidth).Height(68).Pad(14, 0).Gap(12).ItemsCenter().Absolute(0, 0)
                 .Fill(Colors.RaisedSurface).Radius(14).Border(1, Colors.Border).Shadow(0, 2, 6, shadow)
                 .Opacity(opacity)

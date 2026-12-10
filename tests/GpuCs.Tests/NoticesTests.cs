@@ -618,7 +618,7 @@ internal sealed class OwnWordsBannerApp : ComponentApp<NoticeMsg>
     {
         Root.Fill(Colors.Background).Pad(24);
         NoticeMsg? close = Dismissible ? new NoticeMsg(NoticesApp.BannerClosed) : null;
-        Element<NoticeMsg> banner = BannerWithContent(NoticeKind.Error, close: close, id: 1);
+        Container<NoticeMsg> banner = BannerWithContent(NoticeKind.Error, close: close, id: 1);
         if (PageOnClose)
         {
             banner.OnClose((_, _) => PageClosed++);

@@ -91,7 +91,7 @@ public static partial class UiComponents
             .Clip()
             .Part(ControlPart.TableHeader))
         {
-            Element<TMsg> titles = ui.Row(id: 1, role: Role.TableRow)
+            Container<TMsg> titles = ui.Row(id: 1, role: Role.TableRow)
                 .FillWidth()
                 .FillHeight()
                 .Pad(4, 0)

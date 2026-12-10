@@ -104,7 +104,7 @@ means the dialog's element (`click "Refund" button`).
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
   breakpoints `Below(w)`, `ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
-  `using (Element<Msg> panel = Column(id: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
+  `using (Container<Msg> panel = Column(id: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
   Side by side when wide, stacked when narrow:
   `Row().Gap(16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()` (stacked, each keeps
   its height). A value worked out from state goes in a local before the call: `bool stacked = Below(900);` then
@@ -205,12 +205,12 @@ means the dialog's element (`click "Refund" button`).
 - A list to pick from (an inbox, a master-detail list): `using (ListBox(label: "Orders"))` and per row
   `using (ListItem(i == selected, PickCommand(i), id: id)) { ...row content... }`. One Tab stop; Up, Down,
   Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
-  `using (Element<Command> list = ListBox().Scrollbars().Virtualize(count, 48))`, then first thing in it
+  `using (Container<Command> list = ListBox().Scrollbars().Virtualize(count, 48))`, then first thing in it
   `VirtualWindow rows = list.RowsOnScreen;` and rows `rows.First` to `rows.End - 1`.
 - A form field: `using (Field("Email address", error, "hint", id: "email")) TextField(...)`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
-  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Element<Command> list = Table(table, n,
+  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n,
   ChangedCommand))` with `VirtualWindow rows = list.RowsOnScreen;` first in it, and per row
   `using (TableRow(table, row))` with one element per column (a Column for name over email).
   Without FitRows it fills its parent and scrolls, for a long list in a pane. `MovableColumns = true` lets titles

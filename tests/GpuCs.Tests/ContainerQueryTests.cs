@@ -17,7 +17,7 @@ public class ContainerQueryTests
         using (ui.Row(id: 1).FillWidth().Gap(8))
         {
             ui.Box().Id(1).Size(300, 40);
-            using (Element<Msg> panel = ui.Column(id: "panel").Grow())
+            using (Container<Msg> panel = ui.Column(id: "panel").Grow())
             {
                 bool stacked = panel.Below(600);
                 using (stacked ? ui.Column(id: 1).Gap(8) : ui.Row(id: 2).Gap(8))
@@ -38,7 +38,7 @@ public class ContainerQueryTests
         {
             using (ui.Column())
             {
-                using (Element<Msg> panel = ui.Column().Width(300))
+                using (Container<Msg> panel = ui.Column().Width(300))
                 {
                     bool stacked = panel.Below(600);
                     using (stacked ? ui.Column(id: 1).Gap(8) : ui.Row(id: 2).Gap(8))

@@ -364,7 +364,7 @@ public class LayoutTests
 
             Box().Id("chart").FillWidth().Height(20).OnResize(new SubMsg(1));
             using (Column().Id(3).Width(BoxWidth).Height(120))
-            using (Element<SubMsg> grid = Table(TableState, 3, new SubMsg(2)).Id(1).Label("Files"))
+            using (Container<SubMsg> grid = Table(TableState, 3, new SubMsg(2)).Id(1).Label("Files"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)

@@ -27,9 +27,9 @@ public class TableBoxTests
         protected override void Render()
         {
             Element<TableMsg> table = Table(TableState, Count, new TableMsg(1)).Id(1).Label("Files").Disabled(Off);
-            using (Within(table))
+            using (Container<TableMsg> open = Within(table))
             {
-                VirtualWindow rows = table.RowsOnScreen;
+                VirtualWindow rows = open.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
                 {
                     using (TableRow(TableState, row))

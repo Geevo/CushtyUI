@@ -109,7 +109,7 @@ public abstract partial class ComponentApp
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Split(
+    protected Container<Command> Split(
         SplitState state,
         ElementId? id = null,
         Role? role = null,
@@ -129,7 +129,7 @@ public abstract partial class ComponentApp
 
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> Table(
+    protected Container<Command> Table(
         TableState state,
         int count,
         ElementId? id = null,

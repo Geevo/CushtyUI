@@ -308,7 +308,7 @@ public sealed partial class InboxPage(GalleryApp app) : GalleryView
             }
 
             Text($"{_shown:N0} shown").Pad(18, 0).FontSize(Look.Caption).Muted();
-            using (Element list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
+            using (Container list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Pad(8, 6, 8, 8).Gap(2).Scrollbars()
                 .Virtualize(_shown, MailRowHeight))
             {

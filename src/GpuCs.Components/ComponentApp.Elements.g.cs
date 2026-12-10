@@ -14,7 +14,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Card{TMsg}(Ui{TMsg}, Axis, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Card(
+    protected Container<TMsg> Card(
         Axis direction = Axis.Column,
         ElementId? id = null,
         Role? role = null,
@@ -29,7 +29,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Tabs{TMsg}(Ui{TMsg}, TabLook, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Tabs(
+    protected Container<TMsg> Tabs(
         TabLook look = TabLook.Underline,
         ElementId? id = null,
         Role? role = null,
@@ -44,7 +44,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.TabPanel{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> TabPanel(
+    protected Container<TMsg> TabPanel(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -58,7 +58,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.ActionBar{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ActionBar(
+    protected Container<TMsg> ActionBar(
         TransitionEdge edge = TransitionEdge.Bottom,
         ElementId? id = null,
         Role? role = null,
@@ -73,7 +73,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Segmented{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Segmented(
+    protected Container<TMsg> Segmented(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -380,7 +380,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.ProgressRing{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ProgressRing(
+    protected Container<TMsg> ProgressRing(
         float fraction,
         float thickness = 10,
         ColorF? from = null,
@@ -535,7 +535,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.BannerWithContent{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> BannerWithContent(
+    protected Container<TMsg> BannerWithContent(
         NoticeKind kind,
         ReadOnlySpan<char> text = default,
         TMsg? close = null,
@@ -600,7 +600,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.RadioGroup{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> RadioGroup(
+    protected Container<TMsg> RadioGroup(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1031,7 +1031,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Table{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Table(
+    protected Container<TMsg> Table(
         TableState state,
         int count,
         TMsg changed,
@@ -1049,7 +1049,7 @@ public abstract partial class ComponentApp<TMsg>
     [SetsId]
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> TableRow(
+    protected Container<TMsg> TableRow(
         TableState state,
         int row,
         ElementId? id = null,
@@ -1065,7 +1065,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Split{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Split(
+    protected Container<TMsg> Split(
         SplitState state,
         TMsg changed,
         ElementId? id = null,
@@ -1081,7 +1081,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Expander{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Expander(
+    protected Container<TMsg> Expander(
         ReadOnlySpan<char> title,
         bool open,
         TMsg toggle,
@@ -1098,7 +1098,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Accordion{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Accordion(
+    protected Container<TMsg> Accordion(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1127,7 +1127,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.ContextMenu{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ContextMenu(
+    protected Container<TMsg> ContextMenu(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1155,7 +1155,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.MenuBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> MenuBar(
+    protected Container<TMsg> MenuBar(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1169,7 +1169,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.MenuTitle{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> MenuTitle(
+    protected Container<TMsg> MenuTitle(
         ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
@@ -1185,7 +1185,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Menu{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Menu(
+    protected Container<TMsg> Menu(
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
@@ -1260,7 +1260,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.SubMenu{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> SubMenu(
+    protected Container<TMsg> SubMenu(
         ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
@@ -1277,7 +1277,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.TitleBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> TitleBar(
+    protected Container<TMsg> TitleBar(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1291,7 +1291,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.ListBox{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ListBox(
+    protected Container<TMsg> ListBox(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1305,7 +1305,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.ListItem{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> ListItem(
+    protected Container<TMsg> ListItem(
         bool selected,
         TMsg select,
         ElementId? id = null,
@@ -1321,7 +1321,7 @@ public abstract partial class ComponentApp<TMsg>
     /// <inheritdoc cref="UiComponents.Field{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Field(
+    protected Container<TMsg> Field(
         string label,
         string? error = null,
         string? hint = null,

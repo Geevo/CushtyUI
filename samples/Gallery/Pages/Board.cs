@@ -219,7 +219,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
 
     private Element Face(int key, int who, float size)
     {
-        using (Element face = Column(id: key)
+        using (Container face = Column(id: key)
             .Size(size).Center()
             .Fill(PeopleColors[who].ReadableOn(ColorF.White)).Radius(size / 2)
             .Tooltip(People[who]))

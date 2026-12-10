@@ -88,7 +88,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// to a button, <c>using (Within(Button("Sort", ToggleSortCommand))) { ... }</c>.
     /// </summary>
     [Opens]
-    protected Element<TMsg> Within(Element<TMsg> element) => _ui.Open(element);
+    protected Container<TMsg> Within(Element<TMsg> element) => _ui.Open(element);
 
     /// <summary>The resolved theme colours for this render pass.</summary>
     protected Theme Colors => _ui.Theme;

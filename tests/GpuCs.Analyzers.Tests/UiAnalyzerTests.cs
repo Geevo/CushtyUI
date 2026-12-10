@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using GpuCs.Analyzers;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CodeActions;
-using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -57,6 +55,29 @@ public class UiAnalyzerTests
 
     private static CSharpCompilation Compile(string body, string helpers = "")
     {
+        CSharpCompilation compilation = Build(body, helpers);
+        ImmutableArray<Diagnostic> errors =
+            [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)];
+        if (errors.Length > 0)
+        {
+            throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
+        }
+
+        return compilation;
+    }
+
+    // The page's errors from the compiler, at 1-based body lines.
+    private static List<(string Id, int Line)> Errors(string body, string helpers = "")
+    {
+        int first = Header.Split('\n').Length + 1;
+        return [.. Build(body, helpers).GetDiagnostics()
+            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            .Select(diagnostic => (diagnostic.Id, diagnostic.Location.GetLineSpan().StartLinePosition.Line + 2 - first))
+            .OrderBy(x => x.Item2)];
+    }
+
+    private static CSharpCompilation Build(string body, string helpers)
+    {
         string source = Header + "\n" + body + "\n" + Footer.TrimEnd().TrimEnd('}') + helpers + "\n}\n";
         string[] tpa = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         var refs = tpa
@@ -73,16 +94,8 @@ public class UiAnalyzerTests
             {
                 ["GPUCS002"] = ReportDiagnostic.Warn,
             });
-        var compilation = CSharpCompilation.Create("Page",
+        return CSharpCompilation.Create("Page",
             [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview))], refs, options);
-        ImmutableArray<Diagnostic> errors =
-            [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)];
-        if (errors.Length > 0)
-        {
-            throw new InvalidOperationException("The page doesn't compile:\n" + string.Join("\n", errors));
-        }
-
-        return compilation;
     }
 
     // The lines of the body marked "// GPUCS00n", 1-based.
@@ -182,7 +195,7 @@ public class UiAnalyzerTests
             }
         ui.Text("not in a loop");
         var table = new TableState();
-        using (Element<M> grid = ui.Table(table, 3, default).Id(4))
+        using (Container<M> grid = ui.Table(table, 3, default).Id(4))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int r = rows.First; r < rows.End; r++)
@@ -233,72 +246,30 @@ public class UiAnalyzerTests
         bool any = names.Exists(n => names.Count > 1 && names.Exists(m => m == n)); // GPUCS007
         """);
 
-    // A Box is IDisposable as every element is, so a using round one compiles, but it never opened: its children go
-    // in its parent and the run-time error named the parent.
+    // Only a container goes in a using: a Box, a Text or a Banner is an Element, which isn't IDisposable, so a using
+    // round one doesn't compile, where it once put the children in the parent and failed at run time.
     [Test]
-    public Task AUsingRoundAnElementThatDoesntOpenIsFound() => Check("""
-        using (ui.Box(id: 1).Pad(8)) // GPUCS008
-            ui.Text("in the parent, not the box").Id(1);
-        using (ui.Box().Id(2).Fill(t.Surface)) // GPUCS008
-            ui.Text("nor here").Id(1);
-        using (ui.Row(id: 3).Pad(8))
-            ui.Text("in the row").Id(1);
-        using (ui.Card(id: 4).Fill(t.Surface))
-            ui.Text("in the card").Id(1);
-        using (ui.BannerWithContent(NoticeKind.Info, id: 7))
-            ui.Text("in the banner").Id(1);
-        using (ui.Open(ui.Box().Id(5)))
-            ui.Text("opened by Open").Id(1);
-        using (Panel(ui))
-            ui.Text("a helper of the page's own may return its element open").Id(1);
-        using (var panel = ui.Box()) // GPUCS008
-            ui.Text("a named resource needs a scope too").Id(1);
-        """, helpers: """
-        private static Element<M> Panel(Ui<M> ui) => ui.Column(id: 6);
-        """);
-
-    [Test]
-    [Arguments("using (ui.Box().Pad(8))", "using (ui.Column().Pad(8))")]
-    [Arguments("using (ui.Box() /* panel */)", "using (ui.Column() /* panel */)")]
-    [Arguments("using (ui.Box(id: 7).Direction(Axis.Row))", "using (ui.Column(id: 7).Direction(Axis.Row))")]
-    [Arguments("using (ui.Banner(NoticeKind.Info, text: \"Notice\"))", null)]
-    [Arguments("using (ui.Text(\"Standalone\"))", null)]
-    [Arguments("using (var panel = ui.Box())", "using (var panel = ui.Column())")]
-    [Arguments("using var panel = ui.Box();", "using var panel = ui.Column();")]
-    public async Task TheScopeQuickFixReplacesOnlyTheBoxBuilder(string statement, string? replacement)
+    public async Task AUsingRoundALeafDoesntCompile()
     {
-        CSharpCompilation compilation = Compile(statement + "\n{ ui.Text(\"Child\"); }");
-        SyntaxTree source = compilation.SyntaxTrees.Single();
-        using var workspace = new AdhocWorkspace();
-        Project project = workspace.AddProject(ProjectInfo.Create(
-            ProjectId.CreateNewId(), VersionStamp.Create(), "Page", "Page", LanguageNames.CSharp,
-            compilationOptions: compilation.Options, parseOptions: source.Options,
-            metadataReferences: compilation.References));
-        Document document = workspace.AddDocument(project.Id, "Page.cs", source.GetText());
-        Compilation before = (await document.Project.GetCompilationAsync())!;
-        ImmutableArray<Diagnostic> diagnostics = await before.WithAnalyzers([new UiAnalyzer()])
-            .GetAnalyzerDiagnosticsAsync();
-        Diagnostic missingScope = diagnostics.Single(diagnostic => diagnostic.Id == UiAnalyzer.UsingDoesntOpen.Id);
-        var fixes = new List<CodeAction>();
-        var context = new CodeFixContext(document, missingScope, (fix, _) => fixes.Add(fix), CancellationToken.None);
-        await new ChildScopeCodeFix().RegisterCodeFixesAsync(context);
-
-        if (replacement == null)
-        {
-            await Assert.That(fixes).IsEmpty();
-            return;
-        }
-
-        CodeAction action = fixes.Single();
-        ImmutableArray<CodeActionOperation> operations = await action.GetOperationsAsync(CancellationToken.None);
-        Document fixedDocument = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution
-            .GetDocument(document.Id)!;
-        string text = (await fixedDocument.GetTextAsync()).ToString();
-        await Assert.That(text).Contains(replacement + "\n{ ui.Text(\"Child\"); }");
-        Compilation after = (await fixedDocument.Project.GetCompilationAsync())!;
-        await Assert.That(after.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
-            .IsEmpty();
-        await Assert.That(await after.WithAnalyzers([new UiAnalyzer()]).GetAnalyzerDiagnosticsAsync()).IsEmpty();
+        List<(string Id, int Line)> errors = Errors("""
+            using (ui.Box(id: 1).Pad(8))
+                ui.Text("in the parent, not the box").Id(1);
+            using (ui.Text("Standalone")) { }
+            using (var panel = ui.Box()) { }
+            using (ui.Row(id: 3).Pad(8))
+                ui.Text("in the row").Id(1);
+            using (ui.Card(id: 4).Fill(t.Surface))
+                ui.Text("in the card").Id(1);
+            using (ui.BannerWithContent(NoticeKind.Info, id: 7))
+                ui.Text("in the banner").Id(1);
+            using (ui.Open(ui.Box().Id(5)))
+                ui.Text("opened by Open").Id(1);
+            using (Panel(ui))
+                ui.Text("a helper of the page's own returns its container").Id(1);
+            """, helpers: """
+            private static Container<M> Panel(Ui<M> ui) => ui.Column(id: 6);
+            """);
+        await Assert.That(string.Join(", ", errors)).IsEqualTo("(CS1674, 1), (CS1674, 3), (CS1674, 4)");
     }
 
     // GPUCS009: a container that opens, made as a statement of its own. Nothing closes it, so everything after it
@@ -313,11 +284,12 @@ public class UiAnalyzerTests
         ui.Box(id: 5).Pad(8);
         using (ui.Column(id: 6))
             ui.Text("closed by its using").Id(1);
-        Element<M> open = ui.Row(id: 7);
+        Container<M> open = ui.Row(id: 7);
+        open.Pad(8);
         open.Dispose();
         Panel(ui).Dispose();
         """, helpers: """
-        private static Element<M> Panel(Ui<M> ui) => ui.Column(id: 8);
+        private static Container<M> Panel(Ui<M> ui) => ui.Column(id: 8);
         """);
 
     // GPUCS010: an if holding one setter on an element kept in a local. Each setter taking nothing takes a bool too,
@@ -396,6 +368,15 @@ public class UiAnalyzerTests
         }
 
         ui.Box(id: 2).Center(_busy).Fill(tint);
+
+        // A container's settings are an element's.
+        using (Container<M> card = ui.Card(id: 3))
+        {
+            if (_busy) // GPUCS010
+            {
+                card.Center();
+            }
+        }
         """, helpers: """
         private static ColorF? NextTint => null;
         private sealed class Palette { public ColorF? Tint; }
@@ -420,10 +401,6 @@ public class UiAnalyzerTests
                             Text("item");
                         }
 
-                        using (Box())
-                        {
-                        }
-
                         Row().Gap(4);
                         Text($"{_count} items");
                         using (Row(id: 1).Gap(4))
@@ -436,6 +413,6 @@ public class UiAnalyzerTests
             """);
 
         string[] ids = [.. found.Select(diagnostic => diagnostic.Id).Order()];
-        await Assert.That(ids).IsEquivalentTo(["GPUCS004", "GPUCS008", "GPUCS009"]);
+        await Assert.That(ids).IsEquivalentTo(["GPUCS004", "GPUCS009"]);
     }
 }

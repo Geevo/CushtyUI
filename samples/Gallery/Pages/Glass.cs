@@ -216,7 +216,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
         const float CentreX = 200;
         const float CentreY = 240;
         const float Reach = 96;
-        using (Element cluster = Column().Width(260).Height(300)
+        using (Container cluster = Column().Width(260).Height(300)
             .Pin(Align.End, Align.End)
             .Liquid(30))
         {

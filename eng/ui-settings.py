@@ -358,7 +358,7 @@ def main():
             write("    [SetsId]")
         if opens:
             write("    [Opens]")
-        write(f"    public Element<TMsg> {name}(")
+        write(f"    public {'Container' if opens else 'Element'}<TMsg> {name}(")
         write("        " + ",\n        ".join(parameters) + ")")
         write("    {")
         core_call = f"        Element<TMsg> element = {name}Core({core_args});"
@@ -511,7 +511,7 @@ def write_components(root, calls):
         if opens:
             w("    [Opens]")
         w("    [MethodImpl(MethodImplOptions.AggressiveInlining)]")
-        w(f"    public static Element<TMsg> {name}<TMsg>(")
+        w(f"    public static {'Container' if opens else 'Element'}<TMsg> {name}<TMsg>(")
         w("        " + ",\n        ".join(parameters) + ") where TMsg : struct")
         w("    {")
         core_call = f"        Element<TMsg> element = {name}Core({core_args});"
@@ -584,7 +584,7 @@ def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usi
         if opens:
             w("    [Opens]")
         w("    [MethodImpl(MethodImplOptions.AggressiveInlining)]")
-        w(f"    protected Element<{msg_type}> {name}(")
+        w(f"    protected {'Container' if opens else 'Element'}<{msg_type}> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         call_line = f"        => {target}.{name}({', '.join(args)});"
         if len(call_line) > 120:
@@ -631,7 +631,7 @@ def write_host_quiet(root, rel_path, class_decl, target, entries):
         if name in opening:
             w("    [Opens]")
         w("    [MethodImpl(MethodImplOptions.AggressiveInlining)]")
-        w(f"    protected Element<Command> {name}(")
+        w(f"    protected {'Container' if name in opening else 'Element'}<Command> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         w(f"        => {target}.{name}(")
         w(f"            {forward},")
@@ -680,7 +680,7 @@ def write_quiet(root, rel_path, class_name, entries):
         named += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]
         if name in OPENING:
             w("    [Opens]")
-        w(f"    public static Element<Command> {name}(")
+        w(f"    public static {'Container' if name in OPENING else 'Element'}<Command> {name}(")
         w("        " + ",\n        ".join(parameters) + ")")
         w(f"        => ui.{name}(")
         w(f"            {forward},")

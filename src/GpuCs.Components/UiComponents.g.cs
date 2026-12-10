@@ -15,7 +15,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Card<TMsg>(
+    public static Container<TMsg> Card<TMsg>(
         this Ui<TMsg> ui,
         Axis direction = Axis.Column,
         ElementId? id = null,
@@ -49,7 +49,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Tabs<TMsg>(
+    public static Container<TMsg> Tabs<TMsg>(
         this Ui<TMsg> ui,
         TabLook look = TabLook.Underline,
         ElementId? id = null,
@@ -83,7 +83,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> TabPanel<TMsg>(
+    public static Container<TMsg> TabPanel<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -116,7 +116,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> ActionBar<TMsg>(
+    public static Container<TMsg> ActionBar<TMsg>(
         this Ui<TMsg> ui,
         TransitionEdge edge = TransitionEdge.Bottom,
         ElementId? id = null,
@@ -150,7 +150,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Segmented<TMsg>(
+    public static Container<TMsg> Segmented<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -663,7 +663,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> ProgressRing<TMsg>(
+    public static Container<TMsg> ProgressRing<TMsg>(
         this Ui<TMsg> ui,
         float fraction,
         float thickness = 10,
@@ -928,7 +928,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> BannerWithContent<TMsg>(
+    public static Container<TMsg> BannerWithContent<TMsg>(
         this Ui<TMsg> ui,
         NoticeKind kind,
         ReadOnlySpan<char> text = default,
@@ -1025,7 +1025,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> RadioGroup<TMsg>(
+    public static Container<TMsg> RadioGroup<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -1746,7 +1746,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Table<TMsg>(
+    public static Container<TMsg> Table<TMsg>(
         this Ui<TMsg> ui,
         TableState state,
         int count,
@@ -1783,7 +1783,7 @@ public static partial class UiComponents
     [SetsId]
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> TableRow<TMsg>(
+    public static Container<TMsg> TableRow<TMsg>(
         this Ui<TMsg> ui,
         TableState state,
         int row,
@@ -1818,7 +1818,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Split<TMsg>(
+    public static Container<TMsg> Split<TMsg>(
         this Ui<TMsg> ui,
         SplitState state,
         TMsg changed,
@@ -1853,7 +1853,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Expander<TMsg>(
+    public static Container<TMsg> Expander<TMsg>(
         this Ui<TMsg> ui,
         ReadOnlySpan<char> title,
         bool open,
@@ -1889,7 +1889,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Accordion<TMsg>(
+    public static Container<TMsg> Accordion<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -1955,7 +1955,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> ContextMenu<TMsg>(
+    public static Container<TMsg> ContextMenu<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -2020,7 +2020,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> MenuBar<TMsg>(
+    public static Container<TMsg> MenuBar<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -2053,7 +2053,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> MenuTitle<TMsg>(
+    public static Container<TMsg> MenuTitle<TMsg>(
         this Ui<TMsg> ui,
         ReadOnlySpan<char> label,
         bool open,
@@ -2083,7 +2083,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Menu<TMsg>(
+    public static Container<TMsg> Menu<TMsg>(
         this Ui<TMsg> ui,
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
@@ -2240,7 +2240,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> SubMenu<TMsg>(
+    public static Container<TMsg> SubMenu<TMsg>(
         this Ui<TMsg> ui,
         ReadOnlySpan<char> label,
         bool open,
@@ -2271,7 +2271,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> TitleBar<TMsg>(
+    public static Container<TMsg> TitleBar<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -2304,7 +2304,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> ListBox<TMsg>(
+    public static Container<TMsg> ListBox<TMsg>(
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
@@ -2337,7 +2337,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> ListItem<TMsg>(
+    public static Container<TMsg> ListItem<TMsg>(
         this Ui<TMsg> ui,
         bool selected,
         TMsg select,
@@ -2372,7 +2372,7 @@ public static partial class UiComponents
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> Field<TMsg>(
+    public static Container<TMsg> Field<TMsg>(
         this Ui<TMsg> ui,
         string label,
         string? error = null,

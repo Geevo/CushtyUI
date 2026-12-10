@@ -34,7 +34,7 @@ public abstract class GalleryView : ComponentView
     /// <summary>A card on a page: a title, a line on what it is for and a button that shows its code, then its
     /// stage. The code is found by the line that calls this.</summary>
     [Opens]
-    protected Element Card(
+    protected Container Card(
         int key,
         string title,
         string text,
@@ -42,7 +42,7 @@ public abstract class GalleryView : ComponentView
         [CallerLineNumber] int line = 0)
     {
         int spot = CodeBehind.SpotOf(file, line, title);
-        Element card = Column(id: key).Pad(24).Gap(18).CardSurface(Colors);
+        Container card = Column(id: key).Pad(24).Gap(18).CardSurface(Colors);
         using (Row().Gap(12).ItemsStart())
         {
             using (Column().Grow().Gap(4))
@@ -60,7 +60,7 @@ public abstract class GalleryView : ComponentView
     /// <summary>An icon button sized 36x36 with hover/pressed feedback and tooltip.</summary>
     protected Element IconButton(int key, VectorPath icon, string tip, ColorF colour, Command click)
     {
-        using (Element button = Column(id: key, role: Role.Button, label: tip)
+        using (Container button = Column(id: key, role: Role.Button, label: tip)
             .Size(36).Center()
             .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
             .Tooltip(tip).OnClick(click))
@@ -72,9 +72,9 @@ public abstract class GalleryView : ComponentView
 
     /// <summary>A grid summary tile with a muted uppercase-style title.</summary>
     [Opens]
-    protected Element SummaryTile(int key, string title)
+    protected Container SummaryTile(int key, string title)
     {
-        Element tile = Column(id: key, role: Role.Group, label: title)
+        Container tile = Column(id: key, role: Role.Group, label: title)
             .FillWidth().Pad(20, 18).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
         Text(title).FontSize(Look.Caption).Bold().Muted();
@@ -102,6 +102,15 @@ internal static class GalleryStyles
         return element
             .Fill(colors.Surface).Radius(Look.CardRadius).Border(1, colors.Border)
             .Shadow(0, 1, 2, shadow);
+    }
+
+    /// <inheritdoc cref="CardSurface{TMsg}(Element{TMsg}, Theme)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Container<TMsg> CardSurface<TMsg>(this Container<TMsg> container, Theme colors)
+        where TMsg : struct
+    {
+        ((Element<TMsg>)container).CardSurface(colors);
+        return container;
     }
 }
 

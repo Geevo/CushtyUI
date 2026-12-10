@@ -878,7 +878,7 @@ public sealed partial class StocksPage : GalleryView
         bool selected = stock == _stock;
         float change = DayChange(stock);
         ColorF tone = UpDown(change);
-        Element row;
+        Container row;
         if (preview)
         {
             row = Row()
@@ -1273,9 +1273,9 @@ public sealed partial class StocksPage : GalleryView
     }
 
     // A stat's name over its value: the value goes in the scope.
-    private Element Stat(int key, string name)
+    private Container Stat(int key, string name)
     {
-        Element cell = Column(id: key).Gap(3);
+        Container cell = Column(id: key).Gap(3);
         Text(name).FontSize(Look.Small).Muted();
         return cell;
     }
@@ -1400,9 +1400,9 @@ public sealed partial class StocksPage : GalleryView
     }
 
     // A name on the left and its value on the right: the value goes in the scope.
-    private Element TicketLine(int key, string name)
+    private Container TicketLine(int key, string name)
     {
-        Element line = Row(id: key).FillWidth();
+        Container line = Row(id: key).FillWidth();
         Text(name).Grow().FontSize(Look.Small).Muted();
         return line;
     }

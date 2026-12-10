@@ -680,7 +680,7 @@ public sealed partial class ChatPage : GalleryView
 
     private Element Face(int key, int who, float size)
     {
-        using (Element face = Column(id: key).Decorative()
+        using (Container face = Column(id: key).Decorative()
             .Size(size).Center()
             .Fill(Colours[who].ReadableOn(ColorF.White)).Radius(size / 2))
         {
@@ -701,7 +701,7 @@ public sealed partial class ChatPage : GalleryView
             // bottom.
             using (Column().FillWidth().Grow())
             {
-                using (Element list = Column(id: "chat-list", role: Role.List, label: "Messages")
+                using (Container list = Column(id: "chat-list", role: Role.List, label: "Messages")
                     .FillWidth().Grow().Pad(0, 12, 0, 8).Scrollbars()
                     .Virtualize(channel.Rows, EdgesCommand).StickToEnd())
                 {

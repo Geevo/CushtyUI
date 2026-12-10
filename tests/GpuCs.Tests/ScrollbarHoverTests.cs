@@ -250,7 +250,7 @@ public class ScrollbarHoverTests
         protected override void Render()
         {
             Root.Fill(Black).Pad(20);
-            Element<int> pane = layout switch
+            Container<int> pane = layout switch
             {
                 "grid" => Grid(id: 1, role: Role.List, label: "Pane").Columns(1),
                 "wrap" => Row(id: 1, role: Role.List, label: "Pane").WrapItems(),

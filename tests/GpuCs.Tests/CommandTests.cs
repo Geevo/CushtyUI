@@ -82,7 +82,7 @@ internal sealed class QuietTableApp : ComponentApp
     protected override void Render()
     {
         ShownSelected = Checksums.SelectedCount;
-        using (Element<Command> table = Table(Checksums, 20, id: "checksums", label: "Checksums").Grow())
+        using (Container<Command> table = Table(Checksums, 20, id: "checksums", label: "Checksums").Grow())
         {
             VirtualWindow rows = table.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)

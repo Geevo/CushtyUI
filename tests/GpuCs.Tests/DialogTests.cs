@@ -893,7 +893,7 @@ public class DialogTests
                 Box(id: 2).FillHeight().Grow().Fill(new ColorF(1, 1, 1));
             }
 
-            Element<PaletteMsg> dialog = Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Pad(0);
+            Container<PaletteMsg> dialog = Dialog(id: 2, label: "Palette").Width(360).Height(CardHeight).Pad(0);
             if (Top > 0)
             {
                 dialog.DialogTop(Top);
@@ -979,7 +979,7 @@ public class DialogFileDropTests
 
         protected override void Render()
         {
-            using (Element<SubMsg> dialog = Dialog(id: 1, label: "Add files").OnDismiss(new SubMsg(0)))
+            using (Container<SubMsg> dialog = Dialog(id: 1, label: "Add files").OnDismiss(new SubMsg(0)))
             {
                 if (TakesFiles)
                 {

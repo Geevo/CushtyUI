@@ -415,7 +415,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     private static BoxShadow Dark(in BoxShadow shadow, Theme theme) =>
         theme.IsDark ? shadow with { Color = shadow.Color.WithAlpha(MathF.Min(1, shadow.Color.A * 2.6f)) } : shadow;
 
-    private Element Swatch(int key) =>
+    private Container Swatch(int key) =>
         Column(id: key)
             .Height(150).Pad(14).Justify(Justify.End)
             .Radius(Look.CardRadius).Animate(Colors.Spring);
@@ -425,7 +425,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             .Pad(8, 4).SelfStart()
             .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).FontSize(Look.Small).Bold();
 
-    private Element Edge(int key) =>
+    private Container Edge(int key) =>
         Column(id: key).Width(150).Height(72).Pad(12).Justify(Justify.Center).Radius(Look.ControlRadius);
 
     private void EdgeLabel(string label) => Text(label).FontSize(Look.Small).Wrap();

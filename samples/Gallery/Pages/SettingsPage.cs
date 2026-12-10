@@ -262,9 +262,9 @@ public sealed partial class SettingsPage : GalleryView
     // ---- Pieces the sections share ----
 
     // A heading and a line under it, then what the group holds; known by its heading.
-    private Element SettingsGroup(string heading, string description)
+    private Container SettingsGroup(string heading, string description)
     {
-        Element group = Column(id: heading).FillWidth().Gap(14);
+        Container group = Column(id: heading).FillWidth().Gap(14);
         using (Column().Gap(3))
         {
             Text(heading).FontSize(Look.Heading).Bold();
@@ -275,9 +275,9 @@ public sealed partial class SettingsPage : GalleryView
     }
 
     // A label above its control, and a hint under the label; known by its label.
-    private Element LabelledField(string label, string hint = "")
+    private Container LabelledField(string label, string hint = "")
     {
-        Element field = Column(id: label).FillWidth().Gap(6);
+        Container field = Column(id: label).FillWidth().Gap(6);
         Text(label).Decorative().FontSize(Look.Small).Bold();
         if (hint.Length > 0)
         {

@@ -323,14 +323,14 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element MenuButton(int key, int menu, string? value, string name)
+    private Container MenuButton(int key, int menu, string? value, string name)
     {
         bool open = _menu == menu;
         Command click = open ? CloseMenuCommand : OpenMenuCommand(menu);
         ColorF fill = open ? Colors.Pressed : ColorF.Transparent;
         ColorF hoverFill = open ? Colors.Pressed : Colors.Hover;
         // Its button, left open for the caller's using to put its menu in.
-        Element drop = Row(id: key, role: Role.Button, label: name)
+        Container drop = Row(id: key, role: Role.Button, label: name)
             .MinHeight(32).Pad(8, 4).Gap(6).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
             .Tooltip(name).OnClick(click).Expanded(open);
@@ -370,7 +370,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     {
         ColorF fill = on ? Colors.Pressed : ColorF.Transparent;
         ColorF hoverFill = on ? Colors.Pressed : Colors.Hover;
-        using (Element tool = Paragraph(id: key, role: Role.Button, label: name)
+        using (Container tool = Paragraph(id: key, role: Role.Button, label: name)
             .MinWidth(32).MinHeight(32).Pad(8, 4)
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius).FontSize(Look.Small)
             .TextAlign(TextAlign.Center)
@@ -406,9 +406,9 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element Field(int key, string label)
+    private Container Field(int key, string label)
     {
-        Element row = Row(id: key).FillWidth().Gap(12).ItemsCenter();
+        Container row = Row(id: key).FillWidth().Gap(12).ItemsCenter();
         Text(label).Decorative().Width(64).Muted();
         return row;
     }

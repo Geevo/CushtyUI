@@ -248,7 +248,7 @@ public class TableColumnTests
         protected override void Render()
         {
             Root.Fill(Colors.Background);
-            using (Element<int> grid = Table(TableState, 1, 1).Id(1).Label("Fields"))
+            using (Container<int> grid = Table(TableState, 1, 1).Id(1).Label("Fields"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)

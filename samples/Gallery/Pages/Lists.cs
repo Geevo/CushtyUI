@@ -306,7 +306,7 @@ public sealed partial class ListsPage : GalleryView
             }
 
             using (Column().Height(400).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
-            using (Element table = Table(
+            using (Container table = Table(
                 _orderTable,
                 OrderCount,
                 OrdersChangedCommand,
@@ -327,7 +327,7 @@ public sealed partial class ListsPage : GalleryView
             "next fifty and shows a row saying so until they come."))
         {
             using (Column().Height(240).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
-            using (Element table = Table(
+            using (Container table = Table(
                 _eventTable,
                 _eventCount,
                 EventsChangedCommand,
@@ -402,7 +402,7 @@ public sealed partial class ListsPage : GalleryView
 
     private void PeopleList()
     {
-        using (Element list = Column(role: Role.List, label: "People")
+        using (Container list = Column(role: Role.List, label: "People")
             .Height(440).FillWidth().Pad(6).Scrollbars()
             .Radius(Look.ControlRadius).Border(1, Colors.Border).Virtualize(_shownCount, PersonRow)
             .VirtualHeaders(_letters, _letterCount, LetterHeading))

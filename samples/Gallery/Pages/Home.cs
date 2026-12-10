@@ -212,9 +212,9 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         }
     }
 
-    private Element Tile(int key, VectorPath icon)
+    private Container Tile(int key, VectorPath icon)
     {
-        Element tile = Column(id: key)
+        Container tile = Column(id: key)
             .Pad(20).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
         ColorF iconFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);

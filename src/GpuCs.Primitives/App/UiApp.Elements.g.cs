@@ -53,7 +53,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.Row(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Row(
+    protected Container<TMsg> Row(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -67,7 +67,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.Column(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Column(
+    protected Container<TMsg> Column(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -175,7 +175,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.Grid(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Grid(
+    protected Container<TMsg> Grid(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -189,7 +189,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.Paragraph(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Paragraph(
+    protected Container<TMsg> Paragraph(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -312,7 +312,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.Popup(PopupPlacement, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Popup(
+    protected Container<TMsg> Popup(
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
@@ -327,7 +327,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.Dialog(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> Dialog(
+    protected Container<TMsg> Dialog(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -341,7 +341,7 @@ public abstract partial class UiApp<TMsg>
     /// <inheritdoc cref="Ui{TMsg}.DragPreview(ElementId?, Role?, string?, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> DragPreview(
+    protected Container<TMsg> DragPreview(
         ElementId? id = null,
         Role? role = null,
         string? label = null,

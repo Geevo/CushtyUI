@@ -55,15 +55,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         "{0}",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS007");
 
-    public static readonly DiagnosticDescriptor UsingDoesntOpen = new(
-        "GPUCS008", "A using round an element that doesn't open",
-        "{0}() doesn't open a child scope by itself. {1}.",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS008");
-
-    internal const string UseColumn = nameof(UseColumn);
-    private static readonly ImmutableDictionary<string, string?> UseColumnProperties =
-        ImmutableDictionary<string, string?>.Empty.Add(UseColumn, null);
-
     public static readonly DiagnosticDescriptor OpenedWithoutUsing = new(
         "GPUCS009", "A container opened without a using",
         "{0} opens and nothing closes it, so everything after it goes in it; put a using round it, "
@@ -83,7 +74,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         NoIdInLoop,
         UnnamedIconButton,
         LambdaEachRender,
-        UsingDoesntOpen,
         OpenedWithoutUsing,
         SetterInAnIf,
     ];
@@ -105,15 +95,16 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             INamedTypeSymbol? componentAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentApp");
             INamedTypeSymbol? uiComponents = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiComponents");
             INamedTypeSymbol? element = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Element`1");
+            INamedTypeSymbol? container = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Container`1");
             INamedTypeSymbol? color = start.Compilation.GetTypeByMetadataName("GpuCs.ColorF");
-            if (ui == null || element == null)
+            if (ui == null || element == null || container == null)
             {
                 return; // not a gpu-cs app
             }
 
             var types = new Types(
                 ui, uiView, uiViewCommand, componentView, componentViewCommand,
-                uiApp, uiAppCommand, componentApp, componentAppCommand, uiComponents, element, color);
+                uiApp, uiAppCommand, componentApp, componentAppCommand, uiComponents, element, container, color);
             start.RegisterOperationAction(
                 context => InterpolatedString(context, types), OperationKind.InterpolatedString);
             start.RegisterOperationAction(context => Invocation(context, types), OperationKind.Invocation);
@@ -125,8 +116,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             }
 
             start.RegisterSyntaxNodeAction(context => Using(context, types), SyntaxKind.UsingStatement);
-            start.RegisterSyntaxNodeAction(
-                context => UsingDeclaration(context, types), SyntaxKind.LocalDeclarationStatement);
             start.RegisterOperationAction(context => Lambda(context, types), OperationKind.AnonymousFunction);
             start.RegisterSyntaxNodeAction(
                 context => OpenedAndDropped(context, types), SyntaxKind.ExpressionStatement);
@@ -146,6 +135,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol? componentAppCommand,
         INamedTypeSymbol? uiComponents,
         INamedTypeSymbol element,
+        INamedTypeSymbol container,
         INamedTypeSymbol? color)
     {
         public bool IsUi(ITypeSymbol? type)
@@ -165,8 +155,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                 || (uiComponents != null && SymbolEqualityComparer.Default.Equals(definition, uiComponents));
         }
 
+        // An element or a container: a container takes every setting an element does.
         public bool IsElement(ITypeSymbol? type) =>
-            SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, element);
+            SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, element) || IsContainer(type);
+
+        public bool IsContainer(ITypeSymbol? type) =>
+            SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, container);
 
         public bool IsColour(ITypeSymbol? type) =>
             color != null && SymbolEqualityComparer.Default.Equals(type, color);
@@ -515,84 +509,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(LambdaEachRender, lambda.Syntax.GetLocation(), message));
     }
 
-    // GPUCS008: using var row = ui.Box(...); as the using statement below.
-    private static void UsingDeclaration(SyntaxNodeAnalysisContext context, Types types)
-    {
-        var declaration = (LocalDeclarationStatementSyntax)context.Node;
-        if (declaration.UsingKeyword == default)
-        {
-            return;
-        }
-
-        NotOpened(context, types, declaration.Declaration);
-    }
-
-    private static void NotOpened(SyntaxNodeAnalysisContext context, Types types, VariableDeclarationSyntax declaration)
-    {
-        foreach (VariableDeclaratorSyntax variable in declaration.Variables)
-        {
-            if (variable.Initializer?.Value is InvocationExpressionSyntax used)
-            {
-                NotOpened(context, types, used);
-            }
-        }
-    }
-
-    // GPUCS008: using (ui.Box(...)) { ... }. Element is IDisposable so the using compiles, but a Box (any call not
-    // marked [Opens]) was never opened: its children go in its parent and the run-time error names the parent.
-    private static void NotOpened(SyntaxNodeAnalysisContext context, Types types, InvocationExpressionSyntax element)
-    {
-        if (!types.IsElement(context.SemanticModel.GetTypeInfo(element, context.CancellationToken).Type))
-        {
-            return;
-        }
-
-        IMethodSymbol? root = null;
-        ExpressionSyntax expression = element;
-        while (expression is InvocationExpressionSyntax invocation)
-        {
-            ISymbol? symbol = context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol;
-            if (symbol is not IMethodSymbol call)
-            {
-                return;
-            }
-
-            if (Opens(call))
-            {
-                return;
-            }
-
-            root = call;
-            if (invocation.Expression is not MemberAccessExpressionSyntax member)
-            {
-                break;
-            }
-
-            expression = member.Expression;
-        }
-
-        if (root == null)
-        {
-            return;
-        }
-
-        // Only a gpu-cs call (or an extension on Ui, as QuietFields are): a page's own helper may return its element
-        // open.
-        bool onUi = types.IsUi(root.ContainingType) || (root.ReducedFrom != null && types.IsUi(root.ReceiverType));
-        if (!onUi)
-        {
-            return;
-        }
-
-        bool replaceBox = types.IsUi(root.ContainingType) && root.Name == "Box";
-        ImmutableDictionary<string, string?>? properties = replaceBox ? UseColumnProperties : null;
-        string advice = replaceBox
-            ? "Use Column() to keep the box's layout and open its scope, or remove the using for a leaf"
-            : "Remove the using if this element has no children of its own";
-        context.ReportDiagnostic(
-            Diagnostic.Create(UsingDoesntOpen, element.GetLocation(), properties, root.Name, advice));
-    }
-
     // GPUCS009: ui.Row(gap: 8); as a statement of its own. The row opens as it's made and its element, which closes
     // it, is thrown away: what follows goes in the row until the frame ends with the run-time error naming it.
     private static void OpenedAndDropped(SyntaxNodeAnalysisContext context, Types types)
@@ -801,15 +717,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     private static void Using(SyntaxNodeAnalysisContext context, Types types)
     {
         var usingStatement = (UsingStatementSyntax)context.Node;
-        if (usingStatement.Expression is InvocationExpressionSyntax used)
-        {
-            NotOpened(context, types, used);
-        }
-        else if (usingStatement.Declaration is { } declaration)
-        {
-            NotOpened(context, types, declaration);
-        }
-
         if (usingStatement.Expression is not { } expression
             || Opened(expression) is not InvocationExpressionSyntax opened)
         {

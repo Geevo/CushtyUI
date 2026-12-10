@@ -101,7 +101,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="RowCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> Row(
+    public Container<TMsg> Row(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -132,7 +132,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ColumnCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> Column(
+    public Container<TMsg> Column(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -345,7 +345,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="GridCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> Grid(
+    public Container<TMsg> Grid(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -376,7 +376,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> Paragraph(
+    public Container<TMsg> Paragraph(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -620,7 +620,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="PopupCore(PopupPlacement, string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> Popup(
+    public Container<TMsg> Popup(
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
@@ -652,7 +652,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="DialogCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> Dialog(
+    public Container<TMsg> Dialog(
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -683,7 +683,7 @@ public sealed partial class Ui<TMsg>
     /// <inheritdoc cref="DragPreviewCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
-    public Element<TMsg> DragPreview(
+    public Container<TMsg> DragPreview(
         ElementId? id = null,
         Role? role = null,
         string? label = null,

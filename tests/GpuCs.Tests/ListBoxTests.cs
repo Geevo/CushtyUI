@@ -29,9 +29,9 @@ public class ListBoxTests
                 list.Virtualize(count, 32).Scrollbars();
             }
 
-            using (Within(list))
+            using (Container<PickMsg> open = Within(list))
             {
-                VirtualWindow rows = list.RowsOnScreen;
+                VirtualWindow rows = open.RowsOnScreen;
                 for (int i = virtualize ? rows.First : 0; i < (virtualize ? rows.End : count); i++)
                 {
                     using (ListItem(i == Selected, new PickMsg(i))

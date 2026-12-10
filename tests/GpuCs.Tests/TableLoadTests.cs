@@ -26,7 +26,7 @@ public class TableLoadTests
         protected override void Render()
         {
             Root.Fill(Colors.Background);
-            using (Element<int> grid = Table(TableState, Count, Changed).Id(1).Label("Orders"))
+            using (Container<int> grid = Table(TableState, Count, Changed).Id(1).Label("Orders"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
@@ -147,7 +147,7 @@ public class TableLoadTests
         protected override void Render()
         {
             Root.Fill(Colors.Background);
-            using (Element<int> grid = Table(TableState, Count, 1).Id(1).Label("Orders"))
+            using (Container<int> grid = Table(TableState, Count, 1).Id(1).Label("Orders"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)
@@ -287,7 +287,7 @@ public class TableLoadTests
 
         private void Orders(Ui<int> ui, int key)
         {
-            using (Element<int> grid = ui.Table(TableState, Count, 1).Id(key).Width(300).Shrink(false)
+            using (Container<int> grid = ui.Table(TableState, Count, 1).Id(key).Width(300).Shrink(false)
                 .Label("Orders"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;

@@ -169,7 +169,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     // Each box a step further from the accent towards its partner.
                     ColorF from = Colors.Accent.Mix(partner, 0.2f * i).ReadableOn(Colors.OnAccent);
                     ColorF to = partner.Mix(Colors.Accent, 0.2f * i).ReadableOn(Colors.OnAccent);
-                    using (Element box = Column(id: i + 1).Decorative()
+                    using (Container box = Column(id: i + 1).Decorative()
                         .Center()
                         .Radius(10).LinearGradient(from, to, 135))
                     {
@@ -272,7 +272,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     bool big = columnSpan * rowSpan >= 3;
                     ColorF fill = i == 0 ? firstFill : StageFill();
                     float sides = ByWidth(GalleryApp.Wide, 6, 10);
-                    using (Element tile = Column(id: i + 1).Decorative()
+                    using (Container tile = Column(id: i + 1).Decorative()
                         .Pad(sides, 8).Gap(2)
                         .Fill(fill).Radius(10).Border(1, Colors.Border))
                     {

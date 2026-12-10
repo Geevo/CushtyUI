@@ -494,7 +494,7 @@ internal sealed class RowsOnScreenApp : ComponentApp
     {
         using (Row(id: 1).Height(300).FillWidth())
         {
-            using (Element<Command> list = Column(id: 1).Share().Scrollbars()
+            using (Container<Command> list = Column(id: 1).Share().Scrollbars()
                 .Virtualize(Count, RowHeight))
             {
                 VirtualWindow rows = list.RowsOnScreen;
@@ -505,7 +505,7 @@ internal sealed class RowsOnScreenApp : ComponentApp
                 }
             }
 
-            using (Element<Command> listElement = Column(id: 2).Share().Scrollbars()
+            using (Container<Command> listElement = Column(id: 2).Share().Scrollbars()
                 .Virtualize(Count, RowHeight))
             {
                 VirtualWindow rows = listElement.RowsOnScreen;
@@ -516,7 +516,7 @@ internal sealed class RowsOnScreenApp : ComponentApp
                 }
             }
 
-            using (Element<Command> late = Column(id: 3).Share().Virtualize(Count, RowHeight))
+            using (Container<Command> late = Column(id: 3).Share().Virtualize(Count, RowHeight))
             {
                 Text("Already in it", id: -1);
                 try

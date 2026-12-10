@@ -286,7 +286,7 @@ public static partial class UiComponents
             for (int column = 0; column < tracks.Length; column++)
             {
                 RichTextState cell = cells[column];
-                Element<TMsg> para = ui.Paragraph(id: column, role: header ? Role.ColumnHeader : Role.TableCell)
+                Container<TMsg> para = ui.Paragraph(id: column, role: header ? Role.ColumnHeader : Role.TableCell)
                     .Wrap()
                     .Pad(new Edges(0, 8, 12, 8))
                     .TextAlign(table.Alignments[column])
@@ -563,7 +563,7 @@ public static partial class UiComponents
             }
 
             bool rule = block.Kind == RichBlockKind.Rule;
-            Element<TMsg> para = ui.Paragraph(id: 4).Wrap().Font(style.Regular).FontSize(size).TextColor(color);
+            Container<TMsg> para = ui.Paragraph(id: 4).Wrap().Font(style.Regular).FontSize(size).TextColor(color);
             if (!rule)
             {
                 para.Grow();

@@ -465,9 +465,9 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
     // A list of names the page scrolls itself, opened for the caller to draw its bar in: ScrollsItself clips it and
     // keeps the native scrolling out, OnWheel moves it, and the rows are laid out Offset up. Motion springs a wheel's
     // move and snaps while the pointer drags, so the rows keep up with a thumb.
-    private Element NameList(string caption, OwnScrollState scroll, float rowsWidth, bool lettered = false)
+    private Container NameList(string caption, OwnScrollState scroll, float rowsWidth, bool lettered = false)
     {
-        Element list = Column(role: Role.List, label: caption)
+        Container list = Column(role: Role.List, label: caption)
             .Size(PaneWidth, PaneHeight)
             .ScrollsItself()
             .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border)
@@ -497,7 +497,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
 
     // What every bar is to a screen reader and the keyboard: a slider of the list's place, with the arrows, Page
     // keys, Home and End, and the pointer's press and drag on its track.
-    private Element Bar(int key, string caption, OwnScrollState scroll) =>
+    private Container Bar(int key, string caption, OwnScrollState scroll) =>
         Column(id: key, role: Role.Slider, label: caption)
             .OnDrag(scroll.Track, default)
             .OnStep(scroll.Steps, default, Axis.Column)
@@ -799,7 +799,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
     {
         int lit = rating.Hovered > 0 ? rating.Hovered : rating.Value;
         PointerCursor cursor = off ? PointerCursor.NotAllowed : PointerCursor.Pointer;
-        using (Element row = Row(id: key, role: Role.RadioGroup, label: label)
+        using (Container row = Row(id: key, role: Role.RadioGroup, label: label)
             .Width(RatingState.Width).Pad(RatingState.Inset).Gap(RatingState.Gap)
             .Radius(8)
             .Disabled(off))

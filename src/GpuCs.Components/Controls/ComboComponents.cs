@@ -291,7 +291,7 @@ public static partial class UiComponents
             .Pad(0)
             .Part(ControlPart.ComboList, state))
         {
-            Element<TMsg> list = ui.Column(id: 1)
+            Container<TMsg> list = ui.Column(id: 1)
                 .FillWidth()
                 .Height((shown * ComboRowHeight) + 8)
                 .Pad(4)
@@ -403,7 +403,7 @@ public static partial class UiComponents
 
         state.PrepareOpen(commands);
         ComboState combo = state.ComboState;
-        Element<TMsg> dialog = ui.Dialog(
+        Container<TMsg> dialog = ui.Dialog(
                 label: "Commands",
                 callerFile: callerFile,
                 callerLine: callerLine,
@@ -461,7 +461,7 @@ public static partial class UiComponents
 
             int shown = Math.Min(shownCommands.Length, Ui<TMsg>.PaletteVisibleRows);
             bool scrolls = shownCommands.Length > Ui<TMsg>.PaletteVisibleRows;
-            Element<TMsg> list = ui.Column(id: 1)
+            Container<TMsg> list = ui.Column(id: 1)
                 .FillWidth()
                 .Height(shown * PaletteRowHeight)
                 .Virtualize(shownCommands.Length, PaletteRowHeight)

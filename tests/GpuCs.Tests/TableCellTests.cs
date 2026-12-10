@@ -180,7 +180,7 @@ public class TableCellTests
         protected override void Render()
         {
             Root.Fill(Colors.Background);
-            using (Element<int> grid = Table(TableState, 5, 1).Id(1).Label("Nothing"))
+            using (Container<int> grid = Table(TableState, 5, 1).Id(1).Label("Nothing"))
             {
                 VirtualWindow rows = grid.RowsOnScreen;
                 for (int row = rows.First; row < rows.End; row++)

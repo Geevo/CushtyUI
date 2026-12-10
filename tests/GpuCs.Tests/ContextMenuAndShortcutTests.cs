@@ -566,7 +566,7 @@ internal sealed class TallMenuApp : ComponentApp<MMsg>
 
     private void Menu(Ui<MMsg> ui)
     {
-        using (Element<MMsg> menu = ui.ContextMenu(id: "menu").OnDismiss(new MMsg(MAct.CloseMenu)))
+        using (Container<MMsg> menu = ui.ContextMenu(id: "menu").OnDismiss(new MMsg(MAct.CloseMenu)))
         {
             if (Scrolls)
             {

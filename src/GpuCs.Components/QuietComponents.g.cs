@@ -112,7 +112,7 @@ public static class QuietComponents
             callerMember: callerMember);
 
     [Opens]
-    public static Element<Command> Split(
+    public static Container<Command> Split(
         this Ui<Command> ui,
         SplitState state,
         ElementId? id = null,
@@ -132,7 +132,7 @@ public static class QuietComponents
             callerMember: callerMember);
 
     [Opens]
-    public static Element<Command> Table(
+    public static Container<Command> Table(
         this Ui<Command> ui,
         TableState state, int count,
         ElementId? id = null,

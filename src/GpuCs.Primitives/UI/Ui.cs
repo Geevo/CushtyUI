@@ -1727,10 +1727,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// steps), so what follows in the <c>using</c> round it goes in it.
     /// </summary>
     [Opens]
-    public Element<TMsg> Open(Element<TMsg> element)
+    public Container<TMsg> Open(Element<TMsg> element)
     {
         Push(element.Index);
-        return element;
+        return new Container<TMsg>(element);
     }
 
     /// <summary>Closes <paramref name="element"/> after it was explicitly opened with <see cref="Open"/>.</summary>
@@ -1749,17 +1749,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // The end of a using round an element: closes it, which must be the one open.
     internal void Close(int index)
     {
-        if (_depth > 1 && _stack[_depth - 1] != index && !IsOpen(index))
-        {
-            // A using round an element that never opened (a Box): its children went in its parent. Name it, not the
-            // parent left open after it.
-            ref ElementDesc<TMsg> shut = ref Items[index];
-            string where = shut.SourceFile == null ? "" : $" at {Path.GetFileName(shut.SourceFile)}:{shut.SourceLine}";
-            throw new InvalidOperationException(
-                $"The element{where} is in a using but doesn't open, so what's in the using went in its parent: " +
-                "use a Row or Column for a box that holds children, or remove the using for a leaf.");
-        }
-
         if (_depth > 1 && _stack[_depth - 1] != index)
         {
             ref ElementDesc<TMsg> open = ref Items[_stack[_depth - 1]];
@@ -1887,10 +1876,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 }
 
 /// <summary>
-/// An element being described this render. A container (<c>ui.Row(...)</c>, <c>ui.Card(...)</c>) is open as it's
-/// made: what follows goes in it until the <c>using</c> round it ends, <c>using (ui.Row(gap: 8)) { ... }</c>.
+/// An element being described this render: a leaf (<c>Text(...)</c>, <c>Button(...)</c>) or a container's settings.
+/// A container (<c>Row()</c>, <c>Card()</c>) is a <see cref="Container{TMsg}"/>, open as it's made and closed at the
+/// end of the <c>using</c> round it; an element doesn't open, so it goes in no <c>using</c>.
 /// </summary>
-public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
+public readonly partial struct Element<TMsg> where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
 
@@ -1902,60 +1892,7 @@ public readonly partial struct Element<TMsg> : IDisposable where TMsg : struct
 
     private ref ElementDesc<TMsg> Desc => ref _ui.Items[Index];
     internal int Index { get; }
-
-    /// <summary>Closes this container, opened as it was made: the end of the <c>using</c> round it.</summary>
-    public void Dispose() => _ui.Close(Index);
-
-    /// <summary>
-    /// Whether this container, open as it was made, is narrower than <paramref name="width"/> logical px, for a part
-    /// of a page that lays out by the room it's given rather than the window's (a container query):
-    /// <code>
-    /// using (Element&lt;Msg&gt; detail = ui.Card(id: "detail", grow: true))
-    /// {
-    ///     bool stacked = detail.Below(480);
-    ///     using (stacked ? ui.Column(gap: 12) : ui.Row(gap: 12)) { ... }
-    /// }
-    /// </code>
-    /// The answer is from the width it was last laid out at (before its first layout, the window's); where the layout
-    /// that follows crosses the width, the window is described again before it's shown. Ask inside its <c>using</c>,
-    /// once its key is set, up to four widths an element. The headless script's <c>sweep</c> finds the window widths
-    /// where an answer changes and checks the page each side of them.
-    /// </summary>
-    public bool Below(float width) => _ui.ElementBelow(Index, width);
-
-    /// <summary>
-    /// <paramref name="narrow"/> when this container is narrower than <paramref name="at"/> (<see cref="Below"/>),
-    /// else <paramref name="wide"/>.
-    /// </summary>
-    public T ByWidth<T>(float at, T narrow, T wide) => Below(at) ? narrow : wide;
-
-    /// <summary>
-    /// Three sizes of this container: <paramref name="narrow"/> under <paramref name="at"/>,
-    /// <paramref name="medium"/> under <paramref name="at2"/>, else <paramref name="wide"/>.
-    /// </summary>
-    public T ByWidth<T>(float at, T narrow, float at2, T medium, T wide)
-    {
-        if (Below(at))
-        {
-            return narrow;
-        }
-
-        return Below(at2) ? medium : wide;
-    }
-
-    /// <summary>
-    /// For a <see cref="Virtualize(int, float)"/> list open as it was made: the rows on screen, to describe from
-    /// <c>First</c> to <c>End - 1</c>. Ask inside its <c>using</c>, once its settings are chained:
-    /// <code>
-    /// using (Element&lt;Msg&gt; list = ui.Column(label: "People", fillWidth: true).Virtualize(count, 32))
-    /// {
-    ///     VirtualWindow rows = list.RowsOnScreen;
-    ///     for (int i = rows.First; i &lt; rows.End; i++)
-    ///         PersonRow(ui, i);
-    /// }
-    /// </code>
-    /// </summary>
-    public VirtualWindow RowsOnScreen => _ui.RowsOnScreen(Index);
+    internal Ui<TMsg> Owner => _ui;
 
     // Identity -------------------------------------------------------------------------------
 

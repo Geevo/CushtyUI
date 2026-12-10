@@ -31,7 +31,7 @@ internal sealed class TableApp : ComponentApp<TableMsg>
             Button("Before", new TableMsg(9)).Id(1);
         }
 
-        using (Element<TableMsg> grid = Table(TableState, Count, new TableMsg(1)).Id(2).Label("Files"))
+        using (Container<TableMsg> grid = Table(TableState, Count, new TableMsg(1)).Id(2).Label("Files"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
@@ -93,7 +93,7 @@ internal sealed class KeyedTableApp : ComponentApp<TableMsg>
     {
         Root.Fill(Colors.Background);
         Button("Last", new TableMsg(2)).Id("last");
-        using (Element<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("files").Label("Files"))
+        using (Container<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("files").Label("Files"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
@@ -142,7 +142,7 @@ internal sealed class TypeAheadTableApp : ComponentApp<TableMsg>
     protected override void Render()
     {
         Root.Fill(Colors.Background);
-        using (Element<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("fruit").Label("Fruit"))
+        using (Container<TableMsg> grid = Table(TableState, Rows, new TableMsg(1)).Id("fruit").Label("Fruit"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
@@ -171,7 +171,7 @@ internal sealed class StripedTableApp : ComponentApp<TableMsg>
     protected override void Render()
     {
         Root.Fill(Colors.Background);
-        using (Element<TableMsg> grid = Table(TableState, 20, new TableMsg(1)).Id("files").Label("Files"))
+        using (Container<TableMsg> grid = Table(TableState, 20, new TableMsg(1)).Id("files").Label("Files"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)
@@ -206,7 +206,7 @@ internal sealed class NarrowTableApp : ComponentApp<TableMsg>
     protected override void Render()
     {
         Root.Fill(Colors.Background);
-        using (Element<TableMsg> grid = Table(TableState, 3, new TableMsg(1)).Id("found").Label("Found"))
+        using (Container<TableMsg> grid = Table(TableState, 3, new TableMsg(1)).Id("found").Label("Found"))
         {
             VirtualWindow rows = grid.RowsOnScreen;
             for (int row = rows.First; row < rows.End; row++)

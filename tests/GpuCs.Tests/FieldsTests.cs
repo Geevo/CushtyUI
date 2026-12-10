@@ -78,9 +78,9 @@ internal sealed class FieldsApp : ComponentApp<FieldsMsg>
         }
     }
 
-    private static Element<FieldsMsg> Field(Ui<FieldsMsg> ui, int key, string label)
+    private static Container<FieldsMsg> Field(Ui<FieldsMsg> ui, int key, string label)
     {
-        Element<FieldsMsg> row = ui.Row().Id(key).Gap(16).AlignItems(Align.Center);
+        Container<FieldsMsg> row = ui.Row().Id(key).Gap(16).AlignItems(Align.Center);
         ui.Text(label).Id(1).Width(100).Role(Role.Decoration);
         return row;
     }

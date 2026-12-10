@@ -278,7 +278,7 @@ public sealed partial class MenusPage : GalleryView
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
-    private Element NoteSubMenu(int sub, string text, GpuCs.Imaging.VectorPath icon)
+    private Container NoteSubMenu(int sub, string text, GpuCs.Imaging.VectorPath icon)
     {
         bool open = _subOpen == sub;
         Command toggle = open ? CloseSubMenuCommand : OpenSubMenuCommand(sub);

@@ -936,7 +936,7 @@ public sealed partial class RmmPage : GalleryView
             Divider();
             using (Column().FillWidth().Grow().Fill(Colors.Background))
             {
-                using (Element table = Table(
+                using (Container table = Table(
                     _table,
                     _rowCount,
                     TableChangedCommand,
@@ -1173,7 +1173,7 @@ public sealed partial class RmmPage : GalleryView
         bool online = device.State == DeviceState.Online;
         // The operating system is the longest fact ("Windows Server 2022"): its column is the widest.
         // Two to a row until the window has room for four, wider than the rest of the page needs.
-        using (Element facts = Grid(id: key).FillWidth().Gap(16))
+        using (Container facts = Grid(id: key).FillWidth().Gap(16))
         {
             if (Below(FactsInARow))
             {
@@ -1322,9 +1322,9 @@ public sealed partial class RmmPage : GalleryView
         }
     }
 
-    private Element Fact(int key, string name)
+    private Container Fact(int key, string name)
     {
-        Element fact = Column(id: key, role: Role.Group, label: name).Gap(4);
+        Container fact = Column(id: key, role: Role.Group, label: name).Gap(4);
         Text(name).FontSize(Look.Caption).Muted();
         return fact;
     }

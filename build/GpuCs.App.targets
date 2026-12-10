@@ -51,12 +51,9 @@
   <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
-    <!-- Their quick fixes, which only an IDE loads. -->
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers.CodeFixes/GpuCs.Analyzers.CodeFixes.csproj"
-                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <PropertyGroup Condition="'$(GpuCsAnalyzers)' == 'false'">
-    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS008;GPUCS009;GPUCS010</NoWarn>
+    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS009;GPUCS010</NoWarn>
   </PropertyGroup>
 
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
@@ -70,6 +67,7 @@
     <Using Include="GpuCs.Desktop" />
     <Using Include="GpuCs.Imaging" />
     <Using Include="GpuCs.UI.Element&lt;GpuCs.UI.Command&gt;" Alias="Element" />
+    <Using Include="GpuCs.UI.Container&lt;GpuCs.UI.Command&gt;" Alias="Container" />
   </ItemGroup>
 
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A

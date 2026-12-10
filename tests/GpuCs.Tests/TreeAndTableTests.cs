@@ -60,7 +60,7 @@ internal sealed class ListsApp : ComponentApp<ListsMsg>
             }
 
             using (Column().Id(2))
-            using (Element<ListsMsg> grid = Table(TableState, TableApp.Rows, new ListsMsg(3))
+            using (Container<ListsMsg> grid = Table(TableState, TableApp.Rows, new ListsMsg(3))
                 .Id(1)
                 .Label("Files"))
             {

@@ -321,7 +321,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             float x = CentreX - 24 + (reach * (float)Math.Cos(angle));
             float y = CentreY - 24 - (reach * (float)Math.Sin(angle));
             // Closed, the actions sit under the + as part of its drop, out of reach of clicks and Tab.
-            using (Element action = Column(id: i + 1)
+            using (Container action = Column(id: i + 1)
                 .Size(48).Center().Absolute(x, y)
                 .Fill(Colors.Accent).Radius(24).Animate(new SpringSpec(0.5 + (0.08 * i), 0.2)))
             {

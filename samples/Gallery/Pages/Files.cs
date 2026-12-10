@@ -482,7 +482,7 @@ public sealed partial class FilesPage : GalleryView
     // The open folder's table, only the rows in view described, and a line where it has none.
     private void FolderTable()
     {
-        using (Element table = Table(
+        using (Container table = Table(
             _table,
             _count,
             TableChangedCommand,

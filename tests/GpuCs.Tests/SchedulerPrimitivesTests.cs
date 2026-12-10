@@ -26,7 +26,7 @@ internal sealed partial class WheelFilterApp : UiApp
 
     protected override void Render()
     {
-        using (Element list = Column(id: "rows")
+        using (Container list = Column(id: "rows")
             .FillWidth()
             .Height(200)
             .ScrollY()
