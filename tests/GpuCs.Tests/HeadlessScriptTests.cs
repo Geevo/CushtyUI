@@ -404,6 +404,75 @@ public class HeadlessScriptTests
         await Assert.That(bad).Contains("error: line 1: expected a number, not \"lots\"");
     }
 
+    // From an app port's scripts: scroll had no top or bottom (a large number stood in), hover read
+    // coordinates as a name, and two elements of one name (a session in the sidebar and on Home) could only be told
+    // apart by role or by clicking a point.
+    [Test]
+    public async Task ScrollGoesToAnEndHoverTakesAPointAndAHashPicksAMatch()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var list = new ListBoxTests.ListApp(500, virtualize: true) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(list,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        string ends = Run(host, "scroll \"Orders\" listbox bottom\nexpect \"Order 499\" visible\n"
+            + "scroll \"Orders\" listbox top\nexpect \"Order 0\" visible\nhover 20 20\n");
+        await Assert.That(ends).DoesNotContain("error");
+
+        var clicked = new List<Msg>();
+        var app = new SceneApp(
+            ui =>
+            {
+                using (ui.Column().Id(1).Pad(20).Gap(8))
+                {
+                    ui.Button("Rename", Msg.Toggle).Id(1);
+                    ui.Button("Rename", Msg.Remove).Id(2);
+                }
+            },
+            clicked.Add)
+        { Theme = Theme.Light };
+        using var two = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        two.Settle();
+        string ambiguous = Run(two, "click \"Rename\"\n");
+        await Assert.That(ambiguous).Contains("#2 button \"Rename\"");
+        string picked = Run(two, "click \"Rename\" #2\nclick \"Rename\" button #1\nclick \"Rename\" #3\n");
+        await Assert.That(string.Join(",", clicked)).IsEqualTo("Remove,Toggle");
+        await Assert.That(picked).Contains("#3 of 2 element(s)");
+    }
+
+    // A script couldn't wait for what a server's stream posts to the app from another thread: settle waits on
+    // commands only and advance moves a clock that thread doesn't follow. wait lets real time pass, running the
+    // posts, until an element is there or the time is up.
+    [Test]
+    public async Task WaitRunsWhatAnotherThreadPostsUntilAnElementIsThere()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool arrived = false;
+        var app = new SceneApp(
+            ui =>
+            {
+                using (ui.Column().Id(1).Pad(20))
+                {
+                    ui.Text(arrived ? "Reply arrived" : "Waiting").Id(1);
+                }
+            },
+            message => arrived = message == Msg.Inner)
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var stream = new Thread(() =>
+        {
+            Thread.Sleep(150);
+            app.Post(Msg.Inner);
+        });
+        stream.Start();
+        string text = Run(host, "wait \"Reply arrived\" 5\nwait 0.05\nwait \"Never\" 0.1\n");
+        stream.Join();
+        await Assert.That(text).Contains("there after");
+        await Assert.That(text).Contains("error: line 3: no element \"Never\" after 0.1 s");
+    }
+
     // An orders page dumped 4.7 KB, 26 of its 36 lines off-screen rows: dump folds a run of hidden siblings.
     [Test]
     public async Task DumpFoldsHiddenRowsAndDumpAllListsThem()

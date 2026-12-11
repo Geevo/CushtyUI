@@ -701,6 +701,25 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
+    /// How far the scroller keyed <paramref name="key"/> can go from its start, as last laid out: its content less
+    /// what it shows, on each axis (a long list of measured rows' whole document). False if no scroller has the key.
+    /// </summary>
+    public bool TryGetScrollRange(string key, out Vector2 range)
+    {
+        range = default;
+        int node = ScrollerOfKey(key);
+        if (node < 0 || !_nodes[node].HasSentExtent)
+        {
+            return false;
+        }
+
+        ref Node scroller = ref _nodes[node];
+        Vector2 extent = DocumentExtent(ref scroller);
+        range = Vector2.Max(Vector2.Zero, extent - new Vector2(scroller.Rect.Width, scroller.Rect.Height));
+        return true;
+    }
+
+    /// <summary>
     /// Puts the scroller keyed <paramref name="key"/> at <paramref name="x"/>, <paramref name="y"/> from its start at
     /// once, as far as it goes: a place kept in a history, put back. NaN leaves that axis as it is. False if no
     /// scroller has the key.

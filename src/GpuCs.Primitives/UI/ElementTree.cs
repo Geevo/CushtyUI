@@ -207,6 +207,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentScrollFollow;
         public ScrollFollowMode SentPin;   // a table's cell: held at the start or end, or scrolling under those
         public Vector2 SentPinLimits;
+        public bool Sticky;             // held at its scroller's top (Sticky()); drawn after the scroller's content
+        public int SentStickTo;         // the scroller it was last told to stick to (visual id), 0 for none
+        public Vector2 SentStickLimits;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
         public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
         public Transform2D SentTransform;
@@ -249,6 +252,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float AspectAt;
         public bool HasContextMenu;
         public bool HasMiddleClick;
+        public Vector2 ReportedScroll;  // an OnScroll scroller's offset when its message was last sent
         public bool HasChange;
         public KeyChord Shortcut;
         public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
@@ -401,6 +405,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
     private TMsg[] _middleClicks = new TMsg[256];
+    private TMsg[] _scrolled = new TMsg[256];
+    private readonly List<int> _scrollWatchers = []; // scrollers with OnScroll, as of the last render
+    private readonly List<int> _stickies = [];       // Sticky() elements, as of the last render
+    private readonly List<int> _stickyOrder = [];    // stickies waiting to be ordered after their scroller's content
     private TMsg[] _selectAlls = new TMsg[256];
     private TMsg[] _copies = new TMsg[256];
     private TMsg[] _changes = new TMsg[256];
@@ -532,6 +540,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // What the pointer drags follows it: the default spring would lag behind.
         // What the pointer drags and what typing reflows follow the hand at once.
         bool defaultMotion = Motion == MotionMode.Full && !PointerHolds && !_typed;
+        _scrollWatchers.Clear();
+        _stickies.Clear();
         Reconcile(
             ui.Items,
             0,
@@ -578,6 +588,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         MeasureSections();
+        StickHeaders();
         if (_orderDirty)
         {
             AssignOrder();
@@ -1130,6 +1141,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _contextMenus[index] = desc.ContextMenu;
             node.HasMiddleClick = desc.HasMiddleClick;
             _middleClicks[index] = desc.MiddleClick;
+            if (node.Sticky != desc.Sticky)
+            {
+                _orderDirty = true;
+            }
+
+            node.Sticky = desc.Sticky;
+            if (desc.Sticky || node.SentStickTo != 0)
+            {
+                _stickies.Add(index);
+            }
+
+            if (desc.HasScrolled)
+            {
+                _scrolled[index] = desc.Scrolled;
+                _scrollWatchers.Add(index);
+            }
+
             node.HasChange = desc.HasChange;
             _changes[index] = desc.Change;
             node.Shortcut = desc.Shortcut;
@@ -1706,6 +1734,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _dismiss, size);
         Array.Resize(ref _contextMenus, size);
         Array.Resize(ref _middleClicks, size);
+        Array.Resize(ref _scrolled, size);
         Array.Resize(ref _selectAlls, size);
         Array.Resize(ref _copies, size);
         Array.Resize(ref _changes, size);
@@ -4501,6 +4530,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         // A table scrolled near its end within the rows it has (no new window, so no layout) asks for more here.
         AskForMoreRows();
+        foreach (int watcher in _scrollWatchers)
+        {
+            ref Node node = ref _nodes[watcher];
+            if (!node.Alive || !snapshot.TryGetScrollOffset(watcher + 1, out Vector2 offset))
+            {
+                continue;
+            }
+
+            offset.Y += (float)node.VOrigin;
+            if (offset != node.ReportedScroll)
+            {
+                node.ReportedScroll = offset;
+                QueueMessage(_scrolled[watcher]);
+            }
+        }
     }
 
     /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
@@ -5636,6 +5680,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _orderDirty = false;
         int order = 0;
         AssignOrder(0, ref order);
+        // A sticky element outside any scroller: after the rest.
+        for (int i = 0; i < _stickyOrder.Count; i++)
+        {
+            AssignOrder(_stickyOrder[i], ref order);
+        }
+
+        _stickyOrder.Clear();
         // Popups paint after everything else, nested ones after their parents (the list is in tree order).
         for (int i = 0; i < _overlayCount; i++)
         {
@@ -5656,14 +5707,74 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         order++;
+        // A sticky element paints after the rest of its scroller's content, which scrolls under it.
+        int stickiesFrom = _stickyOrder.Count;
         for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (!_nodes[child].Overlay)
+            if (_nodes[child].Sticky)
+            {
+                _stickyOrder.Add(child);
+            }
+            else if (!_nodes[child].Overlay)
             {
                 AssignOrder(child, ref order);
             }
         }
+
+        if ((node.Layout.Scroll & ScrollMode.Vertical) != 0)
+        {
+            for (int i = stickiesFrom; i < _stickyOrder.Count; i++)
+            {
+                AssignOrder(_stickyOrder[i], ref order);
+            }
+
+            _stickyOrder.RemoveRange(stickiesFrom, _stickyOrder.Count - stickiesFrom);
+        }
     }
+
+    // Tells each Sticky() element where it's held: from how far down its scroller's content it's laid out, for as far
+    // as its parent goes on below it.
+    private void StickHeaders()
+    {
+        foreach (int index in _stickies)
+        {
+            ref Node node = ref _nodes[index];
+            int scroller = -1;
+            if (node.Alive && node.Sticky)
+            {
+                scroller = node.Parent;
+                while (scroller >= 0 && (_nodes[scroller].Layout.Scroll & ScrollMode.Vertical) == 0)
+                {
+                    scroller = _nodes[scroller].Parent;
+                }
+            }
+
+            Vector2 limits = default;
+            if (scroller >= 0)
+            {
+                ref Node view = ref _nodes[scroller];
+                ref Node parent = ref _nodes[node.Parent];
+                float start = node.Rect.Y - (view.Rect.Y + view.Layout.Padding.Top);
+                float sectionEnd = parent.Rect.Bottom - parent.Layout.Padding.Bottom;
+                float push = node.Parent == scroller ? StuckForGood : MathF.Max(0, sectionEnd - node.Rect.Bottom);
+                limits = new Vector2(start, push);
+            }
+
+            int stickTo = scroller + 1;
+            if (stickTo == node.SentStickTo && (stickTo == 0 || limits == node.SentStickLimits))
+            {
+                continue;
+            }
+
+            node.SentStickTo = stickTo;
+            node.SentStickLimits = limits;
+            ScrollFollowMode mode = stickTo == 0 ? ScrollFollowMode.Children : ScrollFollowMode.Sticky;
+            Send(CompositorCommand.ScrollFollow(index + 1, stickTo, _now, mode, limits.X, limits.Y));
+        }
+    }
+
+    // How far a sticky direct child of its scroller may be held: as far as anything scrolls.
+    private const float StuckForGood = 1e9f;
 
     private void Send(in CompositorCommand command)
     {
@@ -6913,8 +7024,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private EditResult EditorKeyCore(in PlatformEvent keyEvent, ITextInputHost? host, double now)
     {
         _now = now;
-        // A chord with Alt is no edit (a word goes by Ctrl, or Command on a Mac): it goes on to the field's own keys and
-        // the window's shortcuts, Alt+Up to the app and not the caret. Ctrl+Alt is AltGr typing on Windows, which
+        // A chord with Alt is no edit (a word goes by Ctrl, or Command on a Mac): it goes on to the field's own keys
+        // and the window's shortcuts, Alt+Up to the app and not the caret. Ctrl+Alt is AltGr typing on Windows, which
         // comes as text.
         if ((keyEvent.Modifiers & KeyModifiers.Alt) != 0 && (FocusedEditor != null || FocusedRich != null))
         {

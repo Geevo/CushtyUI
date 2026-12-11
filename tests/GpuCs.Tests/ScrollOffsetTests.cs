@@ -1,5 +1,6 @@
 using System.Numerics;
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -45,6 +46,146 @@ public class ScrollOffsetTests
         protected override void Update(UiContext ui, TableMsg message)
         {
         }
+    }
+
+    // A chat that shows "jump to latest" once it's scrolled up from its end, as a chat app's timeline does.
+    private sealed class ChatApp : ComponentApp<TableMsg>
+    {
+        public int Lines = 40, Scrolls;
+        public Vector2 Offset, Range;
+
+        protected override void Render()
+        {
+            using (Column(id: "chat").Height(200).Scroll(ScrollMode.Vertical).StickToEnd()
+                .OnScroll(new TableMsg(1)))
+            {
+                for (int line = 0; line < Lines; line++)
+                {
+                    Text(TableApp.Name(line), id: line);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, TableMsg message)
+        {
+            Scrolls++;
+            Offset = ScrollOffsetOf("chat");
+            Range = ScrollRangeOf("chat");
+        }
+    }
+
+    // OnScroll is sent as the scroller moves, however it moved (the wheel, a scroll to the end, following new lines),
+    // and ScrollRangeOf says how far it goes, so a page knows when it has left the end.
+    [Test]
+    public async Task AScrollerSaysItMovedAndHowFarItGoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ChatApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF chat = app.BoundsOf("chat");
+        float range = app.ScrollRangeOf("chat").Y;
+        await Assert.That(range).IsGreaterThan(300f);
+        await Assert.That(app.ScrollOffsetOf("chat").Y).IsEqualTo(range).Within(0.5f);
+
+        host.Wheel(chat.X + 100, chat.Y + 100, 0, -120);
+        host.Settle();
+        await Assert.That(app.Scrolls).IsGreaterThan(0);
+        await Assert.That(app.Offset.Y).IsLessThan(app.Range.Y - 50);
+        await Assert.That(app.Range.Y).IsEqualTo(range).Within(0.5f);
+
+        app.ScrollTo("chat", float.MaxValue);
+        host.Settle();
+        await Assert.That(app.Offset.Y).IsEqualTo(range).Within(0.5f);
+
+        // Ten lines more, followed to the new end: the message says so, with the new range.
+        int before = app.Scrolls;
+        app.Lines = 50;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.Scrolls).IsGreaterThan(before);
+        await Assert.That(app.Range.Y).IsGreaterThan(range + 100);
+        await Assert.That(app.Offset.Y).IsEqualTo(app.Range.Y).Within(0.5f);
+    }
+
+    // Three groups of ten lines, each under a header held at the list's top while its group shows (Home's groups and
+    // Settings' page header in a chat app); each header is its own colour, filled to the list's right edge.
+    private sealed class GroupsApp : ComponentApp<TableMsg>
+    {
+        public static readonly ColorF[] Headers =
+            [new(0.9f, 0.1f, 0.1f, 1), new(0.1f, 0.1f, 0.9f, 1), new(0.1f, 0.7f, 0.1f, 1)];
+
+        protected override void Render()
+        {
+            using (Column(id: "groups").Height(200).Scroll(ScrollMode.Vertical))
+            {
+                for (int group = 0; group < Headers.Length; group++)
+                {
+                    using (Column(id: group))
+                    {
+                        Text("Group", id: "header").Height(24).Fill(Headers[group]).Sticky();
+                        for (int line = 0; line < 10; line++)
+                        {
+                            Text(TableApp.Name(line), id: line).Height(20);
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, TableMsg message)
+        {
+        }
+    }
+
+    // A sticky header is held at the scroller's top while its group scrolls under it, drawn over the lines, and its
+    // group's end pushes it off as the next header comes up.
+    [Test]
+    public async Task AStickyHeaderIsHeldAtTheTopUntilItsGroupEnds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GroupsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF list = app.BoundsOf("groups");
+        int x = (int)list.Right - 10;
+        int top = (int)list.Y;
+
+        // 150 px down, a third of the way into group 0's lines: its header still at the top.
+        app.ScrollTo("groups", 150);
+        host.Settle();
+        await Assert.That(HeaderAt(host.Capture(), x, top + 12)).IsEqualTo(0);
+        await Assert.That(HeaderAt(host.Capture(), x, top + 40)).IsEqualTo(-1);
+
+        // Group 0 ends 10 px below the top (it's 224 tall): its header pushed up, group 1's following it.
+        app.ScrollTo("groups", 214);
+        host.Settle();
+        await Assert.That(HeaderAt(host.Capture(), x, top + 5)).IsEqualTo(0);
+        await Assert.That(HeaderAt(host.Capture(), x, top + 20)).IsEqualTo(1);
+
+        // Into group 1: its header held, group 0's gone.
+        app.ScrollTo("groups", 300);
+        host.Settle();
+        await Assert.That(HeaderAt(host.Capture(), x, top + 12)).IsEqualTo(1);
+    }
+
+    // Which group's header colour the pixel is, or -1.
+    private static int HeaderAt(RgbaImage image, int x, int y)
+    {
+        Span<byte> pixel = image.Pixel(x, y);
+        for (int group = 0; group < GroupsApp.Headers.Length; group++)
+        {
+            ColorF colour = GroupsApp.Headers[group];
+            bool same = Math.Abs(pixel[0] - (colour.R * 255)) < 30
+                && Math.Abs(pixel[1] - (colour.G * 255)) < 30
+                && Math.Abs(pixel[2] - (colour.B * 255)) < 30;
+            if (same)
+            {
+                return group;
+            }
+        }
+
+        return -1;
     }
 
     [Test]

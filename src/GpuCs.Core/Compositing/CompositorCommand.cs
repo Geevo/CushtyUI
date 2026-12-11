@@ -163,6 +163,12 @@ public enum ScrollFollowMode : byte
     PinEnd,
     /// <summary>It scrolls, clipped to between the columns pinned at the start and those at the end.</summary>
     Under,
+    /// <summary>
+    /// Down the scroller's other axis: it scrolls until it reaches the scroller's top (the first limit, how far down
+    /// the content it's laid out), is held there, and goes on once it has been held as far as the second limit (its
+    /// section's end): a group's header.
+    /// </summary>
+    Sticky,
 }
 
 public enum LoopKind : byte

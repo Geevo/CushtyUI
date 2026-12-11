@@ -17,3 +17,4 @@ GPUCS010 | GpuCs | Warning | A setting that can stay in the chain
 GPUCS011 | GpuCs | Warning | A page member named as one of the page's calls
 GPUCS012 | GpuCs | Warning | A container kept as an Element
 GPUCS013 | GpuCs | Warning | A command given the window's context
+GPUCS014 | GpuCs | Warning | Async work started in a page's constructor

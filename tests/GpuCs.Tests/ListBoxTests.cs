@@ -184,8 +184,8 @@ public class ListBoxTests
     }
 
     // A tab strip that gives a selected item its own fill: written after Fill, PreserveSelectionFill(false) lost it
-    // and the row kept the selection colour with no warning. The fill set while the selection fill was kept applies once
-    // it's turned off, in either order.
+    // and the row kept the selection colour with no warning. The fill set while the selection fill was kept applies
+    // once it's turned off, in either order.
     [Test]
     public async Task AFillBeforeTurningOffTheSelectionFillStillApplies()
     {

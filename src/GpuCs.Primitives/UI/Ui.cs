@@ -123,6 +123,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
     public bool HasMiddleClick;
     public TMsg MiddleClick;        // OnMiddleClick(): a press of the middle button
+    public bool HasScrolled;
+    public bool Sticky;             // Sticky(): held at its scroller's top while its parent shows
+    public TMsg Scrolled;           // OnScroll(): a scroller's offset changed, however it moved
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
     public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
     public Vector2 Point;
@@ -3268,6 +3271,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// Holds this element at the top of the scroll container it's in as the content scrolls under it, until the end
+    /// of its parent pushes it on: a group's header in a long list, a page's title. Drawn over what scrolls under it.
+    /// A direct child of the scroller stays for good.
+    /// </summary>
+    public Element<TMsg> Sticky(bool on = true)
+    {
+        Desc.Sticky = on;
+        return this;
+    }
+
+    /// <summary>
     /// For a <see cref="Virtualize"/> list: rows that start a group (a month, a letter) get
     /// <paramref name="headerHeight"/> more room above them for a heading. <paramref name="rows"/> holds their indices
     /// in ascending order, the first <paramref name="count"/> of it; the list keeps a copy. Each of those rows is
@@ -3658,6 +3672,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         Desc.MiddleClick = message;
         Desc.HasMiddleClick = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Message delivered when this scroller's offset changes, however it moved: the wheel, its bar, keys, a scroll to
+    /// the end following new content. Once a presented frame at most; read where it is with <c>ScrollOffsetOf</c>
+    /// and how far it goes with <c>ScrollRangeOf</c>, to show a "jump to latest" button once it's left the end.
+    /// </summary>
+    public Element<TMsg> OnScroll(TMsg message)
+    {
+        Desc.Scrolled = message;
+        Desc.HasScrolled = true;
         return this;
     }
 

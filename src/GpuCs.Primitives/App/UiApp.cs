@@ -169,7 +169,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>Applies a message to app state. A re-render follows automatically.</summary>
     protected abstract void Update(UiContext ui, TMsg message);
 
-    /// <summary>Called once before the first render.</summary>
+    /// <summary>
+    /// Called once before the first render, as a command is: an <c>await</c> in it (an <c>async void</c> override that
+    /// loads the first data) carries on on the app thread and is counted as the app's work until it ends. Start work
+    /// here rather than in the constructor, where an <c>await</c> carries on on the thread pool. A stream that never
+    /// ends (a server's events) is read on a task of its own that <see cref="Post"/>s what comes, not awaited here,
+    /// so a headless <c>settle</c> doesn't wait on it forever.
+    /// </summary>
     protected virtual void Started(UiContext ui)
     {
     }
@@ -915,6 +921,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Spelling = _spelling,
         };
         _tree.Attach(_ui);
+        SynchronizationContext? outer = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_sync);
         CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
         try
         {
@@ -923,6 +931,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         finally
         {
             CommandScope.Leave(scope);
+            SynchronizationContext.SetSynchronizationContext(outer);
         }
 
         Rebuild(ui, animate: false);
@@ -2642,6 +2651,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     public System.Numerics.Vector2 ScrollOffsetOf(string id) =>
         Tree.TryGetScrollOffset(id, out System.Numerics.Vector2 offset) ? offset : default;
+
+    /// <summary>
+    /// How far the scroller with the id <paramref name="id"/> can go from its start, in logical px, as last laid out:
+    /// its content less what it shows. It's at its end where <see cref="ScrollOffsetOf"/> reaches this. Zero if no
+    /// scroller has the id.
+    /// </summary>
+    public System.Numerics.Vector2 ScrollRangeOf(string id) =>
+        Tree.TryGetScrollRange(id, out System.Numerics.Vector2 range) ? range : default;
 
     /// <summary>
     /// Puts the scroller with the id <paramref name="id"/> at <paramref name="y"/> (and <paramref name="x"/>) from its

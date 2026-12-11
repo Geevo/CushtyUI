@@ -186,7 +186,9 @@ means the dialog's element (`click "Refund" button`).
   yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
   `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
   268 million, to the pixel), `ScrollOffsetOf("id")` and
-  `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `BoundsOf`, `PointerIsIn("id")` and
+  `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `ScrollRangeOf("id")` (how far it goes;
+  `.OnScroll(Msg)` on the scroller hears it move, for a "jump to latest" button), `.Sticky()` on a child of a scroller
+  (a group's header held at the top while its group shows), `BoundsOf`, `PointerIsIn("id")` and
   `FocusIsIn("id")` (a panel closing on a timer stays while used; `.OnFocusChange(Msg)` on a box hears the focus
   come into it or leave it); an id
   is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
@@ -203,7 +205,13 @@ means the dialog's element (`click "Refund" button`).
   changed and shows half-made `**bold` or a fence as made; parse the finished text once more without `streaming`.
   A long document in a scroller draws only the parts near what it shows.
   `CodeBlock(code, "cs")` is one highlighted block. Their look: `new RichTextStyle { Code = FontId.Monospace,
-  CodeFill = ..., InlineCodeFill = ..., LinkColor = ..., Syntax = ... }`.
+  CodeFill = ..., CodeBorder = ..., WrapCode = true, InlineCodeFill = ..., LinkColor = ..., Syntax = ... }`.
+- Work that waits: a `[Command] async void Refresh()` carries on on the app thread after each `await` and the
+  window renders after it. The first load goes in `protected override async void Started(UiContext ui)`, which runs
+  once before the first render as a command does, never in the constructor (GPUCS014), where an await carries on on
+  the thread pool. A stream that never ends (a server's events) runs on a task of its own,
+  `_ = Task.Run(() => ReadEvents())`, that hands what comes to the app with `Post(EventCommand(item))`, safe from
+  any thread; a headless `wait "Reply" 5` lets real time pass for it.
 - Files and popups: `ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
   OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
   answers it). `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from

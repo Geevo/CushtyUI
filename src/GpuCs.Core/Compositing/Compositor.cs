@@ -2672,6 +2672,21 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             }
 
             if (visual.ScrollXIndex >= 0
+                && visual.ScrollXMode == ScrollFollowMode.Sticky
+                && _visuals[visual.ScrollXIndex].Scrollable)
+            {
+                // Held at the scroller's top once scrolled to it, until its section's end pushes it on.
+                ref Visual scroller = ref _visuals[visual.ScrollXIndex];
+                ref SpringTrack down = ref _tracks[scroller.TrackSlot][ScrollY];
+                double scrolled = PresentedScroll(ref down, time, out float scrollCarry);
+                double held = Math.Clamp(scrolled - visual.ScrollXLimits.X, 0, visual.ScrollXLimits.Y);
+                oy += held;
+                if (held > 0 && held < visual.ScrollXLimits.Y)
+                {
+                    carry.Y -= scrollCarry;
+                }
+            }
+            else if (visual.ScrollXIndex >= 0
                 && visual.ScrollXMode != ScrollFollowMode.Children
                 && _visuals[visual.ScrollXIndex].Scrollable)
             {

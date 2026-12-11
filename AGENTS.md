@@ -24,8 +24,8 @@ command; to try many commands on one build, keep a session open, the app reading
 : > cmds.txt; tail -f cmds.txt | timeout 1800 dotnet run --project samples/Gallery --no-build -- --headless > out.log &
 ```
 
-then `echo 'click "Inbox" tab' >> cmds.txt` and read `out.log`. The page's code is what was built: rebuild and
-start it again after an edit, or run the session under `dotnet watch --project samples/Gallery --non-interactive
+then `echo 'click "Inbox" tab' >> cmds.txt` and read `out.log`. The page's code is what was built: `quit` the
+session, rebuild and start it again after an edit (a build while it runs fails with MSB3021, the exe locked), or run the session under `dotnet watch --project samples/Gallery --non-interactive
 run -- --headless` in place of `dotnet run`, and an edit to a page is patched in (hot reload) and taken up before the
 next command (`note: the code was patched`); an edit it can't patch restarts the app, back on its first page.
 

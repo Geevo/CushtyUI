@@ -84,6 +84,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "SetClipboard(text), OpenWindow(...), Context for the rest); drop the parameter",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS013");
 
+    public static readonly DiagnosticDescriptor WorkInConstructor = new(
+        "GPUCS014", "Async work started in a page's constructor",
+        "{0} starts async work in the constructor, where an await carries on on the thread pool and writes state the "
+            + "render reads; start it in Started(ui), which runs as a command does",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS014");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         StringEachRender,
@@ -97,6 +103,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         MemberHidesCall,
         ContainerAsElement,
         CommandTakesContext,
+        WorkInConstructor,
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -143,6 +150,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(context => SetterIf(context, types), SyntaxKind.IfStatement);
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
+            start.RegisterOperationAction(context => StartedInConstructor(context, types), OperationKind.Invocation);
             INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
             INamedTypeSymbol? uiContext = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiContext");
             if (command != null && uiContext != null)
@@ -1009,6 +1017,31 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             }
         }
     }
+
+    // GPUCS014: a page's constructor calling an async method of its own or anything else that hands back a task to
+    // await (not Task.Run or Task.Delay, which say where they run). Nothing awaits it there, and the await inside it
+    // carries on on the thread pool, as the page has no context of its own until its window opens.
+    private static void StartedInConstructor(OperationAnalysisContext context, Types types)
+    {
+        if (context.ContainingSymbol is not IMethodSymbol { MethodKind: MethodKind.Constructor } constructor
+            || !IsPage(constructor.ContainingType, types))
+        {
+            return;
+        }
+
+        IMethodSymbol called = ((IInvocationOperation)context.Operation).TargetMethod;
+        bool async = called.IsAsync || IsAwaitable(called.ReturnType);
+        if (async && called.ContainingType?.ToDisplayString() is not ("System.Threading.Tasks.Task"
+            or "System.Threading.Tasks.ValueTask"))
+        {
+            context.ReportDiagnostic(
+                Diagnostic.Create(WorkInConstructor, context.Operation.Syntax.GetLocation(), called.Name));
+        }
+    }
+
+    private static bool IsAwaitable(ITypeSymbol type) =>
+        type is INamedTypeSymbol { Name: "Task" or "ValueTask" } named
+            && named.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks";
 
     // A page: a class deriving from one of gpu-cs's page classes (UiApp, UiView, ComponentApp, ComponentView).
     private static bool IsPage(INamedTypeSymbol type, Types types)

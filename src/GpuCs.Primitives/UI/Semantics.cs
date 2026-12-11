@@ -968,7 +968,14 @@ public static class Semantics
         return ReferenceEquals(nodes[ancestor], node);
     }
 
-    public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None)
+    public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None) =>
+        Find(nodes, name, role, match: 0);
+
+    /// <summary>
+    /// As <see cref="Find(IReadOnlyList{SemanticNode}, string, Role)"/>, or with <paramref name="match"/> above 0 that
+    /// match of several in the order they're listed (a script's <c>click "Rename" #2</c>).
+    /// </summary>
+    public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role, int match)
     {
         List<SemanticNode> all = FindAll(nodes, name, role);
         // With a dialog open, what's in it is what can be reached: "Refund" is its button, not the page's behind it.
@@ -979,6 +986,17 @@ public static class Semantics
             {
                 all = inside;
             }
+        }
+
+        if (match > 0 && match <= all.Count)
+        {
+            return all[match - 1];
+        }
+
+        if (match > 0 && all.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"#{match} of {all.Count} element(s) matching {Quote(name)}: pick from #1 to #{all.Count}.");
         }
 
         if (all.Count == 1)
@@ -1032,10 +1050,11 @@ public static class Semantics
         }
         // Several: the matches are what tells them apart, not the whole page.
         var message = new StringBuilder(
-            $"{all.Count} elements match {what}; give one a distinct label or key, or name a role:");
-        foreach (SemanticNode node in all)
+            $"{all.Count} elements match {what}; give one a distinct label or key, name a role, or pick one "
+                + "(#1 the first):");
+        for (int i = 0; i < all.Count; i++)
         {
-            message.Append("\n  ").Append(node.ToString().Trim());
+            message.Append("\n  #").Append(i + 1).Append(' ').Append(all[i].ToString().Trim());
         }
 
         throw new InvalidOperationException(message.ToString());

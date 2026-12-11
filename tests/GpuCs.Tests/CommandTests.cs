@@ -349,8 +349,41 @@ internal sealed class InviteApp : ComponentApp
     }
 }
 
+// Loads its first page in Started, awaiting work done elsewhere, as an app connecting to its server does.
+internal sealed class LoadingApp : ComponentApp
+{
+    public int LoadedOn = -1;
+    public string Status = "Loading";
+
+    protected override async void Started(UiContext ui)
+    {
+        await Task.Run(static () => Thread.Sleep(20));
+        LoadedOn = Environment.CurrentManagedThreadId;
+        Status = "Loaded";
+    }
+
+    protected override void Render()
+    {
+        Text(Status);
+    }
+}
+
 public class CommandTests
 {
+    // An app began loading its sessions from the constructor, and an await there carried on on the thread
+    // pool, writing state the render reads. Started runs as a command does: its await carries on on the app thread,
+    // the window renders after it, and settle waits for it.
+    [Test]
+    public async Task AnAwaitInStartedCarriesOnOnTheAppThread()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LoadingApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        await Assert.That(app.LoadedOn).IsEqualTo(Environment.CurrentManagedThreadId);
+        await Assert.That(host.Find("Loaded", Role.Text)).IsNotNull();
+    }
+
     internal static HeadlessHost Open(UiApp app, FontLibrary fonts) =>
         new(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
 

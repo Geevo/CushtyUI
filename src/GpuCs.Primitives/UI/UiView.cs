@@ -138,6 +138,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(string)"/>
     protected Vector2 ScrollOffsetOf(string id) => RunningApp.ScrollOffsetOf(id);
 
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollRangeOf(string)"/>
+    protected Vector2 ScrollRangeOf(string id) => RunningApp.ScrollRangeOf(id);
+
     /// <inheritdoc cref="UiApp{TMsg}.ScrollTo(string, float, float)"/>
     protected void ScrollTo(string id, float y, float x = float.NaN) => RunningApp.ScrollTo(id, y, x);
 

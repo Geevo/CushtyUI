@@ -457,6 +457,54 @@ public class UiAnalyzerTests
         await Assert.That(found013[1]).StartsWith("Pick takes the window's context");
     }
 
+    // GPUCS014: a page's constructor starting async work, which carries on off the app thread; the same call in
+    // Started, Task.Run in the constructor, or a constructor of a class that isn't a page, is left alone.
+    [Test]
+    public async Task AsyncWorkInAPagesConstructorIsFound()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
+            private sealed class SessionsPage : ComponentView<M>
+            {
+                public SessionsPage()
+                {
+                    LoadSessions();
+                    _ = ConnectAsync();
+                    _ = System.Threading.Tasks.Task.Run(static () => { });
+                    Count();
+                }
+
+                private async void LoadSessions() => await System.Threading.Tasks.Task.Yield();
+
+                private System.Threading.Tasks.Task ConnectAsync() => System.Threading.Tasks.Task.CompletedTask;
+
+                private int Count() => 0;
+
+                protected override void Render()
+                {
+                    LoadSessions();
+                }
+            }
+
+            private sealed class NotAPage
+            {
+                public NotAPage()
+                {
+                    _ = Connect();
+                }
+
+                private async System.Threading.Tasks.Task Connect() => await System.Threading.Tasks.Task.Yield();
+            }
+            """);
+
+        string[] found014 = [.. found
+            .Where(diagnostic => diagnostic.Id == "GPUCS014")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .Order()];
+        await Assert.That(found014.Length).IsEqualTo(2);
+        await Assert.That(found014[0]).StartsWith("ConnectAsync starts async work in the constructor");
+        await Assert.That(found014[1]).StartsWith("LoadSessions starts async work in the constructor");
+    }
+
     // GPUCS012: a container kept in an Element local can't go in the using that closes it and has no RowsOnScreen.
     // Passing one where an element is asked for, or returning one after its using, is what the conversion is for.
     [Test]

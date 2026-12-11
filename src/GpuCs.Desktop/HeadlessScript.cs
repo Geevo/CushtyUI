@@ -51,6 +51,7 @@ public static class HeadlessScript
           droptext "name" [role] "text" drop text from another app onto an element, the same way
           leavedrag                     take the held drag out of the window, dropping nothing
           hover "name" [role]           move the pointer over an element; says the cursor it shows
+          hover <x> <y>                 the same at a point (logical px)
           move <x> <y>                  move the pointer
           focus "name" [role]           press Tab until the element has focus
         """
@@ -60,6 +61,10 @@ public static class HeadlessScript
           type "text"                   type text into the focused element
           typeinto "name" "text"        focus a text or password field, select all, type
           scroll "name" [role] <dy> [dx]  wheel over an element (positive dy scrolls down, dx right)
+          scroll "name" [role] top|bottom  wheel what's under an element to its start or its end
+          wait <seconds>                real time passes, what other threads post to the app (a server's stream)
+                                        running as it comes; the clock stands still
+          wait "name" [role] [seconds]  the same until an element of that name is there (10 s at most)
           expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, selected, unselected,
                                         disabled, enabled, invalid, valid, present, gone (no such element), value=TEXT
           settle [max-seconds]          step frames until nothing moves, then wait for image decodes and the app's
@@ -102,6 +107,7 @@ public static class HeadlessScript
           stats                         frames, clock time, renderer, layers and passes of the last frame
           help                          this text
           quit
+        Where several elements have a name, #n after it picks the nth as an error lists them: click "Rename" #2.
         Lines starting with # are comments.
         """).Replace("{CODES}\n", Indent(ElementChecks.Codes, 34));
 
@@ -343,6 +349,45 @@ public static class HeadlessScript
     private sealed class ProblemsFound(string message) : Exception(message);
 
     private static void Execute(HeadlessHost root, List<string> words, TextWriter output)
+    {
+        // click "Rename" #2: the second element of that name, for every command that names one.
+        int pick = words[0] == "type" ? 0 : TakePick(words);
+        HeadlessHost picking = root.Active;
+        if (pick > 0)
+        {
+            picking.Pick = pick;
+        }
+
+        try
+        {
+            ExecuteCommand(root, words, output);
+        }
+        finally
+        {
+            if (pick > 0)
+            {
+                picking.Pick = 0;
+            }
+        }
+    }
+
+    // A word "#2" after a command's name: taken off the words and returned, 0 if there's none.
+    private static int TakePick(List<string> words)
+    {
+        for (int i = 2; i < words.Count; i++)
+        {
+            string word = words[i];
+            if (word.Length > 1 && word[0] == '#' && int.TryParse(word.AsSpan(1), out int pick) && pick > 0)
+            {
+                words.RemoveAt(i);
+                return pick;
+            }
+        }
+
+        return 0;
+    }
+
+    private static void ExecuteCommand(HeadlessHost root, List<string> words, TextWriter output)
     {
         HeadlessHost host = root.Active; // commands go to the window a user would be looking at
         string command = words[0].ToLowerInvariant();
@@ -895,8 +940,18 @@ public static class HeadlessScript
                 break;
             case "hover":
                 {
-                    SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
-                    host.PointerMove(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
+                    // hover "name" [role], or hover x y as move takes it.
+                    if (words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]))
+                    {
+                        host.PointerMove(Num(words[1]), Num(words[2]));
+                    }
+                    else
+                    {
+                        SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
+                        host.PointerMove(
+                            node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
+                    }
+
                     host.Settle();
                     output.WriteLine($"cursor {host.TextInput.Cursor}");
                     break;
@@ -937,11 +992,22 @@ public static class HeadlessScript
                     float x = node.Bounds.X + (node.Bounds.Width / 2);
                     float y = node.Bounds.Y + (node.Bounds.Height / 2);
                     int amountAt = role == Role.None ? 2 : 3;
+                    string amount = words[Arg(words, amountAt)];
+                    // top and bottom: a wheel further than any content goes, which stops at the end.
+                    float down = amount switch
+                    {
+                        "top" => -WheelPastAnyEnd,
+                        "bottom" => WheelPastAnyEnd,
+                        _ => Num(amount),
+                    };
                     float across = words.Count > amountAt + 1 ? Num(words[amountAt + 1]) : 0;
-                    host.Wheel(x, y, across, Num(words[Arg(words, amountAt)]));
+                    host.Wheel(x, y, across, down);
                     host.Settle();
                     break;
                 }
+            case "wait":
+                Wait(host, words, output);
+                break;
             case "expect":
                 Expect(host, words);
                 break;
@@ -1577,6 +1643,51 @@ public static class HeadlessScript
 
     private static bool IsNumber(string text)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+
+    private const float WheelPastAnyEnd = 1e7f;
+
+    // wait <seconds>: real time passes, what other threads post to the app running as it comes, as a stream from a
+    // server does. wait "name" [role] [seconds]: the same until an element of that name is there (10 s at most).
+    // The clock stands still, then settles.
+    private static void Wait(HeadlessHost host, List<string> words, TextWriter output)
+    {
+        string first = words[Arg(words, 1)];
+        bool forTime = IsNumber(first);
+        Role role = forTime ? Role.None : RoleAt(words, 2);
+        int secondsAt = role == Role.None ? 2 : 3;
+        double limit = forTime ? Num(first) : 10;
+        if (!forTime && words.Count > secondsAt)
+        {
+            limit = Num(words[secondsAt]);
+        }
+
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (true)
+        {
+            host.Pump();
+            double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
+            if (!forTime && Semantics.FindAll(host.Semantics(), first, role).Count > 0)
+            {
+                output.WriteLine($"there after {seconds:0.###} s");
+                break;
+            }
+
+            if (seconds >= limit)
+            {
+                if (forTime)
+                {
+                    break;
+                }
+
+                string nearest = Semantics.Nearest(host.Semantics(), first, role);
+                throw new TimeoutException($"no element \"{first}\" after {limit:0.###} s." + nearest);
+            }
+
+            Thread.Sleep(5);
+        }
+
+        host.Settle();
+    }
 
     internal static float Num(string text)
         => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number)

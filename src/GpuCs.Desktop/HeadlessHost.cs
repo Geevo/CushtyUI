@@ -1672,7 +1672,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>The one element with this name (and role); throws with the dump if none or several match.</summary>
     public SemanticNode Find(string name, Role role = Role.None) =>
-        UI.Semantics.Find(Tree.GetSemantics(), name, role);
+        UI.Semantics.Find(Tree.GetSemantics(), name, role, Pick);
+
+    // Which of several matches a script's command means (its #2), for the command's length; 0 for the only one.
+    internal int Pick;
 
     /// <summary>The element with keyboard focus, or null.</summary>
     public SemanticNode? Focused
