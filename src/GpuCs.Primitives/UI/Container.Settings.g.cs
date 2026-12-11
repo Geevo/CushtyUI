@@ -1618,6 +1618,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Label(ref UiTextHandler{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label)
+    {
+        _element.Label(ref label);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.LabelledBy(int)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> LabelledBy(int id)

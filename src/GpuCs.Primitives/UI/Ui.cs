@@ -4268,8 +4268,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// The accessible name from a span, copied into this render: a name with a value in it, one per row,
-    /// <c>.Label(ui.Format($"Remove {name}"))</c>, allocates nothing while it stays the same.
+    /// The accessible name from a span, copied into this render: a name chosen between two, one formatted,
+    /// <c>.Label(busy ? "Working" : Format($"Remove {name}"))</c>, allocates nothing while it stays the same.
     /// </summary>
     public Element<TMsg> Label(ReadOnlySpan<char> label)
     {
@@ -4285,6 +4285,21 @@ public readonly partial struct Element<TMsg> where TMsg : struct
             desc.Label = "";
         }
 
+        return this;
+    }
+
+    /// <summary>
+    /// The accessible name with values in it, formatted into this render's text as <c>Text($"...")</c> is: an icon
+    /// button's <c>.Label($"More options for {provider}")</c>, a row's <c>.Label($"{name}, {count} unread")</c>.
+    /// It allocates nothing while it stays the same.
+    /// </summary>
+    public Element<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.LabelStart = label.Start;
+        desc.LabelLength = _ui.CharCount - label.Start;
+        desc.Label = desc.LabelLength == 0 ? "" : null;
+        desc.LabelIsFallback = false;
         return this;
     }
 
@@ -4409,6 +4424,16 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
         : this(literalLength, formattedCount, ui)
     {
         _provider = provider;
+    }
+
+    public UiTextHandler(int literalLength, int formattedCount, Element<TMsg> element)
+        : this(literalLength, formattedCount, element.Owner)
+    {
+    }
+
+    public UiTextHandler(int literalLength, int formattedCount, Container<TMsg> container)
+        : this(literalLength, formattedCount, ((Element<TMsg>)container).Owner)
+    {
     }
 
     public UiTextHandler(int literalLength, int formattedCount, IUiHost<TMsg> host)

@@ -117,7 +117,7 @@ public class UiAnalyzerTests
     public Task AStringBuiltEachRenderIsFound() => Check("""
         ui.Text($"{_count} items").Id(1);
         ui.Text(_busy ? "Saving" : $"{_count} saved").Id(2); // GPUCS001
-        ui.Box().Id(3).Label($"Item {_count}"); // GPUCS001
+        ui.Box().Id(3).Label($"Item {_count}");
         ui.MessageBox($"Remove {_word}?", "It goes for good.", default).Id(4); // GPUCS001
         ui.MenuItem($"Add {_word} to the dictionary", default).Id(5);
         ui.Box().Id(6).Label("Plain");
@@ -156,14 +156,17 @@ public class UiAnalyzerTests
         public struct Named { public override string ToString() => "named"; }
         """);
 
-    // A name per row, "Remove Ada", is formatted into the render's text: the rule says how, not to keep a field per
-    // row.
+    // A name per row, "Remove Ada", is formatted into the render's text by .Label($"..."); given as label: it's a
+    // string first, and the rule says to chain it, not to keep a field per row.
     [Test]
-    public async Task ALabelBuiltEachRenderSaysUiFormat()
+    public async Task ALabelBuiltEachRenderSaysToChainIt()
     {
-        ImmutableArray<Diagnostic> found = await Diagnostics("""ui.Box().Id(1).Label($"Remove {_word}");""");
+        ImmutableArray<Diagnostic> found = await Diagnostics("""
+            ui.Box(label: $"Remove {_word}").Id(1);
+            ui.Box().Id(2).Label($"Remove {_word}");
+            """);
         await Assert.That(found.Length).IsEqualTo(1);
-        await Assert.That(found[0].GetMessage()).Contains("ui.Format($");
+        await Assert.That(found[0].GetMessage()).Contains(".Label($");
     }
 
     [Test]

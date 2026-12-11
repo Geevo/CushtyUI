@@ -269,7 +269,8 @@ means the dialog's element (`click "Refund" button`).
   the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
   `Colors.App<MyColors>().Faint`.
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
-  any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`; a format
+  any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name
+  chained, `.Label($"Remove {name}")` (not `label:`, where it's a string first); a format
   after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`. `Format($"...")` gives a span for the
   rest (a `? :`, a local, `Confirm`). A record or a tuple in a hole makes a string each render: its parts go in.
 - Text sizes from the theme's scale: `.Caption() .Small() .Body() .Lead() .Heading() .Title() .Display()`, 12 to 32

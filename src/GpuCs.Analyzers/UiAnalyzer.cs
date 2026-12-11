@@ -243,6 +243,11 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             how = $"ui.{name}($\"...\") formats with nothing allocated only when the $\"...\" is its whole argument, "
                 + $"so call ui.{name} in each branch: if (...) ui.{name}(\"...\"); else ui.{name}($\"...\");";
         }
+        else if (argument.Parameter?.Name == "label" && !span)
+        {
+            how = "an optional argument can't take $\"...\" without making a string, so chain the name instead: "
+                + $"{name}(...).Label($\"...\") formats into the render's own text";
+        }
         else if (span)
         {
             how = $"ui.Format($\"...\") formats into the render's own text with nothing allocated: "

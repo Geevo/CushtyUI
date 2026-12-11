@@ -42,7 +42,8 @@ public class TextFormatTests
     }
 
     // A control taking one text takes $"..." as Text does, on a page and on a Ui, formatted into the render's text
-    // with nothing allocated: MenuItem($"Add {word}") needed Format($"...") round it.
+    // with nothing allocated: MenuItem($"Add {word}") needed Format($"...") round it. So does a name, on an element
+    // and on a container: .Label($"More options for {provider}") took only a string or a span.
     private sealed class FilesPage : ComponentApp<Msg>
     {
         public int Files = 3;
@@ -58,6 +59,14 @@ public class TextFormatTests
             }
 
             CurrentUi.Checkbox($"Keep {Files} copies", true, Msg.Inner);
+            Button("…", Msg.Inner).Label($"More options for {Files} files");
+            using (ListBox().Label($"{Files} files"))
+            {
+                using (ListItem(true, Msg.Inner))
+                {
+                    Text("Readme");
+                }
+            }
         }
 
         protected override void Update(UiContext ui, Msg message)
@@ -77,6 +86,8 @@ public class TextFormatTests
         await Assert.That(host.Find("Save 3 files").Role).IsEqualTo(Role.Button);
         await Assert.That(host.Find("Remove 3 files").Role).IsEqualTo(Role.MenuItem);
         await Assert.That(host.Find("Keep 3 copies").Role).IsEqualTo(Role.Checkbox);
+        await Assert.That(host.Find("More options for 3 files").Role).IsEqualTo(Role.Button);
+        await Assert.That(host.Find("3 files").Role).IsEqualTo(Role.ListBox);
         app.Files = 12;
         for (int i = 0; i < 5; i++)
         {
@@ -85,6 +96,7 @@ public class TextFormatTests
         }
 
         await Assert.That(host.Find("Remove 12 files").Role).IsEqualTo(Role.MenuItem);
+        await Assert.That(host.Find("More options for 12 files").Role).IsEqualTo(Role.Button);
         long before = host.AllocatedBytes;
         for (int i = 0; i < 20; i++)
         {
