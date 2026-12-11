@@ -45,7 +45,13 @@ public sealed class MarkdownTable
 /// <summary>One part of a <see cref="MarkdownDocument"/>, in the order they're read.</summary>
 public sealed class MarkdownPart
 {
+    private static int s_nextKey;
+
     private MarkdownPart(MarkdownPartKind kind) => Kind = kind;
+
+    // Tells this part from every other, and stays with it when Parse keeps it: what ui.Markdown keys its row by, and
+    // the height laid out for it by.
+    internal int Key { get; } = Interlocked.Increment(ref s_nextKey);
 
     public MarkdownPartKind Kind { get; }
 
@@ -61,6 +67,20 @@ public sealed class MarkdownPart
     /// <summary>The table of a <see cref="MarkdownPartKind.Table"/> part.</summary>
     public MarkdownTable? Table { get; private init; }
 
+    // Where in the source the part's reading began, and how far into it the text decides the part: with the source
+    // the same up to there, the part reads the same (int.MaxValue while the text after could still change it).
+    internal int Start { get; set; }
+
+    internal int Settled { get; set; }
+
+    // Where the text after it starts, at a line's start: what reading goes on from when every part is kept.
+    internal int End { get; set; }
+
+    // The table budget spent once the part is read: MarkdownDocument.MaxCells and MaxSlots.
+    internal int CellsAfter { get; set; }
+
+    internal int SlotsAfter { get; set; }
+
     internal static MarkdownPart OfRich(RichTextState rich) => new(MarkdownPartKind.Rich) { Rich = rich };
 
     internal static MarkdownPart OfCode(string code, string language) =>
@@ -74,7 +94,9 @@ public sealed class MarkdownPart
 /// (paragraphs, headings, lists, quotes, with their inline marks and links), and between them what an editor
 /// can't hold, fenced code with its language and GitHub's tables. Read once, when the text changes; drawn each
 /// render by <c>ui.Markdown</c>, or part by part (<c>ui.RichText</c>, <c>ui.CodeBlock</c>, <c>ui.MarkdownTable</c>)
-/// for a page that draws its own code block or table.
+/// for a page that draws its own code block or table. Prose is a part a block: a paragraph, a heading, a whole list
+/// or quote, so a reply read again as it streams in keeps the parts it had (<see cref="Parse"/> with
+/// <c>previous</c>).
 /// </summary>
 public sealed class MarkdownDocument
 {
@@ -95,6 +117,26 @@ public sealed class MarkdownDocument
     public string Source { get; }
 
     public IReadOnlyList<MarkdownPart> Parts => _parts;
+
+    // Each part's key, in order: made once, as the parts don't change.
+    internal ReadOnlySpan<long> PartKeys
+    {
+        get
+        {
+            if (_partKeys == null)
+            {
+                _partKeys = new long[_parts.Count];
+                for (int index = 0; index < _parts.Count; index++)
+                {
+                    _partKeys[index] = _parts[index].Key;
+                }
+            }
+
+            return _partKeys;
+        }
+    }
+
+    private long[]? _partKeys;
 
     /// <summary>
     /// The address of the link last clicked, or pressed with Enter, in the document as <c>ui.Markdown</c> drew it
@@ -131,79 +173,371 @@ public sealed class MarkdownDocument
         return image;
     }
 
-    /// <summary>Reads <paramref name="markdown"/>.</summary>
-    public static MarkdownDocument Parse(string markdown)
+    /// <summary>
+    /// Reads <paramref name="markdown"/>. Given the document read from it before, <paramref name="previous"/>, the
+    /// parts the text before the change still decides are kept, the same objects with their layout and any selection
+    /// in them, and only what follows is read again: a reply growing as it streams in costs what its last blocks
+    /// cost. <paramref name="previous"/> is given up to the new document (its parts and loaded images are the new
+    /// one's), so keep only what this returns.
+    /// <para>
+    /// <paramref name="streaming"/>: the text is still coming, and what its end leaves half made shows as it will be
+    /// once made: an open code span, bold or link closed where the text stops, a fence's or a table's first line held
+    /// until the line is whole, a lone <c>*</c> or <c>`</c> at the end held. Read the finished text once without it.
+    /// </para>
+    /// </summary>
+    public static MarkdownDocument Parse(string markdown, MarkdownDocument? previous = null, bool streaming = false)
     {
         ArgumentNullException.ThrowIfNull(markdown);
-        var document = new MarkdownDocument(markdown);
-        document.Read(markdown);
+        var document = new MarkdownDocument(markdown) { _streaming = streaming };
+        int from = previous == null ? 0 : document.Keep(previous);
+        if (from == 0)
+        {
+            // A definition reaches uses on either side of a fence or a table, which split the text into parts.
+            document._references = RichTextState.FindReferences(markdown);
+        }
+
+        document.Read(markdown, from);
         return document;
     }
 
-    private void Read(string markdown)
+    private bool _streaming;
+    private Dictionary<string, string>? _references;
+    private readonly List<int> _chunkStarts = [];
+
+    // Takes the parts of previous that markdown still decides; returns where reading goes on, 0 to read it all.
+    private int Keep(MarkdownDocument previous)
     {
-        // A definition reaches uses on either side of a fence or a table, which split the text into parts.
-        _references = RichTextState.FindReferences(markdown);
-        string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        var rich = new StringBuilder();
-        int lineIndex = 0;
-        while (lineIndex < lines.Length)
+        string before = previous.Source;
+        int same = Source.AsSpan().CommonPrefixLength(before);
+        int kept = 0;
+        while (kept < previous._parts.Count && previous._parts[kept].Settled <= same)
         {
-            string line = lines[lineIndex];
+            kept++;
+        }
+
+        if (kept == 0)
+        {
+            return 0;
+        }
+
+        int from = NextStart(previous, kept);
+        // A definition added or taken away past here changes links anywhere: all of it is read again.
+        if (from == 0
+            || Source.AsSpan(from).Contains("]:", StringComparison.Ordinal)
+            || before.AsSpan(from).Contains("]:", StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        _references = previous._references;
+        LoadImage = previous.LoadImage;
+        _images = previous._images;
+        for (int index = 0; index < kept; index++)
+        {
+            MarkdownPart part = previous._parts[index];
+            Adopt(part);
+            _parts.Add(part);
+        }
+
+        _cells = previous._parts[kept - 1].CellsAfter;
+        _slots = previous._parts[kept - 1].SlotsAfter;
+        return from;
+    }
+
+    // Where the part after the kept ones began, or the text after the last: the reading goes on from there.
+    private static int NextStart(MarkdownDocument previous, int kept) =>
+        kept < previous._parts.Count ? previous._parts[kept].Start : previous._parts[kept - 1].End;
+
+    private void Adopt(MarkdownPart part)
+    {
+        if (part.Rich != null)
+        {
+            part.Rich.Document = this;
+        }
+
+        if (part.Table != null)
+        {
+            foreach (RichTextState cell in part.Table.Header)
+            {
+                if (cell.Document != null)
+                {
+                    cell.Document = this;
+                }
+            }
+
+            foreach (RichTextState[] row in part.Table.Rows)
+            {
+                foreach (RichTextState cell in row)
+                {
+                    if (cell.Document != null)
+                    {
+                        cell.Document = this;
+                    }
+                }
+            }
+        }
+    }
+
+
+    private void Read(string text, int position)
+    {
+        int prose = -1; // where the prose being gathered starts
+        while (true)
+        {
+            int end = LineEnd(text, position);
+            int next = NextLine(text, end);
+            ReadOnlySpan<char> line = text.AsSpan(position, end - position);
+            if (_streaming && Unfinished(text, next, line))
+            {
+                // Held until whole: everything from here waits.
+                FlushProse(text, prose, position, ended: false);
+                return;
+            }
+
             if (FenceOpening(line, out char fence, out int fenceLength, out int indent, out string language))
             {
-                lineIndex = ReadFence(lines, lineIndex + 1, fence, fenceLength, indent, out string code);
-                FlushRich(rich);
-                _parts.Add(MarkdownPart.OfCode(code, language));
+                FlushProse(text, prose, position, ended: true);
+                prose = -1;
+                int after = ReadFence(text, next, fence, fenceLength, indent, out string code, out bool closed);
+                // A closing line whole ends the fence whatever comes after it.
+                int settled = closed && after >= 0 ? after : int.MaxValue;
+                AddPart(MarkdownPart.OfCode(code, language), position, after < 0 ? text.Length : after, settled);
+                if (after < 0)
+                {
+                    break;
+                }
+
+                position = after;
                 continue;
             }
 
-            if (lineIndex + 1 < lines.Length && !InParagraph(lines, lineIndex)
-                && TableStart(line, lines[lineIndex + 1], out TextAlign[]? aligns) && Fits(Cells(line), aligns!.Length))
+            if (next >= 0 && !InParagraph(text, position)
+                && TableStart(line, LineAt(text, next), out TextAlign[]? aligns)
+                && Fits(Cells(line), aligns!.Length))
             {
-                FlushRich(rich);
-                lineIndex = ReadTable(lines, lineIndex, aligns!);
+                FlushProse(text, prose, position, ended: true);
+                prose = -1;
+                int after = ReadTable(text, position, next, aligns!);
+                // The line that ended it, whole: a row can't be added to it.
+                int tableSettled = after < 0 ? int.MaxValue : Decided(text, after, 1);
+                AddPart(_tablePart!, position, after < 0 ? text.Length : after, tableSettled);
+                if (after < 0)
+                {
+                    break;
+                }
+
+                position = after;
                 continue;
             }
 
-            rich.Append(line).Append('\n');
-            lineIndex++;
+            if (prose < 0)
+            {
+                prose = position;
+            }
+
+            if (next < 0)
+            {
+                break;
+            }
+
+            position = next;
         }
 
-        FlushRich(rich);
+        FlushProse(text, prose, text.Length, ended: false);
     }
 
-    private Dictionary<string, string>? _references;
-
-    private void FlushRich(StringBuilder rich)
+    private void AddPart(MarkdownPart part, int start, int end, int settled)
     {
-        if (string.IsNullOrWhiteSpace(rich.ToString()))
-        {
-            rich.Clear();
-            return;
-        }
-
-        RichTextState part = RichTextState.FromMarkdown(rich.ToString().TrimEnd('\n'), _references);
-        rich.Clear();
-        if (part.IsEmpty)
-        {
-            // Only definitions, or HTML that goes: nothing to draw.
-            return;
-        }
-
-        part.Document = this;
-        _parts.Add(MarkdownPart.OfRich(part));
+        part.Start = start;
+        part.End = end;
+        part.Settled = settled;
+        part.CellsAfter = _cells;
+        part.SlotsAfter = _slots;
+        _parts.Add(part);
     }
+
+    // The prose from start to end, a part a chunk the block reader reads on its own as it reads the whole; ended: a
+    // fence or a table follows at end, so the last chunk is decided by the lines from there.
+    private void FlushProse(string text, int start, int end, bool ended)
+    {
+        if (start < 0 || start >= end)
+        {
+            return;
+        }
+
+        ReadOnlySpan<char> prose = text.AsSpan(start, end - start);
+        if (prose.IsWhiteSpace())
+        {
+            return;
+        }
+
+        _chunkStarts.Clear();
+        RichTextState.FindChunkStarts(prose, _chunkStarts);
+        for (int chunk = 0; chunk <= _chunkStarts.Count; chunk++)
+        {
+            int from = start + (chunk == 0 ? 0 : _chunkStarts[chunk - 1]);
+            bool last = chunk == _chunkStarts.Count;
+            int to = last ? end : start + _chunkStarts[chunk];
+            string markdown = text.AsSpan(from, to - from).TrimEnd("\r\n").ToString();
+            if (_streaming && last && !ended)
+            {
+                bool lineOpen = to == text.Length && (text.Length == 0 || text[^1] is not ('\n' or '\r'));
+                markdown = MarkdownStreaming.Closed(markdown, lineOpen);
+            }
+
+            if (string.IsNullOrWhiteSpace(markdown))
+            {
+                continue;
+            }
+
+            RichTextState rich = RichTextState.FromMarkdown(markdown, _references);
+            if (rich.IsEmpty && rich.Block(0).Kind == RichBlockKind.Paragraph)
+            {
+                // Only definitions, or HTML that goes: nothing to draw (a rule alone is a part, with no text).
+                continue;
+            }
+
+            rich.Document = this;
+            int settled = (last, ended) switch
+            {
+                (false, _) => StartDecided(text, to),
+                (true, true) => Decided(text, to, 2),
+                _ => int.MaxValue,
+            };
+            AddPart(MarkdownPart.OfRich(rich), from, to, settled);
+        }
+    }
+
+    // How far the text decides what came before next: so many lines from there, whole (a table's start is known from
+    // two); int.MaxValue while they may still change.
+    private static int Decided(string text, int next, int lines)
+    {
+        int at = next;
+        for (int line = 0; line < lines; line++)
+        {
+            int end = LineEnd(text, at);
+            int after = NextLine(text, end);
+            if (after < 0)
+            {
+                return int.MaxValue;
+            }
+
+            at = after;
+        }
+
+        return at;
+    }
+
+    // How far the text decides that a chunk of prose ends where the next starts: whatever the line there goes on to
+    // be, the chunk before it ends there unless it opens a list item, which its first characters rule in or out ("-",
+    // "*" or "+" and what follows; up to nine digits, "." or ")" and what follows; any other first character).
+    private static int StartDecided(string text, int start)
+    {
+        int end = LineEnd(text, start);
+        ReadOnlySpan<char> line = text.AsSpan(start, end - start);
+        int digits = line.IndexOfAnyExceptInRange('0', '9');
+        int needed = line[0] switch
+        {
+            '-' or '*' or '+' => 2,
+            >= '0' and <= '9' when digits < 0 => int.MaxValue,
+            >= '0' and <= '9' => Math.Min(digits, 10) + 2,
+            _ => 1,
+        };
+        if (line.Length >= needed)
+        {
+            return start + needed;
+        }
+
+        int next = NextLine(text, end);
+        return next < 0 ? int.MaxValue : next;
+    }
+
+    // While streaming, a line that may still turn into something else: the last, not yet ended, when it's a fence's
+    // opening line or the start of one ("``"), or a table's line (its delimiter row not yet come); a table's header
+    // too, while the line after it is all there is.
+    private static bool Unfinished(string text, int next, ReadOnlySpan<char> line)
+    {
+        ReadOnlySpan<char> trimmed = line.TrimStart(' ');
+        bool lastLine = next < 0;
+        if (lastLine && line.Length - trimmed.Length <= 3 && !trimmed.IsEmpty && trimmed[0] is '`' or '~')
+        {
+            char fence = trimmed[0];
+            int run = trimmed.IndexOfAnyExcept(fence);
+            ReadOnlySpan<char> info = run < 0 ? default : trimmed[run..];
+            bool opening = run < 0 || (run >= 3 && (fence == '~' || !info.Contains('`')));
+            if (opening)
+            {
+                return true;
+            }
+        }
+
+        if (!trimmed.StartsWith('|'))
+        {
+            return false;
+        }
+
+        if (lastLine)
+        {
+            return true;
+        }
+
+        // The header: what follows is the line being written, whole or not, the table's or nothing yet.
+        int afterEnd = LineEnd(text, next);
+        ReadOnlySpan<char> following = text.AsSpan(next, afterEnd - next).TrimStart(' ');
+        return NextLine(text, afterEnd) < 0
+            && (following.IsEmpty || following[0] is '|' or '-' or ':')
+            && !TableStart(line, following, out _);
+    }
+
+    private static int LineEnd(string text, int start)
+    {
+        int newline = text.AsSpan(start).IndexOfAny('\n', '\r');
+        return newline < 0 ? text.Length : start + newline;
+    }
+
+    // Where the line after the one ending at end starts, or -1 when that line is the last. A "\r" last in the text may
+    // be the first half of "\r\n": the line isn't known to have ended.
+    private static int NextLine(string text, int end)
+    {
+        if (end >= text.Length || (end == text.Length - 1 && text[end] == '\r'))
+        {
+            return -1;
+        }
+
+        return end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
+    }
+
+    private static ReadOnlySpan<char> LineAt(string text, int start) =>
+        text.AsSpan(start, LineEnd(text, start) - start);
 
     // A table may not start in the middle of a paragraph's lines, as GitHub reads it.
-    private static bool InParagraph(string[] lines, int lineIndex) =>
-        lineIndex > 0
-            && !string.IsNullOrWhiteSpace(lines[lineIndex - 1])
-            && !lines[lineIndex - 1].TrimStart().StartsWith('#');
+    private static bool InParagraph(string text, int start)
+    {
+        if (start == 0)
+        {
+            return false;
+        }
+
+        int end = start - 1;
+        if (text[end] == '\n' && end > 0 && text[end - 1] == '\r')
+        {
+            end--;
+        }
+
+        int lineStart = end;
+        while (lineStart > 0 && text[lineStart - 1] is not ('\n' or '\r'))
+        {
+            lineStart--;
+        }
+
+        ReadOnlySpan<char> before = text.AsSpan(lineStart, end - lineStart);
+        return !before.IsWhiteSpace() && !before.TrimStart().StartsWith('#');
+    }
 
     // ---- Fenced code ----
 
-    private static bool FenceOpening(string line, out char fence, out int length, out int indent, out string language)
+    private static bool FenceOpening(
+        ReadOnlySpan<char> line, out char fence, out int length, out int indent, out string language)
     {
         fence = '\0';
         length = 0;
@@ -232,30 +566,47 @@ public sealed class MarkdownDocument
             return false;
         }
 
-        string info = line[at..].Trim();
+        ReadOnlySpan<char> info = line[at..].Trim();
         if (fence == '`' && info.Contains('`'))
         {
             return false;
         }
 
-        int space = info.IndexOfAny([' ', '\t', '{']);
-        language = space < 0 ? info : info[..space];
+        int space = info.IndexOfAny(' ', '\t', '{');
+        language = (space < 0 ? info : info[..space]).ToString();
         return true;
     }
 
-    private static int ReadFence(string[] lines, int lineIndex, char fence, int fenceLength, int indent,
-        out string code)
+    // The fence's lines from start (-1: none) to its closing line; returns where the line after that starts, or -1
+    // when the text ends first. While streaming, an open fence's last line is left out while it's blank or only fence
+    // characters (it may be the closing line coming), so the block doesn't grow a line and lose it.
+    private int ReadFence(string text, int start, char fence, int fenceLength, int indent, out string code,
+        out bool closed)
     {
-        var text = new StringBuilder();
+        var builder = new StringBuilder();
         bool first = true;
-        for (; lineIndex < lines.Length; lineIndex++)
+        closed = false;
+        int position = start;
+        while (position >= 0)
         {
-            string line = lines[lineIndex];
-            string trimmed = line.TrimStart(' ');
-            if (line.Length - trimmed.Length <= 3 && trimmed.Length >= fenceLength
-                && trimmed.AsSpan().TrimEnd().IndexOfAnyExcept(fence) < 0 && trimmed.TrimEnd().Length >= fenceLength)
+            int end = LineEnd(text, position);
+            int next = NextLine(text, end);
+            ReadOnlySpan<char> line = text.AsSpan(position, end - position);
+            ReadOnlySpan<char> trimmed = line.TrimStart(' ');
+            if (line.Length - trimmed.Length <= 3 && trimmed.TrimEnd().Length >= fenceLength
+                && trimmed.TrimEnd().IndexOfAnyExcept(fence) < 0)
             {
-                lineIndex++;
+                closed = next >= 0 || !_streaming;
+                if (closed)
+                {
+                    position = next;
+                    break;
+                }
+            }
+
+            if (_streaming && next < 0 && (trimmed.IsEmpty || trimmed.IndexOfAnyExcept(fence) < 0))
+            {
+                position = -1;
                 break;
             }
 
@@ -268,20 +619,21 @@ public sealed class MarkdownDocument
             // Lines join with a line break, blank ones at the start too.
             if (!first)
             {
-                text.Append('\n');
+                builder.Append('\n');
             }
 
             first = false;
-            text.Append(line, drop, line.Length - drop);
+            builder.Append(line[drop..]);
+            position = next;
         }
 
-        code = text.ToString();
-        return lineIndex;
+        code = builder.ToString();
+        return position;
     }
 
     // ---- Tables ----
 
-    private static bool TableStart(string header, string delimiter, out TextAlign[]? aligns)
+    private static bool TableStart(ReadOnlySpan<char> header, ReadOnlySpan<char> delimiter, out TextAlign[]? aligns)
     {
         aligns = null;
         if (!header.Contains('|'))
@@ -318,27 +670,35 @@ public sealed class MarkdownDocument
         return true;
     }
 
-    private int ReadTable(string[] lines, int lineIndex, TextAlign[] aligns)
+    private MarkdownPart? _tablePart;
+
+    // The table whose header starts at start and delimiter row at delimiter, into _tablePart; returns where the line
+    // after it starts, or -1 when the text ends in it.
+    private int ReadTable(string text, int start, int delimiter, TextAlign[] aligns)
     {
-        RichTextState[] header = Row(Cells(lines[lineIndex]), aligns.Length);
+        RichTextState[] header = Row(Cells(LineAt(text, start)), aligns.Length);
         var rows = new List<RichTextState[]>();
-        lineIndex += 2;
-        while (lineIndex < lines.Length
-            && !string.IsNullOrWhiteSpace(lines[lineIndex])
-            && lines[lineIndex].Contains('|'))
+        int position = NextLine(text, LineEnd(text, delimiter));
+        while (position >= 0)
         {
-            List<string> cells = Cells(lines[lineIndex]);
+            ReadOnlySpan<char> line = LineAt(text, position);
+            if (line.IsWhiteSpace() || !line.Contains('|'))
+            {
+                break;
+            }
+
+            List<string> cells = Cells(line);
             if (!Fits(cells, aligns.Length))
             {
                 break;
             }
 
             rows.Add(Row(cells, aligns.Length));
-            lineIndex++;
+            position = NextLine(text, LineEnd(text, position));
         }
 
-        _parts.Add(MarkdownPart.OfTable(new MarkdownTable(aligns, header, rows)));
-        return lineIndex;
+        _tablePart = MarkdownPart.OfTable(new MarkdownTable(aligns, header, rows));
+        return position;
     }
 
     // Whether a row's cells fit the budget, padded or cut to so many columns.
@@ -382,10 +742,10 @@ public sealed class MarkdownDocument
         return row;
     }
 
-    private static List<string> Cells(string line)
+    private static List<string> Cells(ReadOnlySpan<char> line)
     {
         var cells = new List<string>();
-        string row = line.Trim();
+        string row = line.Trim().ToString();
         if (row.StartsWith('|'))
         {
             row = row[1..];

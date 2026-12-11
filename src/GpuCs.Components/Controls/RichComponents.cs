@@ -41,6 +41,11 @@ public static partial class UiComponents
         return DrawRichText(ui, state, style, new LinkContext<TMsg>(true, link), callerFile, callerLine, callerMember);
     }
 
+    // No block before: the first block of a text has no space above it.
+    private const RichBlockKind NoBlock = (RichBlockKind)255;
+
+    // after: the kind of the block drawn just before, in a Markdown document's part before this one, spaced from it as
+    // a text spaces its own blocks. selectable: false for a part of a document, which selects as one.
     private static Element<TMsg> DrawRichText<TMsg>(
         Ui<TMsg> ui,
         RichTextState state,
@@ -48,7 +53,9 @@ public static partial class UiComponents
         LinkContext<TMsg> links,
         string callerFile,
         int callerLine,
-        string callerMember) where TMsg : struct
+        string callerMember,
+        RichBlockKind after = NoBlock,
+        bool selectable = true) where TMsg : struct
     {
         Theme theme = ui.Theme;
         style = style.WithFaces();
@@ -57,7 +64,7 @@ public static partial class UiComponents
         ColorF linkColor = style.LinkColor.A > 0 ? style.LinkColor : theme.Accent;
         Element<TMsg> root = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
-            .Selectable()
+            .Selectable(selectable)
             .FillWidth();
         using (ui.Open(root))
         {
@@ -65,7 +72,7 @@ public static partial class UiComponents
             int listsOpen = 0;
             bool quoteOpen = false;
             Element<TMsg> quote = default;
-            var before = (RichBlockKind)255;
+            RichBlockKind before = after;
             for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
             {
                 RichBlock block = state.Block(blockIndex);
@@ -126,7 +133,18 @@ public static partial class UiComponents
         RichTextStyle style = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
-        [CallerMemberName] string callerMember = "") where TMsg : struct
+        [CallerMemberName] string callerMember = "") where TMsg : struct =>
+        DrawCodeBlock(ui, code, language, style, selectable: true, callerFile, callerLine, callerMember);
+
+    private static Element<TMsg> DrawCodeBlock<TMsg>(
+        Ui<TMsg> ui,
+        string code,
+        string language,
+        RichTextStyle style,
+        bool selectable,
+        string callerFile,
+        int callerLine,
+        string callerMember) where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(code);
         Theme theme = ui.Theme;
@@ -154,7 +172,7 @@ public static partial class UiComponents
             .Fill(style.CodeFill.A > 0 ? style.CodeFill : theme.Hover)
             .Radius(6)
             .PadX(12).PadY(10)
-            .Selectable();
+            .Selectable(selectable);
         using (ui.Open(root))
         {
             using (ui.Paragraph()
@@ -216,7 +234,8 @@ public static partial class UiComponents
         LinkContext<TMsg> links,
         string callerFile,
         int callerLine,
-        string callerMember) where TMsg : struct
+        string callerMember,
+        bool selectable = true) where TMsg : struct
     {
         Theme theme = ui.Theme;
         style = style.WithFaces();
@@ -237,7 +256,7 @@ public static partial class UiComponents
                 callerMember: callerMember)
             .Direction(Axis.Column)
             .FillWidth()
-            .Selectable();
+            .Selectable(selectable);
         using (ui.Open(root))
         {
             MarkdownTableLine(
@@ -349,31 +368,62 @@ public static partial class UiComponents
         string callerMember) where TMsg : struct
     {
         float size = style.Size > 0 ? style.Size : ui.Theme.FontSize;
+        float gap = MathF.Round(size * 0.75f);
+        // The document selects as one text: prose is a part a block, and a selection runs across them as it did when
+        // a run of prose was one part.
         Element<TMsg> root = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
             .FillWidth()
-            .Gap(MathF.Round(size * 0.75f));
+            .Selectable();
         using (ui.Open(root))
         {
             IReadOnlyList<MarkdownPart> parts = document.Parts;
-            for (int i = 0; i < parts.Count; i++)
+            VirtualWindow rows = new(0, parts.Count);
+            if (parts.Count > DrawnWhole)
+            {
+                // A long document is drawn near what its scroller shows, the parts above and below standing as space.
+                rows = ui.RowsNearView(root.Index, document.PartKeys);
+            }
+
+            for (int i = rows.First; i < rows.End; i++)
             {
                 MarkdownPart part = parts[i];
-                Element<TMsg> drawn = part.Kind switch
+                // Prose after prose is spaced as one text spaces its blocks; anything else by the document's gap.
+                MarkdownPart? previous = i > 0 ? parts[i - 1] : null;
+                bool prose = part.Kind == MarkdownPartKind.Rich && previous?.Kind == MarkdownPartKind.Rich;
+                RichBlockKind after = prose ? LastBlockKind(previous!.Rich!) : NoBlock;
+                float top = i == 0 || prose ? 0 : gap;
+                using (ui.Open(ui.Box(id: part.Key).Direction(Axis.Column).FillWidth().PadTop(top)))
                 {
-                    MarkdownPartKind.Code => CodeBlockCore(
-                        ui, part.Code, part.Language, style, callerFile, callerLine, callerMember),
-                    MarkdownPartKind.Table => DrawMarkdownTable(
-                        ui, part.Table!, style, links, callerFile, callerLine, callerMember),
-                    _ => DrawRichText(
-                        ui, part.Rich!, style, links, callerFile, callerLine, callerMember),
-                };
-                drawn.Id(i);
+                    switch (part.Kind)
+                    {
+                        case MarkdownPartKind.Code:
+                            DrawCodeBlock(
+                                ui, part.Code, part.Language, style, selectable: false, callerFile, callerLine,
+                                callerMember);
+                            break;
+                        case MarkdownPartKind.Table:
+                            DrawMarkdownTable(
+                                ui, part.Table!, style, links, callerFile, callerLine, callerMember, selectable: false);
+                            break;
+                        default:
+                            DrawRichText(
+                                ui, part.Rich!, style, links, callerFile, callerLine, callerMember, after,
+                                selectable: false);
+                            break;
+                    }
+                }
             }
         }
 
         return root;
     }
+
+    // A document of up to so many parts is drawn whole: one of more, near the view (Ui.RowsNearView).
+    private const int DrawnWhole = 48;
+
+    private static RichBlockKind LastBlockKind(RichTextState state) =>
+        state.BlockCount > 0 ? state.Block(state.BlockCount - 1).Kind : NoBlock;
 
     /// <summary>A rich-text editor with link support.</summary>
     private static Element<TMsg> RichTextEditorCore<TMsg>(
@@ -439,7 +489,7 @@ public static partial class UiComponents
         bool showPlaceholder = state.IsEmpty && state.Preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
         using (ui.Open(root))
         {
-            var before = (RichBlockKind)255;
+            RichBlockKind before = NoBlock;
             string? shownPlaceholder = showPlaceholder ? placeholder : null;
             for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
             {
@@ -472,7 +522,7 @@ public static partial class UiComponents
         float listSpace = style.ListSpace > 0 ? style.ListSpace : 2;
         float blockSpace = size * (style.BlockSpace > 0 ? style.BlockSpace : 0.6f);
         float top;
-        if (blockIndex == 0)
+        if (before == NoBlock)
         {
             top = 0;
         }

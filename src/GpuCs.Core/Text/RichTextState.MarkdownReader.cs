@@ -23,6 +23,58 @@ public sealed partial class RichTextState
         private Dictionary<string, string>? _references = references;
         private HashSet<int>? _definitionLines; // the lines that are definitions, read and not shown
 
+        // Reads lines for where their blocks go, writing nothing: FindChunkStarts.
+        public bool Dry { get; init; }
+
+        // No block is open and the line before was blank: a line in the first column starts afresh here.
+        private bool Fresh => !_open && _fence == '\0' && !_indented && _blank;
+
+        // Where a chunk of this Markdown may start and be read on its own, reading as it reads here: a line in the
+        // first column, after a blank line closed every block, that opens no list item (whose count and spacing go
+        // on from the items before it), no quote (one box with the quote before it) and no fence.
+        public static void FindChunkStarts(ReadOnlySpan<char> markdown, List<int> starts)
+        {
+            var reader = new MarkdownReader(new RichTextState(16)) { Dry = true };
+            if (markdown.Contains("]:", StringComparison.Ordinal))
+            {
+                reader.FindDefinitions(markdown);
+            }
+
+            int position = 0;
+            for (int lineIndex = 0; position <= markdown.Length; lineIndex++)
+            {
+                int newline = markdown[position..].IndexOfAny('\n', '\r');
+                int end = newline < 0 ? markdown.Length : position + newline;
+                ReadOnlySpan<char> line = markdown[position..end];
+                if (lineIndex > 0 && reader.Fresh && StartsChunk(line))
+                {
+                    starts.Add(position);
+                }
+
+                if (reader._definitionLines != null && reader._definitionLines.Contains(lineIndex))
+                {
+                    reader.Flush();
+                }
+                else
+                {
+                    reader.Line(line);
+                }
+
+                if (newline < 0)
+                {
+                    break;
+                }
+
+                position = end
+                    + (markdown[end] == '\r' && end + 1 < markdown.Length && markdown[end + 1] == '\n' ? 2 : 1);
+            }
+        }
+
+        private static bool StartsChunk(ReadOnlySpan<char> line) =>
+            !line.IsEmpty
+            && line[0] is not (' ' or '\t' or '>' or '`' or '~')
+            && !ListMarker(line, out _, out _, out _);
+
         public void Read(ReadOnlySpan<char> markdown)
         {
             if (markdown.Contains("]:", StringComparison.Ordinal))
@@ -604,6 +656,19 @@ public sealed partial class RichTextState
             }
 
             _open = false;
+            if (Dry)
+            {
+                if (_kind == RichBlockKind.Code)
+                {
+                    _fence = '\0';
+                    _indented = false;
+                    _pendingBlanks = 0;
+                }
+
+                _raw.Clear();
+                return;
+            }
+
             TextAlign align = TextAlign.Start;
             if (_kind == RichBlockKind.Code)
             {

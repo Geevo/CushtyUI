@@ -24,6 +24,10 @@ public sealed partial class RichTextState
         return state;
     }
 
+    // Where a part of a larger document's prose may be cut, each piece read on its own reading as the whole does.
+    internal static void FindChunkStarts(ReadOnlySpan<char> markdown, List<int> starts) =>
+        MarkdownReader.FindChunkStarts(markdown, starts);
+
     // The reference definitions in a whole document, label (normalised) to address, or null for none.
     internal static Dictionary<string, string>? FindReferences(string markdown)
     {

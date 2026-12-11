@@ -55,6 +55,11 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public float HeaderHeight;
     public int VirtualFirst;
     public int VirtualEnd;
+    public bool Section;            // RowsNearView: its rows are keyed, described only near the view
+    public long SectionPath;        // what the tree knows it by
+    public int SectionStart, SectionCount; // its keys in Ui.SectionKeys
+    public int SectionFirst, SectionEnd; // the rows described
+    public float SectionAbove;      // the padding added for the rows above them
     public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
     public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
     public bool Masked;             // a password's text: shown as dots, not copied
@@ -263,6 +268,10 @@ internal interface IVirtualWindows
 
     // A tree's or table's list, found by its state: it describes its rows before the app keys it.
     VirtualWindow WindowFor(object control, int count, float stride, float viewportGuess);
+
+    // The rows near the view of a section with this path and these row keys, and how tall those above and below are.
+    VirtualWindow SectionRows(long path, ReadOnlySpan<long> keys, float gap, float viewportGuess, out float above,
+        out float below);
 }
 
 /// <summary>
@@ -498,6 +507,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         KeyBindingCount = 0;
         ContainerAnswers = 0;
         ContainerQueries = 0;
+        _sectionKeyCount = 0;
         HasFileDrag = false;
         WindowTitleText = null;
         ResetTimers();

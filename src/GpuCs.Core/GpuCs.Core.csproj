@@ -8,5 +8,6 @@
     <InternalsVisibleTo Include="GpuCs.Desktop" />
     <InternalsVisibleTo Include="GpuCs.Web" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
+    <InternalsVisibleTo Include="GpuCs.Components" />
   </ItemGroup>
 </Project>

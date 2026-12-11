@@ -12,5 +12,6 @@
     <InternalsVisibleTo Include="GpuCs.Platform.Uia" />
     <InternalsVisibleTo Include="GpuCs.Platform.AtSpi" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
+    <InternalsVisibleTo Include="GpuCs.Components" />
   </ItemGroup>
 </Project>

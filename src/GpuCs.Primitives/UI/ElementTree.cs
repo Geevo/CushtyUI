@@ -155,6 +155,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int VHeaderCount;
         public float VHeaderHeight;
         public int VFirst, VEnd;        // the window the last description realised
+        public bool IsSection;          // RowsNearView: rows SectionFirst.. of its keys described (Sections)
+        public long SectionPath;        // what the render asks for it by
+        public int SectionFirst, SectionEnd;
+        public float SectionAbove;      // the padding it was given for the rows above them
         // Virtualize(rows, edges): rows of their own heights, measured as they're laid out
         public ListRows? VRows;
         public int VRowsVersion;        // its Version as last laid out
@@ -506,6 +510,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _generation++;
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
+        _sectionKeyBuffer = ui.SectionKeyArray;
         _renderTracks = ui.Tracks;
         _renderInputs = ui.Inputs;
         _renderKeyBindings = ui.KeyBindings;
@@ -570,6 +575,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             LayoutPasses++;
         }
 
+        MeasureSections();
         if (_orderDirty)
         {
             AssignOrder();
@@ -1215,6 +1221,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     index + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough, noHit: noHit));
             }
 
+            TakeSection(index, ref node, ref desc);
             if (desc.Virtual)
             {
                 // An animated list whose row count changed (a node opened or closed): its rows, keyed by the app's
@@ -1988,6 +1995,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.Virtual)
         {
             _virtualByPath.Remove(node.Path);
+        }
+
+        if (node.IsSection)
+        {
+            DropSection(index, ref node);
         }
 
         if (node.WidthAskCount > 0)
@@ -4452,7 +4464,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
             }
 
-            return false;
+            return SectionsStale;
         }
     }
 

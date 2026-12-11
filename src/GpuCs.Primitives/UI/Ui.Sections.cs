@@ -1,0 +1,53 @@
+namespace GpuCs.UI;
+
+// A long column drawn near the view: of its rows, the open container describes those the tree says are near what its
+// scroller shows, and padding stands for the rest, as tall as they were laid out (ElementTree.Sections).
+public sealed partial class Ui<TMsg>
+{
+    private long[] _sectionKeys = new long[64];
+    private int _sectionKeyCount;
+
+    // Each section's row keys this pass, one after another: SectionStart and SectionCount on its description.
+    internal long[] SectionKeyArray => _sectionKeys;
+
+    // Which of the open container's rows, keyed in order by keys, to describe: in its using, before anything else,
+    // each row an element with its key for an id.
+    internal VirtualWindow RowsNearView(int index, ReadOnlySpan<long> keys)
+    {
+        if (_depth <= 1 || _stack[_depth - 1] != index || Items[index].ChildCount > 0)
+        {
+            throw new InvalidOperationException(
+                "RowsNearView is for a container open as it's made: ask inside its using, before anything goes in it.");
+        }
+
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        // Known by where it's asked from and its first row: an id chained on the container after this (as a control's
+        // id: is) isn't on it yet, and a loop's sections differ in their rows.
+        desc.SectionPath = ElementPath.Mix(OpenPath(), keys.IsEmpty ? 0 : keys[0]);
+        if (_sectionKeyCount + keys.Length > _sectionKeys.Length)
+        {
+            Array.Resize(ref _sectionKeys, Math.Max(_sectionKeyCount + keys.Length, _sectionKeys.Length * 2));
+        }
+
+        keys.CopyTo(_sectionKeys.AsSpan(_sectionKeyCount));
+        desc.Section = true;
+        desc.SectionStart = _sectionKeyCount;
+        desc.SectionCount = keys.Length;
+        _sectionKeyCount += keys.Length;
+        if (Windows == null)
+        {
+            desc.SectionFirst = 0;
+            desc.SectionEnd = keys.Length;
+            return new VirtualWindow(0, keys.Length);
+        }
+
+        VirtualWindow window = Windows.SectionRows(desc.SectionPath, keys, desc.Layout.Gap, Height, out float above,
+            out float below);
+        desc.SectionFirst = window.First;
+        desc.SectionEnd = window.End;
+        desc.SectionAbove = above;
+        Edges padding = desc.Layout.Padding;
+        desc.Layout.Padding = padding with { Top = padding.Top + above, Bottom = padding.Bottom + below };
+        return window;
+    }
+}

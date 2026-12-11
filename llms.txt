@@ -198,7 +198,10 @@ means the dialog's element (`click "Refund" button`).
   messages and `Role.Article` round each.
 - Markdown (a chat reply, a README): parse once and keep it, `_reply = MarkdownDocument.Parse(text)`, then
   `Markdown(_reply)` in Render draws headings, lists, quotes, tables and code blocks; `Markdown(_reply,
-  OpenLinkCommand)` makes its links clickable, `_reply.LinkClicked` saying which in the command.
+  OpenLinkCommand)` makes its links clickable, `_reply.LinkClicked` saying which in the command. A reply arriving
+  in pieces: `_reply = MarkdownDocument.Parse(text, previous: _reply, streaming: true)` each piece reads only what
+  changed and shows half-made `**bold` or a fence as made; parse the finished text once more without `streaming`.
+  A long document in a scroller draws only the parts near what it shows.
   `CodeBlock(code, "cs")` is one highlighted block. Their look: `new RichTextStyle { Code = FontId.Monospace,
   CodeFill = ..., InlineCodeFill = ..., LinkColor = ..., Syntax = ... }`.
 - Files and popups: `ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
