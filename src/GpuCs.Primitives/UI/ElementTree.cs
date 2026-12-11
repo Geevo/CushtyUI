@@ -8647,6 +8647,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Tooltip text of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
     public string? TooltipText => ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltips[owner] : null;
 
+    /// <summary>The keys of the shown tooltip's element's <c>Shortcut</c>, drawn in the bubble.</summary>
+    public KeyChord TooltipShortcut =>
+        ActiveTooltipOwner() is int owner && owner >= 0 ? _nodes[owner].Shortcut : default;
+
     private int ActiveTooltipOwner()
     {
         int owner = _tooltipOwner;

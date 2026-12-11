@@ -3141,7 +3141,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
             if (RenderStats.TooltipShownFor > 0)
             {
-                _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor, _tooltipAt);
+                _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor, _tooltipAt, Tree.TooltipShortcut);
             }
 
             Tree.Update(_ui, ui.Now, animate);

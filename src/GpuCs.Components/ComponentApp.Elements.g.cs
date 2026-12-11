@@ -752,6 +752,7 @@ public abstract partial class ComponentApp<TMsg>
         IReadOnlyList<PaletteCommand<TMsg>> commands,
         TMsg close,
         string? placeholder = null,
+        PaletteStyle style = default,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -759,7 +760,7 @@ public abstract partial class ComponentApp<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.CommandPalette(
-            state, commands, close, placeholder, id: id, role: role, label: label, callerFile: callerFile,
+            state, commands, close, placeholder, style, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Chip{TMsg}(Ui{TMsg}, string, ElementId?, Role?, string, int, string)"/>
@@ -1216,6 +1217,22 @@ public abstract partial class ComponentApp<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.MenuTitle(
+            label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.MenuButton{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> MenuButton(
+        ReadOnlySpan<char> label,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuButton(
             label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 

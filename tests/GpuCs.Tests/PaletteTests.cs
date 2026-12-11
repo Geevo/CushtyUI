@@ -18,6 +18,7 @@ public class PaletteTests
         public readonly PaletteState Palette = new();
         public readonly List<int> Ran = [];
         public int Closes;
+        public PaletteStyle Style;
 
         private readonly PaletteCommand<int>[] _commands =
         [
@@ -35,7 +36,7 @@ public class PaletteTests
         {
             Root.Pad(20).Gap(8).Fill(Colors.Background);
             Button("Commands", OpenMessage, id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
-            CommandPalette(Palette, _commands, CloseMessage, id: 2);
+            CommandPalette(Palette, _commands, CloseMessage, style: Style, id: 2);
         }
 
         protected override void Update(UiContext ui, int message)
@@ -144,6 +145,43 @@ public class PaletteTests
         host.Type("ago");
         host.Settle();
         await Assert.That(app.Palette.Matches.Length).IsEqualTo(0);
+    }
+
+    // A chat app's palette is 680 wide about 110 from the top, a 28 px search row over a hairline, 32 px rows with a
+    // neutral lit one and keycaps; gpu-cs's fixed all of that. A PaletteStyle sets each, and a theme's KeyCaps draws
+    // a cap a key where the palette drew one "Ctrl+O".
+    [Test]
+    public async Task APaletteStyleSetsItsLookAndKeyCapsDrawACapAKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var lit = new ColorF(0.5f, 0.5f, 0.5f, 0.2f);
+        var app = new PaletteApp
+        {
+            Theme = Theme.Dark with { KeyCaps = true },
+            Style = new PaletteStyle
+            {
+                Width = 680,
+                Top = 110,
+                RowHeight = 32,
+                FieldHeight = 28,
+                FieldFill = ColorF.Transparent,
+                FieldRule = new ColorF(1, 1, 1, 0.1f),
+                LitFill = lit,
+            },
+        };
+        using HeadlessHost host = Open(fonts, app);
+        host.Settle();
+        host.Key(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        host.Settle();
+        RectF dialog = host.Find("Commands", Role.Dialog).Bounds;
+        await Assert.That(dialog.Width).IsEqualTo(680f);
+        await Assert.That(dialog.Y).IsEqualTo(110f).Within(0.5f);
+        await Assert.That(host.Find("Search commands", Role.ComboBox).Bounds.Height).IsEqualTo(28f);
+        await Assert.That(host.Find("Open file", Role.Option).Bounds.Height).IsEqualTo(32f);
+        string tree = host.ElementDump(parts: true);
+        await Assert.That(tree).Contains("Text \"Ctrl\"");
+        await Assert.That(tree).Contains("Text \"O\"");
+        await Assert.That(tree).DoesNotContain("Ctrl+O");
     }
 
     [Test]

@@ -1308,6 +1308,7 @@ public static partial class UiComponents
         IReadOnlyList<PaletteCommand<TMsg>> commands,
         TMsg close,
         string? placeholder = null,
+        PaletteStyle style = default,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1316,7 +1317,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = CommandPaletteCore(
-            ui, state, commands, close, placeholder, callerFile, callerLine, callerMember);
+            ui, state, commands, close, placeholder, style, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -2146,6 +2147,36 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = MenuTitleCore(ui, open, toggle, label, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="MenuButtonCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> MenuButton<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuButtonCore(ui, open, toggle, label, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

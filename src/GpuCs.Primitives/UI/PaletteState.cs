@@ -28,6 +28,37 @@ public readonly record struct PaletteCommand<TMsg>(
     string? Detail = null);
 
 /// <summary>
+/// A <see cref="Ui{TMsg}.CommandPalette"/>'s look where an app's differs from gpu-cs's: each left unset is the
+/// default. A palette's keys follow <see cref="Theme.KeyCaps"/>.
+/// </summary>
+public readonly record struct PaletteStyle
+{
+    /// <summary>Its width in logical px; 0 is 600.</summary>
+    public float Width { get; init; }
+
+    /// <summary>How far below the window's top it opens; 0 is 72.</summary>
+    public float Top { get; init; }
+
+    /// <summary>A row's height; 0 is 34.</summary>
+    public float RowHeight { get; init; }
+
+    /// <summary>The search row's height; 0 is 40.</summary>
+    public float FieldHeight { get; init; }
+
+    /// <summary>The search row's fill; null is the theme's field, transparent none.</summary>
+    public ColorF? FieldFill { get; init; }
+
+    /// <summary>A 1 px line under the search row; null is none.</summary>
+    public ColorF? FieldRule { get; init; }
+
+    /// <summary>The fill of the row Enter takes; null is the theme's selection.</summary>
+    public ColorF? LitFill { get; init; }
+
+    /// <summary>The group drawn faint right after the name rather than at the row's end.</summary>
+    public bool GroupBesideName { get; init; }
+}
+
+/// <summary>
 /// App-owned state of a <see cref="Ui{TMsg}.CommandPalette"/>: whether it's open, what's typed in it and the commands
 /// taken lately. Keep one per window. <see cref="Open"/> it from a command (a button, a shortcut such as Ctrl+Shift+P)
 /// and <see cref="Close"/> it from the palette's close message; taking a command closes it.

@@ -155,6 +155,15 @@ public sealed record Theme
     /// <c>Scrollbars()</c> made it.
     /// </summary>
     public float ScrollbarHoverThickness { get; init; }
+
+    /// <summary>
+    /// A shortcut's keys drawn as a cap each (Ctrl, Shift, P) in menus, the command palette, tooltips and
+    /// <c>ShortcutKeys(chord)</c>, rather than as one "Ctrl+Shift+P".
+    /// </summary>
+    public bool KeyCaps { get; init; }
+
+    /// <summary>What a submenu's row ends with, a filled triangle say; null is a "›".</summary>
+    public GpuCs.Imaging.VectorPath? SubMenuMark { get; init; }
     /// <summary>Laid over the window behind a <c>Dialog</c>.</summary>
     public ColorF Scrim { get; init; }
 

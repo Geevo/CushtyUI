@@ -69,6 +69,36 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
+    /// <inheritdoc cref="ShortcutKeysCore(KeyChord, string, int, string)"/>
+    public Element<TMsg> ShortcutKeys(
+        KeyChord chord,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = ShortcutKeysCore(chord, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="VDividerCore(string, int, string)"/>
     public Element<TMsg> VDivider(
         ElementId? id = null,

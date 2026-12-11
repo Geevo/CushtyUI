@@ -16,6 +16,7 @@ public static partial class UiComponents
     private const float PaletteRowHeight = 34;
     private const float PaletteTop = 72;
     private const float PaletteWidth = 600;
+    private const float PaletteFieldHeight = 40;
     private const string PaletteSearchKey = "gpu-cs.palette.search";
     private const string PaletteListKey = "gpu-cs.palette.list";
     private const int PaletteMarkedLength = 256;
@@ -382,6 +383,7 @@ public static partial class UiComponents
         IReadOnlyList<PaletteCommand<TMsg>> commands,
         TMsg close,
         string? placeholder = null,
+        PaletteStyle style = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -402,33 +404,49 @@ public static partial class UiComponents
 
         state.PrepareOpen(commands);
         ComboState combo = state.ComboState;
+        float width = style.Width > 0 ? style.Width : PaletteWidth;
+        // A height given is the row's own, the text's padding dropped to fit it; the default is the least it takes.
+        bool fieldSized = style.FieldHeight > 0;
+        float? fieldHeight = fieldSized ? style.FieldHeight : null;
+        float? fieldLeast = fieldSized ? null : PaletteFieldHeight;
         Container<TMsg> dialog = ui.Dialog(
                 label: "Commands",
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
-            .DialogTop(PaletteTop)
-            .Width(PaletteWidth)
-            .MaxWidth(PaletteWidth)
+            .DialogTop(style.Top > 0 ? style.Top : PaletteTop)
+            .Width(width)
+            .MaxWidth(width)
             .Pad(6)
             .Gap(4)
             .OnDismiss(close);
         using (dialog)
         {
             using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: "Search commands")
-                .MinHeight(40)
+                .MinHeight(fieldLeast)
+                .Height(fieldHeight)
                 .PadX(10)
                 .Gap(8)
                 .AlignItems(Align.Center)
                 .Radius(MathF.Max(0, ui.Theme.Radius - 2))
-                .Fill(ui.Theme.Field)
+                .Fill(style.FieldFill ?? ui.Theme.Field)
                 .Part(ControlPart.Combo, combo))
             {
                 ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
-                FieldText(ui, state.Query, placeholder ?? "Type a command", false, combo, default).Id(2);
+                Element<TMsg> field = FieldText(ui, state.Query, placeholder ?? "Type a command", false, combo, default)
+                    .Id(2);
+                if (fieldSized)
+                {
+                    field.PadY(0);
+                }
             }
 
-            PaletteList(ui, state, commands);
+            if (style.FieldRule is { } rule)
+            {
+                ui.Box(id: "rule", role: Role.Decoration).Height(1).Fill(rule);
+            }
+
+            PaletteList(ui, state, commands, style);
         }
 
         return dialog;
@@ -437,8 +455,10 @@ public static partial class UiComponents
     private static void PaletteList<TMsg>(
         Ui<TMsg> ui,
         PaletteState state,
-        IReadOnlyList<PaletteCommand<TMsg>> commands) where TMsg : struct
+        IReadOnlyList<PaletteCommand<TMsg>> commands,
+        in PaletteStyle style) where TMsg : struct
     {
+        float rowHeight = style.RowHeight > 0 ? style.RowHeight : PaletteRowHeight;
         ComboState combo = state.ComboState;
         ReadOnlySpan<int> shownCommands = state.ShownCommands;
         using (ui.Column(id: PaletteListKey, role: Role.ListBox, label: "Commands")
@@ -462,8 +482,8 @@ public static partial class UiComponents
             bool scrolls = shownCommands.Length > Ui<TMsg>.PaletteVisibleRows;
             Container<TMsg> list = ui.Column(id: 1)
                 .FillWidth()
-                .Height(shown * PaletteRowHeight)
-                .Virtualize(shownCommands.Length, PaletteRowHeight)
+                .Height(shown * rowHeight)
+                .Virtualize(shownCommands.Length, rowHeight)
                 .Scrollbars(gutter: scrolls)
                 .Control(combo);
             using (list)
@@ -473,7 +493,7 @@ public static partial class UiComponents
                 {
                     PaletteCommand<TMsg> found = commands[shownCommands[row]];
                     bool recent = query.IsEmpty && state.IsRecent(found.Name, found.Group);
-                    PaletteRow(ui, state, found, query, row, recent, reserveIconColumn);
+                    PaletteRow(ui, state, found, query, row, recent, reserveIconColumn, style, rowHeight);
                 }
             }
         }
@@ -486,19 +506,22 @@ public static partial class UiComponents
         ReadOnlySpan<char> query,
         int index,
         bool recent,
-        bool reserveIconColumn) where TMsg : struct
+        bool reserveIconColumn,
+        in PaletteStyle style,
+        float rowHeight) where TMsg : struct
     {
         Theme theme = ui.Theme;
         bool active = index == state.Active;
+        ColorF lit = style.LitFill ?? theme.Selection;
         Element<TMsg> row = ui.Box(id: index, label: command.Name)
             .Direction(Axis.Row)
-            .Height(PaletteRowHeight)
+            .Height(rowHeight)
             .PadX(10)
             .Gap(10)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))
-            .Fill(active ? theme.Selection : ColorF.Transparent)
-            .HoverFill(active ? theme.Selection : theme.Hover)
+            .Fill(active ? lit : ColorF.Transparent)
+            .HoverFill(active ? lit : theme.Hover)
             .OnClick(command.Run)
             .Role(Role.Option, active)
             .Part(ControlPart.ComboOption, state.ComboState, index);
@@ -521,7 +544,7 @@ public static partial class UiComponents
                 ui.Box(id: 1).Size(16, 16).Role(Role.Decoration);
             }
 
-            PaletteName(ui, command.Name, query);
+            PaletteName(ui, command.Name, query, grow: !style.GroupBesideName);
             if (aside != null)
             {
                 ui.Text(aside, id: 4)
@@ -530,6 +553,11 @@ public static partial class UiComponents
                     .FontSize(theme.FontSize - 1)
                     .TextColor(theme.MutedText)
                     .Role(Role.Decoration);
+            }
+
+            if (style.GroupBesideName)
+            {
+                ui.Spacer();
             }
 
             if (command.Detail is { } detail)
@@ -541,7 +569,11 @@ public static partial class UiComponents
                     .TextColor(theme.MutedText);
             }
 
-            if (!command.Shortcut.IsNone)
+            if (!command.Shortcut.IsNone && theme.KeyCaps)
+            {
+                ui.ShortcutKeys(command.Shortcut, id: 5);
+            }
+            else if (!command.Shortcut.IsNone)
             {
                 Span<char> keys = stackalloc char[32];
                 using (ui.Row(id: 5, role: Role.Decoration).PadX(6).PadY(1).Radius(4).Border(1, theme.Border))
@@ -554,22 +586,23 @@ public static partial class UiComponents
         }
     }
 
-    private static void PaletteName<TMsg>(Ui<TMsg> ui, string name, ReadOnlySpan<char> query) where TMsg : struct
+    private static void PaletteName<TMsg>(Ui<TMsg> ui, string name, ReadOnlySpan<char> query, bool grow)
+        where TMsg : struct
     {
         if (query.IsEmpty || name.Length > PaletteMarkedLength)
         {
-            ui.Text(name, id: 2).Grow().Ellipsis();
+            ui.Text(name, id: 2).Grow(grow).Ellipsis();
             return;
         }
 
         Span<bool> matched = stackalloc bool[name.Length];
         if (PaletteState.Score(name, query, matched) < 0 || matched.IndexOf(true) < 0)
         {
-            ui.Text(name, id: 2).Grow().Ellipsis();
+            ui.Text(name, id: 2).Grow(grow).Ellipsis();
             return;
         }
 
-        using (ui.Paragraph(id: 3).Grow().Ellipsis())
+        using (ui.Paragraph(id: 3).Grow(grow).Ellipsis())
         {
             ReadOnlySpan<char> text = name;
             int run = 0;

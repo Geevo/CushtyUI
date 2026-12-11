@@ -150,7 +150,11 @@ means the dialog's element (`click "Refund" button`).
 - Command palette: `readonly PaletteState _palette = new();`, a `PaletteCommand<Command>[]` made once
   (`new("Bold", BoldCommand, "Format", chord, icon, Keywords: "strong")`), `CommandPalette(_palette, commands,
   ClosePaletteCommand)` (nothing while closed), opened by `_palette.Open()` from `Shortcut(Keys.P, Ctrl|Shift, ...)`;
-  taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`.
+  taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`. Its look:
+  `style: new PaletteStyle { Width = 680, RowHeight = 32, FieldFill = ColorF.Transparent, ... }`.
+- `MenuButton("Build", _open, ToggleCommand)` holds its `Menu(PopupPlacement.Above)` as a `MenuTitle` does: a
+  picker. `Theme.KeyCaps` draws shortcuts as a cap a key (menus, palette, tooltips, `ShortcutKeys(chord)`), and a
+  tooltip names its element's `Shortcut`.
 - `Banner(kind, text, close)` is standalone. Put custom content or actions in `using (BannerWithContent(kind,
   close: close)) { ... }`. Supply `text:` for a built-in label, or describe the banner's words first inside the block.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and

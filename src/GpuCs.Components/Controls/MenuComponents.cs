@@ -66,6 +66,45 @@ public static partial class UiComponents
     }
 
     /// <summary>
+    /// A button that opens a menu, its label and a small chevron, pressed while <paramref name="open"/>: an agent or
+    /// model picker. Put the <see cref="Menu{TMsg}"/> inside it while open,
+    /// <c>using (MenuButton("Build", _open, ToggleCommand)) { if (_open) { using (Menu(PopupPlacement.Above)
+    /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitle{TMsg}"/> takes its menu.
+    /// </summary>
+    private static Element<TMsg> MenuButtonCore<TMsg>(
+        Ui<TMsg> ui,
+        bool open,
+        TMsg toggle,
+        ReadOnlySpan<char> label,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        Element<TMsg> button = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Direction(Axis.Row)
+            .Gap(4)
+            .PadX(8).PadY(4)
+            .MinHeight(28)
+            .NaturalWidth()
+            .AlignItems(Align.Center)
+            .Radius(theme.Radius)
+            .OnClick(toggle)
+            .Role(Role.Button)
+            .Fill(open ? theme.Pressed : ColorF.Transparent)
+            .HoverFill(open ? theme.Pressed : theme.Hover)
+            .PressedFill(theme.Pressed)
+            .Expanded(open);
+        using (ui.Open(button))
+        {
+            ui.Text(label);
+            ui.Icon(Icons.ChevronDown).Size(12, 12).TextColor(theme.MutedText).Role(Role.Decoration);
+        }
+
+        return button;
+    }
+
+    /// <summary>
     /// Opens a menu popup (<c>using (Menu().OnDismiss(...)) { ... }</c>) inside an open
     /// <see cref="MenuTitle{TMsg}"/> or <see cref="SubMenu{TMsg}"/>. Put <see cref="MenuItem{TMsg}"/>,
     /// <see cref="MenuCheck{TMsg}"/>, <see cref="MenuHeading{TMsg}"/>, <see cref="MenuSeparator{TMsg}"/>, and
@@ -185,8 +224,7 @@ public static partial class UiComponents
             return;
         }
 
-        Span<char> name = stackalloc char[32];
-        ui.Text(name[..shortcut.Format(name)]).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
+        ui.ShortcutKeys(shortcut);
     }
 
     /// <summary>A heading over a group of menu items, muted and small.</summary>
@@ -247,7 +285,14 @@ public static partial class UiComponents
         using (ui.Open(item))
         {
             MenuLabel(ui, item, label, icon);
-            ui.Text("›").TextColor(ui.Theme.MutedText).Role(Role.Decoration);
+            if (ui.Theme.SubMenuMark is { } mark)
+            {
+                ui.Icon(mark).Size(10, 10).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
+            }
+            else
+            {
+                ui.Text("›").TextColor(ui.Theme.MutedText).Role(Role.Decoration);
+            }
         }
 
         return item;

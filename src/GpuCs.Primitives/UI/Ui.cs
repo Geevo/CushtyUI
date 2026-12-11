@@ -627,6 +627,71 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return BoxCore().Decorative().FillWidth().Height(1).Fill(Theme.Border);
     }
 
+    /// <summary>
+    /// A shortcut's keys as the theme draws them: "Ctrl+Shift+P" in muted text, or with <see cref="Theme.KeyCaps"/> a
+    /// cap each. For a list of an app's shortcuts; menus, the command palette and tooltips draw theirs with it.
+    /// </summary>
+    private Element<TMsg> ShortcutKeysCore(
+        KeyChord chord,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") =>
+        ShortcutKeysOf(chord, Theme.MutedText, Theme.Well, callerFile, callerLine, callerMember);
+
+    // The keys in a text colour and, as caps, on a fill: a tooltip's are its own colours.
+    private Element<TMsg> ShortcutKeysOf(
+        KeyChord chord, ColorF text, ColorF capFill, string callerFile = "", int callerLine = 0,
+        string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        Element<TMsg> keys = BoxCore().Direction(Axis.Row).Gap(3).AlignItems(Align.Center).Decorative();
+        if (chord.IsNone)
+        {
+            return keys;
+        }
+
+        Span<char> name = stackalloc char[32];
+        using (Open(keys))
+        {
+            if (!Theme.KeyCaps)
+            {
+                Text(name[..chord.Format(name)]).Id(0).TextColor(text);
+                return keys;
+            }
+
+            int cap = 0;
+            foreach (KeyModifiers modifier in (ReadOnlySpan<KeyModifiers>)
+                [KeyModifiers.Ctrl, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.Meta])
+            {
+                if ((chord.Modifiers & modifier) != 0)
+                {
+                    KeyCap(ModifierName(modifier), cap++, text, capFill);
+                }
+            }
+
+            KeyCap(name[..new KeyChord(chord.Key).Format(name)], cap, text, capFill);
+        }
+
+        return keys;
+    }
+
+    private void KeyCap(ReadOnlySpan<char> key, int cap, ColorF text, ColorF fill)
+    {
+        using (Open(BoxCore().Id(cap + 1).Height(20).MinWidth(20).PadX(5).Radius(4).Fill(fill)
+            .Border(1, Theme.Border.WithAlpha(Theme.Border.A * 0.6f))
+            .AlignItems(Align.Center).Justify(Justify.Center)))
+        {
+            Text(key).FontSize(Theme.CaptionSize).TextColor(text);
+        }
+    }
+
+    private static string ModifierName(KeyModifiers modifier) => modifier switch
+    {
+        KeyModifiers.Ctrl => "Ctrl",
+        KeyModifiers.Alt => "Alt",
+        KeyModifiers.Shift => "Shift",
+        _ => "Super",
+    };
+
     /// <summary>A 1 px vertical decorative divider filled with <see cref="Theme.Border"/>.</summary>
     private Element<TMsg> VDividerCore(
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
@@ -1184,7 +1249,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// element, just below the pointer. <c>UiApp</c> adds it at the root after <c>Render</c> when a <c>Tooltip</c>
     /// is due.
     /// </summary>
-    internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer)
+    internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer, KeyChord keys = default)
     {
         Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).PadX(8).PadY(5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
@@ -1196,7 +1261,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.Role = Role.Tooltip;
         using (Open(element))
         {
-            Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap();
+            // The keys of the element's Shortcut after what it does, as a desktop's tooltips name them.
+            if (keys.IsNone)
+            {
+                Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap();
+            }
+            else
+            {
+                using (Open(BoxCore().Direction(Axis.Row).Gap(8).AlignItems(Align.Center)))
+                {
+                    Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap().Shrink();
+                    ShortcutKeysOf(keys, Theme.TooltipText, Theme.TooltipText.WithAlpha(0.12f));
+                }
+            }
         }
     }
 
