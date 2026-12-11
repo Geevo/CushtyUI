@@ -193,6 +193,33 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         }
     }
 
+    private static Task<nint>? s_startedDevice;
+
+    /// <summary>
+    /// Starts making the D3D12 device a window's renderer will use, on a thread of its own, so the driver starts while
+    /// the app loads its fonts and opens its window; the first renderer made takes it. Nothing where SDL won't use
+    /// D3D12.
+    /// </summary>
+    public static void StartDevice()
+    {
+        if (WillUseD3D12() && s_startedDevice == null)
+        {
+            s_startedDevice = Task.Run(D3D12DeviceHold.Make);
+        }
+    }
+
+    private static bool WillUseD3D12()
+    {
+        string? driver = Environment.GetEnvironmentVariable("GPUCS_SDL_GPU_DRIVER");
+        return OperatingSystem.IsWindows() && (string.IsNullOrEmpty(driver) || driver == "direct3d12");
+    }
+
+    private static nint? TakeStartedDevice()
+    {
+        Task<nint>? started = Interlocked.Exchange(ref s_startedDevice, null);
+        return started?.GetAwaiter().GetResult();
+    }
+
     private static nint CreateGpuDevice()
     {
         lock (DeviceCreateLock)
@@ -214,7 +241,9 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
                     SetStringProp(props, "SDL.gpu.device.create.name", driverOverride);
                 }
 
+                nint held = TakeStartedDevice() ?? (WillUseD3D12() ? D3D12DeviceHold.Make() : 0);
                 nint device = SdlGpu.SDL_CreateGPUDeviceWithProperties(props);
+                D3D12DeviceHold.Release(held);
                 if (device == 0)
                 {
                     throw new InvalidOperationException(

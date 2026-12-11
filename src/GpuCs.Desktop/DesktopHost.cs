@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
+using GpuCs.Graphics.SdlGpu;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
@@ -61,6 +62,8 @@ public static class DesktopHost
     private static int RunLoop(AppBase app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
+        // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
+        SdlGpuRenderer.StartDevice();
         if (DevTools.IsEnabled)
         {
             if (HeadlessScript.Requested(out string script, out bool inline))
