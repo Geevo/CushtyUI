@@ -112,6 +112,32 @@ public abstract partial class ComponentView<TMsg>
 
     /// <inheritdoc cref="UiComponents.Button{TMsg}(
     ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     ButtonKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Button(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        TMsg click,
+        ButtonKind kind = ButtonKind.Standard,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Button(
+            ref text, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Button{TMsg}(
+    ///     Ui{TMsg},
     ///     VectorPath,
     ///     ReadOnlySpan{char},
     ///     TMsg,
@@ -141,6 +167,34 @@ public abstract partial class ComponentView<TMsg>
     /// <inheritdoc cref="UiComponents.Button{TMsg}(
     ///     Ui{TMsg},
     ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     ButtonKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Button(
+        GpuCs.Imaging.VectorPath icon,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        TMsg click,
+        ButtonKind kind = ButtonKind.Standard,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Button(
+            icon, ref text, click, kind, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Button{TMsg}(
+    ///     Ui{TMsg},
+    ///     VectorPath,
     ///     TMsg,
     ///     ButtonKind,
     ///     ElementId?,
@@ -164,7 +218,18 @@ public abstract partial class ComponentView<TMsg>
             icon, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Tab{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.Tab{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     int,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Tab(
         ReadOnlySpan<char> label,
@@ -181,7 +246,44 @@ public abstract partial class ComponentView<TMsg>
             label, selected, select, icon, count, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Segment{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.Tab{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     int,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Tab(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        GpuCs.Imaging.VectorPath? icon = null,
+        int count = 0,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Tab(
+            ref label, selected, select, icon, count, id: id, role: role, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Segment{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Segment(
         ReadOnlySpan<char> label,
@@ -194,6 +296,30 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Segment(
             label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Segment{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Segment(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Segment(
+            ref label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Switch{TMsg}(
@@ -223,6 +349,34 @@ public abstract partial class ComponentView<TMsg>
         => CurrentUi.Switch(
             text, on, toggle, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Switch{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     SwitchStyle?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Switch(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        bool on,
+        TMsg toggle,
+        SwitchStyle? style = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Switch(
+            ref text, on, toggle, style, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Switch{TMsg}(
     ///     Ui{TMsg},
@@ -441,7 +595,16 @@ public abstract partial class ComponentView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Badge{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.Badge{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     NoticeKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Badge(
         ReadOnlySpan<char> text,
@@ -456,7 +619,42 @@ public abstract partial class ComponentView<TMsg>
             text, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Avatar{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.Badge{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     NoticeKind,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Badge(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        NoticeKind kind = NoticeKind.Info,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Badge(
+            ref text, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Avatar{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ColorF,
+    ///     float,
+    ///     AvatarLook,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Avatar(
         ReadOnlySpan<char> name,
@@ -472,6 +670,34 @@ public abstract partial class ComponentView<TMsg>
         => CurrentUi.Avatar(
             name, color, size, look, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Avatar{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ColorF,
+    ///     float,
+    ///     AvatarLook,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Avatar(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> name,
+        ColorF color,
+        float size = 32,
+        AvatarLook look = AvatarLook.Solid,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Avatar(
+            ref name, color, size, look, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Banner{TMsg}(
     ///     Ui{TMsg},
@@ -501,6 +727,30 @@ public abstract partial class ComponentView<TMsg>
     ///     Ui{TMsg},
     ///     NoticeKind,
     ///     ReadOnlySpan{char},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Banner(
+        NoticeKind kind,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Banner(
+            kind, ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Banner{TMsg}(
+    ///     Ui{TMsg},
+    ///     NoticeKind,
+    ///     ReadOnlySpan{char},
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
@@ -521,6 +771,32 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Banner(
             kind, text, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Banner{TMsg}(
+    ///     Ui{TMsg},
+    ///     NoticeKind,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Banner(
+        NoticeKind kind,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        TMsg close,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Banner(
+            kind, ref text, close, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Banner{TMsg}(
@@ -612,6 +888,30 @@ public abstract partial class ComponentView<TMsg>
 
     /// <inheritdoc cref="UiComponents.Checkbox{TMsg}(
     ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Checkbox(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool isChecked,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Checkbox(
+            ref label, isChecked, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Checkbox{TMsg}(
+    ///     Ui{TMsg},
     ///     bool,
     ///     TMsg,
     ///     ElementId?,
@@ -670,6 +970,30 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Radio(
             label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Radio{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Radio(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Radio(
+            ref label, selected, select, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Radio{TMsg}(
@@ -1116,7 +1440,17 @@ public abstract partial class ComponentView<TMsg>
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Expander{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.Expander{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> Expander(
@@ -1131,6 +1465,33 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Expander(
             title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Expander{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> Expander(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> title,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Expander(
+            ref title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Accordion{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
@@ -1176,7 +1537,15 @@ public abstract partial class ComponentView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.DialogTitle{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.DialogTitle{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> DialogTitle(
         ReadOnlySpan<char> title,
@@ -1188,6 +1557,28 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.DialogTitle(
             title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.DialogTitle{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> DialogTitle(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> title,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.DialogTitle(
+            ref title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.MenuBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
@@ -1204,7 +1595,16 @@ public abstract partial class ComponentView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuTitle{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.MenuTitle{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> MenuTitle(
@@ -1220,7 +1620,43 @@ public abstract partial class ComponentView<TMsg>
             label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuButton{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.MenuTitle{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> MenuTitle(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuTitle(
+            ref label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.MenuButton{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ColorF?,
+    ///     float,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> MenuButton(
@@ -1238,6 +1674,35 @@ public abstract partial class ComponentView<TMsg>
             label, open, toggle, color, chevron, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MenuButton{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     ColorF?,
+    ///     float,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> MenuButton(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool open,
+        TMsg toggle,
+        ColorF? color = null,
+        float chevron = 12,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuButton(
+            ref label, open, toggle, color, chevron, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.Menu{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1253,7 +1718,17 @@ public abstract partial class ComponentView<TMsg>
             placement, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuItem{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.MenuItem{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuItem(
         ReadOnlySpan<char> label,
@@ -1269,7 +1744,44 @@ public abstract partial class ComponentView<TMsg>
             label, click, shortcut, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuCheck{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.MenuItem{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> MenuItem(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        TMsg click,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuItem(
+            ref label, click, shortcut, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.MenuCheck{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuCheck(
         ReadOnlySpan<char> label,
@@ -1286,7 +1798,43 @@ public abstract partial class ComponentView<TMsg>
             label, isChecked, toggle, shortcut, icon, id: id, role: role, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuHeading{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.MenuCheck{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> MenuCheck(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool isChecked,
+        TMsg toggle,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuCheck(
+            ref label, isChecked, toggle, shortcut, icon, id: id, role: role, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.MenuHeading{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuHeading(
         ReadOnlySpan<char> heading,
@@ -1298,6 +1846,28 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.MenuHeading(
             heading, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.MenuHeading{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ElementId?,
+    ///     Role?,
+    ///     string?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> MenuHeading(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> heading,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MenuHeading(
+            ref heading, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.MenuSeparator{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
@@ -1313,7 +1883,17 @@ public abstract partial class ComponentView<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.SubMenu{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.SubMenu{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> SubMenu(
@@ -1328,6 +1908,33 @@ public abstract partial class ComponentView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.SubMenu(
             label, open, toggle, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.SubMenu{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> SubMenu(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label,
+        bool open,
+        TMsg toggle,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.SubMenu(
+            ref label, open, toggle, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.TitleBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>

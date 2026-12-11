@@ -872,7 +872,7 @@ public sealed partial class EditorPage : GalleryView
                 }
 
                 MenuItem(
-                    Format($"Add “{misspelling.Word}” to the dictionary"),
+                    $"Add “{misspelling.Word}” to the dictionary",
                     LearnCommand);
                 MenuItem("Ignore", IgnoreCommand);
                 MenuSeparator();
@@ -901,7 +901,7 @@ public sealed partial class EditorPage : GalleryView
         Document doc = _documents[_closing];
         using (Dialog().OnDismiss(CancelCloseCommand).LabelledBy("gpu-cs.dialog.title"))
         {
-            DialogTitle(Format($"Save changes to {doc.Name}?"));
+            DialogTitle($"Save changes to {doc.Name}?");
             Text("Your changes are lost if you don't save them.").Muted().Wrap();
             using (Row().Gap(8))
             {

@@ -213,6 +213,40 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ButtonCore{TMsg}(Ui{TMsg}, TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Button<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        TMsg click,
+        ButtonKind kind = ButtonKind.Standard,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ButtonCore(ui, click, ui.Format(ref text), kind, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="ButtonCore{TMsg}(
     ///     Ui{TMsg},
     ///     TMsg,
@@ -237,6 +271,50 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = ButtonCore(ui, click, icon, text, kind, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="ButtonCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     TMsg,
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     ButtonKind,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Button<TMsg>(
+        this Ui<TMsg> ui,
+        GpuCs.Imaging.VectorPath icon,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        TMsg click,
+        ButtonKind kind = ButtonKind.Standard,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ButtonCore(
+            ui, click, icon, ui.Format(ref text), kind, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -298,7 +376,16 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}"/>
+    /// <inheritdoc cref="TabCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     VectorPath?,
+    ///     int,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -314,6 +401,46 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = TabCore(ui, selected, select, label, icon, count, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="TabCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     VectorPath?,
+    ///     int,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Tab<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        GpuCs.Imaging.VectorPath? icon = null,
+        int count = 0,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TabCore(
+            ui, selected, select, ui.Format(ref label), icon, count, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -356,6 +483,35 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="SegmentCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Segment<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SegmentCore(
+            ui, selected, select, ui.Format(ref label), callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="SwitchCore{TMsg}(
     ///     Ui{TMsg},
     ///     bool,
@@ -380,6 +536,50 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = SwitchCore(ui, on, toggle, text, style, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="SwitchCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     SwitchStyle?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Switch<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        bool on,
+        TMsg toggle,
+        SwitchStyle? style = null,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SwitchCore(
+            ui, on, toggle, ui.Format(ref text), style, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -838,7 +1038,48 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="AvatarCore{TMsg}"/>
+    /// <inheritdoc cref="BadgeCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, NoticeKind, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Badge<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        NoticeKind kind = NoticeKind.Info,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = BadgeCore(ui, ui.Format(ref text), kind, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="AvatarCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ColorF,
+    ///     float,
+    ///     AvatarLook,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Avatar<TMsg>(
         this Ui<TMsg> ui,
@@ -854,6 +1095,50 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = AvatarCore(ui, name, color, size, look, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="AvatarCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     ColorF,
+    ///     float,
+    ///     AvatarLook,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Avatar<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> name,
+        ColorF color,
+        float size = 32,
+        AvatarLook look = AvatarLook.Solid,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = AvatarCore(
+            ui, ui.Format(ref name), color, size, look, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -906,6 +1191,39 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Banner<TMsg>(
+        this Ui<TMsg> ui,
+        NoticeKind kind,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = BannerCore(ui, kind, ui.Format(ref text), callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
@@ -921,6 +1239,40 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = BannerCore(ui, kind, text, close, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Banner<TMsg>(
+        this Ui<TMsg> ui,
+        NoticeKind kind,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        TMsg close,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = BannerCore(ui, kind, ui.Format(ref text), close, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -1073,6 +1425,35 @@ public static partial class UiComponents
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool isChecked,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = CheckboxCore(
+            ui, isChecked, toggle, ui.Format(ref label), callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Checkbox<TMsg>(
+        this Ui<TMsg> ui,
         bool isChecked,
         TMsg toggle,
         ElementId? id = null,
@@ -1149,6 +1530,35 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = RadioCore(ui, selected, select, label, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Radio<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = RadioCore(
+            ui, selected, select, ui.Format(ref label), callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -1967,6 +2377,43 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
+    /// <inheritdoc cref="ExpanderCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> Expander<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> title,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ExpanderCore(
+            ui, open, toggle, ui.Format(ref title), callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return ui.Open(element);
+    }
+
     /// <inheritdoc cref="AccordionCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
@@ -2098,6 +2545,38 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="DialogTitleCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> DialogTitle<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> title,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = DialogTitleCore(ui, ui.Format(ref title), callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="MenuBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
@@ -2161,7 +2640,47 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuButtonCore{TMsg}"/>
+    /// <inheritdoc cref="MenuTitleCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> MenuTitle<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool open,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuTitleCore(
+            ui, open, toggle, ui.Format(ref label), callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="MenuButtonCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     ColorF?,
+    ///     float,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2180,6 +2699,48 @@ public static partial class UiComponents
     {
         Element<TMsg> element = MenuButtonCore(
             ui, open, toggle, label, color, chevron, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="MenuButtonCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     ColorF?,
+    ///     float,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> MenuButton<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool open,
+        TMsg toggle,
+        ColorF? color = null,
+        float chevron = 12,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuButtonCore(
+            ui, open, toggle, ui.Format(ref label), color, chevron, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -2228,7 +2789,15 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuItemCore{TMsg}"/>
+    /// <inheritdoc cref="MenuItemCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
         this Ui<TMsg> ui,
@@ -2257,7 +2826,54 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuCheckCore{TMsg}"/>
+    /// <inheritdoc cref="MenuItemCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuItem<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        TMsg click,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuItemCore(
+            ui, click, ui.Format(ref label), shortcut, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="MenuCheckCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuCheck<TMsg>(
         this Ui<TMsg> ui,
@@ -2288,6 +2904,46 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="MenuCheckCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     KeyChord,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuCheck<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool isChecked,
+        TMsg toggle,
+        KeyChord shortcut = default,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuCheckCore(
+            ui, isChecked, toggle, ui.Format(ref label), shortcut, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="MenuHeadingCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuHeading<TMsg>(
@@ -2301,6 +2957,38 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = MenuHeadingCore(ui, heading, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="MenuHeadingCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MenuHeading<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> heading,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MenuHeadingCore(ui, ui.Format(ref heading), callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -2351,7 +3039,15 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SubMenuCore{TMsg}"/>
+    /// <inheritdoc cref="SubMenuCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2368,6 +3064,46 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = SubMenuCore(ui, open, toggle, label, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="SubMenuCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> SubMenu<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool open,
+        TMsg toggle,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = SubMenuCore(
+            ui, open, toggle, ui.Format(ref label), icon, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

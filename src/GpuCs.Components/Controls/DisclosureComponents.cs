@@ -110,8 +110,8 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// Opens a bordered accordion (<c>using (Accordion()) { ... }</c>) holding <see cref="Expander{TMsg}"/> sections
-    /// separated by rules.
+    /// Opens a bordered accordion (<c>using (Accordion()) { ... }</c>) holding
+    /// <see cref="ExpanderCore{TMsg}">Expander</see> sections separated by rules.
     /// </summary>
     private static Element<TMsg> AccordionCore<TMsg>(
         Ui<TMsg> ui,

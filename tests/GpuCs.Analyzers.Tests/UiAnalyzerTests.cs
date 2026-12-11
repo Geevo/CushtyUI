@@ -118,8 +118,8 @@ public class UiAnalyzerTests
         ui.Text($"{_count} items").Id(1);
         ui.Text(_busy ? "Saving" : $"{_count} saved").Id(2); // GPUCS001
         ui.Box().Id(3).Label($"Item {_count}"); // GPUCS001
-        ui.MenuItem($"Add {_word} to the dictionary", default).Id(4); // GPUCS001
-        ui.MenuItem(ui.Format($"Add {_word} to the dictionary"), default).Id(5);
+        ui.MessageBox($"Remove {_word}?", "It goes for good.", default).Id(4); // GPUCS001
+        ui.MenuItem($"Add {_word} to the dictionary", default).Id(5);
         ui.Box().Id(6).Label("Plain");
         const string Name = "Ada";
         ui.Box().Id(7).Label($"Hello {Name}");
@@ -133,6 +133,27 @@ public class UiAnalyzerTests
         ui.Text("Ada" + " Lovelace").Id(15);
         ui.Text(_busy ? "Saving" : "Saved " + _word).Id(16); // GPUCS001
         ui.Box().Id(17).Label(ui.Format($"Remove {_word}"));
+        """);
+
+    // A hole the handler can't format into the render's text calls the value's ToString: a record's, a tuple's and
+    // an anonymous type's build a string each time (a record's, 272 B a hole a render), and a struct without its own
+    // is boxed. Numbers, dates, enums, bool, char and strings format with nothing made; a class's own ToString may
+    // return a kept string (a Uri's does), and an object, an interface or a T may hold a number, so they pass.
+    [Test]
+    public Task AHoleWhoseValueMakesAStringIsFound() => Check("""
+        var point = new Point(1, 2);
+        ui.Text($"At {point}").Id(1); // GPUCS001
+        ui.Text($"At {point.X}, {point.Y}").Id(2);
+        ui.Text($"{DateTime.Now:t} {DayOfWeek.Monday} {_busy} {'x'} {_word} {Guid.Empty}").Id(3);
+        ui.Text($"{(int?)_count} {(object)_count} {(IFormattable)1.5}").Id(4);
+        ui.Text($"{new Uri("https://a/")} {_word.AsSpan(0, 1)}").Id(5);
+        ui.Text($"{(_count, 2)}").Id(6); // GPUCS001
+        ui.Text($"{new Size()} {new Named()}").Id(7); // GPUCS001
+        ui.Text($"{new { A = 1 }}").Id(8); // GPUCS001
+        """, helpers: """
+        public record Point(int X, int Y);
+        public struct Size { public int Width; }
+        public struct Named { public override string ToString() => "named"; }
         """);
 
     // A name per row, "Remove Ada", is formatted into the render's text: the rule says how, not to keep a field per

@@ -15,8 +15,8 @@ public static partial class UiComponents
     private const float MenuRowGap = 24;
 
     /// <summary>
-    /// Opens a menu bar (<c>using (MenuBar()) { ... }</c>) holding <see cref="MenuTitle{TMsg}"/>s across the top of a
-    /// window.
+    /// Opens a menu bar (<c>using (MenuBar()) { ... }</c>) holding <see cref="MenuTitleCore{TMsg}">MenuTitle</see>s
+    /// across the top of a window.
     /// </summary>
     private static Element<TMsg> MenuBarCore<TMsg>(
         Ui<TMsg> ui,
@@ -69,7 +69,7 @@ public static partial class UiComponents
     /// A button that opens a menu, its label and a small chevron, pressed while <paramref name="open"/>: an agent or
     /// model picker. Put the <see cref="Menu{TMsg}"/> inside it while open,
     /// <c>using (MenuButton("Build", _open, ToggleCommand)) { if (_open) { using (Menu(PopupPlacement.Above)
-    /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitle{TMsg}"/> takes its menu.
+    /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitleCore{TMsg}">MenuTitle</see> takes its menu.
     /// <paramref name="color"/> draws the label and chevron (muted, say; the theme's text if null) and
     /// <paramref name="chevron"/> sizes the chevron; padding and the rest chain on the button it returns.
     /// </summary>
@@ -113,9 +113,10 @@ public static partial class UiComponents
 
     /// <summary>
     /// Opens a menu popup (<c>using (Menu().OnDismiss(...)) { ... }</c>) inside an open
-    /// <see cref="MenuTitle{TMsg}"/> or <see cref="SubMenu{TMsg}"/>. Put <see cref="MenuItem{TMsg}"/>,
-    /// <see cref="MenuCheck{TMsg}"/>, <see cref="MenuHeading{TMsg}"/>, <see cref="MenuSeparator{TMsg}"/>, and
-    /// <see cref="SubMenu{TMsg}"/> calls inside its <c>using</c> block.
+    /// <see cref="MenuTitleCore{TMsg}">MenuTitle</see> or <see cref="SubMenuCore{TMsg}">SubMenu</see>. Put
+    /// <see cref="MenuItemCore{TMsg}">MenuItem</see>, <see cref="MenuCheckCore{TMsg}">MenuCheck</see>,
+    /// <see cref="MenuHeadingCore{TMsg}">MenuHeading</see>, <see cref="MenuSeparator{TMsg}"/>, and
+    /// <see cref="SubMenuCore{TMsg}">SubMenu</see> calls inside its <c>using</c> block.
     /// </summary>
     private static Element<TMsg> MenuCore<TMsg>(
         Ui<TMsg> ui,
@@ -307,8 +308,9 @@ public static partial class UiComponents
 
     /// <summary>
     /// Opens a context menu popup at <see cref="Ui{TMsg}.ContextPoint"/> (<c>using (ContextMenu().OnDismiss(...))</c>).
-    /// Put <see cref="MenuItem{TMsg}"/>, <see cref="MenuCheck{TMsg}"/>, <see cref="MenuHeading{TMsg}"/>,
-    /// <see cref="MenuSeparator{TMsg}"/>, and <see cref="SubMenu{TMsg}"/> calls inside its <c>using</c> block.
+    /// Put <see cref="MenuItemCore{TMsg}">MenuItem</see>, <see cref="MenuCheckCore{TMsg}">MenuCheck</see>,
+    /// <see cref="MenuHeadingCore{TMsg}">MenuHeading</see>, <see cref="MenuSeparator{TMsg}"/>, and
+    /// <see cref="SubMenuCore{TMsg}">SubMenu</see> calls inside its <c>using</c> block.
     /// </summary>
     private static Element<TMsg> ContextMenuCore<TMsg>(
         Ui<TMsg> ui,

@@ -334,7 +334,7 @@ public sealed partial class InboxPage : GalleryView
         {
             ColorF dot = unread ? Colors.Accent : ColorF.Transparent;
             Box().Decorative().Size(7).Fill(dot).Radius(3.5f);
-            Avatar(Format($"{MailFirst[first]} {MailLast[last]}"), tone, 36, AvatarLook.Soft).Decorative();
+            Avatar($"{MailFirst[first]} {MailLast[last]}", tone, 36, AvatarLook.Soft).Decorative();
 
             using (Column().Decorative().Grow().Gap(3))
             {
@@ -442,7 +442,7 @@ public sealed partial class InboxPage : GalleryView
                     .FontSize(Look.Heading + 2).Bold().Wrap().LineHeight(1.25f);
                 using (Row().FillWidth().Gap(12).ItemsCenter())
                 {
-                    Avatar(Format($"{MailFirst[first]} {MailLast[last]}"), tone, 40, AvatarLook.Soft).Decorative();
+                    Avatar($"{MailFirst[first]} {MailLast[last]}", tone, 40, AvatarLook.Soft).Decorative();
 
                     using (Column().Share().Gap(2))
                     {

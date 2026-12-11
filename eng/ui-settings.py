@@ -225,6 +225,39 @@ QUIET = [
     ("Table", "TableState state, int count", "state, count"),
 ]
 
+HANDLER = '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> '
+# A formatted twin of a call: its declaration and forward, and the call it twins, whose docs it shows.
+TWINS = {}
+
+
+def with_formatted(calls):
+    """
+    Each call taking one text as ReadOnlySpan<char>, and a twin taking $"..." straight, as Text does:
+    MenuItem($"Add {word}", ...) formats into the render's own text where it needed Format($"...") before. A call
+    taking two texts (MessageBox's title and text) keeps Format, since one render's text holds one being formatted.
+    """
+    result = []
+    for call in calls:
+        result.append(call)
+        name, declaration, forward, *rest = call
+        parts = split_parameters(declaration)
+        texts = [part for part in parts if part.startswith("ReadOnlySpan<char> ")]
+        if name in ("Text", "Span") or len(texts) != 1 or "=" in texts[0]:
+            continue
+        text = texts[0].split()[1]
+        twin_declaration = ", ".join(HANDLER + text if part == texts[0] else part for part in parts)
+        twin_forward = ", ".join(
+            f"Format(ref {text})" if arg == text else arg for arg in split_parameters(forward))
+        TWINS[(name, twin_declaration)] = (declaration, forward)
+        result.append((name, twin_declaration, twin_forward, *rest))
+    return result
+
+
+def cref_source(name, declaration, forward):
+    """The declaration and forward a call's docs are found from: a formatted twin's are its call's."""
+    return TWINS.get((name, declaration), (declaration, forward))
+
+
 CALLER = ('[CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0, '
           '[CallerMemberName] string callerMember = ""')
 # The same, a parameter a line, for QuietFields, whose lines would run past 120 columns.
@@ -343,8 +376,9 @@ def main():
     write("public sealed partial class Ui<TMsg>")
     write("{")
     caller = split_parameters(CALLER)
-    primitive_calls = [c for c in CALLS if c[0] not in COMPONENT_NAMES]
-    component_calls = [c for c in CALLS if c[0] in COMPONENT_NAMES]
+    calls = with_formatted(CALLS)
+    primitive_calls = [c for c in calls if c[0] not in COMPONENT_NAMES]
+    component_calls = [c for c in calls if c[0] in COMPONENT_NAMES]
     for name, declaration, forward, opens, *finish in primitive_calls:
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
@@ -353,7 +387,7 @@ def main():
         parameters += caller
         core_args = (forward + ", " if forward else "") + "callerFile, callerLine, callerMember"
         # Kept to 120 columns: the file's own usings name VectorPath, and a call made once needs no parameter types.
-        cref = core_cref(name, declaration, forward)
+        cref = core_cref(name, *cref_source(name, declaration, forward))
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>'):
             cref = cref.replace("GpuCs.Imaging.", "")
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [call[0] for call in CALLS].count(name) == 1:
@@ -502,12 +536,13 @@ def write_components(root, calls):
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = ["this Ui<TMsg> ui"]
-        parameters += split_parameters(declaration)
+        parameters += [part.replace('Argument("")', 'Argument("ui")') for part in split_parameters(declaration)]
         parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}"
                        for setting, type_, _ in settings]
         parameters += CALLER_PARTS
-        core_args = "ui, " + forward + (", " if forward else "") + "callerFile, callerLine, callerMember"
-        cref = component_core_cref(name, declaration, forward).replace("GpuCs.Imaging.", "")
+        core_args = "ui, " + forward.replace("Format(ref", "ui.Format(ref") + (", " if forward else "")
+        core_args += "callerFile, callerLine, callerMember"
+        cref = component_core_cref(name, *cref_source(name, declaration, forward)).replace("GpuCs.Imaging.", "")
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [c[0] for c in calls].count(name) == 1:
             cref = f"{name}Core{{TMsg}}"
         write_inheritdoc(w, cref)
@@ -580,7 +615,7 @@ def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usi
         args += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]
         is_component = name in COMPONENT_NAMES
         owner = "UiComponents" if is_component else f"Ui{{{msg_type}}}"
-        cref = host_cref(owner, name, declaration, settings, is_component)
+        cref = host_cref(owner, name, cref_source(name, declaration, forward)[0], settings, is_component)
         if not is_component:
             cref = cref.replace("TMsg", msg_type)
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [c[0] for c in calls].count(name) == 1:

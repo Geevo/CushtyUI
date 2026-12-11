@@ -431,7 +431,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
                     MenuItem("No suggestions", CloseContextMenuCommand).Disabled();
                 }
 
-                MenuItem(Format($"Add “{misspelling.Word}” to dictionary"), LearnCommand);
+                MenuItem($"Add “{misspelling.Word}” to dictionary", LearnCommand);
                 MenuItem("Ignore", IgnoreCommand);
                 MenuSeparator();
             }

@@ -361,6 +361,20 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                     when append.Arguments.Length > 0 => append.Arguments[0].Value,
                 _ => null,
             };
+            if (part is IInterpolatedStringAppendOperation
+                {
+                    AppendCall: IInvocationOperation { TargetMethod: { IsGenericMethod: true } formatted },
+                }
+                && MakesAString(formatted.TypeArguments[0]))
+            {
+                string value = $"{part.Syntax} in $\"...\" passed to {call.TargetMethod.Name}";
+                string fix = $"it's {KindMakingAString(formatted.TypeArguments[0])}; put the values it's made of in "
+                    + "the holes and they are formatted into the render's own text, or keep a string made when it "
+                    + "changes";
+                context.ReportDiagnostic(Diagnostic.Create(StringEachRender, part.Syntax.GetLocation(), value, fix));
+                continue;
+            }
+
             while (hole is IConversionOperation conversion)
             {
                 hole = conversion.Operand;
@@ -379,6 +393,41 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(StringEachRender, made.Syntax.GetLocation(), what, how));
         }
     }
+
+    // A value the text handler formats through its ToString, where that builds a string each time: a record's, a
+    // tuple's and an anonymous type's, and a struct's with no ToString of its own (boxed to call object's). A class's
+    // own ToString may return a kept string, and a number or a date formats into the text itself.
+    private static bool MakesAString(ITypeSymbol type)
+    {
+        if (type is not INamedTypeSymbol named
+            || type.SpecialType is SpecialType.System_String or SpecialType.System_Char or SpecialType.System_Boolean
+            || type.TypeKind == TypeKind.Enum
+            || type.AllInterfaces.Any(face => face.ToDisplayString() == "System.ISpanFormattable"))
+        {
+            return false;
+        }
+
+        if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        {
+            return MakesAString(named.TypeArguments[0]);
+        }
+
+        return named.IsRecord || named.IsTupleType || named.IsAnonymousType
+            || (named.IsValueType && !OwnToString(named));
+    }
+
+    private static bool OwnToString(INamedTypeSymbol type) =>
+        type.GetMembers("ToString").OfType<IMethodSymbol>().Any(method => method.Parameters.Length == 0);
+
+    private static string KindMakingAString(ITypeSymbol type) => type switch
+    {
+        INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable =>
+            KindMakingAString(nullable.TypeArguments[0]),
+        INamedTypeSymbol { IsRecord: true } => "a record, whose ToString builds a string each call",
+        INamedTypeSymbol { IsTupleType: true } => "a tuple, whose ToString builds a string each call",
+        INamedTypeSymbol { IsAnonymousType: true } => "an anonymous type, whose ToString builds a string each call",
+        _ => "a struct with no ToString of its own, boxed to call object's",
+    };
 
     private static void Invocation(OperationAnalysisContext context, Types types)
     {

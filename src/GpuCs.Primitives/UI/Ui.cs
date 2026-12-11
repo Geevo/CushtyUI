@@ -4353,6 +4353,43 @@ internal static class ElementIds
     }
 }
 
+/// <summary>An enum type's names by value, read once: a hole holding one writes its name, not boxing it.</summary>
+internal static class EnumNames<T>
+{
+    private static readonly ulong[] Values = Read(out Names);
+    private static readonly string[] Names;
+
+    public static string? Name(T value)
+    {
+        ulong bits = Bits(value);
+        int at = Array.IndexOf(Values, bits);
+        return at < 0 ? null : Names[at];
+    }
+
+    private static ulong Bits(T value) => Unsafe.SizeOf<T>() switch
+    {
+        1 => Unsafe.As<T, byte>(ref value),
+        2 => Unsafe.As<T, ushort>(ref value),
+        4 => Unsafe.As<T, uint>(ref value),
+        _ => Unsafe.As<T, ulong>(ref value),
+    };
+
+    private static ulong[] Read(out string[] names)
+    {
+        names = Enum.GetNames(typeof(T));
+        Array values = Enum.GetValuesAsUnderlyingType(typeof(T));
+        ulong mask = Unsafe.SizeOf<T>() == 8 ? ulong.MaxValue : (1UL << (Unsafe.SizeOf<T>() * 8)) - 1;
+        var bits = new ulong[values.Length];
+        for (int i = 0; i < bits.Length; i++)
+        {
+            object number = values.GetValue(i)!;
+            bits[i] = number is ulong unsigned ? unsigned : (ulong)Convert.ToInt64(number) & mask;
+        }
+
+        return bits;
+    }
+}
+
 /// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>
 [InterpolatedStringHandler]
 public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
@@ -4395,6 +4432,14 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public readonly void AppendFormatted<T>(T value, string? format)
     {
+        // An enum is ISpanFormattable but boxed to be formatted through it, 24 B a hole: a named value is written
+        // from its type's names, kept once. A combination of flags or a number with no name goes on as before.
+        if (typeof(T).IsEnum && format == null && EnumNames<T>.Name(value) is string name)
+        {
+            _ui.AppendChars(name);
+            return;
+        }
+
         // Value types implementing ISpanFormattable (numbers, dates, ...) format without boxing.
         if (value is ISpanFormattable)
         {

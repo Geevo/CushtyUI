@@ -126,7 +126,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                     Fact(2, "Goes past by", Format($"{_overshoot * 100:0}%"));
                 }
 
-                Text(Format($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})"))
+                Text($"new SpringSpec({_duration.Value:0.00}, {_bounce.Value:0.00})")
                     .PadX(10).PadY(6)
                     .Fill(Colors.Hover).Radius(8).Small().Muted();
             }
@@ -170,7 +170,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                         .LinearGradient(Colors.Accent, Look.Partner(_app.Accent), 135)
                         .Shadow(0, 6, 18, Colors.Accent.WithAlpha(0.4f))
                         .Animate(spec);
-                    Text(Format($"{_sends} sent")).Decorative()
+                    Text($"{_sends} sent").Decorative()
                         .Small().Muted().Pin(Align.Start, Align.Start, 16, 14);
                 }
 

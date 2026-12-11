@@ -41,6 +41,93 @@ public class TextFormatTests
         await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
     }
 
+    // A control taking one text takes $"..." as Text does, on a page and on a Ui, formatted into the render's text
+    // with nothing allocated: MenuItem($"Add {word}") needed Format($"...") round it.
+    private sealed class FilesPage : ComponentApp<Msg>
+    {
+        public int Files = 3;
+
+        public void Rerender() => Invalidate();
+
+        protected override void Render()
+        {
+            Button($"Save {Files} files", Msg.Inner);
+            using (Menu())
+            {
+                MenuItem($"Remove {Files} files", Msg.Inner);
+            }
+
+            CurrentUi.Checkbox($"Keep {Files} copies", true, Msg.Inner);
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AControlTakesFormattedTextWithNothingAllocated()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FilesPage();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Find("Save 3 files").Role).IsEqualTo(Role.Button);
+        await Assert.That(host.Find("Remove 3 files").Role).IsEqualTo(Role.MenuItem);
+        await Assert.That(host.Find("Keep 3 copies").Role).IsEqualTo(Role.Checkbox);
+        app.Files = 12;
+        for (int i = 0; i < 5; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
+        await Assert.That(host.Find("Remove 12 files").Role).IsEqualTo(Role.MenuItem);
+        long before = host.AllocatedBytes;
+        for (int i = 0; i < 20; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
+        await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
+    }
+
+    // An enum in a hole is written as its name, as ToString would, with nothing allocated: it was boxed to be
+    // formatted, 24 B a hole a render.
+    [Test]
+    public async Task AnEnumInAHoleIsItsNameWithNothingAllocated()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        DayOfWeek day = DayOfWeek.Tuesday;
+        var size = (FileAccess)9; // not a name: written as its number, as ToString does
+        var app = new SceneApp(ui => ui.Text($"Open {day}, {size}").Id(1));
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Semantics().Any(node => node.Name == "Open Tuesday, 9")).IsTrue();
+        day = DayOfWeek.Saturday;
+        size = FileAccess.ReadWrite;
+        for (int i = 0; i < 5; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
+        await Assert.That(host.Semantics().Any(node => node.Name == "Open Saturday, ReadWrite")).IsTrue();
+        long before = host.AllocatedBytes;
+        for (int i = 0; i < 20; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
+        await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
+    }
+
     // Text with a culture of the app's own formats each hole for it, a date's day and month names and a number's
     // separators, with nothing allocated, where {date.ToString(format, culture)} in a hole makes a string each render.
     [Test]
