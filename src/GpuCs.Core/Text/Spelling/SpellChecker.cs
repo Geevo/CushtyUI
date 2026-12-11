@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace GpuCs.Text;
@@ -28,9 +29,10 @@ public interface ISpellChecker
 
 /// <summary>
 /// Checks spelling with the Hunspell dictionaries the desktop already has (<c>/usr/share/hunspell</c>,
-/// <c>/usr/share/myspell</c>) and any folder the app adds, so an app can ship its own on any OS. With several
-/// languages chosen, a word is wrong only when every dictionary says so. Words the person adds go in
-/// <see cref="LearnedWordsFile"/>; ignored words last until the app closes.
+/// <c>/usr/share/myspell</c>) and any folder the app adds, so an app can ship its own on any OS. On Windows, which
+/// keeps no Hunspell files, a language with none is checked by Windows' own spelling service (the languages Settings ›
+/// Language has installed). With several languages chosen, a word is wrong only when every dictionary says so. Words
+/// the person adds go in <see cref="LearnedWordsFile"/>; ignored words last until the app closes.
 /// </summary>
 public sealed class SpellChecker : ISpellChecker
 {
@@ -43,6 +45,9 @@ public sealed class SpellChecker : ISpellChecker
     private readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> _learnedLookup, _ignoredLookup;
     private string _wordChars = "'’";
     private string[] _languages = [];
+    private volatile string[] _systemLanguages = [];       // Windows: the languages with no Hunspell file
+    private string[]? _systemMadeFor;
+    private WindowsSpelling[] _system = [];
     private int _version;
     private Task? _loading;
 
@@ -75,8 +80,8 @@ public sealed class SpellChecker : ISpellChecker
     }
 
     /// <summary>
-    /// The language of the session (<c>LANGUAGE</c>, <c>LC_ALL</c>, <c>LC_MESSAGES</c>, <c>LANG</c>), as "en_GB";
-    /// "en_US" if none is set.
+    /// The language of the session (<c>LANGUAGE</c>, <c>LC_ALL</c>, <c>LC_MESSAGES</c>, <c>LANG</c>), as "en_GB"; on
+    /// Windows, where none is set, its display language; "en_US" otherwise.
     /// </summary>
     public static string SystemLanguage()
     {
@@ -99,6 +104,12 @@ public sealed class SpellChecker : ISpellChecker
             {
                 return first.Replace('-', '_');
             }
+        }
+
+        string culture = CultureInfo.CurrentUICulture.Name;
+        if (OperatingSystem.IsWindows() && culture.Length >= 2)
+        {
+            return culture.Replace('-', '_');
         }
 
         return "en_US";
@@ -201,11 +212,17 @@ public sealed class SpellChecker : ISpellChecker
     public void Load()
     {
         var list = new List<HunspellDictionary>();
+        var system = new List<string>();
         foreach (string lang in _languages)
         {
             string? basePath = Find(lang);
             if (basePath == null)
             {
+                if (OperatingSystem.IsWindows())
+                {
+                    system.Add(lang);
+                }
+
                 continue;
             }
 
@@ -237,6 +254,7 @@ public sealed class SpellChecker : ISpellChecker
 
         _wordChars = chars.ToString();
         _dictionaries = [.. list];
+        _systemLanguages = [.. system];
         IsLoaded = true;
         Interlocked.Increment(ref _version);
         Changed?.Invoke();
@@ -262,7 +280,8 @@ public sealed class SpellChecker : ISpellChecker
     {
         scoped ReadOnlySpan<char> word = input;
         HunspellDictionary[] dicts = _dictionaries;
-        if (dicts.Length == 0 || word.IsEmpty)
+        WindowsSpelling[] system = SystemCheckers();
+        if ((dicts.Length == 0 && system.Length == 0) || word.IsEmpty)
         {
             return true;
         }
@@ -293,7 +312,44 @@ public sealed class SpellChecker : ISpellChecker
             }
         }
 
+        foreach (WindowsSpelling checker in system)
+        {
+            if (checker.Check(word))
+            {
+                return true;
+            }
+        }
+
         return false;
+    }
+
+    // Windows' checkers for the languages with no Hunspell file, made on the thread that checks (the app's, which COM
+    // ties them to) when first asked after a load, and again only when a load changes the languages.
+    private WindowsSpelling[] SystemCheckers()
+    {
+        string[] languages = _systemLanguages;
+        if (!OperatingSystem.IsWindows() || ReferenceEquals(languages, _systemMadeFor))
+        {
+            return _system;
+        }
+
+        foreach (WindowsSpelling old in _system)
+        {
+            old.Dispose();
+        }
+
+        var made = new List<WindowsSpelling>();
+        foreach (string language in languages)
+        {
+            if (WindowsSpelling.TryCreate(language) is { } checker)
+            {
+                made.Add(checker);
+            }
+        }
+
+        _system = [.. made];
+        _systemMadeFor = languages;
+        return _system;
     }
 
     // "Gpucs" at the start of a sentence is right if "gpucs" was learned.
@@ -312,8 +368,9 @@ public sealed class SpellChecker : ISpellChecker
     public string[] Suggest(ReadOnlySpan<char> word, int max = 5)
     {
         HunspellDictionary[] dicts = _dictionaries;
+        WindowsSpelling[] system = SystemCheckers();
         string plain = word.ToString().Replace('’', '\'');
-        if (dicts.Length == 1)
+        if (dicts.Length == 1 && system.Length == 0)
         {
             return Typographic(dicts[0].Suggest(plain, max), word);
         }
@@ -322,6 +379,11 @@ public sealed class SpellChecker : ISpellChecker
         foreach (HunspellDictionary dictionary in dicts)
         {
             lists.Add(dictionary.Suggest(plain, max));
+        }
+
+        foreach (WindowsSpelling checker in system)
+        {
+            lists.Add(checker.Suggest(plain, max));
         }
 
         var all = new List<string>();

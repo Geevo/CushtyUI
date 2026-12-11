@@ -76,6 +76,61 @@ public class FontLibraryTests
         await Assert.That(glyphs[0].Advance).IsEqualTo(glyphs[1].Advance);
     }
 
+    // A chat app draws its UI in Inter Variable at 440 and medium labels at 530; gpu-cs loaded one static face a font
+    // id, so the port used Inter's 400 and 500 files. A variable file named twice at two weights is two faces, each
+    // shaped and drawn at its weight: here Noto Sans Hebrew's axis, 400 to 700.
+    [Test]
+    public async Task AVariableFontIsDrawnAtTheWeightItsGiven()
+    {
+        string hebrew = Path.Combine(FontDir, "NotoSansHebrew.ttf");
+        var files = new UiFontFiles { Regular = hebrew, Bold = hebrew, Weight = 400, BoldWeight = 700 };
+        using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        var glyphs = new ShapedGlyph[8];
+        int count = shaper.Shape("\u05E9\u05DC\u05D5\u05DD", FontId.Regular, 32, ref glyphs);
+        float regularWidth = Width(glyphs, count);
+        int regularInk = Ink(raster, FontId.Regular, glyphs[0].Glyph);
+        count = shaper.Shape("\u05E9\u05DC\u05D5\u05DD", FontId.Bold, 32, ref glyphs);
+        float boldWidth = Width(glyphs, count);
+        int boldInk = Ink(raster, FontId.Bold, glyphs[0].Glyph);
+        await Assert.That(boldWidth).IsGreaterThan(regularWidth + 1);
+        await Assert.That(boldInk).IsGreaterThan(regularInk * 6 / 5);
+
+        // Past the axis's end, the weight is its end.
+        using var held = new FontLibrary();
+        FontId heaviest = held.Add(hebrew, weight: 700);
+        FontId past = held.Add(hebrew, weight: 950);
+        using FreeTypeRasterizer heldRaster = held.CreateRasterizer();
+        await Assert.That(Ink(heldRaster, past, glyphs[0].Glyph)).IsEqualTo(Ink(heldRaster, heaviest, glyphs[0].Glyph));
+    }
+
+    private static float Width(ShapedGlyph[] glyphs, int count)
+    {
+        float width = 0;
+        for (int i = 0; i < count; i++)
+        {
+            width += glyphs[i].Advance;
+        }
+
+        return width;
+    }
+
+    private static int Ink(FreeTypeRasterizer raster, FontId font, uint glyph)
+    {
+        raster.TryRasterize(font, glyph, 48, 0, out GlyphImage image);
+        int ink = 0;
+        for (int y = 0; y < image.Height; y++)
+        {
+            for (int x = 0; x < image.Width; x++)
+            {
+                ink += image.Pixels[(y * image.Pitch) + x];
+            }
+        }
+
+        return ink;
+    }
+
     // How far right the ink of a glyph's top row starts against its bottom row's, in pixels.
     private static int Lean(FreeTypeRasterizer raster, FontId font, uint glyph)
     {

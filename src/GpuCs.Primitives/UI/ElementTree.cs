@@ -233,6 +233,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Busy;               // what it holds is still loading
         public bool Scrim;              // a dialog's scrim: placed over the whole window
         public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
+        public bool DismissOnScrim;     // a press outside the dialog sends its dismiss message
         public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
         public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
         public bool HasProgress;
@@ -1134,6 +1135,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             node.Scrim = desc.Scrim;
             node.Modal = desc.Modal;
+            node.DismissOnScrim = desc.DismissOnScrim;
             node.DialogTop = desc.DialogTop;
             node.Disabled = disabled;
             node.Inert = inert;
@@ -7675,20 +7677,32 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// in a menu that stays open (a submenu's parent), or outside a popup placed at a point (a context menu), so a
     /// right click on another row opens that row's menu and a left click selects it, as a file manager's do. A press
     /// outside a popup beside its opener (a menu button's, a menu bar's) only closes it, or the opener would open it
-    /// again. Dialogs are never closed from outside. With <paramref name="rightClickGoesOn"/>, a right click outside
-    /// any menu goes on too, as on Windows: a right click doesn't open a menu's opener.
+    /// again. A dialog is closed from outside only with <c>DismissOnScrim</c>. With
+    /// <paramref name="rightClickGoesOn"/>, a right click outside any menu goes on too, as on Windows: a right click
+    /// doesn't open a menu's opener. A <paramref name="wheel"/> outside closes a menu but never a dialog.
     /// </summary>
-    public bool TryDismissOutside(int hitVisualId, out TMsg message, out bool goesOn, bool rightClickGoesOn = false)
+    public bool TryDismissOutside(
+        int hitVisualId, out TMsg message, out bool goesOn, bool rightClickGoesOn = false, bool wheel = false)
     {
         message = default;
         goesOn = false;
         int overlay = TopDismissible();
-        if (overlay < 0 || _nodes[overlay].Modal)
+        if (overlay < 0)
         {
             return false;
         }
 
         int hit = NodeOf(hitVisualId);
+        if (_nodes[overlay].Modal)
+        {
+            bool closes = !wheel
+                && _nodes[overlay].DismissOnScrim
+                && _nodes[overlay].HasDismiss
+                && !IsInside(hit, overlay);
+            message = closes ? _dismiss[overlay] : default;
+            return closes;
+        }
+
         if (IsInside(hit, overlay))
         {
             return false;

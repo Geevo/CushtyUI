@@ -2905,6 +2905,10 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     ty -= xform.LoopSpan * rect.Height * MathF.Sin(bouncePhase / 0.4f * MathF.PI);
                 }
             }
+            else if (xform.Loop == LoopKind.Shimmer)
+            {
+                // Lights the glyphs where they are (Shimmer); nothing moves.
+            }
             else if (xform.Loop == LoopKind.Sweep)
             {
                 // From wholly off the window's left to wholly off its right at SweepSpeed, then LoopPeriod's rest;
@@ -3844,6 +3848,58 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     }
 
     private int EmitGlyphs(
+        Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
+    {
+        int start = scene.QuadCount;
+        int emitted = EmitGlyphRun(scene, ref visual, ref frame, opacity, scale, time);
+        bool shimmers = visual.Xf != 0
+            && _xforms[visual.Xf - 1].Loop == LoopKind.Shimmer
+            && _xforms[visual.Xf - 1].LoopPeriod > 0;
+        if (shimmers)
+        {
+            Shimmer(scene.WritableQuads[start..], visual.FontSize, _xforms[visual.Xf - 1], time);
+        }
+
+        return emitted;
+    }
+
+    // A light 4 em wide crossing the words once a period, from wholly before the first glyph to wholly past the last
+    // (not the text's box, which may be wider): each glyph is faded to the rest's level by how far its middle is from
+    // the light's, smoothly to none at the light's edge.
+    private static void Shimmer(Span<QuadPrimitive> glyphs, float fontSize, in Xform xform, double time)
+    {
+        float start = float.MaxValue, end = float.MinValue;
+        foreach (ref readonly QuadPrimitive glyph in glyphs)
+        {
+            if (IsGlyph(glyph))
+            {
+                start = MathF.Min(start, glyph.Bounds.X);
+                end = MathF.Max(end, glyph.Bounds.X + glyph.Bounds.Z);
+            }
+        }
+
+        float rest = xform.LoopFrom > 0 ? xform.LoopFrom : 0.45f;
+        float reach = MathF.Max(fontSize * 2, 12);
+        double cycles = time / xform.LoopPeriod;
+        float phase = (float)(cycles - Math.Floor(cycles));
+        float light = start - reach + (phase * (end - start + (reach * 2)));
+        foreach (ref QuadPrimitive glyph in glyphs)
+        {
+            if (!IsGlyph(glyph))
+            {
+                continue;
+            }
+
+            float distance = MathF.Abs(glyph.Bounds.X + (glyph.Bounds.Z / 2) - light) / reach;
+            float lit = distance < 1 ? 0.5f * (1 + MathF.Cos(distance * MathF.PI)) : 0;
+            glyph.Opacity *= rest + ((1 - rest) * lit);
+        }
+    }
+
+    private static bool IsGlyph(in QuadPrimitive quad) =>
+        quad.Kind is QuadPrimitive.KindGlyph or QuadPrimitive.KindColorGlyph;
+
+    private int EmitGlyphRun(
         Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
     {
         ref Channels tracks = ref _tracks[visual.TrackSlot];

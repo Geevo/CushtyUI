@@ -1557,7 +1557,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 {
                     HideTooltip(ui);
                     if (!tree.CloseSelectOutside(ui.HitTest(platformEvent.X, platformEvent.Y))
-                        && tree.TryDismissOutside(ui.HitTest(platformEvent.X, platformEvent.Y), out TMsg dismiss))
+                        && tree.TryDismissOutside(
+                            ui.HitTest(platformEvent.X, platformEvent.Y), out TMsg dismiss, out _, wheel: true))
                     {
                         Dispatch(ui, dismiss); // a select's list or a picker closes itself; a menu is told to
                     }

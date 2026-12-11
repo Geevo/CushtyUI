@@ -223,6 +223,32 @@ public class SpellingTests
         await Assert.That(First("ofice")).IsEqualTo("office");
     }
 
+    // Windows keeps its dictionaries in its spelling service, not as Hunspell files, so a chat app's composer underlined
+    // nothing there. A language with no file is checked by the service, a check allocating nothing.
+    [Test]
+    public async Task OnWindowsALanguageWithNoDictionaryFileIsCheckedByTheSystem()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var checker = new SpellChecker("en_US");
+        checker.Load();
+        await Assert.That(checker.Dictionaries.Count).IsEqualTo(0);
+        await Assert.That(checker.Check("receive")).IsTrue();
+        await Assert.That(checker.Check("recieve")).IsFalse();
+        await Assert.That(checker.Suggest("recieve")).Contains("receive");
+        checker.Learn("gpucs");
+        await Assert.That(checker.Check("gpucs")).IsTrue();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        bool right = checker.Check("receive") && !checker.Check("recieve");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(right).IsTrue();
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
     [Test]
     public async Task SeveralLanguagesAcceptEitherAndTakeTurnsSuggesting()
     {

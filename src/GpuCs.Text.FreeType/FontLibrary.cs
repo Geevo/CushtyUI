@@ -12,7 +12,58 @@ public sealed unsafe class FontLibrary : IDisposable
 {
     internal readonly record struct FontData(
         nint Blob, nint Data, int Length, int FaceIndex, string Path, bool Fallback, bool Emoji = false,
-        bool NoLigatures = false, bool Oblique = false);
+        bool NoLigatures = false, bool Oblique = false, float Weight = 0);
+
+    // 'wght', a variable font's weight axis.
+    private const uint WeightAxis = ('w' << 24) | ('g' << 16) | ('h' << 8) | 't';
+
+    // Sets a HarfBuzz font of a variable face to its weight, so the advances it shapes are the weight's.
+    internal static void Vary(nint font, float weight)
+    {
+        if (weight > 0)
+        {
+            var variation = new HarfBuzzVariation { Tag = WeightAxis, Value = weight };
+            HB.hb_font_set_variations(font, &variation, 1);
+        }
+    }
+
+    // Sets a FreeType face of a variable font to its weight, the other axes at their defaults; the weight is held
+    // within the axis's range. A face with no weight axis is left as it is.
+    internal static void Vary(nint freeType, FT_FaceRec* face, float weight)
+    {
+        FT_MM_Var* master;
+        if (weight <= 0 || FT.FT_Get_MM_Var(face, &master) != 0)
+        {
+            return;
+        }
+
+        int count = (int)Math.Min(master->NumAxis, 16);
+        Span<CLong> coordinates = stackalloc CLong[count];
+        bool found = false;
+        for (int axis = 0; axis < count; axis++)
+        {
+            FT_Var_Axis info = master->Axis[axis];
+            nint value = info.Default.Value;
+            if ((uint)info.Tag.Value == WeightAxis)
+            {
+                var fixedWeight = (nint)MathF.Round(weight * 65536);
+                value = Math.Clamp(fixedWeight, info.Minimum.Value, info.Maximum.Value);
+                found = true;
+            }
+
+            coordinates[axis] = new CLong(value);
+        }
+
+        if (found)
+        {
+            fixed (CLong* values = coordinates)
+            {
+                FT.FT_Set_Var_Design_Coordinates(face, (uint)count, values);
+            }
+        }
+
+        FT.FT_Done_MM_Var(freeType, master);
+    }
 
     private FontData[] _fonts = new FontData[8];
     private int _count;
@@ -52,10 +103,13 @@ public sealed unsafe class FontLibrary : IDisposable
     /// the font's ligatures and contextual alternates off, as a code editor shows <c>&lt;=</c> and <c>=&gt;</c> as
     /// typed in a programming font that joins them (JetBrains Mono, Fira Code); the same file added both ways is two
     /// fonts. <paramref name="oblique"/> slants it as an italic would lean, for a family with no italic of its own
-    /// (Noto Sans Mono): the same file added both ways is two fonts.
+    /// (Noto Sans Mono): the same file added both ways is two fonts. <paramref name="weight"/> draws a variable font at
+    /// that weight (Inter at 440), held within the font's range; 0 is its default, and a font without a weight axis
+    /// ignores it.
     /// </summary>
-    public FontId Add(string path, int faceIndex = 0, bool ligatures = true, bool oblique = false) =>
-        AddCore(path, faceIndex, fallback: false, noLigatures: !ligatures, oblique: oblique) is int id and >= 0
+    public FontId Add(string path, int faceIndex = 0, bool ligatures = true, bool oblique = false, float weight = 0) =>
+        AddCore(path, faceIndex, fallback: false, noLigatures: !ligatures, oblique: oblique, weight: weight)
+            is int id and >= 0
             ? new FontId(id)
             : throw new FileNotFoundException("Font not found or empty.", path);
 
@@ -80,7 +134,8 @@ public sealed unsafe class FontLibrary : IDisposable
         bool emoji = false,
         bool noLigatures = false,
         bool oblique = false,
-        bool reuse = true)
+        bool reuse = true,
+        float weight = 0)
     {
         lock (_gate)
         {
@@ -89,7 +144,8 @@ public sealed unsafe class FontLibrary : IDisposable
                 bool same = _fonts[i].Path == path
                     && _fonts[i].FaceIndex == faceIndex
                     && _fonts[i].NoLigatures == noLigatures
-                    && _fonts[i].Oblique == oblique;
+                    && _fonts[i].Oblique == oblique
+                    && _fonts[i].Weight == weight;
                 if (same)
                 {
                     // Only the shaper (the thread calling this) reads Emoji; the other fields are unchanged.
@@ -124,7 +180,7 @@ public sealed unsafe class FontLibrary : IDisposable
             }
 
             _fonts[_count] = new FontData(
-                blob, (nint)data, (int)length, faceIndex, path, fallback, emoji, noLigatures, oblique);
+                blob, (nint)data, (int)length, faceIndex, path, fallback, emoji, noLigatures, oblique, weight);
             Volatile.Write(ref _count, _count + 1);
             return _count - 1;
         }
@@ -162,10 +218,12 @@ public sealed unsafe class FontLibrary : IDisposable
             ?? bold;
         string monospace = Pick("GPUCS_FONT_MONO", app?.Monospace) ?? FirstExisting(MonospaceCandidates) ?? regular;
         var library = new FontLibrary();
-        library.Add(regular);
-        library.Add(bold);
-        library.Add(italic);
-        library.Add(boldItalic);
+        float weight = app?.Weight ?? 0;
+        float boldWeight = app?.BoldWeight ?? 0;
+        library.AddFace(regular, oblique: false, weight);
+        library.AddFace(bold, oblique: false, boldWeight);
+        library.AddFace(italic, oblique: false, weight);
+        library.AddFace(boldItalic, oblique: false, boldWeight);
         library.AddMonospace(
             monospace,
             Pick("GPUCS_FONT_MONO_BOLD", app?.MonospaceBold),
@@ -202,9 +260,9 @@ public sealed unsafe class FontLibrary : IDisposable
         AddFace(boldItalic ?? bold, oblique: boldItalic == null);
     }
 
-    private void AddFace(string path, bool oblique)
+    private void AddFace(string path, bool oblique, float weight = 0)
     {
-        if (AddCore(path, faceIndex: 0, fallback: false, oblique: oblique, reuse: false) < 0)
+        if (AddCore(path, faceIndex: 0, fallback: false, oblique: oblique, reuse: false, weight: weight) < 0)
         {
             throw new FileNotFoundException("Font not found or empty.", path);
         }
@@ -675,6 +733,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             _blobs[index] = HB.hb_blob_reference(data.Blob); // kept mapped until this shaper is disposed
             _faces[index] = HB.hb_face_create(_blobs[index], (uint)data.FaceIndex);
             _fonts[index] = HB.hb_font_create(_faces[index]);
+            FontLibrary.Vary(_fonts[index], data.Weight);
         }
 
         return _fonts[index];
@@ -1361,6 +1420,7 @@ public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
                 return null;
             }
 
+            FontLibrary.Vary(_freeType, loaded, data.Weight);
             _faces[index] = (nint)loaded;
             _blobs[index] = HB.hb_blob_reference(data.Blob); // FreeType reads the mapping: kept until this is disposed
         }
@@ -1595,6 +1655,15 @@ public sealed record UiFontFiles
     public string? Bold { get; init; }
     public string? Italic { get; init; }
     public string? BoldItalic { get; init; }
+
+    /// <summary>
+    /// The regular and italic faces' weight where they are a variable font (440 for Inter, say), held
+    /// within the font's range; 0 is the font's own. The bold may then be the same file at <see cref="BoldWeight"/>.
+    /// </summary>
+    public float Weight { get; init; }
+
+    /// <summary>The bold and bold italic faces' weight where they are a variable font; 0 is the font's own.</summary>
+    public float BoldWeight { get; init; }
 
     /// <summary>The monospace face, id 4 (<see cref="FontId.Monospace"/>).</summary>
     public string? Monospace { get; init; }

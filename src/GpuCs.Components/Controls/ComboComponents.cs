@@ -419,7 +419,8 @@ public static partial class UiComponents
             .MaxWidth(width)
             .Pad(6)
             .Gap(4)
-            .OnDismiss(close);
+            .OnDismiss(close)
+            .DismissOnScrim();
         using (dialog)
         {
             using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: "Search commands")

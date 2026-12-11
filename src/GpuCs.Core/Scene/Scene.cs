@@ -38,6 +38,9 @@ public sealed class Scene
 
     public ReadOnlySpan<QuadPrimitive> Quads => _quads.AsSpan(0, QuadCount);
 
+    // The quads added so far, to change after they're added (a shimmer's glyphs).
+    internal Span<QuadPrimitive> WritableQuads => _quads.AsSpan(0, QuadCount);
+
     /// <summary>Transforms quads refer to by index; index 0 is the identity (no transform).</summary>
     public ReadOnlySpan<TransformPrimitive> Transforms => _transforms.AsSpan(0, _transformCount);
 

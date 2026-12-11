@@ -1021,6 +1021,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Sticky(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Sticky(bool on = true)
+    {
+        _element.Sticky(on);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.VirtualHeaders(int[], int, float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)
@@ -1493,6 +1501,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> DialogTop(float top)
     {
         _element.DialogTop(top);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.DismissOnScrim(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> DismissOnScrim(bool on = true)
+    {
+        _element.DismissOnScrim(on);
         return this;
     }
 

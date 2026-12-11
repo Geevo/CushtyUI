@@ -180,6 +180,12 @@ public enum LoopKind : byte
     /// <summary>Across the window from its left edge to its right at a steady pace, then a rest of the period's
     /// length; at the same place on every visual sweeping at once, so a skeleton's blocks shimmer as one.</summary>
     Sweep,
+
+    /// <summary>
+    /// A light through a text's glyphs, left to right once a period: the glyphs under it at the text's colour, the
+    /// rest faded to <c>from</c> of it (0.45 when 0), for "Working…" or "Thinking". It doesn't move the text.
+    /// </summary>
+    Shimmer,
 }
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>

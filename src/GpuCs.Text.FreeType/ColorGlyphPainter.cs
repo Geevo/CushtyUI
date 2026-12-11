@@ -157,6 +157,7 @@ internal sealed unsafe class ColorGlyphPainter : IDisposable
             if (FaceHasColor(face))
             {
                 _fonts[index] = HB.hb_font_create(face); // scale = units per em; coordinates in font units
+                FontLibrary.Vary(_fonts[index], data.Weight);
                 _faceColor[index] = 1;
             }
             else

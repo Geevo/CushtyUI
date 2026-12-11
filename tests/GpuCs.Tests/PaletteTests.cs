@@ -235,6 +235,30 @@ public class PaletteTests
         await Assert.That(app.Palette.IsOpen).IsFalse();
     }
 
+    // A chat app's palette closes on a press anywhere outside it; gpu-cs's dialog took every press on its scrim and
+    // did nothing with it, so the port drew its own palette as a popup. A dialog with DismissOnScrim sends its
+    // OnDismiss for a press outside, the palette's among them; a wheel there and a press inside leave it open.
+    [Test]
+    public async Task APressOutsideThePaletteClosesItAndGoesNoFurther()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PaletteApp();
+        using HeadlessHost host = Open(fonts, app);
+        host.Settle();
+        RectF opener = host.Find("Commands", Role.Button).Bounds;
+        host.Click("Commands", Role.Button);
+        host.Settle();
+        host.Click("Search commands", Role.ComboBox);
+        host.Wheel(790, 590, 0, -3);
+        host.Settle();
+        await Assert.That(app.Palette.IsOpen).IsTrue();
+
+        host.Click(opener.X + 5, opener.Y + 5);
+        host.Settle();
+        await Assert.That(app.Closes).IsEqualTo(1);
+        await Assert.That(app.Palette.IsOpen).IsFalse();
+    }
+
     [Test]
     public async Task WithNothingTypedTheCommandsTakenLatelyComeFirst()
     {

@@ -35,6 +35,7 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
 ```csharp
 // Program.cs. Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
 // Fonts = new UiFontFiles { Regular = "Fonts/Inter-Regular.ttf", Bold = "Fonts/Inter-SemiBold.ttf" }
+// A variable font at two weights: { Regular = inter, Bold = inter, Weight = 440, BoldWeight = 530 }
 var options = new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 };
 return DesktopHost.Run(new NotesApp(), options);
 
@@ -221,7 +222,9 @@ means the dialog's element (`click "Refund" button`).
   answers it). `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Left Right BelowEnd AboveEnd`). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
-  `.WindowDrag()`.
+  `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
+  .DismissOnScrim()` (the command palette does). A light through a text's glyphs, for "Working…":
+  `Text("Working").Loop(LoopKind.Shimmer, 2)`.
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
   `ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in

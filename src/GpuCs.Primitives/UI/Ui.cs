@@ -99,6 +99,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
+    public bool DismissOnScrim;     // DismissOnScrim(): a press on a dialog's scrim sends its OnDismiss
     public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide
                                     // span
     public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
@@ -3121,7 +3122,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Attaches a compositor-driven looping animation (<see cref="Compositing.LoopKind"/>) that runs on the GPU without
-    /// waking the app thread. Only draws frames while the element is on screen.
+    /// waking the app thread. Only draws frames while the element is on screen. A text's
+    /// <c>.Loop(LoopKind.Shimmer, 2)</c> runs a light through its glyphs.
     /// </summary>
     public Element<TMsg> Loop(Compositing.LoopKind kind, float period, float from = 0, float span = 0)
     {
@@ -4089,6 +4091,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> DialogTop(float top)
     {
         Desc.DialogTop = top;
+        return this;
+    }
+
+    /// <summary>
+    /// A press on a dialog's scrim, anywhere outside it, sends its <c>OnDismiss</c>, as a command palette or a picker
+    /// closes; the press goes no further. A dialog without it is closed only by Escape or its own buttons.
+    /// </summary>
+    public Element<TMsg> DismissOnScrim(bool on = true)
+    {
+        Desc.DismissOnScrim = on;
         return this;
     }
 

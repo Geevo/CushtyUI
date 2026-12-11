@@ -96,6 +96,36 @@ internal struct HarfBuzzGlyphPosition
     public int XAdvance, YAdvance, XOffset, YOffset, Var;
 }
 
+// A variable font's axes (FT_MM_Var and FT_Var_Axis).
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FT_MM_Var
+{
+    public uint NumAxis;
+    public uint NumDesigns;
+    public uint NumNamedStyles;
+    public FT_Var_Axis* Axis;
+    public void* NamedStyle;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FT_Var_Axis
+{
+    public byte* Name;
+    public CLong Minimum;
+    public CLong Default;
+    public CLong Maximum;
+    public CULong Tag;
+    public uint NameId;
+}
+
+// hb_variation_t: an axis by its tag and where on it.
+[StructLayout(LayoutKind.Sequential)]
+internal struct HarfBuzzVariation
+{
+    public uint Tag;
+    public float Value;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarfBuzzFontExtents
 {
@@ -136,6 +166,15 @@ internal static unsafe partial class FT
 
     [LibraryImport(Lib)]
     public static partial int FT_Done_Face(FT_FaceRec* face);
+
+    [LibraryImport(Lib)]
+    public static partial int FT_Get_MM_Var(FT_FaceRec* face, FT_MM_Var** master);
+
+    [LibraryImport(Lib)]
+    public static partial int FT_Done_MM_Var(nint library, FT_MM_Var* master);
+
+    [LibraryImport(Lib)]
+    public static partial int FT_Set_Var_Design_Coordinates(FT_FaceRec* face, uint count, CLong* coordinates);
 
     [LibraryImport(Lib)]
     public static partial int FT_Set_Char_Size(
@@ -189,6 +228,9 @@ internal static unsafe partial class HB
 
     [LibraryImport(Lib)]
     public static partial void hb_font_set_scale(nint font, int xScale, int yScale);
+
+    [LibraryImport(Lib)]
+    public static partial void hb_font_set_variations(nint font, HarfBuzzVariation* variations, uint length);
 
     [LibraryImport(Lib)]
     public static partial int hb_font_get_h_extents(nint font, HarfBuzzFontExtents* extents);
