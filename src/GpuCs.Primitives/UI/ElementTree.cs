@@ -6908,6 +6908,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private EditResult EditorKeyCore(in PlatformEvent keyEvent, ITextInputHost? host, double now)
     {
         _now = now;
+        // A chord with Alt is no edit (a word goes by Ctrl, or Command on a Mac): it goes on to the field's own keys and
+        // the window's shortcuts, Alt+Up to the app and not the caret. Ctrl+Alt is AltGr typing on Windows, which
+        // comes as text.
+        if ((keyEvent.Modifiers & KeyModifiers.Alt) != 0 && (FocusedEditor != null || FocusedRich != null))
+        {
+            return EditResult.None;
+        }
+
         TextEditor? editor = FocusedEditor;
         if (editor == null && FocusedRich != null)
         {

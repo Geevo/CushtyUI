@@ -172,4 +172,56 @@ public partial class WindowsFrameTests
         await Assert.That(WindowsFrame.IsDrag(BottomRight, window, corner)).IsTrue();
         await Assert.That(WindowsFrame.IsDrag(BottomRight, window, snap)).IsFalse();
     }
+
+    // A window with the system's frame was resized only when its edge was let go: Windows runs a loop of its own while
+    // an edge is dragged, and every message of such a window went straight to SDL, which doesn't render in that loop.
+    // Now its sizing runs the app at each step, as a frame of the app's own does, at the client size the drag proposes.
+    [Test]
+    public async Task AWindowWithTheSystemsFrameIsLaidOutAsItsEdgeIsDragged()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+            return;
+        }
+
+        const uint EnterSizeMove = 0x0231, ExitSizeMove = 0x0232, Sizing = 0x0214;
+        const int Right = 2;
+        Sdl3Window sdl;
+        try
+        {
+            sdl = new Sdl3Window("frame test", 640, 400, resizable: true, WindowFrame.System);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Skip.Test("no window: " + exception.Message);
+            return;
+        }
+
+        using (sdl)
+        {
+            nint window = sdl.NativeHandle;
+            GetWindowRect(window, out Rect outer);
+            GetClientRect(window, out Rect client);
+            var sizes = new List<(int Width, int Height)>();
+            Action<uint, int, int>? was = Sdl3Window.ModalSizing;
+            Sdl3Window.ModalSizing = (_, width, height) => sizes.Add((width, height));
+            try
+            {
+                SendMessage(window, EnterSizeMove, 0, 0);
+                SendSizing(window, Sizing, Right, outer with { Right = outer.Right + 100 });
+                SendMessage(window, ExitSizeMove, 0, 0);
+            }
+            finally
+            {
+                Sdl3Window.ModalSizing = was;
+            }
+
+            await Assert.That(sizes.Count).IsEqualTo(1);
+            await Assert.That(sizes[0]).IsEqualTo((client.Right + 100, client.Bottom));
+        }
+    }
+
+    private static unsafe void SendSizing(nint window, uint message, int edge, Rect proposed) =>
+        SendMessage(window, message, edge, (nint)(&proposed));
 }

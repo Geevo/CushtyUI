@@ -31,6 +31,7 @@ internal sealed class MenuApp : ComponentApp<MMsg>
     {
         Root.Pad(8).Gap(6);
         Shortcut(Keys.N, KeyModifiers.Ctrl, new MMsg(MAct.New));
+        Shortcut(Keys.Up, KeyModifiers.Alt, new MMsg(MAct.New)); // a chord with Alt is no edit: past a field
         Shortcut(Keys.A, KeyModifiers.Ctrl, new MMsg(MAct.SelectAll)); // a text field's own Ctrl+A wins
         using (Row().Gap(8))
         {
@@ -315,6 +316,10 @@ public class ContextMenuAndShortcutTests
             await Assert.That(app.Search.Text.ToString()).IsEqualTo("hello/");
             await Assert.That((app.Finds, app.SelectAlls, app.Saves)).IsEqualTo((3, 1, 3));
             await Assert.That(app.Search.Anchor).IsEqualTo(0); // Ctrl+A went to the field
+            int caret = app.Search.Caret;
+            host.Key(Keys.Up, KeyModifiers.Alt); // the window's, not the caret's
+            await Assert.That(app.News).IsEqualTo(2);
+            await Assert.That((app.Search.Anchor, app.Search.Caret)).IsEqualTo((0, caret));
             host.Key(Keys.Escape);
 
             // Disabled: its shortcut is off.
@@ -328,7 +333,7 @@ public class ContextMenuAndShortcutTests
             host.ContextClick("Message 7");
             host.Key(Keys.N, KeyModifiers.Ctrl);
             host.Key('/');
-            await Assert.That((app.News, app.Finds)).IsEqualTo((1, 3));
+            await Assert.That((app.News, app.Finds)).IsEqualTo((2, 3));
             host.Key(Keys.E);
             host.Settle();
             await Assert.That((app.Archives, app.LastArg, app.MenuFor)).IsEqualTo((1, 7, -1));

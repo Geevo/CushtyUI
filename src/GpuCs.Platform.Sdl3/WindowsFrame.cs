@@ -236,8 +236,11 @@ internal static unsafe partial class WindowsFrame
             return DefWindowProcW(window, message, wParam, lParam);
         }
 
-        // A window with the system's frame: only what is asked of every window, the rest is SDL's and Windows'.
-        if (!state.Custom && message != UiaGetObject && message != MessageNonClientDestroy)
+        // A window with the system's frame: only what is asked of every window, the rest is SDL's and Windows'. That
+        // includes running the app while Windows' loop for a drag of its edge runs, or it redraws only when let go.
+        bool everyWindow = message is UiaGetObject or MessageNonClientDestroy or MessageEnterSizeMove
+            or MessageExitSizeMove or MessageSizing or MessageSize;
+        if (!state.Custom && !everyWindow)
         {
             return CallWindowProcW(state.Previous, window, message, wParam, lParam);
         }
@@ -359,8 +362,12 @@ internal static unsafe partial class WindowsFrame
                     state.Pumping = true;
                     try
                     {
-                        int proposedWidth = proposed->Right - proposed->Left;
-                        int proposedHeight = proposed->Bottom - proposed->Top;
+                        // The client area is what the app lays out: the window's own, less the system's frame round it.
+                        GetClientRect(window, out Rect client);
+                        int frameWidth = state.Custom ? 0 : current.Right - current.Left - client.Right;
+                        int frameHeight = state.Custom ? 0 : current.Bottom - current.Top - client.Bottom;
+                        int proposedWidth = proposed->Right - proposed->Left - frameWidth;
+                        int proposedHeight = proposed->Bottom - proposed->Top - frameHeight;
                         Sdl3Window.PumpSizing(window, proposedWidth, proposedHeight);
                     }
                     finally
@@ -451,6 +458,10 @@ internal static unsafe partial class WindowsFrame
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetWindowRect(nint window, out Rect rect);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetClientRect(nint window, out Rect rect);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

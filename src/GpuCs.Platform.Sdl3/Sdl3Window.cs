@@ -849,7 +849,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     {
         foreach (Sdl3Window window in OpenWindows.Values)
         {
-            if (window._hwnd == hwnd)
+            // Any frame: the system's is resized through Windows' loop too (WindowsFrame).
+            if (window.NativeHandle == hwnd)
             {
                 return window;
             }
