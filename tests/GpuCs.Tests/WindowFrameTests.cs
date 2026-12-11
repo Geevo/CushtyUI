@@ -17,6 +17,7 @@ public class WindowFrameTests
         public int Acted, CloseAsked;
         public bool Asking;
         public bool BarMenu;
+        public float BarHeight;
 
         public FramedApp() => Theme = Theme.Dark;
 
@@ -25,6 +26,11 @@ public class WindowFrameTests
             using (Column().Id(1).Grow())
             {
                 Element<FrameMsg> bar = TitleBar().Id(1);
+                if (BarHeight > 0)
+                {
+                    bar.Height(BarHeight);
+                }
+
                 if (BarMenu)
                 {
                     bar.OnContextMenu(new FrameMsg(100));
@@ -219,6 +225,21 @@ public class WindowFrameTests
         await Assert.That(host.Find("Notes").Bounds.Height).IsLessThanOrEqualTo(30f);
         await Assert.That(host.Ui.FrameStyle.TitleBarHeight).IsEqualTo(30f);
         await Assert.That(host.Ui.FrameStyle.Margin).IsEqualTo(0);
+    }
+
+    // An app's own bar taller than Windows' 30 px (a chat app's is 44): the buttons run its whole height, as Windows'
+    // own do in a taller caption, so the close button's red reaches the window's top edge and the bar's bottom.
+    [Test]
+    public async Task WindowsButtonsRunTheWholeHeightOfATallerBar()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(new FramedApp { BarHeight = 44 }, fonts, style: FrameStyle.Windows);
+        await Assert.That(host.Find("Close", Role.Button).Bounds).IsEqualTo(new RectF(554, 0, 46, 44));
+        await Assert.That(host.Find("Minimize", Role.Button).Bounds).IsEqualTo(new RectF(462, 0, 46, 44));
+        RectF close = host.Find("Close", Role.Button).Bounds;
+        host.PointerMove(close.X + 23, close.Y + 22);
+        ColorF bottom = PixelAt(host.Capture(), close.X + 4, close.Bottom - 2);
+        await Assert.That(MathF.Round(bottom.R * 255)).IsEqualTo(196f);
     }
 
     [Test]

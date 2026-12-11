@@ -113,6 +113,15 @@ public static partial class UiComponents
         float? barHeight = ui.Parent.FixedHeight;
         float extra = barHeight is { } fixedHeight ? MathF.Max(0, fixedHeight - style.TitleBarHeight) / 2 : 0;
         float top = style.ButtonTopPad + extra;
+        // Windows' buttons run the bar's whole height, from the window's top edge, in a taller bar too; the round ones
+        // of Adwaita and Breeze stay their size, centred in it.
+        float windowsHeight = style.ButtonSize;
+        if (style.Name == "windows" && barHeight is { } windowsBar && windowsBar > style.ButtonSize)
+        {
+            windowsHeight = windowsBar;
+            top = style.ButtonTopPad;
+        }
+
         Edges padding = side == TitleBarSide.Start ? new Edges(pad, top, 0, 0) : new Edges(0, top, pad, 0);
         string rowKey = side == TitleBarSide.Start ? "gpu-cs.window.start" : "gpu-cs.window.end";
         using (ui.Row(id: rowKey, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
@@ -137,7 +146,7 @@ public static partial class UiComponents
                 }
                 else if (style.Name == "windows")
                 {
-                    WindowsCaptionButton(ui, part, style);
+                    WindowsCaptionButton(ui, part, style, windowsHeight);
                 }
                 else
                 {
@@ -180,10 +189,10 @@ public static partial class UiComponents
             .WindowCaption(part);
     }
 
-    private static void WindowsCaptionButton<TMsg>(Ui<TMsg> ui, WindowPart part, FrameStyle style) where TMsg : struct
+    private static void WindowsCaptionButton<TMsg>(Ui<TMsg> ui, WindowPart part, FrameStyle style, float buttonHeight)
+        where TMsg : struct
     {
         float buttonWidth = style.ButtonBoxWidth;
-        float buttonHeight = style.ButtonSize;
         bool close = part == WindowPart.Close;
         VectorPath glyph = part switch
         {

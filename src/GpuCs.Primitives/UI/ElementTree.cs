@@ -248,6 +248,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // the width an image or icon with an auto height was last given: its height follows it
         public float AspectAt;
         public bool HasContextMenu;
+        public bool HasMiddleClick;
         public bool HasChange;
         public KeyChord Shortcut;
         public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
@@ -399,6 +400,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
+    private TMsg[] _middleClicks = new TMsg[256];
     private TMsg[] _selectAlls = new TMsg[256];
     private TMsg[] _copies = new TMsg[256];
     private TMsg[] _changes = new TMsg[256];
@@ -1126,6 +1128,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Inert = inert;
             node.HasContextMenu = desc.HasContextMenu;
             _contextMenus[index] = desc.ContextMenu;
+            node.HasMiddleClick = desc.HasMiddleClick;
+            _middleClicks[index] = desc.MiddleClick;
             node.HasChange = desc.HasChange;
             _changes[index] = desc.Change;
             node.Shortcut = desc.Shortcut;
@@ -1701,6 +1705,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _richLinks, size);
         Array.Resize(ref _dismiss, size);
         Array.Resize(ref _contextMenus, size);
+        Array.Resize(ref _middleClicks, size);
         Array.Resize(ref _selectAlls, size);
         Array.Resize(ref _copies, size);
         Array.Resize(ref _changes, size);
@@ -7681,6 +7686,27 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// A right-button press on <paramref name="hitVisualId"/>: the context-menu message of the nearest
     /// element at or above it that has one. False if there is none, or the element (or one above it) is disabled.
     /// </summary>
+    /// <summary>The middle-click message of the element hit or the nearest one above it with one.</summary>
+    public bool TryMiddleClick(int hitVisualId, out TMsg message)
+    {
+        message = default;
+        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].Disabled)
+            {
+                return false;
+            }
+
+            if (_nodes[node].HasMiddleClick)
+            {
+                message = _middleClicks[node];
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool TryContextMenu(int hitVisualId, out TMsg message)
     {
         message = default;
@@ -10025,6 +10051,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 || node.Draggable
                 || node.HasInput
                 || node.HasContextMenu
+                || node.HasMiddleClick
                 || node.Selectable
                 || node.Part != ControlPart.None
                 || _editors[index] != null

@@ -1386,6 +1386,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Settle();
     }
 
+    /// <summary>Middle-clicks the middle of the element with this name, and settles.</summary>
+    public void MiddleClick(string name, Role role = Role.None)
+    {
+        SemanticNode node = Find(name, role);
+        MiddleClick(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
+        Settle();
+    }
+
     /// <summary>Presses the left button at (x, y) (after moving there), and pumps.</summary>
     public void PointerDown(float x, float y)
     {

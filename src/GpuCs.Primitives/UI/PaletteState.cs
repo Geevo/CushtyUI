@@ -16,13 +16,16 @@ namespace GpuCs.UI;
 /// <param name="Icon">Drawn before the name.</param>
 /// <param name="Keywords">Other words it's found by, "wrap lines soft": matched as the name is, ranked after
 /// it.</param>
+/// <param name="Detail">Shown faint at the row's end, before its keys: a session's "5m ago". Not searched; read
+/// after the name where there's no group.</param>
 public readonly record struct PaletteCommand<TMsg>(
     string Name,
     TMsg Run,
     string? Group = null,
     KeyChord Shortcut = default,
     VectorPath? Icon = null,
-    string? Keywords = null);
+    string? Keywords = null,
+    string? Detail = null);
 
 /// <summary>
 /// App-owned state of a <see cref="Ui{TMsg}.CommandPalette"/>: whether it's open, what's typed in it and the commands

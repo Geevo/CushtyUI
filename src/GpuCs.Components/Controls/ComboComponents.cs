@@ -504,9 +504,10 @@ public static partial class UiComponents
             .Part(ControlPart.ComboOption, state.ComboState, index);
 
         string? aside = recent ? "recently used" : command.Group;
-        if (aside != null)
+        // What a screen reader reads after the name: the group, or the detail where there's none (a session's age).
+        if ((aside ?? command.Detail) is { } description)
         {
-            row.Description(aside);
+            row.Description(description);
         }
 
         using (ui.Open(row))
@@ -529,6 +530,15 @@ public static partial class UiComponents
                     .FontSize(theme.FontSize - 1)
                     .TextColor(theme.MutedText)
                     .Role(Role.Decoration);
+            }
+
+            if (command.Detail is { } detail)
+            {
+                ui.Text(detail, id: 6)
+                    .Shrink()
+                    .Ellipsis()
+                    .FontSize(theme.FontSize - 1)
+                    .TextColor(theme.MutedText);
             }
 
             if (!command.Shortcut.IsNone)

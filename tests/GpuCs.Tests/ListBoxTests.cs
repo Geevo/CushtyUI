@@ -182,4 +182,24 @@ public class ListBoxTests
         await Assert.That(app.Selected).IsEqualTo(2);
         await Assert.That(host.Find("Thread 2").Is(SemanticState.Selected)).IsTrue();
     }
+
+    // A tab strip that gives a selected item its own fill: written after Fill, PreserveSelectionFill(false) lost it
+    // and the row kept the selection colour with no warning. The fill set while the selection fill was kept applies once
+    // it's turned off, in either order.
+    [Test]
+    public async Task AFillBeforeTurningOffTheSelectionFillStillApplies()
+    {
+        var ui = new Ui<PickMsg>();
+        ui.Reset(400, 300);
+        var mine = new ColorF(0.2f, 0.4f, 0.6f, 1);
+        var hover = new ColorF(0.3f, 0.5f, 0.7f, 1);
+        Element<PickMsg> after = ui.Box().PreserveSelectionFill().Fill(mine).HoverFill(hover)
+            .PreserveSelectionFill(false);
+        Element<PickMsg> before = ui.Box().PreserveSelectionFill().PreserveSelectionFill(false).Fill(mine);
+        Element<PickMsg> kept = ui.Box().Fill(ColorF.White).PreserveSelectionFill().Fill(mine);
+        await Assert.That(ui.Items[after.Index].Paint.Fill).IsEqualTo(mine);
+        await Assert.That(ui.Items[after.Index].Paint.HoverFill).IsEqualTo(hover);
+        await Assert.That(ui.Items[before.Index].Paint.Fill).IsEqualTo(mine);
+        await Assert.That(ui.Items[kept.Index].Paint.Fill).IsEqualTo(ColorF.White);
+    }
 }

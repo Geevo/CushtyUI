@@ -1262,6 +1262,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.OnMiddleClick(TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnMiddleClick(TMsg message)
+    {
+        _element.OnMiddleClick(message);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Focusable(bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Focusable(bool focusable = true)

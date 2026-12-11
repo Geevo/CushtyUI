@@ -16,6 +16,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public long Key;
     public bool HasKey;
     public bool KeepsSelection; // a selected table row or list item: a fill the app gives it is for when it isn't
+    public bool HasHeldFill, HasHeldHoverFill; // the app's fills while KeepsSelection, given if it's turned off
+    public ColorF HeldFill, HeldHoverFill;
     public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
                                 // hands back its body
     public int LabelTo;         // 1 + the element that receives this element's accessible label on close
@@ -119,6 +121,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TMsg Change;             // OnChange(): a text field's text edited by the user
     public bool HasContextMenu;
     public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
+    public bool HasMiddleClick;
+    public TMsg MiddleClick;        // OnMiddleClick(): a press of the middle button
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
     public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
     public Vector2 Point;
@@ -2291,6 +2295,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         if (Desc.KeepsSelection)
         {
+            Desc.HeldFill = color;
+            Desc.HasHeldFill = true;
             return this;
         }
 
@@ -2491,6 +2497,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         if (Desc.KeepsSelection)
         {
+            Desc.HeldHoverFill = color;
+            Desc.HasHeldHoverFill = true;
             return this;
         }
 
@@ -3009,10 +3017,25 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Keeps the selection fill when selected so an explicit fill only applies when unselected.</summary>
+    /// <summary>
+    /// Keeps the selection fill when selected so an explicit fill only applies when unselected. Turned off, a fill set
+    /// while it was on applies, before or after this in the chain.
+    /// </summary>
     public Element<TMsg> PreserveSelectionFill(bool preserve = true)
     {
         Desc.KeepsSelection = preserve;
+        if (!preserve && Desc.HasHeldFill)
+        {
+            Desc.HasHeldFill = false;
+            Fill(Desc.HeldFill);
+        }
+
+        if (!preserve && Desc.HasHeldHoverFill)
+        {
+            Desc.HasHeldHoverFill = false;
+            HoverFill(Desc.HeldHoverFill);
+        }
+
         return this;
     }
 
@@ -3623,6 +3646,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         Desc.ContextMenu = message;
         Desc.HasContextMenu = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Message delivered for a press of the middle button on this element (or anything in it that has none of its own):
+    /// a tab closed, a row opened in the background. Over a text field with none, the press pastes the primary
+    /// selection as it would.
+    /// </summary>
+    public Element<TMsg> OnMiddleClick(TMsg message)
+    {
+        Desc.MiddleClick = message;
+        Desc.HasMiddleClick = true;
         return this;
     }
 

@@ -1277,6 +1277,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
                     if (platformEvent.Button == PointerButton.Middle)
                     {
+                        if (tree.TryMiddleClick(hit, out TMsg middle))
+                        {
+                            Dispatch(ui, middle);
+                            break;
+                        }
+
                         // Over a field: the caret there and the primary selection pasted (Linux).
                         EditResult pasted = tree.PastePrimary(
                             hit, platformEvent.X, platformEvent.Y, ui.TextInput, ui.Snapshot, ui.Now);

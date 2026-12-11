@@ -12,7 +12,8 @@ public class PaletteTests
     {
         public const int OpenMessage = -1, CloseMessage = -2;
         public static readonly string[] Names =
-            ["Open file", "Save", "Save all", "Toggle word wrap", "Toggle terminal", "Reopen closed tab", "Go to line"];
+            ["Open file", "Save", "Save all", "Toggle word wrap", "Toggle terminal", "Reopen closed tab", "Go to line",
+                "Release notes"];
 
         public readonly PaletteState Palette = new();
         public readonly List<int> Ran = [];
@@ -27,6 +28,7 @@ public class PaletteTests
             new(Names[4], 4, "View"),
             new(Names[5], 5, "View"),
             new(Names[6], 6, "Go"),
+            new(Names[7], 7, Detail: "5m ago"),
         ];
 
         protected override void Render()
@@ -121,6 +123,29 @@ public class PaletteTests
         await Assert.That(app.Palette.LastTaken).IsEqualTo("Toggle terminal");
     }
 
+    // A row's detail (a session's "5m ago" in a chat app's session search) is drawn at its end, after its name and
+    // group, and isn't searched.
+    [Test]
+    public async Task ARowsDetailIsDrawnAtItsEndAndNotSearched()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PaletteApp();
+        using HeadlessHost host = Open(fonts, app);
+        host.Settle();
+        host.Key(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        host.Type("go to");
+        host.Settle();
+        await Assert.That(host.Find("Go to line", Role.Option).Description).IsEqualTo("Go");
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Type("notes");
+        host.Settle();
+        await Assert.That(host.Find("Release notes", Role.Option).Description).IsEqualTo("5m ago");
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Type("ago");
+        host.Settle();
+        await Assert.That(app.Palette.Matches.Length).IsEqualTo(0);
+    }
+
     [Test]
     public async Task OtherWordsAndTheGroupFindACommandAfterItsName()
     {
@@ -191,7 +216,8 @@ public class PaletteTests
         app.Post(PaletteApp.OpenMessage);
         host.Settle();
         await Assert.That(Shown(app)).IsEqualTo(
-            "Toggle word wrap | Go to line | Open file | Save | Save all | Toggle terminal | Reopen closed tab");
+            "Toggle word wrap | Go to line | Open file | Save | Save all | Toggle terminal | Reopen closed tab"
+            + " | Release notes");
         await Assert.That(host.Find("Go to line", Role.Option).Description).IsEqualTo("recently used");
         await Assert.That(host.Find("Open file", Role.Option).Description).IsEqualTo("File");
     }

@@ -6,7 +6,7 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-public enum MAct : byte { None, Open, Menu, CloseMenu, Archive, Delete, New, Save, Find, SelectAll }
+public enum MAct : byte { None, Open, Menu, CloseMenu, Archive, Delete, New, Save, Find, SelectAll, Background }
 
 public readonly record struct MMsg(MAct Act, int Arg = 0);
 
@@ -16,7 +16,7 @@ internal sealed class MenuApp : ComponentApp<MMsg>
     public const int Rows = 40;
     public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Message {row}")];
     public int MenuFor = -1;
-    public int Opens, Menus, Archives, Deletes, News, Saves, Finds, SelectAlls, LastArg = -1;
+    public int Opens, Menus, Archives, Deletes, News, Saves, Finds, SelectAlls, Backgrounds, LastArg = -1;
     public bool SaveOff;
     public readonly TextEditor Search = new("hello");
 
@@ -57,7 +57,8 @@ internal sealed class MenuApp : ComponentApp<MMsg>
             for (int i = 0; i < Rows; i++)
             {
                 using (Row().Id(i).Height(28).PadX(8).PadY(4).Fill(Scenes.Panel)
-                    .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i)).Disabled(i == 3))
+                    .OnClick(new MMsg(MAct.Open, i)).OnContextMenu(new MMsg(MAct.Menu, i))
+                    .OnMiddleClick(new MMsg(MAct.Background, i)).Disabled(i == 3))
                 {
                     Text(Names[i]);
                     if (MenuFor == i)
@@ -111,6 +112,9 @@ internal sealed class MenuApp : ComponentApp<MMsg>
                 break;
             case MAct.SelectAll:
                 SelectAlls++;
+                break;
+            case MAct.Background:
+                Backgrounds++;
                 break;
         }
     }
@@ -259,6 +263,22 @@ public class ContextMenuAndShortcutTests
             host.Click(395, 395);
             host.Key(Keys.Application);
             await Assert.That(app.Menus).IsEqualTo(2);
+        }
+    }
+
+    // A middle click on a row (a chat app opens a session in the background so) runs its OnMiddleClick, not its OnClick,
+    // and a disabled row's doesn't run.
+    [Test]
+    public async Task AMiddleClickRunsTheRowsOwnMessage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, app) = Make(fonts);
+        using (host)
+        {
+            host.MiddleClick("Message 5");
+            await Assert.That((app.Backgrounds, app.LastArg, app.Opens)).IsEqualTo((1, 5, 0));
+            host.MiddleClick("Message 3");
+            await Assert.That(app.Backgrounds).IsEqualTo(1);
         }
     }
 
