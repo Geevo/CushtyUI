@@ -1227,13 +1227,15 @@ public abstract partial class ComponentApp
         ReadOnlySpan<char> label,
         bool open,
         Command toggle,
+        ColorF? color = null,
+        float chevron = 12,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.MenuButton(
-            label, open, toggle, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            label, open, toggle, color, chevron, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Menu{TMsg}"/>

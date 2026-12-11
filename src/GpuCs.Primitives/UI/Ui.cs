@@ -126,6 +126,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TMsg MiddleClick;        // OnMiddleClick(): a press of the middle button
     public bool HasScrolled;
     public bool Sticky;             // Sticky(): held at its scroller's top while its parent shows
+    public float StickyTop;         // Sticky(top:): held this far below the top, under another held element
     public TMsg Scrolled;           // OnScroll(): a scroller's offset changed, however it moved
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
     public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
@@ -3352,11 +3353,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Holds this element at the top of the scroll container it's in as the content scrolls under it, until the end
     /// of its parent pushes it on: a group's header in a long list, a page's title. Drawn over what scrolls under it.
-    /// A direct child of the scroller stays for good.
+    /// A direct child of the scroller stays for good. Held with what's inside it, a search row with its field.
+    /// <paramref name="top"/> holds it that far below the top, under another held element: a project's header under
+    /// a search row 40 px tall takes <c>.Sticky(top: 40)</c>.
     /// </summary>
-    public Element<TMsg> Sticky(bool on = true)
+    public Element<TMsg> Sticky(bool on = true, float top = 0)
     {
         Desc.Sticky = on;
+        Desc.StickyTop = top;
         return this;
     }
 

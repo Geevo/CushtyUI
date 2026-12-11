@@ -2161,7 +2161,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuButtonCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <inheritdoc cref="MenuButtonCore{TMsg}"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2170,13 +2170,16 @@ public static partial class UiComponents
         ReadOnlySpan<char> label,
         bool open,
         TMsg toggle,
+        ColorF? color = null,
+        float chevron = 12,
         ElementId? id = null,
         Role? role = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = MenuButtonCore(ui, open, toggle, label, callerFile, callerLine, callerMember);
+        Element<TMsg> element = MenuButtonCore(
+            ui, open, toggle, label, color, chevron, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

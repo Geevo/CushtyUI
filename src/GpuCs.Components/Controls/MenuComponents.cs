@@ -70,12 +70,16 @@ public static partial class UiComponents
     /// model picker. Put the <see cref="Menu{TMsg}"/> inside it while open,
     /// <c>using (MenuButton("Build", _open, ToggleCommand)) { if (_open) { using (Menu(PopupPlacement.Above)
     /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitle{TMsg}"/> takes its menu.
+    /// <paramref name="color"/> draws the label and chevron (muted, say; the theme's text if null) and
+    /// <paramref name="chevron"/> sizes the chevron; padding and the rest chain on the button it returns.
     /// </summary>
     private static Element<TMsg> MenuButtonCore<TMsg>(
         Ui<TMsg> ui,
         bool open,
         TMsg toggle,
         ReadOnlySpan<char> label,
+        ColorF? color = null,
+        float chevron = 12,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -97,8 +101,11 @@ public static partial class UiComponents
             .Expanded(open);
         using (ui.Open(button))
         {
-            ui.Text(label);
-            ui.Icon(Icons.ChevronDown).Size(12, 12).TextColor(theme.MutedText).Role(Role.Decoration);
+            ui.Text(label).TextColor(color ?? theme.Text);
+            ui.Icon(Icons.ChevronDown)
+                .Size(chevron, chevron)
+                .TextColor(color ?? theme.MutedText)
+                .Role(Role.Decoration);
         }
 
         return button;

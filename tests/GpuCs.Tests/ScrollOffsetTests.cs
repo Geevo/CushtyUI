@@ -169,6 +169,73 @@ public class ScrollOffsetTests
         await Assert.That(HeaderAt(host.Capture(), x, top + 12)).IsEqualTo(1);
     }
 
+    // A chat app's Home holds its search row at the top and each project's header under it. A sticky container held
+    // its own fill while what was inside it scrolled away, and a header could be held only at the very top.
+    private sealed class HomeApp : ComponentApp<TableMsg>
+    {
+        public static readonly ColorF Search = new(0.9f, 0.1f, 0.1f, 1);
+        public static readonly ColorF Project = new(0.1f, 0.1f, 0.9f, 1);
+
+        protected override void Render()
+        {
+            using (Column(id: "home").Height(300).Scroll(ScrollMode.Vertical))
+            {
+                using (Row(id: "search").Height(40).Pad(8).Fill(Colors.Surface).Sticky())
+                {
+                    Box(id: "field").Width(60).FillHeight().Fill(Search);
+                }
+
+                for (int project = 0; project < 3; project++)
+                {
+                    using (Column(id: project))
+                    {
+                        using (Row(id: "header").Height(24).Fill(Colors.Surface).Sticky(top: 40))
+                        {
+                            Box(id: "mark").Width(60).FillHeight().Fill(Project);
+                        }
+
+                        for (int line = 0; line < 12; line++)
+                        {
+                            Text(TableApp.Name(line), id: line).Height(20);
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, TableMsg message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AStickyContainerHoldsWhatIsInItAndAHeaderIsHeldBelowIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new HomeApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF home = app.BoundsOf("home");
+        int x = (int)home.X + 30;
+        int top = (int)home.Y;
+
+        // 120 px down, halfway into project 0: the field held at the top and its header just under it.
+        app.ScrollTo("home", 120);
+        host.Settle();
+        RgbaImage image = host.Capture();
+        await Assert.That(Same(image, x, top + 20, HomeApp.Search)).IsTrue();
+        await Assert.That(Same(image, x, top + 52, HomeApp.Project)).IsTrue();
+        await Assert.That(Same(image, x, top + 75, HomeApp.Project)).IsFalse();
+    }
+
+    private static bool Same(RgbaImage image, int x, int y, ColorF colour)
+    {
+        Span<byte> pixel = image.Pixel(x, y);
+        return Math.Abs(pixel[0] - (colour.R * 255)) < 30
+            && Math.Abs(pixel[1] - (colour.G * 255)) < 30
+            && Math.Abs(pixel[2] - (colour.B * 255)) < 30;
+    }
+
     // Which group's header colour the pixel is, or -1.
     private static int HeaderAt(RgbaImage image, int x, int y)
     {

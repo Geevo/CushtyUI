@@ -1021,11 +1021,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Sticky(bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.Sticky(bool, float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Sticky(bool on = true)
+    public Container<TMsg> Sticky(bool on = true, float top = 0)
     {
-        _element.Sticky(on);
+        _element.Sticky(on, top);
         return this;
     }
 

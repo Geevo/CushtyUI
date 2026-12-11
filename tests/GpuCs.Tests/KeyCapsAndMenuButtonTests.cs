@@ -1,4 +1,5 @@
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
@@ -22,6 +23,10 @@ public class KeyCapsAndMenuButtonTests
             Root.Pad(20).Gap(12);
             Button("Save", Msg.Remove).Tooltip("Save the file").Shortcut(Keys.S, KeyModifiers.Ctrl);
             Spacer();
+            using (MenuButton("High", false, Msg.None, color: Colors.MutedText, chevron: 16).PadLeft(11).PadRight(7))
+            {
+            }
+
             using (MenuButton("Build", Open, Msg.Toggle))
             {
                 if (Open)
@@ -49,6 +54,39 @@ public class KeyCapsAndMenuButtonTests
                     break;
             }
         }
+    }
+
+    // An effort picker with a muted label, a 16 px chevron and its own padding: MenuButton drew its label in the
+    // text colour and a 12 px chevron, so the port kept its own button.
+    [Test]
+    public async Task AMenuButtonsLabelAndChevronTakeAColourAndASize()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PickerApp { Theme = Theme.Light };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
+        host.Settle();
+        string tree = host.ElementDump(parts: true);
+        string[] high = tree[tree.IndexOf("Text \"High\"", StringComparison.Ordinal)..].Split('\n');
+        await Assert.That(high[1]).Contains("Icon").And.Contains("16x16");
+
+        // Its label is drawn muted: its darkest pixel lighter than the Build button's.
+        RgbaImage image = host.Capture();
+        await Assert.That(Darkest(image, host.Find("High", Role.Button).Bounds))
+            .IsGreaterThan(Darkest(image, host.Find("Build", Role.Button).Bounds) + 40);
+    }
+
+    private static int Darkest(RgbaImage image, RectF box)
+    {
+        int darkest = 255;
+        for (int y = (int)box.Y; y < (int)box.Bottom; y++)
+        {
+            for (int x = (int)box.X; x < (int)box.Right; x++)
+            {
+                darkest = Math.Min(darkest, image.Pixel(x, y)[1]);
+            }
+        }
+
+        return darkest;
     }
 
     [Test]

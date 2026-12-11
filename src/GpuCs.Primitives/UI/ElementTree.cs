@@ -208,6 +208,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ScrollFollowMode SentPin;   // a table's cell: held at the start or end, or scrolling under those
         public Vector2 SentPinLimits;
         public bool Sticky;             // held at its scroller's top (Sticky()); drawn after the scroller's content
+        public float StickyTop;         // how far below the top it's held
         public int SentStickTo;         // the scroller it was last told to stick to (visual id), 0 for none
         public Vector2 SentStickLimits;
         public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
@@ -1149,6 +1150,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.Sticky = desc.Sticky;
+            node.StickyTop = desc.StickyTop;
             if (desc.Sticky || node.SentStickTo != 0)
             {
                 _stickies.Add(index);
@@ -1235,8 +1237,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 node.AlphaGroup = true;
             }
-            // A loop moves its subtree too, and so does a transition.
-            if (!desc.Paint.Transform.IsIdentity || desc.Loop.X != 0 || desc.Transition.Kind != TransitionKind.Morph)
+            // A loop moves its subtree too, and so does a transition, and so does a sticky element held where it's
+            // held: what it holds (a search row's field) moves with it, not with the scroller.
+            bool moves = !desc.Paint.Transform.IsIdentity
+                || desc.Loop.X != 0
+                || desc.Transition.Kind != TransitionKind.Morph
+                || desc.Sticky;
+            if (moves)
             {
                 node.TransformGroup = true;
             }
@@ -5756,7 +5763,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 ref Node view = ref _nodes[scroller];
                 ref Node parent = ref _nodes[node.Parent];
-                float start = node.Rect.Y - (view.Rect.Y + view.Layout.Padding.Top);
+                // Held from when it reaches the top, or the place below it it's held at; never moved down to it.
+                float start = MathF.Max(0, node.Rect.Y - (view.Rect.Y + view.Layout.Padding.Top) - node.StickyTop);
                 float sectionEnd = parent.Rect.Bottom - parent.Layout.Padding.Bottom;
                 float push = node.Parent == scroller ? StuckForGood : MathF.Max(0, sectionEnd - node.Rect.Bottom);
                 limits = new Vector2(start, push);

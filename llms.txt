@@ -154,7 +154,7 @@ means the dialog's element (`click "Refund" button`).
   taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`. Its look:
   `style: new PaletteStyle { Width = 680, RowHeight = 32, FieldFill = ColorF.Transparent, ... }`.
 - `MenuButton("Build", _open, ToggleCommand)` holds its `Menu(PopupPlacement.Above)` as a `MenuTitle` does: a
-  picker. `Theme.KeyCaps` draws shortcuts as a cap a key (menus, palette, tooltips, `ShortcutKeys(chord)`), and a
+  picker; `color: Colors.MutedText, chevron: 16` restyle its label and chevron. `Theme.KeyCaps` draws shortcuts as a cap a key (menus, palette, tooltips, `ShortcutKeys(chord)`), and a
   tooltip names its element's `Shortcut`.
 - `Banner(kind, text, close)` is standalone. Put custom content or actions in `using (BannerWithContent(kind,
   close: close)) { ... }`. Supply `text:` for a built-in label, or describe the banner's words first inside the block.
@@ -193,7 +193,8 @@ means the dialog's element (`click "Refund" button`).
   268 million, to the pixel), `ScrollOffsetOf("id")` and
   `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `ScrollRangeOf("id")` (how far it goes;
   `.OnScroll(Msg)` on the scroller hears it move, for a "jump to latest" button), `.Sticky()` on a child of a scroller
-  (a group's header held at the top while its group shows), `BoundsOf`, `PointerIsIn("id")` and
+  (a group's header held at the top while its group shows, with what's in it; `.Sticky(top: 40)` holds it under a
+  40 px row held above it), `BoundsOf`, `PointerIsIn("id")` and
   `FocusIsIn("id")` (a panel closing on a timer stays while used; `.OnFocusChange(Msg)` on a box hears the focus
   come into it or leave it); an id
   is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
