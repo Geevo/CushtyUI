@@ -138,4 +138,32 @@ public class MarkdownNearViewTests
         await Assert.That(Drawn(host).Count).IsEqualTo(drawn);
         await Assert.That(Shown(host, 3)!.Bounds.Y).IsEqualTo(top);
     }
+
+    // A reply streaming in fades nothing out: a part read again is the same element where it stood, so its old text
+    // doesn't fade out over its new (a ghost of the words over each piece), whether parsed with the document before
+    // it or whole. Only a new block fades in.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task AStreamingReplyFadesNothingOut(bool withPrevious)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReaderApp("");
+        using HeadlessHost host = Host(app, fonts);
+        string reply = "Sessions, messages and parts are read from the fixture.\n\n- the first item of the list\n"
+            + "- the second item, a little longer\n- the third\n\nThen a closing paragraph with more words.";
+        int retiring = 0;
+        for (int length = 10; length <= reply.Length; length += 7)
+        {
+            app.Document = withPrevious
+                ? MarkdownDocument.Parse(reply[..length], previous: app.Document, streaming: true)
+                : MarkdownDocument.Parse(reply[..length]);
+            app.Invalidate();
+            host.Advance(1 / 60.0);
+            retiring = Math.Max(retiring, host.Compositor.RetiringVisualCount);
+            host.Advance(0.09);
+        }
+
+        await Assert.That(retiring).IsEqualTo(0);
+    }
 }

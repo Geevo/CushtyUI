@@ -10,8 +10,8 @@ public sealed partial class Ui<TMsg>
     // Each section's row keys this pass, one after another: SectionStart and SectionCount on its description.
     internal long[] SectionKeyArray => _sectionKeys;
 
-    // Which of the open container's rows, keyed in order by keys, to describe: in its using, before anything else,
-    // each row an element with its key for an id.
+    // Which of the open container's rows, known in order by keys (what their heights are kept by), to describe: in its
+    // using, before anything else, each row one element, in order.
     internal VirtualWindow RowsNearView(int index, ReadOnlySpan<long> keys)
     {
         if (_depth <= 1 || _stack[_depth - 1] != index || Items[index].ChildCount > 0)

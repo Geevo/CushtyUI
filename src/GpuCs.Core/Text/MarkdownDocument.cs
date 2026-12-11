@@ -49,9 +49,9 @@ public sealed class MarkdownPart
 
     private MarkdownPart(MarkdownPartKind kind) => Kind = kind;
 
-    // Tells this part from every other, and stays with it when Parse keeps it: what ui.Markdown keys its row by, and
-    // the height laid out for it by.
-    internal int Key { get; } = Interlocked.Increment(ref s_nextKey);
+    // Tells this part from every other, and stays with it when Parse keeps it or reads it again in its place: what
+    // ui.Markdown keys its row by, and the height laid out for it by.
+    internal int Key { get; set; } = Interlocked.Increment(ref s_nextKey);
 
     public MarkdownPartKind Kind { get; }
 
@@ -197,6 +197,18 @@ public sealed class MarkdownDocument
         }
 
         document.Read(markdown, from);
+        if (previous != null)
+        {
+            // A part read again stands where the one it replaces stood, as the same element: a new key would draw it
+            // as one coming in, fading in under the old one fading out, a ghost of its text each piece of a stream.
+            // A part that wasn't there before comes in as new.
+            int same = Math.Min(document._parts.Count, previous._parts.Count);
+            for (int index = 0; index < same; index++)
+            {
+                document._parts[index].Key = previous._parts[index].Key;
+            }
+        }
+
         return document;
     }
 

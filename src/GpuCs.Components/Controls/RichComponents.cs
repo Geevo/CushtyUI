@@ -393,7 +393,7 @@ public static partial class UiComponents
                 bool prose = part.Kind == MarkdownPartKind.Rich && previous?.Kind == MarkdownPartKind.Rich;
                 RichBlockKind after = prose ? LastBlockKind(previous!.Rich!) : NoBlock;
                 float top = i == 0 || prose ? 0 : gap;
-                using (ui.Open(ui.Box(id: part.Key).Direction(Axis.Column).FillWidth().PadTop(top)))
+                using (ui.Open(ui.Box(id: i).Direction(Axis.Column).FillWidth().PadTop(top)))
                 {
                     switch (part.Kind)
                     {
