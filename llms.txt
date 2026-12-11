@@ -272,7 +272,7 @@ means the dialog's element (`click "Refund" button`).
   any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name
   chained, `.Label($"Remove {name}")` (not `label:`, where it's a string first); a format
   after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`. `Format($"...")` gives a span for the
-  rest (a `? :`, a local, `Confirm`). A record or a tuple in a hole makes a string each render: its parts go in.
+  rest (a `? :`, a local, `Confirm`, a helper returning it). A record or a tuple in a hole makes a string each render: its parts go in.
 - Text sizes from the theme's scale: `.Caption() .Small() .Body() .Lead() .Heading() .Title() .Display()`, 12 to 32
   px unless the theme sets `CaptionSize` to `DisplaySize` (`Theme.Dark with { TitleSize = 28 }`); `.FontSize(n)` for
   a size off the scale. A scrollbar easier to grab:

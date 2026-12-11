@@ -1324,9 +1324,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/>
     /// does, for a call that takes <see cref="ReadOnlySpan{T}"/> of char:
     /// <c>ui.MenuItem(add, ui.Format($"Add “{word}”"))</c>
-    /// allocates nothing where <c>$"..."</c> alone makes a string every render. The span holds until the next render.
+    /// allocates nothing where <c>$"..."</c> alone makes a string every render. The span holds until the next render,
+    /// so a helper can return it: <c>ReadOnlySpan&lt;char&gt; Activity() =&gt; Format($"{shells} shells");</c>
     /// </summary>
-    public ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text)
+    public ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] scoped ref UiTextHandler<TMsg> text)
         => Chars.AsSpan(text.Start, CharCount - text.Start);
 
     /// <summary>
@@ -1356,7 +1357,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary><see cref="Format(ref UiTextHandler{TMsg})"/> for a culture of the app's own.</summary>
     public ReadOnlySpan<char> Format(
-        IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text)
+        IFormatProvider? provider,
+        [InterpolatedStringHandlerArgument("", "provider")] scoped ref UiTextHandler<TMsg> text)
         => Chars.AsSpan(text.Start, CharCount - text.Start);
 
     /// <summary>

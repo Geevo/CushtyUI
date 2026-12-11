@@ -221,14 +221,14 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <inheritdoc cref="Ui{TMsg}.Format(ref UiTextHandler{TMsg})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) =>
+    protected ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] scoped ref UiTextHandler<TMsg> text) =>
         CurrentUi.Format(ref text);
 
     /// <inheritdoc cref="Ui{TMsg}.Format(IFormatProvider?, ref UiTextHandler{TMsg})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected ReadOnlySpan<char> Format(
         IFormatProvider? provider,
-        [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text) =>
+        [InterpolatedStringHandlerArgument("", "provider")] scoped ref UiTextHandler<TMsg> text) =>
         CurrentUi.Format(provider, ref text);
 
     /// <inheritdoc cref="Ui{TMsg}.IsDragOver(TMsg)"/>

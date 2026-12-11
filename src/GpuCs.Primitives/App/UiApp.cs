@@ -147,14 +147,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     /// <inheritdoc cref="Ui{TMsg}.Format(ref UiTextHandler{TMsg})"/>
     protected ReadOnlySpan<char> Format(
-        [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text) =>
+        [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("")] scoped ref UiTextHandler<TMsg> text) =>
         _ui.Format(ref text);
 
     /// <inheritdoc cref="Ui{TMsg}.Format(IFormatProvider?, ref UiTextHandler{TMsg})"/>
     protected ReadOnlySpan<char> Format(
         IFormatProvider? provider,
         [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("", "provider")]
-        ref UiTextHandler<TMsg> text) =>
+        scoped ref UiTextHandler<TMsg> text) =>
         _ui.Format(provider, ref text);
 
     /// <inheritdoc cref="Ui{TMsg}.IsDragOver(TMsg)"/>

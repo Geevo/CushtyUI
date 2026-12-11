@@ -107,6 +107,59 @@ public class TextFormatTests
         await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
     }
 
+    // A helper can return what Format makes, to draw it and name a row with it: the span lies in the render's text,
+    // but C# took it as tied to the $"..." being formatted (CS8347), so the port formatted it where it was drawn.
+    private sealed class ActivityPage : ComponentApp<Msg>
+    {
+        public int Shells = 1;
+
+        public void Rerender() => Invalidate();
+
+        protected override void Render()
+        {
+            ReadOnlySpan<char> activity = Activity();
+            using (Row().Label(activity))
+            {
+                Text(activity);
+            }
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+        }
+
+        private ReadOnlySpan<char> Activity() =>
+            Shells == 1 ? Format($"{Shells} shell") : Format($"{Shells} shells");
+    }
+
+    [Test]
+    public async Task AHelperReturnsWhatFormatMakes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ActivityPage();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Semantics().Count(node => node.Name == "1 shell")).IsGreaterThanOrEqualTo(1);
+        app.Shells = 3;
+        for (int i = 0; i < 5; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
+        await Assert.That(host.Semantics().Count(node => node.Name == "3 shells")).IsGreaterThanOrEqualTo(1);
+        long before = host.AllocatedBytes;
+        for (int i = 0; i < 20; i++)
+        {
+            app.Rerender();
+            host.Advance(1.0 / 60);
+        }
+
+        await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
+    }
+
     // An enum in a hole is written as its name, as ToString would, with nothing allocated: it was boxed to be
     // formatted, 24 B a hole a render.
     [Test]
