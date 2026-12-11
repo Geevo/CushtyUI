@@ -1,4 +1,5 @@
 <Project>
-  <!-- The ILCompiler pin, gpu-cs's own native libraries and their linking: shared with desktop apps outside this repository. -->
-  <Import Project="build/GpuCs.App.targets" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
+  <!-- The ILCompiler pin, gpu-cs's own native libraries and their linking: shared with desktop apps outside this
+       repository, and not imported again for an app here that imports it itself. -->
+  <Import Project="build/GpuCs.App.targets" Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(GpuCsAppTargetsImported)' != 'true'" />
 </Project>

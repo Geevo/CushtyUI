@@ -175,7 +175,11 @@ means the dialog's element (`click "Refund" button`).
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
   one-line field an unbound Escape leaves it). Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
-  side buttons too. `WindowTitle(text)` in a render renames the window. Something
+  side buttons too. `WindowTitle(text)` in a render renames the window. Timers are asked for in a render too, each
+  render that still wants one: `At(_uploadNext, StepCommand)` runs a command when the clock (`Now`) reaches a time,
+  once for that time, and an infinite time asks for nothing; `RenderAt(Math.Floor(Now) + 1)` renders at a time (a
+  clock, "3 s ago"); `RenderNextFrame()` renders at the next frame (a game, live data). A page not shown asks for none,
+  so its timers wait while it's away. Something
   of your own that takes the focus: `.Focusable()`. From a command, in bare calls as in a
   render: `Focus("id")`, `ScrollIntoView("id")` (an
   error that appears under a field), `ScrollToRow("listId", row)` (a row of a Virtualize list that isn't realised

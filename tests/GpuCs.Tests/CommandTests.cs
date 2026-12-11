@@ -278,7 +278,7 @@ internal sealed class AsyncCommandApp : ComponentApp
 /// A page whose timer awaits, as a search begun a moment after the last key is: what follows the await changes the
 /// page, on the app's thread, and the window renders it.
 /// </summary>
-internal sealed class TimedSearchApp : ComponentApp
+internal sealed partial class TimedSearchApp : ComponentApp
 {
     public readonly TaskCompletionSource<string> Found = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int AppThread = -1;
@@ -287,9 +287,8 @@ internal sealed class TimedSearchApp : ComponentApp
     private string _status = "Searching";
     private double _due;
 
-    protected override double NextTick(UiContext ui) => _due;
-
-    protected override async void OnTick(UiContext ui)
+    [Command]
+    private async void Search()
     {
         _due = double.PositiveInfinity;
         AppThread = Environment.CurrentManagedThreadId;
@@ -302,6 +301,7 @@ internal sealed class TimedSearchApp : ComponentApp
     {
         Shown = _status;
         Text(_status);
+        At(_due, SearchCommand);
     }
 }
 

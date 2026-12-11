@@ -500,6 +500,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ContainerQueries = 0;
         HasFileDrag = false;
         WindowTitleText = null;
+        ResetTimers();
         InputCount = 0;
         _depth = 0;
         _pendingParagraph = -1;

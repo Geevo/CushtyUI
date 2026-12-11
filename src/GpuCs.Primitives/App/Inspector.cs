@@ -457,9 +457,9 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     protected override void Started(UiContext ui) => Refresh();
 
-    protected override double NextTick(UiContext ui) => _stale ? _due : double.PositiveInfinity;
+    internal override double InnerTimerDue => _stale ? _due : double.PositiveInfinity;
 
-    protected override void OnTick(UiContext ui)
+    internal override void InnerTimer(UiContext ui)
     {
         if (_target.Elements.InspectVersion != _version)
         {

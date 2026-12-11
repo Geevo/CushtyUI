@@ -12,6 +12,10 @@
        as a 10.0 ILCompiler can't compile against a later CoreLib ("Overriding System.Private.CoreLib.dll with a
        newer version is not supported"). -->
   <PropertyGroup>
+    <!-- Imported: gpu-cs's own Directory.Build.targets skips it then, for an app in this repository that imports it
+         itself, as one made from llms.txt does, rather than import it twice (MSB4011, an error with warnings as
+         errors). -->
+    <GpuCsAppTargetsImported>true</GpuCsAppTargetsImported>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
     <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == '' and $(TargetFramework.StartsWith('net10.'))">10.0.15</GpuCsILCompilerVersion>

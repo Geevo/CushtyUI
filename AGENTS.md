@@ -81,6 +81,9 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 - An element is known by the line that made it, so most need no id. Give one to a loop's rows that can be added,
   removed or moved (`id: order.Id`), to anything found by name (`Focus("email")` in a command,
   `.LabelledBy("label")`), and to one element made on two lines that should stay one.
+- A timer is asked for in `Render()`, each render that still wants it, as an element is described: `At(_next,
+  StepCommand)` runs a command at a time on the clock (`Now`), `RenderAt(time)` renders then, `RenderNextFrame()`
+  renders at the next frame. A page not shown asks for none.
 - Colours from `Colors` (`Colors.Accent`, `Colors.AccentText`, `Colors.Readable(text, fill, under)`), not literals.
 - Text with numbers in it: `Text($"{n} items")`, or `Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never

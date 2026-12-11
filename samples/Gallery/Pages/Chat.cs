@@ -449,11 +449,10 @@ public sealed partial class ChatPage : GalleryView
         return channel.Members[0];
     }
 
-    // When the chat next needs a tick: only while it is on screen.
-    public double NextTick() => _app.CurrentPage != Page.Chat ? double.PositiveInfinity : _next;
-
-    public void Tick(double now)
+    [Command]
+    private void Tick()
     {
+        double now = Now;
         if (_app.CurrentPage != Page.Chat || now < _next)
         {
             return;
@@ -578,6 +577,7 @@ public sealed partial class ChatPage : GalleryView
 
     protected override void Render()
     {
+        At(_next, TickCommand);
         Header(
             "SHOWCASE",
             "Chat",

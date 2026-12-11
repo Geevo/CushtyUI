@@ -513,15 +513,17 @@ public sealed partial class StocksPage : GalleryView
     }
 
     // When the page next needs a tick: the next trade, the flash going, or the chart's next frame.
-    public double NextTick()
+    private double NextTick()
     {
         double next = Math.Min(_nextTrade, _flashOff);
         // While the chart eases, a frame at 120 a second.
         return _chartMoving ? Math.Min(next, _chartLast + (1.0 / 120)) : next;
     }
 
-    public void Tick(double now)
+    [Command]
+    private void Tick()
     {
+        double now = Now;
         if (now >= _flashOff)
         {
             Array.Clear(_flash);
@@ -715,6 +717,7 @@ public sealed partial class StocksPage : GalleryView
 
     protected override void Render()
     {
+        At(NextTick(), TickCommand);
         Header(
             "SHOWCASE",
             "Stocks",

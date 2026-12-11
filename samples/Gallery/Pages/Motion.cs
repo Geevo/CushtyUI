@@ -59,11 +59,9 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
     private bool _glassShift;
     private bool _moved;
 
-    // When the save button next changes by itself, for the shell's timer.
-    public double SaveDue => _saveDue;
-
     protected override void Render()
     {
+        At(_saveDue, TickCommand); // the save button changes by itself: Saving, then Saved, then gone
         Header(
             "COMPONENTS",
             "Motion",
@@ -490,8 +488,10 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
         _ => "Motion is Full: the default springs, Snap jumps, and Animate picks its own spring.",
     };
 
-    public void Tick(double now)
+    [Command]
+    private void Tick()
     {
+        double now = Now;
         if (now < _saveDue)
         {
             return;

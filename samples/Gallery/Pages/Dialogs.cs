@@ -65,6 +65,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
     protected override void Render()
     {
+        At(NextTick(), TickCommand);
         Header("COMPONENTS", "Dialogs and notices",
             "Dialogs that hold the keyboard until they're answered, banners and toasts that tell without taking the " +
             "focus, progress for work of known and unknown length, skeletons while a page loads, the desktop's own " +
@@ -631,10 +632,12 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
     }
 
     // The soonest of the page's timers: the upload's next step, the sync's end and a banner's action.
-    internal double NextTick() => Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue);
+    private double NextTick() => Math.Min(Math.Min(_uploadNext, _syncEnd), _bannerDue);
 
-    internal void Tick(double now)
+    [Command]
+    private void Tick()
     {
+        double now = Now;
         if (now >= _uploadNext)
         {
             float step = UploadSteps[_uploadStep % UploadSteps.Length];

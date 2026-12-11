@@ -130,6 +130,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <inheritdoc cref="Ui{TMsg}.WindowTitle(string)"/>
     protected void WindowTitle(string title) => _ui.WindowTitle(title);
 
+    /// <inheritdoc cref="Ui{TMsg}.At(double, TMsg)"/>
+    protected void At(double time, TMsg command) => _ui.At(time, command);
+
+    /// <inheritdoc cref="Ui{TMsg}.RenderAt(double)"/>
+    protected void RenderAt(double time) => _ui.RenderAt(time);
+
+    /// <inheritdoc cref="Ui{TMsg}.RenderNextFrame()"/>
+    protected void RenderNextFrame() => _ui.RenderNextFrame();
+
     /// <inheritdoc cref="Ui{TMsg}.Shortcut(int, KeyModifiers, TMsg)"/>
     protected void Shortcut(int key, KeyModifiers modifiers, TMsg message) => _ui.Shortcut(key, modifiers, message);
 
@@ -166,21 +175,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     }
 
     protected virtual void OnKeyDown(UiContext ui, in PlatformEvent platformEvent)
-    {
-    }
-
-    /// <summary>
-    /// Optional app timer: an absolute clock time (seconds) for <see cref="OnTick"/>, or
-    /// <see cref="double.PositiveInfinity"/> for none. Checked after every batch of events.
-    /// </summary>
-    protected virtual double NextTick(UiContext ui) => double.PositiveInfinity;
-
-    /// <summary>
-    /// Timer callback (see <see cref="NextTick"/>); call <see cref="Invalidate"/> or <see cref="Dispatch"/> to
-    /// re-render. It runs with the app's context current, as <c>Update</c> does: an <c>await</c> in it carries on
-    /// on the app's thread, and the window renders after what follows it.
-    /// </summary>
-    protected virtual void OnTick(UiContext ui)
     {
     }
 
@@ -682,21 +676,71 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _delivered = _renderAfterMessage = false;
     }
 
-    // The app's timer, with its context current as in Deliver, so an await begun in OnTick carries on on this thread
-    // and the window renders after it, and a view's bare calls reach the window as in a command.
-    private void Tick(UiContext ui)
+    // The timers the last render asked for (At), less those that have run for the time they still ask; the soonest of
+    // them; and when the render asked to be made again (RenderAt, RenderNextFrame).
+    private readonly List<(double Due, TMsg Command)> _timers = [];
+    private readonly List<(double Due, TMsg Command)> _timersRun = [];
+    private double _timerDue = double.PositiveInfinity;
+    private double _renderDue = double.PositiveInfinity;
+
+    // A timer set from outside the app's renders: the inspector's, which the window it looks at sets as it changes.
+    internal virtual double InnerTimerDue => double.PositiveInfinity;
+
+    internal virtual void InnerTimer(UiContext ui)
     {
-        SynchronizationContext? outer = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(_sync);
-        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
-        try
+    }
+
+    // Takes the timers the render just made asked for. One that has run and is asked for again at the same time
+    // waits, so a command that leaves its time as it was runs once; one no longer asked for is forgotten.
+    private void TakeTimers()
+    {
+        List<(double Due, TMsg Command)> asked = _ui.Timers;
+        for (int i = _timersRun.Count - 1; i >= 0; i--)
         {
-            OnTick(ui);
+            if (!asked.Contains(_timersRun[i]))
+            {
+                _timersRun.RemoveAt(i);
+            }
         }
-        finally
+
+        _timers.Clear();
+        _timerDue = double.PositiveInfinity;
+        foreach ((double Due, TMsg Command) timer in asked)
         {
-            CommandScope.Leave(scope);
-            SynchronizationContext.SetSynchronizationContext(outer);
+            if (!_timersRun.Contains(timer))
+            {
+                _timers.Add(timer);
+                _timerDue = Math.Min(_timerDue, timer.Due);
+            }
+        }
+
+        _renderDue = _ui.RenderDue;
+    }
+
+    // Runs each timer that's due, as a click runs its command, in the order the render asked for them.
+    private void RunTimers(UiContext ui)
+    {
+        int first = _timersRun.Count;
+        int kept = 0;
+        _timerDue = double.PositiveInfinity;
+        for (int i = 0; i < _timers.Count; i++)
+        {
+            (double Due, TMsg Command) timer = _timers[i];
+            if (timer.Due <= ui.Now)
+            {
+                _timersRun.Add(timer);
+            }
+            else
+            {
+                _timers[kept++] = timer;
+                _timerDue = Math.Min(_timerDue, timer.Due);
+            }
+        }
+
+        _timers.RemoveRange(kept, _timers.Count - kept);
+        for (int i = first; i < _timersRun.Count; i++)
+        {
+            Dispatch(ui, _timersRun[i].Command);
         }
     }
 
@@ -2257,7 +2301,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     public sealed override double NextTimer(UiContext ui)
     {
-        double due = Math.Min(NextTick(ui), _tooltipDue);
+        double due = Math.Min(Math.Min(_timerDue, _renderDue), Math.Min(InnerTimerDue, _tooltipDue));
         due = Math.Min(due, _touch.NextStep);
         due = Math.Min(due, _autoScrollAt);
         due = Math.Min(due, _menuHoverDue);
@@ -2367,9 +2411,20 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Tree.SpellTimer(ui.Now); // the next words of a check, or the word the caret left
         }
 
-        if (ui.Now >= NextTick(ui))
+        if (ui.Now >= _renderDue)
         {
-            Tick(ui);
+            _renderDue = double.PositiveInfinity;
+            _invalid = true;
+        }
+
+        if (ui.Now >= _timerDue)
+        {
+            RunTimers(ui);
+        }
+
+        if (ui.Now >= InnerTimerDue)
+        {
+            InnerTimer(ui);
         }
 
         TakeTreeMessages(ui);
@@ -3131,6 +3186,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Tree.Update(_ui, ui.Now, animate);
         }
 
+        TakeTimers();
         if (DevTools.IsEnabled && _inspector != null)
         {
             Tree.RefreshHighlight();

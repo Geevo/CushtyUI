@@ -329,10 +329,10 @@ public sealed partial class RmmPage : GalleryView
     }
 
     // A tick a second: every device reports.
-    public double NextTick() => _nextSecond;
-
-    public void Tick(double now)
+    [Command]
+    private void Tick()
     {
+        double now = Now;
         if (now < _nextSecond)
         {
             return;
@@ -788,6 +788,7 @@ public sealed partial class RmmPage : GalleryView
 
     protected override void Render()
     {
+        At(_nextSecond, TickCommand);
         Header(
             "SHOWCASE",
             "RMM",

@@ -195,6 +195,18 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void WindowTitle(string title) => CurrentUi.WindowTitle(title);
 
+    /// <inheritdoc cref="Ui{TMsg}.At(double, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void At(double time, TMsg command) => CurrentUi.At(time, command);
+
+    /// <inheritdoc cref="Ui{TMsg}.RenderAt(double)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void RenderAt(double time) => CurrentUi.RenderAt(time);
+
+    /// <inheritdoc cref="Ui{TMsg}.RenderNextFrame()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void RenderNextFrame() => CurrentUi.RenderNextFrame();
+
     /// <inheritdoc cref="Ui{TMsg}.Shortcut(int, KeyModifiers, TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void Shortcut(int key, KeyModifiers modifiers, TMsg message) =>
