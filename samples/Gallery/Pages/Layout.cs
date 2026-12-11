@@ -261,7 +261,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             }
 
             (int Column, int Row, int ColumnSpan, int RowSpan)[] cells = GridCells[_gridPreset];
-            ColorF firstFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.30f : 0.16f);
+            ColorF firstFill = Colors.Tint(Colors.Accent, 0.16f);
             using (Grid(role: Role.Group, label: "Tiles")
                 .Gap(8).Columns(4).Rows(Track.Px(64), Track.Px(64), Track.Px(64)))
             {
@@ -337,7 +337,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             using (Column().Height(300).FillWidth().Radius(Look.ControlRadius).Border(1, Colors.Border).Clip())
             using (Split(_splitSide, label: "Sidebar and content"))
             {
-                ColorF sidebarFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.10f : 0.06f);
+                ColorF sidebarFill = Colors.Tint(Colors.Accent, 0.06f);
                 Pane(1, "Sidebar", Shown(_splitSide), "wide", sidebarFill);
                 using (Column().FillHeight().Grow())
                 using (Split(_splitStack, label: "Top and bottom").Direction(Axis.Column))

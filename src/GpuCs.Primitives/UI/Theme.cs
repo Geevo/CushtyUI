@@ -87,6 +87,39 @@ public sealed record Theme
     /// <summary>Laid over every other row of a striped table (<see cref="TableState.Striped"/>).</summary>
     public ColorF Stripe { get; init; }
 
+    /// <summary>
+    /// The faint neutral fill of a well, laid over the surface it sits on: behind a count, a search box, a key or
+    /// inline code. As strong as <see cref="Hover"/> by default, but a well, not the pointer being over something.
+    /// </summary>
+    public ColorF Well { get; init; }
+
+    // How much stronger a tint is on a dark theme than a light one, where a colour over a dark surface shows less: the
+    // pages that picked theirs by hand came to 1.6 to 1.9 times (0.10 and 0.18, 0.12 and 0.22, 0.16 and 0.28).
+    private const float DarkTint = 1.75f;
+
+    /// <summary>
+    /// <paramref name="color"/> as a soft fill behind text: a selected row, a tag, a diff's added
+    /// (<c>Tint(Success)</c>) or removed (<c>Tint(Error)</c>) line. <paramref name="alpha"/> is how much of the colour
+    /// shows on a light theme; a dark one shows 1.75 times as much, as a colour shows less there.
+    /// </summary>
+    public ColorF Tint(ColorF color, float alpha = 0.10f) =>
+        color.WithAlpha(MathF.Min(1, IsDark ? alpha * DarkTint : alpha));
+
+    /// <summary>
+    /// An app's own colours, which the theme carries to every page: a record of them, one for each theme,
+    /// <c>Theme.Light with { AppColors = MyColors.Light }</c>, read back with <see cref="App{T}"/>.
+    /// <see cref="Follow"/> and <see cref="WithAccent"/> keep each theme's.
+    /// </summary>
+    public object? AppColors { get; init; }
+
+    /// <summary>
+    /// The app's own colours this theme carries (<see cref="AppColors"/>): <c>Colors.App&lt;MyColors&gt;().Faint</c>.
+    /// </summary>
+    public T App<T>() where T : class =>
+        AppColors as T ?? throw new InvalidOperationException(AppColors == null
+            ? $"This theme carries no app colours: set AppColors = a {typeof(T).Name} on each theme the app uses."
+            : $"This theme's app colours are a {AppColors.GetType().Name}, not a {typeof(T).Name}.");
+
     /// <summary>The keyboard focus ring.</summary>
     public ColorF FocusRing { get; init; }
     /// <summary>Selected text, behind the glyphs.</summary>
@@ -197,6 +230,7 @@ public sealed record Theme
         KnobShadow = ColorF.Transparent,
         CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.25f)),
         Hover = new(1, 1, 1, 0.05f),
+        Well = new(1, 1, 1, 0.05f),
         Pressed = new(1, 1, 1, 0.10f),
         Stripe = new(1, 1, 1, 0.03f),
         FocusRing = new(0.38f, 0.62f, 1f),
@@ -245,6 +279,7 @@ public sealed record Theme
         KnobShadow = new(0f, 0f, 0f, 0.30f),
         CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.04f)),
         Hover = new(0, 0, 0, 0.05f),
+        Well = new(0, 0, 0, 0.04f),
         Pressed = new(0, 0, 0, 0.10f),
         Stripe = new(0, 0, 0, 0.03f),
         FocusRing = new(0.15f, 0.42f, 0.92f),

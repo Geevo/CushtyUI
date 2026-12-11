@@ -350,7 +350,7 @@ public sealed partial class GalleryApp : ComponentApp
 
             // Search.
             // A faint wash over the glass: white in the dark theme, black in the light.
-            ColorF searchFill = Colors.IsDark ? new ColorF(1, 1, 1, 0.05f) : new ColorF(0, 0, 0, 0.04f);
+            ColorF searchFill = Colors.Well;
             using (Row()
                 .Height(36).PadX(10).Gap(8).ItemsCenter()
                 .Fill(searchFill).Radius(Look.ControlRadius).Border(1, Colors.Border).RingsFocus())

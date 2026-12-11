@@ -131,7 +131,7 @@ public sealed partial class TextPage : GalleryView
                 Text($"{_textWidth.Value:0} px wide").Small().Muted();
             }
 
-            ColorF boxFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.08f : 0.05f);
+            ColorF boxFill = Colors.Tint(Colors.Accent, 0.05f);
             using (Column()
                 .Width((float)_textWidth.Value).Pad(16)
                 .Fill(boxFill).Radius(Look.ControlRadius).Border(1, Colors.Accent.WithAlpha(0.35f)))

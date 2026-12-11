@@ -240,10 +240,15 @@ means the dialog's element (`click "Refund" button`).
   A list read a page at a time: `MoreToLoad = true`, and on `TableAction.LoadMore` fetch the next rows (`Run`),
   then raise the count and set `MoreToLoad` and `Loading = false`; a row with a spinner shows while they come.
 - Theme colours (`Colors`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
-  OnAccent Error ErrorFill Success SuccessFill Warning Field FieldBorder Hover Pressed Stripe Selection FocusRing
-  Scrim`;
+  OnAccent Error ErrorFill Success SuccessFill Warning Field FieldBorder Hover Pressed Stripe Well Selection
+  FocusRing Scrim`;
   `theme.Readable(text, fill, under)` for a colour of your own that has to read.
-  An app's own pair of themes, following the OS between them: `Theme = Theme.Follow(myLight, myDark)`.
+  A colour as a soft fill behind text, never `IsDark ? ... : ...`: `Colors.Tint(Colors.Accent)` (a selected row),
+  `Colors.Tint(tag, 0.16f)` stronger, `Colors.Tint(Colors.Success)` and `Colors.Tint(Colors.Error)` for a diff's
+  lines; `Colors.Well` behind a count, a search box or inline code.
+  An app's own pair of themes, following the OS between them: `Theme = Theme.Follow(myLight, myDark)`. Colours of
+  the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
+  `Colors.App<MyColors>().Faint`.
 - Text sizes from the theme's scale: `.Caption() .Small() .Body() .Lead() .Heading() .Title() .Display()`, 12 to 32
   px unless the theme sets `CaptionSize` to `DisplaySize` (`Theme.Dark with { TitleSize = 28 }`); `.FontSize(n)` for
   a size off the scale. A scrollbar easier to grab:

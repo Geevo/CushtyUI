@@ -84,7 +84,9 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 - A timer is asked for in `Render()`, each render that still wants it, as an element is described: `At(_next,
   StepCommand)` runs a command at a time on the clock (`Now`), `RenderAt(time)` renders then, `RenderNextFrame()`
   renders at the next frame. A page not shown asks for none.
-- Colours from `Colors` (`Colors.Accent`, `Colors.AccentText`, `Colors.Readable(text, fill, under)`), not literals.
+- Colours from `Colors` (`Colors.Accent`, `Colors.AccentText`, `Colors.Readable(text, fill, under)`), not literals,
+  and not picked by `IsDark`: `Colors.Tint(colour)` for a soft fill, `Colors.Well` for a faint one, an app's own on
+  its themes as `AppColors`, read with `Colors.App<MyColors>()`.
 - Text with numbers in it: `Text($"{n} items")`, or `Format($"...")` for a call taking a span. A format
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).

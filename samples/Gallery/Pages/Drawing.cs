@@ -200,7 +200,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
 
             using (Row().Gap(32).ItemsCenter().WrapItems())
             {
-                ColorF cornerFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.16f : 0.10f);
+                ColorF cornerFill = Colors.Tint(Colors.Accent);
                 Box(role: Role.Image, label: CornerLabel((int)MathF.Round(_corner.Value)))
                     .Size(120)
                     .Fill(cornerFill).Radius(_corner.Value).Border(3, Colors.Accent).BorderLine((BorderLine)_line)
@@ -237,7 +237,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
         {
             using (Grid(role: Role.RadioGroup, label: "Icons").Gap(6).Columns(9))
             {
-                ColorF selected = Colors.Accent.WithAlpha(Colors.IsDark ? 0.22f : 0.12f);
+                ColorF selected = Colors.Tint(Colors.Accent, 0.12f);
                 for (int i = 0; i < Icons.Length; i++)
                 {
                     bool on = i == _icon;

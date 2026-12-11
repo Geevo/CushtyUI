@@ -373,9 +373,9 @@ public sealed partial class MenusPage : GalleryView
     {
         bool selected = _fileSelected == file;
         ColorF tint = _fileColour[file] == 0 ? Colors.MutedText : Look.Accents[_fileColour[file] - 1];
-        ColorF fill = selected ? Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f) : StageFill();
+        ColorF fill = selected ? Colors.Tint(Colors.Accent) : StageFill();
         ColorF border = selected ? Colors.Accent.WithAlpha(0.6f) : Colors.Border;
-        ColorF hoverFill = selected ? Colors.Accent.WithAlpha(Colors.IsDark ? 0.22f : 0.14f) : Colors.Hover;
+        ColorF hoverFill = selected ? Colors.Tint(Colors.Accent, 0.14f) : Colors.Hover;
         // Keyed by name, so a duplicate or a delete moves the others rather than renaming them.
         using (Column(id: _files[file], role: Role.Button, label: _files[file])
             .Width(150).Pad(14).Gap(10)

@@ -445,7 +445,7 @@ public sealed partial class ListsPage : GalleryView
             {
                 // An avatar: the initials on a tint of a colour picked from the name.
                 ColorF tone = Look.Accents[(person.First + person.Last) % Look.Accents.Length];
-                ColorF tint = tone.WithAlpha(Colors.IsDark ? 0.28f : 0.16f);
+                ColorF tint = Colors.Tint(tone, 0.16f);
                 using (Row().Decorative()
                     .Size(34).ItemsCenter().Justify(Justify.Center)
                     .Fill(tint).Radius(17))
@@ -507,8 +507,8 @@ public sealed partial class ListsPage : GalleryView
         ColorF hoverFill = Colors.Hover;
         if (picked)
         {
-            fill = tone.WithAlpha(Colors.IsDark ? 0.3f : 0.16f);
-            hoverFill = tone.WithAlpha(Colors.IsDark ? 0.36f : 0.22f);
+            fill = Colors.Tint(tone, 0.16f);
+            hoverFill = Colors.Tint(tone, 0.22f);
         }
 
         float borderWidth = picked ? 2 : 1;

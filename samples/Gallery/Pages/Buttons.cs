@@ -47,9 +47,9 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
                 Button("Disabled", default, ButtonKind.Primary).Disabled();
                 Box().Decorative().Width(1).Height(28).Fill(Colors.Border);
                 // Made from a row, an icon and text: a button needs nothing more than a click and a role.
-                ColorF tint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
-                ColorF hoverTint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.26f : 0.16f);
-                ColorF pressedTint = Colors.Accent.WithAlpha(Colors.IsDark ? 0.34f : 0.22f);
+                ColorF tint = Colors.Tint(Colors.Accent);
+                ColorF hoverTint = Colors.Tint(Colors.Accent, 0.16f);
+                ColorF pressedTint = Colors.Tint(Colors.Accent, 0.22f);
                 ColorF tintText = Colors.Readable(Colors.Accent, tint);
                 using (Row(role: Role.Button, label: ButtonNames[3])
                     .PadX(14).PadY(7).Gap(8).ItemsCenter()

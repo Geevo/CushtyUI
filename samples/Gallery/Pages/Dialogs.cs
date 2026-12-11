@@ -99,7 +99,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                 .FillWidth().Pad(14).Gap(14).ItemsCenter()
                 .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
             {
-                ColorF iconFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
+                ColorF iconFill = Colors.Tint(Colors.Accent);
                 using (Column().Decorative().Size(40).Center().Fill(iconFill).Radius(10))
                 {
                     Icon(Look.Doc).Size(20).TextColor(Colors.AccentText);

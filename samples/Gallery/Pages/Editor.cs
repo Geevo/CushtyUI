@@ -672,8 +672,7 @@ public sealed partial class EditorPage : GalleryView
             IconButton(7, Look.Up, "Next match (Enter)", Colors.Text, FindNextCommand)
                 .Disabled(none).Rotate(180);
 
-            float caseAlpha = Colors.IsDark ? 0.24f : 0.14f;
-            ColorF caseFill = _findCase ? Colors.Accent.WithAlpha(caseAlpha) : ColorF.Transparent;
+            ColorF caseFill = _findCase ? Colors.Tint(Colors.Accent, 0.14f) : ColorF.Transparent;
             ColorF caseHover = _findCase ? Colors.Accent.WithAlpha(0.2f) : Colors.Hover;
             ColorF caseText = _findCase ? Colors.AccentText : Colors.Text;
             using (Column(label: "Match case")

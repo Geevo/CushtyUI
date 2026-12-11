@@ -889,10 +889,8 @@ public sealed partial class StocksPage : GalleryView
         }
         else
         {
-            float fillAlpha = Colors.IsDark ? 0.16f : 0.10f;
-            float hoverAlpha = Colors.IsDark ? 0.20f : 0.13f;
-            ColorF fill = selected ? Colors.Accent.WithAlpha(fillAlpha) : ColorF.Transparent;
-            ColorF hoverFill = selected ? Colors.Accent.WithAlpha(hoverAlpha) : Colors.Hover;
+            ColorF fill = selected ? Colors.Tint(Colors.Accent) : ColorF.Transparent;
+            ColorF hoverFill = selected ? Colors.Tint(Colors.Accent, 0.13f) : Colors.Hover;
             row = Row(id: RowKeys[stock], label: Names[stock])
                 .FillWidth()
                 .Fill(fill).HoverFill(hoverFill).Animate(Colors.Spring)
@@ -922,8 +920,7 @@ public sealed partial class StocksPage : GalleryView
             {
                 // The price flashes green or red for a moment when it moves; never in the drag preview.
                 sbyte flash = preview ? (sbyte)0 : _flash[stock];
-                float flashAlpha = Colors.IsDark ? 0.28f : 0.18f;
-                ColorF priceFill = flash == 0 ? tone.WithAlpha(0) : tone.WithAlpha(flashAlpha);
+                ColorF priceFill = flash == 0 ? tone.WithAlpha(0) : Colors.Tint(tone, 0.18f);
                 float percent = change / _prevClose[stock] * 100;
                 Text($"{Price(stock):N2}")
                     .PadX(5).PadY(1)
@@ -973,7 +970,7 @@ public sealed partial class StocksPage : GalleryView
                 {
                     using (Row().Gap(10).ItemsCenter())
                     {
-                        ColorF chip = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
+                        ColorF chip = Colors.Tint(Colors.Accent);
                         Text(Symbols[stock])
                             .PadX(8).PadY(3)
                             .Fill(chip).Radius(6).Caption().Bold()

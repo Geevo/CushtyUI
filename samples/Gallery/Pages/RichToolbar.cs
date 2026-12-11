@@ -85,7 +85,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
         ColorF iconColor;
         if (on)
         {
-            fill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.24f : 0.14f);
+            fill = Colors.Tint(Colors.Accent, 0.14f);
             iconColor = Colors.AccentText;
         }
         else if (mixed)

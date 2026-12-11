@@ -289,7 +289,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             2 => Colors.Warning,
             _ => Colors.Success,
         };
-        ColorF fill = over ? Colors.Accent.WithAlpha(Colors.IsDark ? 0.10f : 0.06f) : StageFill();
+        ColorF fill = over ? Colors.Tint(Colors.Accent, 0.06f) : StageFill();
         ColorF border;
         if (refuses)
         {
@@ -351,7 +351,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         {
             Box().Decorative().Size(8).Fill(dot).Radius(4);
             Text(ColumnNames[column]).FontSize(Look.Small + 1).Bold();
-            ColorF countFill = Colors.IsDark ? new ColorF(1, 1, 1, 0.06f) : new ColorF(0, 0, 0, 0.05f);
+            ColorF countFill = Colors.Well;
             ColorF countText = refuses ? Colors.Error : Colors.MutedText;
             if (column == DoingColumn)
             {
@@ -439,7 +439,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     private void CardFace(int card, int steps, int done)
     {
         ColorF tag = TagColors[_cardTag[card]];
-        ColorF tagFill = tag.WithAlpha(Colors.IsDark ? 0.22f : 0.12f);
+        ColorF tagFill = Colors.Tint(tag, 0.12f);
         Text(TagNames[_cardTag[card]]).Decorative()
             .PadX(7).PadY(2).SelfStart()
             .Fill(tagFill).Radius(6).FontSize(Look.Caption - 0.5f).Bold()
@@ -492,7 +492,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         using (Dialog().Width(460).OnDismiss(CloseCardCommand).LabelledBy("gpu-cs.dialog.title"))
         {
             ColorF tag = TagColors[_cardTag[card]];
-            ColorF tagFill = tag.WithAlpha(Colors.IsDark ? 0.22f : 0.12f);
+            ColorF tagFill = Colors.Tint(tag, 0.12f);
             using (Row().Gap(8).ItemsCenter())
             {
                 Text(TagNames[_cardTag[card]])

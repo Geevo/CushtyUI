@@ -217,7 +217,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         Container tile = Column(id: key)
             .Pad(20).Gap(6)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border);
-        ColorF iconFill = Colors.Accent.WithAlpha(Colors.IsDark ? 0.18f : 0.10f);
+        ColorF iconFill = Colors.Tint(Colors.Accent);
         using (Column().Decorative().Size(32).Center().Fill(iconFill).Radius(9))
         {
             Icon(icon).Size(17).TextColor(Colors.AccentText);
