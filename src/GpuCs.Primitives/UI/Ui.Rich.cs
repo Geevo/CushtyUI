@@ -28,6 +28,10 @@ public record struct RichTextStyle
     public ColorF RuleColor = default;
     /// <summary>A code block's fill; transparent is the theme's hover fill.</summary>
     public ColorF CodeFill = default;
+    /// <summary>A 1 px line round a code block, for a fill close to the page's; transparent is none.</summary>
+    public ColorF CodeBorder = default;
+    /// <summary>Whether a code block's long lines wrap, rather than the block scrolling sideways.</summary>
+    public bool WrapCode = false;
     /// <summary>Inline code's fill; transparent is the theme's hover fill.</summary>
     public ColorF InlineCodeFill = default;
     /// <summary>Inline code's padding inside its fill, in logical px.</summary>

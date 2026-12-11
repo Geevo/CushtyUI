@@ -1,5 +1,6 @@
 using System.Text;
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
@@ -471,7 +472,7 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md https://example.com");
     }
 
-    internal sealed class StructureApp(string markdown) : ComponentApp<PickMsg>
+    internal sealed class StructureApp(string markdown, RichTextStyle style = default) : ComponentApp<PickMsg>
     {
         private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
 
@@ -479,7 +480,7 @@ public class MarkdownTests
         {
             using (Column(id: 1).FillWidth().Pad(20))
             {
-                Markdown(_document, id: 2);
+                Markdown(_document, style, id: 2);
             }
         }
 
@@ -781,6 +782,40 @@ public class MarkdownTests
         host.Settle();
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("https://ci.example");
         await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png");
+    }
+
+    // A chat app draws its code blocks on a fill close to the page's, outlined, and wraps their long lines as a terminal
+    // does; a block was always unoutlined and scrolled sideways. CodeBorder outlines it and WrapCode wraps it.
+    [Test]
+    public async Task ACodeBlockCanBeOutlinedAndWrapItsLines()
+    {
+        const string Code = "```\nvar total = first + second + third + fourth + fifth + sixth + seventh + eighth;\n```";
+        var red = new ColorF(1, 0, 0, 1);
+        using FontLibrary fonts = Headless.BundledFonts();
+        var options = new HeadlessOptions { Width = 300, Height = 400, Fonts = fonts };
+        using var scrolled = new HeadlessHost(new StructureApp(Code), options);
+        using var wrapped = new HeadlessHost(
+            new StructureApp(Code, new RichTextStyle { WrapCode = true, CodeBorder = red }), options);
+        scrolled.Settle();
+        wrapped.Settle();
+        const string Line = "var total = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+        RectF one = scrolled.Find(Line, Role.Text).Bounds;
+        RectF lines = wrapped.Find(Line, Role.Text).Bounds;
+        await Assert.That(lines.Height).IsGreaterThan(one.Height * 2.5f);
+        await Assert.That(lines.Right).IsLessThanOrEqualTo(280f);
+
+        // The block's left edge, halfway down: red where it's outlined, not where it isn't.
+        int x = (int)(lines.X - 12);
+        int y = (int)lines.Center.Y;
+        await Assert.That(Redness(wrapped.Capture(), x, y)).IsGreaterThan(150);
+        await Assert.That(Redness(scrolled.Capture(), x, (int)one.Center.Y)).IsLessThan(30);
+    }
+
+    // How much redder than green a pixel is.
+    private static int Redness(RgbaImage image, int x, int y)
+    {
+        Span<byte> pixel = image.Pixel(x, y);
+        return pixel[0] - pixel[1];
     }
 
     // A fenced code block before the definitions stopped them all: the text drawn as "See [the guide][g]."

@@ -164,18 +164,25 @@ public static partial class UiComponents
         }
 
         CodeColors colors = style.Syntax.IsSet ? style.Syntax : CodeColors.For(theme);
+        ScrollMode sideways = style.WrapCode ? ScrollMode.None : ScrollMode.Horizontal;
         Element<TMsg> root = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
             .FillWidth()
-            .Scroll(ScrollMode.Horizontal)
+            .Scroll(sideways)
             .Scrollbars()
             .Fill(style.CodeFill.A > 0 ? style.CodeFill : theme.Hover)
             .Radius(6)
             .PadX(12).PadY(10)
             .Selectable(selectable);
+        if (style.CodeBorder.A > 0)
+        {
+            root.Border(1, style.CodeBorder);
+        }
+
         using (ui.Open(root))
         {
             using (ui.Paragraph()
+                .Wrap(style.WrapCode)
                 .Font(style.Code ?? style.Regular)
                 .FontSize(size)
                 .LineHeight(Ui<TMsg>.CodeLineHeight)
