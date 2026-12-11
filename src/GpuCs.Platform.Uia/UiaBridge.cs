@@ -384,6 +384,11 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
             30024 => ComVariant.Create("GpuCs"), // FrameworkId
             30002 => ComVariant.Create(Environment.ProcessId), // ProcessId
             30004 => ComVariant.Create(node.Role.ToString().ToLowerInvariant()), // LocalizedControlType
+            30157 => Landmark(node.Role) is > 0 and int kind ? ComVariant.Create(kind) : default, // LandmarkType
+            30158 => Landmark(node.Role) == CustomLandmark // LocalizedLandmarkType, for one UIA has no number for
+                ? ComVariant.Create(node.Role == Role.Region ? "region" : "complementary")
+                : default,
+            30101 => AriaRole(node.Role) is { } aria ? ComVariant.Create(aria) : default, // AriaRole
             30173 => node.Role == Role.Heading && node.Level is > 0 and < 10
                 ? ComVariant.Create(HeadingLevelNone + node.Level) // HeadingLevel: HeadingLevel1 is 80051
                 : default,
@@ -450,6 +455,30 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         return text.ToString();
     }
 
+    private const int CustomLandmark = 80000;
+
+    // UIA's landmark type ids: main and navigation have their own, region and complementary are custom, named by
+    // LocalizedLandmarkType.
+    private static int Landmark(Role role) => role switch
+    {
+        Role.Main => 80002,
+        Role.Navigation => 80003,
+        Role.Region or Role.Complementary => CustomLandmark,
+        _ => 0,
+    };
+
+    // The ARIA role of what UIA has no control type for, which Narrator reads ("article", "log").
+    private static string? AriaRole(Role role) => role switch
+    {
+        Role.Main => "main",
+        Role.Navigation => "navigation",
+        Role.Region => "region",
+        Role.Complementary => "complementary",
+        Role.Article => "article",
+        Role.Log => "log",
+        _ => null,
+    };
+
     private static int ControlType(Role role) => role switch
     {
         Role.Window or Role.Dialog or Role.Alert => 50032,
@@ -471,6 +500,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         Role.Link => 50005,
         Role.RadioButton => 50013,
         Role.RadioGroup or Role.Group or Role.BlockQuote => 50026,
+        Role.Main or Role.Navigation or Role.Region or Role.Complementary or Role.Article or Role.Log => 50026,
         Role.ComboBox => 50003,
         Role.TabList => 50018,
         Role.Tab => 50019,

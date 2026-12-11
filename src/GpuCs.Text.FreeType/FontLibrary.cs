@@ -134,7 +134,8 @@ public sealed unsafe class FontLibrary : IDisposable
     /// Registers a regular (id 0), bold (id 1), italic (id 2) and bold italic (id 3) UI sans-serif from well-known
     /// system locations (a missing italic is the upright font), and a monospace face (id 4,
     /// <see cref="FontId.Monospace"/>; the regular where there is none). <c>GPUCS_FONT</c>, <c>GPUCS_FONT_BOLD</c>,
-    /// <c>GPUCS_FONT_ITALIC</c>, <c>GPUCS_FONT_BOLD_ITALIC</c> and <c>GPUCS_FONT_MONO</c> override them. Returns null
+    /// <c>GPUCS_FONT_ITALIC</c>, <c>GPUCS_FONT_BOLD_ITALIC</c> and <c>GPUCS_FONT_MONO</c> (with
+    /// <c>GPUCS_FONT_MONO_BOLD</c>, <c>_ITALIC</c> and <c>_BOLD_ITALIC</c>) override them. Returns null
     /// if none is found.
     /// Characters these fonts lack are drawn with fallback fonts found on demand (fontconfig on Linux,
     /// a list of well-known fonts elsewhere); <c>GPUCS_FONT_FALLBACK=0</c> turns that off.
@@ -165,7 +166,11 @@ public sealed unsafe class FontLibrary : IDisposable
         library.Add(bold);
         library.Add(italic);
         library.Add(boldItalic);
-        library.AddMonospace(monospace);
+        library.AddMonospace(
+            monospace,
+            Pick("GPUCS_FONT_MONO_BOLD", app?.MonospaceBold),
+            Pick("GPUCS_FONT_MONO_ITALIC", app?.MonospaceItalic),
+            Pick("GPUCS_FONT_MONO_BOLD_ITALIC", app?.MonospaceBoldItalic));
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         if (library.DiscoverFallbacks && NativeResolver.Has("fontconfig"))
         {
@@ -182,13 +187,14 @@ public sealed unsafe class FontLibrary : IDisposable
     /// <see cref="FontId.MonospaceItalic"/>, <see cref="FontId.MonospaceBoldItalic"/>) from its regular file, finding
     /// the others beside it by their usual names (Regular to Bold, Italic and BoldItalic; DejaVu's Oblique; Consolas'
     /// consolab, consolai and consolaz). A family with no bold is upright regular for bold, and one with no italic is
-    /// its upright faces leaned, as a browser synthesizes them. Call it after the four UI faces, so the ids line up.
+    /// its upright faces leaned, as a browser synthesizes them. A face given takes the place of the one found by name.
+    /// Call it after the four UI faces, so the ids line up.
     /// </summary>
-    public void AddMonospace(string regular)
+    public void AddMonospace(string regular, string? bold = null, string? italic = null, string? boldItalic = null)
     {
-        string bold = FirstExisting(MonospaceStyle(regular, "Bold")) ?? regular;
-        string? italic = FirstExisting(MonospaceStyle(regular, "Italic"));
-        string? boldItalic = FirstExisting(MonospaceStyle(regular, "BoldItalic"));
+        bold ??= FirstExisting(MonospaceStyle(regular, "Bold")) ?? regular;
+        italic ??= FirstExisting(MonospaceStyle(regular, "Italic"));
+        boldItalic ??= FirstExisting(MonospaceStyle(regular, "BoldItalic"));
         // Each face takes its own id, a file used twice too, so ids 4 to 7 are the family's whatever it has.
         AddFace(regular, oblique: false);
         AddFace(bold, oblique: false);
@@ -1592,4 +1598,16 @@ public sealed record UiFontFiles
 
     /// <summary>The monospace face, id 4 (<see cref="FontId.Monospace"/>).</summary>
     public string? Monospace { get; init; }
+
+    /// <summary>
+    /// The monospace family's bold, id 5 (<see cref="FontId.MonospaceBold"/>), where its file isn't named as the
+    /// regular's is (<c>-Bold</c> for <c>-Regular</c>), or is a medium or semibold; left out, it's found by that name.
+    /// </summary>
+    public string? MonospaceBold { get; init; }
+
+    /// <summary>The monospace family's italic, id 6, as <see cref="MonospaceBold"/> is found.</summary>
+    public string? MonospaceItalic { get; init; }
+
+    /// <summary>The monospace family's bold italic, id 7, as <see cref="MonospaceBold"/> is found.</summary>
+    public string? MonospaceBoldItalic { get; init; }
 }

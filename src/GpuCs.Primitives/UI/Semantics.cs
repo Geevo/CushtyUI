@@ -107,6 +107,21 @@ public enum Role : byte
     /// Text quoted from elsewhere, as the web's <c>&lt;blockquote&gt;</c>: a Markdown <c>&gt;</c> block's lines.
     /// </summary>
     BlockQuote,
+    // Landmarks: the parts of a window a screen reader lists and jumps between, as the web's. Put the role on the
+    // container, Column(role: Role.Main), and name it where a window has two of one kind (label: "Sessions").
+    /// <summary>The window's main content, one a window: a chat's conversation, an editor's file.</summary>
+    Main,
+    /// <summary>The links or tabs that move between pages or places: a sidebar's list of pages.</summary>
+    Navigation,
+    /// <summary>A part of the window worth jumping to that is none of the others. Name it (<c>label:</c>).</summary>
+    Region,
+    /// <summary>Content beside the main content that supports it, as the web's <c>&lt;aside&gt;</c>: a details
+    /// panel.</summary>
+    Complementary,
+    /// <summary>One self-contained item in a feed or conversation: a chat message, a post.</summary>
+    Article,
+    /// <summary>A list that grows as things happen, newest last: a chat's messages, a build's output.</summary>
+    Log,
 }
 
 /// <summary>Which part of a <c>Select</c> an element is.</summary>

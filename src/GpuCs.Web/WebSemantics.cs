@@ -515,6 +515,12 @@ public sealed class WebSemantics
         Role.ToolBar => "toolbar",
         Role.Document => "document",
         Role.BlockQuote => "blockquote",
+        Role.Main => "main",
+        Role.Navigation => "navigation",
+        Role.Region => "region",
+        Role.Complementary => "complementary",
+        Role.Article => "article",
+        Role.Log => "log",
         _ => null,
     };
 

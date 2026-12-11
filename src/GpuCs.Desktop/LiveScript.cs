@@ -325,7 +325,8 @@ internal sealed class LiveScript
                 _flip = Option(words, "flip", 1.5f);
                 return true;
             case "type":
-                _text = words[HeadlessScript.Arg(words, 1)].Replace("\\b", "\b");
+                int first = HeadlessScript.Arg(words, 1);
+                _text = string.Join(' ', words.GetRange(first, words.Count - first)).Replace("\\b", "\b");
                 if (_text.Length == 0)
                 {
                     throw new ArgumentException("nothing to type");

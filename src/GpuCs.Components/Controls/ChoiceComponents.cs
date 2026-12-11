@@ -52,7 +52,7 @@ public static partial class UiComponents
     private static Element<TMsg> ButtonCore<TMsg>(
         Ui<TMsg> ui,
         TMsg click,
-        ReadOnlySpan<char> label,
+        ReadOnlySpan<char> text,
         ButtonKind kind = ButtonKind.Standard,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -66,22 +66,22 @@ public static partial class UiComponents
             _ => (14f, 7f),
         };
         Element<TMsg> button = ui.Text(
-                label, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+                text, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .NaturalWidth()
             .PadX(padX).PadY(padY)
             .Radius(theme.Radius)
             .TextAlign(TextAlign.Center)
             .OnClick(click)
             .Role(Role.Button);
-        ColorF text = ApplyButtonLook(button, theme, kind);
-        return button.TextColor(text);
+        ColorF look = ApplyButtonLook(button, theme, kind);
+        return button.TextColor(look);
     }
 
     private static Element<TMsg> ButtonCore<TMsg>(
         Ui<TMsg> ui,
         TMsg click,
         VectorPath icon,
-        ReadOnlySpan<char> label = default,
+        ReadOnlySpan<char> text = default,
         ButtonKind kind = ButtonKind.Standard,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
@@ -89,7 +89,7 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(icon);
         Theme theme = ui.Theme;
-        bool bare = label.IsEmpty;
+        bool bare = text.IsEmpty;
         (float padX, float padY) = kind switch
         {
             ButtonKind.Link => (bare ? 4f : 6f, 4f),
@@ -105,15 +105,15 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .OnClick(click)
             .Role(Role.Button);
-        ColorF text = ApplyButtonLook(button, theme, kind);
+        ColorF look = ApplyButtonLook(button, theme, kind);
 
         using (ui.Open(button))
         {
-            Element<TMsg> mark = ui.Icon(icon).Size(16, 16).TextColor(text).Role(Role.Decoration);
+            Element<TMsg> mark = ui.Icon(icon).Size(16, 16).TextColor(look).Role(Role.Decoration);
             button.ForwardIconTo(mark);
             if (!bare)
             {
-                Element<TMsg> words = ui.Text(label).TextColor(text);
+                Element<TMsg> words = ui.Text(text).TextColor(look);
                 button.ForwardTextTo(words);
             }
         }

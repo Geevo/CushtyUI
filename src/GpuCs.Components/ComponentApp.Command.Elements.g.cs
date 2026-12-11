@@ -91,21 +91,23 @@ public abstract partial class ComponentApp
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
+    ///     string?,
     ///     string,
     ///     int,
     ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Button(
-        ReadOnlySpan<char> label,
+        ReadOnlySpan<char> text,
         Command click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
+        string? label = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Button(
-            label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            text, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Button{TMsg}(
@@ -116,22 +118,24 @@ public abstract partial class ComponentApp
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
+    ///     string?,
     ///     string,
     ///     int,
     ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Button(
         GpuCs.Imaging.VectorPath icon,
-        ReadOnlySpan<char> label,
+        ReadOnlySpan<char> text,
         Command click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
+        string? label = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Button(
-            icon, label, click, kind, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
+            icon, text, click, kind, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Button{TMsg}(

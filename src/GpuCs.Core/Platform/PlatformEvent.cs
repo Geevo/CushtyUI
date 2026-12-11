@@ -308,6 +308,11 @@ public static class Keys
     public const int A = 'a', B = 'b', C = 'c', D = 'd', E = 'e', F = 'f', G = 'g', H = 'h', I = 'i';
     public const int J = 'j', K = 'k', L = 'l', M = 'm', N = 'n', O = 'o', P = 'p', Q = 'q', R = 'r';
     public const int S = 's', T = 't', U = 'u', V = 'v', W = 'w', X = 'x', Y = 'y', Z = 'z';
+
+    // The punctuation keys, as the character each types unshifted on the layout in use (a char works as well):
+    // Ctrl+[ and Ctrl+], Ctrl+/ for a comment, Ctrl+, for settings.
+    public const int Comma = ',', Period = '.', Slash = '/', Backslash = '\\', Semicolon = ';', Quote = '\'';
+    public const int LeftBracket = '[', RightBracket = ']', Minus = '-', EqualsSign = '=', Backquote = '`';
     public const int D0 = '0', D1 = '1', D2 = '2', D3 = '3', D4 = '4', D5 = '5', D6 = '6', D7 = '7', D8 = '8', D9 = '9';
 
     /// <summary>True for F1–F12.</summary>

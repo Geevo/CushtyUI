@@ -56,6 +56,26 @@ public class FontLibraryTests
         await Assert.That(Lean(raster, FontId.MonospaceItalic, letter)).IsGreaterThan(5);
     }
 
+    // An app's code face, IBM Plex Mono with a Medium for its bold, was found only when renamed -Bold (found porting
+    // the app). The app names its monospace bold now; here a proportional face, so its advances tell which face was used.
+    [Test]
+    public async Task AnAppNamesItsMonospaceBold()
+    {
+        var files = new UiFontFiles
+        {
+            Regular = Path.Combine(FontDir, "NotoSans-Regular.ttf"),
+            Monospace = Path.Combine(FontDir, "NotoSansMono-Regular.ttf"),
+            MonospaceBold = Path.Combine(FontDir, "NotoSans-SemiBold.ttf"),
+        };
+        using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
+        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[4];
+        shaper.Shape("iW", FontId.MonospaceBold, 16, ref glyphs);
+        await Assert.That(glyphs[0].Advance).IsLessThan(glyphs[1].Advance);
+        shaper.Shape("iW", FontId.Monospace, 16, ref glyphs);
+        await Assert.That(glyphs[0].Advance).IsEqualTo(glyphs[1].Advance);
+    }
+
     // How far right the ink of a glyph's top row starts against its bottom row's, in pixels.
     private static int Lean(FreeTypeRasterizer raster, FontId font, uint glyph)
     {

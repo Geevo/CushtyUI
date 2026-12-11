@@ -420,15 +420,23 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(NoIdInLoop, syntax.GetLocation(), method.Name));
         }
 
-        // GPUCS005: Button("", click) or icon-only Button(icon, click) with no name in its chain.
+        // GPUCS005: Button("", click) or icon-only Button(icon, click), with no label: and no name in its chain.
         if (types.IsUi(method.ContainingType) && method.Name == "Button"
             && call.Syntax is InvocationExpressionSyntax button
-            && call.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "label") is { } label
-            && Unwrap(label.Value).ConstantValue is { HasValue: true, Value: "" or null }
+            && SaysNothing(call, "text")
+            && SaysNothing(call, "label")
             && !ChainHas(button, "Label", "Tooltip"))
         {
             context.ReportDiagnostic(Diagnostic.Create(UnnamedIconButton, button.GetLocation(), "This button"));
         }
+    }
+
+    // A call's argument for the parameter named so is missing, empty or null: the icon-only Button has no text, and
+    // label: left out is null.
+    private static bool SaysNothing(IInvocationOperation call, string parameter)
+    {
+        IArgumentOperation? argument = call.Arguments.FirstOrDefault(given => given.Parameter?.Name == parameter);
+        return argument == null || Unwrap(argument.Value).ConstantValue is { HasValue: true, Value: "" or null };
     }
 
     // GPUCS002: ColorF made from literals, passed straight to an element.

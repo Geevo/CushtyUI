@@ -471,6 +471,15 @@ public sealed unsafe partial class AtSpiBridge
 
     // Roles and states ----------------------------------------------------------------------------
 
+    private static string? LandmarkName(Role role) => role switch
+    {
+        Role.Main => "main",
+        Role.Navigation => "navigation",
+        Role.Region => "region",
+        Role.Complementary => "complementary",
+        _ => null,
+    };
+
     private static (uint Role, string Name) RoleOf(View view, int index)
     {
         if (index < 0)
@@ -532,6 +541,9 @@ public sealed unsafe partial class AtSpiBridge
             Role.ToolBar => (63, "tool bar"),
             Role.Document => (82, "document frame"),
             Role.BlockQuote => (105, "block quote"),
+            Role.Main or Role.Navigation or Role.Region or Role.Complementary => (110, "landmark"),
+            Role.Article => (109, "article"),
+            Role.Log => (111, "log"),
             _ => (67, "unknown"),
         };
     }
@@ -846,6 +858,15 @@ public sealed unsafe partial class AtSpiBridge
                         _writer.Open(DBus.TypeDictEntry);
                         _writer.String("id");
                         _writer.String(key.ToString(CultureInfo.InvariantCulture));
+                        _writer.Close();
+                    }
+
+                    // A landmark's kind, which Orca reads from xml-roles as a browser gives it.
+                    if (index >= 0 && LandmarkName(view.Nodes[index].Role) is { } landmark)
+                    {
+                        _writer.Open(DBus.TypeDictEntry);
+                        _writer.String("xml-roles");
+                        _writer.String(landmark);
                         _writer.Close();
                     }
 

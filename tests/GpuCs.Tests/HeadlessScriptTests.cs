@@ -251,6 +251,42 @@ public class HeadlessScriptTests
         await Assert.That(() => HeadlessScript.ParseKey("hyper+x")).Throws<ArgumentException>();
     }
 
+    // Porting an app: type Why does it flake? typed "Why" and said ok, ctrl+comma was an unknown key with no word
+    // of what a key may be, and check's problems ended with neither ok nor error:, so a session reading the log for
+    // one of them waited on a line that never came.
+    [Test]
+    public async Task TypeTakesTheLineAndKeysAndProblemsSayWhatTheyAre()
+    {
+        await Assert.That(HeadlessScript.ParseKey("ctrl+comma")).IsEqualTo((Keys.Comma, KeyModifiers.Ctrl));
+        await Assert.That(HeadlessScript.ParseKey("ctrl+[")).IsEqualTo((Keys.LeftBracket, KeyModifiers.Ctrl));
+        await Assert.That(HeadlessScript.ParseKey("slash")).IsEqualTo((Keys.Slash, KeyModifiers.None));
+        ArgumentException unknown = Assert.Throws<ArgumentException>(() => HeadlessScript.ParseKey("ctrl+hash"));
+        await Assert.That(unknown.Message).Contains("pageup");
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        var prompt = new TextEditor();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Pad(20).Gap(8))
+            {
+                ui.TextField(prompt, "Ask anything").Id(1).Width(240).Label("Prompt");
+                ui.Box().Id(2).Size(32, 32).OnClick(Msg.None); // no name: a problem for check
+            }
+        })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host,
+            new StringReader("click \"Prompt\"\ntype Why does it flake?\ncheck\n"), output, interactive: false);
+        string text = output.ToString();
+        Console.WriteLine(text);
+        await Assert.That(prompt.Value).IsEqualTo("Why does it flake?");
+        await Assert.That(code).IsEqualTo(1);
+        await Assert.That(text).Contains("error: line 3: 1 problem(s):");
+    }
+
     // The headless host's click does what the live script's does: an element scrolled out of sight is brought into
     // view and clicked, rather than refused, so a script can press a button far down a page.
     [Test]

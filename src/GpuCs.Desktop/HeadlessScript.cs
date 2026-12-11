@@ -307,7 +307,7 @@ public static class HeadlessScript
             catch (ProblemsFound problems)
             {
                 string where = interactive ? "" : $"line {lineNumber}: ";
-                output.WriteLine($"{where}{problems.Message}");
+                output.WriteLine($"error: {where}{problems.Message}");
                 result = 1; // the rest of the script still runs: the shot after a check is what shows the problem
             }
             catch (Exception error) when (error
@@ -334,6 +334,10 @@ public static class HeadlessScript
 
         return result;
     }
+
+    // The words from the one at index on, as typed: the text of a type or typeinto, quoted or not.
+    private static string RestOf(List<string> words, int index) =>
+        string.Join(' ', words.GetRange(index, words.Count - index));
 
     // What check found: reported, and the script fails at its end rather than here.
     private sealed class ProblemsFound(string message) : Exception(message);
@@ -406,7 +410,7 @@ public static class HeadlessScript
                     break;
                 }
             case "help":
-                output.Write(Help);
+                output.WriteLine(Help.TrimEnd()); // the ok after it on a line of its own
                 break;
             case "dragout":
                 {
@@ -918,11 +922,11 @@ public static class HeadlessScript
                     throw new InvalidOperationException(NothingFocused(host));
                 }
 
-                host.Type(words[Arg(words, 1)]);
+                host.Type(RestOf(words, Arg(words, 1))); // type Why does it flake? types all of it
                 host.Settle();
                 break;
             case "typeinto":
-                host.TypeInto(words[Arg(words, 1)], words[Arg(words, 2)]);
+                host.TypeInto(words[Arg(words, 1)], RestOf(words, Arg(words, 2)));
                 host.Settle();
                 break;
             case "scroll":
@@ -1617,6 +1621,11 @@ public static class HeadlessScript
     }
 
     /// <summary>"ctrl+shift+tab" → (Tab, Ctrl|Shift). Single characters are their own key code.</summary>
+    private const string KeyNames =
+        "a key is one character (a, 7, [) or one of tab enter escape space backspace delete left right up down home "
+        + "end pageup pagedown insert menu f1-f12 comma period slash backslash semicolon quote leftbracket "
+        + "rightbracket minus equals plus backquote, after ctrl+, shift+, alt+ or meta+";
+
     internal static (int Key, KeyModifiers Mods) ParseKey(string combo)
     {
         KeyModifiers mods = KeyModifiers.None;
@@ -1652,12 +1661,24 @@ public static class HeadlessScript
             "pagedown" => Keys.PageDown,
             "insert" or "ins" => Keys.Insert,
             "menu" or "application" => Keys.Application,
+            "comma" => Keys.Comma,
+            "period" or "dot" => Keys.Period,
+            "slash" => Keys.Slash,
+            "backslash" => Keys.Backslash,
+            "semicolon" => Keys.Semicolon,
+            "quote" or "apostrophe" => Keys.Quote,
+            "leftbracket" or "bracketleft" => Keys.LeftBracket,
+            "rightbracket" or "bracketright" => Keys.RightBracket,
+            "minus" => Keys.Minus,
+            "equals" or "equal" => Keys.EqualsSign,
+            "plus" => '+',
+            "backquote" or "grave" => Keys.Backquote,
             _ when name.Length is 2 or 3
                 && name[0] == 'f'
                 && int.TryParse(name.AsSpan(1), out int number)
                 && number is >= 1 and <= 12 => Keys.F1 + number - 1,
             _ when name.Length == 1 => name[0],
-            _ => throw new ArgumentException($"unknown key \"{name}\""),
+            _ => throw new ArgumentException($"unknown key \"{name}\"; {KeyNames}"),
         };
         return (key, mods);
     }

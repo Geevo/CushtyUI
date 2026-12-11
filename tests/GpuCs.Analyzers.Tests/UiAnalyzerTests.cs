@@ -226,6 +226,8 @@ public class UiAnalyzerTests
         ui.Button("", default, id: 10).Tooltip("Close");
         ui.Button(Gear, default, id: 11); // GPUCS005
         ui.Button(Gear, default, id: 12, label: "Settings");
+        ui.Button("", default, id: 13, label: "Close");
+        ui.Button(Gear, "Settings", default, id: 14);
         """);
 
     // A lambda capturing a local makes its closure where the local's scope starts, every render, even when the line

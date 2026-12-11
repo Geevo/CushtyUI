@@ -183,16 +183,17 @@ public static partial class UiComponents
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
-        ReadOnlySpan<char> label,
+        ReadOnlySpan<char> text,
         TMsg click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
+        string? label = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = ButtonCore(ui, click, label, kind, callerFile, callerLine, callerMember);
+        Element<TMsg> element = ButtonCore(ui, click, text, kind, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -202,6 +203,11 @@ public static partial class UiComponents
         if (role.HasValue)
         {
             element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
         }
 
         return element;
@@ -220,16 +226,17 @@ public static partial class UiComponents
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
         GpuCs.Imaging.VectorPath icon,
-        ReadOnlySpan<char> label,
+        ReadOnlySpan<char> text,
         TMsg click,
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
+        string? label = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = ButtonCore(ui, click, icon, label, kind, callerFile, callerLine, callerMember);
+        Element<TMsg> element = ButtonCore(ui, click, icon, text, kind, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -239,6 +246,11 @@ public static partial class UiComponents
         if (role.HasValue)
         {
             element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
         }
 
         return element;
