@@ -52,10 +52,14 @@ public class AppearMotionTests
             using (Column(id: "chat").Height(300).ScrollY().StickToEnd(Stick).Gap(8))
             {
                 Box().Height(200).Fill(Colors.Well);
-                Text("Thought").Height(20);
-                if (Open)
+                using (Column(id: "part").Gap(8))
                 {
-                    Box(id: "thinking").Height(120).Fill(Thought);
+                    // The thought is last in its part: what moves for it is the reply, after the part.
+                    Text("Thought").Height(20);
+                    if (Open)
+                    {
+                        Box(id: "thinking").Height(120).Fill(Thought);
+                    }
                 }
 
                 Box(id: "reply").Height(200).Fill(Reply);

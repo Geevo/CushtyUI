@@ -410,6 +410,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg[] _middleClicks = new TMsg[256];
     private TMsg[] _scrolled = new TMsg[256];
     private readonly List<int> _scrollWatchers = []; // scrollers with OnScroll, as of the last render
+    // What went from a parent on screen, and the parent: it goes once the whole tree is matched (Disappears).
+    private readonly List<(int Node, int Parent)> _leaving = [];
     private readonly List<int> _stickies = [];       // Sticky() elements, as of the last render
     private readonly List<int> _stickyOrder = [];    // stickies waiting to be ordered after their scroller's content
     private TMsg[] _selectAlls = new TMsg[256];
@@ -555,6 +557,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             clipAncestor: -1,
             parentDisabled: false,
             parentInert: false);
+        Leave();
         if (_morphFromCount > 0 || _morphToCount > 0)
         {
             ResolveMorphs();
@@ -906,24 +909,49 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && _nodes[parent].Animated && _nodes[parent].HasSentRect && !_nodes[parent].Virtual;
     }
 
-    // Whether something on screen comes after it in its row or column, and so moves when it comes or goes. One
-    // element put in another's place, with nothing after it, fades in place: nothing moves to make room.
-    private bool Followed(int index)
+    // Whether something on screen comes after it, and so moves when it comes or goes: in its own row or column, or
+    // after the container it's last in (a section's text opened under its heading, the reply below the section),
+    // up to the nearest scroller or what is placed out of the flow, past which nothing moves. One element put in
+    // another's place, with nothing after it, fades in place: nothing moves to make room.
+    private bool Followed(int index, int parent)
     {
-        if (_nodes[index].Layout.Absolute)
+        for (int at = index; at >= 0; at = parent, parent = at >= 0 ? _nodes[at].Parent : -1)
         {
-            return false;
-        }
-
-        for (int next = _nodes[index].NextSibling; next >= 0; next = _nodes[next].NextSibling)
-        {
-            if (_nodes[next].HasSentRect && !_nodes[next].Layout.Absolute && !_nodes[next].Overlay)
+            ref Node node = ref _nodes[at];
+            if (node.Layout.Absolute || node.Overlay)
             {
-                return true;
+                return false;
+            }
+
+            // What went keeps the siblings it had; one of them that went too still counts, as it moves when it goes.
+            for (int next = node.NextSibling; next >= 0; next = _nodes[next].NextSibling)
+            {
+                if (_nodes[next].Alive && _nodes[next].HasSentRect && !_nodes[next].Layout.Absolute
+                    && !_nodes[next].Overlay)
+                {
+                    return true;
+                }
+            }
+
+            if (parent >= 0 && (_nodes[parent].Layout.Scroll & ScrollMode.Vertical) != 0)
+            {
+                return false;
             }
         }
 
         return false;
+    }
+
+    private void Leave()
+    {
+        foreach ((int old, int parent) in _leaving)
+        {
+            ShrinkOut(old, parent);
+            FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
+            RemoveSubtree(old);
+        }
+
+        _leaving.Clear();
     }
 
     // What goes from a row or column shrinks out of its place along that axis as what follows it moves up into the
@@ -931,7 +959,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void ShrinkOut(int index, int parent)
     {
         ref Node node = ref _nodes[index];
-        if (!Followed(index))
+        if (!Followed(index, parent))
         {
             return;
         }
@@ -1630,8 +1658,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 if (Disappears(old, index))
                 {
-                    ShrinkOut(old, index);
-                    FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
+                    // Once all is matched: whether something comes after it is known only when what follows its
+                    // parent has been matched too.
+                    _leaving.Add((old, index));
+                    continue;
                 }
 
                 RemoveSubtree(old);
@@ -5407,7 +5437,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, _now));
             var opacity = new Vector4(node.SentOpacity, 0, 0, 0);
             Send(CompositorCommand.Animate(index + 1, VisualProperty.Opacity, opacity, node.Spring, _now));
-            if (Followed(index))
+            if (Followed(index, node.Parent))
             {
                 // What follows it in its row or column springs on to make room: it grows into that room along the
                 // same axis on the same spring, uncovered as it grows, so it's never drawn under what follows it.
