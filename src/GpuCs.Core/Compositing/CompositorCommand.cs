@@ -229,6 +229,12 @@ public enum VisualProperty : byte
     TextColor,
     /// <summary>Scroll offset x, y of a scroll container (logical px).</summary>
     ScrollOffset,
+    /// <summary>
+    /// x = 1: the visual and what it holds are clipped to its bounds while they spring, so an element growing into
+    /// its place from no height is uncovered as what follows it makes room, not drawn under it. Dropped once they
+    /// settle. Set at once.
+    /// </summary>
+    Reveal,
     /// <summary>Drop shadow geometry: offset x, offset y, blur radius, spread (logical px).</summary>
     Shadow,
     /// <summary>Drop shadow r, g, b, a (alpha 0 = none).</summary>

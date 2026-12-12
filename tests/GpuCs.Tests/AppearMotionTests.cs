@@ -1,5 +1,6 @@
 using GpuCs.Compositing;
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text;
@@ -32,6 +33,97 @@ public class AppearMotionTests
             }
         }
         protected override void Update(UiContext ui, SMsg message) => Shown = !Shown;
+    }
+
+    // A chat at its end, a thought opened above the reply: the reply sprang on to make room while the
+    // thought was there whole at once, so it was drawn under the reply's text until the room was made, and when shut
+    // it faded where it was as the reply slid up over it.
+    private sealed class ChatApp : ComponentApp<Msg>
+    {
+        public static readonly ColorF Thought = new(0.9f, 0.1f, 0.1f, 1);
+        public static readonly ColorF Reply = new(0.1f, 0.1f, 0.9f, 1);
+        public bool Open;
+        public bool Stick;
+
+        public void Rerender() => Invalidate();
+
+        protected override void Render()
+        {
+            using (Column(id: "chat").Height(300).ScrollY().StickToEnd(Stick).Gap(8))
+            {
+                Box().Height(200).Fill(Colors.Well);
+                Text("Thought").Height(20);
+                if (Open)
+                {
+                    Box(id: "thinking").Height(120).Fill(Thought);
+                }
+
+                Box(id: "reply").Height(200).Fill(Reply);
+            }
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+        }
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task WhatAppearsGrowsIntoTheRoomMadeForItAndIsNeverUnderWhatFollows(bool stick)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ChatApp { Stick = stick };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 320, Fonts = fonts });
+        host.Settle();
+        app.ScrollTo("chat", float.MaxValue);
+        host.Settle();
+        int thoughtFrames = 0;
+        foreach (bool open in new[] { true, false })
+        {
+            app.Open = open;
+            app.Rerender();
+            for (int frame = 0; frame < 12; frame++)
+            {
+                host.Advance(1.0 / 60);
+                (int thoughtEnd, int replyTop, bool mixed) = Column(host.Capture());
+                await Assert.That(mixed).IsFalse().Because($"the thought shows over the reply, frame {frame}");
+                await Assert.That(thoughtEnd).IsLessThanOrEqualTo(replyTop)
+                    .Because($"the thought runs on under the reply, frame {frame}");
+                thoughtFrames += thoughtEnd > 0 ? 1 : 0;
+            }
+
+            host.Settle();
+        }
+
+        // It was seen coming and going, not cut out.
+        await Assert.That(thoughtFrames).IsGreaterThan(8);
+    }
+
+    // Down the middle: the last row with any of the thought's red in it, the reply's first row, and whether any row
+    // has the two mixed (one drawn faded over the other).
+    private static (int ThoughtEnd, int ReplyTop, bool Mixed) Column(RgbaImage image)
+    {
+        int thoughtEnd = 0;
+        int replyTop = image.Height;
+        bool mixed = false;
+        for (int y = 0; y < image.Height; y++)
+        {
+            Span<byte> pixel = image.Pixel(150, y);
+            bool reply = pixel[2] > 150;
+            bool thought = pixel[0] > 40 && pixel[1] < 60;
+            if (reply)
+            {
+                replyTop = Math.Min(replyTop, y);
+                mixed |= thought;
+            }
+            else if (thought)
+            {
+                thoughtEnd = y + 1;
+            }
+        }
+
+        return (thoughtEnd, replyTop, mixed);
     }
 
     private static float Opacity(HeadlessHost host, string name, Role role)

@@ -70,7 +70,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>
     /// <see cref="MotionMode.Full"/> (the default): every change to an element's bounds or paint springs, on the
     /// theme's spring or an <c>Animate</c> one, what comes into a parent on screen fades in, what goes fades out
-    /// where it was, and a theme change fades; an element inherits this from its parent, <c>Snap</c> turning it
+    /// where it was (growing into or shrinking out of its place when something after it moves), and a theme change
+    /// fades; an element inherits this from its parent, <c>Snap</c> turning it
     /// off for a subtree and <c>Animate</c> back on. <see cref="MotionMode.Off"/>: only elements with
     /// <c>Animate</c> move. Either way an element's first frame, a window resize, a virtualised list's rows as
     /// it scrolls, what follows the pointer (a drag preview, all a held <c>OnDrag</c>, slider or column edge
@@ -905,6 +906,45 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && _nodes[parent].Animated && _nodes[parent].HasSentRect && !_nodes[parent].Virtual;
     }
 
+    // Whether something on screen comes after it in its row or column, and so moves when it comes or goes. One
+    // element put in another's place, with nothing after it, fades in place: nothing moves to make room.
+    private bool Followed(int index)
+    {
+        if (_nodes[index].Layout.Absolute)
+        {
+            return false;
+        }
+
+        for (int next = _nodes[index].NextSibling; next >= 0; next = _nodes[next].NextSibling)
+        {
+            if (_nodes[next].HasSentRect && !_nodes[next].Layout.Absolute && !_nodes[next].Overlay)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // What goes from a row or column shrinks out of its place along that axis as what follows it moves up into the
+    // room, on the same spring, cut to its shrinking box, so it's never drawn under what takes its place.
+    private void ShrinkOut(int index, int parent)
+    {
+        ref Node node = ref _nodes[index];
+        if (!Followed(index))
+        {
+            return;
+        }
+
+        RectF rect = node.SentRect;
+        bool across = _nodes[parent].Layout.Direction == Axis.Row;
+        Vector4 closed = across
+            ? new Vector4(rect.X, rect.Y, 0, rect.Height)
+            : new Vector4(rect.X, rect.Y, rect.Width, 0);
+        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, closed, node.Spring, _now));
+        Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), _now));
+    }
+
     private void FadeOutSubtree(int node, in SpringSpec fade)
     {
         Send(CompositorCommand.Retire(node + 1, _now, fade, fadeOut: true));
@@ -1590,6 +1630,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 if (Disappears(old, index))
                 {
+                    ShrinkOut(old, index);
                     FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
                 }
 
@@ -5366,6 +5407,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, _now));
             var opacity = new Vector4(node.SentOpacity, 0, 0, 0);
             Send(CompositorCommand.Animate(index + 1, VisualProperty.Opacity, opacity, node.Spring, _now));
+            if (Followed(index))
+            {
+                // What follows it in its row or column springs on to make room: it grows into that room along the
+                // same axis on the same spring, uncovered as it grows, so it's never drawn under what follows it.
+                bool across = _nodes[node.Parent].Layout.Direction == Axis.Row;
+                Vector4 closed = across
+                    ? new Vector4(bounds.X, bounds.Y, 0, bounds.W)
+                    : new Vector4(bounds.X, bounds.Y, bounds.Z, 0);
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, closed, _now));
+                Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, _now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), _now));
+            }
         }
 
         node.Appears = false;

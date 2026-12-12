@@ -316,6 +316,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public bool StickToEnd;         // at the bottom, stays at the bottom as the content grows
         public bool Overscrolled;
         public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
+        public bool Reveal;             // clipped, with what it holds, to its bounds while they spring
         public Vector2 ScrollExtent;
         public float ScrollOrigin;      // SetScrollRange: where the content starts in a longer document
         public float ScrollDocument;    // and the document's height, for the scrollbar; 0 for none
@@ -1480,6 +1481,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
 
         ref Visual visual = ref _visuals[index];
+        if (command.Property == VisualProperty.Reveal)
+        {
+            visual.Reveal = command.Value.X != 0;
+            return;
+        }
+
         if (command.Property >= VisualProperty.Glass)
         {
             SetGlassProperty(ref visual, command);
@@ -2723,6 +2730,21 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             frame.HitAlpha = hitAlpha * (float)Math.Clamp(_tracks[visual.TrackSlot][Opacity].Target, 0, 1);
             frame.Rect = new RectF(
                 (float)(visual.Base.X + ox), (float)(visual.Base.Y + oy), visual.Base.Z, visual.Base.W);
+            if (visual.Reveal)
+            {
+                // Growing into its place (or shrinking out of it): its text and what it holds are uncovered with its
+                // box, as what follows it moves on the same spring, rather than drawn whole under what follows.
+                ref Channels placing = ref _tracks[visual.TrackSlot];
+                if (placing[Height].IsActive || placing[Width].IsActive || placing[Y].IsActive)
+                {
+                    clip = clip.Intersect(frame.Rect);
+                }
+                else
+                {
+                    visual.Reveal = false;
+                }
+            }
+
             bool singular = false;
             if (visual.Xf != 0)
             {
