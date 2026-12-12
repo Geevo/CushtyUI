@@ -5,14 +5,20 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-/// <summary>Controls that go liquid: a slider's knob turns into a glass droplet while it is held.</summary>
+/// <summary>Controls that go liquid: a slider's knob on glass turns into a glass droplet while it is held.</summary>
 public class LiquidControlTests
 {
-    private static HeadlessHost Open(SliderState volume, FontLibrary fonts, out SceneApp app)
+    private static HeadlessHost Open(SliderState volume, FontLibrary fonts, out SceneApp app, bool onGlass = true)
     {
         app = new SceneApp(ui =>
         {
-            using (ui.Column().Id(1).Pad(40))
+            Element<Msg> panel = ui.Column().Id(1).Pad(40);
+            if (onGlass)
+            {
+                panel.Glass();
+            }
+
+            using (ui.Open(panel))
             {
                 ui.Slider(volume, Msg.None).Id(1).Width(216).Label("Volume");
             }
@@ -38,7 +44,8 @@ public class LiquidControlTests
         using HeadlessHost host = Open(volume, fonts, out _);
         int knob = KnobVisual(host);
         host.Capture();
-        await Assert.That(host.LastBackdropSegments).IsEqualTo(0); // solid at rest: no backdrop
+        int panel = host.LastBackdropSegments; // the glass the slider is on
+        await Assert.That(panel).IsEqualTo(1);
         host.Compositor.TryGetOnScreen(knob, host.Now, out RectF rest, out _);
         await Assert.That(rest.Width).IsEqualTo(Ui<Msg>.SliderKnob).Within(0.01f);
 
@@ -52,7 +59,7 @@ public class LiquidControlTests
         host.Advance(1);
         host.Capture();
         await Assert.That(volume.Held).IsTrue();
-        await Assert.That(host.LastBackdropSegments).IsEqualTo(1); // clear: the track shows through it
+        await Assert.That(host.LastBackdropSegments).IsEqualTo(panel + 1); // clear: the track shows through it
         host.Compositor.TryGetOnScreen(knob, host.Now, out RectF held, out _);
         await Assert.That(held.Width).IsEqualTo(rest.Width * Ui<Msg>.DropletSwell.X).Within(0.5f);
         await Assert.That(held.Height).IsEqualTo(rest.Height * Ui<Msg>.DropletSwell.Y).Within(0.5f);
@@ -61,9 +68,32 @@ public class LiquidControlTests
         host.Settle();
         host.Capture();
         await Assert.That(volume.Held).IsFalse();
-        await Assert.That(host.LastBackdropSegments).IsEqualTo(0);
+        await Assert.That(host.LastBackdropSegments).IsEqualTo(panel); // solid again: none of its own
         host.Compositor.TryGetOnScreen(knob, host.Now, out RectF after, out _);
         await Assert.That(after.Width).IsEqualTo(rest.Width).Within(0.01f);
+    }
+
+    [Test]
+    public async Task AHeldKnobOffGlassStaysSolid()
+    {
+        // A slider on a plain page: a clear droplet there shows only the page behind, a dark hole in a dark theme.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var volume = new SliderState(0, 100, 50);
+        using HeadlessHost host = Open(volume, fonts, out _, onGlass: false);
+        int knob = KnobVisual(host);
+        host.Compositor.TryGetOnScreen(knob, host.Now, out RectF rest, out _);
+        host.PointerDown(rest.X + rest.Width / 2, rest.Y + rest.Height / 2);
+        host.Advance(1);
+        var shot = host.Capture();
+        await Assert.That(volume.Held).IsTrue();
+        await Assert.That(host.LastBackdropSegments).IsEqualTo(0);
+        host.Compositor.TryGetOnScreen(knob, host.Now, out RectF held, out _);
+        await Assert.That(held.Width).IsEqualTo(rest.Width).Within(0.01f);
+        float scale = host.Compositor.Scale;
+        int middleX = (int)((held.X + held.Width / 2) * scale);
+        int middleY = (int)((held.Y + held.Height / 2) * scale);
+        Span<byte> middle = shot.Pixel(middleX, middleY);
+        await Assert.That(middle[0]).IsGreaterThan((byte)200); // the knob's own light fill
     }
 
     [Test]

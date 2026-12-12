@@ -564,6 +564,63 @@ float4 shade_arc(Quad q, float2 at, float aa, float s, float2 pixel) {
     return c * (coverage * q.params.y);
 }
 
+// How far along a dashed or dotted border round a box with even round corners a point is, and how much of its pattern
+// covers it: the pattern follows the line down the middle of the border, round each corner as along each side. Each
+// side runs from the middle of one corner to the middle of the next, its dashes fitted to its length with half a dash
+// at each end, so every corner has a dash or a dot centred on it, as on a square box's.
+float round_pattern(float2 p, float2 half_size, float r, float width, float line_kind) {
+    float rc = max(r - width * 0.5, 0.0);
+    float2 straight = max(half_size - float2(r, r), float2(0.0, 0.0));
+    float2 centre = sign(p) * straight;
+    float2 v = p - centre;
+    bool in_corner = abs(p.x) > straight.x && abs(p.y) > straight.y;
+    float quarter = 1.5707963 * rc;
+    // Which side's run the point is on (0 top, 1 right, 2 bottom, 3 left) and how far along it, from the middle of
+    // the corner it starts at.
+    int side;
+    float along;
+    if (in_corner) {
+        float angle = atan2(abs(v.y), abs(v.x)); // 0 along the x axis, a quarter turn along the y axis
+        bool upper = angle > 0.78539816;
+        float into = upper ? (angle - 0.78539816) : (0.78539816 - angle); // from the corner's middle, radians
+        bool starts_here;
+        float run;
+        if (upper) {
+            side = (p.y < 0.0) ? 0 : 2;
+            starts_here = (side == 0) ? (p.x < 0.0) : (p.x > 0.0);
+            run = quarter + 2.0 * straight.x;
+        } else {
+            side = (p.x > 0.0) ? 1 : 3;
+            starts_here = (side == 1) ? (p.y < 0.0) : (p.y > 0.0);
+            run = quarter + 2.0 * straight.y;
+        }
+
+        along = starts_here ? into * rc : run - into * rc;
+    } else if (half_size.y - abs(p.y) < half_size.x - abs(p.x)) {
+        side = (p.y < 0.0) ? 0 : 2;
+        float from = (side == 0) ? (p.x + straight.x) : (straight.x - p.x);
+        along = quarter * 0.5 + clamp(from, 0.0, 2.0 * straight.x);
+    } else {
+        side = (p.x > 0.0) ? 1 : 3;
+        float from = (side == 1) ? (p.y + straight.y) : (straight.y - p.y);
+        along = quarter * 0.5 + clamp(from, 0.0, 2.0 * straight.y);
+    }
+
+    float span = quarter + 2.0 * ((side == 0 || side == 2) ? straight.x : straight.y);
+    float dash = (line_kind < 2.5) ? (3.0 * width) : width;
+    float n = max(1.0, round(span / (2.0 * dash)));
+    float period = span / n;
+    float f = frac(along / period) * period;
+    float off_centre = min(f, period - f); // from the nearest dash's or dot's middle
+    if (line_kind < 2.5) {
+        return clamp(period * 0.25 - off_centre + 0.5, 0.0, 1.0);
+    }
+
+    float across = abs(rounded_box_sdf(p, half_size - float2(width, width) * 0.5, rc));
+    float dist = length(float2(off_centre, across));
+    return clamp(min(period * 0.5, width) * 0.5 - dist + 0.5, 0.0, 1.0);
+}
+
 float sided_border(Quad q, float2 p, float2 half_size, float r, float s, float aa) {
     float4 w = float4(q.params.x, q.extra.y, q.extra.z, q.extra.w) * s;
     float4 e = float4(
@@ -579,6 +636,12 @@ float sided_border(Quad q, float2 p, float2 half_size, float r, float s, float a
     float line_kind = q.params.w;
     if (line_kind < 1.5 || t <= 0.0) {
         return t;
+    }
+
+    bool even_widths = all(w == w.xxxx);
+    bool even_corners = all(q.radii == q.radii.xxxx);
+    if (even_widths && even_corners && r > 0.0) {
+        return t * round_pattern(p, half_size, r, w.x, line_kind);
     }
 
     float4 d = float4(p.y + half_size.y, half_size.x - p.x, half_size.y - p.y, p.x + half_size.x);

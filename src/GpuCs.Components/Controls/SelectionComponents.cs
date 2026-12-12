@@ -270,8 +270,13 @@ public static partial class UiComponents
         using (ui.Open(row))
         {
             ui.Box().Grow(fraction).Height(4).Radius(2).Fill(theme.Accent);
-            Element<TMsg> knob = ui.Box().Size(knobSize, knobSize).Radius(knobSize / 2).Fill(theme.Knob);
-            ui.Droplet(Knob(ui, knob), state.Held);
+            Element<TMsg> knob = Knob(ui, ui.Box().Size(knobSize, knobSize).Radius(knobSize / 2).Fill(theme.Knob));
+            // Held, a knob on glass turns to a droplet of it; anywhere else it stays a solid knob.
+            if (ui.IsOnGlass())
+            {
+                ui.Droplet(knob, state.Held);
+            }
+
             ui.Box().Grow(1 - fraction).Height(4).Radius(2).Fill(theme.Track);
         }
 

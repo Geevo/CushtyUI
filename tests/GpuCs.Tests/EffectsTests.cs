@@ -470,6 +470,53 @@ public class EffectsTests
         await Assert.That(Inside(dashed)).IsEqualTo((byte)255);
     }
 
+    [Test]
+    [Arguments(BorderLine.Dashed, 12)]
+    [Arguments(BorderLine.Dotted, 40)]
+    public async Task DashesAndDotsFollowARoundBorderRoundItsCorners(BorderLine line, int fewest)
+    {
+        // A circle 60 px across with a 2 px border: walked round the middle of its border, the dashes or dots come
+        // evenly, round the curve as along a side. They were laid along the box's sides, so on a circle, all corner,
+        // dots came only where the curve met the box's edges, and dashes were spaced by the box's edges, not the curve.
+        RgbaImage img = Draw(ui => ui.Box()
+            .Size(60)
+            .Fill(ColorF.White)
+            .Radius(30)
+            .Border(2, ColorF.Black)
+            .BorderLine(line));
+        const int Samples = 720;
+        var middles = new List<double>();
+        int start = -1;
+        bool wasDark = false;
+        for (int step = 0; step < Samples * 2; step++)
+        {
+            // Twice round, so a dash across the start is whole; dashes are taken from the second lap.
+            double angle = step * 2 * Math.PI / Samples;
+            int x = (int)Math.Floor(50 + 29 * Math.Cos(angle));
+            int y = (int)Math.Floor(50 + 29 * Math.Sin(angle));
+            bool dark = img.Pixel(x, y)[0] < 128;
+            if (dark && !wasDark)
+            {
+                start = step;
+            }
+            else if (!dark && wasDark && start >= Samples)
+            {
+                middles.Add((start + step - 1) * 0.5 * 360 / Samples);
+            }
+
+            wasDark = dark;
+        }
+
+        await Assert.That(middles.Count).IsGreaterThanOrEqualTo(fewest);
+        double even = 360.0 / middles.Count;
+        for (int i = 1; i < middles.Count; i++)
+        {
+            // Each the same way on from the last, give or take how the ring lands on the pixels.
+            await Assert.That(middles[i] - middles[i - 1]).IsEqualTo(even).Within(even * 0.25)
+                .Because($"between dashes {i - 1} and {i} at {middles[i]:0}°");
+        }
+    }
+
     private static byte Inside(RgbaImage img) => img.Pixel(70, 40)[0];
 
     // How many dark runs along row y of the box's top edge.
