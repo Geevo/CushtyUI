@@ -309,8 +309,8 @@ public class MotionTests
         await Assert.That(Presented(host, "Below", Role.Text).Y).IsGreaterThan(before + 10);
     }
 
-    // A chart as the Gallery's RMM page draws one: grid lines placed at once and a plot over them that animates, in a
-    // panel a notice pushes down.
+    // A chart as the Gallery's RMM page draws one: placed at once, its grid lines too, and a plot over them that
+    // animates, in a card a notice pushes down.
     private sealed class ChartUnderNoticeApp : ComponentApp<SubMsg>
     {
         private bool _notice;
@@ -324,7 +324,8 @@ public class MotionTests
                 Box(id: 1).Height(60).FillWidth().Fill(Colors.Accent);
             }
 
-            using (Column(id: 2).Size(300, 100).Clip().Snap())
+            using (Column(id: 5, role: Role.Group, label: "Card").Pad(10))
+            using (Column(id: 2, role: Role.Group, label: "Chart").Size(300, 100).Clip().Snap())
             {
                 Box(id: 3, role: Role.Image, label: "Grid line").Height(1).FillWidth().Absolute(0, 50)
                     .Fill(Colors.Border);
@@ -337,7 +338,7 @@ public class MotionTests
     }
 
     [Test]
-    public async Task AnAnimatedElementGoesWithWhatItsInWhenThatJumps()
+    public async Task WhatIsPlacedAtOnceOrAnimatedMovesWithTheCardItsIn()
     {
         using FontLibrary fonts = Headless.BundledFonts();
         using var host = new HeadlessHost(new ChartUnderNoticeApp(), new HeadlessOptions
@@ -349,15 +350,26 @@ public class MotionTests
         host.Settle();
         float before = Presented(host, "Grid line", Role.Image).Y;
 
-        // Each frame of the push, the plot is where the grid lines are: it sprang the whole way behind them before.
+        // Each frame of the push the card slides on its spring, and the chart, its grid lines and its plot keep their
+        // places in it. Before, the chart and its grid lines jumped ahead of the card while the plot sprang the whole
+        // way behind them.
         host.Click("Notice", Role.Button);
+        bool slid = false;
         for (int frame = 0; frame < 10; frame++)
         {
             host.Advance(1.0 / 60);
+            float card = Presented(host, "Card", Role.Group).Y;
+            float chart = Presented(host, "Chart", Role.Group).Y;
             float grid = Presented(host, "Grid line", Role.Image).Y;
             float plot = Presented(host, "Plot", Role.Image).Y;
-            await Assert.That(grid - plot).IsEqualTo(50f).Within(0.5f);
+            string seen = $"frame {frame}: card {card}, chart {chart}, grid {grid}, plot {plot}";
+            await Assert.That(chart - card).IsEqualTo(10f).Within(0.5f).Because(seen);
+            await Assert.That(grid - chart).IsEqualTo(50f).Within(0.5f).Because(seen);
+            await Assert.That(plot - chart).IsEqualTo(0f).Within(0.5f).Because(seen);
+            slid |= grid > before + 5 && grid < before + 65;
         }
+
+        await Assert.That(slid).IsTrue();
 
         host.Settle();
         await Assert.That(Presented(host, "Grid line", Role.Image).Y).IsEqualTo(before + 70).Within(0.5f);

@@ -1029,6 +1029,23 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 }
 
                 break;
+            case CommandKind.BoundsFollow:
+                if (_indexById.TryGetValue(command.VisualId, out int followerIndex)
+                    && _indexById.TryGetValue((int)command.Value.X, out int ledIndex))
+                {
+                    ref Channels follower = ref _tracks[_visuals[followerIndex].TrackSlot];
+                    ref Channels led = ref _tracks[_visuals[ledIndex].TrackSlot];
+                    follower[X] = led[X];
+                    follower[X].Shift(command.Value.Y);
+                    follower[Y] = led[Y];
+                    follower[Y].Shift(command.Value.Z);
+                    if (follower[X].IsActive || follower[Y].IsActive)
+                    {
+                        ActiveTrackCount++; // corrected on next Tick
+                    }
+                }
+
+                break;
             case CommandKind.ScrollShift:
                 if (_indexById.TryGetValue(command.VisualId, out int shiftIndex) && _visuals[shiftIndex].Scrollable)
                 {

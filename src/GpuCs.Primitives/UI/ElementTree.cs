@@ -97,8 +97,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
         public SpringSpec MorphSpec;
         public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
-        public uint JumpGeneration;     // == _generation: this update it moved at once, with what it's in, by
-        public Vector2 Jump;            //   this much, and its animated contents go with it
+        public uint JumpGeneration;     // == _generation: this update it moved at once, and its contents go with it
+        public uint SpringGeneration;   // == _generation: this update it moves on a spring, and what keeps its place
+                                        //   in it goes on that spring
+        public Vector2 Jump;            // how far it moved this update
         public int RowIndex;            // a virtual list's row: its index when last described
         // == _generation: it comes into a list whose rows move, from EnterShift off its place
         public uint EnterGeneration;
@@ -5439,31 +5441,38 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        // What it's in jumped (a notice pushed it down): it goes with it at once and springs only through a move of
-        // its own. Springing the whole way, it trailed behind what moved with it, a plot behind its grid lines.
-        Vector2 jump = default;
-        if (animate)
+        // An element moves with what it's in (a notice pushed it down), whatever it is set to do itself: placed at
+        // once in something that springs, it goes on that spring, and animated in something that jumps, it goes at
+        // once, springing only a move of its own. Each on its own, a chart's grid lines jumped while its plot
+        // sprang, or the chart jumped while the card round it sprang.
+        Vector2 moved = node.HasSentRect ? new Vector2(rect.X - node.SentRect.X, rect.Y - node.SentRect.Y) : default;
+        int container = node.Parent;
+        bool containerJumps = container >= 0 && _nodes[container].JumpGeneration == _generation;
+        bool containerSprings = container >= 0 && _nodes[container].SpringGeneration == _generation;
+        Vector2 carried = containerJumps ? _nodes[container].Jump : default;
+        bool follows = containerSprings
+            && node.HasSentRect
+            && _animateLayout
+            && !node.Follow
+            && (!animate || moved == _nodes[container].Jump);
+        if (animate && !follows && carried != Vector2.Zero)
         {
-            if (node.Parent >= 0 && _nodes[node.Parent].JumpGeneration == _generation)
-            {
-                jump = _nodes[node.Parent].Jump;
-            }
-
-            if (jump != Vector2.Zero)
-            {
-                Send(CompositorCommand.BoundsShift(index + 1, jump.X, jump.Y, _now));
-            }
-        }
-        else if (node.HasSentRect)
-        {
-            jump = new Vector2(rect.X - node.SentRect.X, rect.Y - node.SentRect.Y);
+            Send(CompositorCommand.BoundsShift(index + 1, carried.X, carried.Y, _now));
         }
 
-        node.Jump = jump;
-        node.JumpGeneration = jump != Vector2.Zero ? _generation : 0;
         Send(animate
             ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, _now)
             : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, _now));
+        if (follows)
+        {
+            RectF led = _nodes[container].SentRect;
+            Send(CompositorCommand.BoundsFollow(index + 1, container + 1, rect.X - led.X, rect.Y - led.Y, _now));
+        }
+
+        bool springs = follows || (animate && moved != carried);
+        node.Jump = moved;
+        node.SpringGeneration = springs && moved != Vector2.Zero ? _generation : 0;
+        node.JumpGeneration = !springs && moved != Vector2.Zero ? _generation : 0;
         if (!node.HasSentRect && node.Appears && node.HasSentPaint)
         {
             Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, _now));
