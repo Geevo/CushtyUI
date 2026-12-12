@@ -18,14 +18,20 @@ public enum CodeToken : byte
 
     /// <summary>A run of operator characters: <c>=&gt;</c>, <c>*</c>, <c>===</c>, <c>&amp;&amp;</c>.</summary>
     Operator,
+
+    /// <summary>A key in data (JSON, YAML, TOML): the name before its <c>:</c> or <c>=</c>, quoted or not.</summary>
+    Property,
+
+    /// <summary>A literal in data (JSON, YAML, TOML): <c>true</c>, <c>false</c> and <c>null</c>.</summary>
+    Constant,
 }
 
 /// <summary>
 /// Splits source code into runs to colour, for a code block in a chat or a document: comments, strings, numbers,
-/// keywords, calls, types and punctuation, the shapes C, C#, Java, JavaScript, TypeScript, Rust, Go, Python and
-/// shell share. It reads a run at a time and allocates nothing; it doesn't parse, so it is a guide, as a
-/// highlighter without a grammar is. A block comment or string left open at the end of a line carries on into the
-/// next only within one call.
+/// keywords, calls, types and punctuation, the shapes C, C#, Java, JavaScript, TypeScript, Rust, Go, Python and shell
+/// share, and in JSON, YAML and TOML their keys and literals. It reads a run at a time and allocates nothing; it
+/// doesn't parse, so it is a guide, as a highlighter without a grammar is. A block comment or string left open at the
+/// end of a line carries on into the next only within one call.
 /// </summary>
 public static class CodeTokenizer
 {
@@ -74,9 +80,11 @@ public static class CodeTokenizer
             return (CodeToken.Comment, close >= 0 && close + 4 <= line ? close + 4 : line);
         }
 
+        bool data = IsData(language);
         if (first is '"' or '\'' or '`')
         {
-            return (CodeToken.String, StringLength(rest));
+            int length = StringLength(rest);
+            return (data && IsKey(rest, length, language) ? CodeToken.Property : CodeToken.String, length);
         }
 
         if (char.IsAsciiDigit(first) || (first == '.' && rest.Length > 1 && char.IsAsciiDigit(rest[1])))
@@ -88,6 +96,11 @@ public static class CodeTokenizer
         {
             int length = 1 + Span(rest[1..], static ch => char.IsLetterOrDigit(ch) || ch is '_' or '$');
             ReadOnlySpan<char> word = rest[..length];
+            if (data)
+            {
+                return DataWord(rest, word, language);
+            }
+
             if (IsKeyword(word))
             {
                 return (CodeToken.Keyword, length);
@@ -124,6 +137,57 @@ public static class CodeTokenizer
 
         return (CodeToken.Punctuation, 1);
     }
+
+    // A word in data: a literal, a bare key (YAML's, TOML's, JSON5's) or a plain value (YAML's unquoted strings).
+    private static (CodeToken Kind, int Length) DataWord(
+        ReadOnlySpan<char> rest,
+        ReadOnlySpan<char> word,
+        ReadOnlySpan<char> language)
+    {
+        if (word is "true" or "false" or "null")
+        {
+            return (CodeToken.Constant, word.Length);
+        }
+
+        if (IsKey(rest, word.Length, language))
+        {
+            return (CodeToken.Property, word.Length);
+        }
+
+        return (CodeToken.Plain, word.Length);
+    }
+
+    // Whether the run of `length` at the start of `rest` is a key: followed, past spaces, by TOML's `=` or another
+    // language's `:`, which in YAML ends the line or has a space after it, as `http://` doesn't.
+    private static bool IsKey(ReadOnlySpan<char> rest, int length, ReadOnlySpan<char> language)
+    {
+        int after = length;
+        while (after < rest.Length && rest[after] is ' ' or '\t')
+        {
+            after++;
+        }
+
+        if (after >= rest.Length)
+        {
+            return false;
+        }
+
+        if (language is "toml")
+        {
+            return rest[after] == '=';
+        }
+
+        if (rest[after] != ':')
+        {
+            return false;
+        }
+
+        bool yaml = language is "yaml" or "yml";
+        return !yaml || after + 1 >= rest.Length || rest[after + 1] is ' ' or '\t' or '\n' or '\r';
+    }
+
+    private static bool IsData(ReadOnlySpan<char> language) =>
+        language is "json" or "jsonc" or "json5" or "yaml" or "yml" or "toml";
 
     private static bool IsOperator(char character) =>
         character is '=' or '<' or '>' or '!' or '+' or '-' or '*' or '/' or '%'

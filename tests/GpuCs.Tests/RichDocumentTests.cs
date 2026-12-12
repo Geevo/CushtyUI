@@ -596,4 +596,31 @@ public class RichDocumentTests
         host.Settle();
         await Assert.That(Headless.TheLine(host, Code).Bounds.X).IsLessThan(line.Bounds.X - 100);
     }
+
+    // A code block set as a chat app sets one, 13 px on 20 px lines, and a JSON block's keys in the text's
+    // colour and its literals in the numbers'.
+    [Test]
+    public async Task ACodeBlocksLinesAreAsTallAsItsStyleAsksAndJsonKeysAndLiteralsHaveTheirColours()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        const string Code = "{\n  \"shipped\": true\n}";
+        var style = new RichTextStyle { CodeSize = 13, CodeLineHeight = 20f / 13 };
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(20);
+            ui.CodeBlock(Code, "json", style, id: 1);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 160, Fonts = fonts });
+        host.Settle();
+        // The paragraph the block's runs are spans of: three lines of 20 px.
+        ElementInfo lines = Headless.TheLine(host, Code);
+        await Assert.That(lines.LayoutBounds.Height).IsEqualTo(60).Within(0.5f);
+
+        CodeColors colors = CodeColors.For(Theme.Light);
+        await Assert.That(colors.Of(CodeToken.Property)).IsEqualTo(colors.Plain);
+        await Assert.That(colors.Of(CodeToken.Constant)).IsEqualTo(colors.Number);
+        CodeColors own = colors with { Property = ColorF.Black, Constant = ColorF.White };
+        await Assert.That(own.Of(CodeToken.Property)).IsEqualTo(ColorF.Black);
+        await Assert.That(own.Of(CodeToken.Constant)).IsEqualTo(ColorF.White);
+    }
 }

@@ -185,7 +185,7 @@ public static partial class UiComponents
                 .Wrap(style.WrapCode)
                 .Font(style.Code ?? style.Regular)
                 .FontSize(size)
-                .LineHeight(Ui<TMsg>.CodeLineHeight)
+                .LineHeight(style.CodeLineHeight > 0 ? style.CodeLineHeight : Ui<TMsg>.CodeLineHeight)
                 .TextDirection(TextDirection.LeftToRight)
                 .TextColor(colors.Plain))
             {

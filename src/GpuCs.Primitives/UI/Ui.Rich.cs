@@ -40,6 +40,8 @@ public record struct RichTextStyle
     public float InlineCodeRadius = 0;
     /// <summary>Code's size in logical px; 0 is the text's.</summary>
     public float CodeSize = 0;
+    /// <summary>A code block's line height against its size (20 / 13: 13 px code on 20 px lines); 0 is 1.375.</summary>
+    public float CodeLineHeight = 0;
     /// <summary>The colours code blocks are highlighted in; unset, <see cref="CodeColors.For"/> the theme.</summary>
     public CodeColors Syntax = default;
     /// <summary>A line's height against the text size (1.625 for CSS's leading-relaxed); 0 is the font's own.</summary>

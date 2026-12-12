@@ -23,9 +23,20 @@ public record struct CodeColors(
     /// <summary>Operators (<c>=&gt;</c>, <c>*</c>); unset, they take <see cref="Punctuation"/>'s colour.</summary>
     public ColorF Operator { get; init; }
 
+    /// <summary>Keys in data (JSON, YAML, TOML); unset, they take <see cref="Plain"/>'s colour.</summary>
+    public ColorF Property { get; init; }
+
+    /// <summary>
+    /// <c>true</c>, <c>false</c> and <c>null</c> in data (JSON, YAML, TOML); unset, they take <see cref="Number"/>'s
+    /// colour, as the literals they are.
+    /// </summary>
+    public ColorF Constant { get; init; }
+
     public readonly ColorF Of(CodeToken token) => token switch
     {
         CodeToken.Operator => Operator.A > 0 ? Operator : Punctuation,
+        CodeToken.Property => Property.A > 0 ? Property : Plain,
+        CodeToken.Constant => Constant.A > 0 ? Constant : Number,
         CodeToken.Keyword => Keyword,
         CodeToken.String => String,
         CodeToken.Number => Number,

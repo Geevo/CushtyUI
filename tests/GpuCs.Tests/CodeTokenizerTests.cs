@@ -26,13 +26,51 @@ public class CodeTokenizerTests
         await Assert.That(runs).Contains((CodeToken.Punctuation, ";"));
     }
 
-    // Each run of TypeScript the tokenizer finds, with its kind.
-    private static List<(CodeToken Kind, string Text)> Runs(string code)
+    [Test]
+    public async Task InJsonAKeyIsAPropertyAndTrueFalseAndNullAreConstants()
+    {
+        // Keys came out as strings, the values' colour, and the literals as keywords.
+        List<(CodeToken Kind, string Text)> runs = Runs(
+            "{\n  \"name\": \"gpu-cs\",\n  \"private\" : true,\n  \"port\": 8418,\n  \"parent\": null }", "json");
+        await Assert.That(runs).Contains((CodeToken.Property, "\"name\""));
+        await Assert.That(runs).Contains((CodeToken.Property, "\"private\""));
+        await Assert.That(runs).Contains((CodeToken.String, "\"gpu-cs\""));
+        await Assert.That(runs).Contains((CodeToken.Constant, "true"));
+        await Assert.That(runs).Contains((CodeToken.Constant, "null"));
+        await Assert.That(runs).Contains((CodeToken.Number, "8418"));
+        await Assert.That(Runs("{ unquoted: false }", "json5")).Contains((CodeToken.Property, "unquoted"));
+    }
+
+    [Test]
+    public async Task YamlAndTomlKeysAreProperties()
+    {
+        List<(CodeToken Kind, string Text)> yaml = Runs("name: Release\nurl: http://example\nshipped: true", "yaml");
+        await Assert.That(yaml).Contains((CodeToken.Property, "name"));
+        await Assert.That(yaml).Contains((CodeToken.Plain, "Release")); // a value, not a type
+        await Assert.That(yaml).Contains((CodeToken.Plain, "http")); // its colon has no space after it
+        await Assert.That(yaml).Contains((CodeToken.Constant, "true"));
+        List<(CodeToken Kind, string Text)> toml = Runs("title = \"gpu-cs\"\n\"quoted key\" = false", "toml");
+        await Assert.That(toml).Contains((CodeToken.Property, "title"));
+        await Assert.That(toml).Contains((CodeToken.Property, "\"quoted key\""));
+        await Assert.That(toml).Contains((CodeToken.String, "\"gpu-cs\""));
+        await Assert.That(toml).Contains((CodeToken.Constant, "false"));
+    }
+
+    [Test]
+    public async Task OutsideDataTrueIsStillAKeywordAndAStringBeforeAColonAString()
+    {
+        List<(CodeToken Kind, string Text)> runs = Runs("const box = { \"a\": true };");
+        await Assert.That(runs).Contains((CodeToken.Keyword, "true"));
+        await Assert.That(runs).Contains((CodeToken.String, "\"a\""));
+    }
+
+    // Each run of code in a language (TypeScript unless named) the tokenizer finds, with its kind.
+    private static List<(CodeToken Kind, string Text)> Runs(string code, string language = "ts")
     {
         var runs = new List<(CodeToken Kind, string Text)>();
         for (int at = 0; at < code.Length;)
         {
-            (CodeToken kind, int length) = CodeTokenizer.Next(code, at, "ts");
+            (CodeToken kind, int length) = CodeTokenizer.Next(code, at, language);
             runs.Add((kind, code.Substring(at, length)));
             at += length;
         }
