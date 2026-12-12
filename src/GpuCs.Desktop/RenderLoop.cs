@@ -27,6 +27,13 @@ internal sealed class RenderLoop
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new(false);
     private volatile bool _stop;
+    private volatile bool _software;
+
+    /// <summary>
+    /// Whether the window is drawn on a CPU adapter (WARP, lavapipe, llvmpipe): where it started with no GPU, or
+    /// went after repeated device losses. Its app's thread reads it, and turns motion off there.
+    /// </summary>
+    public bool IsSoftware => _software;
     private int _initialWidth;
     private int _initialHeight;
 
@@ -205,6 +212,7 @@ internal sealed class RenderLoop
         try
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
+            _software = renderer.IsSoftware;
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
@@ -312,6 +320,12 @@ internal sealed class RenderLoop
                 }
 
                 renderer.RecreateDevice(use);
+                if (renderer.IsSoftware != _software)
+                {
+                    _software = renderer.IsSoftware;
+                    PresentationChanged?.Invoke(); // the app's thread takes it up
+                }
+
                 renderer.Resize(_compositor.ViewportPixelWidth, _compositor.ViewportPixelHeight);
                 long uploaded = renderer.AtlasUploadBytes;
                 renderer.Prepare(_scene.Capacity, _glyphs, _compositor.Images);

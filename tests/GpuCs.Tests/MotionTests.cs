@@ -116,6 +116,27 @@ public class MotionTests
     }
 
     [Test]
+    public async Task AWindowDrawnOnTheCpuHasItsMotionOff()
+    {
+        // On a CPU adapter (WARP, lavapipe) each frame costs a core, so what would spring goes at once there, as
+        // with the system's reduced motion, whatever the app set.
+        using FontLibrary fonts = Headless.BundledFonts();
+        foreach (bool software in new[] { false, true })
+        {
+            float width = 40;
+            var app = new SceneApp(ui => ui.Box().Id(1).Size(width, 40).Fill(ColorF.Black).Animate(Theme.Dark.Spring));
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts });
+            host.Ui.SoftwareRendering = software;
+            host.Settle();
+            width = 200;
+            app.Rerender();
+            host.Advance(1 / 60.0);
+            await Assert.That(host.Ui.ReducedMotion).IsEqualTo(software);
+            await Assert.That(host.Compositor.IsAnimating).IsEqualTo(!software);
+        }
+    }
+
+    [Test]
     public async Task SnapPlacesASubtreeAtOnceAndAnimateInsideBringsMotionBack()
     {
         using FontLibrary fonts = Headless.BundledFonts();

@@ -76,11 +76,12 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>
     /// Reduced-motion preference: when true, animated property changes snap instead. True while the OS asks for it
-    /// (<see cref="SystemReducedMotion"/>) whatever the app set.
+    /// (<see cref="SystemReducedMotion"/>) or the window is drawn on the CPU (<see cref="SoftwareRendering"/>),
+    /// whatever the app set.
     /// </summary>
     public bool ReducedMotion
     {
-        get => _reducedMotion || SystemReducedMotion;
+        get => _reducedMotion || SystemReducedMotion || SoftwareRendering;
         set => _reducedMotion = value;
     }
 
@@ -91,6 +92,13 @@ public sealed class UiContext : ICompositorSink
     /// "Animation effects" off on Windows. Kept current by the host.
     /// </summary>
     public bool SystemReducedMotion { get; set; }
+
+    /// <summary>
+    /// The window is drawn on a CPU adapter (WARP, lavapipe), where it started with no GPU or went after repeated
+    /// device losses: each frame there costs a CPU core, so motion is off (<see cref="ReducedMotion"/>). Kept current
+    /// by the host.
+    /// </summary>
+    public bool SoftwareRendering { get; set; }
 
     /// <summary>
     /// The text size the OS asks for, as a multiple of the page's (GNOME's and KDE's text scaling factor, Windows'

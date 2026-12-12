@@ -296,6 +296,18 @@ public static class DesktopHost
 
             windows.DeliverDialogs();
             preferences.ApplyChanges(open, PreferencesChangedHandler);
+            for (int i = 0; i < open.Count; i++)
+            {
+                // A window on the CPU, from its start or after repeated device losses, has its motion off.
+                DesktopWindow each = open[i];
+                if (each.Render.IsSoftware != each.Ui.SoftwareRendering)
+                {
+                    each.Ui.SoftwareRendering = each.Render.IsSoftware;
+                    var changed = new PlatformEvent { Kind = PlatformEventKind.SystemPreferencesChanged };
+                    PreferencesChangedHandler(each, changed);
+                }
+            }
+
             live?.Step(ui);
             for (int i = 0; i < open.Count && !ui.QuitRequested; i++)
             {
