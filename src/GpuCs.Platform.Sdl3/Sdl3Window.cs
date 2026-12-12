@@ -150,11 +150,13 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
             if (OperatingSystem.IsWindows())
             {
-                // An overlapped window to the system, with the whole of it the client area: DWM draws the shadow.
+                // An overlapped window to the system, all of it the client area but the sizing border: DWM draws the
+                // shadow.
                 _hwnd = GetPointer(Sdl.SDL_GetWindowProperties(Handle), "SDL.window.win32.hwnd");
                 if (_hwnd != 0)
                 {
-                    WindowsFrame.Apply(_hwnd);
+                    WindowsFrame.Apply(_hwnd, _resizable);
+                    _edgesOutside = _resizable;
                 }
             }
         }
@@ -544,6 +546,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     }
 
     private readonly bool _resizable;
+    // The left, right and bottom edges resize from the system's border outside the window (Windows, WindowsFrame),
+    // so only the top resizes from inside.
+    private readonly bool _edgesOutside;
 
     /// <summary>How far in from the edge of a window without a system frame a press resizes it, logical px.</summary>
     public const float ResizeBorder = 6;
@@ -917,6 +922,21 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 FrameEdge.Left => Left,
                 _ => Normal,
             };
+        }
+
+        if (self._edgesOutside)
+        {
+            if (y >= border)
+            {
+                return Normal;
+            }
+
+            if (x < corner)
+            {
+                return TopLeft;
+            }
+
+            return x >= width - corner ? TopRight : Top;
         }
 
         bool left = x < border;

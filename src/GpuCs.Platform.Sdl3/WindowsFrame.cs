@@ -11,8 +11,10 @@ namespace GpuCs.Platform.Sdl3;
 /// styles back (a caption, a sizing border, the system menu, minimise and maximise boxes), answers
 /// <c>WM_NCCALCSIZE</c> with a client area that covers all of it, so nothing of the system's frame is drawn or
 /// measured, and extends the DWM frame by a pixel, which is what makes DWM draw its own shadow and corners round it.
-/// The edges resize from inside, through SDL's hit test, as a frame of the app's own does; a move begins as a press
-/// on a real title bar does, so dragging to an edge snaps.
+/// A window that can be resized keeps the system's sizing border on its left, right and bottom, outside what is
+/// drawn, as an ordinary window does: DWM leaves it unseen and the pointer turns to resize a few pixels off the
+/// window's edge, not on its content. The top edge resizes from inside, through SDL's hit test, as a title bar's
+/// does. A move begins as a press on a real title bar does, so dragging to an edge snaps.
 /// <para>Windows 11 shows its snap layouts while the pointer rests on a window's maximise button, which it finds by
 /// asking <c>WM_NCHITTEST</c> and getting <c>HTMAXBUTTON</c>. The app says where its button is
 /// (<see cref="SetMaximizeButton"/>) and the window answers so there. The pointer over it is then the system's, not
@@ -37,6 +39,8 @@ internal static unsafe partial class WindowsFrame
     private const uint StyleMinimizeBox = 0x00020000;
     private const uint StyleMaximizeBox = 0x00010000;
     private const uint MessageNonClientDestroy = 0x0082;
+    private const uint MessageGetMinMaxInfo = 0x0024;
+    private const uint MessageGetDpiScaledSize = 0x02E4;
     private const uint MessageNonClientCalcSize = 0x0083;
     private const uint MessageNonClientHitTest = 0x0084;
     private const uint MessageNonClientMouseMove = 0x00A0;
@@ -52,6 +56,7 @@ internal static unsafe partial class WindowsFrame
     private const uint MessageLeftButtonUp = 0x0202;
     private const uint MessageCaptureChanged = 0x0215;
     private const uint MessageNonClientMouseLeave = 0x02A2;
+    private const nint HitNowhere = 0;
     private const nint HitClient = 1;
     private const nint HitCaption = 2;
     private const nint HitMaximizeButton = 9;
@@ -64,6 +69,9 @@ internal static unsafe partial class WindowsFrame
     private const uint SwpNoActivate = 0x10;
     private const uint SwpFrameChanged = 0x20;
     private const uint MonitorDefaultToNearest = 2;
+    private const int MetricSizeFrameX = 32;
+    private const int MetricSizeFrameY = 33;
+    private const int MetricPaddedBorder = 92;
     private const uint DwmwaWindowCornerPreference = 33;
     private const int DwmwcpRound = 2;
     private const uint TmeLeave = 2;
@@ -80,6 +88,18 @@ internal static unsafe partial class WindowsFrame
     private struct Point
     {
         public int X, Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Size
+    {
+        public int Width, Height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public Point Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -108,6 +128,7 @@ internal static unsafe partial class WindowsFrame
         public bool Over;           // the pointer is on the button as a non-client area
         public bool Down;           // the button is held, the window plain client area until it is let go
         public bool Custom;         // the window draws its own frame (Apply): the rest of this procedure is for those
+        public bool Edges;          // it keeps the system's sizing border left, right and below, outside what it draws
         public bool Sizing;         // Windows is in its loop for a drag of the window's edge or title bar
         public bool Pumping;        // the app is being run from inside it
     }
@@ -133,17 +154,31 @@ internal static unsafe partial class WindowsFrame
         state.Previous = SetWindowLongPtrW(window, GwlpWndProc, procedure);
     }
 
-    /// <summary>Makes the window a framed one that draws its own frame. Call once, before it is shown.</summary>
-    public static void Apply(nint window)
+    /// <summary>
+    /// Makes the window a framed one that draws its own frame, with the system's sizing border round it when it can
+    /// be resized. Call once, before it is shown: the window grows by that border, its client area kept as it was.
+    /// </summary>
+    public static void Apply(nint window, bool resizable)
     {
         uint style = (uint)GetWindowLongPtrW(window, GwlStyle);
         uint framed = StyleCaption | StyleSystemMenu | StyleThickFrame | StyleMinimizeBox | StyleMaximizeBox;
         style = (style & ~StylePopup) | framed;
         Attach(window);
         WindowStates[window].Custom = true;
+        WindowStates[window].Edges = resizable;
+        GetClientRect(window, out Rect client);
         SetWindowLongPtrW(window, GwlStyle, (nint)style);
         // Has the frame measured again, through the procedure above.
         SetWindowPos(window, 0, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
+        if (resizable)
+        {
+            // The border now comes out of the window: it grows by it, where the app had it.
+            GetWindowRect(window, out Rect outer);
+            (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
+            SetWindowPos(window, 0, outer.Left - side, outer.Top, client.Right + (2 * side), client.Bottom + bottom,
+                SwpNoZOrder | SwpNoActivate);
+        }
+
         // Windows 11 rounds the corners of a window it draws the frame of; earlier versions refuse and stay square.
         int round = DwmwcpRound;
         _ = DwmSetWindowAttribute(window, DwmwaWindowCornerPreference, &round, sizeof(int));
@@ -162,6 +197,24 @@ internal static unsafe partial class WindowsFrame
     }
 
     public static bool IsMaximized(nint window) => IsZoomed(window);
+
+    // The sizing border an ordinary window has at a DPI, on each side and below: unseen on Windows 10 and 11, but
+    // where the pointer resizes it.
+    private static (int Side, int Bottom) SizingBorder(uint dpi)
+    {
+        int padded = GetSystemMetricsForDpi(MetricPaddedBorder, dpi);
+        return (GetSystemMetricsForDpi(MetricSizeFrameX, dpi) + padded,
+            GetSystemMetricsForDpi(MetricSizeFrameY, dpi) + padded);
+    }
+
+    // Whether a point on the screen is in the window's client area, not its sizing border.
+    private static bool InClient(nint window, nint lParam)
+    {
+        var at = new Point { X = (short)(lParam & 0xFFFF), Y = (short)((lParam >> 16) & 0xFFFF) };
+        ScreenToClient(window, &at);
+        GetClientRect(window, out Rect client);
+        return at.X >= 0 && at.X < client.Right && at.Y >= 0 && at.Y < client.Bottom;
+    }
 
     /// <summary>
     /// Minimises, maximises or restores as the system menu's commands do, so Windows' animations run.
@@ -258,9 +311,21 @@ internal static unsafe partial class WindowsFrame
                 break;
 
             case MessageNonClientCalcSize:
-                // The client area is the whole window, with nothing of the system's frame. Maximised, a window with a
-                // sizing border overhangs the screen by that border on every side: keep to the screen's work area.
-                if (IsZoomed(window))
+                // The client area is the whole window but the sizing border left, right and below, with nothing of the
+                // system's caption. Maximised, a window with a sizing border overhangs the screen by that border on
+                // every side: keep to the screen's work area.
+                if (!IsZoomed(window))
+                {
+                    if (state.Edges)
+                    {
+                        var proposed = (Rect*)lParam;
+                        (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
+                        proposed->Left += side;
+                        proposed->Right -= side;
+                        proposed->Bottom -= bottom;
+                    }
+                }
+                else
                 {
                     var proposed = (Rect*)lParam; // the proposed window rectangle, first in either form of the message
                     var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
@@ -282,7 +347,41 @@ internal static unsafe partial class WindowsFrame
                     return HitMaximizeButton;
                 }
 
+                // The sizing border is the system's: which edge or corner it is, as for any window. SDL's hit test
+                // knows only the client area and would take the border for it.
+                if (state.Edges && !IsZoomed(window) && !InClient(window, lParam))
+                {
+                    nint edge = DefWindowProcW(window, message, wParam, lParam);
+                    return edge == HitClient ? HitNowhere : edge;
+                }
+
                 break;
+
+            case MessageGetMinMaxInfo when state.Edges:
+                {
+                    // SDL gives its sizes as the window's, which has the sizing border round its client area too.
+                    nint result = CallWindowProcW(state.Previous, window, message, wParam, lParam);
+                    var info = (MinMaxInfo*)lParam;
+                    (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
+                    info->MinTrackSize.X += 2 * side;
+                    info->MinTrackSize.Y += bottom;
+                    return result;
+                }
+
+            case MessageGetDpiScaledSize when state.Edges:
+                {
+                    // Moved to a screen of another scale: the client area scales and the border is the new screen's,
+                    // where SDL would scale the border with it and the client area would come out short.
+                    var size = (Size*)lParam;
+                    uint from = GetDpiForWindow(window), to = (uint)wParam;
+                    (int fromSide, int fromBottom) = SizingBorder(from);
+                    (int toSide, int toBottom) = SizingBorder(to);
+                    int clientWidth = (int)MathF.Round((size->Width - (2 * fromSide)) * (float)to / from);
+                    int clientHeight = (int)MathF.Round((size->Height - fromBottom) * (float)to / from);
+                    size->Width = clientWidth + (2 * toSide);
+                    size->Height = clientHeight + toBottom;
+                    return 1;
+                }
 
             case MessageNonClientMouseMove when wParam == HitMaximizeButton:
                 if (!state.Over)
@@ -364,8 +463,8 @@ internal static unsafe partial class WindowsFrame
                     {
                         // The client area is what the app lays out: the window's own, less the system's frame round it.
                         GetClientRect(window, out Rect client);
-                        int frameWidth = state.Custom ? 0 : current.Right - current.Left - client.Right;
-                        int frameHeight = state.Custom ? 0 : current.Bottom - current.Top - client.Bottom;
+                        int frameWidth = current.Right - current.Left - client.Right;
+                        int frameHeight = current.Bottom - current.Top - client.Bottom;
                         int proposedWidth = proposed->Right - proposed->Left - frameWidth;
                         int proposedHeight = proposed->Bottom - proposed->Top - frameHeight;
                         Sdl3Window.PumpSizing(window, proposedWidth, proposedHeight);
@@ -491,6 +590,12 @@ internal static unsafe partial class WindowsFrame
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetMonitorInfoW(nint monitor, MonitorInfo* info);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint window);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetricsForDpi(int index, uint dpi);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint window, uint attribute, void* value, uint size);

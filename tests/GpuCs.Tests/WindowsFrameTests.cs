@@ -16,6 +16,7 @@ public partial class WindowsFrameTests
     private const uint StylePopup = 0x80000000, StyleCaption = 0x00C00000, StyleThickFrame = 0x00040000;
     private const uint StyleMinimizeBox = 0x00020000, StyleMaximizeBox = 0x00010000;
     private const nint HitClient = 1, HitMaxButton = 9;
+    private const nint HitLeft = 10, HitRight = 11, HitTop = 12, HitBottom = 15, HitBottomLeft = 16;
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
@@ -52,7 +53,7 @@ public partial class WindowsFrameTests
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
 
-    private static Sdl3Window Open()
+    private static Sdl3Window Open(bool resizable = true)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -61,7 +62,7 @@ public partial class WindowsFrameTests
 
         try
         {
-            return new Sdl3Window("frame test", 640, 400, resizable: true, WindowFrame.Custom);
+            return new Sdl3Window("frame test", 640, 400, resizable, WindowFrame.Custom);
         }
         catch (InvalidOperationException exception)
         {
@@ -102,19 +103,51 @@ public partial class WindowsFrameTests
     }
 
     [Test]
-    public async Task ItIsAnOverlappedWindowWhoseClientAreaIsAllOfIt()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ItIsAnOverlappedWindowWhoseClientAreaIsAllOfItButTheSizingBorder(bool resizable)
     {
-        using Sdl3Window window = Open();
+        using Sdl3Window window = Open(resizable);
         nint hwnd = window.GetNativeSurface().Window;
         uint style = (uint)GetWindowLongPtr(hwnd, GwlStyle);
         // The styles that make Windows draw a shadow and corners, snap, animate and show the taskbar's menu.
         await Assert.That(style & StylePopup).IsEqualTo(0u);
         const uint Framed = StyleCaption | StyleThickFrame | StyleMinimizeBox | StyleMaximizeBox;
         await Assert.That(style & Framed).IsEqualTo(Framed);
-        // And nothing of the system's frame is measured: the client area is the window.
-        await Assert.That(ClientSize(hwnd)).IsEqualTo(OuterSize(hwnd));
-        await Assert.That(window.PixelSize).IsEqualTo(OuterSize(hwnd));
+        // Nothing of the system's caption is measured; the sizing border left, right and below is, outside the
+        // client area, when the window can be resized. The app's size is the client area's either way.
+        (int width, int height) = ClientSize(hwnd);
+        (int outerWidth, int outerHeight) = OuterSize(hwnd);
+        await Assert.That(window.PixelSize).IsEqualTo((width, height));
+        await Assert.That(outerHeight - height).IsEqualTo(resizable ? (outerWidth - width) / 2 : 0);
+        await Assert.That(outerWidth - width).IsEqualTo(resizable ? (outerHeight - height) * 2 : 0);
+        if (resizable)
+        {
+            await Assert.That(outerWidth - width).IsGreaterThan(0);
+        }
+
         await Assert.That(window.Inset).IsEqualTo(0); // no margin of ours: DWM draws the shadow outside the window
+    }
+
+    // A native window resizes from a few pixels outside its edge, where the system's sizing border is, unseen; ours
+    // resized only from inside, over its content, a pointer just off the edge going to the window under it.
+    [Test]
+    public async Task ThePointerJustOffTheLeftRightAndBottomEdgesResizesAsOnANativeWindow()
+    {
+        using Sdl3Window window = Open();
+        nint hwnd = window.GetNativeSurface().Window;
+        (int width, int height) = ClientSize(hwnd);
+        int middleX = width / 2, middleY = height / 2;
+        await Assert.That(HitTest(hwnd, -3, middleY)).IsEqualTo(HitLeft);
+        await Assert.That(HitTest(hwnd, width + 2, middleY)).IsEqualTo(HitRight);
+        await Assert.That(HitTest(hwnd, middleX, height + 2)).IsEqualTo(HitBottom);
+        await Assert.That(HitTest(hwnd, -3, height + 2)).IsEqualTo(HitBottomLeft);
+        // Inside those edges is the app's content, as a native window's is; the top, with no border above it,
+        // resizes from inside, as a title bar's does.
+        await Assert.That(HitTest(hwnd, 2, middleY)).IsEqualTo(HitClient);
+        await Assert.That(HitTest(hwnd, width - 3, middleY)).IsEqualTo(HitClient);
+        await Assert.That(HitTest(hwnd, middleX, height - 3)).IsEqualTo(HitClient);
+        await Assert.That(HitTest(hwnd, middleX, 2)).IsEqualTo(HitTop);
     }
 
     [Test]
