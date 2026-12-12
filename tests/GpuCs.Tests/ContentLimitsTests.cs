@@ -150,10 +150,11 @@ public class ContentLimitsTests
         }
     }
 
-    // A shape at full size (n = 40,000) and a quarter of it, each read the fastest of three times. A reader in
+    // A shape at full size (n = 40,000) and a quarter of it, each read the fastest of five times. A reader in
     // proportion to the length takes as long a character at either; one that walks the rest of the line for each
-    // part takes four times as long a character at full size. Under 100 ms at full size is fast whatever the shape:
-    // the quadratic readers took seconds, and a clock's noise is a large part of a few milliseconds.
+    // part takes four times as long a character at full size. Under 400 ms at full size is fast whatever the shape:
+    // the quadratic readers took 1.7 s to 10.9 s, while the full suite's load has had a linear one take 123 ms, its
+    // clock's noise and a collection a large part of that.
     private static (bool Linear, string Seen) Linear(Func<int, string> shape, Action<string> read)
     {
         const int Full = 40_000;
@@ -163,13 +164,13 @@ public class ContentLimitsTests
         double largeMs = Fastest(large, read);
         double perCharacterGrowth = largeMs / large.Length / (smallMs / small.Length);
         string seen = $"{small.Length:N0} characters in {smallMs:0.0} ms, {large.Length:N0} in {largeMs:0.0} ms";
-        return (largeMs < 100 || perCharacterGrowth < 2.5, seen);
+        return (largeMs < 400 || perCharacterGrowth < 2.5, seen);
     }
 
     private static double Fastest(string text, Action<string> read)
     {
         double fastest = double.MaxValue;
-        for (int run = 0; run < 3; run++)
+        for (int run = 0; run < 5; run++)
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
             read(text);

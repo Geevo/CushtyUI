@@ -16,8 +16,8 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
     public static TerminalColors For(Theme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        TerminalColors? last = theme.IsDark ? s_lastDark : s_lastLight;
-        if (last != null && last.Background == theme.Background && last.Foreground == theme.Text)
+        if (Made.TryGetValue(theme, out TerminalColors? last) && last.Background == theme.Background
+            && last.Foreground == theme.Text)
         {
             return last;
         }
@@ -25,20 +25,14 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
         TerminalColors made = theme.IsDark
             ? new(theme.Background, theme.Text, ColorF.FromRgb(0xb4cbff), DarkPalette)
             : new(theme.Background, theme.Text, ColorF.FromRgb(0x26384e), LightPalette);
-        if (theme.IsDark)
-        {
-            s_lastDark = made;
-        }
-        else
-        {
-            s_lastLight = made;
-        }
+        Made.AddOrUpdate(theme, made);
 
         return made;
     }
 
-    private static TerminalColors? s_lastDark;
-    private static TerminalColors? s_lastLight;
+    // Each theme's colours, kept while the theme is: two windows on different themes, or tests on many at once, each
+    // find their own (one kept for dark and one for light made them again each time the two took turns).
+    private static readonly ConditionalWeakTable<Theme, TerminalColors> Made = [];
 
     private static readonly ColorF[] DarkPalette = Colors(
         0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,

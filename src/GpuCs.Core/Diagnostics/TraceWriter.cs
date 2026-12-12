@@ -24,7 +24,7 @@ public sealed class TraceWriter(Stream output, int capacity)
     private byte[] _encoded = new byte[256];
     private long _copied; // bytes copied into the ring since the start
     private long _written; // bytes written out since the start
-    private int _dropped; // lines dropped since the last notice
+    private int _dropped; // lines dropped and not yet in a notice written out
     private Thread? _thread;
 
     /// <summary>The writer to the standard output, made at its first use.</summary>
@@ -79,8 +79,8 @@ public sealed class TraceWriter(Stream output, int capacity)
     }
 
     /// <summary>
-    /// Waits until everything copied in before the call is written out, or <paramref name="timeout"/> passes;
-    /// returns whether it was.
+    /// Waits until everything copied in before the call is written out, and the notice of any lines dropped, or
+    /// <paramref name="timeout"/> passes; returns whether it was.
     /// </summary>
     public bool Flush(TimeSpan timeout)
     {
@@ -88,7 +88,7 @@ public sealed class TraceWriter(Stream output, int capacity)
         lock (_gate)
         {
             long target = _copied;
-            while (_written < target)
+            while (_written < target || _dropped > 0)
             {
                 long left = deadline - Environment.TickCount64;
                 if (left <= 0)
@@ -157,8 +157,7 @@ public sealed class TraceWriter(Stream output, int capacity)
                 {
                     from = _written;
                     to = _copied;
-                    dropped = _dropped;
-                    _dropped = 0;
+                    dropped = _dropped; // taken off once its notice is out, so Flush waits for it
                 }
 
                 if (from == to && dropped == 0)
@@ -184,6 +183,7 @@ public sealed class TraceWriter(Stream output, int capacity)
                 lock (_gate)
                 {
                     _written = to;
+                    _dropped -= dropped;
                     Monitor.PulseAll(_gate);
                 }
             }

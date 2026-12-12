@@ -47,14 +47,26 @@ public class TraceWriterTests
         output.Release();
         await Assert.That(writer.Flush(TimeSpan.FromSeconds(5))).IsTrue();
         string[] lines = output.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        await Assert.That(writer.DroppedLines).IsEqualTo(100 - (lines.Length - 1));
-        await Assert.That(writer.DroppedLines).IsGreaterThan(0);
-        for (int i = 0; i < lines.Length - 1; i++)
+        // The lines that fit, in order, then what was dropped: one notice, or two when the writing thread started
+        // only after lines were being dropped and took the first of them with the first range it wrote.
+        int kept = 0;
+        while (kept < lines.Length && lines[kept] == $"line {kept:D3} of the trace")
         {
-            await Assert.That(lines[i]).IsEqualTo($"line {i:D3} of the trace");
+            kept++;
         }
 
-        await Assert.That(lines[^1]).IsEqualTo($"[gpu-cs] {writer.DroppedLines} trace lines dropped");
+        int noticed = 0;
+        foreach (string notice in lines[kept..])
+        {
+            string count = notice.Replace("[gpu-cs] ", "").Replace(" trace lines dropped", "");
+            await Assert.That(int.TryParse(count, out int dropped)).IsTrue().Because(notice);
+            noticed += dropped;
+        }
+
+        await Assert.That(writer.DroppedLines).IsGreaterThan(0);
+        await Assert.That(kept + writer.DroppedLines).IsEqualTo(100);
+        await Assert.That(noticed).IsEqualTo(writer.DroppedLines);
+        await Assert.That(lines.Length - kept).IsBetween(1, 2);
 
         // Once it catches up, lines go out again.
         writer.WriteLine("after");

@@ -228,6 +228,8 @@ public class TerminalTests
         TerminalColors first = TerminalColors.For(theme);
         for (int i = 0; i < 3; i++)
         {
+            // Another dark theme asked for between, as by a second window: it has colours of its own.
+            _ = TerminalColors.For(theme with { Background = ColorF.Black });
             _ = TerminalColors.For(theme);
         }
 
