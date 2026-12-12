@@ -579,6 +579,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
     }
 
+    /// <summary>
+    /// Windows, from inside <see cref="ModalSizing"/>: moves the window to the size it was called with now, as its
+    /// frame of that size is about to be presented (<see cref="WindowsFrame.MoveToSizing"/>).
+    /// </summary>
+    public static void MoveToSizing(uint id)
+    {
+        if (OperatingSystem.IsWindows() && OpenWindows.TryGetValue(id, out Sdl3Window? window))
+        {
+            WindowsFrame.MoveToSizing(window.NativeHandle);
+        }
+    }
+
     internal static void PumpModal(nint hwnd)
     {
         Sdl3Window? window = ByHandle(hwnd);

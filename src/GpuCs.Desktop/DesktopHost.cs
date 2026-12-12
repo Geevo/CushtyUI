@@ -345,7 +345,7 @@ public static class DesktopHost
         // shows the last one stretched to it, which looks like the whole window slightly resizing and lagging behind
         // the edge (about 8 ms of every step, the same in every present mode). So the loop is told here first, with
         // the size the window is about to have, and the frame at that size is presented before the window gets it.
-        void WaitForPresent(DesktopWindow target, int pixelWidth, int pixelHeight)
+        void WaitForPresent(DesktopWindow target, int pixelWidth, int pixelHeight, uint moveId = 0)
         {
             if (pixelWidth <= 0 || pixelHeight <= 0)
             {
@@ -357,8 +357,21 @@ public static class DesktopHost
             var spin = new SpinWait();
             while (target.Render.PresentedPixelSize != (pixelWidth, pixelHeight) && Stopwatch.GetTimestamp() < until)
             {
+                if (moveId != 0 && target.Render.FrameWaitingForMove)
+                {
+                    // The frame of the new size is drawn: the window takes that size now, and the frame follows it.
+                    Sdl3Window.MoveToSizing(moveId);
+                    target.Render.Moved();
+                    if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+                    {
+                        GpuCs.Diagnostics.ResizeTrace.Log("main", $"moved the window to {pixelWidth}x{pixelHeight}");
+                    }
+                }
+
                 spin.SpinOnce(sleep1Threshold: -1);
             }
+
+            target.Render.EndHold();
 
             if (GpuCs.Diagnostics.ResizeTrace.Enabled)
             {
@@ -411,8 +424,9 @@ public static class DesktopHost
                         Height = height,
                         Scale = target.Window.Scale,
                     };
+                    target.Render.HoldForMove();
                     Batch(true, resized, poll: false);
-                    WaitForPresent(target, width, height);
+                    WaitForPresent(target, width, height, id);
                 };
             }
         }

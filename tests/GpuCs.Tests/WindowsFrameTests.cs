@@ -255,6 +255,60 @@ public partial class WindowsFrameTests
         }
     }
 
+    // Dragging the top edge, each step's frame was shown for a refresh in the window of the size before, the page
+    // jumping by the step and back: DWM takes up a move asked for after a present a composition later. So the host,
+    // with its frame of the step's size drawn, moves the window itself from inside the step, then presents.
+    [Test]
+    [Arguments(WindowFrame.Custom)]
+    [Arguments(WindowFrame.System)]
+    public async Task AStepOfADragMovesTheWindowWhenTheHostAsksAndNotOnlyAfterIt(WindowFrame frame)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+            return;
+        }
+
+        const uint EnterSizeMove = 0x0231, ExitSizeMove = 0x0232, Sizing = 0x0214;
+        const int Top = 3;
+        Sdl3Window sdl;
+        try
+        {
+            sdl = new Sdl3Window("frame test", 640, 400, resizable: true, frame);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Skip.Test("no window: " + exception.Message);
+            return;
+        }
+
+        using (sdl)
+        {
+            nint window = sdl.NativeHandle;
+            GetWindowRect(window, out Rect outer);
+            Rect step = outer with { Top = outer.Top - 40 };
+            Rect during = default;
+            Action<uint, int, int>? was = Sdl3Window.ModalSizing;
+            Sdl3Window.ModalSizing = (id, _, _) =>
+            {
+                Sdl3Window.MoveToSizing(id);
+                GetWindowRect(window, out during);
+            };
+            try
+            {
+                SendMessage(window, EnterSizeMove, 0, 0);
+                SendSizing(window, Sizing, Top, step);
+                SendMessage(window, ExitSizeMove, 0, 0);
+            }
+            finally
+            {
+                Sdl3Window.ModalSizing = was;
+            }
+
+            await Assert.That(during).IsEqualTo(step);
+        }
+    }
+
     private static unsafe void SendSizing(nint window, uint message, int edge, Rect proposed) =>
         SendMessage(window, message, edge, (nint)(&proposed));
 }

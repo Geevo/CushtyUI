@@ -46,6 +46,11 @@ internal sealed class RenderLoop
     public DwmFramePacing? Dwm { get; private set; }
     private IFramePacer? _pacer;
     private Action? _waitForComposition;
+    private Action? _beforeResizePresent;
+    // A frame of a new size waits, presented only once the window has been moved to that size (HoldForMove): none,
+    // asked, the frame waiting, moved.
+    private const int MoveNone = 0, MoveAsked = 1, MoveWaiting = 2, MoveDone = 3;
+    private int _move;
 
     private volatile bool _resetStats;
     private long _presentedSize;
@@ -60,6 +65,44 @@ internal sealed class RenderLoop
             return ((int)(packed >> 32), (int)packed);
         }
     }
+    /// <summary>
+    /// From the thread the window belongs to, in a step of Windows' size loop: the next frame of a new size waits,
+    /// once drawn and just after a composition, until <see cref="FrameWaitingForMove"/> has been answered with
+    /// <see cref="Moved"/>. DWM shows a move asked for after a present a composition after the present, so the frame
+    /// was shown for a refresh in the window of the size before: dragging the top or left edge, the whole page jumped
+    /// by the step and back.
+    /// </summary>
+    public void HoldForMove() => Volatile.Write(ref _move, MoveAsked);
+
+    /// <summary>A frame held by <see cref="HoldForMove"/> is drawn and waits for the window to be moved.</summary>
+    public bool FrameWaitingForMove => Volatile.Read(ref _move) == MoveWaiting;
+
+    /// <summary>The window has been moved: the frame waiting is presented.</summary>
+    public void Moved() => Interlocked.CompareExchange(ref _move, MoveDone, MoveWaiting);
+
+    /// <summary>The step is over: a hold no frame took is dropped.</summary>
+    public void EndHold() => Interlocked.CompareExchange(ref _move, MoveNone, MoveAsked);
+
+    // Just before a frame of a new size is presented: just after a composition, so the present and the window's move
+    // have the time to the next between them, and, when held, after the window has been moved (HoldForMove).
+    private void BeforeResizePresent()
+    {
+        _waitForComposition?.Invoke();
+        if (Interlocked.CompareExchange(ref _move, MoveWaiting, MoveAsked) != MoveAsked)
+        {
+            return;
+        }
+
+        long until = Stopwatch.GetTimestamp() + (Stopwatch.Frequency / 50); // 20 ms: never hold a frame longer
+        var spin = new SpinWait();
+        while (Volatile.Read(ref _move) != MoveDone && Stopwatch.GetTimestamp() < until)
+        {
+            spin.SpinOnce(sleep1Threshold: -1);
+        }
+
+        Volatile.Write(ref _move, MoveNone);
+    }
+
     /// <summary>
     /// Asks the render thread to start <see cref="Stats"/> and <see cref="Feedback"/> over before its next frame (a
     /// live script's measure).
@@ -178,6 +221,7 @@ internal sealed class RenderLoop
         Feedback = WaylandPresentationFeedback.TryCreate(_surface);
         _pacer = (IFramePacer?)Feedback ?? Dwm;
         _waitForComposition = Dwm == null ? null : Dwm.WaitForComposition;
+        _beforeResizePresent = Dwm == null ? null : BeforeResizePresent;
         bool waylandPaces = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
         _snapshot.PaceAtFrameStart = waylandPaces || dwmPaces;
         if (_options.LiveStats && Feedback != null)
@@ -442,7 +486,7 @@ internal sealed class RenderLoop
                 _compositor.Scale,
                 _glyphs,
                 _compositor.Images,
-                resize ? _waitForComposition : null);
+                resize ? _beforeResizePresent : null);
             // Width in the high half, height in the low, so one write publishes both.
             long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
             Volatile.Write(ref _presentedSize, presentedSize);

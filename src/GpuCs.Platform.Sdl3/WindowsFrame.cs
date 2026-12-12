@@ -50,6 +50,7 @@ internal static unsafe partial class WindowsFrame
     private const uint MessageContextMenu = 0x007B;
     private const uint MessageSize = 0x0005;
     private const uint MessageSizing = 0x0214;
+    private const uint MessageWindowPosChanged = 0x0047;
     private const uint MessageEnterSizeMove = 0x0231;
     private const uint MessageExitSizeMove = 0x0232;
     private const uint MessageMouseMove = 0x0200;
@@ -131,6 +132,7 @@ internal static unsafe partial class WindowsFrame
         public bool Edges;          // it keeps the system's sizing border left, right and below, outside what it draws
         public bool Sizing;         // Windows is in its loop for a drag of the window's edge or title bar
         public bool Pumping;        // the app is being run from inside it
+        public Rect Proposed;       // the rectangle the drag's step gives the window (WM_SIZING), for MoveToSizing
     }
 
     private static readonly ConcurrentDictionary<nint, State> WindowStates = new();
@@ -185,6 +187,22 @@ internal static unsafe partial class WindowsFrame
         // A frame of a pixel, for DWM to draw its shadow (and the 1 px border Windows 11 draws round its windows).
         var margins = new Margins { Bottom = 1 };
         _ = DwmExtendFrameIntoClientArea(window, &margins);
+    }
+
+    /// <summary>
+    /// Gives the window, now, the rectangle the step of a drag of its edge is about to give it (from inside
+    /// <c>WM_SIZING</c>), so that the app can present its frame of that size just after: DWM takes up a move asked for
+    /// after a present a composition after the present, and the frame was shown for a refresh in the window of the
+    /// size before. Windows' own move, when the message returns, then finds the window there already.
+    /// </summary>
+    public static void MoveToSizing(nint window)
+    {
+        if (WindowStates.TryGetValue(window, out State? state) && state.Sizing)
+        {
+            Rect to = state.Proposed;
+            int width = to.Right - to.Left, height = to.Bottom - to.Top;
+            SetWindowPos(window, 0, to.Left, to.Top, width, height, SwpNoZOrder | SwpNoActivate);
+        }
     }
 
     /// <summary>Where the app's maximise button is, in client px; an empty rectangle for none.</summary>
@@ -296,6 +314,14 @@ internal static unsafe partial class WindowsFrame
         if (!state.Custom && !everyWindow)
         {
             return CallWindowProcW(state.Previous, window, message, wParam, lParam);
+        }
+
+        bool traced = message is MessageSizing or MessageWindowPosChanged;
+        if (GpuCs.Diagnostics.ResizeTrace.Enabled && state.Sizing && traced)
+        {
+            GetWindowRect(window, out Rect at);
+            string what = message == MessageSizing ? "sizing" : "placed";
+            GpuCs.Diagnostics.ResizeTrace.Log("window", $"{what} {at.Left},{at.Top} to {at.Right},{at.Bottom}");
         }
 
         switch (message)
@@ -461,6 +487,7 @@ internal static unsafe partial class WindowsFrame
                     state.Pumping = true;
                     try
                     {
+                        state.Proposed = *proposed;
                         // The client area is what the app lays out: the window's own, less the system's frame round it.
                         GetClientRect(window, out Rect client);
                         int frameWidth = current.Right - current.Left - client.Right;
