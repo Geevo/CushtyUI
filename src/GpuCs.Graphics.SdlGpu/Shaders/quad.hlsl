@@ -253,6 +253,33 @@ float luminance(float3 lin) {
     return dot(lin, float3(0.2126, 0.7152, 0.0722));
 }
 
+// A glyph's coverage made into its alpha. FreeType's coverage is the share of a pixel the outline covers, and a
+// stem about a pixel wide lands across two pixels half covered each, which drawn as is reads grey and soft at body
+// sizes. Partly covered pixels are strengthened (contrast: a(k+1)/(ak+1), which keeps 0 and 1), and more for light
+// text (gamma, by the text's luminance), which blending in the swapchain's sRGB-encoded values thins where it
+// thickens dark text; dark text is never thinned. Chosen by eye from Inter at 12 to 16 px, light and dark.
+static const float TextContrast = 0.5;
+static const float TextGamma = 1.6;
+
+float text_coverage(float a, float3 color) {
+    a = a * (TextContrast + 1.0) / (a * TextContrast + 1.0);
+    float light = luminance(to_linear(color));
+    return pow(a, 1.0 / lerp(1.0, TextGamma, light));
+}
+
+// A glyph's alpha between atlas texels, for text drawn off whole pixels (moving, or transformed): each texel's
+// coverage is corrected before they are blended, so the ink moves with the text by exactly its offset.
+float glyph_coverage_bilinear(int2 base_coord, int2 size, float2 uv, float3 color) {
+    float2 p = uv - float2(0.5, 0.5);
+    int2 i = int2(floor(p));
+    float2 f = p - floor(p);
+    float a00 = text_coverage(glyph_texel(atlas, base_coord, size, i).r, color);
+    float a10 = text_coverage(glyph_texel(atlas, base_coord, size, i + int2(1, 0)).r, color);
+    float a01 = text_coverage(glyph_texel(atlas, base_coord, size, i + int2(0, 1)).r, color);
+    float a11 = text_coverage(glyph_texel(atlas, base_coord, size, i + int2(1, 1)).r, color);
+    return lerp(lerp(a00, a10, f.x), lerp(a01, a11, f.x), f.y);
+}
+
 float4 sample_backdrop(float2 window_px, int layer_idx) {
     uint bw, bh, bl;
     backdrop.GetDimensions(bw, bh, bl);
@@ -719,7 +746,7 @@ float4 shade(VsOut input) {
             return c;
         }
 
-        float a = glyph_bilinear(atlas, base_coord, size, uv).r * q.background.a * q.params.y;
+        float a = glyph_coverage_bilinear(base_coord, size, uv, q.background.rgb) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;
         }
@@ -741,7 +768,7 @@ float4 shade(VsOut input) {
             return c;
         }
 
-        float a = atlas.Load(int3(int2(q.radii.xy) + local_coord, 0)).r * q.background.a * q.params.y;
+        float a = text_coverage(atlas.Load(int3(int2(q.radii.xy) + local_coord, 0)).r, q.background.rgb) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard;
         }
