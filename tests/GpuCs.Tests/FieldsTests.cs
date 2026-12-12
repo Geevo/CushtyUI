@@ -862,6 +862,58 @@ public class FieldsTests
         await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
         await Assert.That(field.Description).IsEqualTo("Enter an email address.");
     }
+
+    [Test]
+    public async Task AFullMultilineFieldScrolledPartWayDrawsItsTextInsideItsBorder()
+    {
+        // A multiline field focused and full, as the Gallery's Notes, scrolled back a little at a time so lines are
+        // cut off at its top: a line passes under its border. It was drawn over it, clipped only to its outer edge.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var notes = new TextEditor() { Multiline = true };
+        var app = new SceneApp(ui => ui.TextField(notes, "Notes").Id(1).Size(300, 118).Label("Notes"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        string line = "Fields grow with what is typed into them when they are multiline, and scroll once they reach "
+            + "their height. ";
+        host.TypeInto("Notes", string.Concat(Enumerable.Repeat(line, 8)));
+        host.Settle();
+        RectF field = host.Find("Notes", Role.TextField).Bounds;
+        float scale = host.Compositor.Scale;
+        int top = (int)MathF.Round(field.Y * scale);
+        int cut = 0;
+        for (int step = 0; step < 12; step++)
+        {
+            host.Wheel(field.X + 40, field.Y + 40, 0, -1);
+            host.Settle();
+
+            // Every pixel of the top border's two rows, from past its rounded corner to short of the bar, is the
+            // border's colour.
+            var shot = host.Capture();
+            for (int row = top; row < top + (int)(2 * scale); row++)
+            {
+                byte first = shot.Pixel((int)((field.X + 16) * scale), row)[0];
+                for (float x = field.X + 16; x < field.Right - 24; x++)
+                {
+                    byte red = shot.Pixel((int)(x * scale), row)[0];
+                    await Assert.That(red).IsEqualTo(first).Because($"step {step}, border row {row - top} at {x}");
+                }
+            }
+
+            // Whether a line was cut off there: text just under the border, unlike the field's fill.
+            int under = top + (int)(2 * scale);
+            byte fill = shot.Pixel((int)((field.X + 16) * scale), under)[0];
+            for (float x = field.X + 16; x < field.Right - 24; x++)
+            {
+                if (Math.Abs(shot.Pixel((int)(x * scale), under)[0] - fill) > 60)
+                {
+                    cut++;
+                    break;
+                }
+            }
+        }
+
+        await Assert.That(cut).IsGreaterThan(0);
+    }
 }
 
 // A password field that appears in an open dialog and is focused by its key, with a change message on each edit.

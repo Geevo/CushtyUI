@@ -349,6 +349,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         // resolves to 0.5 px and smooth scrolling would step. Positions themselves are exact in float.
         public double ChildOffsetX, ChildOffsetY;
         public RectF ChildClip;
+        public RectF TextClip;          // a field's own text, caret and marks: ChildClip inside its border
         public Vector4 ClipRadii;       // Clip's corners rounded (tl, tr, br, bl), from rounded clipping ancestors
         public Vector4 ChildClipRadii;  // ChildClip's
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
@@ -2820,6 +2821,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 frame.ChildClip = visual.PassThrough ? clip : clip.Intersect(ContentBox(ref visual, frame.Rect));
             }
 
+            frame.TextClip = visual.ClipText ? InsideBorder(ref visual, frame.Rect, frame.ChildClip, time) : default;
+
             frame.ChildClipRadii = clipRadii;
             if (!singular && !visual.PassThrough)
             {
@@ -3501,6 +3504,29 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     private double _sceneTime; // the time the scene being built is drawn at
 
     // What a container's content is clipped to: all of it, or short of the strip a scroller keeps for its bars.
+    // Where a visual's own text, caret and marks are drawn: a field's inside its border, so lines it scrolls pass
+    // under the border rather than over it (as they did, over a focused field's thicker one); anything else's in
+    // the clip it's drawn in.
+    private static RectF TextClip(ref Visual visual, ref Frame frame) =>
+        visual.ClipText ? frame.TextClip : frame.Clip;
+
+    private RectF InsideBorder(ref Visual visual, RectF rect, RectF clip, double time)
+    {
+        float border = MathF.Max(0, (float)_tracks[visual.TrackSlot][BorderWidth].Value(time));
+        if (border == 0)
+        {
+            return clip;
+        }
+
+        RectF box = ContentBox(ref visual, rect);
+        var inside = new RectF(
+            box.X + border,
+            box.Y + border,
+            MathF.Max(0, box.Width - (2 * border)),
+            MathF.Max(0, box.Height - (2 * border)));
+        return clip.Intersect(inside);
+    }
+
     private RectF ContentBox(ref Visual visual, RectF rect)
     {
         if (visual.Extra == 0)
@@ -3961,7 +3987,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         GlyphCache cache = Glyphs!;
         var font = new FontId(visual.Font);
         float pixelSize = visual.FontSize * scale;
-        Vector4 clip = ToVector(visual.ClipText ? frame.ChildClip : frame.Clip);
+        RectF textClip = TextClip(ref visual, ref frame);
+        Vector4 clip = ToVector(textClip);
         if (visual.ClipText)
         {
             scene.CurrentClipRadii = frame.ChildClipRadii; // the rest of this visual is clipped the same way
@@ -3972,7 +3999,6 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(visual.GlyphStart, visual.GlyphFill);
         if (frame.World != 0 && pixelSize > 0)
         {
-            RectF textClip = visual.ClipText ? frame.ChildClip : frame.Clip;
             bool sizeMoving = time < visual.SizeBucketUntil;
             return EmitTransformedGlyphs(
                 scene, run, ref frame, font, pixelSize, color, opacity, textClip, scale, sizeMoving);
@@ -3993,7 +4019,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             (glide, gliding) = (glide + carried, true);
         }
 
-        RectF clipRect = visual.ClipText ? frame.ChildClip : frame.Clip;
+        RectF clipRect = textClip;
         int first = FirstInClip(run, frame.Rect.Y, clipRect.Y - (visual.FontSize * 2));
         float last = clipRect.Y + clipRect.Height + (visual.FontSize * 2) - frame.Rect.Y;
         foreach (ref readonly GlyphRef glyph in run[first..])
@@ -4605,7 +4631,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             return;
         }
 
-        Vector4 clip = ToVector(visual.ClipText ? frame.ChildClip : frame.Clip);
+        Vector4 clip = ToVector(TextClip(ref visual, ref frame));
         if (visual.ClipText)
         {
             scene.CurrentClipRadii = frame.ChildClipRadii;
