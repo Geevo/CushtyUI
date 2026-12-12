@@ -166,15 +166,20 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
     /// <summary>Offscreen SDL_GPU devices made in this process (reused across disposed offscreen renderers).</summary>
     public static int OffscreenDeviceCount => Volatile.Read(ref s_offscreenDevicesCreated);
 
+    // Whether the renderers hold a share of SDL's video, which SDL counts: once taken it is kept for the process, so
+    // a window closing (its own share given back) never stops video under a device being made on another thread.
+    private static bool s_videoHeld;
+
     private static void EnsureSdlVideoLocked()
     {
-        if ((SdlGpu.SDL_WasInit(SdlGpu.InitVideo) & SdlGpu.InitVideo) != 0)
+        if (s_videoHeld)
         {
             return;
         }
 
         if (SdlGpu.SDL_InitSubSystem(SdlGpu.InitVideo) != 0)
         {
+            s_videoHeld = true;
             return;
         }
 
@@ -191,6 +196,8 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         {
             throw new InvalidOperationException("SDL_InitSubSystem(VIDEO) failed: " + SdlGpu.GetError());
         }
+
+        s_videoHeld = true;
     }
 
     private static Task<nint>? s_startedDevice;

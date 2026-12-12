@@ -32,6 +32,48 @@ public class FrameStyleTests
         return compositor;
     }
 
+    // The frame's quads with each shadow's and outline's strips joined back into one, their clips into the
+    // surface they share: a shadow is cut into four strips round the window so the GPU never fills what the window
+    // covers. Throws if a strip covers the window's middle.
+    private static QuadPrimitive[] Pieces(SceneT scene, Vector2 middle)
+    {
+        var pieces = new List<QuadPrimitive>();
+        foreach (QuadPrimitive quad in scene.Quads)
+        {
+            if (pieces.Count > 0 && SamePiece(pieces[^1], quad))
+            {
+                QuadPrimitive joined = pieces[^1];
+                float left = MathF.Min(joined.Clip.X, quad.Clip.X);
+                float top = MathF.Min(joined.Clip.Y, quad.Clip.Y);
+                float right = MathF.Max(joined.Clip.X + joined.Clip.Z, quad.Clip.X + quad.Clip.Z);
+                float bottom = MathF.Max(joined.Clip.Y + joined.Clip.W, quad.Clip.Y + quad.Clip.W);
+                joined.Clip = new Vector4(left, top, right - left, bottom - top);
+                pieces[^1] = joined;
+            }
+            else
+            {
+                pieces.Add(quad);
+            }
+
+            bool covers = middle.X >= quad.Clip.X && middle.X < quad.Clip.X + quad.Clip.Z
+                && middle.Y >= quad.Clip.Y && middle.Y < quad.Clip.Y + quad.Clip.W;
+            if (quad.Kind == QuadPrimitive.KindShadow && covers)
+            {
+                throw new InvalidOperationException("a shadow strip covers the window's middle");
+            }
+        }
+
+        return [.. pieces];
+    }
+
+    // Strips of one shadow or outline: the same quad in all but its clip.
+    private static bool SamePiece(QuadPrimitive piece, QuadPrimitive quad) =>
+        piece.Kind == quad.Kind && piece.Bounds == quad.Bounds && piece.Background == quad.Background
+        && piece.CornerRadii == quad.CornerRadii && piece.BorderWidth == quad.BorderWidth
+        && piece.BorderColor == quad.BorderColor && piece.Clip != quad.Clip;
+
+    private static readonly Vector2 Middle = new(400, 300);
+
     private static string TempConfig(string breezerc, string kdeglobals)
     {
         string dir = Path.Combine(Path.GetTempPath(), "gpucs-frame-" + Guid.NewGuid().ToString("N"));
@@ -49,7 +91,7 @@ public class FrameStyleTests
         await Assert.That(breeze.Margin).IsEqualTo(78);
         Compositor compositor = Framed(breeze, out SceneT scene);
         await Assert.That(compositor.ClearColor.A).IsEqualTo(0f);
-        QuadPrimitive[] quads = scene.Quads.ToArray();
+        QuadPrimitive[] quads = Pieces(scene, Middle);
         await Assert.That(quads.Length).IsEqualTo(5); // two shadows, the outline, the background, the box
         // Large: radius 48 at 0.8 and 24 at 0.2 (standard deviations of half), offset 12 and 12 - 6 down, cast by the
         // window inset by 3 with 5.5 px corners, cut out under the window.
@@ -77,8 +119,9 @@ public class FrameStyleTests
             inset: 98));
         compositor.Tick(0);
         compositor.BuildScene(scene, 0);
-        await Assert.That(scene.Quads[3].CornerRadii.X).IsEqualTo(4.8f);
-        await Assert.That(scene.Quads[2].Bounds.X).IsEqualTo(-0.8f);
+        quads = Pieces(scene, Middle);
+        await Assert.That(quads[3].CornerRadii.X).IsEqualTo(4.8f);
+        await Assert.That(quads[2].Bounds.X).IsEqualTo(-0.8f);
 
         // Without a margin (maximized, tiled, X11, Windows) none of it: the clear is the background, corners square.
         compositor.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
@@ -97,17 +140,18 @@ public class FrameStyleTests
         await Assert.That(compositor.Tick(0.05)).IsTrue();
         // Halfway, run backwards with InCubic as Breeze does: 0.5 + 0.5 x 0.5^3 of the strength.
         compositor.BuildScene(scene, 0.05);
-        await Assert.That(scene.Quads[0].Background.W).IsEqualTo(0.8f * 0.5625f).Within(1e-5f);
+        await Assert.That(Pieces(scene, Middle)[0].Background.W).IsEqualTo(0.8f * 0.5625f).Within(1e-5f);
         compositor.Tick(0.1);
         compositor.BuildScene(scene, 0.1);
-        await Assert.That(scene.Quads[0].Background.W).IsEqualTo(0.4f).Within(1e-6f);
-        await Assert.That(scene.Quads[1].Background.W).IsEqualTo(0.1f).Within(1e-6f);
+        await Assert.That(Pieces(scene, Middle)[0].Background.W).IsEqualTo(0.4f).Within(1e-6f);
+        await Assert.That(Pieces(scene, Middle)[1].Background.W).IsEqualTo(0.1f).Within(1e-6f);
         await Assert.That(compositor.Tick(0.11)).IsFalse(); // settled: no more frames
         // Back: OutCubic, a quarter of the way in 1 - 0.75^3 of it.
         compositor.Apply(CompositorCommand.WindowActive(true, 0.2));
         compositor.Tick(0.225);
         compositor.BuildScene(scene, 0.225);
-        await Assert.That(scene.Quads[0].Background.W).IsEqualTo(0.8f * (0.5f + 0.5f * (1 - 0.421875f))).Within(1e-5f);
+        float back = 0.8f * (0.5f + 0.5f * (1 - 0.421875f));
+        await Assert.That(Pieces(scene, Middle)[0].Background.W).IsEqualTo(back).Within(1e-5f);
     }
 
     [Test]
@@ -149,7 +193,7 @@ public class FrameStyleTests
     public async Task AdwaitaDrawsLibadwaitasShadowAndItsOutlineOverTheContent()
     {
         Compositor compositor = Framed(FrameStyle.Adwaita, out SceneT scene);
-        QuadPrimitive[] quads = scene.Quads.ToArray();
+        QuadPrimitive[] quads = Pieces(scene, Middle);
         await Assert.That(quads.Length).IsEqualTo(6); // three shadows, the background, the box, the outline over it
         // 0 0 14px 5px at 15%, 0 0 5px 2px at 10%, 0 0 0 1px at 5%: a CSS blur twice the deviation, spread grown
         // corners, the last a solid ring.
@@ -170,7 +214,7 @@ public class FrameStyleTests
         compositor.Apply(CompositorCommand.WindowActive(false, 0));
         compositor.Tick(0.2);
         compositor.BuildScene(scene, 0.2);
-        quads = scene.Quads.ToArray();
+        quads = Pieces(scene, Middle);
         await Assert.That(quads.Length).IsEqualTo(5); // the wide shadow is transparent and skipped
         await Assert.That((quads[0].BorderWidth, quads[0].Background.W, quads[0].Bounds.X)).IsEqualTo((5f, 0.08f, -5f));
         await Assert.That(compositor.Tick(0.21)).IsFalse();

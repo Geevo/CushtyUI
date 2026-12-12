@@ -46,7 +46,7 @@ public class HotReloadTests
         await Assert.That(host.Find("Before", Role.Text)).IsNotNull();
 
         MetadataUpdateHandlerAttribute[] handlers =
-            [.. typeof(HeadlessHost).Assembly.GetCustomAttributes<MetadataUpdateHandlerAttribute>()];
+            [.. typeof(HotReload).Assembly.GetCustomAttributes<MetadataUpdateHandlerAttribute>()];
         await Assert.That(handlers.Length).IsEqualTo(1);
 
         PatchedApp.Heading = "After";

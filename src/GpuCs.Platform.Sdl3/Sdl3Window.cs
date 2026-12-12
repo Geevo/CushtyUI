@@ -1974,7 +1974,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             }
 
             s_cursor = PointerCursor.Default;
-            Sdl.SDL_Quit();
+            // The windows' share of video only: SDL_Quit stopped it for the whole process, under renderers' devices.
+            Sdl.SDL_QuitSubSystem(Sdl.InitVideo);
             s_wakeType = 0;
         }
     }

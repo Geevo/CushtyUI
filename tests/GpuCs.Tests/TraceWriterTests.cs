@@ -113,7 +113,8 @@ public class TraceWriterTests
             Skip.Test("not run from the repository");
         }
 
-        foreach (string file in new[] { "src/GpuCs.Desktop/RenderLoop.cs", "src/GpuCs/Diagnostics/ResizeTrace.cs" })
+        string[] files = ["src/GpuCs.Desktop/RenderLoop.cs", "src/GpuCs.Core/Diagnostics/ResizeTrace.cs"];
+        foreach (string file in files)
         {
             string source = File.ReadAllText(Path.Combine(root, file));
             await Assert.That(source).DoesNotContain("Console.WriteLine(").Because(file);
