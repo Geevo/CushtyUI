@@ -32,6 +32,12 @@ public sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
 
     private int _lookupGrowths;
 
+    // A disposed image is dropped when it's resolved again, and one nothing draws again never is: a sweep every
+    // SweepEvery new images lets those go (an app replacing an animating image each frame kept every frame's), so
+    // at most that many disposed images' pixels wait for one.
+    private const int SweepEvery = 16;
+    private int _sweepAt = SweepEvery;
+
     /// <summary>The ready, undisposed image with this id, or null.</summary>
     public ImageSource? Resolve(int id)
     {
@@ -50,6 +56,11 @@ public sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
         if (source == null || source.State != ImageState.Ready)
         {
             return null;
+        }
+
+        if (_sources.Count >= _sweepAt)
+        {
+            SweepDisposed();
         }
 
         int capacity = _sources.Capacity;
@@ -115,6 +126,19 @@ public sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
 
         LevelsAdded++;
         return entry;
+    }
+
+    private void SweepDisposed()
+    {
+        foreach ((int id, ImageSource source) in _sources)
+        {
+            if (source.IsDisposed)
+            {
+                _sources.Remove(id); // its texels stay until the next clear
+            }
+        }
+
+        _sweepAt = _sources.Count + SweepEvery;
     }
 
     private void Clear()
