@@ -97,6 +97,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
         public SpringSpec MorphSpec;
         public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
+        public uint JumpGeneration;     // == _generation: this update it moved at once, with what it's in, by
+        public Vector2 Jump;            //   this much, and its animated contents go with it
         public int RowIndex;            // a virtual list's row: its index when last described
         // == _generation: it comes into a list whose rows move, from EnterShift off its place
         public uint EnterGeneration;
@@ -5437,6 +5439,28 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
+        // What it's in jumped (a notice pushed it down): it goes with it at once and springs only through a move of
+        // its own. Springing the whole way, it trailed behind what moved with it, a plot behind its grid lines.
+        Vector2 jump = default;
+        if (animate)
+        {
+            if (node.Parent >= 0 && _nodes[node.Parent].JumpGeneration == _generation)
+            {
+                jump = _nodes[node.Parent].Jump;
+            }
+
+            if (jump != Vector2.Zero)
+            {
+                Send(CompositorCommand.BoundsShift(index + 1, jump.X, jump.Y, _now));
+            }
+        }
+        else if (node.HasSentRect)
+        {
+            jump = new Vector2(rect.X - node.SentRect.X, rect.Y - node.SentRect.Y);
+        }
+
+        node.Jump = jump;
+        node.JumpGeneration = jump != Vector2.Zero ? _generation : 0;
         Send(animate
             ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, _now)
             : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, _now));

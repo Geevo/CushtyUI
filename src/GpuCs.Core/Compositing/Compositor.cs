@@ -1020,6 +1020,15 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 }
 
                 break;
+            case CommandKind.BoundsShift:
+                if (_indexById.TryGetValue(command.VisualId, out int carriedIndex))
+                {
+                    ref Channels carried = ref _tracks[_visuals[carriedIndex].TrackSlot];
+                    carried[X].Shift(command.Value.X);
+                    carried[Y].Shift(command.Value.Y);
+                }
+
+                break;
             case CommandKind.ScrollShift:
                 if (_indexById.TryGetValue(command.VisualId, out int shiftIndex) && _visuals[shiftIndex].Scrollable)
                 {

@@ -119,13 +119,13 @@ public class MotionTests
     public async Task SnapPlacesASubtreeAtOnceAndAnimateInsideBringsMotionBack()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        float height = 50;
+        float height = 50, inside = 10;
         var app = new SceneApp(ui =>
         {
             ui.Box().Id(1).Height(height).Role(Role.Group).Label("Above");
             using (ui.Column().Id(2).Snap())
             {
-                ui.Box().Id(1).Height(10).Role(Role.Group).Label("Snapped");
+                ui.Box().Id(1).Height(inside).Role(Role.Group).Label("Snapped");
                 ui.Box().Id(2).Height(10).Animate(SpringSpec.Snappy).Role(Role.Group).Label("Animated");
             }
         });
@@ -134,18 +134,21 @@ public class MotionTests
         float snappedBefore = Presented(host, "Snapped", Role.Group).Y;
         float animatedBefore = Presented(host, "Animated", Role.Group).Y;
         height = 100;
+        inside = 30;
         app.Rerender();
         host.Advance(0.03);
 
-        // The box above grows on its spring; the snapped column's child is at its new place at once; the child
-        // marked Animate moves on a spring of its own.
+        // The box above grows on its spring; the snapped column and its child are at their new places at once; the
+        // child marked Animate goes with the column's jump at once and moves the 20 px the child above it grew on a
+        // spring of its own. Springing the column's jump too, it trailed behind what moved with it.
         float above = Presented(host, "Above", Role.Group).Height;
         float snapped = Presented(host, "Snapped", Role.Group).Y;
         float animated = Presented(host, "Animated", Role.Group).Y;
         string seen = $"above {above}, snapped {snappedBefore} to {snapped}, animated {animatedBefore} to {animated}";
         await Assert.That(above).IsGreaterThan(50).And.IsLessThan(100).Because(seen);
         await Assert.That(snapped).IsEqualTo(snappedBefore + 50).Because(seen);
-        await Assert.That(animated).IsGreaterThan(animatedBefore).And.IsLessThan(animatedBefore + 50).Because(seen);
+        await Assert.That(animated).IsGreaterThan(animatedBefore + 50).And.IsLessThan(animatedBefore + 70)
+            .Because(seen);
     }
 
     [Test]
@@ -304,5 +307,59 @@ public class MotionTests
 
         // It wrapped, and the label moved down at once.
         await Assert.That(Presented(host, "Below", Role.Text).Y).IsGreaterThan(before + 10);
+    }
+
+    // A chart as the Gallery's RMM page draws one: grid lines placed at once and a plot over them that animates, in a
+    // panel a notice pushes down.
+    private sealed class ChartUnderNoticeApp : ComponentApp<SubMsg>
+    {
+        private bool _notice;
+
+        protected override void Render()
+        {
+            Root.Pad(20).Gap(10);
+            Box().Size(20, 20).OnClick(new SubMsg(1)).Role(Role.Button).Label("Notice");
+            if (_notice)
+            {
+                Box(id: 1).Height(60).FillWidth().Fill(Colors.Accent);
+            }
+
+            using (Column(id: 2).Size(300, 100).Clip().Snap())
+            {
+                Box(id: 3, role: Role.Image, label: "Grid line").Height(1).FillWidth().Absolute(0, 50)
+                    .Fill(Colors.Border);
+                Box(id: 4, role: Role.Image, label: "Plot").Size(300, 100).Absolute(0, 0)
+                    .Animate(Colors.Spring);
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message) => _notice = !_notice;
+    }
+
+    [Test]
+    public async Task AnAnimatedElementGoesWithWhatItsInWhenThatJumps()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new ChartUnderNoticeApp(), new HeadlessOptions
+        {
+            Width = 400,
+            Height = 400,
+            Fonts = fonts,
+        });
+        host.Settle();
+        float before = Presented(host, "Grid line", Role.Image).Y;
+
+        // Each frame of the push, the plot is where the grid lines are: it sprang the whole way behind them before.
+        host.Click("Notice", Role.Button);
+        for (int frame = 0; frame < 10; frame++)
+        {
+            host.Advance(1.0 / 60);
+            float grid = Presented(host, "Grid line", Role.Image).Y;
+            float plot = Presented(host, "Plot", Role.Image).Y;
+            await Assert.That(grid - plot).IsEqualTo(50f).Within(0.5f);
+        }
+
+        host.Settle();
+        await Assert.That(Presented(host, "Grid line", Role.Image).Y).IsEqualTo(before + 70).Within(0.5f);
     }
 }

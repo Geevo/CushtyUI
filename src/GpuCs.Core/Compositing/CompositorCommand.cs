@@ -133,6 +133,11 @@ public enum CommandKind : byte
     /// Value = (dx, dy) at once, keeping any scroll in progress, so what is in view stays where it is.
     /// </summary>
     ScrollShift,
+    /// <summary>
+    /// What the visual is in jumped (moved at once, not on a spring): moves the visual by Value = (dx, dy) at once,
+    /// keeping any move of its own in progress, so it goes with what it's in.
+    /// </summary>
+    BoundsShift,
     /// <summary>Whether the window has focus (Value.X 1 or 0), for the shadow of a frame of its own.</summary>
     SetWindowActive,
     /// <summary>
@@ -465,6 +470,10 @@ public struct CompositorCommand
             Value = new((float)origin, (float)document, 0, 0),
             Time = time,
         };
+
+    /// <summary>See <see cref="CommandKind.BoundsShift"/>.</summary>
+    public static CompositorCommand BoundsShift(int id, float dx, float dy, double time) =>
+        new() { Kind = CommandKind.BoundsShift, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
 
     /// <summary>See <see cref="CommandKind.ScrollShift"/>.</summary>
     public static CompositorCommand ScrollShift(int id, float dx, float dy, double time) =>
