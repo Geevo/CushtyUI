@@ -3984,13 +3984,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
+            Align align = CrossAlign(childLayout, node.Layout.AlignItems, row: false);
             bool stretch = childLayout.Width.Kind == SizeKind.Fill
-                || (childLayout.Width.Kind == SizeKind.Auto
-                    && CrossAlign(childLayout, node.Layout.AlignItems, row: false) == Align.Stretch);
+                || (childLayout.Width.Kind == SizeKind.Auto && align == Align.Stretch);
             float width = Clamp(stretch ? inner.Width : child.Measured.X, childLayout.MinWidth, childLayout.MaxWidth);
+            // A row narrower than the list sits where the list's ItemsCenter or ItemsEnd, or its own SelfCenter, puts
+            // it, as a column's child does.
+            float x = align switch
+            {
+                Align.Center => inner.X + ((inner.Width - width) / 2),
+                Align.End => inner.X + inner.Width - width,
+                _ => inner.X,
+            };
             // A row of its own height is as tall as it measures; the rows after it follow from there.
             node.VRows?.Measure(index, child.Measured.Y);
-            Arrange(childIndex, new RectF(inner.X, inner.Y + RowTop(ref node, index), width, RowSlot(ref node, index)));
+            Arrange(childIndex, new RectF(x, inner.Y + RowTop(ref node, index), width, RowSlot(ref node, index)));
             index++;
         }
 

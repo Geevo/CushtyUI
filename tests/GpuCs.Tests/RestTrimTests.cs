@@ -51,6 +51,32 @@ public class RestTrimTests
         await Assert.That(page.Tree.NodeCapacity).IsGreaterThan(2_000);
     }
 
+    // An app that allocates nothing a frame runs no collection of its own: what a big page grew, trimmed at rest,
+    // stayed committed for the rest of the session (an app's Settings › Models, 2,184 elements, kept its
+    // tables at 4,096 slots). The rest collects it.
+    [Test]
+    public async Task WhatARestLetsGoIsCollected()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var page = new RestTrimPage();
+        using var host = new HeadlessHost(page, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        Show(host, page, ManyRows);
+        WeakReference grown = Grown(page);
+        int collections = Collections.Capacity.RestCollections;
+
+        Show(host, page, RestTrimPage.FewRows);
+        host.Advance(UiContext.RestSeconds + 1);
+        host.Settle();
+
+        await Assert.That(Collections.Capacity.RestCollections).IsGreaterThan(collections);
+        await Assert.That(grown.IsAlive).IsFalse();
+    }
+
+    // Apart, so the test holds no reference to the array on its own stack.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference Grown(RestTrimPage page) => new(page.Tree.NodeArray);
+
     [Test]
     public async Task InputPutsOffTheRest()
     {

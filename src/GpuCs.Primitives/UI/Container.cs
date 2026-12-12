@@ -72,6 +72,25 @@ public readonly partial struct Container<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public VirtualWindow RowsOnScreen => _element.Owner.RowsOnScreen(_element.Index);
 
+    /// <summary>
+    /// For a column of many rows in a scrolling page, among other content: the rows near what the scroller shows, to
+    /// describe from <c>First</c> to <c>End - 1</c>, each one element, in order; the rest stand as space as tall as
+    /// they were laid out. <paramref name="keys"/> say which row is which, one a row (an id's hash, say), so a row's
+    /// height stays with it when rows are added, removed or moved. Ask inside its <c>using</c>, before anything else
+    /// goes in it:
+    /// <code>
+    /// using (Container models = Column(label: "Models").Gap(4))
+    /// {
+    ///     foreach (int model in models.RowsNearView(_modelKeys))
+    ///     {
+    ///         ModelRow(_models[model]);
+    ///     }
+    /// }
+    /// </code>
+    /// A page that is one list scrolls it as a <c>Virtualize</c> list instead.
+    /// </summary>
+    public VirtualWindow RowsNearView(ReadOnlySpan<long> keys) => _element.Owner.RowsNearView(_element.Index, keys);
+
     /// <inheritdoc cref="Element{TMsg}.ControlObject"/>
     public object? ControlObject => _element.ControlObject;
 

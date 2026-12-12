@@ -12,6 +12,9 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>How many nodes the tree's arrays hold room for (tests).</summary>
     internal int NodeCapacity => _nodes.Length;
 
+    /// <summary>The array of nodes itself, to see it collected once it's let go (tests).</summary>
+    internal object NodeArray => _nodes;
+
     /// <summary>
     /// After a rest (the host's, about 10 s with nothing to do): gives back what the tree and
     /// <paramref name="ui"/>'s buffers grew to for a page larger than the one shown now. The arrays kept by node

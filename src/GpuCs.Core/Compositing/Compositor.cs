@@ -1302,6 +1302,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
 
         Collections.Capacity.TrimExcess(_indexById, 64);
+        Collections.Capacity.GiveBack(); // the last of a rest's trims: the app's tree trimmed before it sent this
     }
 
     /// <summary>Fade used when a popup closes.</summary>
