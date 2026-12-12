@@ -18,11 +18,21 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public const float AutoScrollSpeed = 900;
 
+    /// <summary>
+    /// How far past a scroll container's edge (logical px) the pointer goes for each step up in autoscroll speed: one
+    /// more <see cref="AutoScrollSpeed"/> each, to four times it.
+    /// </summary>
+    public const float AutoScrollRamp = 40;
+
+    // How far inside a scroller's far edge an axis drag's point is held, past it: the edge itself is outside.
+    private const float InsideEdge = 0.5f;
+
     private int _dragCandidate = -1;   // Draggable node pressed on, not yet moved far enough
     private Vector2 _dragStart;
     private int _dragParent = -1;      // an axis drag: what the source was in when pressed, which it is kept inside
     private Vector2 _dragLine;         // an axis drag: the press, whose line the pointer is held to
     private float _dragLead, _dragTrail; // an axis drag: from the source's leading edge to the press, and on to its end
+    private Vector2 _dragPointer;      // the pointer itself, which an axis drag's point may be held short of
     private bool _external;
     private int _dragTarget = -1;
     private int _autoScroll = -1;      // vertical scroll container the drag was last over
@@ -198,6 +208,7 @@ public sealed partial class ElementTree<TMsg>
     // may reach, to scroll the list on.
     private Vector2 Held(float x, float y)
     {
+        _dragPointer = new Vector2(x, y);
         DragAxis axis = DragInfo.Axis;
         if (axis == DragAxis.Both)
         {
@@ -222,9 +233,11 @@ public sealed partial class ElementTree<TMsg>
                     continue;
                 }
 
+                // Held just inside the far edge, which belongs to what's after the scroller: there the drag would
+                // be over the page and stop scrolling the list.
                 (float edge, float end) = SpanOf(node, across);
                 least = MathF.Max(least, edge);
-                most = MathF.Max(least, MathF.Min(most, end));
+                most = MathF.Max(least, MathF.Min(most, end - InsideEdge));
                 break;
             }
 
@@ -278,7 +291,7 @@ public sealed partial class ElementTree<TMsg>
     {
         if (DragExternal)
         {
-            DragInfo.Point = new Vector2(x, y);
+            DragInfo.Point = _dragPointer = new Vector2(x, y);
         }
     }
 
@@ -341,6 +354,7 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
+        int scroller = -1;
         for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             if (modal >= 0 && !IsInside(node, modal))
@@ -350,9 +364,17 @@ public sealed partial class ElementTree<TMsg>
 
             if ((_nodes[node].Layout.Scroll & ScrollMode.Vertical) != 0)
             {
-                _autoScroll = node;
+                scroller = node;
                 break;
             }
+        }
+
+        // Dragged out above or below the list being scrolled, the pointer is over what's around it (the page), and
+        // the list goes on scrolling, faster the further out, until the pointer is over another scroller of its own.
+        bool around = scroller < 0 || (_autoScroll >= 0 && IsInside(_autoScroll, scroller));
+        if (!(around && PastEndOf(_autoScroll, drag.Point)))
+        {
+            _autoScroll = scroller;
         }
 
         if (target != _dragTarget)
@@ -506,7 +528,10 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        Vector2 point = DragInfo.Point;
+        // An axis drag's point stops at the edge, but how far past it the pointer has gone sets the speed.
+        Vector2 point = DragInfo.Axis == DragAxis.Horizontal
+            ? DragInfo.Point
+            : new Vector2(DragInfo.Point.X, _dragPointer.Y);
         Snapshot.TryMapToLocal(scroller + 1, point.X, point.Y, out point);
         if (point.X < bounds.X || point.X > bounds.Right)
         {
@@ -530,7 +555,11 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        depth = Math.Clamp(depth, -1, 1);
+        // Past the edge it speeds up with the distance, as in other apps: four times as fast at AutoScrollRamp
+        // * 3 px out.
+        float past = depth < 0 ? bounds.Y - point.Y : point.Y - bounds.Bottom;
+        float most = 1 + (MathF.Max(past, 0) / AutoScrollRamp);
+        depth = Math.Clamp(depth, -MathF.Min(most, 4), MathF.Min(most, 4));
         Snapshot.TryGetScrollOffset(scroller + 1, out Vector2 offset);
         float max = _nodes[scroller].HasSentExtent ? _nodes[scroller].SentExtent.Y - _nodes[scroller].Rect.Height : 0;
         if (depth < 0 ? offset.Y <= 0.5f : offset.Y >= max - 0.5f)
@@ -542,6 +571,21 @@ public sealed partial class ElementTree<TMsg>
         // Only this container moves: at its end the rest of a step doesn't go on to the page around it.
         Send(CompositorCommand.ScrollWithin(scroller + 1, 0, depth * AutoScrollSpeed * dt, now));
         return true;
+    }
+
+    // Whether the pointer is above or below the scroller, within its width: dragged out past its top or bottom.
+    private bool PastEndOf(int scroller, Vector2 point)
+    {
+        if (scroller < 0
+            || !_nodes[scroller].Alive
+            || Snapshot == null
+            || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds)
+            || !Snapshot.TryMapToLocal(scroller + 1, point.X, point.Y, out point))
+        {
+            return false;
+        }
+
+        return point.X >= bounds.X && point.X <= bounds.Right && (point.Y < bounds.Y || point.Y > bounds.Bottom);
     }
 
     // Drag previews (and their content) are left out of hit tests. Few nodes: collected after each update.

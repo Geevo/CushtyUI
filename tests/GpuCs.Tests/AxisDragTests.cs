@@ -157,4 +157,65 @@ public class AxisDragTests
         await Assert.That(host.Find("Row 1").Bounds.Y).IsEqualTo(moved.Y).Within(1f);
         host.PointerUp(x, moved.Y + 2);
     }
+
+    [Test]
+    public async Task ADragTakenPastAListsBottomOrTopScrollsTheListOnFasterTheFurtherOut()
+    {
+        // How far the rows move in a tenth of a second, the pointer held that far below the list's bottom edge
+        // (negative: inside it); the page around the list never moves.
+        static async Task<float> ScrolledDown(float past)
+        {
+            using FontLibrary fonts = Headless.BundledFonts();
+            using var host = new HeadlessHost(new ListInPageApp(), new HeadlessOptions
+            {
+                Width = 600,
+                Height = 500,
+                Fonts = fonts,
+            });
+            host.Settle();
+            RectF list = host.Find("List").Bounds;
+            RectF first = host.Find("Row 0").Bounds;
+            float x = first.X + 20;
+            host.PointerDown(x, first.Y + 20);
+            host.PointerMove(x, first.Y + 30);
+            float before = host.Find("Row 5").Bounds.Y;
+            host.PointerMove(x, list.Bottom + past);
+            host.Advance(0.1);
+            await Assert.That(host.Find("List").Bounds.Y).IsEqualTo(list.Y);
+            float scrolled = before - host.Find("Row 5").Bounds.Y;
+            host.PointerUp(x, list.Bottom + past);
+            return scrolled;
+        }
+
+        // The edge itself belonged to the page: past it the list stopped, though it scrolled from inside.
+        float inside = await ScrolledDown(-2);
+        float near = await ScrolledDown(20);
+        float far = await ScrolledDown(60);
+        await Assert.That(inside).IsGreaterThan(40f);
+        await Assert.That(near).IsGreaterThan(inside * 1.3f);
+        await Assert.That(far).IsGreaterThan(near * 1.3f);
+
+        // Above the top edge, scrolled to the end first, it scrolls back up as it does inside.
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(new ListInPageApp(), new HeadlessOptions
+        {
+            Width = 600,
+            Height = 500,
+            Fonts = fonts,
+        });
+        host.Settle();
+        RectF list = host.Find("List").Bounds;
+        RectF row = host.Find("Row 0").Bounds;
+        float x = row.X + 20;
+        host.PointerDown(x, row.Y + 20);
+        host.PointerMove(x, row.Y + 30);
+        host.PointerMove(x, list.Bottom + 60);
+        host.Advance(2);
+        float atEnd = host.Find("Row 5").Bounds.Y;
+        host.PointerMove(x, list.Y - 60);
+        host.Advance(0.1);
+        await Assert.That(host.Find("Row 5").Bounds.Y - atEnd).IsGreaterThan(far * 0.8f);
+        await Assert.That(host.Find("List").Bounds.Y).IsEqualTo(list.Y);
+        host.PointerUp(x, list.Y - 60);
+    }
 }
