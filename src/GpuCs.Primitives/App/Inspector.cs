@@ -79,7 +79,8 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private string _query = "";
     private int _matches;
     private bool _showParts;
-    private readonly HashSet<int> _partsOpen = []; // controls whose parts show: those on the way to the selection
+    private readonly HashSet<int> _partsOpen = []; // controls opened to show their parts
+    private readonly HashSet<int> _pathParts = []; // and those whose parts lead to the selection
     private readonly PointerState _hover = new();
     private int _hovered = -1;
     private readonly List<(int Id, string Label)> _path = [];
@@ -152,7 +153,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
     {
         _selected = id;
         IElementInspector elements = _target.Elements;
-        _partsOpen.Clear();
+        _pathParts.Clear();
         for (int node = id, parent = Parent(elements, id);
             parent >= 0;
             node = parent, parent = Parent(elements, parent))
@@ -160,7 +161,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             Open(elements, parent);
             if (!ElementInspection.Described(elements, node))
             {
-                _partsOpen.Add(parent); // a part picked: its control's parts show
+                _pathParts.Add(parent); // a part picked: its control's parts show
             }
         }
 
@@ -273,7 +274,8 @@ public sealed class Inspector : UiApp<InspectorMsg>
     // unless they're asked for or lead to the selection. With a filter, every row is open and only those that match or
     // lead to one are kept: returns whether any was. aboveFile and aboveMember are where the nearest element above
     // that has a line was described, so a row gives only what changes.
-    private bool Flatten(IElementInspector elements, int id, string? aboveFile, string? aboveMember)
+    // shown: a control's part under a row the filter kept, opened to show its parts, which the filter doesn't hide.
+    private bool Flatten(IElementInspector elements, int id, string? aboveFile, string? aboveMember, bool shown = false)
     {
         if (!elements.TryInspect(id, out ElementInfo info))
         {
@@ -281,14 +283,14 @@ public sealed class Inspector : UiApp<InspectorMsg>
         }
 
         bool filtering = _query.Length > 0;
-        bool parts = _showParts || _partsOpen.Contains(id);
-        bool hasChildren = false;
+        bool parts = _showParts || _partsOpen.Contains(id) || _pathParts.Contains(id);
+        int described = 0;
         int folded = 0;
         for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))
         {
-            if (parts || ElementInspection.Described(elements, child))
+            if (ElementInspection.Described(elements, child))
             {
-                hasChildren = true;
+                described++;
             }
             else
             {
@@ -296,7 +298,16 @@ public sealed class Inspector : UiApp<InspectorMsg>
             }
         }
 
-        bool open = hasChildren && (filtering || IsOpen(id, info.Depth));
+        bool hasChildren = described > 0 || folded > 0;
+        // A control with only parts (a button's icon and label) opens to them; one with the app's elements in it
+        // opens as any row, its parts shown with them only when asked for.
+        bool onlyParts = described == 0 && !_showParts;
+        bool open = onlyParts ? parts && hasChildren : hasChildren && (filtering || IsOpen(id, info.Depth));
+        if (parts)
+        {
+            folded = 0; // shown, not counted
+        }
+
         if (_count == _rows.Length)
         {
             Array.Resize(ref _rows, _count * 2);
@@ -319,6 +330,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
         }
 
         bool childKept = false;
+        bool partsShown = shown || (matches && onlyParts && parts);
         if (open)
         {
             string? member = info.SourceMember is { Length: > 0 } named ? named : null;
@@ -328,17 +340,18 @@ public sealed class Inspector : UiApp<InspectorMsg>
             {
                 if (parts || ElementInspection.Described(elements, child))
                 {
-                    childKept |= Flatten(elements, child, file, nextMember);
+                    childKept |= Flatten(elements, child, file, nextMember, partsShown);
                 }
             }
         }
 
-        if (filtering && !childKept)
+        if (filtering && !childKept && !partsShown && !(matches && onlyParts))
         {
-            _rows[row] = _rows[row] with { HasChildren = false, Expanded = false }; // a match whose children don't
+            // a match whose children don't: nothing to open, but a control's parts can still be
+            _rows[row] = _rows[row] with { HasChildren = false, Expanded = false };
         }
 
-        bool kept = !filtering || matches || childKept;
+        bool kept = !filtering || shown || matches || childKept;
         if (!kept)
         {
             _count = row; // nothing here matches: its rows go
@@ -347,11 +360,12 @@ public sealed class Inspector : UiApp<InspectorMsg>
         return kept;
     }
 
-    // What a filter matches: the row's words, kind, label or text, and its key, method and file:line, any case.
+    // What a filter matches: the row as it reads, its kind, label or text then its key, method and file:line ("Tab
+    // #3"), and its method and file:line in full, any case.
     private bool Matches(in ElementInfo info, string? detail)
     {
-        if (RowLabel(in info).Contains(_query, StringComparison.OrdinalIgnoreCase)
-            || (detail?.Contains(_query, StringComparison.OrdinalIgnoreCase) ?? false))
+        string row = detail != null ? $"{RowLabel(in info)} {detail}" : RowLabel(in info);
+        if (row.Contains(_query, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -803,6 +817,19 @@ public sealed class Inspector : UiApp<InspectorMsg>
         int id = _rowIds[row];
         switch (_tree.Action)
         {
+            case TreeAction.Expand or TreeAction.Collapse when !_showParts && OnlyParts(_target.Elements, id):
+                if (_tree.Action == TreeAction.Expand)
+                {
+                    _partsOpen.Add(id);
+                }
+                else
+                {
+                    _partsOpen.Remove(id);
+                    _pathParts.Remove(id);
+                }
+
+                Refresh();
+                break;
             case TreeAction.Expand or TreeAction.Collapse:
                 if (_target.Elements.TryInspect(id, out ElementInfo info))
                 {
@@ -827,6 +854,20 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 ui.WakeWindows();
                 break;
         }
+    }
+
+    // Whether everything in id is a control's own part: it opens to them, not as its depth would have it.
+    private static bool OnlyParts(IElementInspector elements, int id)
+    {
+        for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))
+        {
+            if (ElementInspection.Described(elements, child))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // Enter in the filter: the first row that matches itself, not one only on the way to it.

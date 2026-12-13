@@ -291,6 +291,15 @@ public class InspectorTests
         inspector.ShowParts = true;
         await Assert.That(inspector.RowIds.IndexOf(part) >= 0).IsTrue();
         inspector.ShowParts = false;
+        // Or one control's, opened by its row as any other: Right opens it, Left closes it.
+        window.Settle();
+        window.Click($"Checkbox  #3 · :{app.CheckLine} · +3 parts", Role.TreeItem);
+        window.Key(Keys.Right);
+        window.Settle();
+        await Assert.That(inspector.RowIds.IndexOf(part) >= 0).IsTrue();
+        window.Key(Keys.Left);
+        window.Settle();
+        await Assert.That(inspector.RowIds.IndexOf(part)).IsEqualTo(-1);
         // A part picked shows its control's parts, to reach it.
         inspector.Select(part);
         await Assert.That(inspector.RowIds.IndexOf(part) >= 0).IsTrue();
@@ -302,6 +311,17 @@ public class InspectorTests
         await Assert.That(inspector.RowIds.IndexOf(row) >= 0).IsTrue();
         inspector.Filter = $"InspectorTests.cs:{app.SaveLine}";
         await Assert.That(inspector.RowIds.IndexOf(save) >= 0).IsTrue();
+        // The row as it reads, its name and its key together.
+        inspector.Filter = "Checkbox #3";
+        await Assert.That(inspector.RowIds.IndexOf(check) >= 0).IsTrue();
+        // Its parts opened show under it, the filter or not.
+        inspector.Select(check);
+        window.Settle();
+        window.Key(Keys.Right);
+        window.Settle();
+        await Assert.That(inspector.RowIds.IndexOf(part) >= 0).IsTrue();
+        window.Key(Keys.Left);
+        window.Settle();
         inspector.Filter = "";
         await Assert.That(inspector.RowIds.IndexOf(save) >= 0).IsTrue();
 
