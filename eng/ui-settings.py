@@ -164,9 +164,10 @@ CALLS = [
      "state, changed, link, style, placeholder", False),
     ("RichText", "RichTextState state, RichTextStyle style = default", "state, style", False),
     ("RichText", "RichTextState state, TMsg link, RichTextStyle style = default", "state, link, style", False),
-    ("Markdown", "MarkdownDocument document, RichTextStyle style = default", "document, style", False),
-    ("Markdown", "MarkdownDocument document, TMsg link, RichTextStyle style = default", "document, link, style",
-     False),
+    ("Markdown", "MarkdownDocument document, RichTextStyle style = default, "
+     + "Func<MarkdownPart, bool>? codeBlocks = null", "document, style, codeBlocks", False),
+    ("Markdown", "MarkdownDocument document, TMsg link, RichTextStyle style = default, "
+     + "Func<MarkdownPart, bool>? codeBlocks = null", "document, link, style, codeBlocks", False),
     ("CodeBlock", "string code, string language = \"\", RichTextStyle style = default", "code, language, style", False),
     ("MarkdownTable", "MarkdownTable table, RichTextStyle style = default", "table, style", False),
     ("MarkdownTable", "MarkdownTable table, TMsg link, RichTextStyle style = default", "table, link, style", False),

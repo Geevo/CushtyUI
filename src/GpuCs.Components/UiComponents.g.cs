@@ -2078,12 +2078,21 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MarkdownCore{TMsg}(Ui{TMsg}, MarkdownDocument, RichTextStyle, string, int, string)"/>
+    /// <inheritdoc cref="MarkdownCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     MarkdownDocument,
+    ///     RichTextStyle,
+    ///     Func{MarkdownPart,
+    ///     bool}?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Markdown<TMsg>(
         this Ui<TMsg> ui,
         MarkdownDocument document,
         RichTextStyle style = default,
+        Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -2091,7 +2100,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = MarkdownCore(ui, document, style, callerFile, callerLine, callerMember);
+        Element<TMsg> element = MarkdownCore(ui, document, style, codeBlocks, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -2111,13 +2120,23 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MarkdownCore{TMsg}(Ui{TMsg}, MarkdownDocument, TMsg, RichTextStyle, string, int, string)"/>
+    /// <inheritdoc cref="MarkdownCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     MarkdownDocument,
+    ///     TMsg,
+    ///     RichTextStyle,
+    ///     Func{MarkdownPart,
+    ///     bool}?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Markdown<TMsg>(
         this Ui<TMsg> ui,
         MarkdownDocument document,
         TMsg link,
         RichTextStyle style = default,
+        Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -2125,7 +2144,8 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = MarkdownCore(ui, document, link, style, callerFile, callerLine, callerMember);
+        Element<TMsg> element = MarkdownCore(
+            ui, document, link, style, codeBlocks, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

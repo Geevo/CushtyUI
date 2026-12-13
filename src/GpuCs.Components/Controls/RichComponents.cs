@@ -337,32 +337,42 @@ public static partial class UiComponents
         }
     }
 
-    /// <summary>A Markdown document rendered whole: rich blocks, code blocks, and tables.</summary>
+    /// <summary>
+    /// A Markdown document rendered whole: rich blocks, code blocks, and tables. Given <paramref name="codeBlocks"/>,
+    /// each fenced code block goes to it first (its <see cref="MarkdownPart.Language"/> and
+    /// <see cref="MarkdownPart.Code"/>), to draw in its place with the usual calls, a diagram for a <c>mermaid</c>
+    /// block, say: it returns true if it drew the block, or false, having drawn nothing, to show it as code.
+    /// </summary>
     private static Element<TMsg> MarkdownCore<TMsg>(
         Ui<TMsg> ui,
         MarkdownDocument document,
         RichTextStyle style = default,
+        Func<MarkdownPart, bool>? codeBlocks = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(document);
-        return DrawMarkdown(ui, document, style, default, callerFile, callerLine, callerMember);
+        return DrawMarkdown(ui, document, style, default, codeBlocks, callerFile, callerLine, callerMember);
     }
 
-    /// <summary>A Markdown document rendered whole whose links are interactive.</summary>
+    /// <summary>
+    /// A Markdown document rendered whole whose links are interactive, its fenced code blocks given to
+    /// <paramref name="codeBlocks"/> first as the other overload does.
+    /// </summary>
     private static Element<TMsg> MarkdownCore<TMsg>(
         Ui<TMsg> ui,
         MarkdownDocument document,
         TMsg link,
         RichTextStyle style = default,
+        Func<MarkdownPart, bool>? codeBlocks = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(document);
         return DrawMarkdown(
-            ui, document, style, new LinkContext<TMsg>(true, link), callerFile, callerLine, callerMember);
+            ui, document, style, new LinkContext<TMsg>(true, link), codeBlocks, callerFile, callerLine, callerMember);
     }
 
     private static Element<TMsg> DrawMarkdown<TMsg>(
@@ -370,6 +380,7 @@ public static partial class UiComponents
         MarkdownDocument document,
         RichTextStyle style,
         LinkContext<TMsg> links,
+        Func<MarkdownPart, bool>? codeBlocks,
         string callerFile,
         int callerLine,
         string callerMember) where TMsg : struct
@@ -404,6 +415,8 @@ public static partial class UiComponents
                 {
                     switch (part.Kind)
                     {
+                        case MarkdownPartKind.Code when codeBlocks?.Invoke(part) == true:
+                            break;
                         case MarkdownPartKind.Code:
                             DrawCodeBlock(
                                 ui, part.Code, part.Language, style, selectable: false, callerFile, callerLine,

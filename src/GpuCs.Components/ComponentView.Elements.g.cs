@@ -1303,6 +1303,8 @@ public abstract partial class ComponentView<TMsg>
     ///     Ui{TMsg},
     ///     MarkdownDocument,
     ///     RichTextStyle,
+    ///     Func{MarkdownPart,
+    ///     bool}?,
     ///     ElementId?,
     ///     Role?,
     ///     string?,
@@ -1313,6 +1315,7 @@ public abstract partial class ComponentView<TMsg>
     protected Element<TMsg> Markdown(
         MarkdownDocument document,
         RichTextStyle style = default,
+        Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1320,14 +1323,16 @@ public abstract partial class ComponentView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Markdown(
-            document, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
+            document, style, codeBlocks, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Markdown{TMsg}(
     ///     Ui{TMsg},
     ///     MarkdownDocument,
     ///     TMsg,
     ///     RichTextStyle,
+    ///     Func{MarkdownPart,
+    ///     bool}?,
     ///     ElementId?,
     ///     Role?,
     ///     string?,
@@ -1339,6 +1344,7 @@ public abstract partial class ComponentView<TMsg>
         MarkdownDocument document,
         TMsg link,
         RichTextStyle style = default,
+        Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1346,8 +1352,8 @@ public abstract partial class ComponentView<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Markdown(
-            document, link, style, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
+            document, link, style, codeBlocks, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.CodeBlock{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
