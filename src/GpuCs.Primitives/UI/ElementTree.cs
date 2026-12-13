@@ -181,6 +181,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
         public bool Spellcheck;         // a text field or rich editor whose words are checked
+        public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
+        public ColorF[]? Inks;          // and their colours, InkCount of them
+        public int InkCount;
+        public int InkHash;             // what the runs and colours came to, and the hash they were last sent with
+        public int SentInkHash;
+        public float NumberGutter;      // LineNumbers(): the gutter's width, in the padding at the left
+        public int SentCaretLine;       // the line whose number was sent in the accent colour
         public int SpellHash;           // the squiggles sent on this text's visual (0: none)
         public int MatchHash;           // the find highlights sent on this text's visual (0: none)
         public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
@@ -531,6 +538,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _chars = ui.Chars;
         _sectionKeyBuffer = ui.SectionKeyArray;
         _renderTracks = ui.Tracks;
+        _renderInks = ui.Inks;
         _renderInputs = ui.Inputs;
         _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
@@ -1089,6 +1097,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.Gutter = default;
             }
 
+            TakeNumberGutter(index, ref desc);
+
             if (node.IsNew || !node.Layout.Equals(desc.Layout))
             {
                 node.Layout = desc.Layout;
@@ -1397,6 +1407,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
             _editors[index] = desc.Editor;
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
+            SetTextColors(index, ref desc);
             bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == ControlPart.RichText);
             if (spell != node.Spellcheck)
             {
@@ -2568,10 +2579,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Rect.Y + nodeLayout.Padding.Top - node.SentRect.Y,
             MathF.Max(0, node.Rect.Width - nodeLayout.Padding.Horizontal),
             MathF.Max(0, node.Rect.Height - nodeLayout.Padding.Vertical));
-        if (node.HasSentText && node.SentTextVersion == node.TextVersion && node.SentTextBox == box)
+        int caretLine = NumberedCaretLine(index, layout);
+        if (node.HasSentText
+            && node.SentTextVersion == node.TextVersion
+            && node.SentTextBox == box
+            && node.SentInkHash == node.InkHash
+            && node.SentCaretLine == caretLine)
         {
             return;
         }
+
+        node.SentInkHash = node.InkHash;
+        node.SentCaretLine = caretLine;
 
         if (node.IsParagraph)
         {
@@ -2587,15 +2606,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        int count = layout.Place(Shaper, box.Z, box.W, ref _placed);
+        int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
         TextStyle style = layout.Style;
         bool clip = _editors[index] != null;
-        Send(CompositorCommand.Text(index + 1, count, style.Font.Value, style.Size, _now, clip: clip));
-        for (int i = 0; i < count; i++)
-        {
-            ref LayoutGlyph glyph = ref _placed[i];
-            Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
-        }
+        int numbers = node.NumberGutter > 0 ? NumberGlyphCount(layout) : 0;
+        Send(CompositorCommand.Text(index + 1, count + numbers, style.Font.Value, style.Size, _now, clip: clip));
+        SendFieldGlyphs(index, layout, count, box, caretLine);
 
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;

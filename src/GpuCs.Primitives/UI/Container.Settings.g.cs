@@ -1310,6 +1310,23 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.TextColors(IReadOnlyList{StyledRun}?, ReadOnlySpan{ColorF})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TextColors(IReadOnlyList<StyledRun>? runs, ReadOnlySpan<ColorF> colors)
+    {
+        _element.TextColors(runs, colors);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.LineNumbers(bool)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> LineNumbers(bool on = true)
+    {
+        _element.LineNumbers(on);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.TabIndex(int)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> TabIndex(int index)

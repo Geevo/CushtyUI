@@ -447,8 +447,18 @@ public struct CompositorCommand
         int id, CommandKind kind, float x, float y, float width, float height, double time) =>
         new() { Kind = kind, VisualId = id, Value = new(x, y, width, height), Time = time };
 
-    public static CompositorCommand Glyph(int id, uint glyph, float x, float y, double time) =>
-        new() { Kind = CommandKind.TextGlyph, VisualId = id, Value = new(glyph, x, y, 0), Time = time };
+    /// <summary>
+    /// One glyph of a text visual's run, in its text colour or, given <paramref name="ink"/> (0xRRGGBB), its own,
+    /// as opaque as the text colour.
+    /// </summary>
+    public static CompositorCommand Glyph(int id, uint glyph, float x, float y, double time, int ink = -1) =>
+        new()
+        {
+            Kind = CommandKind.TextGlyph,
+            VisualId = id,
+            Value = new(glyph, x, y, ink < 0 ? 0 : (ink & 0xFFFFFF) + 1),
+            Time = time,
+        };
 
     public static CompositorCommand ScrollExtent(
         int id, float contentWidth, float contentHeight, double time, float scrollbar = 0, bool stickToEnd = false) =>

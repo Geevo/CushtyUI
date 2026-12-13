@@ -66,6 +66,10 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
     public bool Masked;             // a password's text: shown as dots, not copied
     public bool Spellcheck;         // a TextField or RichTextEditor whose words are checked
+    public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
+    public int InkStart, InkCount;  // and their colours, in the pass's ink arena
+    public bool LineNumbers;        // LineNumbers(): a multiline field numbers its lines in a gutter
+    public bool NumbersTaken;       // the gutter is in the padding: met again, it isn't added twice
     public bool Overlay;            // a Popup: laid out against its anchor, painted above everything, unclipped
     public PopupPlacement Placement;
     public bool MatchAnchorWidth;
@@ -511,6 +515,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Height = height;
         Count = 0;
         CharCount = 0;
+        InkCount = 0;
         TrackCount = 0;
         ShortcutCount = 0;
         KeyBindingCount = 0;
@@ -1443,6 +1448,21 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private int _pendingTextStart;
     private StyledText? _pendingText;
     private SpanLook[] _pendingLooks = new SpanLook[8];
+
+    // TextColors(): the colours of this pass's fields' runs, each field's a stretch of them.
+    internal ColorF[] Inks = new ColorF[16];
+    internal int InkCount;
+
+    internal void AddInks(ReadOnlySpan<ColorF> colors)
+    {
+        if (InkCount + colors.Length > Inks.Length)
+        {
+            Array.Resize(ref Inks, Math.Max(InkCount + colors.Length, Inks.Length * 2));
+        }
+
+        colors.CopyTo(Inks.AsSpan(InkCount));
+        InkCount += colors.Length;
+    }
     private int _pendingLookCount;
 
     // Makes the spans of the styled paragraph described last, now its settings are all chained.
@@ -3809,6 +3829,35 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Spellcheck(bool on = true)
     {
         Desc.Spellcheck = on;
+        return this;
+    }
+
+    /// <summary>
+    /// Colours stretches of a text field's text, as a highlighter colours code: each run names its colour by number
+    /// in <paramref name="colors"/> (a token's kind, its colour read from the theme at render), and text in no run, or
+    /// in one past the colours' end, has the field's own. The runs are in the editor's text, in order and not
+    /// overlapping. The field colours the glyphs it laid out, so wrapping, scrolling and right-to-left text keep their
+    /// colours and nothing is drawn twice. An edit moves text the runs don't follow: give them again for the new text.
+    /// </summary>
+    public Element<TMsg> TextColors(IReadOnlyList<StyledRun>? runs, ReadOnlySpan<ColorF> colors)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.ColorRuns = runs;
+        desc.InkStart = _ui.InkCount;
+        desc.InkCount = colors.Length;
+        _ui.AddInks(colors);
+        return this;
+    }
+
+    /// <summary>
+    /// Numbers a multiline text field's lines in a gutter at its left, the caret's line in the accent colour, as a
+    /// code editor does. A line is the text between line breaks: one wrapped onto several rows has one number. The
+    /// numbers are drawn with the field's text, scrolling with it, and aren't text: not selected, copied or read.
+    /// </summary>
+    [SetsNothingForNone]
+    public Element<TMsg> LineNumbers(bool on = true)
+    {
+        Desc.LineNumbers = on;
         return this;
     }
 

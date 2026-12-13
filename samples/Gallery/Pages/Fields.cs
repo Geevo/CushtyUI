@@ -27,6 +27,14 @@ public sealed partial class FieldsPage : GalleryView
         Multiline = true,
     };
     private readonly TextEditor _locked = new("Read only, for now");
+    private readonly TextEditor _code = new(
+        "// Coloured as you type, its lines numbered\nvar total = 0;\nforeach (int price in Prices(\"basket\"))\n{\n"
+        + "    total += price * 2;\n}")
+    {
+        Multiline = true,
+    };
+    private readonly List<StyledRun> _codeRuns = [];
+    private int _codeVersion = -1;
     private readonly TextEditor _password = new();
     private bool _revealed;
     private readonly NumberState _quantity = new(3, 1, 99);
@@ -43,6 +51,29 @@ public sealed partial class FieldsPage : GalleryView
     {
         Match(SampleData.Cities, "", _cityMatches);
         Match(Labels, "", _labelMatches, _labels.Chips);
+    }
+
+    // The code's runs, a token a run named by its kind, read again when the text changes.
+    private void HighlightCode()
+    {
+        if (_code.TextVersion == _codeVersion)
+        {
+            return;
+        }
+
+        _codeVersion = _code.TextVersion;
+        _codeRuns.Clear();
+        ReadOnlySpan<char> code = _code.Text;
+        for (int at = 0; at < code.Length;)
+        {
+            (CodeToken kind, int length) = CodeTokenizer.Next(code, at, "csharp");
+            if (kind != CodeToken.Plain)
+            {
+                _codeRuns.Add(new StyledRun(at, length, (int)kind));
+            }
+
+            at += length;
+        }
     }
 
     private static DateState MakeDate()
@@ -92,6 +123,22 @@ public sealed partial class FieldsPage : GalleryView
                 TextField(_notes, "Notes", label: "Notes").Height(118).FillWidth();
                 Text($"{_notes.Text.Length} characters").Small().Muted();
             }
+        }
+
+        using (Card(6, "Code", "Its own colours for each kind of word, and a number for each line."))
+        {
+            HighlightCode();
+            CodeColors syntax = CodeColors.For(Colors);
+            Span<ColorF> kinds = stackalloc ColorF[(int)CodeToken.Constant + 1];
+            for (int kind = 0; kind < kinds.Length; kind++)
+            {
+                kinds[kind] = syntax.Of((CodeToken)kind);
+            }
+
+            TextField(_code, label: "Code")
+                .Height(150).FillWidth()
+                .Font(FontId.Monospace)
+                .TextColors(_codeRuns, kinds).LineNumbers();
         }
 
         using (Grid().Gap(16).Columns(2))

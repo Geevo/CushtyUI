@@ -332,6 +332,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     {
         public uint Glyph;
         public float X, Y;
+        // Its own colour, 0xRRGGBB + 1, or 0 for the visual's text colour (whose alpha it takes).
+        public uint Ink;
     }
 
     /// <summary>
@@ -908,6 +910,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                             Glyph = (uint)command.Value.X,
                             X = command.Value.Y,
                             Y = command.Value.Z,
+                            Ink = (uint)command.Value.W,
                         };
                     }
                 }
@@ -3971,6 +3974,19 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
     }
 
+    // A glyph's own colour where it has one (a text field's coloured ranges, its line numbers), as opaque as the
+    // visual's text colour is.
+    private static Vector4 InkOf(in GlyphRef glyph, Vector4 color)
+    {
+        if (glyph.Ink == 0)
+        {
+            return color;
+        }
+
+        uint rgb = glyph.Ink - 1;
+        return new Vector4(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, color.W);
+    }
+
     private static bool IsGlyph(in QuadPrimitive quad) =>
         quad.Kind is QuadPrimitive.KindGlyph or QuadPrimitive.KindColorGlyph;
 
@@ -4051,7 +4067,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 box.Z * inverseScale,
                 box.W * inverseScale);
             quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-            quad.Background = color;
+            quad.Background = InkOf(glyph, color);
             quad.Opacity = opacity;
             quad.Clip = clip;
             quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
@@ -4157,7 +4173,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 quad.Bounds = new Vector4(
                     (snappedX + box.X) * inv, (baseline - box.Y) * inv, box.Z * inv, box.W * inv);
                 quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-                quad.Background = color;
+                quad.Background = InkOf(glyph, color);
                 quad.Opacity = opacity;
                 quad.Clip = screenClip;
                 quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
@@ -4204,7 +4220,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                     box.Z * inverseScale,
                     box.W * inverseScale);
                 quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-                quad.Background = color;
+                quad.Background = InkOf(glyph, color);
                 quad.Opacity = opacity;
                 quad.Clip = restClip;
                 quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
@@ -4242,7 +4258,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 box.Z * texelSize,
                 box.W * texelSize);
             quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-            quad.Background = color;
+            quad.Background = InkOf(glyph, color);
             quad.Opacity = opacity;
             quad.Clip = clip;
             quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
@@ -4343,7 +4359,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 box.Z * shrink * inverseScale,
                 box.W * shrink * inverseScale);
             quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-            quad.Background = color;
+            quad.Background = InkOf(glyph, color);
             quad.Opacity = opacity;
             quad.Clip = clip;
             quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
@@ -4940,6 +4956,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     }
 
     /// <summary>The visual's glyph count, font and size (tests).</summary>
+    /// <summary>The colour a text visual's glyph was sent with, 0xRRGGBB, or -1 for the visual's own.</summary>
+    internal int GetGlyphInk(int visualId, int glyph) =>
+        _indexById.TryGetValue(visualId, out int index) && glyph < _visuals[index].GlyphFill
+            ? (int)_glyphs[_visuals[index].GlyphStart + glyph].Ink - 1
+            : -1;
+
     public (int Count, int Font, float Size) GetTextRun(int visualId) =>
         _indexById.TryGetValue(visualId, out int index)
             ? (_visuals[index].GlyphFill, _visuals[index].Font, _visuals[index].FontSize)
