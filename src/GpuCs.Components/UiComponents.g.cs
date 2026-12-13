@@ -455,6 +455,90 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TabCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Tab<TMsg>(
+        this Ui<TMsg> ui,
+        ReadOnlySpan<char> label,
+        bool selected,
+        TMsg select,
+        TMsg close,
+        bool unsaved = false,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TabCore(
+            ui, selected, select, close, label, unsaved, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="TabCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     bool,
+    ///     TMsg,
+    ///     TMsg,
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Tab<TMsg>(
+        this Ui<TMsg> ui,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> label,
+        bool selected,
+        TMsg select,
+        TMsg close,
+        bool unsaved = false,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TabCore(
+            ui, selected, select, close, ui.Format(ref label), unsaved, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="SegmentCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segment<TMsg>(

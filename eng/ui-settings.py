@@ -99,6 +99,9 @@ CALLS = [
      "click, icon, default, kind", False),
     ("Tab", "ReadOnlySpan<char> label, bool selected, TMsg select, GpuCs.Imaging.VectorPath? icon = null, int count = 0",
      "selected, select, label, icon, count", False),
+    ("Tab", "ReadOnlySpan<char> label, bool selected, TMsg select, TMsg close, bool unsaved = false, "
+     + "GpuCs.Imaging.VectorPath? icon = null",
+     "selected, select, close, label, unsaved, icon", False),
     ("Segment", "ReadOnlySpan<char> label, bool selected, TMsg select", "selected, select, label", False),
     ("Switch", "ReadOnlySpan<char> text, bool on, TMsg toggle, SwitchStyle? style = null", "on, toggle, text, style", False),
     ("Switch", "bool on, TMsg toggle, SwitchStyle? style = null", "on, toggle, default, style", False),

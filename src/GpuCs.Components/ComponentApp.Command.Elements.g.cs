@@ -274,6 +274,66 @@ public abstract partial class ComponentApp
             ref label, selected, select, icon, count, id: id, role: role, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Tab{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     TMsg,
+    ///     bool,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Tab(
+        ReadOnlySpan<char> label,
+        bool selected,
+        Command select,
+        Command close,
+        bool unsaved = false,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Tab(
+            label, selected, select, close, unsaved, icon, id: id, role: role, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Tab{TMsg}(
+    ///     Ui{TMsg},
+    ///     ReadOnlySpan{char},
+    ///     bool,
+    ///     TMsg,
+    ///     TMsg,
+    ///     bool,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Tab(
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<Command> label,
+        bool selected,
+        Command select,
+        Command close,
+        bool unsaved = false,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Tab(
+            ref label, selected, select, close, unsaved, icon, id: id, role: role, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.Segment{TMsg}(
     ///     Ui{TMsg},
     ///     ReadOnlySpan{char},

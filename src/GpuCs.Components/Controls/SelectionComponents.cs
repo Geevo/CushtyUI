@@ -6,11 +6,12 @@ namespace GpuCs.UI;
 public static partial class UiComponents
 {
     /// <summary>
-    /// A row of <see cref="TabCore{TMsg}">Tab</see>s with an underline that slides to the selected one. It is one Tab
-    /// stop: Tab lands on the selected tab; Left and Right move and select, Home and End jump to the ends, and Ctrl+Tab
-    /// and Ctrl+Shift+Tab cycle from anywhere in the window. When the tabs don't fit, the row scrolls sideways (wheel
-    /// or drag of the trackpad) and keeps the selected tab in view. Put the selected tab's content in a
-    /// <see cref="TabPanel{TMsg}"/> below it. Use <c>using (ui.Tabs().Label("Sections")) { ui.Tab(...); ... }</c>.
+    /// A row of <see cref="TabCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, VectorPath, int, string, int,
+    /// string)">Tab</see>s with an underline that slides to the selected one. It is one Tab stop: Tab lands on the
+    /// selected tab; Left and Right move and select, Home and End jump to the ends, and Ctrl+Tab and Ctrl+Shift+Tab
+    /// cycle from anywhere in the window. When the tabs don't fit, the row scrolls sideways (wheel or drag of the
+    /// trackpad) and keeps the selected tab in view. Put the selected tab's content in a <see cref="TabPanel{TMsg}"/>
+    /// below it. Use <c>using (ui.Tabs().Label("Sections")) { ui.Tab(...); ... }</c>.
     /// </summary>
     private static Element<TMsg> TabsCore<TMsg>(
         Ui<TMsg> ui,
@@ -99,6 +100,90 @@ public static partial class UiComponents
             {
                 ui.Text($"{count:N0}", id: 3, role: Role.Decoration)
                     .FontSize(theme.CaptionSize).TextColor(theme.MutedText);
+            }
+        }
+
+        return tab;
+    }
+
+    /// <summary>
+    /// A document's tab in <see cref="Tabs{TMsg}"/>, as an editor's: its label, and after it a button that sends
+    /// <paramref name="close"/>, shown on the selected tab and on any the pointer is over (and to a screen reader or
+    /// the keyboard always, named "Close" and the label). A middle click on the tab closes it too. While
+    /// <paramref name="unsaved"/> a dot stands where the button is, turning into it under the pointer. Clicking the tab
+    /// sends <paramref name="select"/>. To let the tabs be dragged into another order, make each
+    /// <c>.Draggable(id, DragAxis.Horizontal)</c> and the strip <c>.OnDrop(MoveCommand)</c>, which reads
+    /// <see cref="DragState.Slot"/>.
+    /// </summary>
+    private static Element<TMsg> TabCore<TMsg>(
+        Ui<TMsg> ui,
+        bool selected,
+        TMsg select,
+        TMsg close,
+        ReadOnlySpan<char> label,
+        bool unsaved = false,
+        VectorPath? icon = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        // The close button's box and the cross in it, and the unsaved dot in its place.
+        const float CloseSize = 20;
+        const float CrossSize = 14;
+        const float DotSize = 8;
+
+        Theme theme = ui.Theme;
+        ColorF foreground = selected ? theme.Text : theme.MutedText;
+        Element<TMsg> tab = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .PadLeft(12).PadRight(6).PadY(8).Gap(6).AlignItems(Align.Center)
+            .Radius(theme.Radius)
+            .HoverFill(theme.Hover)
+            .OnClick(select)
+            .OnMiddleClick(close)
+            .Role(Role.Tab, selected);
+        if (unsaved)
+        {
+            tab.Description("unsaved");
+        }
+
+        using (ui.Open(tab))
+        {
+            if (icon != null)
+            {
+                ui.Icon(icon, id: 1, role: Role.Decoration).Size(16, 16).TextColor(foreground).Animate(theme.Spring);
+            }
+
+            ui.Text(label, id: 2).TextColor(foreground).Animate(theme.Spring);
+            using (ui.Open(ui.Box(id: 3).Size(CloseSize, CloseSize)))
+            {
+                if (unsaved)
+                {
+                    ui.Box(id: 1, role: Role.Decoration)
+                        .Absolute((CloseSize - DotSize) / 2, (CloseSize - DotSize) / 2)
+                        .Size(DotSize, DotSize)
+                        .Radius(DotSize / 2)
+                        .Fill(foreground)
+                        .HitTest(false)
+                        .HideOnHover();
+                }
+
+                Element<TMsg> button = ui.Box(id: 2)
+                    .Size(CloseSize, CloseSize)
+                    .AlignItems(Align.Center).Justify(Justify.Center)
+                    .Radius(MathF.Max(0, theme.Radius - 2))
+                    .HoverFill(theme.Hover)
+                    .OnClick(close)
+                    .Role(Role.Button);
+                button.Label($"Close {label}");
+                if (!selected || unsaved)
+                {
+                    button.ShowOnHover();
+                }
+
+                using (ui.Open(button))
+                {
+                    ui.Icon(Icons.Close, id: 1, role: Role.Decoration).Size(CrossSize, CrossSize).TextColor(foreground);
+                }
             }
         }
 
