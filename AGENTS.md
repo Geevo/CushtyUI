@@ -45,7 +45,7 @@ The loop for a page you wrote:
    says what's in a row it cut off at `depth=` (`> "Buy milk" "Remove"`). A name that matches nothing lists the nearest names; `dump` lists all, three or more hidden siblings (rows scrolled off) as one line, and `dump all` everything.
    `tree :88` (or `tree Team.cs:88`) is the tree of what that line of your page made, named or not.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
-6. `film sheet.png 0.3 "name"` after `click ... nosettle`: every frame of an animation in one picture.
+6. `film sheet.png 0.3 "name"` after `click ... nosettle` (or `key`): every frame of an animation in one picture.
 7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.
 
 8. On a real desktop, `--live "<script>"` drives the real window at real speed through the same input

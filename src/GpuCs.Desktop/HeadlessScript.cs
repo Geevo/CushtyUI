@@ -55,10 +55,10 @@ public static class HeadlessScript
           move <x> <y>                  move the pointer
           focus "name" [role]           press Tab until the element has focus
         """
-        + "\n  key <combo>                   e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, "
+        + "\n  key <combo> [nosettle]        e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, "
         + "x, f5, shift+f10, menu\n"
         + """
-          type "text"                   type text into the focused element
+          type "text" [nosettle]        type text into the focused element
           typeinto "name" "text"        focus a text or password field, select all, type
           scroll "name" [role] <dy> [dx]  wheel over an element (positive dy scrolls down, dx right)
           scroll "name" [role] top|bottom  wheel what's under an element to its start or its end
@@ -88,8 +88,8 @@ public static class HeadlessScript
                                         with an element, scrolled into view and cut to it and 24 px (or N) around
           film <file.png> <seconds> ["name" [role]] [pad=N]
                                         render every frame of the next seconds into one sheet, left to right then
-                                        down, cut to the element and 24 px (or N) around it; after click ... nosettle it
-                                        shows a transition as it runs
+                                        down, cut to the element and 24 px (or N) around it; after click or key
+                                        ... nosettle it shows a transition as it runs
           sweep [WxH...] [light|dark...] [shots=<dir>] [code... -code...]
                                         check at each size and theme (by default the smallest the window
                                         allows, each side of each width the layout changes at, the window's
@@ -801,11 +801,7 @@ public static class HeadlessScript
 
             case "click":
                 {
-                    bool settle = words[^1] != "nosettle"; // to film what the click starts
-                    if (!settle)
-                    {
-                        words.RemoveAt(words.Count - 1);
-                    }
+                    bool settle = !TakeNoSettle(words, 2); // to film what the click starts
 
                     KeyModifiers held = TakeModifiers(words);
                     bool twice = words.Count >= 3 && words[^1] == "double";
@@ -855,11 +851,7 @@ public static class HeadlessScript
                 break;
             case "drag":
                 {
-                    bool settle = words[^1] != "nosettle";
-                    if (!settle)
-                    {
-                        words.RemoveAt(words.Count - 1);
-                    }
+                    bool settle = !TakeNoSettle(words, 2);
 
                     bool hold = words[^1] == "hold";
                     if (hold)
@@ -966,20 +958,32 @@ public static class HeadlessScript
                 break;
             case "key":
                 {
+                    bool settle = !TakeNoSettle(words, 2);
                     (int key, KeyModifiers mods) = ParseKey(words[Arg(words, 1)]);
                     host.Key(key, mods);
-                    host.Settle();
+                    if (settle)
+                    {
+                        host.Settle();
+                    }
+
                     break;
                 }
             case "type":
-                if (host.Focused is null)
                 {
-                    throw new InvalidOperationException(NothingFocused(host));
-                }
+                    if (host.Focused is null)
+                    {
+                        throw new InvalidOperationException(NothingFocused(host));
+                    }
 
-                host.Type(RestOf(words, Arg(words, 1))); // type Why does it flake? types all of it
-                host.Settle();
-                break;
+                    bool settle = !TakeNoSettle(words, 2);
+                    host.Type(RestOf(words, Arg(words, 1))); // type Why does it flake? types all of it
+                    if (settle)
+                    {
+                        host.Settle();
+                    }
+
+                    break;
+                }
             case "typeinto":
                 host.TypeInto(words[Arg(words, 1)], RestOf(words, Arg(words, 2)));
                 host.Settle();
@@ -1619,6 +1623,19 @@ public static class HeadlessScript
         }
 
         return cut;
+    }
+
+    // A last word nosettle, after at least the command's first arguments: the command leaves what it starts moving, to
+    // look at or film, rather than stepping frames until it stops.
+    private static bool TakeNoSettle(List<string> words, int least)
+    {
+        if (words.Count <= least || words[^1] != "nosettle")
+        {
+            return false;
+        }
+
+        words.RemoveAt(words.Count - 1);
+        return true;
     }
 
     internal static int Arg(List<string> words, int index) =>

@@ -410,8 +410,8 @@ public sealed partial class ElementTree<TMsg>
         // An editable combo box holds its text.
         if (IsLeaf(role) && _nodes[node].Part is not (ControlPart.Combo or ControlPart.ChipField))
         {
-            // A leaf's descendants make up its name; only popups opened from it, and a paragraph's links, appear under
-            // it.
+            // A leaf's descendants make up its name; only popups opened from it, controls of their own inside it (a
+            // tab's close button) and a paragraph's links appear under it.
             if (_nodes[node].IsParagraph)
             {
                 for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
@@ -428,7 +428,7 @@ public sealed partial class ElementTree<TMsg>
                 DescribeRichLinks(node, self, depth, list, name);
             }
 
-            DescribePopupsUnder(node, self, depth, list, name);
+            DescribeNestedUnder(node, self, depth, inMenu, list, name);
             return;
         }
 
@@ -438,7 +438,14 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    private void DescribePopupsUnder(int node, int parent, int depth, List<SemanticNode> list, StringBuilder name)
+    // Under a leaf: the popups opened from it and the controls of their own inside it.
+    private void DescribeNestedUnder(
+        int node,
+        int parent,
+        int depth,
+        bool inMenu,
+        List<SemanticNode> list,
+        StringBuilder name)
     {
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
@@ -446,12 +453,24 @@ public sealed partial class ElementTree<TMsg>
             {
                 Describe(child, parent, depth, inMenu: false, list, name);
             }
+            else if (IsOwnControl(child))
+            {
+                Describe(child, parent, depth, inMenu, list, name);
+            }
             else
             {
-                DescribePopupsUnder(child, parent, depth, list, name);
+                DescribeNestedUnder(child, parent, depth, inMenu, list, name);
             }
         }
     }
+
+    // A control inside another that a person operates apart from it: a tab's close button, an option's remove button,
+    // a field in a table's cell. It is not part of the name of what holds it.
+    private bool IsOwnControl(int node) =>
+        !_nodes[node].IsSpan
+        && !_nodes[node].Inert
+        && _nodes[node].Role != Role.Decoration
+        && (_nodes[node].HasClick || _editors[node] != null);
 
     private SemanticNode SemanticOf(
         int index,
@@ -983,7 +1002,7 @@ public sealed partial class ElementTree<TMsg>
 
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (!_nodes[child].Overlay)
+            if (!_nodes[child].Overlay && !IsOwnControl(child))
             {
                 AppendText(child, builder);
             }
