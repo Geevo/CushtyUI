@@ -617,4 +617,58 @@ public class PaletteTests
         host.Settle();
         await Assert.That(string.Join(",", app.Ran)).IsEqualTo("20");
     }
+
+    // A palette listing files rather than commands.
+    private sealed class FilePickerApp : ComponentApp<int>
+    {
+        private static readonly PaletteWords Words = new()
+        {
+            Name = "Files",
+            Search = "Search files",
+            NoMatches = "No files match",
+            Recent = "opened lately",
+        };
+
+        public readonly PaletteState Palette = new();
+        public readonly List<PaletteCommand<int>> Files = [new("Program.cs", 0), new("README.md", 1)];
+
+        protected override void Render()
+        {
+            Root.Pad(20).Fill(Colors.Background);
+            CommandPalette(Palette, Files, -1, "Go to file", words: Words, id: 1);
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // A palette of files says files where it said commands: the dialog's and the list's names, the search field's,
+    // what it shows when nothing matches and beside the one taken lately.
+    [Test]
+    public async Task APaletteOfFilesCallsThemFiles()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FilePickerApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts });
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(host.Find("Files", Role.Dialog).Name).IsEqualTo("Files");
+        await Assert.That(host.Find("Files", Role.ListBox).Name).IsEqualTo("Files");
+        await Assert.That(host.Find("Search files", Role.ComboBox).Name).IsEqualTo("Search files");
+        await Assert.That(host.Check()).IsEmpty();
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        app.Palette.Open();
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(host.Find("Program.cs", Role.Option).Description).IsEqualTo("opened lately");
+
+        host.Type("zzz");
+        host.Settle();
+        await Assert.That(host.Find("No files match").Name).IsEqualTo("No files match");
+        await Assert.That(Semantics.FindAll(host.Semantics(), "Commands")).IsEmpty();
+    }
 }

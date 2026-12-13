@@ -384,6 +384,7 @@ public static partial class UiComponents
         TMsg close,
         string? placeholder = null,
         PaletteStyle style = default,
+        PaletteWords words = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -410,7 +411,7 @@ public static partial class UiComponents
         float? fieldHeight = fieldSized ? style.FieldHeight : null;
         float? fieldLeast = fieldSized ? null : PaletteFieldHeight;
         Container<TMsg> dialog = ui.Dialog(
-                label: "Commands",
+                label: words.Name ?? "Commands",
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
@@ -423,7 +424,7 @@ public static partial class UiComponents
             .DismissOnScrim();
         using (dialog)
         {
-            using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: "Search commands")
+            using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: words.Search ?? "Search commands")
                 .MinHeight(fieldLeast)
                 .Height(fieldHeight)
                 .PadX(10)
@@ -447,7 +448,7 @@ public static partial class UiComponents
                 ui.Box(id: "rule", role: Role.Decoration).Height(1).Fill(rule);
             }
 
-            PaletteList(ui, state, commands, style);
+            PaletteList(ui, state, commands, style, words);
         }
 
         return dialog;
@@ -457,18 +458,19 @@ public static partial class UiComponents
         Ui<TMsg> ui,
         PaletteState state,
         IReadOnlyList<PaletteCommand<TMsg>> commands,
-        in PaletteStyle style) where TMsg : struct
+        in PaletteStyle style,
+        in PaletteWords words) where TMsg : struct
     {
         float rowHeight = style.RowHeight > 0 ? style.RowHeight : PaletteRowHeight;
         ComboState combo = state.ComboState;
         ReadOnlySpan<int> shownCommands = state.ShownCommands;
-        using (ui.Column(id: PaletteListKey, role: Role.ListBox, label: "Commands")
+        using (ui.Column(id: PaletteListKey, role: Role.ListBox, label: words.Name ?? "Commands")
             .FillWidth()
             .Part(ControlPart.ComboList, combo))
         {
             if (shownCommands.IsEmpty)
             {
-                ui.Text("No commands match", id: 2).PadX(10).PadY(8).TextColor(ui.Theme.MutedText);
+                ui.Text(words.NoMatches ?? "No commands match", id: 2).PadX(10).PadY(8).TextColor(ui.Theme.MutedText);
                 return;
             }
 
@@ -490,11 +492,13 @@ public static partial class UiComponents
             using (list)
             {
                 ReadOnlySpan<char> query = state.Query.Text.Trim();
+                string recentWord = words.Recent ?? "recently used";
                 foreach (int row in list.RowsOnScreen)
                 {
                     PaletteCommand<TMsg> found = commands[shownCommands[row]];
                     bool recent = query.IsEmpty && state.IsRecent(found.Name, found.Group);
-                    PaletteRow(ui, state, found, query, row, recent, reserveIconColumn, style, rowHeight);
+                    string? aside = recent ? recentWord : found.Group;
+                    PaletteRow(ui, state, found, query, row, aside, reserveIconColumn, style, rowHeight);
                 }
             }
         }
@@ -506,7 +510,7 @@ public static partial class UiComponents
         in PaletteCommand<TMsg> command,
         ReadOnlySpan<char> query,
         int index,
-        bool recent,
+        string? aside,
         bool reserveIconColumn,
         in PaletteStyle style,
         float rowHeight) where TMsg : struct
@@ -527,7 +531,6 @@ public static partial class UiComponents
             .Role(Role.Option, active)
             .Part(ControlPart.ComboOption, state.ComboState, index);
 
-        string? aside = recent ? "recently used" : command.Group;
         // What a screen reader reads after the name: the group, or the detail where there's none (a session's age).
         if ((aside ?? command.Detail) is { } description)
         {

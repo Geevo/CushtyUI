@@ -59,6 +59,26 @@ public readonly record struct PaletteStyle
 }
 
 /// <summary>
+/// What a <see cref="Ui{TMsg}.CommandPalette"/> calls what it lists, where it lists something other than commands
+/// (files, a document's headings): each left unset is the default.
+/// </summary>
+/// <example><c>new PaletteWords { Name = "Files", Search = "Search files", NoMatches = "No files match" }</c></example>
+public readonly record struct PaletteWords
+{
+    /// <summary>The dialog's and its list's name, read by a screen reader; null is "Commands".</summary>
+    public string? Name { get; init; }
+
+    /// <summary>The search field's name, read by a screen reader; null is "Search commands".</summary>
+    public string? Search { get; init; }
+
+    /// <summary>Shown when nothing matches what's typed; null is "No commands match".</summary>
+    public string? NoMatches { get; init; }
+
+    /// <summary>Beside one taken lately, listed first while nothing is typed; null is "recently used".</summary>
+    public string? Recent { get; init; }
+}
+
+/// <summary>
 /// App-owned state of a <see cref="Ui{TMsg}.CommandPalette"/>: whether it's open, what's typed in it and the commands
 /// taken lately. Keep one per window. <see cref="Open"/> it from a command (a button, a shortcut such as Ctrl+Shift+P)
 /// and <see cref="Close"/> it from the palette's close message; taking a command closes it.

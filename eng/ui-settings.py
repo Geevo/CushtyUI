@@ -148,8 +148,8 @@ CALLS = [
      "state, suggestions, changed, placeholder, descriptions", False),
     ("CommandPalette",
      "PaletteState state, IReadOnlyList<PaletteCommand<TMsg>> commands, TMsg close, string? placeholder = null, "
-     "PaletteStyle style = default",
-     "state, commands, close, placeholder, style", False),
+     "PaletteStyle style = default, PaletteWords words = default",
+     "state, commands, close, placeholder, style, words", False),
     ("Chip", "string label", "label", False),
     ("Chip", "string label, TMsg remove", "label, remove", False),
     ("ChipField", "ChipState state, IReadOnlyList<string> suggestions, TMsg changed, string? placeholder = null",

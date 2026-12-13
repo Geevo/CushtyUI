@@ -1719,6 +1719,7 @@ public static partial class UiComponents
         TMsg close,
         string? placeholder = null,
         PaletteStyle style = default,
+        PaletteWords words = default,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1727,7 +1728,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Element<TMsg> element = CommandPaletteCore(
-            ui, state, commands, close, placeholder, style, callerFile, callerLine, callerMember);
+            ui, state, commands, close, placeholder, style, words, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

@@ -1077,6 +1077,7 @@ public abstract partial class ComponentView
         Command close,
         string? placeholder = null,
         PaletteStyle style = default,
+        PaletteWords words = default,
         ElementId? id = null,
         Role? role = null,
         string? label = null,
@@ -1084,7 +1085,7 @@ public abstract partial class ComponentView
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.CommandPalette(
-            state, commands, close, placeholder, style, id: id, role: role, label: label, callerFile: callerFile,
+            state, commands, close, placeholder, style, words, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Chip{TMsg}(Ui{TMsg}, string, ElementId?, Role?, string, int, string)"/>
