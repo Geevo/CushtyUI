@@ -20,6 +20,14 @@ public class VectorPathLifetimeTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int MadeAndLetGo(int edit) => Diagram(edit).Id;
 
+    // The id of each of a diagram's layers, the diagram let go of.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int[] LayersMadeAndLetGo(int edit)
+    {
+        VectorPath diagram = Diagram(edit);
+        return [.. diagram.Layers.ToArray().Select(layer => layer.Path.Id)];
+    }
+
     // A holder of one diagram, made where no temporary of the test's own can keep it.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static VectorPath?[] Held(out int id)
@@ -42,8 +50,21 @@ public class VectorPathLifetimeTests
     public async Task APathLetGoOfIsCollected()
     {
         int[] ids = [.. Enumerable.Range(0, 50).Select(MadeAndLetGo)];
+        int[] layers = [.. Enumerable.Range(100, 50).SelectMany(LayersMadeAndLetGo)];
         Collect();
         await Assert.That(ids.Count(id => VectorPath.Find(id) != null)).IsEqualTo(0);
+        // its parsed layers too (all but the line, the same in every diagram, which another diagram's test may hold)
+        await Assert.That(layers.Where((_, i) => i % 2 == 0).Count(id => VectorPath.Find(id) != null)).IsEqualTo(0);
+    }
+
+    // Parse remembers what it made while anything holds it: the same data gives the same path, so it can be called
+    // in a render.
+    [Test]
+    public async Task ParseGivesTheSamePathWhileItIsHeld()
+    {
+        VectorPath first = VectorPath.Parse("M3 3h18v18H3z");
+        Collect();
+        await Assert.That(ReferenceEquals(VectorPath.Parse("M3 3h18v18H3z"), first)).IsTrue();
     }
 
     // An element showing a path holds it, the app keeping no reference of its own, until it no longer shows it.

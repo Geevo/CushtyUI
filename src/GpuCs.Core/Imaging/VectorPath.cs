@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 
@@ -45,8 +46,8 @@ public sealed class VectorPath
     // Every path by id, held weakly: one the app and every element showing it have let go of is collected, its id
     // then finding nothing. Dead ids are swept as paths are made, once there are twice as many as were alive.
     private static readonly Dictionary<int, WeakReference<VectorPath>> ById = [];
-    private static readonly Dictionary<(string, RectF, FillRule), VectorPath> Parsed = [];
-    private static readonly Dictionary<(Shape, RectF, float, RectF), VectorPath> Shapes = [];
+    private static readonly Remembered<(string, RectF, FillRule)> Parsed = new();
+    private static readonly Remembered<(Shape, RectF, float, RectF)> Shapes = new();
     private static int s_nextId;
     private static int s_sweepAt = 64;
 
@@ -304,7 +305,7 @@ public sealed class VectorPath
         var key = (shape, place, radius, viewBox);
         lock (RegistryLock)
         {
-            if (Shapes.TryGetValue(key, out VectorPath? cached))
+            if (Shapes.TryGet(key, out VectorPath? cached))
             {
                 return cached;
             }
@@ -316,7 +317,48 @@ public sealed class VectorPath
         VectorPath path = builder.Build(viewBox);
         lock (RegistryLock)
         {
-            return Shapes.TryAdd(key, path) ? path : Shapes[key];
+            return Shapes.Add(key, path);
+        }
+    }
+
+    // Paths remembered by what made them, held weakly as the registry holds them: the same arguments give the same
+    // path while anything holds it (the app, or an element showing it), and one let go of is made again if asked for.
+    // Used under RegistryLock.
+    private sealed class Remembered<TKey> where TKey : notnull
+    {
+        private readonly Dictionary<TKey, WeakReference<VectorPath>> _paths = [];
+        private int _sweepAt = 64;
+
+        public bool TryGet(TKey key, [NotNullWhen(true)] out VectorPath? path)
+        {
+            path = null;
+            return _paths.TryGetValue(key, out WeakReference<VectorPath>? reference)
+                && reference.TryGetTarget(out path);
+        }
+
+        // The path remembered for the key if one still is, else this one, remembered from now.
+        public VectorPath Add(TKey key, VectorPath path)
+        {
+            if (TryGet(key, out VectorPath? remembered))
+            {
+                return remembered;
+            }
+
+            if (_paths.Count >= _sweepAt)
+            {
+                foreach ((TKey made, WeakReference<VectorPath> reference) in _paths)
+                {
+                    if (!reference.TryGetTarget(out _))
+                    {
+                        _paths.Remove(made);
+                    }
+                }
+
+                _sweepAt = Math.Max(64, _paths.Count * 2);
+            }
+
+            _paths[key] = new WeakReference<VectorPath>(path);
+            return path;
         }
     }
 
@@ -334,7 +376,7 @@ public sealed class VectorPath
         ArgumentNullException.ThrowIfNull(data);
         lock (RegistryLock)
         {
-            if (Parsed.TryGetValue((data, viewBox, fill), out VectorPath? cached))
+            if (Parsed.TryGet((data, viewBox, fill), out VectorPath? cached))
             {
                 return cached;
             }
@@ -345,15 +387,8 @@ public sealed class VectorPath
         VectorPath path = builder.Build(viewBox, fill);
         lock (RegistryLock)
         {
-            if (Parsed.TryGetValue((data, viewBox, fill), out VectorPath? cached))
-            {
-                return cached;
-            }
-
-            Parsed[(data, viewBox, fill)] = path;
+            return Parsed.Add((data, viewBox, fill), path);
         }
-
-        return path;
     }
 
     /// <summary>
