@@ -2664,7 +2664,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>
     /// Puts the scroller with the id <paramref name="id"/> at <paramref name="y"/> (and <paramref name="x"/>) from its
     /// start, as <see cref="ScrollOffsetOf"/> read it, after this update's render, at once and as far as it goes. A
-    /// table opened on other rows in this update is scrolled once it has them.
+    /// table opened on other rows in this update is scrolled once it has them. It comes after a
+    /// <see cref="Focus(string)"/> in the same update, so a field focused and scrolled back to where it was left stays
+    /// there, its caret not scrolled to.
     /// </summary>
     public void ScrollTo(string id, float y, float x = float.NaN)
     {
@@ -2702,16 +2704,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _retries.Clear();
         }
 
-        foreach ((string id, float x, float y) in _scrolls)
-        {
-            if (!Tree.ScrollById(id, x, y, ui.Now))
-            {
-                RequestMissed($"ScrollTo(\"{id}\"): no Scroll() box, Virtualize list or table has that id");
-            }
-        }
-
-        _scrolls.Clear();
-
         bool revealed = false;
         foreach ((byte kind, string _, int _) in _requests)
         {
@@ -2740,6 +2732,18 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         _requests.Clear();
+        // After the focus: focusing a field shows its caret, scrolling to it, and a ScrollTo in the same command (back
+        // to where a document was left) is what was asked.
+        foreach ((string id, float x, float y) in _scrolls)
+        {
+            if (!Tree.ScrollById(id, x, y, ui.Now))
+            {
+                RequestMissed($"ScrollTo(\"{id}\"): no Scroll() box, Virtualize list or table has that id");
+            }
+        }
+
+        _scrolls.Clear();
+
         if (_retries.Count > 0)
         {
             Invalidate();
