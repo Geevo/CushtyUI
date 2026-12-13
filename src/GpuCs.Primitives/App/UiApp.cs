@@ -2702,10 +2702,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list with the id <paramref name="listId"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
-    /// rows on screen).</summary>
-    public void ScrollToRow(string listId, int row)
+    /// rows on screen). It comes to the nearer edge, or with <paramref name="centred"/> to the middle, so what's round
+    /// it shows (a row picked from elsewhere); a row already in view stays where it is.</summary>
+    public void ScrollToRow(string listId, int row) => ScrollToRow(listId, row, centred: false);
+
+    /// <inheritdoc cref="ScrollToRow(string, int)"/>
+    public void ScrollToRow(string listId, int row, bool centred)
     {
-        _requests.Add((2, listId, row));
+        _requests.Add((centred ? (byte)5 : (byte)2, listId, row));
         Invalidate();
     }
 
@@ -2772,7 +2776,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         bool revealed = false;
         foreach ((byte kind, string _, int _) in _requests)
         {
-            revealed |= kind == 2;
+            revealed |= kind is 2 or 5;
         }
 
         foreach ((byte kind, string? id, int row) in _requests)
@@ -2783,6 +2787,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 1 => Tree.RevealById(id, ui.Now),
                 3 => Tree.SelectAllById(id),
                 4 => Tree.FocusById(row, ui.Now),
+                5 => Tree.RevealRow(id, row, ui.Now, centred: true),
                 _ => Tree.RevealRow(id, row, ui.Now),
             };
             if (!done && revealed && kind is 0 or 4)
@@ -3052,6 +3057,19 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public Inspector? Inspector => _inspector;
 
     IElementInspector IInspected.Elements => Tree;
+
+    SemanticNode? IInspected.SemanticsOf(int id)
+    {
+        foreach (SemanticNode node in Tree.GetSemantics())
+        {
+            if (node.VisualId == id + 1)
+            {
+                return node;
+            }
+        }
+
+        return null;
+    }
     ReadOnlySpan<float> IInspected.Breakpoints => _ui.Breakpoints;
     (int Count, long Answers) IInspected.ContainerAnswers => (_ui.ContainerQueries, _ui.ContainerAnswers);
     long IInspected.AppRenderAllocatedBytes => RenderStats.AppRenderAllocatedBytes;

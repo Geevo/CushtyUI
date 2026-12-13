@@ -473,7 +473,7 @@ public static class ElementInspection
 
     // Whether the app described this element or anything in it, or it is something a person operates or reads by
     // name (a title bar's Close button): what's left are a control's own parts, its icon, its track, its indicator.
-    private static bool Described(IElementInspector tree, int id)
+    internal static bool Described(IElementInspector tree, int id)
     {
         if (tree.TryInspect(id, out ElementInfo element)
             && (element.SourceFile != null || element.Label is { Length: > 0 }))
@@ -492,7 +492,7 @@ public static class ElementInspection
         return false;
     }
 
-    private static int Count(IElementInspector tree, int id)
+    internal static int Count(IElementInspector tree, int id)
     {
         int count = 1;
         for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))

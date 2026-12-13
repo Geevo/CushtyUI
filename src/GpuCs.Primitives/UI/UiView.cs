@@ -135,6 +135,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
     protected void ScrollToRow(string listId, int row) => RunningApp.ScrollToRow(listId, row);
 
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
+    protected void ScrollToRow(string listId, int row, bool centred) => RunningApp.ScrollToRow(listId, row, centred);
+
     /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(string)"/>
     protected Vector2 ScrollOffsetOf(string id) => RunningApp.ScrollOffsetOf(id);
 

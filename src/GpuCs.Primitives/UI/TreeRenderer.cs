@@ -9,8 +9,6 @@ namespace GpuCs.UI;
 /// </summary>
 public static class TreeRenderer
 {
-    private const float TreeIndent = 16;
-
     private static readonly VectorPath ChevronRightIcon =
         VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
     private static readonly VectorPath ChevronDownIcon =
@@ -89,7 +87,7 @@ public static class TreeRenderer
         {
             Element<TMsg> chevron = ui.Box(id: 1, role: Role.Decoration)
                 .Direction(Axis.Row)
-                .Width(4 + (row.Depth * TreeIndent) + 16)
+                .Width(4 + (row.Depth * state.Indent) + 16)
                 .FillHeight()
                 .AlignItems(Align.Center)
                 .Justify(Justify.End)
@@ -128,8 +126,13 @@ public static class TreeRenderer
             }
             else
             {
-                ui.Text(row.Label, id: 3).Ellipsis();
-                ui.Text(row.Detail, id: 4).Grow().Ellipsis().TextColor(theme.MutedText);
+                // One line, the label first: a narrow row cuts the detail before the label, not both by half.
+                using (ui.Paragraph(id: 3).Grow().Ellipsis())
+                {
+                    ui.Span(row.Label);
+                    ui.Span("  ");
+                    ui.Span(row.Detail).TextColor(theme.MutedText);
+                }
             }
         }
     }

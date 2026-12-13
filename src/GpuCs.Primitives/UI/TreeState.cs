@@ -68,6 +68,10 @@ public sealed class TreeState(int selected = -1)
     /// </summary>
     public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
 
+    /// <summary>How far each level is set in from the one above, in logical px: 16 by default; a deep tree (an
+    /// element inspector's) keeps its names in view with less.</summary>
+    public float Indent { get; set; } = 16;
+
     /// <summary>What the last message asks for.</summary>
     public TreeAction Action { get; internal set; }
 

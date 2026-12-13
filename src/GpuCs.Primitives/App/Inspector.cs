@@ -1,19 +1,26 @@
 using System.Text;
 using GpuCs.Platform;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
 public enum InspectorAct : byte
 {
-    Tree, Pick, Split, CopySource, Parent
+    Tree, Pick, Split, CopySource, Go, Filter, FirstMatch, ClearFilter, Parts, Hover, OpenSource
 }
 
-public readonly record struct InspectorMsg(InspectorAct Act);
+/// <summary>
+/// An inspector's message: what was asked, and for <see cref="InspectorAct.Go"/> the element to go to.
+/// </summary>
+public readonly record struct InspectorMsg(InspectorAct Act, int Id = -1);
 
 /// <summary>The window an <see cref="Inspector"/> looks at.</summary>
 internal interface IInspected
 {
     IElementInspector Elements { get; }
+    /// <summary>What a screen reader is told of element <c>id</c>: its name, value and state; null when it tells
+    /// nothing of it (a box only laying out others).</summary>
+    SemanticNode? SemanticsOf(int id);
     ReadOnlySpan<float> Breakpoints { get; }
     /// <summary>The last render's container queries (<c>Element.Below</c>): how many, answers mixed.</summary>
     (int Count, long Answers) ContainerAnswers { get; }
@@ -50,7 +57,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
     public const int OpenDepth = 4;
 
     private readonly IInspected _target;
-    private readonly TreeState _tree = new() { OpenOnClick = false };
+    private readonly TreeState _tree = new() { OpenOnClick = false, Indent = 12 };
     private readonly SplitState _split = new(380, 200, 240);
     private TreeRow[] _rows = new TreeRow[256];
     private int[] _rowIds = new int[256];
@@ -64,7 +71,19 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private readonly List<(string Name, string Value)> _details = [];
     private string _title = "";
     private string? _source;
+    private string? _sourceFile;
+    private int _sourceLine;
+    private string? _status;
     private int _elements;
+    private readonly TextEditor _filter = new();
+    private string _query = "";
+    private int _matches;
+    private bool _showParts;
+    private readonly HashSet<int> _partsOpen = []; // controls whose parts show: those on the way to the selection
+    private readonly PointerState _hover = new();
+    private int _hovered = -1;
+    private readonly List<(int Id, string Label)> _path = [];
+    private readonly List<ElementAction> _actions = [];
 
     internal Inspector(IInspected target)
     {
@@ -94,14 +113,55 @@ public sealed class Inspector : UiApp<InspectorMsg>
     /// </summary>
     public string? Source => _source;
 
+    /// <summary>The element the pointer is over in the tree, outlined in the window, or -1.</summary>
+    public int Hovered => _hovered;
+
+    /// <summary>The elements the selected one is in, from the window's root down, as the path above its details.
+    /// </summary>
+    public IReadOnlyList<(int Id, string Label)> Path => _path;
+
+    /// <summary>The filter typed over the tree: only rows that match it, or lead to one, show. Empty shows all.
+    /// </summary>
+    public string Filter
+    {
+        get => _query;
+        set
+        {
+            _filter.SetText(value);
+            _query = value;
+            Refresh();
+        }
+    }
+
+    /// <summary>
+    /// Whether a control's own parts (a button's icon, a slider's track) have rows; off, they're counted on the
+    /// control's row ("+2 parts") but for those on the way to the selection.
+    /// </summary>
+    public bool ShowParts
+    {
+        get => _showParts;
+        set
+        {
+            _showParts = value;
+            Refresh();
+        }
+    }
+
     /// <summary>Picks <paramref name="id"/>: its rows open down to it, it is selected, shown and outlined.</summary>
     public void Select(int id)
     {
         _selected = id;
         IElementInspector elements = _target.Elements;
-        for (int parent = Parent(elements, id); parent >= 0; parent = Parent(elements, parent))
+        _partsOpen.Clear();
+        for (int node = id, parent = Parent(elements, id);
+            parent >= 0;
+            node = parent, parent = Parent(elements, parent))
         {
             Open(elements, parent);
+            if (!ElementInspection.Described(elements, node))
+            {
+                _partsOpen.Add(parent); // a part picked: its control's parts show
+            }
         }
 
         _target.Elements.Highlight(id);
@@ -189,72 +249,121 @@ public sealed class Inspector : UiApp<InspectorMsg>
         _version = elements.InspectVersion;
         _stale = false;
         _count = 0;
-        _elements = 0;
+        _matches = 0;
         int root = elements.InspectRoot;
+        _elements = root >= 0 ? ElementInspection.Count(elements, root) : 0;
         if (root >= 0)
         {
-            Flatten(elements, root);
+            Flatten(elements, root, null, null);
         }
 
         _tree.Selected = Array.IndexOf(_rowIds, _selected, 0, _count);
         Describe(elements);
         if (_reveal && _tree.Selected >= 0)
         {
-            ScrollToRow("elements", _tree.Selected); // a picked row comes into view
+            // a picked row comes into view, with what's round it
+            ScrollToRow("elements", _tree.Selected, centred: true);
         }
 
         _reveal = false;
         Invalidate();
     }
 
-    private void Flatten(IElementInspector elements, int id)
+    // Adds id's row and, when it's open, its children's. A control's own parts are counted on its row, not shown,
+    // unless they're asked for or lead to the selection. With a filter, every row is open and only those that match or
+    // lead to one are kept: returns whether any was. aboveFile and aboveMember are where the nearest element above
+    // that has a line was described, so a row gives only what changes.
+    private bool Flatten(IElementInspector elements, int id, string? aboveFile, string? aboveMember)
     {
         if (!elements.TryInspect(id, out ElementInfo info))
         {
-            return;
+            return false;
         }
 
-        _elements++;
-        int first = elements.InspectFirstChild(id);
-        bool open = first >= 0 && IsOpen(id, info.Depth);
+        bool filtering = _query.Length > 0;
+        bool parts = _showParts || _partsOpen.Contains(id);
+        bool hasChildren = false;
+        int folded = 0;
+        for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))
+        {
+            if (parts || ElementInspection.Described(elements, child))
+            {
+                hasChildren = true;
+            }
+            else
+            {
+                folded += ElementInspection.Count(elements, child);
+            }
+        }
+
+        bool open = hasChildren && (filtering || IsOpen(id, info.Depth));
         if (_count == _rows.Length)
         {
             Array.Resize(ref _rows, _count * 2);
             Array.Resize(ref _rowIds, _count * 2);
         }
 
-        bool hasChildren = first >= 0;
-        _rows[_count] = new TreeRow(
+        int row = _count++;
+        _rows[row] = new TreeRow(
             RowLabel(in info),
             info.Depth,
             hasChildren,
             open,
             Id: id,
-            Detail: RowDetail(in info));
-        _rowIds[_count++] = id;
+            Detail: RowDetail(in info, aboveFile, aboveMember, folded));
+        _rowIds[row] = id;
+        bool matches = filtering && Matches(in info, _rows[row].Detail);
+        if (matches)
+        {
+            _matches++;
+        }
+
+        bool childKept = false;
         if (open)
         {
-            for (int child = first; child >= 0; child = elements.InspectNextSibling(child))
+            string? member = info.SourceMember is { Length: > 0 } named ? named : null;
+            string? file = info.SourceFile ?? aboveFile;
+            string? nextMember = info.SourceFile != null ? member : member ?? aboveMember;
+            for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))
             {
-                Flatten(elements, child);
+                if (parts || ElementInspection.Described(elements, child))
+                {
+                    childKept |= Flatten(elements, child, file, nextMember);
+                }
             }
         }
-        else
+
+        if (filtering && !childKept)
         {
-            for (int child = first; child >= 0; child = elements.InspectNextSibling(child))
-            {
-                Count(elements, child);
-            }
+            _rows[row] = _rows[row] with { HasChildren = false, Expanded = false }; // a match whose children don't
         }
+
+        bool kept = !filtering || matches || childKept;
+        if (!kept)
+        {
+            _count = row; // nothing here matches: its rows go
+        }
+
+        return kept;
     }
 
-    private void Count(IElementInspector elements, int id)
+    // What a filter matches: the row's words, kind, label or text, and its key, method and file:line, any case.
+    private bool Matches(in ElementInfo info, string? detail)
     {
-        _elements++;
-        for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))
+        if (RowLabel(in info).Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || (detail?.Contains(_query, StringComparison.OrdinalIgnoreCase) ?? false))
         {
-            Count(elements, child);
+            return true;
         }
+
+        if (info.SourceFile == null)
+        {
+            return false;
+        }
+
+        string where = $"{FileName(info.SourceFile)}:{info.SourceLine}";
+        return where.Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || (info.SourceMember?.Contains(_query, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
     // What the row is called: what the element is and what it says or is labelled, "Tab 'general'", "Text "CHANNELS"".
@@ -262,17 +371,35 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     // Shown after it, muted: its key, the app's method that described it and the file and line, "#12 · ChatSidebar ·
     // Chat.cs:456".
-    internal static string? RowDetail(in ElementInfo info)
+    internal static string? RowDetail(in ElementInfo info) => RowDetail(in info, null, null, 0);
+
+    // The same, giving only what changes from the element above with a line: its method where it's another, its file
+    // where it's another (":458" in the same one), and the parts folded into it ("+2 parts"). A string key, kept only
+    // as its hash, says nothing and is left out.
+    internal static string? RowDetail(in ElementInfo info, string? aboveFile, string? aboveMember, int folded)
     {
-        var text = new StringBuilder(info.KeyText);
-        if (info.SourceMember is { Length: > 0 } member)
+        string key = info.KeyText;
+        var text = new StringBuilder(key == "\"…\"" ? "" : key);
+        if (info.SourceMember is { Length: > 0 } member && member != aboveMember)
         {
             Sep(text).Append(member);
         }
 
         if (info.SourceFile != null)
         {
-            Sep(text).Append(FileName(info.SourceFile)).Append(':').Append(info.SourceLine);
+            if (info.SourceFile == aboveFile)
+            {
+                Sep(text).Append(':').Append(info.SourceLine);
+            }
+            else
+            {
+                Sep(text).Append(FileName(info.SourceFile)).Append(':').Append(info.SourceLine);
+            }
+        }
+
+        if (folded > 0)
+        {
+            Sep(text).Append(folded == 1 ? "+1 part" : $"+{folded} parts");
         }
 
         return text.Length > 0 ? text.ToString() : null;
@@ -289,7 +416,10 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private void Describe(IElementInspector elements)
     {
         _details.Clear();
+        _path.Clear();
+        _actions.Clear();
         _source = null;
+        _sourceFile = null;
         if (!elements.TryInspect(_selected, out ElementInfo info))
         {
             _title = _selected < 0 ? "Pick an element, or choose one in the tree." : "That element is gone.";
@@ -297,9 +427,18 @@ public sealed class Inspector : UiApp<InspectorMsg>
         }
 
         _title = RowLabel(in info);
+        for (int parent = info.Parent;
+            parent >= 0 && elements.TryInspect(parent, out ElementInfo up);
+            parent = up.Parent)
+        {
+            _path.Insert(0, (parent, RowLabel(in up)));
+        }
+
         if (info.SourceFile != null)
         {
             _source = $"{info.SourceShort}:{info.SourceLine}";
+            _sourceFile = info.SourceFile;
+            _sourceLine = info.SourceLine;
             _details.Add(("Source", info.SourceMember is { Length: > 0 } member ? $"{_source}, in {member}" : _source));
         }
         else
@@ -312,6 +451,8 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 if (up.SourceFile != null)
                 {
                     _source = $"{up.SourceShort}:{up.SourceLine}";
+                    _sourceFile = up.SourceFile;
+                    _sourceLine = up.SourceLine;
                     string inside = $"inside {RowLabel(in up)} at {_source}";
                     string where = up.SourceMember is { Length: > 0 } member ? $"{inside}, in {member}" : inside;
                     _details.Add(("Source", where));
@@ -350,6 +491,31 @@ public sealed class Inspector : UiApp<InspectorMsg>
         if (info.Flags != ElementFlags.None)
         {
             _details.Add(("Flags", info.Flags.ToString()));
+        }
+
+        // What a screen reader is told of it, as the headless script's find says it.
+        if (_target.SemanticsOf(info.Id) is { } node)
+        {
+            string line = node.ToString(Semantics.LineLength).TrimEnd();
+            int visual = line.LastIndexOf(" #", StringComparison.Ordinal);
+            _details.Add(("Screen reader", visual > 0 ? line[..visual] : line));
+        }
+        else if (info.Text != null || info.Role != Role.None)
+        {
+            _details.Add(("Screen reader", "nothing of its own: read as part of what it's in"));
+        }
+
+        elements.InspectActions(info.Id, _actions);
+        foreach (ElementAction action in _actions)
+        {
+            string runs = action.Runs.Length > 0 ? $" → {action.Runs}" : "";
+            string where = "";
+            if (ElementInspection.SourceOf(elements, action.From, out ElementInfo at) != null)
+            {
+                where = $"  ({FileName(at.SourceFile!)}:{at.SourceLine})";
+            }
+
+            _details.Add(("Action", $"{action.Input}{runs}{where}"));
         }
 
         AddChanged("Layout", info.Layout.ToString(), default(LayoutStyle).ToString());
@@ -482,7 +648,17 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 string pickLabel = Picking ? "Picking…" : "Pick";
                 InspectorButton(CurrentUi, pickLabel, new InspectorMsg(InspectorAct.Pick), primary: Picking, id: 1)
                     .Tooltip("Point at the window to pick what's under the pointer (Esc stops)");
-                Text($"{_elements} elements").Id(2).TextColor(theme.MutedText);
+                TextField(_filter, "Filter: a name, kind, method or File.cs:12", id: 3, label: "Filter elements")
+                    .Width(300)
+                    .Shrink()
+                    .OnChange(new InspectorMsg(InspectorAct.Filter))
+                    .OnKey(Keys.Enter, new InspectorMsg(InspectorAct.FirstMatch))
+                    .OnKey(Keys.Escape, new InspectorMsg(InspectorAct.ClearFilter));
+                InspectorButton(CurrentUi, "Parts", new InspectorMsg(InspectorAct.Parts), primary: _showParts, id: 4)
+                    .Tooltip("Show each control's own parts: a button's icon, a slider's track")
+                    .Role(Role.Checkbox, _showParts);
+                string count = _query.Length > 0 ? $"{_matches} of {_elements} match" : $"{_elements} elements";
+                Text(count, id: 2).TextColor(theme.MutedText);
             }
 
             using (Within(InspectorSplit(CurrentUi, _split, new InspectorMsg(InspectorAct.Split)).Id(2)))
@@ -491,19 +667,27 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 {
                     TreeRenderer.Render(CurrentUi, _tree, _rows, _count, new InspectorMsg(InspectorAct.Tree))
                         .Id("elements")
-                        .Label("Elements");
+                        .Label("Elements")
+                        .OnPointerMove(_hover, new InspectorMsg(InspectorAct.Hover));
                 }
 
                 using (Column().Id(2).Pad(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars())
                 {
+                    RenderPath(theme);
                     Text(_title).Id(1).Bold().FontSize(theme.FontSize + 3);
                     if (_source != null)
                     {
-                        using (Row().Id(2).Gap(8))
+                        using (Row().Id(2).Gap(8).AlignItems(Align.Center))
                         {
                             InspectorButton(
+                                CurrentUi, "Open in editor", new InspectorMsg(InspectorAct.OpenSource), false, 2)
+                                .Tooltip("GPUCS_EDITOR, a command with {file} and {line}, or VS Code, or the system's");
+                            InspectorButton(
                                 CurrentUi, "Copy source line", new InspectorMsg(InspectorAct.CopySource), false, 1);
-                            InspectorButton(CurrentUi, "Parent", new InspectorMsg(InspectorAct.Parent), false, 2);
+                            if (_status != null)
+                            {
+                                Text(_status, id: 3).TextColor(theme.MutedText).Small();
+                            }
                         }
                     }
 
@@ -516,6 +700,35 @@ public sealed class Inspector : UiApp<InspectorMsg>
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // The elements the selected one is in, root first, each a link to it: Root › Row › Column › Text.
+    private void RenderPath(Theme theme)
+    {
+        if (_path.Count == 0)
+        {
+            return;
+        }
+
+        using (Row(id: 3, role: Role.Group, label: "Path").Gap(4).Wrap().AlignItems(Align.Center))
+        {
+            for (int i = 0; i < _path.Count; i++)
+            {
+                (int id, string label) = _path[i];
+                if (i > 0)
+                {
+                    Text("›", id: 2 * i).TextColor(theme.MutedText).Small().Role(Role.Decoration);
+                }
+
+                Text(label, id: (2 * i) + 1)
+                    .Small()
+                    .TextColor(theme.Accent)
+                    .MaxWidth(220)
+                    .Ellipsis()
+                    .Role(Role.Link)
+                    .OnClick(new InspectorMsg(InspectorAct.Go, id));
             }
         }
     }
@@ -534,39 +747,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 ui.WakeWindows();
                 break;
             case InspectorAct.Tree:
-                int row = _tree.Target;
-                if (row < 0 || row >= _count)
-                {
-                    break;
-                }
-
-                int id = _rowIds[row];
-                switch (_tree.Action)
-                {
-                    case TreeAction.Expand or TreeAction.Collapse:
-                        if (_target.Elements.TryInspect(id, out ElementInfo info))
-                        {
-                            bool open = _tree.Action == TreeAction.Expand;
-                            if (open == (info.Depth < OpenDepth))
-                            {
-                                _toggled.Remove(id);
-                            }
-                            else
-                            {
-                                _toggled.Add(id);
-                            }
-                        }
-
-                        Refresh();
-                        break;
-                    case TreeAction.Select or TreeAction.Activate:
-                        _selected = id;
-                        _target.Elements.Highlight(id);
-                        Describe(_target.Elements);
-                        ui.WakeWindows();
-                        break;
-                }
-
+                TreeChanged(ui);
                 break;
             case InspectorAct.CopySource:
                 if (_source != null)
@@ -575,15 +756,115 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 }
 
                 break;
-            case InspectorAct.Parent:
-                if (_target.Elements.TryInspect(_selected, out ElementInfo self) && self.Parent >= 0)
+            case InspectorAct.OpenSource:
+                if (_sourceFile != null)
                 {
-                    Select(self.Parent);
-                    ui.WakeWindows();
+                    _status = SourceOpener.Open(_sourceFile, _sourceLine);
                 }
 
                 break;
+            case InspectorAct.Go:
+                Select(message.Id);
+                ui.WakeWindows();
+                break;
+            case InspectorAct.Filter:
+                _query = _filter.Text.Trim().ToString();
+                Refresh();
+                break;
+            case InspectorAct.FirstMatch:
+                SelectFirstMatch(ui);
+                break;
+            case InspectorAct.ClearFilter:
+                Filter = "";
+                _reveal = true;
+                Refresh();
+                break;
+            case InspectorAct.Parts:
+                ShowParts = !_showParts;
+                break;
+            case InspectorAct.Hover:
+                HoverChanged(ui);
+                break;
         }
+    }
+
+    private void TreeChanged(UiContext ui)
+    {
+        int row = _tree.Target;
+        if (row < 0 || row >= _count)
+        {
+            return;
+        }
+
+        int id = _rowIds[row];
+        switch (_tree.Action)
+        {
+            case TreeAction.Expand or TreeAction.Collapse:
+                if (_target.Elements.TryInspect(id, out ElementInfo info))
+                {
+                    bool open = _tree.Action == TreeAction.Expand;
+                    if (open == (info.Depth < OpenDepth))
+                    {
+                        _toggled.Remove(id);
+                    }
+                    else
+                    {
+                        _toggled.Add(id);
+                    }
+                }
+
+                Refresh();
+                break;
+            case TreeAction.Select or TreeAction.Activate:
+                _selected = id;
+                _status = null;
+                _target.Elements.Highlight(id);
+                Describe(_target.Elements);
+                ui.WakeWindows();
+                break;
+        }
+    }
+
+    // Enter in the filter: the first row that matches itself, not one only on the way to it.
+    private void SelectFirstMatch(UiContext ui)
+    {
+        IElementInspector elements = _target.Elements;
+        for (int row = 0; row < _count; row++)
+        {
+            if (elements.TryInspect(_rowIds[row], out ElementInfo info) && Matches(in info, _rows[row].Detail))
+            {
+                Select(_rowIds[row]);
+                ui.WakeWindows();
+                return;
+            }
+        }
+    }
+
+    // The pointer over the tree outlines the row's element in the window; leaving it goes back to the selection.
+    private void HoverChanged(UiContext ui)
+    {
+        if (Picking)
+        {
+            return;
+        }
+
+        int id = -1;
+        if (_hover.Inside)
+        {
+            const float ListPad = 4; // the tree's padding above its first row
+            float y = _hover.Point.Y - ListPad + ScrollOffsetOf("elements").Y;
+            int row = (int)MathF.Floor(y / MathF.Max(1, _tree.RowHeight));
+            id = row >= 0 && row < _count ? _rowIds[row] : -1;
+        }
+
+        if (id == _hovered)
+        {
+            return;
+        }
+
+        _hovered = id;
+        _target.Elements.Highlight(id >= 0 ? id : _selected);
+        ui.WakeWindows();
     }
 
     public override void OnClosed(UiContext ui) => _target.InspectorClosed(this);

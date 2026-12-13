@@ -767,8 +767,9 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>Scrolls a <c>Virtualize</c> list (the first element with <paramref name="listKey"/>) so row
-    /// <paramref name="row"/> shows, whether or not that row is realised yet.</summary>
-    public bool RevealRow(string listKey, int row, double now)
+    /// <paramref name="row"/> shows, whether or not that row is realised yet: at the nearer edge, or the middle with
+    /// <paramref name="centred"/>.</summary>
+    public bool RevealRow(string listKey, int row, double now, bool centred = false)
     {
         int node = InnerPart(NodeOfKey(ElementIds.Of(listKey)));
         if (node < 0 || !_nodes[node].Virtual || row < 0 || row >= _nodes[node].VCount)
@@ -776,11 +777,11 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        RevealRowOf(node, row, now);
+        RevealRowOf(node, row, now, centred);
         return true;
     }
 
-    private void RevealRowOf(int list, int row, double now)
+    private void RevealRowOf(int list, int row, double now, bool centred = false)
     {
         // The first and last rows take the list's padding with them: revealing the newest message of a chat goes to
         // the very end, where the list keeps to the end as messages come, not a padding's width short of it.
@@ -807,7 +808,7 @@ public sealed partial class ElementTree<TMsg>
             rect = new RectF(rect.X, rect.Y, rect.Width, rect.Height + node.Layout.Padding.Bottom);
         }
 
-        Send(CompositorCommand.Reveal(list + 1, rect, now));
+        Send(CompositorCommand.Reveal(list + 1, rect, now, centred));
     }
 
     // Keys ---------------------------------------------------------------------------------------------

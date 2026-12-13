@@ -262,4 +262,71 @@ public class InspectorTests
         window.Settle();
         await Assert.That(window.Dump()).Contains("#2 · Render · InspectorTests.cs:" + app.CountLine);
     }
+    // Rows a person reads: what changes from the row above (":42" in the same file), a control's parts folded into its
+    // row, a filter, the pointer over a row outlining its element, a path to click up, and what a screen reader is
+    // told and what the element does.
+    [Test]
+    public async Task TheTreeReadsEasilyAndTheDetailsSayWhatTheElementDoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new InspectedApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        IElementInspector elements = Elements(app);
+        Inspector inspector = app.OpenInspector();
+        host.Settle();
+        HeadlessHost window = host.Windows.First(openWindow => openWindow.Title == "Inspector");
+        window.Settle();
+
+        // The Save button's row gives only its line: its method and file are the Row's above it.
+        int save = ElementAt(host, app, "Save", Role.Button);
+        int row = Find(elements, element => element.SourceLine == app.RowLine && element.Kind == "Row");
+        await Assert.That(window.Dump()).Contains($"Button \\\"Save\\\"  #1 · :{app.SaveLine}");
+        // The checkbox's own parts are counted on its row, not shown, unless asked for.
+        int check = ElementAt(host, app, "Remember", Role.Checkbox);
+        int part = elements.InspectFirstChild(check);
+        await Assert.That(window.Dump()).Contains($"#3 · :{app.CheckLine} · +3 parts");
+        await Assert.That(inspector.RowIds.IndexOf(part)).IsEqualTo(-1);
+        inspector.ShowParts = true;
+        await Assert.That(inspector.RowIds.IndexOf(part) >= 0).IsTrue();
+        inspector.ShowParts = false;
+        // A part picked shows its control's parts, to reach it.
+        inspector.Select(part);
+        await Assert.That(inspector.RowIds.IndexOf(part) >= 0).IsTrue();
+
+        // A filter keeps what matches and the rows on the way to it.
+        inspector.Filter = "remember";
+        await Assert.That(inspector.RowIds.IndexOf(check) >= 0).IsTrue();
+        await Assert.That(inspector.RowIds.IndexOf(save)).IsEqualTo(-1);
+        await Assert.That(inspector.RowIds.IndexOf(row) >= 0).IsTrue();
+        inspector.Filter = $"InspectorTests.cs:{app.SaveLine}";
+        await Assert.That(inspector.RowIds.IndexOf(save) >= 0).IsTrue();
+        inspector.Filter = "";
+        await Assert.That(inspector.RowIds.IndexOf(save) >= 0).IsTrue();
+
+        // The pointer over a row outlines its element; leaving the tree goes back to the selection.
+        window.Settle();
+        RectF tree = window.Find("Elements", Role.Tree).Bounds;
+        int saveRow = inspector.RowIds.IndexOf(save);
+        float rowHeight = Ui<int>.ListRowHeight;
+        window.PointerMove(tree.X + 60, tree.Y + 4 + (saveRow * rowHeight) + (rowHeight / 2));
+        window.Settle();
+        await Assert.That(inspector.Hovered).IsEqualTo(save);
+        window.PointerMove(tree.Right + 100, tree.Y + 10);
+        window.Settle();
+        await Assert.That(inspector.Hovered).IsEqualTo(-1);
+
+        // Its details: the path to it, what a screen reader is told, what it does.
+        inspector.Select(save);
+        window.Settle();
+        await Assert.That(string.Join(" › ", inspector.Path.Select(step => step.Label))).IsEqualTo("Root › Row");
+        var details = inspector.Details.ToLookup(detail => detail.Name, detail => detail.Value);
+        await Assert.That(details["Screen reader"].Single()).IsEqualTo("button \"Save\" focusable id=1");
+        await Assert.That(details["Action"].First()).StartsWith("click, Space or Enter → ");
+        // A step of the path goes up to it.
+        window.Click("Row", Role.Link);
+        window.Settle();
+        await Assert.That(inspector.Selected).IsEqualTo(row);
+    }
 }
