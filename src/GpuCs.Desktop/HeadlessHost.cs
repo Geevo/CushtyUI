@@ -1394,8 +1394,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Settle();
     }
 
-    /// <summary>Presses the left button at (x, y) (after moving there), and pumps.</summary>
-    public void PointerDown(float x, float y)
+    /// <summary>
+    /// Presses the left button at (x, y) (after moving there), and pumps; <paramref name="clicks"/> 3 is the press of a
+    /// triple click, held to drag.
+    /// </summary>
+    public void PointerDown(float x, float y, byte clicks = 1)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
         Post(new PlatformEvent
@@ -1404,7 +1407,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             Button = PointerButton.Left,
             X = x,
             Y = y,
-            Clicks = 1,
+            Clicks = clicks,
         });
         Pump();
     }

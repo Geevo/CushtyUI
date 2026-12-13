@@ -6927,7 +6927,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         // Keep the caret visible: in the field itself once its height is bounded, else in a scroll container round it.
-        if (editor.Multiline && (!node.HasSentCaret || node.SentCaret != caretRect))
+        if (editor.Multiline && !_holdReveal && (!node.HasSentCaret || node.SentCaret != caretRect))
         {
             for (int scroller = index; scroller >= 0; scroller = _nodes[scroller].Parent)
             {
@@ -7099,8 +7099,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// Pointer pressed over <paramref name="hitVisualId"/>: inside a text field it focuses the field and
-    /// places the caret (Shift extends the selection, a double click selects a word, a triple click
-    /// everything); holding and dragging then extends the selection. Returns true if a field took the press.
+    /// places the caret (Shift extends the selection, a double click selects a word, a triple click the line in a
+    /// multiline field and everything in a single-line one); holding and dragging then extends the selection, by lines
+    /// after a triple click. Returns true if a field took the press.
     /// </summary>
     public bool EditorPointerDown(
         int hitVisualId,
@@ -7126,9 +7127,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ClearTextSelection();
         TextEditor editor = _editors[node]!;
+        // A press is where the pointer is, in view: nothing scrolls to the caret, neither where focus finds it (the
+        // end of a document just set) nor where the press puts it (after a line's break, on a line out of view).
+        _holdReveal = true;
         SetFocus(node);
         int index = EditorIndexAt(node, x, y, snapshot);
-        if (clicks >= 3)
+        _selectingLines = false;
+        if (clicks >= 3 && editor.Multiline && !_nodes[node].Masked)
+        {
+            // The line, through its line break, as code editors do; dragging on takes whole lines.
+            (int start, int end) = LineAround(editor.Text, index);
+            editor.Select(start, end);
+            _lineAnchor = (start, end);
+            _selectingLines = true;
+            _selecting = node;
+        }
+        else if (clicks >= 3)
         {
             editor.SelectAll();
         }
@@ -7151,7 +7165,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _stickyX = float.NaN;
         SyncEditor(node);
+        _holdReveal = false;
         return true;
+    }
+
+    // A triple click's drag: it extends by whole lines from the line it began on, (start, end) of it.
+    private bool _selectingLines;
+    private (int Start, int End) _lineAnchor;
+
+    // The next sync of a field's caret doesn't scroll to it.
+    private bool _holdReveal;
+
+    // The line of text round an index: from just after the line break before it to just after the one ending it, or
+    // to the text's end on the last line.
+    private static (int Start, int End) LineAround(ReadOnlySpan<char> text, int index)
+    {
+        index = Math.Clamp(index, 0, text.Length);
+        int start = index == 0 ? 0 : text[..index].LastIndexOf('\n') + 1;
+        int end = text[index..].IndexOf('\n');
+        return (start, end < 0 ? text.Length : index + end + 1);
     }
 
     /// <summary>
@@ -7184,7 +7216,26 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         LastCommands = 0;
-        _editors[node]!.MoveTo(EditorIndexAt(node, x, y, snapshot), extend: true);
+        TextEditor editor = _editors[node]!;
+        int index = EditorIndexAt(node, x, y, snapshot);
+        if (_selectingLines)
+        {
+            // Whole lines: from the first line's start down to the pointer's line's end, or up to its start.
+            (int start, int end) = LineAround(editor.Text, index);
+            if (start >= _lineAnchor.Start)
+            {
+                editor.Select(_lineAnchor.Start, end);
+            }
+            else
+            {
+                editor.Select(_lineAnchor.End, start);
+            }
+        }
+        else
+        {
+            editor.MoveTo(index, extend: true);
+        }
+
         SyncEditor(node);
         return true;
     }
