@@ -234,7 +234,8 @@ means the dialog's element (`click "Refund" button`).
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight), a code
   editor with `.TextColors(runs, colours)` (`StyledRun(start, length, look)`, look an index into the colours),
   `.TextMarks(marks)` (`TextMark(start, length, NoticeKind.Warning)`, a wavy line in that colour),
-  `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping);
+  `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
+  and copy but not edit (a code viewer);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
   `ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
   that command (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);

@@ -687,7 +687,12 @@ public sealed unsafe partial class AtSpiBridge
 
                 break;
             case Role.TextField or Role.SpinButton or Role.PasswordText:
-                states |= Bit(Editable) | Bit(node.MultiLine ? MultiLine : SingleLine) | Bit(SelectableText);
+                states |= Bit(node.MultiLine ? MultiLine : SingleLine) | Bit(SelectableText);
+                if (!node.Is(SemanticState.ReadOnly))
+                {
+                    states |= Bit(Editable);
+                }
+
                 break;
             case Role.Slider:
                 states |= Bit(Horizontal);

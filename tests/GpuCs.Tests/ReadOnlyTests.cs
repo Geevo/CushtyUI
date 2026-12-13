@@ -52,4 +52,59 @@ public class ReadOnlyTests
         await Assert.That(Tick("Archived")).IsNotEqualTo(Tick("Shipped"));
         await Assert.That(host.Check()).IsEmpty();
     }
+
+    // A field showing code to read had no read-only form: Disabled() took selection, copying and scrolling with the
+    // edits. ReadOnly() on a field keeps it focusable, selectable, copyable and scrollable, its line numbers left out
+    // of what is copied, and its editor refuses every edit: typing, Backspace, Delete, Enter, paste, cut, undo and a
+    // drop.
+    [Test]
+    public async Task AReadOnlyFieldIsSelectedAndCopiedButNotEdited()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var code = new TextEditor { Multiline = true };
+        string text = string.Join("\n", Enumerable.Range(1, 40).Select(line => $"let value{line} = {line};"));
+        code.SetText(text);
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(16);
+            ui.TextField(code, "Code").Size(300, 150).LineNumbers().Label("Code").ReadOnly();
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        SemanticNode field = host.Find("Code", Role.TextField);
+        await Assert.That(field.Is(SemanticState.ReadOnly)).IsTrue();
+        await Assert.That(field.Is(SemanticState.Disabled)).IsFalse();
+
+        // Selected and copied: a triple click takes line 2, Ctrl+C copies it without its number.
+        RectF bounds = field.Bounds;
+        float second = bounds.Y + 6 + 26;
+        host.Click(bounds.X + 80, second);
+        host.Click(bounds.X + 80, second, clicks: 2);
+        host.Click(bounds.X + 80, second, clicks: 3);
+        host.Settle();
+        await Assert.That(app.Tree.FocusedVisualId).IsEqualTo(field.VisualId);
+        host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo("let value2 = 2;\n");
+
+        // Not edited, by any key, a paste, a cut, undo or a drop.
+        host.Type("x");
+        host.Key(Keys.Backspace);
+        host.Key(Keys.Delete);
+        host.Key(Keys.Enter);
+        host.Key('v', KeyModifiers.Ctrl);
+        host.Key('x', KeyModifiers.Ctrl);
+        host.Key('z', KeyModifiers.Ctrl);
+        host.DropText(bounds.X + 80, second, "dropped");
+        host.Settle();
+        await Assert.That(code.Text.ToString()).IsEqualTo(text);
+
+        // Scrolled by the wheel, and by the keys that move the caret.
+        host.Wheel(bounds.Center.X, bounds.Center.Y, 0, 200);
+        host.Settle();
+        host.Snapshot.TryGetScrollOffset(field.VisualId, out System.Numerics.Vector2 offset);
+        await Assert.That(offset.Y).IsGreaterThan(100f);
+        host.Key(Keys.End, KeyModifiers.Ctrl);
+        await Assert.That(code.Caret).IsEqualTo(text.Length);
+        await Assert.That(host.Check()).IsEmpty();
+    }
 }

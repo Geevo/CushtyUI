@@ -116,7 +116,9 @@ public sealed class TextEditor(int capacity = 64)
     /// </summary>
     public void ReplaceSpelling(in Misspelling misspelling, string replacement)
     {
-        if (misspelling.End > _length || !Text[misspelling.Start..misspelling.End].SequenceEqual(misspelling.Word))
+        if (ReadOnly
+            || misspelling.End > _length
+            || !Text[misspelling.Start..misspelling.End].SequenceEqual(misspelling.Word))
         {
             return;
         }
@@ -144,6 +146,13 @@ public sealed class TextEditor(int capacity = 64)
     /// Newlines are kept (Enter inserts one). Single-line fields turn pasted line breaks into spaces.
     /// </summary>
     public bool Multiline { get; set; }
+
+    /// <summary>
+    /// The field showing it is <c>ReadOnly()</c>: typing, pasting, cutting, deleting, undo and redo, a composition
+    /// and a spelling fix change nothing, where moving, selecting and copying still work. <see cref="SetText"/> still
+    /// sets the text, as the app's own.
+    /// </summary>
+    internal bool ReadOnly { get; set; }
 
     /// <summary>
     /// In a <see cref="Multiline"/> editor, Enter is the app's (its <c>OnKey</c>: send a message, run a command) and
@@ -519,6 +528,11 @@ public sealed class TextEditor(int capacity = 64)
     /// <summary>Types <paramref name="text"/> over the selection. Consecutive typing undoes word by word.</summary>
     public void Insert(ReadOnlySpan<char> text)
     {
+        if (ReadOnly)
+        {
+            return;
+        }
+
         if (Filter != TextFilter.None && text.Length > 0)
         {
             Span<char> kept = text.Length <= 256 ? stackalloc char[text.Length] : new char[text.Length];
@@ -583,6 +597,11 @@ public sealed class TextEditor(int capacity = 64)
     /// </summary>
     public void DeleteBackward(bool word = false)
     {
+        if (ReadOnly)
+        {
+            return;
+        }
+
         if (HasSelection)
         {
             Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false);
@@ -601,6 +620,11 @@ public sealed class TextEditor(int capacity = 64)
     /// <summary>Delete: deletes the selection, else the character (or word) after the caret.</summary>
     public void DeleteForward(bool word = false)
     {
+        if (ReadOnly)
+        {
+            return;
+        }
+
         if (HasSelection)
         {
             Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: false);
@@ -621,6 +645,11 @@ public sealed class TextEditor(int capacity = 64)
     /// </summary>
     public void SetPreedit(ReadOnlySpan<char> text, int cursor)
     {
+        if (ReadOnly && !text.IsEmpty)
+        {
+            return;
+        }
+
         if (text.SequenceEqual(Preedit) && cursor == PreeditCursor)
         {
             return;
@@ -778,7 +807,7 @@ public sealed class TextEditor(int capacity = 64)
 
     public bool Undo()
     {
-        if (!CanUndo)
+        if (ReadOnly || !CanUndo)
         {
             return false;
         }
@@ -795,7 +824,7 @@ public sealed class TextEditor(int capacity = 64)
 
     public bool Redo()
     {
-        if (!CanRedo)
+        if (ReadOnly || !CanRedo)
         {
             return false;
         }

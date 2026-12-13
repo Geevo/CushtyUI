@@ -1079,7 +1079,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // inert and read-only take no input, as disabled does, but aren't dimmed
         bool turnedOff = desc.Disabled || parentDisabled || inert;
         bool readOnly = !turnedOff && (desc.ReadOnly || parentReadOnly);
-        bool disabled = turnedOff || readOnly;
+        // A read-only text field still takes the pointer and keys: it is selected, scrolled and copied from, and its
+        // editor refuses the edits.
+        bool disabled = turnedOff || (readOnly && desc.Editor == null);
         // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
         bool snap = desc.Snap || desc.Follow;
         bool own = desc.Animated || (parentOwn && !snap);
@@ -1421,6 +1423,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
             _editors[index] = desc.Editor;
+            if (desc.Editor != null)
+            {
+                desc.Editor.ReadOnly = readOnly;
+            }
+
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
             SetTextColors(index, ref desc);
             SetTextMarks(index, ref desc);
@@ -1636,7 +1643,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // place: they move by default only when rows came or went (rowMotion), which a scroll never does.
             bool childAnimated = desc.Virtual ? own || rowMotion : animated;
             Reconcile(
-                items, childItem, existing, childAnimated, own, spring, childClip, disabled, inert, noHit, readOnly);
+                items, childItem, existing, childAnimated, own, spring, childClip, turnedOff, inert, noHit, readOnly);
         }
 
         if (prev < 0)
