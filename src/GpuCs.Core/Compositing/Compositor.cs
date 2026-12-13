@@ -4962,6 +4962,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             ? (int)_glyphs[_visuals[index].GlyphStart + glyph].Ink - 1
             : -1;
 
+    /// <summary>Where a text visual's glyph was sent, in its own space.</summary>
+    internal System.Numerics.Vector2 GetGlyphAt(int visualId, int glyph) =>
+        _indexById.TryGetValue(visualId, out int index) && glyph < _visuals[index].GlyphFill
+            ? new(_glyphs[_visuals[index].GlyphStart + glyph].X, _glyphs[_visuals[index].GlyphStart + glyph].Y)
+            : default;
+
     public (int Count, int Font, float Size) GetTextRun(int visualId) =>
         _indexById.TryGetValue(visualId, out int index)
             ? (_visuals[index].GlyphFill, _visuals[index].Font, _visuals[index].FontSize)

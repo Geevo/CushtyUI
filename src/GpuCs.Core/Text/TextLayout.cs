@@ -226,6 +226,23 @@ public sealed class TextLayout
         }
 
         bool textChanged = !Text.SequenceEqual(text);
+        int fonts = Volatile.Read(ref s_fontsGeneration);
+        // An edit to text shaped as it is now (a field typed in): only the paragraphs it touched are shaped again.
+        bool inPlace = textChanged && !runsChanged && _runCount == 0 && Style == style && _paragraphCount > 0
+            && fonts == _fontsGeneration;
+        int oldLength = _textLength;
+        int same = inPlace ? Text.CommonPrefixLength(text) : 0;
+        int sameAtEnd = 0;
+        if (inPlace)
+        {
+            int most = Math.Min(oldLength, text.Length) - same;
+            ReadOnlySpan<char> before = Text;
+            while (sameAtEnd < most && before[oldLength - 1 - sameAtEnd] == text[text.Length - 1 - sameAtEnd])
+            {
+                sameAtEnd++;
+            }
+        }
+
         if (textChanged)
         {
             if (_text.Length < text.Length)
@@ -237,12 +254,15 @@ public sealed class TextLayout
             _textLength = text.Length;
             if (_breaks.Length < text.Length)
             {
-                _breaks = new byte[_text.Length];
+                Array.Resize(ref _breaks, _text.Length); // what's kept of the text keeps its breaks
             }
         }
 
-        int fonts = Volatile.Read(ref s_fontsGeneration);
-        if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration)
+        if (inPlace)
+        {
+            ReshapeEdit(shaper, same, oldLength - sameAtEnd, text.Length - oldLength);
+        }
+        else if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration)
         {
             _fontsGeneration = fonts;
             if (Style.Font != style.Font || Style.Size != style.Size)
@@ -278,6 +298,7 @@ public sealed class TextLayout
     {
         FontMetrics metrics = shaper.GetMetrics(Style.Font, Style.Size);
         _shapedCount = _paragraphCount = 0;
+        ShapedLast = 0;
         MaxContentWidth = 0;
         _tabFont = -1;
         _slotFont[0] = Style.Font.Value;
@@ -364,6 +385,116 @@ public sealed class TextLayout
 
     private ITextShaper? _shaper;
 
+    private ShapedGlyph[] _tailGlyphs = [];
+    private Paragraph[] _tailParagraphs = [];
+
+    /// <summary>
+    /// Shapes again only the paragraphs an edit touched: the old text from <paramref name="from"/> to
+    /// <paramref name="to"/> was replaced, the text growing by <paramref name="delta"/>. The paragraphs before keep
+    /// their glyphs; those after keep theirs, moved along by the characters and glyphs the edit added or took away.
+    /// </summary>
+    private void ReshapeEdit(ITextShaper shaper, int from, int to, int delta)
+    {
+        int first = ParagraphHolding(from);
+        int last = ParagraphHolding(to);
+        int tailStart = last + 1 < _paragraphCount ? _paragraphs[last + 1].Start : _shapedCount;
+        int tailGlyphs = _shapedCount - tailStart;
+        int tailParagraphs = _paragraphCount - last - 1;
+        if (_tailGlyphs.Length < tailGlyphs)
+        {
+            _tailGlyphs = new ShapedGlyph[GrowTo(_tailGlyphs.Length, tailGlyphs)];
+        }
+
+        if (_tailParagraphs.Length < tailParagraphs)
+        {
+            _tailParagraphs = new Paragraph[Math.Max(tailParagraphs, _tailParagraphs.Length * 2)];
+        }
+
+        Array.Copy(_shaped, tailStart, _tailGlyphs, 0, tailGlyphs);
+        Array.Copy(_paragraphs, last + 1, _tailParagraphs, 0, tailParagraphs);
+        int oldEnd = _paragraphs[last].CharEnd;
+        int tailChars = tailParagraphs > 0 ? _textLength - (_tailParagraphs[0].CharStart + delta) : 0;
+        if (tailChars > 0)
+        {
+            Array.Copy(_breaks, _tailParagraphs[0].CharStart, _breaks, _tailParagraphs[0].CharStart + delta, tailChars);
+        }
+
+        _shapedCount = _paragraphs[first].Start;
+        _paragraphCount = first;
+        ShapedLast = 0;
+        _shaper = shaper;
+        ReadOnlySpan<char> all = Text;
+        int paraStart = _paragraphs[first].CharStart;
+        int regionEnd = oldEnd + delta;
+        while (true)
+        {
+            int newline = all[paraStart..regionEnd].IndexOf('\n');
+            int paraEnd = newline < 0 ? regionEnd : paraStart + newline;
+            ShapeParagraph(shaper, all, paraStart, paraEnd);
+            if (newline < 0)
+            {
+                break;
+            }
+
+            paraStart = paraEnd + 1;
+        }
+
+        _shaper = null;
+        int glyphShift = _shapedCount - tailStart;
+        if (_shapedCount + tailGlyphs > _shaped.Length)
+        {
+            Array.Resize(ref _shaped, GrowTo(_shaped.Length, _shapedCount + tailGlyphs));
+        }
+
+        for (int i = 0; i < tailGlyphs; i++)
+        {
+            ShapedGlyph glyph = _tailGlyphs[i];
+            glyph.Cluster += delta;
+            _shaped[_shapedCount++] = glyph;
+        }
+
+        if (_paragraphCount + tailParagraphs > _paragraphs.Length)
+        {
+            Array.Resize(ref _paragraphs, Math.Max(_paragraphCount + tailParagraphs, _paragraphs.Length * 2));
+        }
+
+        for (int i = 0; i < tailParagraphs; i++)
+        {
+            Paragraph paragraph = _tailParagraphs[i];
+            paragraph.Start += glyphShift;
+            paragraph.CharStart += delta;
+            paragraph.CharEnd += delta;
+            _paragraphs[_paragraphCount++] = paragraph;
+        }
+
+        MaxContentWidth = 0;
+        for (int i = 0; i < _paragraphCount; i++)
+        {
+            MaxContentWidth = MathF.Max(MaxContentWidth, _paragraphs[i].Width);
+        }
+    }
+
+    // The paragraph a character index falls in, its line break counted as its own.
+    private int ParagraphHolding(int index)
+    {
+        int low = 0;
+        int high = _paragraphCount - 1;
+        while (low < high)
+        {
+            int middle = (low + high + 1) >>> 1;
+            if (_paragraphs[middle].CharStart <= index)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return low;
+    }
+
     // The metrics slot of a glyph's font and size, added on first use (shaping time only).
     private int Slot(int font, float size)
     {
@@ -391,8 +522,12 @@ public sealed class TextLayout
         return _slotCount++;
     }
 
+    /// <summary>How many paragraphs the last layout shaped (tests: an edit shapes those it touched).</summary>
+    internal int ShapedLast { get; private set; }
+
     private void ShapeParagraph(ITextShaper shaper, ReadOnlySpan<char> all, int start, int end)
     {
+        ShapedLast++;
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
         int count;
@@ -1010,18 +1145,23 @@ public sealed class TextLayout
     /// <summary>The line at height <paramref name="y"/> (layout coordinates), clamped to the first and last.</summary>
     public int LineAt(float y)
     {
-        int line = 0;
-        for (int next = 1; next < LineCount; next++)
+        // The last line whose top is at or above y: a document's lines are searched, not walked.
+        int low = 0;
+        int high = Math.Max(0, LineCount - 1);
+        while (low < high)
         {
-            if (_lines[next].Top > y)
+            int middle = (low + high + 1) >>> 1;
+            if (_lines[middle].Top <= y)
             {
-                break;
+                low = middle;
             }
-
-            line = next;
+            else
+            {
+                high = middle - 1;
+            }
         }
 
-        return line;
+        return low;
     }
 
     /// <summary>

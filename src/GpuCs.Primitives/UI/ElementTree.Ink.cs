@@ -161,12 +161,12 @@ public sealed partial class ElementTree<TMsg>
         return start == 0 || (start <= layout.Text.Length && layout.Text[start - 1] == '\n');
     }
 
-    // The glyphs the numbers take: one a digit of each line's number.
-    private static int NumberGlyphCount(TextLayout layout)
+    // The glyphs the numbers of layout lines [first, end) take: one a digit of each line's number.
+    private static int NumberGlyphCount(TextLayout layout, int first, int end)
     {
         int glyphs = 0;
-        int number = 0;
-        for (int line = 0; line < layout.LineCount; line++)
+        int number = LinesBefore(layout, first);
+        for (int line = first; line < end; line++)
         {
             if (StartsLine(layout, line))
             {
@@ -177,17 +177,32 @@ public sealed partial class ElementTree<TMsg>
         return glyphs;
     }
 
+    // How many lines of the text begin before layout line `line`.
+    private static int LinesBefore(TextLayout layout, int line)
+    {
+        int lines = 0;
+        for (int before = 0; before < line; before++)
+        {
+            if (StartsLine(layout, before))
+            {
+                lines++;
+            }
+        }
+
+        return lines;
+    }
+
     /// <summary>
     /// Sends a field's placed glyphs, each in its run's colour, with each line's number before its text when it
     /// numbers them.
     /// </summary>
-    private void SendFieldGlyphs(int index, TextLayout layout, int count, Vector4 box, int caretLine)
+    private void SendFieldGlyphs(
+        int index, TextLayout layout, int count, Vector4 box, int caretLine, int firstLine, int endLine)
     {
         ref Node node = ref _nodes[index];
         bool numbers = node.NumberGutter > 0;
         bool inked = node.ColorRuns is { Count: > 0 } && node.InkCount > 0 && !node.ShowsPlaceholder;
         TextEditor? editor = _editors[index];
-        int lines = numbers ? layout.LineCount : 1;
         float dy = layout.PlaceOffsetY(box.W);
         int muted = PackInk(_theme.MutedText);
         int accent = PackInk(_theme.Accent);
@@ -196,11 +211,11 @@ public sealed partial class ElementTree<TMsg>
             EnsureDigits(layout.Style.Font, layout.Style.Size);
         }
 
-        int from = 0;
-        int number = 0;
-        for (int line = 0; line < lines; line++)
+        int from = firstLine == 0 ? 0 : _lineEnds![firstLine - 1];
+        int number = numbers ? LinesBefore(layout, firstLine) : 0;
+        for (int line = firstLine; line < endLine; line++)
         {
-            int to = numbers ? _lineEnds![line] : count;
+            int to = line == layout.LineCount - 1 ? count : _lineEnds![line];
             if (numbers && StartsLine(layout, line))
             {
                 int ink = line == caretLine ? accent : muted;

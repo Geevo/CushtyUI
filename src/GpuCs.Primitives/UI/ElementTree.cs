@@ -188,6 +188,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentInkHash;
         public float NumberGutter;      // LineNumbers(): the gutter's width, in the padding at the left
         public int SentCaretLine;       // the line whose number was sent in the accent colour
+        public bool Banded;             // a long field sends the lines near what's shown, BandTop to BandBottom
+        public bool BandStale;          // scrolled past them: sent again at the next layout
+        public float BandTop, BandBottom;
         public int SpellHash;           // the squiggles sent on this text's visual (0: none)
         public int MatchHash;           // the find highlights sent on this text's visual (0: none)
         public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
@@ -2584,10 +2587,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && node.SentTextVersion == node.TextVersion
             && node.SentTextBox == box
             && node.SentInkHash == node.InkHash
-            && node.SentCaretLine == caretLine)
+            && node.SentCaretLine == caretLine
+            && !node.BandStale)
         {
             return;
         }
+
+        node.BandStale = false;
 
         node.SentInkHash = node.InkHash;
         node.SentCaretLine = caretLine;
@@ -2609,9 +2615,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
         TextStyle style = layout.Style;
         bool clip = _editors[index] != null;
-        int numbers = node.NumberGutter > 0 ? NumberGlyphCount(layout) : 0;
-        Send(CompositorCommand.Text(index + 1, count + numbers, style.Font.Value, style.Size, _now, clip: clip));
-        SendFieldGlyphs(index, layout, count, box, caretLine);
+        (int firstLine, int endLine) = FieldBand(index, layout);
+        int from = firstLine == 0 ? 0 : _lineEnds![firstLine - 1];
+        int to = endLine == 0 ? 0 : _lineEnds![endLine - 1];
+        if (endLine == layout.LineCount)
+        {
+            to = count;
+        }
+
+        int numbers = node.NumberGutter > 0 ? NumberGlyphCount(layout, firstLine, endLine) : 0;
+        Send(CompositorCommand.Text(index + 1, to - from + numbers, style.Font.Value, style.Size, _now, clip: clip));
+        SendFieldGlyphs(index, layout, count, box, caretLine, firstLine, endLine);
 
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
@@ -4606,7 +4620,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
             }
 
-            return SectionsStale;
+            return SectionsStale || FieldBandsStale;
         }
     }
 
@@ -4638,6 +4652,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         // A table scrolled near its end within the rows it has (no new window, so no layout) asks for more here.
         AskForMoreRows();
+        CheckFieldBands();
         foreach (int watcher in _scrollWatchers)
         {
             ref Node node = ref _nodes[watcher];
