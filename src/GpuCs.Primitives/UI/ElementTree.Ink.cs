@@ -6,8 +6,9 @@ namespace GpuCs.UI;
 
 // A text field's own colours and line numbers: TextColors() colours stretches of its text, and LineNumbers() numbers
 // its lines in a gutter at its left. Both are drawn in the field's one run of glyphs, each glyph sent with its colour
-// (from the character it came from, so a right-to-left line is coloured as it reads), the numbers before each line's
-// text: they scroll and clip with it, and nothing is laid out or drawn twice.
+// (from the character it came from, so a right-to-left line is coloured as it reads), the numbers after the text: they
+// scroll down with it and clip with it, but stay in their gutter as a long line not wrapped scrolls across, and nothing
+// is laid out or drawn twice.
 public sealed partial class ElementTree<TMsg>
 {
     // Between a line's number and its text (logical px).
@@ -212,29 +213,41 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int from = firstLine == 0 ? 0 : _lineEnds![firstLine - 1];
-        int number = numbers ? LinesBefore(layout, firstLine) : 0;
-        for (int line = firstLine; line < endLine; line++)
+        int to = endLine == layout.LineCount ? count : _lineEnds![endLine - 1];
+        for (int i = from; i < to; i++)
         {
-            int to = line == layout.LineCount - 1 ? count : _lineEnds![line];
-            if (numbers && StartsLine(layout, line))
-            {
-                int ink = line == caretLine ? accent : muted;
-                SendNumber(index, ++number, box.X - NumberGap, box.Y + layout.Lines[line].Baseline + dy, ink);
-            }
+            ref LayoutGlyph glyph = ref _placed[i];
+            int ink = inked ? InkAt(index, editor!, glyph.Cluster) : -1;
+            Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now, ink));
+        }
 
-            for (int i = from; i < to; i++)
+        int pinned = 0;
+        if (numbers)
+        {
+            int number = LinesBefore(layout, firstLine);
+            for (int line = firstLine; line < endLine; line++)
             {
-                ref LayoutGlyph glyph = ref _placed[i];
-                int ink = inked ? InkAt(index, editor!, glyph.Cluster) : -1;
-                Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now, ink));
+                if (StartsLine(layout, line))
+                {
+                    int ink = line == caretLine ? accent : muted;
+                    float baseline = box.Y + layout.Lines[line].Baseline + dy;
+                    pinned += SendNumber(index, ++number, box.X - NumberGap, baseline, ink);
+                }
             }
+        }
 
-            from = to;
+        if (pinned > 0 || node.SentPinned > 0)
+        {
+            // Held still across: the text scrolling under them is clipped halfway across the gap, so a caret at a
+            // line's start still shows.
+            var held = new Vector4(pinned, box.X - (NumberGap / 2), 0, 0);
+            Send(CompositorCommand.Set(index + 1, VisualProperty.PinnedGlyphs, held, _now));
+            node.SentPinned = pinned;
         }
     }
 
-    // A line's number, its digits right-aligned to end at the right edge given.
-    private void SendNumber(int index, int number, float right, float baseline, int ink)
+    // A line's number, its digits right-aligned to end at the right edge given; how many glyphs it took.
+    private int SendNumber(int index, int number, float right, float baseline, int ink)
     {
         int digits = DigitCount(number);
         float x = right;
@@ -245,6 +258,8 @@ public sealed partial class ElementTree<TMsg>
             x -= _digitAdvances[digit];
             Send(CompositorCommand.Glyph(index + 1, _digitGlyphs[digit], x, baseline, _now, ink));
         }
+
+        return digits;
     }
 
     /// <summary>

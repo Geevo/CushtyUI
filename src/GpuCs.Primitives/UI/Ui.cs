@@ -3570,12 +3570,23 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Text wraps at spaces to the element's width or max width. On a row or column, which has no text of its own, its
     /// items wrap onto more lines, as <see cref="WrapItems"/>: <c>ui.Row().Gap(8).Wrap()</c> is a row of chips that
-    /// wraps.
+    /// wraps. A multiline text field wraps by default; <c>Wrap(false)</c> scrolls its long lines across instead, its
+    /// width not widened by them, the caret kept in view and line numbers kept at its left.
     /// </summary>
     public Element<TMsg> Wrap(bool wrap = true)
     {
         ref ElementDesc<TMsg> desc = ref TextDesc;
-        if (desc.HasText || desc.IsParagraph)
+        if (desc.Editor is { Multiline: true })
+        {
+            desc.Text.Wrap = wrap;
+            desc.Layout.Scroll = wrap ? ScrollMode.Vertical : ScrollMode.Both;
+            if (!wrap)
+            {
+                desc.Layout.MinWidth = 0;
+                desc.Layout.MinWidthGiven = true;
+            }
+        }
+        else if (desc.HasText || desc.IsParagraph)
         {
             desc.Text.Wrap = wrap;
         }

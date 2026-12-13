@@ -91,19 +91,17 @@ public class FieldColorsTests
         await Assert.That(CaretAt(host).X).IsGreaterThan(caretPlain.X + 12);
         await Assert.That(host.Find("Code", Role.TextField).Value).IsEqualTo(source);
 
-        // The numbers come before their lines' text: line 1's first, line 2's after line 1's glyphs, and so on.
-        int second = 1 + layout.Lines[0].Count;
-        int lastLine = layout.LineCount - 1;
-        int third = 2 + layout.Lines[lastLine].Start;
+        // The numbers come after the text, line 1's first: the run's last three glyphs, one digit each.
+        int first = glyphs - 3, second = glyphs - 2, third = glyphs - 1;
         int Ink(int glyph) => host.Compositor.GetGlyphInk(visual, glyph);
         int accentInk = Pack(accent), mutedInk = Pack(muted);
         await Assert.That(code.Caret).IsEqualTo(source.Length);
-        await Assert.That((Ink(0), Ink(second), Ink(third))).IsEqualTo((mutedInk, mutedInk, accentInk));
-        await Assert.That(Ink(1)).IsEqualTo(-1);
+        await Assert.That((Ink(first), Ink(second), Ink(third))).IsEqualTo((mutedInk, mutedInk, accentInk));
+        await Assert.That(Ink(0)).IsEqualTo(-1);
 
         host.Key(Keys.Home, KeyModifiers.Ctrl);
         host.Settle();
-        await Assert.That((Ink(0), Ink(second), Ink(third))).IsEqualTo((accentInk, mutedInk, mutedInk));
+        await Assert.That((Ink(first), Ink(second), Ink(third))).IsEqualTo((accentInk, mutedInk, mutedInk));
         await Assert.That(host.Check()).IsEmpty();
     }
 

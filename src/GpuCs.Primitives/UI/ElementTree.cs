@@ -188,6 +188,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentInkHash;
         public float NumberGutter;      // LineNumbers(): the gutter's width, in the padding at the left
         public int SentCaretLine;       // the line whose number was sent in the accent colour
+        public int SentPinned;          // the numbers last sent held still across its scroll, after its text
         public bool Banded;             // a long field sends the lines near what's shown, BandTop to BandBottom
         public bool BandStale;          // scrolled past them: sent again at the next layout
         public float BandTop, BandBottom;
@@ -5116,6 +5117,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_editors[index] != null && _texts[index] is { } text) // a multi-line field: its own text is what scrolls
         {
             bottom = MathF.Max(bottom, node.Rect.Y + node.Layout.Padding.Top + text.Height);
+            // Not wrapped, as wide as its longest line, and the caret after it.
+            right = MathF.Max(right, node.Rect.X + node.Layout.Padding.Left + text.Width + (1 / PixelScale));
         }
 
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
@@ -6935,7 +6938,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
                 RectF origin = _nodes[scroller].Rect;
                 float x = node.SentRect.X + caretRect.X - origin.X, y = node.SentRect.Y + caretRect.Y - origin.Y;
-                Send(CompositorCommand.Reveal(scroller + 1, new RectF(x - 4, y - 4, 8, lineHeight + 8), _now));
+                var shown = new RectF(x - 4, y - 4, 8, lineHeight + 8);
+                if (scroller == index)
+                {
+                    // In the field itself, with its padding round it: not under its line numbers or a bar, and its
+                    // first line shown is scrolled to the top.
+                    shown = new RectF(
+                        x - style.Padding.Left,
+                        y - style.Padding.Top,
+                        style.Padding.Horizontal,
+                        lineHeight + style.Padding.Vertical);
+                }
+
+                Send(CompositorCommand.Reveal(scroller + 1, shown, _now));
                 break;
             }
         }
@@ -7073,6 +7088,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && snapshot != null
             && snapshot.TryGetScrollOffset(index + 1, out Vector2 scrolled))
         {
+            localX += scrolled.X;
             localY += scrolled.Y;
         }
 

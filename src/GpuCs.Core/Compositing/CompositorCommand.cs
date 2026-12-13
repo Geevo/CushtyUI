@@ -245,6 +245,12 @@ public enum VisualProperty : byte
     /// settle. Set at once.
     /// </summary>
     Reveal,
+    /// <summary>
+    /// A text field's line numbers: x glyphs at the end of its run go down with its scroll but not across, and what
+    /// does scroll across (its text, caret and marks) is clipped short of y logical px from its left, the gutter they
+    /// stay in. x = 0: none. Set at once.
+    /// </summary>
+    PinnedGlyphs,
     /// <summary>Drop shadow geometry: offset x, offset y, blur radius, spread (logical px).</summary>
     Shadow,
     /// <summary>Drop shadow r, g, b, a (alpha 0 = none).</summary>

@@ -317,6 +317,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         public bool Overscrolled;
         public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
         public bool Reveal;             // clipped, with what it holds, to its bounds while they spring
+        public int PinnedGlyphs;        // the glyphs at the end of its run held still across its scroll (line numbers)
+        public float PinnedEdge;        // from its left: what scrolls across is clipped short of it
         public Vector2 ScrollExtent;
         public float ScrollOrigin;      // SetScrollRange: where the content starts in a longer document
         public float ScrollDocument;    // and the document's height, for the scrollbar; 0 for none
@@ -1515,6 +1517,14 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         if (command.Property == VisualProperty.Reveal)
         {
             visual.Reveal = command.Value.X != 0;
+            return;
+        }
+
+        if (command.Property == VisualProperty.PinnedGlyphs)
+        {
+            visual.PinnedGlyphs = Math.Max(0, (int)command.Value.X);
+            visual.PinnedEdge = command.Value.Y;
+            NeedsRedraw = true;
             return;
         }
 
@@ -3346,11 +3356,21 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             // A multi-line field scrolls its own text, caret and marks, not children: they move by its offset, clipped
             // to it as they always are, while its box and bar stay put.
             RectF box = frame.Rect;
+            RectF textClip = frame.TextClip, childClip = frame.ChildClip;
+            // Its run is in two parts then, each going down: the text, and the numbers after it.
+            bool pinned = visual.ClipText && visual.PinnedGlyphs > 0;
             if (visual.ClipText && visual.Scrollable)
             {
                 frame.Rect = new RectF(
                     box.X - (float)visual.BaseScrollX, box.Y - (float)visual.BaseScrollY, box.Width, box.Height);
+            }
 
+            if (pinned)
+            {
+                // Line numbers at its left: what scrolls across goes under the gutter they stay in.
+                float edge = box.X + visual.PinnedEdge;
+                frame.TextClip = ClipLeft(textClip, edge);
+                frame.ChildClip = ClipLeft(childClip, edge);
             }
 
             bool decorated = visual.Id == _decoVisual && _decoCount > 0;
@@ -3371,7 +3391,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
             if (visual.GlyphFill > 0 && Glyphs != null)
             {
-                glyphs += EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time);
+                int scrolls = pinned ? Math.Max(0, visual.GlyphFill - visual.PinnedGlyphs) : visual.GlyphFill;
+                glyphs += EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time, 0, scrolls);
+                if (scrolls < visual.GlyphFill)
+                {
+                    glyphs += EmitPinnedGlyphs(scene, ref visual, ref frame, opacity, scale, time, box, textClip);
+                }
             }
 
             if (visual.RectFill > 0)
@@ -3395,6 +3420,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             }
 
             frame.Rect = box;
+            frame.TextClip = textClip;
+            frame.ChildClip = childClip;
         }
 
         CloseBefore(scene, _count);
@@ -3925,11 +3952,49 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         return info;
     }
 
+    // A field's line numbers, the end of its run: down with its scroll, held still across it, in the clip its text has
+    // before it is kept out of their gutter.
+    private int EmitPinnedGlyphs(
+        Scene.Scene scene,
+        ref Visual visual,
+        ref Frame frame,
+        float opacity,
+        float scale,
+        double time,
+        RectF box,
+        RectF textClip)
+    {
+        RectF scrolled = frame.Rect, clipped = frame.TextClip;
+        Vector2 carry = frame.ChildCarry;
+        frame.Rect = new RectF(box.X, scrolled.Y, scrolled.Width, scrolled.Height);
+        frame.TextClip = textClip;
+        frame.ChildCarry.X -= visual.ScrollCarry.X;
+        int from = Math.Max(0, visual.GlyphFill - visual.PinnedGlyphs);
+        int emitted = EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time, from, visual.GlyphFill);
+        frame.Rect = scrolled;
+        frame.TextClip = clipped;
+        frame.ChildCarry = carry;
+        return emitted;
+    }
+
+    private static RectF ClipLeft(RectF clip, float left)
+    {
+        float from = MathF.Max(clip.X, left);
+        return new RectF(from, clip.Y, MathF.Max(0, clip.Right - from), clip.Height);
+    }
+
     private int EmitGlyphs(
-        Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
+        Scene.Scene scene,
+        ref Visual visual,
+        ref Frame frame,
+        float opacity,
+        float scale,
+        double time,
+        int from = 0,
+        int to = -1)
     {
         int start = scene.QuadCount;
-        int emitted = EmitGlyphRun(scene, ref visual, ref frame, opacity, scale, time);
+        int emitted = EmitGlyphRun(scene, ref visual, ref frame, opacity, scale, time, from, to);
         bool shimmers = visual.Xf != 0
             && _xforms[visual.Xf - 1].Loop == LoopKind.Shimmer
             && _xforms[visual.Xf - 1].LoopPeriod > 0;
@@ -3994,7 +4059,14 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         quad.Kind is QuadPrimitive.KindGlyph or QuadPrimitive.KindColorGlyph;
 
     private int EmitGlyphRun(
-        Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
+        Scene.Scene scene,
+        ref Visual visual,
+        ref Frame frame,
+        float opacity,
+        float scale,
+        double time,
+        int from,
+        int to)
     {
         ref Channels tracks = ref _tracks[visual.TrackSlot];
         Vector4 color = Straight(ref tracks, TextRed, time);
@@ -4015,7 +4087,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
         float inverseScale = 1 / scale;
         int emitted = 0;
-        ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(visual.GlyphStart, visual.GlyphFill);
+        int end = to < 0 ? visual.GlyphFill : Math.Min(to, visual.GlyphFill);
+        ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(visual.GlyphStart + from, Math.Max(0, end - from));
         if (frame.World != 0 && pixelSize > 0)
         {
             bool sizeMoving = time < visual.SizeBucketUntil;
