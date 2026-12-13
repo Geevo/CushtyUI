@@ -1,3 +1,4 @@
+using System.Numerics;
 using GpuCs.Desktop;
 using GpuCs.Text;
 using GpuCs.UI;
@@ -50,5 +51,63 @@ public class TextDropTests
         host.DropText(elsewhere.Center.X, elsewhere.Center.Y, "dropped");
         host.Settle();
         await Assert.That(dropped).IsEqualTo(-1);
+    }
+
+    // While the drag is over the field, the caret shows where the drop would land, as a native editor's does; the
+    // field's own caret and selection are left as they were and the caret is back once the drag leaves. Over a field
+    // without the focus the caret shows the same way and is gone after.
+    [Test]
+    public async Task TheCaretShowsWhereADropWouldLandAndComesBackAfter()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var notes = new TextEditor() { Multiline = true };
+        var title = new TextEditor();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Pad(16).Gap(16))
+            {
+                ui.TextField(notes, "Notes").Id(1).Size(300, 118).Label("Notes").OnFileDrop(Msg.Inner);
+                ui.TextField(title, "Title").Id(2).Width(300).Label("Title").OnFileDrop(Msg.Remove);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 260, Fonts = fonts });
+        host.Settle();
+        host.TypeInto("Notes", "One line, then another line, and a third that wraps past the edge of the field.");
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Settle();
+        int selected = notes.SelectionEnd - notes.SelectionStart;
+        host.Compositor.TryGetCaret(out int own, out Vector3 before);
+        int highlights = host.Compositor.DecorationCount(own);
+        RectF field = host.Find("Notes", Role.TextField).Bounds;
+        float x = field.X + 60, y = field.Y + 20;
+
+        host.BeginExternalDrop(x, y);
+        host.Settle();
+        await Assert.That(host.Compositor.TryGetCaret(out int over, out Vector3 dropAt)).IsTrue();
+        await Assert.That(over).IsEqualTo(own);
+        await Assert.That(dropAt).IsNotEqualTo(before);
+        await Assert.That(host.Compositor.DecorationCount(own)).IsEqualTo(highlights);
+        host.LeaveExternalDrag();
+        host.Settle();
+        host.Compositor.TryGetCaret(out int back, out Vector3 after);
+        await Assert.That((back, after)).IsEqualTo((own, before));
+        await Assert.That(notes.SelectionEnd - notes.SelectionStart).IsEqualTo(selected);
+
+        // Where a click there puts the caret.
+        host.Click(x, y);
+        host.Settle();
+        host.Compositor.TryGetCaret(out _, out Vector3 clicked);
+        await Assert.That(clicked).IsEqualTo(dropAt);
+
+        // Over the title, which hasn't the focus, and then off both fields: the notes' caret is back.
+        RectF titleField = host.Find("Title", Role.TextField).Bounds;
+        host.BeginExternalDrop(titleField.X + 20, titleField.Center.Y);
+        host.Settle();
+        host.Compositor.TryGetCaret(out int onTitle, out _);
+        await Assert.That(onTitle).IsNotEqualTo(own);
+        host.LeaveExternalDrag();
+        host.Settle();
+        host.Compositor.TryGetCaret(out int restored, out Vector3 again);
+        await Assert.That((restored, again)).IsEqualTo((own, clicked));
     }
 }

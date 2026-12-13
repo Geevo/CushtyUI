@@ -35,6 +35,7 @@ public sealed partial class ElementTree<TMsg>
     private Vector2 _dragPointer;      // the pointer itself, which an axis drag's point may be held short of
     private bool _external;
     private int _dragTarget = -1;
+    private int _dropCaret = -1;       // the text field showing where a drop lands, with the window's caret
     private int _autoScroll = -1;      // vertical scroll container the drag was last over
     private int[] _noHit = new int[16];
     private int _noHitCount;
@@ -420,6 +421,7 @@ public sealed partial class ElementTree<TMsg>
             int field = EditorAbove(NodeOf(hitVisualId));
             bool fieldTakes = field >= 0 && (IsInside(field, target) || IsInside(target, field));
             drag.TextIndex = fieldTakes ? EditorIndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
+            ShowDropCaret(fieldTakes ? field : -1, drag.TextIndex);
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
             _ui.HasDragTarget = true;
         }
@@ -427,6 +429,7 @@ public sealed partial class ElementTree<TMsg>
         {
             drag.TargetPoint = drag.TargetSize = default;
             drag.Slot = drag.TextIndex = -1;
+            ShowDropCaret(-1, 0);
             _ui!.HasDragTarget = false;
         }
 
@@ -475,6 +478,44 @@ public sealed partial class ElementTree<TMsg>
 
     private TableState? _movingTable; // the table whose title is being dragged
 
+    // While a drag is over a text field that takes its drop, the window's caret shows where in the text it would
+    // land, as a native editor's does; the focused field's own caret, and its selection, come back once it leaves.
+    // field -1: none.
+    private void ShowDropCaret(int field, int index)
+    {
+        if (_dropCaret >= 0 && _dropCaret != field)
+        {
+            int left = _dropCaret;
+            _dropCaret = -1;
+            if (_focused >= 0 && _editors[_focused] != null && _nodes[_focused].HasSentCaret)
+            {
+                // Its caret as last sent; its selection was never taken, and nothing scrolls back to it.
+                Vector3 caret = _nodes[_focused].SentCaret;
+                Send(CompositorCommand.Caret(_focused + 1, caret.X, caret.Y, caret.Z, _now));
+            }
+            else if (left < _highWater && _nodes[left].Alive)
+            {
+                Send(CompositorCommand.Caret(left + 1, 0, 0, 0, _now));
+            }
+        }
+
+        if (field < 0 || _texts[field] is not { } layout || !_nodes[field].HasRect)
+        {
+            return;
+        }
+
+        ref Node node = ref _nodes[field];
+        ref LayoutStyle style = ref node.Layout;
+        float contentW = MathF.Max(0, node.Rect.Width - style.Padding.Horizontal);
+        float contentH = MathF.Max(0, node.Rect.Height - style.Padding.Vertical);
+        float originX = node.Rect.X + style.Padding.Left - node.SentRect.X - node.EditScrollX;
+        float originY = node.Rect.Y + style.Padding.Top - node.SentRect.Y + layout.PlaceOffsetY(contentH);
+        int at = node.ShowsPlaceholder ? 0 : ToDisplay(_editors[field]!, index);
+        Vector3 place = CaretPlace(layout, at, originX, originY, contentW);
+        Send(CompositorCommand.Caret(field + 1, place.X, place.Y, place.Z, _now));
+        _dropCaret = field;
+    }
+
     /// <summary>
     /// Ends the drag (dropped or cancelled) and clears <see cref="Ui{TMsg}.Drag"/>. True if one was running.
     /// </summary>
@@ -488,6 +529,7 @@ public sealed partial class ElementTree<TMsg>
 
         DragActive = _external = false;
         _dragTarget = -1;
+        ShowDropCaret(-1, 0);
         if (_movingTable != null)
         {
             _movingTable.MovingColumn = -1;
