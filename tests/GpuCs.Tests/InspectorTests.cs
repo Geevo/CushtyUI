@@ -348,6 +348,18 @@ public class InspectorTests
         inspector.Select(Find(elements, element => element.Role == Role.Decoration));
         await Assert.That(inspector.Details.Single(detail => detail.Name == "Screen reader").Value)
             .IsEqualTo("nothing: it's decorative, hidden from screen readers");
+        // Each line's copy button shows while the pointer is over the line, and copies its value.
+        inspector.Select(save);
+        window.Settle();
+        RectF boundsLine = window.Find("Bounds", Role.Text).Bounds;
+        await Assert.That(window.Find("Copy Bounds", Role.Button).Opacity).IsEqualTo(0f);
+        window.PointerMove(boundsLine.X + 4, boundsLine.Y + (boundsLine.Height / 2));
+        window.Settle();
+        await Assert.That(window.Find("Copy Bounds", Role.Button).Opacity).IsEqualTo(1f);
+        window.Click("Copy Bounds", Role.Button);
+        window.Settle();
+        string bounds = inspector.Details.Single(detail => detail.Name == "Bounds").Value;
+        await Assert.That(window.TextInput.Clipboard).IsEqualTo(bounds);
         // A step of the path goes up to it.
         window.Click("Row", Role.Link);
         window.Settle();

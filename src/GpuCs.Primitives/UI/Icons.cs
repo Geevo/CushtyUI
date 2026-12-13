@@ -26,6 +26,9 @@ public static class Icons
     public static readonly VectorPath Close = Stroke("M6 6l12 12M18 6L6 18");
     /// <summary>A check mark: done, confirmed.</summary>
     public static readonly VectorPath Check = Stroke("M5 12.5l4.5 4.5L19 7.5");
+    /// <summary>Two sheets, one over the other: copy.</summary>
+    public static readonly VectorPath Copy = Stroke(
+        "M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM15 5H7a2 2 0 0 0-2 2v8");
     /// <summary>A plus: add, new.</summary>
     public static readonly VectorPath Plus = Stroke("M12 5v14M5 12h14");
     /// <summary>A minus: remove one, zoom out.</summary>

@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 
 public enum InspectorAct : byte
 {
-    Tree, Pick, Split, CopySource, Go, Filter, FirstMatch, ClearFilter, Parts, Hover, OpenSource
+    Tree, Pick, Split, CopySource, Go, Filter, FirstMatch, ClearFilter, Parts, Hover, OpenSource, CopyDetail
 }
 
 /// <summary>
@@ -74,6 +74,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private string? _sourceFile;
     private int _sourceLine;
     private string? _status;
+    private int _copied = -1; // the detail line last copied, which shows a check
     private int _elements;
     private readonly TextEditor _filter = new();
     private string _query = "";
@@ -430,6 +431,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private void Describe(IElementInspector elements)
     {
         _details.Clear();
+        _copied = -1;
         _path.Clear();
         _actions.Clear();
         _source = null;
@@ -711,10 +713,24 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
                     for (int i = 0; i < _details.Count; i++)
                     {
-                        using (Row().Id(10 + i).Gap(12).FillWidth())
+                        // The pointer over a line shows its copy button at the end.
+                        Container<InspectorMsg> line = Row().Id(10 + i).Gap(12).FillWidth()
+                            .PadX(6).PadRight(30)
+                            .Radius(4).HoverFill(theme.Hover);
+                        using (line)
                         {
-                            Text(_details[i].Name).Id(1).Width(130).TextColor(theme.MutedText);
+                            Text(_details[i].Name).Id(1).Width(150).Ellipsis().TextColor(theme.MutedText);
                             Text(_details[i].Value).Id(2).Grow().Wrap().Selectable();
+                            Element<InspectorMsg> copy = Box(id: 3, role: Role.Button)
+                                .Size(24).Pin(Align.End, Align.Center, 27).Center()
+                                .Radius(4).HoverFill(theme.Hover).ShowOnHover()
+                                .OnClick(new InspectorMsg(InspectorAct.CopyDetail, i))
+                                .Label($"Copy {_details[i].Name}");
+                            using (Within(copy))
+                            {
+                                Icon(i == _copied ? Icons.Check : Icons.Copy, role: Role.Decoration)
+                                    .Size(14).TextColor(theme.MutedText);
+                            }
                         }
                     }
                 }
@@ -773,6 +789,10 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     ui.TextInput?.SetClipboardText(_source);
                 }
 
+                break;
+            case InspectorAct.CopyDetail when message.Id >= 0 && message.Id < _details.Count:
+                ui.TextInput?.SetClipboardText(_details[message.Id].Value);
+                _copied = message.Id;
                 break;
             case InspectorAct.OpenSource:
                 if (_sourceFile != null)
