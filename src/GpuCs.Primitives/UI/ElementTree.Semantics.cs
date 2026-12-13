@@ -326,16 +326,12 @@ public sealed partial class ElementTree<TMsg>
             return -1;
         }
 
-        int child = node.FirstChild;
-        while (child >= 0
-            && (_nodes[child].Layout.Absolute || _nodes[child].Overlay || _nodes[child].Role == Role.Decoration))
+        int child = InFlowFrom(node.FirstChild);
+        if (child < 0 || InFlowFrom(_nodes[child].NextSibling) < 0)
         {
-            child = _nodes[child].NextSibling;
-        }
-
-        if (child < 0 || _nodes[child].NextSibling < 0)
-        {
-            return -1; // a title over nothing names nothing
+            // A title over nothing names nothing: a heading with only a button pinned over it (a link to copy, shown on
+            // hover) is a heading, not a section.
+            return -1;
         }
 
         ref Node first = ref _nodes[child];
@@ -367,6 +363,18 @@ public sealed partial class ElementTree<TMsg>
         // A stat tile's value ("23", "82.50 ms") over its caption is not a title.
         ReadOnlySpan<char> words = text.Text.TrimStart();
         return words.Length > 0 && char.IsLetter(words[0]) ? child : -1;
+    }
+
+    // The first of child and its next siblings in the container's flow: not pinned over it, a popup or a decoration.
+    private int InFlowFrom(int child)
+    {
+        while (child >= 0
+            && (_nodes[child].Layout.Absolute || _nodes[child].Overlay || _nodes[child].Role == Role.Decoration))
+        {
+            child = _nodes[child].NextSibling;
+        }
+
+        return child;
     }
 
     private bool HasClickableDescendant(int node)
@@ -531,7 +539,11 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.Placeholder;
         }
 
-        if (node.Disabled)
+        if (node.ReadOnly)
+        {
+            state |= SemanticState.ReadOnly;
+        }
+        else if (node.Disabled)
         {
             state |= SemanticState.Disabled;
         }

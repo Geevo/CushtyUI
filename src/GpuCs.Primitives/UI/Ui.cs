@@ -122,6 +122,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public float PlotWidth, PlotArea;
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
+    public bool ReadOnly;           // ReadOnly(): no input, not dimmed, read as read-only
     public bool NoHit;              // HitTest(false): the pointer goes through it and its subtree to what's under
     public bool HasChange;
     public TMsg Change;             // OnChange(): a text field's text edited by the user
@@ -158,6 +159,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool GutterTaken;        // Scrollbars(gutter: true) is in the padding: met again, it isn't added twice
     public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
     public TextDecoration Decoration;
+    public sbyte Script;            // Superscript() 1, Subscript() -1: a span lifted or lowered, and smaller
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
     public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
@@ -3024,10 +3026,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Sets the semantic heading level (1 to 6) on a heading element.</summary>
+    /// <summary>
+    /// Makes the element a heading at a level, 1 to 6, as HTML's <c>h1</c> to <c>h6</c>: a screen reader names the
+    /// level and moves between headings by it. Text with no role of its own becomes <see cref="Role.Heading"/>.
+    /// </summary>
     public Element<TMsg> HeadingLevel(byte level)
     {
         Desc.Level = level;
+        if (Desc.Role == UI.Role.None)
+        {
+            Desc.Role = UI.Role.Heading;
+        }
+
         return this;
     }
 
@@ -3503,6 +3513,26 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         desc.Decoration = on
             ? desc.Decoration | TextDecoration.Strikethrough
             : desc.Decoration & ~TextDecoration.Strikethrough;
+        return this;
+    }
+
+    /// <summary>
+    /// A span set as a superscript, as HTML's <c>sup</c>: three quarters of its size, lifted a third of it off the
+    /// line, as a footnote's number or a power sits. The line makes room for it.
+    /// </summary>
+    public Element<TMsg> Superscript()
+    {
+        Desc.Script = 1;
+        return this;
+    }
+
+    /// <summary>
+    /// A span set as a subscript, as HTML's <c>sub</c>: three quarters of its size, lowered a fifth of it, as the 2
+    /// in H₂O sits. The line makes room for it.
+    /// </summary>
+    public Element<TMsg> Subscript()
+    {
+        Desc.Script = -1;
         return this;
     }
 
@@ -4323,6 +4353,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Disabled(bool disabled = true)
     {
         Desc.Disabled = disabled;
+        return this;
+    }
+
+    /// <summary>
+    /// Shows a value that can't be changed here, as <c>aria-readonly</c>: a checkbox ticked in a document, a switch set
+    /// elsewhere. It and everything in it take no input, as <see cref="Disabled"/> does (no click, hover, press, Tab or
+    /// assistive action), but keep their full colours, and a screen reader hears it read-only, not unavailable.
+    /// </summary>
+    [SetsNothingForNone]
+    public Element<TMsg> ReadOnly(bool readOnly = true)
+    {
+        Desc.ReadOnly = readOnly;
         return this;
     }
 

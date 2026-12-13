@@ -586,6 +586,11 @@ public sealed unsafe partial class AtSpiBridge
 
         SemanticNode node = view.Nodes[index];
         ulong states = node.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive);
+        if (node.Is(SemanticState.ReadOnly))
+        {
+            states |= Bit(ReadOnly);
+        }
+
         if (node.Is(SemanticState.Busy))
         {
             states |= Bit(Busy);

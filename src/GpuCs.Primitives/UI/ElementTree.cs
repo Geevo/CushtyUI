@@ -261,6 +261,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Disabled;           // effective: its own or an ancestor's
         // inside a shut expander (or another Inert element): no input, not in the semantic tree
         public bool Inert;
+        // ReadOnly(), its own or an ancestor's, and not turned off otherwise: no input, as Disabled, but read as
+        // read-only
+        public bool ReadOnly;
         public int SentImageId;
         public ImageFit SentFit;
         public ImageState SentImageState;
@@ -1067,13 +1070,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int clipAncestor,
         bool parentDisabled,
         bool parentInert,
-        bool parentNoHit = false)
+        bool parentNoHit = false,
+        bool parentReadOnly = false)
     {
         ref ElementDesc<TMsg> desc = ref items[item];
         bool inert = desc.Inert || parentInert;
         bool noHit = desc.NoHit || parentNoHit;
-        // inert takes no input, as disabled does, but isn't dimmed
-        bool disabled = desc.Disabled || parentDisabled || inert;
+        // inert and read-only take no input, as disabled does, but aren't dimmed
+        bool turnedOff = desc.Disabled || parentDisabled || inert;
+        bool readOnly = !turnedOff && (desc.ReadOnly || parentReadOnly);
+        bool disabled = turnedOff || readOnly;
         // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
         bool snap = desc.Snap || desc.Follow;
         bool own = desc.Animated || (parentOwn && !snap);
@@ -1083,7 +1089,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int countChange = 0;
         // A paragraph whose spans are the same StyledText and looks it had, in the same place in the tree,
         // keeps them as they are: a highlighted file is thousands of spans, each costing every render.
-        bool keepsSpans = KeepsSpans(index, ref desc, animated, own, spring, disabled, inert, noHit, clipAncestor);
+        bool keepsSpans = KeepsSpans(
+            index, ref desc, animated, own, spring, disabled, inert, readOnly, noHit, clipAncestor);
         if (desc.IsParagraph)
         {
             _nodes[index].Decoration = desc.Decoration;
@@ -1229,6 +1236,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.DialogTop = desc.DialogTop;
             node.Disabled = disabled;
             node.Inert = inert;
+            node.ReadOnly = readOnly;
             node.HasContextMenu = desc.HasContextMenu;
             _contextMenus[index] = desc.ContextMenu;
             node.HasMiddleClick = desc.HasMiddleClick;
@@ -1627,7 +1635,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A virtualised list's rows may be matched by slot, so a scroll would slide each one to another row's
             // place: they move by default only when rows came or went (rowMotion), which a scroll never does.
             bool childAnimated = desc.Virtual ? own || rowMotion : animated;
-            Reconcile(items, childItem, existing, childAnimated, own, spring, childClip, disabled, inert, noHit);
+            Reconcile(
+                items, childItem, existing, childAnimated, own, spring, childClip, disabled, inert, noHit, readOnly);
         }
 
         if (prev < 0)
@@ -1712,6 +1721,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SpringSpec spring,
         bool disabled,
         bool inert,
+        bool readOnly,
         bool noHit,
         int clipAncestor)
     {
@@ -1732,6 +1742,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && node.Spring == spring
             && node.Disabled == disabled
             && node.Inert == inert
+            && node.ReadOnly == readOnly
             && node.NoHit == noHit
             && node.SentClip == clipAncestor;
     }
@@ -2491,6 +2502,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.ArrangeDirty = true;
     }
 
+    // A superscript or subscript span's size, and how far it is lifted or lowered, as shares of its own size: about
+    // where a browser puts sup and sub.
+    private const float ScriptScale = 0.75f;
+    private const float SuperscriptRise = 1 / 3f;
+    private const float SubscriptDrop = 1 / 5f;
+
     /// <summary>A paragraph is laid out like a label, with one style run per span.</summary>
     private void ReconcileParagraph(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
     {
@@ -2508,12 +2525,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             ref ElementDesc<TMsg> span = ref items[child];
+            (float size, float rise) = span.Script switch
+            {
+                > 0 => (span.Text.Size * ScriptScale, span.Text.Size * SuperscriptRise),
+                < 0 => (span.Text.Size * ScriptScale, -span.Text.Size * SubscriptDrop),
+                _ => (span.Text.Size, 0f),
+            };
             _runScratch[runs++] = new TextRun(
                 span.TextStart + span.TextLength - desc.TextStart,
                 span.Text.Font,
-                span.Text.Size,
+                size,
                 span.Layout.Padding.Left,
-                span.Layout.Padding.Right);
+                span.Layout.Padding.Right,
+                rise);
         }
 
         if (runs == 0)

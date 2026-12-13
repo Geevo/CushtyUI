@@ -58,9 +58,16 @@ public readonly record struct FontId(int Value)
 /// One style run of a paragraph: characters up to <see cref="End"/> (UTF-16, exclusive) are shaped with this
 /// font and size. Runs are given in order and the last one ends at the text's length. <see cref="PadStart"/> and
 /// <see cref="PadEnd"/> are space before the run's first character and after its last, as CSS pads an inline box:
-/// the room a filled span (inline code) gets round its text.
+/// the room a filled span (inline code) gets round its text. <see cref="Rise"/> lifts the run's glyphs off the line's
+/// baseline, in logical px (lowers them when negative), as a superscript or subscript sits: the line makes room for it.
 /// </summary>
-public readonly record struct TextRun(int End, FontId Font, float Size, float PadStart = 0, float PadEnd = 0);
+public readonly record struct TextRun(
+    int End,
+    FontId Font,
+    float Size,
+    float PadStart = 0,
+    float PadEnd = 0,
+    float Rise = 0);
 
 /// <summary>
 /// Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).

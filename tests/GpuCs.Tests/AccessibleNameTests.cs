@@ -150,7 +150,9 @@ public class AccessibleNameTests
 
     // A shot of a group of cards found nothing when the cards were unnamed columns titled by bold text. A card
     // (a column with a fill or border) is named by bold one-line text first in it, and any container by a first child
-    // with Role.Heading; a plain column with bold text first, or a title with nothing under it, names nothing.
+    // with Role.Heading; a plain column with bold text first, or a title with nothing under it, names nothing, nor
+    // does a heading with only a button pinned over it (a link to copy, shown on hover), which named a group
+    // with the heading's words, heard twice.
     [Test]
     public async Task ACardIsNamedByItsTitle()
     {
@@ -182,6 +184,15 @@ public class AccessibleNameTests
                 {
                     ui.Text("Alone").Id(1).Bold();
                 }
+
+                using (ui.Column().Id(5).PadRight(30))
+                {
+                    ui.Text("Lists and tables").Id(1).Role(Role.Heading);
+                    using (ui.Row().Id(2).Pin(Align.End, Align.Center).ShowOnHover())
+                    {
+                        ui.Button("Copy heading link", Msg.Toggle).Id(1);
+                    }
+                }
             }
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 500, Fonts = fonts });
@@ -189,7 +200,9 @@ public class AccessibleNameTests
         SemanticNode card = host.Find("Ingredients", Role.Group);
         await Assert.That(card.Bounds.Height).IsGreaterThan(host.Find("Ingredients", Role.Text).Bounds.Height + 20);
         await Assert.That(host.Find("Method", Role.Group).Bounds.Height).IsGreaterThan(40);
-        await Assert.That(host.Semantics().Count(node => node.Role == Role.Group && node.Name is "Notes" or "Alone"))
+        int untitled = host.Semantics()
+            .Count(node => node.Role == Role.Group && node.Name is "Notes" or "Alone" or "Lists and tables");
+        await Assert.That(untitled)
             .IsEqualTo(0);
 
         var output = new StringWriter();
@@ -198,5 +211,24 @@ public class AccessibleNameTests
             interactive: false);
         await Assert.That(code).IsEqualTo(0);
         File.Delete(png);
+    }
+
+    // HeadingLevel(2) on text set a level a screen reader never heard: only Role.Heading reported one. It makes the
+    // text a heading at that level, as h2 does.
+    [Test]
+    public async Task AHeadingLevelMakesAHeading()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(16).Gap(8);
+            ui.Text("Installation").Id(1).HeadingLevel(2);
+            ui.Text("Run the installer.").Id(2);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        SemanticNode heading = host.Find("Installation", Role.Heading);
+        await Assert.That(heading.Level).IsEqualTo(2);
+        await Assert.That(host.Check()).IsEmpty();
     }
 }

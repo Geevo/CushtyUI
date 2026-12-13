@@ -206,6 +206,10 @@ public enum SemanticState : uint
     /// The open dialog that holds the keyboard and pointer: what's outside it can't be reached until it shuts.
     /// </summary>
     Modal = 524288,
+    /// <summary>
+    /// Shows a value that can't be changed here (<c>ReadOnly()</c>): takes no input, as disabled, but isn't.
+    /// </summary>
+    ReadOnly = 1048576,
 }
 
 /// <summary>

@@ -626,11 +626,15 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
 
     // A text field's text, or a spin button's, can be set; other values (a combo box's, a password's) are read only.
     bool IValueProvider.GetIsReadOnly()
-        => Node() is { Role: not (Role.TextField or Role.SpinButton) } || Node().Is(SemanticState.Disabled);
+        => Node() is { Role: not (Role.TextField or Role.SpinButton) }
+            || Node().Is(SemanticState.Disabled)
+            || Node().Is(SemanticState.ReadOnly);
 
     // A slider or splitter can be moved, a progress bar can't.
     bool IRangeValueProvider.GetIsReadOnly()
-        => Node() is { Role: Role.ProgressBar } || Node().Is(SemanticState.Disabled);
+        => Node() is { Role: Role.ProgressBar }
+            || Node().Is(SemanticState.Disabled)
+            || Node().Is(SemanticState.ReadOnly);
 
     void IRangeValueProvider.SetValue(double value)
     {

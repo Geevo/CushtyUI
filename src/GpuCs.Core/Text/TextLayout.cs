@@ -170,6 +170,12 @@ public sealed class TextLayout
     }
 
     private FontId RunFont(int run) => _runCount == 0 ? Style.Font : _runs[run].Font;
+
+    // How far a run lifts its glyphs off the baseline (a superscript), down when negative.
+    private float RunRise(int run) => _runCount == 0 ? 0 : _runs[run].Rise;
+
+    // How far the glyph of character cluster is lifted: its run's rise.
+    private float RiseAt(int cluster) => _runCount == 0 ? 0 : _runs[RunOf(cluster)].Rise;
     private float RunSize(int run) => _runCount == 0 ? Style.Size : _runs[run].Size;
 
     // Any width at or beyond the widest paragraph breaks exactly like "no wrapping".
@@ -883,7 +889,7 @@ public sealed class TextLayout
                 {
                     Glyph = glyph.Glyph,
                     X = x,
-                    Y = y + glyph.Y,
+                    Y = y + glyph.Y - RiseAt(glyph.Cluster),
                     Advance = glyph.Advance,
                     Cluster = glyph.Cluster,
                     Level = paraLevel
@@ -900,7 +906,7 @@ public sealed class TextLayout
             {
                 Glyph = glyph.Glyph,
                 X = pen + glyph.OffsetX,
-                Y = y + glyph.Y,
+                Y = y + glyph.Y - RiseAt(glyph.Cluster),
                 Advance = glyph.Advance,
                 Cluster = glyph.Cluster,
                 Level = glyph.Level
@@ -918,7 +924,7 @@ public sealed class TextLayout
                 {
                     Glyph = glyph.Glyph,
                     X = pen,
-                    Y = y + glyph.Y,
+                    Y = y + glyph.Y - RiseAt(glyph.Cluster),
                     Advance = glyph.Advance,
                     Cluster = glyph.Cluster,
                     Level = paraLevel
@@ -969,8 +975,9 @@ public sealed class TextLayout
                     float ascent = _runAscent[run];
                     float descent = _runDescent[run];
                     float aboveBaseline = ascent + (lineHeight - (ascent + descent)) * 0.5f;
-                    above = MathF.Max(above, aboveBaseline);
-                    below = MathF.Max(below, lineHeight - aboveBaseline);
+                    float rise = RunRise(run);
+                    above = MathF.Max(above, aboveBaseline + rise);
+                    below = MathF.Max(below, lineHeight - aboveBaseline - rise);
                 }
             }
             else
@@ -991,8 +998,8 @@ public sealed class TextLayout
                     }
                 }
 
-                above = MathF.Max(above, ascent + half);
-                below = MathF.Max(below, descent + half);
+                above = MathF.Max(above, ascent + half + RunRise(run));
+                below = MathF.Max(below, descent + half - RunRise(run));
             }
 
             lastRun = run;
