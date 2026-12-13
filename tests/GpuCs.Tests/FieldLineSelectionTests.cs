@@ -41,6 +41,13 @@ public class FieldLineSelectionTests
         await Assert.That((code.SelectionStart, code.SelectionEnd)).IsEqualTo((third, third + "line 3\n".Length));
         await Assert.That(Scrolled(host).Y).IsEqualTo(0f);
 
+        // A word double clicked twice (presses 3 and 4 of one run) and a fifth press keep the line, still not scrolled.
+        host.Click(field.X + 30, Line(2), clicks: 4);
+        host.Click(field.X + 30, Line(2), clicks: 5);
+        host.Settle();
+        await Assert.That((code.SelectionStart, code.SelectionEnd)).IsEqualTo((third, third + "line 3\n".Length));
+        await Assert.That(Scrolled(host).Y).IsEqualTo(0f);
+
         // The bottom line in view: its selection ends on the line below, out of view, and still nothing scrolls.
         int bottom = (int)((field.Height - 12) / row) - 1;
         host.Click(field.X + 30, Line(bottom), clicks: 3);
