@@ -535,7 +535,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
-    /// false (e.g. window resize) every change snaps regardless of <c>Animate()</c>.
+    /// false (e.g. window resize) every change snaps regardless of <c>Animate()</c>, as it does while a split's
+    /// divider is dragged: what's in its panes stays with the divider, not springing after it.
     /// </summary>
     private readonly List<int> _revealNew = [];
 
@@ -543,7 +544,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ui.Finish();
         _now = now;
-        _animateLayout = animate;
+        _animateLayout = animate && !ui.Resizing;
         LastCommands = LastMeasured = LastArranged = 0;
         _generation++;
         _nodes[0].Generation = _generation;

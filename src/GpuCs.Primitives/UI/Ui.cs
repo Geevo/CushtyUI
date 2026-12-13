@@ -515,10 +515,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     // Starts a new description pass (UiApp does this). The root is sized to the viewport.
+    // A split's divider is held: its panes change size under the pointer, as a window's edge dragged does.
+    internal bool Resizing;
+
     internal void Reset(float width, float height)
     {
         Width = width;
         Height = height;
+        Resizing = false;
         // Slots the last pass didn't reach still hold what a longer one before it described (an icon's path, a
         // text, an editor): cleared, so what's no longer shown can be collected.
         // (a trim at rest may have made the slots fewer since)
@@ -1172,6 +1176,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         bool row = splitDesc.Layout.Direction == Axis.Row;
         var state = (SplitState)splitDesc.Control!;
         state.Row = row;
+        Resizing |= state.DividerDrag.Phase != DragPhase.Up;
         TMsg changed = splitDesc.Click;
         Element<TMsg> divider = BoxCore().Id("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
             .Justify(Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)

@@ -213,4 +213,61 @@ public class SplitTests
         await Assert.That(Divider(host).Bounds.X).IsEqualTo(900 - divider - 400);
         await Assert.That(Divider(host).Value).IsEqualTo($"{900 - divider - 400}");
     }
+    // Dragging the divider moves what's in the panes with it at once, as a window's edge does, Animate() or not: the
+    // inspector's tree, which springs its rows as they open and close, sprang them after the divider, the selected
+    // row's fill running past it and the scroll bar left behind.
+    [Test]
+    public async Task ThePanesFollowTheDividerAtOnceAsItIsDragged()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SplitListApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = SplitApp.Width, Height = SplitApp.Height, Fonts = fonts });
+        host.Settle();
+        SemanticNode divider = Divider(host);
+        float y = divider.Bounds.Y + (divider.Bounds.Height / 2);
+        host.PointerDown(divider.Bounds.X + 2, y);
+        for (int step = 1; step <= 10; step++)
+        {
+            host.PointerMove(divider.Bounds.X + 2 + (step * 10), y);
+            host.Advance(1.0 / 60);
+        }
+
+        // Nothing springs after the divider: the rows and the detail are where they're laid out.
+        await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEmpty();
+        host.PointerUp(divider.Bounds.X + 102, y);
+    }
+}
+
+internal sealed class SplitListApp : ComponentApp<SplitMsg>
+{
+    private readonly SplitState _panes = new(200, 120, 160);
+
+    protected override void Render()
+    {
+        Root.Fill(Colors.Background);
+        using (Split(_panes, new SplitMsg(1)).Id(2).Label("Panes"))
+        {
+            using (Container<SplitMsg> list = ListBox(label: "Rows").Scrollbars().Virtualize(100, 28)
+                .Animate(Theme.Spring))
+            {
+                foreach (int row in list.RowsOnScreen)
+                {
+                    using (ListItem(row == 0, new SplitMsg(3), id: row).Label(Format($"Row {row}")))
+                    {
+                        Text(Format($"Row {row}"));
+                    }
+                }
+            }
+
+            using (Column().Id(2).ScrollY().Pad(8))
+            {
+                Text("Detail", id: 1).FillWidth().Fill(Colors.Surface);
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, SplitMsg msg)
+    {
+    }
 }
