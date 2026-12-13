@@ -256,11 +256,14 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
     /// <summary>
     /// Looks up or rasterizes a <see cref="GpuCs.Imaging.VectorPath"/> at <paramref name="scale"/> physical px per
     /// view-box unit into the coverage page. The entry's Left and -Top are the bitmap's offset from the view box's
-    /// origin in pixels. An unknown path or one that draws nothing gives an empty entry.
+    /// origin in pixels. An unknown path or one that draws nothing gives an empty entry. The scale is rounded so the
+    /// bitmap comes out within a quarter of a pixel of its size: <paramref name="extent"/> is the larger side of the
+    /// path's view box, a big one rounded in finer steps than a 24-unit icon (0 for steps of 1/64).
     /// </summary>
-    public GlyphEntry GetPath(int pathId, float scale)
+    public GlyphEntry GetPath(int pathId, float scale, float extent = 0)
     {
-        var key = (pathId, (int)MathF.Round(scale * 64));
+        float steps = ScaleSteps(extent);
+        var key = (pathId, (int)MathF.Round(scale * steps));
         if (_paths.TryGetValue(key, out GlyphEntry entry))
         {
             return entry;
@@ -269,13 +272,13 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
         entry = default;
         if (GpuCs.Imaging.VectorPath.Find(pathId) is { Layers.Length: > 0 } icon && key.Item2 > 0)
         {
-            entry = RasterizeLayers(icon, key.Item2 / 64f);
+            entry = RasterizeLayers(icon, key.Item2 / steps);
         }
         else if (GpuCs.Imaging.VectorPath.Find(pathId) is { } path && key.Item2 > 0)
         {
             _pathRasterizer ??= new GpuCs.Imaging.PathRasterizer();
             GpuCs.Imaging.PathRasterizer rasterizer = _pathRasterizer;
-            float asked = key.Item2 / 64f, drawn = asked;
+            float asked = key.Item2 / steps, drawn = asked;
             bool drawsSomething = rasterizer.Rasterize(path, drawn, out int left, out int top);
             if (drawsSomething && !Gray.CanEverFit(rasterizer.Width, rasterizer.Height))
             {
@@ -314,6 +317,10 @@ public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 51
 
         return entry;
     }
+
+    // Steps a unit of scale is rounded to: rounding moves each side by up to extent / (2 · steps) px, so twice the
+    // extent keeps that to a quarter of a pixel; never coarser than 1/64, which a 24-unit icon has always had.
+    private static float ScaleSteps(float extent) => MathF.Max(64, MathF.Ceiling(extent * 2));
 
     private byte[] _layered = [];
 

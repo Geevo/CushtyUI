@@ -729,6 +729,18 @@ public class TextTreeTests
         await Assert.That(cache.Resets).IsEqualTo(0);
     }
 
+    // A big path comes out the size asked for, not rounded to a 64th of its scale: a 900-unit diagram drawn at 0.6
+    // is 540 px wide, give or take its pixel of antialiasing a side (534 when the scale was rounded to 38/64).
+    [Test]
+    public async Task ABigPathIsRasterizedAtTheSizeAskedFor()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), 64, 1024);
+        var bar = GpuCs.Imaging.VectorPath.Parse("M0 0H900V10H0Z", new RectF(0, 0, 900, 900));
+        GlyphEntry entry = cache.GetPath(bar.Id, 0.6f, 900);
+        await Assert.That((int)entry.Width).IsBetween(539, 542);
+        await Assert.That(entry.Scale).IsEqualTo(1f);
+    }
+
     [Test]
     public async Task AGlyphLargerThanTheAtlasIsDrawnAtItsOwnSizeResampled()
     {

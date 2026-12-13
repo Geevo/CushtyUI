@@ -3838,7 +3838,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             }
         }
 
-        GlyphEntry entry = Glyphs!.GetPath(visual.PathId, fit * scale * zoom);
+        GlyphEntry entry = Glyphs!.GetPath(visual.PathId, fit * scale * zoom, MathF.Max(info.Width, info.Height));
         if (entry.Width == 0)
         {
             return 0;
