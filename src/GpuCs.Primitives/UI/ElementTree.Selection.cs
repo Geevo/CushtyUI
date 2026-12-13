@@ -764,13 +764,14 @@ public sealed partial class ElementTree<TMsg>
         cluster >= from && cluster < to && cluster < line.CharEnd;
 
     // Where text node t is presented: its laid-out rect moved as root was (scrolling, motion), and by any
-    // scroll container between them.
+    // scroll container between them. Text that is the root itself (a selectable paragraph) has none between: the
+    // containers above it moved it already, in root's presented rect.
     private RectF PresentedRect(int textNode, int root, Vector2 delta, PresentationSnapshot? snapshot)
     {
         RectF rect = _nodes[textNode].HasSentRect ? _nodes[textNode].SentRect : _nodes[textNode].Rect;
         float x = rect.X + delta.X;
         float y = rect.Y + delta.Y;
-        if (snapshot != null)
+        if (snapshot != null && textNode != root)
         {
             for (int ancestor = _nodes[textNode].Parent;
                 ancestor >= 0 && ancestor != root;
