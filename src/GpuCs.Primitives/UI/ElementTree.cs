@@ -264,6 +264,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ImageFit SentFit;
         public ImageState SentImageState;
         public int SentPathId;
+        public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly
         public int SentPlotId, SentPlotVersion; // a Plot's series and its version when last sent
         public float SentPlotWidth, SentPlotArea;
         public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
@@ -2014,6 +2015,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.PathSize = size;
         node.SentPathId = id;
+        node.IconPath = path;
         Send(CompositorCommand.Path(index + 1, id, _now));
         return toggled;
     }
@@ -2265,6 +2267,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _selects[index] = null;
         _controls[index] = null;
         _images[index] = null;
+        // what a removed element held goes with it, not when its slot is next taken
+        node.IconPath = null;
+        node.ColorRuns = null;
+        node.TextMarks = null;
         ReleaseText(index);
         node.Overlay = false;
         if (_freeCount == _free.Length)

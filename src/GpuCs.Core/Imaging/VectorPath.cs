@@ -42,11 +42,13 @@ public enum PathVerb : byte
 public sealed class VectorPath
 {
     private static readonly Lock RegistryLock = new();
-    private static readonly Dictionary<int, VectorPath> ById = [];
+    // Every path by id, held weakly: one the app and every element showing it have let go of is collected, its id
+    // then finding nothing. Dead ids are swept as paths are made, once there are twice as many as were alive.
+    private static readonly Dictionary<int, WeakReference<VectorPath>> ById = [];
     private static readonly Dictionary<(string, RectF, FillRule), VectorPath> Parsed = [];
-    private static readonly Dictionary<(int, PathStroke), VectorPath> Stroked = [];
     private static readonly Dictionary<(Shape, RectF, float, RectF), VectorPath> Shapes = [];
     private static int s_nextId;
+    private static int s_sweepAt = 64;
 
     private readonly PathVerb[] _verbs;
     private readonly Vector2[] _points;
@@ -54,6 +56,9 @@ public sealed class VectorPath
 
     // A themed icon's layers in each theme it has been drawn under: one bitmap per theme, made once.
     private Dictionary<object, VectorPath>? _themed;
+
+    // The path in each stroke asked of it (WithStroke), kept with it and collected with it.
+    private Dictionary<PathStroke, VectorPath>? _stroked;
 
     private enum Shape : byte { Circle, Rect }
 
@@ -74,7 +79,47 @@ public sealed class VectorPath
         lock (RegistryLock)
         {
             Id = ++s_nextId;
-            ById[Id] = this;
+            if (ById.Count >= s_sweepAt)
+            {
+                SweepCollected();
+            }
+
+            ById[Id] = new WeakReference<VectorPath>(this);
+        }
+    }
+
+    // Forgets the ids of paths collected, and sweeps again once there are twice as many as are left.
+    private static void SweepCollected()
+    {
+        foreach ((int id, WeakReference<VectorPath> reference) in ById)
+        {
+            if (!reference.TryGetTarget(out _))
+            {
+                ById.Remove(id);
+            }
+        }
+
+        s_sweepAt = Math.Max(64, ById.Count * 2);
+    }
+
+    /// <summary>How many paths are registered and not yet collected (tests).</summary>
+    internal static int LiveCount
+    {
+        get
+        {
+            lock (RegistryLock)
+            {
+                int live = 0;
+                foreach (WeakReference<VectorPath> reference in ById.Values)
+                {
+                    if (reference.TryGetTarget(out _))
+                    {
+                        live++;
+                    }
+                }
+
+                return live;
+            }
         }
     }
 
@@ -108,7 +153,7 @@ public sealed class VectorPath
 
         lock (RegistryLock)
         {
-            if (Stroked.TryGetValue((Id, stroke), out VectorPath? cached))
+            if (_stroked != null && _stroked.TryGetValue(stroke, out VectorPath? cached))
             {
                 return cached;
             }
@@ -117,23 +162,20 @@ public sealed class VectorPath
         var path = new VectorPath(_verbs, _points, ViewBox, Fill, stroke);
         lock (RegistryLock)
         {
-            if (Stroked.TryGetValue((Id, stroke), out VectorPath? cached))
-            {
-                return cached;
-            }
-
-            Stroked[(Id, stroke)] = path;
+            _stroked ??= [];
+            return _stroked.TryAdd(stroke, path) ? path : _stroked[stroke];
         }
-
-        return path;
     }
 
-    /// <summary>The registered path with this id, or null.</summary>
+    /// <summary>The registered path with this id, or null once it was let go of and collected.</summary>
     public static VectorPath? Find(int id)
     {
         lock (RegistryLock)
         {
-            return ById.TryGetValue(id, out VectorPath? path) ? path : null;
+            return ById.TryGetValue(id, out WeakReference<VectorPath>? reference)
+                && reference.TryGetTarget(out VectorPath? path)
+                ? path
+                : null;
         }
     }
 
@@ -148,7 +190,8 @@ public sealed class VectorPath
     /// corner and a coloured mark, or a folder's back and front in two shades with a gradient. <c>ui.Icon</c> draws it
     /// as one element, rasterized once per size into the colour atlas as emoji are; the element's text colour no
     /// longer tints it, but its opacity still fades it. Each layer's path is in the same square view box from (0, 0).
-    /// Make it once, in a field, not in <c>Render</c>: each call registers a new path.
+    /// Make it once and keep it, not in <c>Render</c>: each call makes a new path, rasterized anew. One let go of (a
+    /// diagram's, edited) is collected once no element shows it.
     /// </summary>
     public static VectorPath Layered(float viewBoxSize, params IconLayer[] layers) =>
         Layered(new RectF(0, 0, viewBoxSize, viewBoxSize), layers);

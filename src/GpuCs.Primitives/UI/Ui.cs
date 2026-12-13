@@ -304,6 +304,7 @@ internal interface IVirtualWindows
 public sealed partial class Ui<TMsg> where TMsg : struct
 {
     internal ElementDesc<TMsg>[] Items = new ElementDesc<TMsg>[256];
+    private int _reached; // the most slots a pass has filled since they were last cleared
     internal int Count;
     private int[] _stack = new int[32];
     private int _depth;
@@ -514,6 +515,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         Width = width;
         Height = height;
+        // Slots the last pass didn't reach still hold what a longer one before it described (an icon's path, a
+        // text, an editor): cleared, so what's no longer shown can be collected.
+        // (a trim at rest may have made the slots fewer since)
+        int reached = Math.Min(_reached, Items.Length);
+        if (reached > Count)
+        {
+            Array.Clear(Items, Count, reached - Count);
+        }
+
+        _reached = Count;
         Count = 0;
         CharCount = 0;
         InkCount = 0;
