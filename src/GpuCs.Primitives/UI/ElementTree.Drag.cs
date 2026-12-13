@@ -417,13 +417,16 @@ public sealed partial class ElementTree<TMsg>
             drag.TargetPoint = new Vector2(point.X - bounds.X, point.Y - bounds.Y);
             drag.TargetSize = new Vector2(bounds.Width, bounds.Height);
             drag.Slot = _external ? -1 : SlotIn(target, drag);
+            int field = EditorAbove(NodeOf(hitVisualId));
+            bool fieldTakes = field >= 0 && (IsInside(field, target) || IsInside(target, field));
+            drag.TextIndex = fieldTakes ? EditorIndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
             _ui.HasDragTarget = true;
         }
         else
         {
             drag.TargetPoint = drag.TargetSize = default;
-            drag.Slot = -1;
+            drag.Slot = drag.TextIndex = -1;
             _ui!.HasDragTarget = false;
         }
 

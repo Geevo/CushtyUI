@@ -66,6 +66,13 @@ public sealed class DragState
     /// </summary>
     public int Slot { get; internal set; } = -1;
 
+    /// <summary>
+    /// Where in the text field under the pointer the drop lands, as an index into its text, its wrapping and scrolling
+    /// counted: what's dropped on a field goes in there rather than at its caret. -1 when the pointer isn't over a
+    /// text field that is, or is inside, the drop target.
+    /// </summary>
+    public int TextIndex { get; internal set; } = -1;
+
     /// <summary>True while <c>Update</c> handles the drop message; the other properties describe the drop.</summary>
     public bool Dropped { get; internal set; }
 
@@ -86,7 +93,7 @@ public sealed class DragState
         Payload = 0;
         Axis = DragAxis.Both;
         Point = Grab = SourceSize = TargetPoint = TargetSize = default;
-        Slot = -1;
+        Slot = TextIndex = -1;
         Text = null;
         if (FileList.Count > 0)
         {
