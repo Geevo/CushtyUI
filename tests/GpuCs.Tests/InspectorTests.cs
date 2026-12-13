@@ -324,6 +324,10 @@ public class InspectorTests
         var details = inspector.Details.ToLookup(detail => detail.Name, detail => detail.Value);
         await Assert.That(details["Screen reader"].Single()).IsEqualTo("button \"Save\" focusable id=1");
         await Assert.That(details["Action"].First()).StartsWith("click, Space or Enter → ");
+        // A decorative element is hidden from screen readers, not read as part of what it's in.
+        inspector.Select(Find(elements, element => element.Role == Role.Decoration));
+        await Assert.That(inspector.Details.Single(detail => detail.Name == "Screen reader").Value)
+            .IsEqualTo("nothing: it's decorative, hidden from screen readers");
         // A step of the path goes up to it.
         window.Click("Row", Role.Link);
         window.Settle();

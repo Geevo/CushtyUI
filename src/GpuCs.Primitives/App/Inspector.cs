@@ -500,6 +500,10 @@ public sealed class Inspector : UiApp<InspectorMsg>
             int visual = line.LastIndexOf(" #", StringComparison.Ordinal);
             _details.Add(("Screen reader", visual > 0 ? line[..visual] : line));
         }
+        else if (info.Role == Role.Decoration)
+        {
+            _details.Add(("Screen reader", "nothing: it's decorative, hidden from screen readers"));
+        }
         else if (info.Text != null || info.Role != Role.None)
         {
             _details.Add(("Screen reader", "nothing of its own: read as part of what it's in"));
