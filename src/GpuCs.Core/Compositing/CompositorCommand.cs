@@ -156,6 +156,11 @@ public enum CommandKind : byte
     /// shown now, and the renderer's buffers with it. Nothing on screen changes.
     /// </summary>
     Trim,
+    /// <summary>
+    /// A selection behind the visual's text while it hasn't the focus (a field whose find box has it), in the
+    /// selection's colour at half its strength.
+    /// </summary>
+    InactiveSelectRect,
 }
 
 /// <summary>

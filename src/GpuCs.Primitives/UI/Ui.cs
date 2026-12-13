@@ -68,6 +68,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Spellcheck;         // a TextField or RichTextEditor whose words are checked
     public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
     public IReadOnlyList<TextMark>? TextMarks;  // TextMarks(): a field's stretches with a wavy line under them
+    public IReadOnlyList<TextMatch>? TextMatches; // TextMatches(): what a search found in a field, highlighted
+    public int CurrentMatch;                      // and which of them is the current one, -1 for none
     public int InkStart, InkCount;  // and their colours, in the pass's ink arena
     public bool LineNumbers;        // LineNumbers(): a multiline field numbers its lines in a gutter
     public bool NumbersTaken;       // the gutter is in the padding: met again, it isn't added twice
@@ -3936,6 +3938,19 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> TextMarks(IReadOnlyList<TextMark>? marks)
     {
         Desc.TextMarks = marks;
+        return this;
+    }
+
+    /// <summary>
+    /// Highlights what a search found in a text field, behind its text in the theme's match colour, as an editor's find
+    /// does: <paramref name="current"/>, an index into the matches, the one the find is on, twice as strong. The app
+    /// finds them and selects or scrolls to the current one; they're drawn with the field's text, scrolling and
+    /// wrapping with it, whether or not the field has the focus. An edit moves text they don't follow: give them again.
+    /// </summary>
+    public Element<TMsg> TextMatches(IReadOnlyList<TextMatch>? matches, int current = -1)
+    {
+        Desc.TextMatches = matches;
+        Desc.CurrentMatch = current;
         return this;
     }
 

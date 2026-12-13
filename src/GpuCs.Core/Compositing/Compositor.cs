@@ -928,6 +928,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             case CommandKind.BoxRect:
             case CommandKind.LineRect:
             case CommandKind.SelectRect:
+            case CommandKind.InactiveSelectRect:
             case CommandKind.SpellRect:
             case CommandKind.MatchRect:
             case CommandKind.PlotStyle:
@@ -3387,6 +3388,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             if (visual.RectFill > 0)
             {
                 EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SelectRect, time);
+                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.InactiveSelectRect, time);
             }
 
             if (visual.GlyphFill > 0 && Glyphs != null)
@@ -4712,6 +4714,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             color = kind switch
             {
                 CommandKind.SelectRect => SelectionColor.ToVector4(),
+                CommandKind.InactiveSelectRect => (SelectionColor with { A = SelectionColor.A * 0.5f }).ToVector4(),
                 CommandKind.SpellRect => SpellErrorColor.ToVector4(),
                 CommandKind.MatchRect => MatchColor.ToVector4(),
                 _ => Straight(ref tracks, TextRed, time),

@@ -82,6 +82,12 @@ public readonly record struct StyledRun(int Start, int Length, int Look);
 public readonly record struct TextMark(int Start, int Length, NoticeKind Kind = NoticeKind.Error);
 
 /// <summary>
+/// A stretch of a text field's text that a search found, highlighted behind it in the theme's match colour.
+/// <see cref="Element{TMsg}.TextMatches"/> gives a field its matches.
+/// </summary>
+public readonly record struct TextMatch(int Start, int Length);
+
+/// <summary>
 /// How a run of a <see cref="StyledText"/> looks: its colour, the paragraph's where none, and whether it's bold,
 /// italic, underlined or struck through.
 /// </summary>

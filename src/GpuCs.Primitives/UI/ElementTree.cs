@@ -194,6 +194,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float BandTop, BandBottom;
         public int SpellHash;           // the squiggles sent on this text's visual (0: none)
         public IReadOnlyList<TextMark>? TextMarks; // a field's marks, drawn as squiggles in their kinds' colours
+        public IReadOnlyList<TextMatch>? TextMatches; // a field's find matches, highlighted behind its text
+        public int CurrentMatch;                      // the one the find is on, drawn twice; -1 for none
         public int MarkHash, SentMarkHash; // the marks and their colours, and those sent (0: none)
         public int MatchHash;           // the find highlights sent on this text's visual (0: none)
         public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
@@ -10259,6 +10261,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         else
         {
             Send(CompositorCommand.ClearDecorations(parked + 1, _now));
+            FieldFocusChanged(parked);
         }
     }
 
@@ -10344,6 +10347,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     _nodes[old].HasSentCaret = false;
                 }
             }
+
+            // Its selection stays, paler, while the focus is elsewhere.
+            FieldFocusChanged(old);
         }
 
         if (node < 0)
@@ -10351,6 +10357,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
+        FieldFocusChanged(node);
         SyncPaint(node, interaction: true);
         if (RingOwner(node) != node)
         {
