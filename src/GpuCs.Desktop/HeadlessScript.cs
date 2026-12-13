@@ -23,6 +23,9 @@ public static class HeadlessScript
           dump [all]                    print the semantic tree (role "name" value state key #id [x,y wxh]);
                                         three or more hidden siblings fold to one line unless all
           find "name" [role]            print one element and the app's line that described it
+          actions "name" [role]         what the element does when used: each click, key, menu, drop or drag and
+                                the command it runs, with the line that set it up; keys bound by what it's
+                                in say "inside" and are taken while the focus is in it
           tree ["name" [role]] [depth=N] [parts] print the element tree (or that of each element so named) with bounds,
                                         flags and each element's key, method and file:line in the app
           tree :88 | tree Page.cs:88    the tree of what that line of the app made, unnamed boxes too (first three)
@@ -523,6 +526,13 @@ public static class HeadlessScript
                         output.WriteLine($"  at {where}{inside}");
                     }
 
+                    break;
+                }
+            case "actions":
+                {
+                    SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
+                    output.Write(node.ToString());
+                    WriteActions(host.Elements, node.VisualId - 1, output);
                     break;
                 }
             case "tree":
@@ -1042,6 +1052,34 @@ public static class HeadlessScript
                 }
             default:
                 throw new ArgumentException($"unknown command \"{words[0]}\" (try help)");
+        }
+    }
+
+    // An element's actions, one a line: what a person does, the command it runs, and where it was set up, the line
+    // alone when it's the element's own file.
+    private static void WriteActions(IElementInspector tree, int id, TextWriter output)
+    {
+        var actions = new List<ElementAction>();
+        tree.InspectActions(id, actions);
+        if (actions.Count == 0)
+        {
+            output.WriteLine("  nothing: no click, key, menu, drop or drag of its own or of what it's in");
+            return;
+        }
+
+        string? file = tree.TryInspect(id, out ElementInfo own) ? own.SourceFile : null;
+        foreach (ElementAction action in actions)
+        {
+            string runs = action.Runs.Length > 0 ? $" → {action.Runs}" : "";
+            string where = "";
+            if (ElementInspection.SourceOf(tree, action.From, out ElementInfo at) != null)
+            {
+                where = at.SourceFile == file
+                    ? $"  :{at.SourceLine}"
+                    : $"  {ElementInspection.ShortPath(at.SourceFile!)}:{at.SourceLine}";
+            }
+
+            output.WriteLine($"  {action.Input}{runs}{where}");
         }
     }
 

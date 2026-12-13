@@ -81,9 +81,23 @@ public readonly record struct ElementInfo(
     public string KeyText => ElementInspection.KeyText(Key);
 }
 
+/// <summary>
+/// One thing an element does when used: <see cref="Input"/> what a person does ("click", "Ctrl+S anywhere", "Escape
+/// inside"), <see cref="Runs"/> the command it runs (its method's name) or, for what a control does by itself, empty,
+/// and <see cref="From"/> the element that set it up, whose line says where.
+/// </summary>
+public readonly record struct ElementAction(string Input, string Runs, int From);
+
 /// <summary>A window's element tree as an inspector reads it, whatever the app's message type.</summary>
 public interface IElementInspector
 {
+    /// <summary>
+    /// What <paramref name="id"/> does when used, added to <paramref name="into"/>: what it and its parts (the elements
+    /// inside it no line of the app made) run on a click, a key, a drop and the rest, then the keys bound by what it's
+    /// in, which it takes while the focus is in it.
+    /// </summary>
+    void InspectActions(int id, List<ElementAction> into);
+
     /// <summary>Changes whenever the tree is described again: read it again when it moves on.</summary>
     int InspectVersion { get; }
 
@@ -678,6 +692,149 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             layout?.Style.Align ?? TextAlign.Start,
             node.HasClick ? node.Shortcut : default);
         return true;
+    }
+
+    /// <inheritdoc/>
+    public void InspectActions(int id, List<ElementAction> into)
+    {
+        if ((uint)id >= (uint)_nodes.Length || !_nodes[id].Alive)
+        {
+            return;
+        }
+
+        if (_nodes[id].Disabled)
+        {
+            into.Add(new("nothing: it's disabled", "", id));
+            return;
+        }
+
+        ActionsOf(id, into, own: true);
+        for (int above = _nodes[id].Parent; above >= 0; above = _nodes[above].Parent)
+        {
+            KeysOf(above, into, " inside");
+        }
+    }
+
+    // What one element runs, and with own, what its parts do: those inside it no line of the app described.
+    private void ActionsOf(int index, List<ElementAction> into, bool own)
+    {
+        ref Node node = ref _nodes[index];
+        if (node.WindowPart != WindowPart.None)
+        {
+            into.Add(new(WindowPartAction(node.WindowPart), "", index));
+        }
+        else if (node.HasClick)
+        {
+            // Space presses what has the focus, Enter all but a checkbox or radio button (Enter is the dialog's)
+            string press = node.Role is Role.Checkbox or Role.RadioButton ? "click or Space" : "click, Space or Enter";
+            string click = IsFocusable(index) ? press : "click";
+            into.Add(new(click, ActionName(_clicks[index]), index));
+            if (!node.Shortcut.IsNone)
+            {
+                into.Add(new(node.Shortcut + " anywhere", ActionName(_clicks[index]), index));
+            }
+        }
+
+        if (node.HasInput)
+        {
+            ref InputDesc<TMsg> input = ref _inputs[index];
+            AddIf(into, input.HasDoubleClick, "double-click", input.DoubleClick, index);
+            AddIf(into, input.Text != null, "typing", input.TextMessage, index);
+            AddIf(into, input.Step != null, "arrow keys", input.StepMessage, index);
+            AddIf(into, input.Drag != null, "drag", input.DragMessage, index);
+            AddIf(into, input.Wheel != null, "wheel", input.WheelMessage, index);
+            AddIf(into, input.Move != null, "pointer move", input.MoveMessage, index);
+            AddIf(into, input.HasFocusChange, "focus in or out", input.FocusChange, index);
+        }
+
+        KeysOf(index, into, "");
+        AddIf(into, node.HasMiddleClick, "middle-click", _middleClicks[index], index);
+        AddIf(into, node.HasContextMenu, "right-click, Menu or Shift+F10", _contextMenus[index], index);
+        AddIf(into, node.HasChange, "text edited", _changes[index], index);
+        AddIf(into, node.HasDismiss, "Escape or a click outside", _dismiss[index], index);
+        AddIf(into, node.HasDrop, "a drag dropped on it", _drops[index], index);
+        AddIf(into, node.HasFileDrop, "files or text dropped from another app", _fileDrops[index], index);
+        AddIf(into, node.HasSelectAll, "Ctrl+A", _selectAlls[index], index);
+        AddIf(into, node.HasCopy, "Ctrl+C", _copies[index], index);
+        AddIf(into, node.HasRichLink, "Ctrl+K or Ctrl+click on a link", _richLinks[index], index);
+        AddIf(into, _scrollWatchers.Contains(index), "scrolled", _scrolled[index], index);
+        if (_editors[index] != null)
+        {
+            string edits = node.ReadOnly ? "selecting and copying its text (read-only)" : "typing edits its text";
+            into.Add(new(edits, "", index));
+        }
+
+        if (node.Draggable)
+        {
+            into.Add(new("drag it elsewhere", "", index));
+        }
+
+        if (!own)
+        {
+            return;
+        }
+
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_sources[child].File == null && _labels[child] is not { Length: > 0 } && !_nodes[child].Disabled)
+            {
+                ActionsOf(child, into, own: true);
+            }
+        }
+    }
+
+    // The keys an element binds with OnKey, each as its chord with what's after it ("Escape inside").
+    private void KeysOf(int index, List<ElementAction> into, string where)
+    {
+        if (!_nodes[index].HasInput)
+        {
+            return;
+        }
+
+        ref InputDesc<TMsg> input = ref _inputs[index];
+        // the bindings are kept last first: listed as the page binds them
+        int first = into.Count;
+        for (int binding = input.KeyBindings; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
+        {
+            ref KeyBinding<TMsg> bound = ref _renderKeyBindings[binding - 1];
+            into.Add(new(bound.Chord + where, ActionName(bound.Message), index));
+        }
+
+        into.Reverse(first, into.Count - first);
+
+        if (input.Key != null)
+        {
+            into.Add(new("any key" + where, ActionName(input.KeyMessage), index));
+        }
+    }
+
+    private static void AddIf(List<ElementAction> into, bool has, string input, TMsg message, int from)
+    {
+        if (has)
+        {
+            into.Add(new(input, ActionName(message), from));
+        }
+    }
+
+    private static string WindowPartAction(WindowPart part) => part switch
+    {
+        WindowPart.TitleBar => "drag moves the window, double-click maximizes, right-click opens its menu",
+        WindowPart.Minimize => "click minimizes the window",
+        WindowPart.Maximize => "click maximizes or restores the window",
+        WindowPart.Close => "click closes the window",
+        WindowPart.Menu => "click opens the window menu",
+        _ => part.ToString(),
+    };
+
+    // A message as an inspector names it: a command by its method, anything else as it prints.
+    private static string ActionName(TMsg message)
+    {
+        if (message is Command command)
+        {
+            return command.Name ?? (command.IsSet ? "a command made without [Command]" : "");
+        }
+
+        return message.ToString() ?? "";
     }
 
     // A name for what the element is: the control part it is, else what it holds or how it lays out.
