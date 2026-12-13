@@ -76,6 +76,12 @@ public sealed class StyledText
 public readonly record struct StyledRun(int Start, int Length, int Look);
 
 /// <summary>
+/// A stretch of a text field's text with a wavy line under it, in its kind's colour: an error, a warning or a hint, as
+/// an editor marks what a compiler or a linter found. <see cref="Element{TMsg}.TextMarks"/> gives a field its marks.
+/// </summary>
+public readonly record struct TextMark(int Start, int Length, NoticeKind Kind = NoticeKind.Error);
+
+/// <summary>
 /// How a run of a <see cref="StyledText"/> looks: its colour, the paragraph's where none, and whether it's bold,
 /// italic, underlined or struck through.
 /// </summary>

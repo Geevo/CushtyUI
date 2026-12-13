@@ -418,7 +418,7 @@ public sealed partial class ElementTree<TMsg>
                     if (send)
                     {
                         float left = box.X + align + x0;
-                        Send(CompositorCommand.Rect(index + 1, CommandKind.SpellRect, left, y, x1 - x0, 3, _now));
+                        Send(CompositorCommand.Squiggle(index + 1, left, y, x1 - x0, _now));
                     }
 
                     rects++;

@@ -677,11 +677,13 @@ public sealed partial class ElementTree<TMsg>
 
         int count = SelectRects(index, layout, send: false)
             + SpellRects(index, layout, send: false)
-            + MatchRects(index, layout, send: false);
+            + MatchRects(index, layout, send: false)
+            + MarkRects(index, layout, send: false);
         Send(CompositorCommand.Rects(index + 1, count, _now));
         SelectRects(index, layout, send: true);
         SpellRects(index, layout, send: true);
         MatchRects(index, layout, send: true);
+        MarkRects(index, layout, send: true);
     }
 
     private int SelectRects(int index, TextLayout layout, bool send)

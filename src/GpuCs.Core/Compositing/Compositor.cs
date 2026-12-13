@@ -3983,9 +3983,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             return color;
         }
 
-        uint rgb = glyph.Ink - 1;
-        return new Vector4(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, color.W);
+        return InkColor(glyph.Ink - 1, color.W);
     }
+
+    // A colour sent as 0xRRGGBB, as opaque as alpha.
+    private static Vector4 InkColor(uint rgb, float alpha) =>
+        new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
 
     private static bool IsGlyph(in QuadPrimitive quad) =>
         quad.Kind is QuadPrimitive.KindGlyph or QuadPrimitive.KindColorGlyph;
@@ -4666,7 +4669,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             {
                 float squiggleX = frame.Rect.X + textRect.Rect.X;
                 float squiggleY = frame.Rect.Y + textRect.Rect.Y;
-                EmitSquiggle(scene, squiggleX, squiggleY, textRect.Rect.Z, color, opacity, clip, scale);
+                Vector4 ink = textRect.Rect.W > 0 ? InkColor((uint)textRect.Rect.W - 1, color.W) : color;
+                EmitSquiggle(scene, squiggleX, squiggleY, textRect.Rect.Z, ink, opacity, clip, scale);
                 continue;
             }
 

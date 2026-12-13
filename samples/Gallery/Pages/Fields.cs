@@ -34,7 +34,9 @@ public sealed partial class FieldsPage : GalleryView
         Multiline = true,
     };
     private readonly List<StyledRun> _codeRuns = [];
+    private readonly List<TextMark> _codeMarks = [];
     private int _codeVersion = -1;
+    private const string Undeclared = "Prices";
     private readonly TextEditor _password = new();
     private bool _revealed;
     private readonly NumberState _quantity = new(3, 1, 99);
@@ -53,7 +55,8 @@ public sealed partial class FieldsPage : GalleryView
         Match(Labels, "", _labelMatches, _labels.Chips);
     }
 
-    // The code's runs, a token a run named by its kind, read again when the text changes.
+    // The code's runs, a token a run named by its kind, and its marks, a wavy line under each use of a name it
+    // doesn't declare, read again when the text changes.
     private void HighlightCode()
     {
         if (_code.TextVersion == _codeVersion)
@@ -63,6 +66,7 @@ public sealed partial class FieldsPage : GalleryView
 
         _codeVersion = _code.TextVersion;
         _codeRuns.Clear();
+        _codeMarks.Clear();
         ReadOnlySpan<char> code = _code.Text;
         for (int at = 0; at < code.Length;)
         {
@@ -70,6 +74,11 @@ public sealed partial class FieldsPage : GalleryView
             if (kind != CodeToken.Plain)
             {
                 _codeRuns.Add(new StyledRun(at, length, (int)kind));
+            }
+
+            if (code.Slice(at, length).SequenceEqual(Undeclared))
+            {
+                _codeMarks.Add(new TextMark(at, length, NoticeKind.Error));
             }
 
             at += length;
@@ -125,7 +134,8 @@ public sealed partial class FieldsPage : GalleryView
             }
         }
 
-        using (Card(6, "Code", "Its own colours for each kind of word, and a number for each line."))
+        using (Card(6, "Code", "Its own colours for each kind of word, a number for each line, and a wavy line under "
+            + "a name it doesn't know."))
         {
             HighlightCode();
             CodeColors syntax = CodeColors.For(Colors);
@@ -138,7 +148,7 @@ public sealed partial class FieldsPage : GalleryView
             TextField(_code, label: "Code")
                 .Height(150).FillWidth()
                 .Font(FontId.Monospace)
-                .TextColors(_codeRuns, kinds).LineNumbers();
+                .TextColors(_codeRuns, kinds).TextMarks(_codeMarks).LineNumbers();
         }
 
         using (Grid().Gap(16).Columns(2))

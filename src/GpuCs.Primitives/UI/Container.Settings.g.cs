@@ -1318,6 +1318,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.TextMarks(IReadOnlyList{TextMark}?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TextMarks(IReadOnlyList<TextMark>? marks)
+    {
+        _element.TextMarks(marks);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.LineNumbers(bool)"/>
     [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -67,6 +67,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Masked;             // a password's text: shown as dots, not copied
     public bool Spellcheck;         // a TextField or RichTextEditor whose words are checked
     public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
+    public IReadOnlyList<TextMark>? TextMarks;  // TextMarks(): a field's stretches with a wavy line under them
     public int InkStart, InkCount;  // and their colours, in the pass's ink arena
     public bool LineNumbers;        // LineNumbers(): a multiline field numbers its lines in a gutter
     public bool NumbersTaken;       // the gutter is in the padding: met again, it isn't added twice
@@ -3846,6 +3847,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         desc.InkStart = _ui.InkCount;
         desc.InkCount = colors.Length;
         _ui.AddInks(colors);
+        return this;
+    }
+
+    /// <summary>
+    /// Draws a wavy line under stretches of a text field's text, as an editor marks a compiler's errors and warnings:
+    /// each mark in its kind's colour from the theme (an error's, a warning's, the accent for information, success's,
+    /// the muted text's for neutral). The marks are in the editor's text, and an edit moves text they don't follow:
+    /// give them again for the new text. They're drawn with the field's text, scrolling and wrapping with it.
+    /// </summary>
+    public Element<TMsg> TextMarks(IReadOnlyList<TextMark>? marks)
+    {
+        Desc.TextMarks = marks;
         return this;
     }
 

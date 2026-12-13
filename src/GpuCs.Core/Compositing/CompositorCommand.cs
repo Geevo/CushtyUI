@@ -448,6 +448,19 @@ public struct CompositorCommand
         new() { Kind = kind, VisualId = id, Value = new(x, y, width, height), Time = time };
 
     /// <summary>
+    /// A wavy line under text, <paramref name="width"/> long from (<paramref name="x"/>, <paramref name="y"/>): in
+    /// the window's spelling colour, or given <paramref name="ink"/> (0xRRGGBB) its own.
+    /// </summary>
+    public static CompositorCommand Squiggle(int id, float x, float y, float width, double time, int ink = -1) =>
+        new()
+        {
+            Kind = CommandKind.SpellRect,
+            VisualId = id,
+            Value = new(x, y, width, ink < 0 ? 0 : (ink & 0xFFFFFF) + 1),
+            Time = time,
+        };
+
+    /// <summary>
     /// One glyph of a text visual's run, in its text colour or, given <paramref name="ink"/> (0xRRGGBB), its own,
     /// as opaque as the text colour.
     /// </summary>

@@ -1013,18 +1013,23 @@ public sealed class TextLayout
     /// </summary>
     public int LineOf(int index)
     {
-        int line = 0;
-        for (int next = 1; next < LineCount; next++)
+        // The last line starting at or before index: searched, as LineAt searches by height.
+        int low = 0;
+        int high = Math.Max(0, LineCount - 1);
+        while (low < high)
         {
-            if (_lines[next].CharStart > index)
+            int middle = (low + high + 1) >>> 1;
+            if (_lines[middle].CharStart <= index)
             {
-                break;
+                low = middle;
             }
-
-            line = next;
+            else
+            {
+                high = middle - 1;
+            }
         }
 
-        return line;
+        return low;
     }
 
     /// <summary>

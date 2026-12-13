@@ -192,6 +192,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool BandStale;          // scrolled past them: sent again at the next layout
         public float BandTop, BandBottom;
         public int SpellHash;           // the squiggles sent on this text's visual (0: none)
+        public IReadOnlyList<TextMark>? TextMarks; // a field's marks, drawn as squiggles in their kinds' colours
+        public int MarkHash, SentMarkHash; // the marks and their colours, and those sent (0: none)
         public int MatchHash;           // the find highlights sent on this text's visual (0: none)
         public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
         // a rich editor: the current match last scrolled into view (its find version and start)
@@ -1411,6 +1413,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _editors[index] = desc.Editor;
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
             SetTextColors(index, ref desc);
+            SetTextMarks(index, ref desc);
             bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == ControlPart.RichText);
             if (spell != node.Spellcheck)
             {
@@ -2548,12 +2551,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasText = false;
         ReleaseText(index);
         MarkDirty(index);
-        if (node.HasSentText && (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0))
+        if (node.HasSentText && HasRects(in node))
         {
             Send(CompositorCommand.Rects(index + 1, 0, _now));
         }
 
         node.SpellHash = 0;
+        node.SentMarkHash = 0;
         node.MatchHash = 0;
         node.SelA = node.SelB = 0;
         node.SelMore = false;
@@ -2588,13 +2592,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && node.SentTextBox == box
             && node.SentInkHash == node.InkHash
             && node.SentCaretLine == caretLine
+            && node.SentMarkHash == node.MarkHash
             && !node.BandStale)
         {
             return;
         }
 
         node.BandStale = false;
-
         node.SentInkHash = node.InkHash;
         node.SentCaretLine = caretLine;
 
@@ -2604,7 +2608,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasSentText = true;
             node.SentTextVersion = node.TextVersion;
             node.SentTextBox = box;
-            if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)
+            if (HasRects(in node))
             {
                 SendSelectRects(index);
             }
@@ -2630,11 +2634,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
         node.SentTextBox = box;
-        if (node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0)
+        if (HasRects(in node))
         {
             SendSelectRects(index);
         }
     }
+
+    // Whether a text has rectangles sent on it or to send: a selection, squiggles, find highlights or marks.
+    private static bool HasRects(in Node node) =>
+        node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0
+        || node.MarkHash != 0 || node.SentMarkHash != 0;
 
     /// <summary>
     /// Sends a paragraph's glyphs to its spans, each with its own font and size, and each span's pieces of each
