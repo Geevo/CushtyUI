@@ -6394,6 +6394,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public int ScrollbarHovered => _barHovered;
 
+    /// <summary>
+    /// Whether the window point is on a scrollbar, where a press would take the bar rather than what's under it: the
+    /// arrow shows there, not the I-beam of a text field or the hand of a link.
+    /// </summary>
+    public bool OverScrollbar(int hitVisualId, float x, float y, PresentationSnapshot snapshot) =>
+        _dragScroller >= 0 || FindBar(hitVisualId, x, y, snapshot, out _);
+
     private bool BarHoverShows =>
         _theme is { } theme && (theme.ScrollbarHoverThickness > 0 || theme.ScrollbarHover.A > 0);
 

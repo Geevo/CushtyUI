@@ -75,4 +75,27 @@ public class ClickCursorTests
         await Assert.That(Over(host, "Save")).IsEqualTo(PointerCursor.Default);
         await Assert.That(Over(host, "Thread")).IsEqualTo(PointerCursor.Default);
     }
+
+    // A text field's scrollbar takes the pointer as any scroller's does: the arrow shows on it, the I-beam beside it.
+    [Test]
+    public async Task TheArrowShowsOnAFieldsScrollbar()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var notes = new TextEditor { Multiline = true };
+        notes.SetText(string.Join("\n", Enumerable.Range(1, 40).Select(line => $"line {line}")));
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(16);
+            ui.TextField(notes, "Notes").Size(300, 120).Label("Notes");
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        RectF field = host.Find("Notes", Role.TextField).Bounds;
+        host.PointerMove(field.Right - 5, field.Center.Y);
+        host.Settle();
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Default);
+        host.PointerMove(field.Center.X, field.Center.Y);
+        host.Settle();
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Text);
+    }
 }

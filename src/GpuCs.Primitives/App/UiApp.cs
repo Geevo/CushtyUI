@@ -2153,10 +2153,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     protected PointerCursor ClickCursor { get; set; }
 
-    // Resize arrows over a divider or column edge, an I-beam over a text field.
+    // Resize arrows over a divider or column edge, an I-beam over a text field, the arrow on a scrollbar.
     private void SyncCursor(UiContext ui, float x, float y)
     {
-        PointerCursor cursor = Tree.DragActive ? PointerCursor.Default : Tree.CursorAt(ui.HitTest(x, y), ClickCursor);
+        int hit = ui.HitTest(x, y);
+        bool arrow = Tree.DragActive || (ui.Snapshot is { } snapshot && Tree.OverScrollbar(hit, x, y, snapshot));
+        PointerCursor cursor = arrow ? PointerCursor.Default : Tree.CursorAt(hit, ClickCursor);
         if (cursor == _cursor || ui.TextInput is not { } host)
         {
             return;
