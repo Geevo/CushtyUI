@@ -1299,6 +1299,31 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     internal const string TooltipKey = "gpu-cs.tooltip";
 
     /// <summary>
+    /// The mark where the middle button went down to scroll, <paramref name="origin"/>: a disc with arrows along the
+    /// axes it scrolls, which the pointer goes through. <c>UiApp</c> adds it at the root after <c>Render</c> while the
+    /// middle button scrolls.
+    /// </summary>
+    internal void MiddleScrollMark(Vector2 origin, ScrollMode axes)
+    {
+        const float Size = 32;
+        VectorPath arrows = axes switch
+        {
+            ScrollMode.Vertical => MiddleScrollArrows.Vertical,
+            ScrollMode.Horizontal => MiddleScrollArrows.Horizontal,
+            _ => MiddleScrollArrows.Both,
+        };
+        Element<TMsg> element = PopupCore().Id(MiddleScrollKey).At(origin.X - (Size / 2), origin.Y - (Size / 2))
+            .Size(Size, Size).Pad(4).Radius(Size / 2).Fill(Theme.RaisedSurface).Border(1, Theme.Border).HitTest(false);
+        Items[element.Index].Role = Role.Decoration;
+        using (Open(element))
+        {
+            IconCore(arrows).Size(Size - 10, Size - 10).TextColor(Theme.Text).Role(Role.Decoration).HitTest(false);
+        }
+    }
+
+    internal const string MiddleScrollKey = "gpu-cs.middle-scroll";
+
+    /// <summary>
     /// A keyboard shortcut with no element: <paramref name="message"/> is sent when the chord is pressed anywhere in
     /// the window, after element shortcuts. Bound for as long as it is described, like an element.
     /// </summary>
@@ -4569,4 +4594,16 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
         _ui.AppendChars(
             value is IFormattable formattable ? formattable.ToString(format, _provider) : value?.ToString());
     }
+}
+
+// The arrows of the mark a middle press scrolls from, along the axes it scrolls, round a dot where it was pressed.
+internal static class MiddleScrollArrows
+{
+    private const string Dot = "M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z";
+    private const string UpDown = "M12 2L16.5 7.5H7.5Z M12 22L7.5 16.5H16.5Z";
+    private const string LeftRight = "M2 12L7.5 7.5V16.5Z M22 12L16.5 16.5V7.5Z";
+
+    public static readonly VectorPath Vertical = VectorPath.Parse(UpDown + " " + Dot);
+    public static readonly VectorPath Horizontal = VectorPath.Parse(LeftRight + " " + Dot);
+    public static readonly VectorPath Both = VectorPath.Parse(UpDown + " " + LeftRight + " " + Dot);
 }

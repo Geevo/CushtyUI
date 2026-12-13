@@ -1062,6 +1062,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _pointerInside = true;
         }
 
+        if (tree.MiddleScrolling && MiddleScrollEvent(ui, tree, in platformEvent))
+        {
+            return;
+        }
+
         switch (platformEvent.Kind)
         {
             case PlatformEventKind.SystemThemeChanged:
@@ -1302,6 +1307,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                             {
                                 Dispatch(ui, pastedChange);
                             }
+                        }
+                        // Over what scrolls (Windows): it scrolls towards the pointer until a click.
+                        else if (MiddleClickScrolls
+                            && tree.MiddleScrollStart(hit, platformEvent.X, platformEvent.Y, ui.Snapshot))
+                        {
+                            _invalid = true; // the mark where it was pressed
+                            _autoScrollAt = ui.Now;
+                            _lastAutoScroll = ui.Now - (1.0 / 60);
+                            SyncCursor(ui, platformEvent.X, platformEvent.Y);
                         }
 
                         break;
@@ -2153,12 +2167,60 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     protected PointerCursor ClickCursor { get; set; }
 
+    // An event while the middle button scrolls: the pointer moving steers it; a press, a key, the wheel or the window
+    // losing focus ends it, as does the middle button let go after a drag. True if the event is done with: a press or
+    // Escape only ends it, and a move only steers it.
+    private bool MiddleScrollEvent(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
+    {
+        switch (platformEvent.Kind)
+        {
+            case PlatformEventKind.PointerMove:
+                tree.MiddleScrollMove(platformEvent.X, platformEvent.Y);
+                return true;
+            case PlatformEventKind.PointerUp when platformEvent.Button == PointerButton.Middle:
+                if (tree.MiddleScrollRelease())
+                {
+                    EndMiddleScroll(ui);
+                }
+
+                return true;
+            case PlatformEventKind.PointerDown:
+                EndMiddleScroll(ui);
+                return true;
+            case PlatformEventKind.KeyDown:
+                EndMiddleScroll(ui);
+                return platformEvent.Key == Keys.Escape;
+            case PlatformEventKind.Wheel or PlatformEventKind.Deactivated or PlatformEventKind.PointerLeave:
+                EndMiddleScroll(ui);
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private void EndMiddleScroll(UiContext ui)
+    {
+        Tree.MiddleScrollEnd();
+        _invalid = true; // the mark goes
+        SyncCursor(ui, _pointerX, _pointerY);
+    }
+
     // Resize arrows over a divider or column edge, an I-beam over a text field, the arrow on a scrollbar.
     private void SyncCursor(UiContext ui, float x, float y)
     {
         int hit = ui.HitTest(x, y);
         bool arrow = Tree.DragActive || (ui.Snapshot is { } snapshot && Tree.OverScrollbar(hit, x, y, snapshot));
         PointerCursor cursor = arrow ? PointerCursor.Default : Tree.CursorAt(hit, ClickCursor);
+        if (Tree.MiddleScrolling)
+        {
+            cursor = Tree.MiddleScrollAxes switch
+            {
+                ScrollMode.Vertical => PointerCursor.ResizeVertical,
+                ScrollMode.Horizontal => PointerCursor.ResizeHorizontal,
+                _ => PointerCursor.Move,
+            };
+        }
+
         if (cursor == _cursor || ui.TextInput is not { } host)
         {
             return;
@@ -2398,7 +2460,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _lastAutoScroll = ui.Now;
             bool deliver = false;
             TMsg wheelMessage = default;
-            bool more = Tree.DragActive ? Tree.DragAutoScroll(elapsed, ui.Now)
+            bool more = Tree.MiddleScrolling ? Tree.MiddleScrollStep(elapsed, ui.Now)
+                : Tree.DragActive ? Tree.DragAutoScroll(elapsed, ui.Now)
                 : Tree.TableBoxing ? Tree.TableBoxAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage)
                 : Tree.SelectionAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage);
             _autoScrolled = more;
@@ -2977,6 +3040,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     public bool RightClickGoesOnPastMenus { get; set; } = OperatingSystem.IsWindows();
 
+    /// <summary>
+    /// Whether a middle press over something that scrolls scrolls it with the pointer, as Windows apps do: a mark
+    /// shows where it was pressed, and the farther the pointer goes from it the faster it scrolls that way, until a
+    /// click, a key or the wheel, or, held while moved, until it's let go. On by default on Windows; a middle click an
+    /// element takes (<c>OnMiddleClick</c>) or a paste into a field comes first.
+    /// </summary>
+    public bool MiddleClickScrolls { get; set; } = OperatingSystem.IsWindows();
+
     /// <summary>The inspector open on this window, or null.</summary>
     public Inspector? Inspector => _inspector;
 
@@ -3149,6 +3220,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             if (RenderStats.TooltipShownFor > 0)
             {
                 _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor, _tooltipAt, Tree.TooltipShortcut);
+            }
+
+            if (Tree.MiddleScrolling)
+            {
+                _ui.MiddleScrollMark(Tree.MiddleScrollOrigin, Tree.MiddleScrollAxes);
             }
 
             Tree.Update(_ui, ui.Now, animate);
