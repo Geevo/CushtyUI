@@ -115,6 +115,27 @@ public class SelectionTests
         await Assert.That(fixture.Got).IsEmpty();
     }
 
+    // A paragraph marked Selectable() inside a Selectable() reader, as a markdown reader marks each of its blocks:
+    // a drag begun inside one selects on into the next, as one begun at the reader's edge did. The paragraph's own
+    // Selectable() kept the selection inside it.
+    [Test]
+    public async Task ADragFromInsideASelectableParagraphSelectsOnIntoTheNext()
+    {
+        using var fixture = new Fixture(ui =>
+        {
+            ui.Root.Pad(8).Gap(8).AlignItems(Align.Start);
+            using (ui.Column().Id(1).Gap(6).Selectable())
+            {
+                ui.Text(First).Id(10).Selectable();
+                ui.Text(Para).Id(11).Width(160).Wrap().Selectable();
+                ui.Text(Last).Id(12).Selectable();
+            }
+        });
+        Vector2 from = fixture.At(fixture.Label, 6), to = fixture.At(fixture.LastLabel, 4);
+        fixture.Host.DragTo(from.X, from.Y, to.X, to.Y);
+        await Assert.That(fixture.Selected()).IsEqualTo("beta gamma\n" + Para + "\nLast");
+    }
+
     [Test]
     public async Task DraggingBackwardsSelectsTheSameText()
     {

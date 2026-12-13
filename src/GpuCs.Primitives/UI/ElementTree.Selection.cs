@@ -247,29 +247,31 @@ public sealed partial class ElementTree<TMsg>
             && _texts[index] != null;
     }
 
-    // The nearest Selectable() element at or above n (none inside a text field).
+    // The outermost Selectable() element at or above n, so a paragraph marked Selectable() in a Selectable() reader
+    // selects on into the next as the reader does, wherever the press lands (none inside a text field).
     private int SelectableRoot(int node)
     {
+        int root = -1;
         for (; node >= 0; node = _nodes[node].Parent)
         {
             if (_editors[node] != null || _nodes[node].Part == ControlPart.RichText)
             {
-                return -1;
+                return root;
             }
 
             if (_nodes[node].Selectable)
             {
-                return node;
+                root = node;
             }
 
             // A popup isn't part of the text it's described in (a menu inside a Selectable() view).
             if (_nodes[node].Overlay)
             {
-                return -1;
+                return root;
             }
         }
 
-        return -1;
+        return root;
     }
 
     // Pre-order walk of root's subtree, leaving out popups.
