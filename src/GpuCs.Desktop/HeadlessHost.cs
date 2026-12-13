@@ -1665,13 +1665,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         ElementInspection.Dump(Elements, id, depth, parts);
 
     /// <summary>The semantic tree as indented text, one element per line.</summary>
-    public string Dump() => UI.Semantics.Dump(Tree.GetSemantics());
+    public string Dump(int longest = int.MaxValue) => UI.Semantics.Dump(Tree.GetSemantics(), longest);
 
     /// <summary>
     /// The semantic tree with each run of three or more hidden siblings folded to one line (the script's
     /// <c>dump</c>).
     /// </summary>
-    public string DumpFolded() => UI.Semantics.DumpFolded(Tree.GetSemantics());
+    public string DumpFolded(int longest = int.MaxValue) =>
+        UI.Semantics.DumpFolded(Tree.GetSemantics(), longest);
 
     /// <summary>The one element with this name (and role); throws with the dump if none or several match.</summary>
     public SemanticNode Find(string name, Role role = Role.None) =>

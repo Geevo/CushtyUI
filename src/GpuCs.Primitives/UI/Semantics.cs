@@ -297,10 +297,16 @@ public sealed record SemanticNode(
     public bool Unnamed => Name.Length == 0 && Semantics.NeedsName(Role);
 
     /// <summary>One line: role, quoted name, value, states, key, id and bounds.</summary>
-    public override string ToString()
+    public override string ToString() => ToString(int.MaxValue);
+
+    /// <summary>
+    /// The element as one line, its name, description and value cut to their first <paramref name="longest"/>
+    /// characters, with how many there are: a field holding a document says so in a line rather than printing it.
+    /// </summary>
+    public string ToString(int longest)
     {
         var builder = new StringBuilder();
-        Semantics.AppendLine(builder, this, indent: false);
+        Semantics.AppendLine(builder, this, indent: false, longest);
         return builder.ToString();
     }
 }
@@ -452,12 +458,15 @@ public static class Semantics
     /// <c>checkbox "Wi-Fi" checked focusable id=3 #12 [16,40 140x24]</c>. Stable across runs for the same
     /// state, so it can be diffed or checked in.
     /// </summary>
-    public static string Dump(IReadOnlyList<SemanticNode> nodes)
+    /// <param name="nodes">The tree, as <see cref="ElementTree{TMsg}.GetSemantics"/> gives it.</param>
+    /// <param name="longest">How many characters of a name, description or value to show (see
+    /// <see cref="SemanticNode.ToString(int)"/>); all of them by default.</param>
+    public static string Dump(IReadOnlyList<SemanticNode> nodes, int longest = int.MaxValue)
     {
         var builder = new StringBuilder();
         foreach (SemanticNode node in nodes)
         {
-            AppendLine(builder, node, indent: true);
+            AppendLine(builder, node, indent: true, longest);
         }
 
         return builder.ToString();
@@ -469,7 +478,7 @@ public static class Semantics
     /// <c>… 24 more hidden: "Row 3", "Row 4", … "Row 26"</c>. A scrolled list's off-screen rows were most of a page's
     /// dump.
     /// </summary>
-    public static string DumpFolded(IReadOnlyList<SemanticNode> nodes)
+    public static string DumpFolded(IReadOnlyList<SemanticNode> nodes, int longest = int.MaxValue)
     {
         var builder = new StringBuilder();
         int index = 0;
@@ -494,7 +503,7 @@ public static class Semantics
                 {
                     for (int inner = index; inner < end; inner++)
                     {
-                        AppendLine(builder, nodes[inner], indent: true);
+                        AppendLine(builder, nodes[inner], indent: true, longest);
                     }
 
                     builder.Append(' ', node.Depth * 2)
@@ -512,16 +521,16 @@ public static class Semantics
 
                     for (int shownLabel = 0; shownLabel < labels.Count && shownLabel < 2; shownLabel++)
                     {
-                        builder.Append(shownLabel == 0 ? ": " : ", ").Append(Quote(labels[shownLabel]));
+                        builder.Append(shownLabel == 0 ? ": " : ", ").Append(Quote(labels[shownLabel], longest));
                     }
 
                     if (labels.Count == 3)
                     {
-                        builder.Append(", ").Append(Quote(labels[2]));
+                        builder.Append(", ").Append(Quote(labels[2], longest));
                     }
                     else if (labels.Count > 3)
                     {
-                        builder.Append(", … ").Append(Quote(labels[^1]));
+                        builder.Append(", … ").Append(Quote(labels[^1], longest));
                     }
 
                     builder.Append(" (dump all lists them)\n");
@@ -530,7 +539,7 @@ public static class Semantics
                 }
             }
 
-            AppendLine(builder, node, indent: true);
+            AppendLine(builder, node, indent: true, longest);
             index++;
         }
 
@@ -589,7 +598,13 @@ public static class Semantics
         return found;
     }
 
-    internal static void AppendLine(StringBuilder builder, SemanticNode node, bool indent)
+    /// <summary>
+    /// How many characters of a name, description or value a line written for someone to read shows: the headless
+    /// script's <c>find</c>, <c>dump</c> and errors, where a field holding a document would otherwise be the page.
+    /// </summary>
+    public const int LineLength = 200;
+
+    internal static void AppendLine(StringBuilder builder, SemanticNode node, bool indent, int longest)
     {
         if (indent)
         {
@@ -599,7 +614,7 @@ public static class Semantics
         builder.Append(RoleName(node.Role));
         if (node.Name.Length > 0)
         {
-            builder.Append(' ').Append(Quote(node.Name));
+            builder.Append(' ').Append(Quote(node.Name, longest));
         }
         else if (node.Unnamed)
         {
@@ -608,7 +623,7 @@ public static class Semantics
 
         if (node.Description.Length > 0)
         {
-            builder.Append(" description=").Append(Quote(node.Description));
+            builder.Append(" description=").Append(Quote(node.Description, longest));
         }
 
         if (node.Value != null)
@@ -620,7 +635,7 @@ public static class Semantics
             }
             else
             {
-                builder.Append(Quote(node.Value));
+                builder.Append(Quote(node.Value, longest));
             }
         }
 
@@ -764,10 +779,14 @@ public static class Semantics
 
     private static string Num(double value) => Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
 
-    private static string Quote(string text)
+    // Text in quotes, escaped; past longest characters cut there, with how many it has.
+    private static string Quote(string text, int longest = int.MaxValue)
     {
-        var quoted = new StringBuilder(text.Length + 2).Append('"');
-        foreach (char character in text)
+        bool cut = text.Length > longest;
+        // not between a surrogate pair's halves
+        int shown = cut && char.IsHighSurrogate(text[longest - 1]) ? longest - 1 : Math.Min(text.Length, longest);
+        var quoted = new StringBuilder(shown + 2).Append('"');
+        foreach (char character in text.AsSpan(0, shown))
         {
             if (character is '"' or '\\')
             {
@@ -785,6 +804,12 @@ public static class Semantics
             {
                 quoted.Append(character);
             }
+        }
+
+        if (cut)
+        {
+            quoted.Append("…\" (").Append(text.Length.ToString("N0", CultureInfo.InvariantCulture)).Append(" chars)");
+            return quoted.ToString();
         }
 
         return quoted.Append('"').ToString();
@@ -880,7 +905,7 @@ public static class Semantics
         foreach ((_, _, SemanticNode node) in scored)
         {
             var line = new StringBuilder();
-            AppendLine(line, node, indent: false);
+            AppendLine(line, node, indent: false, LineLength);
             string text = line.ToString().TrimEnd();
             if (!seen.Add(text))
             {
@@ -1058,7 +1083,7 @@ public static class Semantics
                 + "(#1 the first):");
         for (int i = 0; i < all.Count; i++)
         {
-            message.Append("\n  #").Append(i + 1).Append(' ').Append(all[i].ToString().Trim());
+            message.Append("\n  #").Append(i + 1).Append(' ').Append(all[i].ToString(LineLength).Trim());
         }
 
         throw new InvalidOperationException(message.ToString());

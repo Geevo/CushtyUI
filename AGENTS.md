@@ -45,7 +45,8 @@ The loop for a page you wrote:
    says what's in a row it cut off at `depth=` (`> "Buy milk" "Remove"`). A name that matches nothing lists the nearest names; `dump` lists all, three or more hidden siblings (rows scrolled off) as one line, and `dump all` everything.
    `tree :88` (or `tree Team.cs:88`) is the tree of what that line of your page made, named or not.
    `actions "name"` says what an element does when used, each click, key, right click and drop with the command it
-   runs and its line, then the keys bound by what it's in (`Escape inside → EditDialog.Close`).
+   runs and its file and line, then the keys bound by what it's in (`Escape inside → EditDialog.Close`). A name or
+   value past 200 characters is cut, with its length; `full` at the end of `find`, `actions` or `dump` shows it whole.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle` (or `key`): every frame of an animation in one picture.
 7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.

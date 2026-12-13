@@ -20,12 +20,13 @@ public static class HeadlessScript
 {
     public static readonly string Help = ("""
         Commands (names are matched exactly; quote them; a role narrows the match):
-          dump [all]                    print the semantic tree (role "name" value state key #id [x,y wxh]);
-                                        three or more hidden siblings fold to one line unless all
-          find "name" [role]            print one element and the app's line that described it
-          actions "name" [role]         what the element does when used: each click, key, menu, drop or drag and
-                                the command it runs, with the line that set it up; keys bound by what it's
-                                in say "inside" and are taken while the focus is in it
+          dump [all] [full]             print the semantic tree (role "name" value state key #id [x,y wxh]);
+                                        three or more hidden siblings fold to one line unless all; a name,
+                                        description or value past 200 characters is cut, with its length, unless full
+          find "name" [role] [full]     print one element and the app's line that described it
+          actions "name" [role] [full]  what the element does when used: each click, key, menu, drop or drag and
+                                        the command it runs, with the file and line that set it up; keys bound by
+                                        what it's in say "inside" and are taken while the focus is in it
           tree ["name" [role]] [depth=N] [parts] print the element tree (or that of each element so named) with bounds,
                                         flags and each element's key, method and file:line in the app
           tree :88 | tree Page.cs:88    the tree of what that line of the app made, unnamed boxes too (first three)
@@ -512,12 +513,16 @@ public static class HeadlessScript
 
                 break;
             case "dump":
-                output.Write(words.Count > 1 && words[1] == "all" ? host.Dump() : host.DumpFolded());
-                break;
+                {
+                    int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
+                    output.Write(words.Contains("all") ? host.Dump(longest) : host.DumpFolded(longest));
+                    break;
+                }
             case "find":
                 {
+                    int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
                     SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
-                    output.Write(node.ToString());
+                    output.Write(node.ToString(longest));
                     if (ElementInspection.SourceOf(host.Elements, node.VisualId - 1, out ElementInfo at) is { } where)
                     {
                         string inside = at.Id != node.VisualId - 1
@@ -530,8 +535,9 @@ public static class HeadlessScript
                 }
             case "actions":
                 {
+                    int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
                     SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
-                    output.Write(node.ToString());
+                    output.Write(node.ToString(longest));
                     WriteActions(host.Elements, node.VisualId - 1, output);
                     break;
                 }
@@ -699,7 +705,7 @@ public static class HeadlessScript
                             $"{unnamed.Count} control(s) with no name (give them text, Label() or LabelledBy()):");
                         foreach (SemanticNode node in unnamed)
                         {
-                            text.Append("\n  ").Append(node.ToString().TrimEnd());
+                            text.Append("\n  ").Append(node.ToString(Semantics.LineLength).TrimEnd());
                         }
 
                         throw new InvalidOperationException(text.ToString());
@@ -1055,8 +1061,7 @@ public static class HeadlessScript
         }
     }
 
-    // An element's actions, one a line: what a person does, the command it runs, and where it was set up, the line
-    // alone when it's the element's own file.
+    // An element's actions, one a line: what a person does, the command it runs, and the file and line that set it up.
     private static void WriteActions(IElementInspector tree, int id, TextWriter output)
     {
         var actions = new List<ElementAction>();
@@ -1067,20 +1072,30 @@ public static class HeadlessScript
             return;
         }
 
-        string? file = tree.TryInspect(id, out ElementInfo own) ? own.SourceFile : null;
         foreach (ElementAction action in actions)
         {
             string runs = action.Runs.Length > 0 ? $" → {action.Runs}" : "";
             string where = "";
             if (ElementInspection.SourceOf(tree, action.From, out ElementInfo at) != null)
             {
-                where = at.SourceFile == file
-                    ? $"  :{at.SourceLine}"
-                    : $"  {ElementInspection.ShortPath(at.SourceFile!)}:{at.SourceLine}";
+                // the file each time: a page split over partial classes has its handlers in several
+                where = $"  {ElementInspection.ShortPath(at.SourceFile!)}:{at.SourceLine}";
             }
 
             output.WriteLine($"  {action.Input}{runs}{where}");
         }
+    }
+
+    // A command's last word full, taken off: names, descriptions and values shown whole, not cut to a line's length.
+    private static bool Full(List<string> words)
+    {
+        if (words.Count < 2 || words[^1] != "full")
+        {
+            return false;
+        }
+
+        words.RemoveAt(words.Count - 1);
+        return true;
     }
 
     private static void Expect(HeadlessHost host, List<string> words)
@@ -1122,7 +1137,8 @@ public static class HeadlessScript
         };
         if (!pass)
         {
-            throw new InvalidOperationException($"expected {check}, found: {node.ToString().TrimEnd()}");
+            string found = node.ToString(Semantics.LineLength).TrimEnd();
+            throw new InvalidOperationException($"expected {check}, found: {found}");
         }
     }
 
@@ -1138,7 +1154,7 @@ public static class HeadlessScript
         {
             if (node.Role == Role.TextField && fields++ < 5)
             {
-                text.Append(fields == 1 ? ":\n" : "\n").Append("  ").Append(node.ToString().Trim());
+                text.Append(fields == 1 ? ":\n" : "\n").Append("  ").Append(node.ToString(Semantics.LineLength).Trim());
             }
         }
 
