@@ -115,6 +115,62 @@ public class ButtonTests
         return (inside, past);
     }
 
+    // An icon button made wider or taller than its content, as an editor's 30 and 32 px close and sync buttons.
+    internal sealed class SizedIconApp : ComponentApp<Pick>
+    {
+        protected override void Render()
+        {
+            Root.Pad(12).Gap(8).Fill(Colors.Background);
+            Button(GpuCs.UI.Icons.Close, new Pick(0), ButtonKind.Ghost, label: "Close").Size(32);
+            Button(GpuCs.UI.Icons.Plus, "Add", new Pick(1)).Width(160);
+        }
+
+        protected override void Update(UiContext ui, Pick message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task AnIconButtonGivenASizeKeepsItsContentInTheMiddle()
+    {
+        // The row centred its content across but not along: a 32 px close button drew its icon 2 px left of centre,
+        // and a 160 px one with a label put both at its start. Within half a pixel, as layout rounds to whole ones.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var options = new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts };
+        using var host = new HeadlessHost(new SizedIconApp(), options);
+        host.Settle();
+        IElementInspector tree = host.Elements;
+        int buttons = 0;
+        var pending = new Stack<int>([tree.InspectRoot]);
+        while (pending.Count > 0)
+        {
+            int id = pending.Pop();
+            for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                pending.Push(child);
+            }
+
+            if (!tree.TryInspect(id, out ElementInfo button) || button.Role != Role.Button)
+            {
+                continue;
+            }
+
+            float left = float.MaxValue;
+            float right = float.MinValue;
+            for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                tree.TryInspect(child, out ElementInfo part);
+                left = MathF.Min(left, part.Bounds.X);
+                right = MathF.Max(right, part.Bounds.Right);
+            }
+
+            buttons++;
+            await Assert.That(MathF.Abs((left + right) / 2 - button.Bounds.Center.X)).IsLessThanOrEqualTo(0.5f);
+        }
+
+        await Assert.That(buttons).IsEqualTo(2);
+    }
+
     [Test]
     public async Task AnIconButtonsLabelTakesTheTextSettingsAPlainOnesDoes()
     {

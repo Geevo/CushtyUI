@@ -99,7 +99,7 @@ public static partial class UiComponents
         Element<TMsg> button = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(6)
-            .AlignItems(Align.Center)
+            .Justify(Justify.Center).AlignItems(Align.Center)
             .NaturalWidth()
             .PadX(padX).PadY(padY)
             .Radius(theme.Radius)
