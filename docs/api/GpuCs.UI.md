@@ -1,0 +1,140 @@
+# GpuCs.UI
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+- [Align](GpuCs.UI.Align.md), enum: Cross-axis placement of children.
+- [AppBase](GpuCs.UI.AppBase.md), abstract class: Application-side logic.
+- [AppWindow](GpuCs.UI.AppWindow.md), sealed class: A window of the app.
+- [AvatarLook](GpuCs.UI.AvatarLook.md), enum: How an `Avatar` takes its colour.
+- [Axis](GpuCs.UI.Axis.md), enum: Main axis of a container.
+- [BorderLine](GpuCs.UI.BorderLine.md), enum: How a border's line is drawn, as CSS's border-style.
+- [BoxShadow](GpuCs.UI.BoxShadow.md), readonly struct: A drop shadow (CSS box-shadow): offset, blur radius (the Gaussian's sigma is half of it), spread (grows or shrinks the shape) and colour, in logical px.
+- [ButtonKind](GpuCs.UI.ButtonKind.md), enum: How a `ui.Button` looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent text, no fill until hovered: "Manage billing", "Forgot password?").
+- [ChipState](GpuCs.UI.ChipState.md), sealed class, from `ComboState`: App-owned state of a `ChipField`: the chips, and the text being typed for the next one with its suggestions (as `ComboState`).
+- [CodeColors](GpuCs.UI.CodeColors.md), struct: The colours code is highlighted in, one for each `CodeToken`.
+- [ColorState](GpuCs.UI.ColorState.md), sealed class: App-owned state of a `ColorField`: keep one instance per field and pass it on every render.
+- [ComboEvent](GpuCs.UI.ComboEvent.md), enum: What last happened to a combo box or chip field (see `ComboState.Event`).
+- [ComboState](GpuCs.UI.ComboState.md), class: App-owned state of a `ComboBox`: keep one instance per field and pass it on every render with the suggestions for its text, which the app filters.
+- [Command](GpuCs.UI.Command.md), readonly struct: What a click, a change or a key does: a method of a page, and the value it's called with.
+- [CommandAttribute](GpuCs.UI.CommandAttribute.md), sealed class, from `Attribute`: Makes `NameCommand` for this method, a `Command` that calls it: a property for a method with no parameters, or one taking a `UiContext`, and a method taking the value for one with a value (after the context, if it takes one).
+- [ComponentApp](GpuCs.UI.ComponentApp.md), abstract class, from `UiApp`: A `UiApp` using `Command` with bare-call shorthands for `GpuCs.Components` widgets.
+- [ComponentApp<TMsg>](GpuCs.UI.ComponentApp-TMsg.md), abstract class, from `UiApp<TMsg>`: A `UiApp` with bare-call shorthands forwarded to `UiApp.CurrentUi` for `GpuCs.Components` widgets.
+- [ComponentView](GpuCs.UI.ComponentView.md), abstract class, from `UiView`: A `UiView` using `Command` with bare-call shorthands for `GpuCs.Components` widgets.
+- [ComponentView<TMsg>](GpuCs.UI.ComponentView-TMsg.md), abstract class, from `UiView<TMsg>`: A `UiView` with bare-call shorthands forwarded to `UiView.CurrentUi` for `GpuCs.Components` widgets.
+- [Container<TMsg>](GpuCs.UI.Container-TMsg.md), readonly struct: A container being described this render (`Row()`, `Column()`, `Card()`), open as it's made: what follows goes in it until the `using` round it ends, `using (Row().Gap(8)) { ... }`.
+- [ControlPart](GpuCs.UI.ControlPart.md), enum: Which part of a splitter, tree or table an element is.
+- [DateState](GpuCs.UI.DateState.md), sealed class: App-owned state of a `DateField`: keep one instance per field and pass it on every render.
+- [DragAxis](GpuCs.UI.DragAxis.md), enum: Which way a drag source moves: anywhere, or held to a line (`Draggable(payload, axis)`).
+- [DragPhase](GpuCs.UI.DragPhase.md), enum: Where a pointer drag is: pressed, moving with the button held, or released.
+- [DragState](GpuCs.UI.DragState.md), sealed class: The drag in progress, if any: an element made `Draggable` being moved inside the app, or files or text being dragged in from another app.
+- [EdgeDoubleClick](GpuCs.UI.EdgeDoubleClick.md), enum: What a double click on a column's edge does to the column's width.
+- [Edges](GpuCs.UI.Edges.md), readonly struct: Insets in logical pixels: `padding: 12`, `padding: (32, 28)` for left and right then top and bottom, or each side, `padding: new Edges(Top: 8)` or `padding: (0, 8, 0, 0)` as left, top, right, bottom.
+- [EditResult](GpuCs.UI.EditResult.md), enum: What a text-field input did: nothing (not for the field), handled, or changed the text (re-render).
+- [Element<TMsg>](GpuCs.UI.Element-TMsg.md), readonly struct: An element being described this render: a leaf (`Text(...)`, `Button(...)`) or a container's settings.
+- [ElementAction](GpuCs.UI.ElementAction.md), readonly struct: One thing an element does when used: `ElementAction.Input` what a person does ("click", "Ctrl+S anywhere", "Escape inside"), `ElementAction.Runs` the command it runs (its method's name) or, for what a control does by itself, empty, and `ElementAction.From` the element that set it up, whose line says where.
+- [ElementChecks](GpuCs.UI.ElementChecks.md), static class: Looks over a window's laid-out elements for what a person would trip on and says where in the app's code each was described: controls a screen reader can't name, text that doesn't fit its box, content cut off by a clipping box or running off the window, targets too small to hit and text too faint to read.
+- [ElementFlags](GpuCs.UI.ElementFlags.md), enum: What an element is, for an inspector: set from what it was described with and how it was laid out.
+- [ElementId](GpuCs.UI.ElementId.md), readonly struct: An element's id, `id: row.Id` or `id: "header"`: which one it is among its siblings.
+- [ElementInfo](GpuCs.UI.ElementInfo.md), readonly struct: One element of a window's tree as an inspector shows it.
+- [ElementInspection](GpuCs.UI.ElementInspection.md), static class: Helpers shared by inspectors.
+- [ElementProblem](GpuCs.UI.ElementProblem.md), record: Something wrong on a page that a person would see or hit, found by `Run`: what it is (`ElementProblem.Code`), the element, what's wrong, how to fix it and the app's line that described the element (or, for a control's inner part, the control).
+- [ElementTree<TMsg>](GpuCs.UI.ElementTree-TMsg.md), sealed class: The persistent element tree.
+- [FeedbackMotion](GpuCs.UI.FeedbackMotion.md), enum: How an element's hover and press feedback moves (see `Element.InstantFeedback` and `Element.FeedbackSpring`).
+- [GlassStyle](GpuCs.UI.GlassStyle.md), readonly struct: The look of glass (`.Glass()`): what is behind the element shows through, blurred, saturated and tinted, bent near the edge as by a rounded lens, with a light along the rim.
+- [GradientFill](GpuCs.UI.GradientFill.md), readonly struct: A fill that changes across the element, `gradient: GradientFill.Linear(from, to, 90)`: what `.LinearGradient`, `.RadialGradient` and `.Stripes` draw, as a setting.
+- [GradientKind](GpuCs.UI.GradientKind.md), enum: A gradient fill's shape: linear along an angle, radial from the centre (to the corners or to the edges), diagonal stripes, or a checkerboard.
+- [IElementInspector](GpuCs.UI.IElementInspector.md), interface: A window's element tree as an inspector reads it, whatever the app's message type.
+- [ISemanticActions](GpuCs.UI.ISemanticActions.md), interface: What an assistive technology (a screen reader, a test driver) can do to elements, by visual id.
+- [ISemanticTree](GpuCs.UI.ISemanticTree.md), interface: Something that can describe its elements as a semantic tree (an `ElementTree`).
+- [IUiHost<TMsg>](GpuCs.UI.IUiHost-TMsg.md), interface: A type that owns or borrows a `Ui` during a render pass, so interpolated string handlers such as `UiTextHandler` can write directly into its character arena with zero allocations.
+- [IWindowFrames](GpuCs.UI.IWindowFrames.md), interface: Where an app with several windows has them, for accessibility: each window is a root of the semantic tree (a node with no parent), named by its visual id.
+- [Icons](GpuCs.UI.Icons.md), static class: A few stock icons every app needs, outlined on a 24 px view box with round ends, for `ui.Icon` and `ui.Button(click, icon, label)`: a back chevron, search, close and the like.
+- [Inspector](GpuCs.UI.Inspector.md), sealed class, from `UiApp<InspectorMsg>`: A window that shows another window's elements: their tree, and for the one picked, what it is, where it is, how it is laid out and painted, and the app's line that described it.
+- [InspectorAct](GpuCs.UI.InspectorAct.md), enum
+- [InspectorMsg](GpuCs.UI.InspectorMsg.md), readonly struct: An inspector's message: what was asked, and for `InspectorAct.Go` the element to go to.
+- [Justify](GpuCs.UI.Justify.md), enum
+- [KeyState](GpuCs.UI.KeyState.md), class: A key pressed while an element with `OnKey`, or something inside it, has the focus.
+- [LayoutStyle](GpuCs.UI.LayoutStyle.md), struct: Layout-affecting properties.
+- [Length](GpuCs.UI.Length.md), readonly struct: A width or height.
+- [ListRows](GpuCs.UI.ListRows.md), sealed class: The rows of a `Virtualize(rows, edges)` list whose rows are not all one height: chat messages, a feed, a log with wrapped lines.
+- [MenuPart](GpuCs.UI.MenuPart.md), enum: Which part of a menu bar or menu an element is.
+- [MotionMode](GpuCs.UI.MotionMode.md), enum: How much of a window moves on its own (see `ElementTree.Motion`).
+- [NoticeKind](GpuCs.UI.NoticeKind.md), enum: What a banner or toast tells: its colour, its icon and how it is announced.
+- [NumberState](GpuCs.UI.NumberState.md), sealed class: App-owned state of a `NumberField`: keep one instance per field and pass it on every render.
+- [OpenContainer](GpuCs.UI.OpenContainer.md), readonly struct: What the innermost open container is (`Ui.Parent`), for a control that adapts to the one it is described in.
+- [OpensAttribute](GpuCs.UI.OpensAttribute.md), sealed class, from `Attribute`: Marks a call that opens the container it makes, so what follows goes in it until its `using` ends (`Row`, a Card, a Table).
+- [Outline](GpuCs.UI.Outline.md), readonly struct: A border: its width on each side and its colour, `border: (1, theme.Border)` all round or `border: (new Edges(0, 0, 1, 0), theme.Border)` on the right only.
+- [PaintStyle](GpuCs.UI.PaintStyle.md), struct: Paint-only properties.
+- [PaletteCommand<TMsg>](GpuCs.UI.PaletteCommand-TMsg.md), readonly struct: One command in a `CommandPalette`: its name, what taking it sends, and how it's shown and found.
+- [PaletteState](GpuCs.UI.PaletteState.md), sealed class: App-owned state of a `CommandPalette`: whether it's open, what's typed in it and the commands taken lately.
+- [PaletteStyle](GpuCs.UI.PaletteStyle.md), readonly struct: A `CommandPalette`'s look where an app's differs from gpu-cs's: each left unset is the default.
+- [PaletteWords](GpuCs.UI.PaletteWords.md), readonly struct: What a `CommandPalette` calls what it lists, where it lists something other than commands (files, a document's headings): each left unset is the default.
+- [PinPosition](GpuCs.UI.PinPosition.md), readonly struct: Where a pinned element sits inside its parent's padding (its content box, not CSS's padding box), `pin: (Align.End, Align.Start)`, then moved by `PinPosition.Dx` and `PinPosition.Dy`: `pin: (Align.Center, Align.End, 0, -14)` is a "jump to latest" button over the bottom of a list.
+- [PlotSeries](GpuCs.UI.PlotSeries.md), sealed class: Values for `ui.Plot(...)`: a line chart's points, owned by the app and changed in place, so a live chart allocates nothing as it ticks.
+- [PointerDrag](GpuCs.UI.PointerDrag.md), class: A press, the moves while held and the release on an element with `OnDrag`.
+- [PointerState](GpuCs.UI.PointerState.md), class: The pointer moving over an element with `OnPointerMove` (at most once a frame), and leaving it.
+- [PopupPlacement](GpuCs.UI.PopupPlacement.md), enum: Where a `Popup` opens relative to its anchor.
+- [QuietComponents](GpuCs.UI.QuietComponents.md), static class: A control that keeps its own value, given no command: the window renders again when it changes, as after any command, and nothing else happens.
+- [Reorder](GpuCs.UI.Reorder.md), static class: Moving an item to the slot a drag dropped it in (`DragState.Slot`), or a keyboard step.
+- [RichTextStyle](GpuCs.UI.RichTextStyle.md), struct: A rich-text editor's look: the font family its text is set in (four faces), a font for code, and its size and colours.
+- [Role](GpuCs.UI.Role.md), enum: What an element is, for accessibility and for tools that find elements by role and name.
+- [Roving](GpuCs.UI.Roving.md), enum: A container whose items are one Tab stop, moved between with the arrow keys.
+- [ScrollMode](GpuCs.UI.ScrollMode.md), enum: Scroll axes of a scroll container (see `Element.Scroll`).
+- [SelectOption](GpuCs.UI.SelectOption.md), readonly struct: One option of a `Select`: a label, optionally a second line and an icon.
+- [SelectPart](GpuCs.UI.SelectPart.md), enum: Which part of a `Select` an element is.
+- [SelectState](GpuCs.UI.SelectState.md), sealed class: App-owned state of a `Select`: keep one instance per select and pass it on every render.
+- [SemanticNode](GpuCs.UI.SemanticNode.md), record: One element of the semantic tree: what it is, what it is called, its state and where it is on screen.
+- [SemanticState](GpuCs.UI.SemanticState.md), enum
+- [Semantics](GpuCs.UI.Semantics.md), static class: Formatting and lookup over a semantic tree.
+- [SetsIdAttribute](GpuCs.UI.SetsIdAttribute.md), sealed class, from `Attribute`: Marks a call that gives the element it makes an id from its own arguments (`TableRow` by its row), so the analyzer's GPUCS004 doesn't ask for an `Id()` when it is made in a loop.
+- [SetsNothingForNoneAttribute](GpuCs.UI.SetsNothingForNoneAttribute.md), sealed class, from `Attribute`: Marks a setter that, given false or null, leaves the element as if it hadn't been called: `.Center(centred)`, `.Fill(tint)` with a `ColorF?`.
+- [SizeKind](GpuCs.UI.SizeKind.md), enum
+- [SliderState](GpuCs.UI.SliderState.md), sealed class: App-owned value of a `Slider`: keep one instance per slider and pass it on every render.
+- [SpanLook](GpuCs.UI.SpanLook.md), readonly struct: How a run of a `StyledText` looks: its colour, the paragraph's where none, and whether it's bold, italic, underlined or struck through.
+- [SplitPane](GpuCs.UI.SplitPane.md), enum: Which pane of a split `SplitState.Position` sizes.
+- [SplitState](GpuCs.UI.SplitState.md), sealed class: App-owned position of a `Split`'s divider: keep one instance per splitter and pass it on every render.
+- [StepState](GpuCs.UI.StepState.md), class: A move by steps on an element with `OnStep`: the arrow keys (one step), Page Up and Page Down (ten), Home and End (to the start or the end), or a screen reader's increment, decrement or value.
+- [StyledRun](GpuCs.UI.StyledRun.md), readonly struct: A stretch of a `StyledText`: `Length` characters from `Start`, drawn with the look at `Look` in the looks the paragraph is given, or the paragraph's own past their end.
+- [StyledText](GpuCs.UI.StyledText.md), sealed class: A paragraph's text and the looks of its stretches, given whole to `ui.Paragraph(text, looks)`: highlighted code, a log with its levels coloured.
+- [SwitchStyle](GpuCs.UI.SwitchStyle.md), record: A switch drawn otherwise than the theme's: its track `SwitchStyle.Width` by `SwitchStyle.Height` (fully rounded), a knob `SwitchStyle.Knob` across inset `SwitchStyle.Inset` from the track's edge, and their colours on and off.
+- [SystemTheme](GpuCs.UI.SystemTheme.md), enum: The OS's light or dark preference.
+- [TabLook](GpuCs.UI.TabLook.md), enum: Main-axis distribution of free space when no child grows.
+- [TableAction](GpuCs.UI.TableAction.md), enum: What the user asked a `Table` for: read it in the table's message.
+- [TableColumn](GpuCs.UI.TableColumn.md), readonly struct: A column of a `Table`.
+- [TableDensity](GpuCs.UI.TableDensity.md), enum: How close a `TableState`'s rows sit: their height, and the header's and the cells' padding.
+- [TableState](GpuCs.UI.TableState.md), sealed class: App-owned state of a `Table`: keep one instance per table and pass it on every render.
+- [TerminalColors](GpuCs.UI.TerminalColors.md), record: A terminal's colours: its background and text, the cursor, and the 16 colours programs name (black, red, green, yellow, blue, magenta, cyan and white, then their bright forms).
+- [TextAttributeRun](GpuCs.UI.TextAttributeRun.md), readonly struct: A run of a text's characters with the same formatting (UTF-16 offsets into the node's value; end exclusive): a rich-text editor's marks, and whether its words are marked misspelled.
+- [TextMark](GpuCs.UI.TextMark.md), readonly struct: A stretch of a text field's text with a wavy line under it, in its kind's colour: an error, a warning or a hint, as an editor marks what a compiler or a linter found.
+- [TextMatch](GpuCs.UI.TextMatch.md), readonly struct: A stretch of a text field's text that a search found, highlighted behind it in the theme's match colour.
+- [TextState](GpuCs.UI.TextState.md), class: Text typed into an element with `OnText`: what the keyboard (or an input method) committed, as a text field would have taken it.
+- [Theme](GpuCs.UI.Theme.md), record: The colours, radius and motion the built-in controls draw with, and that apps read for their own elements (`ui.Theme.Surface`, `ui.Theme.MutedText`, ...), so one switch restyles the whole window.
+- [TitleBarSide](GpuCs.UI.TitleBarSide.md), enum: Which end of a title bar a set of caption buttons is for.
+- [Toast](GpuCs.UI.Toast.md), readonly struct: One toast as `ToastState` holds it.
+- [ToastEvent](GpuCs.UI.ToastEvent.md), enum: What last happened to a toast (see `ToastState.Event`).
+- [ToastState](GpuCs.UI.ToastState.md), sealed class: App-owned toasts for `Toasts`: keep one instance per window and pass it on every render.
+- [TouchGestures](GpuCs.UI.TouchGestures.md), sealed class: Turns one finger's touches into what a page already takes from a mouse and a wheel.
+- [Track](GpuCs.UI.Track.md), readonly struct: A grid column or row: a fixed size in logical px, `Track.Auto` (fits the largest child in it, spanning children included) or a fraction (`Fr`) of the space left after the others.
+- [TrackKind](GpuCs.UI.TrackKind.md), enum
+- [Transform2D](GpuCs.UI.Transform2D.md), readonly struct: A 2D transform drawn on an element and its subtree, without affecting layout (CSS transform): scaled and rotated about the origin (fractions of the element's size, 0.5 = centre), then translated, all in logical px and degrees (clockwise).
+- [Transition](GpuCs.UI.Transition.md), readonly struct: How an element with a morph key replaces the one it matches, such as a page replacing the last.
+- [TransitionEdge](GpuCs.UI.TransitionEdge.md), enum: The edge an element comes in from.
+- [TransitionKind](GpuCs.UI.TransitionKind.md), enum: How an element that replaces another under the same morph key takes its place.
+- [TreeAction](GpuCs.UI.TreeAction.md), enum: What the user asked a `TreeView` for: read it in the tree's message.
+- [TreeRenderer](GpuCs.UI.TreeRenderer.md), static class: Shared virtualised tree builder used by both `GpuCs.Components` (`TreeView`) and the built-in `Inspector` so there is a single implementation of row layout, selection styling, and chevron motion.
+- [TreeRow](GpuCs.UI.TreeRow.md), readonly struct: One visible row of a `TreeView`: the app flattens its hierarchy into these, in order, leaving out the children of closed nodes.
+- [TreeState](GpuCs.UI.TreeState.md), sealed class: App-owned state of a `TreeView`: keep one instance per tree and pass it on every render.
+- [Ui<TMsg>](GpuCs.UI.Ui-TMsg.md), sealed class: Immediate-mode builder for a UI description.
+- [UiApp](GpuCs.UI.UiApp.md), abstract class, from `UiApp<Command>`: An app whose messages are `Command`s: each is called as it comes, and the window renders again.
+- [UiApp<TMsg>](GpuCs.UI.UiApp-TMsg.md), abstract class, from `AppBase`: An element-tree application: `Render` describes the UI from app state, clicks deliver typed `TMsg` messages to `Update`, and every handled message re-renders.
+- [UiAppStats](GpuCs.UI.UiAppStats.md), sealed class: What a `UiApp` has done so far, for benches and tests: its render passes, their time and allocations, and the hover and tooltip work the render thread caused.
+- [UiComponents](GpuCs.UI.UiComponents.md), static class
+- [UiContext](GpuCs.UI.UiContext.md), sealed class: The application thread's handle to the presentation side.
+- [UiTextHandler<TMsg>](GpuCs.UI.UiTextHandler-TMsg.md), readonly struct: Formats `ui.Text($"...")` directly into the `Ui` character arena.
+- [UiView](GpuCs.UI.UiView.md), abstract class, from `UiView<Command>`: Base class for a view (widget, dialog, or page) in a `UiApp` whose messages are `Command`s.
+- [UiView<TMsg>](GpuCs.UI.UiView-TMsg.md), abstract class: Base class for a reusable UI view (a widget, section, dialog, or page).
+- [VirtualWindow](GpuCs.UI.VirtualWindow.md), readonly struct: Rows of a virtualised list to describe in this pass: indices [First, End), with the list's current pixel `VirtualWindow.ScrollOffset` and `VirtualWindow.ViewportSize` for syncing overlays.
+- [VirtualWindow.Rows](GpuCs.UI.VirtualWindow.Rows.md), struct: Walks a `VirtualWindow`'s rows in order; a struct, so a `foreach` allocates nothing.
+- [WheelState](GpuCs.UI.WheelState.md), class: A mouse wheel or touchpad scroll over an element with `OnWheel`.
+- [WindowOptions](GpuCs.UI.WindowOptions.md), record: How a window opened with `OpenWindow` looks and behaves.
+- [WindowPart](GpuCs.UI.WindowPart.md), enum: What an element is to a window the app draws its own frame for (`WindowFrame.Custom`): the bar that moves the window, or one of its caption buttons.

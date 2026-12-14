@@ -167,7 +167,7 @@ internal static unsafe class X11DragOut
     }
 
     /// <summary>
-    /// Starts the drag from <paramref name="sdlWindow"/> on SDL's connection <paramref name="sdlDisplay"/>. False
+    /// Starts the drag from <c>sdlWindow</c> on SDL's connection <c>sdlDisplay</c>. False
     /// where it can't: the button already up, the pointer not to be had, or a drag going on.
     /// </summary>
     private static int s_libraryFound; // 0 not looked for yet, 1 found, -1 not there

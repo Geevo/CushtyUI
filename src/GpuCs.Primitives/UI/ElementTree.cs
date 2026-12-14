@@ -535,7 +535,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public int LayoutPasses { get; private set; }
 
     /// <summary>
-    /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
+    /// Reconciles <c>ui</c> into the tree and lays it out. With <c>animate</c>
     /// false (e.g. window resize) every change snaps regardless of <c>Animate()</c>, as it does while a split's
     /// divider is dragged: what's in its panes stays with the divider, not springing after it.
     /// </summary>

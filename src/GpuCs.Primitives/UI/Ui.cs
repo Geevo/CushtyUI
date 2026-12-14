@@ -275,7 +275,7 @@ internal static class ElementPath
 
 /// <summary>
 /// What the last layout said that a render asks about: the realised row window of each virtualised list, the width of
-/// an element asked <see cref="Element{TMsg}.Below"/> (the element tree, between passes).
+/// an element asked <c>Below</c> (the element tree, between passes).
 /// </summary>
 internal interface IVirtualWindows
 {
@@ -344,7 +344,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// Where the last context menu was asked for, in window logical px: the pointer for a right click, the
-    /// focused element's bottom-left corner for the Menu key or Shift+F10. <see cref="ContextMenu"/> opens there.
+    /// focused element's bottom-left corner for the Menu key or Shift+F10. <c>ContextMenu</c> opens there.
     /// </summary>
     public Vector2 ContextPoint { get; internal set; }
 
@@ -1372,7 +1372,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// Formats an interpolated string into this render's text, as
-    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// <c>Text</c>
     /// does, for a call that takes <see cref="ReadOnlySpan{T}"/> of char:
     /// <c>ui.MenuItem(add, ui.Format($"Add “{word}”"))</c>
     /// allocates nothing where <c>$"..."</c> alone makes a string every render. The span holds until the next render,
@@ -1393,7 +1393,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/> with numbers and dates formatted for a culture
+    /// <c>Text</c> with numbers and dates formatted for a culture
     /// of the app's own: <c>ui.Text(culture, $"{date:dddd d MMMM}")</c>, where <c>{date.ToString(format, culture)}</c>
     /// in a hole makes a string every render.
     /// </summary>
@@ -1414,7 +1414,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// A paragraph of styled runs, open as it's made: describe its text in its <c>using</c> as
-    /// <see cref="Span(string)"/>s.
+    /// <c>Span</c>s.
     /// The spans are shaped, ordered and broken into lines as one text, with their baselines lined up; each is its own
     /// element, so its colour animates and, with <c>OnClick</c>, it is an inline link. Spans start with the paragraph's
     /// font, size and colour.
@@ -2248,7 +2248,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
-    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is
+    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <c>Width</c> is
     /// then where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it
     /// doesn't.
     /// </summary>
@@ -2605,7 +2605,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Turns the element and what is in it a full turn every <paramref name="secondsPerTurn"/>, run by the compositor
-    /// (the app is not woken). Like <see cref="Ui{TMsg}.Spinner"/>, it draws frames only while it is on screen.
+    /// (the app is not woken). Like <c>Spinner</c>, it draws frames only while it is on screen.
     /// With <paramref name="turning"/> false it stops where it is and draws nothing more, and turning again goes on
     /// from there, as a change of speed does: a picture that turns while music plays. Starting or stopping a spin
     /// with <c>Spin</c> and no <c>Spin</c> instead makes it a new element, as a button becoming a spinner is.
@@ -2842,7 +2842,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// On a <see cref="Ui{TMsg}.Segmented"/> control: fills the sliding active pill with <see cref="Theme.AccentFill"/>
+    /// On a <c>Segmented</c> control: fills the sliding active pill with <see cref="Theme.AccentFill"/>
     /// and its label with <see cref="Theme.OnAccent"/> instead of the neutral surface pill.
     /// </summary>
     public Element<TMsg> Accent(bool accent = true)
@@ -3811,7 +3811,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// the focus, a screen reader hears it as invalid
     /// with <paramref name="message"/> as its description, and <c>check</c> and <c>find</c> say invalid. Null clears
     /// it.
-    /// <see cref="Ui{TMsg}.Field"/> does this and shows the message under the field.
+    /// <c>Field</c> does this and shows the message under the field.
     /// </summary>
     public Element<TMsg> Error(string? message)
     {
@@ -3844,7 +3844,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Message delivered for a right-button press on this element (or anything in it that has no menu of its own),
     /// and for the Menu key or Shift+F10 while it or something in it has keyboard focus. Open a
-    /// <see cref="Ui{TMsg}.ContextMenu"/> in response: <see cref="Ui{TMsg}.ContextPoint"/> is set first.
+    /// <c>ContextMenu</c> in response: <see cref="Ui{TMsg}.ContextPoint"/> is set first.
     /// </summary>
     public Element<TMsg> OnContextMenu(TMsg message)
     {
@@ -4239,7 +4239,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// In a window with a custom frame (<c>WindowFrame.Custom</c>), the element moves the window as the system's title
     /// bar does: dragging it moves the window, a double click maximizes or restores it, a right click opens the
-    /// window menu. What inside it takes a click, focus or a drag of its own keeps it. <see cref="Ui{TMsg}.TitleBar"/>
+    /// window menu. What inside it takes a click, focus or a drag of its own keeps it. <c>TitleBar</c>
     /// is a row with it; use it for a bar of another shape, a sidebar's top or a tab strip's empty end.
     /// </summary>
     public Element<TMsg> WindowDrag()

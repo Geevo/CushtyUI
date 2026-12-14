@@ -16,6 +16,12 @@
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
   </PropertyGroup>
+  <!-- The libraries' doc comments go in an XML file beside each, which eng/ApiDocs reads to write docs/api and
+       llms.txt's lists. A member without one isn't an error: not every internal-facing public member has one. -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Replace('\', '/').Contains('/src/'))">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS0419</NoWarn>
+  </PropertyGroup>
   <!-- Release builds keep no build machine paths: source lines (CallerFilePath, for the inspector) and debug
        info say /_/samples/... instead of the folder the repository was in. Debug keeps real paths for debuggers. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

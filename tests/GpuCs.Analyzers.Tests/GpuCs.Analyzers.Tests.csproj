@@ -13,6 +13,8 @@
     <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" />
     <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
+    <!-- The docs' generator, whose output ApiDocsTests checks is what's checked in. -->
+    <ProjectReference Include="..\..\eng\ApiDocs\ApiDocs.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="TUnit" />
   </ItemGroup>

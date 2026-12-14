@@ -1,0 +1,62 @@
+# UiContext
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.UI](GpuCs.UI.md). Sealed class: The application thread's handle to the presentation side. Everything here is cheap and allocation-free: commands are copied into a bounded ring and published on `Commit`.
+
+- `ImageSource? AppIcon { get; internal set; }`: The app's icon (`DesktopOptions.Icon`) as an image, which a custom frame's title bar shows where the desktop's does; null when the app gave none or it couldn't be read.
+- `bool Blocked { get; }`: A modal child is open: this window takes no input.
+- `bool CanDragOut { get; }`: `BeginDragOut` can work in this window: ask before preparing files for a drag out, or before offering one, as it says so only when it's called. False on Windows and macOS for now, true headless.
+- `AnimationClock Clock { get; }`
+- `WindowFrame Frame { get; internal set; }`: Who draws this window's frame: the system, or the app (`WindowFrame.Custom`).
+- `FrameStyle FrameStyle { get; internal set; }`: How the desktop draws a window's frame and caption buttons, which a custom frame follows (`FrameStyle.Current`).
+- `float Height { get; internal set; }`
+- `bool IsActive { get; }`: The window is the active one (true where the host can't tell).
+- `bool IsHeadless { get; internal set; }`: True when the app runs without a window on the desktop: under `--headless`, a `HeadlessHost` or a test. An app checks it before doing what reaches outside its window, such as opening a folder in the file manager, which a script shouldn't.
+- `bool IsMaximized { get; }`: The window is maximized.
+- `double Now { get; }`
+- `long PaceTick { get; }`: Advances on every present and when the render thread is idle with nothing to present. Pace once-per-frame work on this: waiting for `UiContext.PresentedFrame` after work that changed nothing on screen waits forever.
+- `long PresentedFrame { get; }`: Frames the render thread has presented so far.
+- `bool ReducedMotion { get; set; }`: Reduced-motion preference: when true, animated property changes snap instead. True while the OS asks for it (`UiContext.SystemReducedMotion`) or the window is drawn on the CPU (`UiContext.SoftwareRendering`), whatever the app set.
+- `bool ReducedTransparency { get; set; }`: Reduced-transparency preference: when true, glass draws the theme's solid surface.
+- `static double RestSeconds = 10`: How long a window goes without an event (input, a posted event, a resize) before it gives back what grew for a busier moment (`OnRest`).
+- `WindowBounds RestoredBounds { get; }`: Where the window goes back to when restored, to save as the app closes and give to `DesktopOptions.X`, `DesktopOptions.Width` and the rest next time, with `UiContext.IsMaximized` as `DesktopOptions.Maximized`: while it is maximized, the bounds it had before; otherwise the bounds it has. Its position is null on Wayland.
+- `float Scale { get; internal set; }`
+- `ITextShaper? Shaper { get; internal set; }`: App-thread text shaper (HarfBuzz); null when no font could be found.
+- `bool SoftwareRendering { get; set; }`: The window is drawn on a CPU adapter (WARP, lavapipe), where it started with no GPU or went after repeated device losses: each frame there costs a CPU core, so motion is off (`UiContext.ReducedMotion`). Kept current by the host.
+- `bool SystemReducedMotion { get; set; }`: The OS asks for less motion: GNOME's and KDE's animations off or the portal's `reduced-motion` on Linux, "Animation effects" off on Windows. Kept current by the host.
+- `SystemTheme SystemTheme { get; set; }`: The OS's light or dark preference, kept current by the host (`UiApp.Theme = Theme.System` follows it).
+- `ITextInputHost? TextInput { get; internal set; }`: Platform text input (IME, clipboard) for text fields; null when the host has none.
+- `float TextScale { get; set; }`: The text size the OS asks for, as a multiple of the page's (GNOME's and KDE's text scaling factor, Windows' "Text size"), kept current by the host: 1.25 makes 14 px text 17.5 px. An app may set its own; the OS's next change replaces it.
+- `float Width { get; internal set; }`: Window size in logical pixels.
+- `AppWindow? Window { get; internal set; }`: This context's window (null for a host with no window system).
+- `WindowCapabilities WindowCapabilities { get; }`: What the system lets this window do, as a Wayland compositor says (`wm_capabilities`); all of it where the system doesn't say. `ui.WindowButtons()` follows it.
+- `void Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring)`
+- `void AnimateBounds(int id, RectF bounds, in SpringSpec spring)`
+- `void AnimateFill(int id, ColorF colour, in SpringSpec spring)`
+- `bool BeginDragOut(DragOutData data, Action<DragOutResult>? ended = null)`: Hands the pointer, held down after a left press in the window, to the system to drag `data` out to another app: files to a file manager or a mail, text to an editor. Call it from `Update` while an `OnDrag` is held, typically once the pointer leaves the window (`drag.WindowPoint` outside `UiContext.Width` and `UiContext.Height`) or as soon as the drag starts. The press ends here: the element's drag gets its release as cancelled, and the system keeps the real one. `ended` hears what the target did, on any thread; `UiApp.DragOut` brings it to `Update` instead. False where the platform can't (headless, it is recorded in `HeadlessWindowControls.DragsOut`).
+- `bool BeginWindowMove()`: Hands the pointer, held down on the app's title bar, to the system to move the window. The system keeps it until the button is released, and the release doesn't reach the app. False where the platform can't.
+- `string ClipboardText()`: The clipboard's plain text, as a Paste command reads it; "" when it holds none.
+- `void CloseWindow()`: Closes this window after the current batch of events. For the main window that quits.
+- `void Commit()`: Publishes all commands sent since the last commit and wakes the render thread.
+- `void CreateVisual(int id)`
+- `int HitTest(float x, float y)`: Top-most visual under a logical-pixel point, as last presented on screen; -1 if none.
+- `int HitTest(float x, float y, ReadOnlySpan<int> skip)`: Like `HitTest`, skipping the visuals in `skip` (drag previews).
+- `void Minimize()`: Minimizes the window, as its caption button does.
+- `bool OpenUrl(string url)`: Opens `url`, an http, https or mailto address, in the desktop's browser or mail app. False for any other address (`CanOpen`: a file, a share or another scheme would run the program it names), when the host can't, or when the desktop refused it. Headless, it is only recorded (`HeadlessHost.OpenedUrls`).
+- `AppWindow OpenWindow(AppBase app, WindowOptions? options = null)`: Opens another window for `app`, owned by this one (kept above it, closed with it). It opens after the current batch of events: its `AppWindow.Ui` exists from then on, when `app`'s OnStart runs. Every window's callbacks run on this same thread.
+- `void PostEvent(PlatformEvent platformEvent)`: Queues a synthetic input event, handled by the host exactly like an OS event (hit testing, dispatch, latency stamping). Intended for benchmarks and automation. A zero timestamp means "now".
+- `void Quit()`: Quits the app: every window closes.
+- `void RemoveVisual(int id)`
+- `void Send(CompositorCommand command)`
+- `void Set(int id, VisualProperty property, Vector4 value)`
+- `void SetBackground(ColorF color)`
+- `void SetBounds(int id, RectF bounds)`
+- `void SetClipboardText(ReadOnlySpan<char> text)`: Puts `text` on the clipboard, as a Copy command does. Headless, it goes to the host's own clipboard (`HeadlessHost.TextInput.Clipboard`).
+- `void SetFill(int id, ColorF colour)`
+- `int ShowFileDialog(FileDialog dialog)`: Shows a native file dialog over this window and returns at once with the request's id. The answer comes to this window's app as `OnFileDialog`, on the app thread.
+- `bool ShowWindowMenu(float x, float y)`: Opens the system's window menu (move, size, minimize, close) at (x, y) in logical px.
+- `void ToggleMaximize()`: Maximizes the window, or restores it when maximized.
+- `void WakeAfterNextPresent()`: Delivers a PresentationChanged event after the render thread's next present (or at once if it is idle). For work paced to one per frame: do it now if a frame was presented since the last time, otherwise call this and do it on the wake-up.
+- `void WakeFromAnyThread()`: Wakes the app thread from any thread, without allocating: the host runs a batch, and every window's `OnEventsHandled`, soon after. What the batch should do must already be queued where the app looks.
+- `void WakeWindows()`: Asks the host for another pass over every window after this batch: for state changed in another window's app (its `OnEventsHandled` may already have run in this batch).

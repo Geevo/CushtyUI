@@ -315,7 +315,7 @@ public enum VisualProperty : byte
     /// the line in <see cref="Vector4"/> order after them is sent as <see cref="BorderLine"/>. Set at once.
     /// </summary>
     BorderSides,
-    /// <summary>The border's line in x (<see cref="UI.BorderLine"/>). Set at once.</summary>
+    /// <summary>The border's line in x (<c>BorderLine</c>). Set at once.</summary>
     BorderLine,
 }
 

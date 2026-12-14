@@ -33,7 +33,8 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
 ```
 
 ```csharp
-// Program.cs. Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
+// Program.cs
+// Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
 // Fonts = new UiFontFiles { Regular = "Fonts/Inter-Regular.ttf", Bold = "Fonts/Inter-SemiBold.ttf" }
 // A variable font at two weights: { Regular = inter, Bold = inter, Weight = 440, BoldWeight = 530 }
 var options = new DesktopOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 };
@@ -100,10 +101,9 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadLeft PadRight Margin Size Width
-  Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
-  (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its
-  sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it, and the settings under
+  [Every call](#every-call) (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but
+  one, each changing only its sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
   its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
@@ -124,9 +124,9 @@ means the dialog's element (`click "Refund" button`).
   px, 80 to 4,000), and a selection in rows with ids outlives them: rows that leave and come back are selected again.
 - Gradients: `.Gradient(GradientFill.Linear(from, to, 90))` (`Radial`, `Stripes`, and `Checker(colour,
   ColorF.Transparent, 8)` behind a transparent image).
-- Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
-  Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another; the system's reduced motion and
-  text size apply by themselves (`TextScale`; headless `textscale 1.5`, `motion reduced`). A path keeps its end with
+- Look: `.Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).Shadow(...)` and the rest under
+  [Every call](#every-call); motion is on by default, `.Snap()` off, `.Animate(spring)` another; the system's
+  reduced motion and text size apply by themselves (`TextScale`; headless `textscale 1.5`, `motion reduced`). A path keeps its end with
   `.Ellipsis(EllipsisAt.Start)` (or `Middle`). Code and checksums: `.Font(FontId.Monospace)`, the system's, with
   `.Bold()` and `.Italic()` staying monospace; tabs stop every 8 spaces, or `.TabSize(4)`. Text is left to right,
   as a browser's is; text in any language (a message's body) sets `.TextDirection(TextDirection.Auto)` to run as
@@ -136,14 +136,11 @@ means the dialog's element (`click "Refund" button`).
   `new StyledRun(start, length, (int)kind)`, then `Paragraph(_code, looks).Wrap()` with
   `ReadOnlySpan<SpanLook> looks = [new(Colors.Text), new(Colors.Accent, Bold: true), ...]` a kind each; the same text costs
   a render nothing.
-- Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
-  (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text,
-  `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox CommandPalette TextField PasswordField SearchField NumberField DateField ColorField Chip
-  ChipField Tabs Tab
-  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
-  Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
-  Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
+- Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`,
+  `Button(Icons.Back, "Orders", BackCommand)` (the stock icons are under [Every call](#every-call); with no text,
+  `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`),
+  `Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral)`, `Avatar(name, color, size)`, and every other
+  control under [Every call](#every-call).
 - A sidebar: `using (Tabs(TabLook.Sidebar, label: "Folders")) { Tab("Inbox", on, PickCommand(0), icon, count: n); }`;
   `TabLook.Rail` shows the icons alone (add `.Tooltip(name)` to each tab).
 - Open documents: `Tab(name, on, SelectCommand(i), CloseCommand(i), unsaved: dirty)` adds a close button, a dot
@@ -272,10 +269,8 @@ means the dialog's element (`click "Refund" button`).
   cells rather than rows, the arrow keys moving across and down; read the cell from `FocusRow` and `FocusColumn`.
   A list read a page at a time: `MoreToLoad = true`, and on `TableAction.LoadMore` fetch the next rows (`Run`),
   then raise the count and set `MoreToLoad` and `Loading = false`; a row with a spinner shows while they come.
-- Theme colours (`Colors`): `Background Surface RaisedSurface Border Text MutedText Accent AccentFill AccentText
-  OnAccent Error ErrorFill Success SuccessFill Warning Field FieldBorder Hover Pressed Stripe Well Selection
-  FocusRing Scrim`;
-  `theme.Readable(text, fill, under)` for a colour of your own that has to read.
+- Theme colours, `Colors.Surface` and the rest under [Every call](#every-call);
+  `Colors.Readable(text, fill, under)` for a colour of your own that has to read.
   A colour as a soft fill behind text, never `IsDark ? ... : ...`: `Colors.Tint(Colors.Accent)` (a selected row),
   `Colors.Tint(tag, 0.16f)` stronger, `Colors.Tint(Colors.Success)` and `Colors.Tint(Colors.Error)` for a diff's
   lines; `Colors.Well` behind a count, a search box or inline code.
@@ -296,8 +291,59 @@ means the dialog's element (`click "Refund" button`).
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;
   `.Scrollbars(gutter: true)` keeps text out from under the bars (code, a document).
 
+## Every call
+
+Each name a page can use, from the libraries themselves; [docs/api](docs/api/README.md) has what each takes and
+does, from its doc comment.
+
+- Elements, made in `Render()`:
+  `Accordion ActionBar Avatar Badge Banner BannerWithContent Box Button Card Checkbox Chip ChipField CodeBlock
+  ColorField Column ComboBox CommandPalette Confirm ContextMenu DateField Dialog DialogTitle Divider DragPreview
+  DropGap Expander Field Grid Icon Image ListBox ListItem Markdown MarkdownTable Menu MenuBar MenuButton MenuCheck
+  MenuHeading MenuItem MenuSeparator MenuTitle MessageBox NumberField Paragraph PasswordField Plot Popup Progress
+  ProgressRing Radio RadioGroup RichText RichTextEditor Row SearchField Segment Segmented Select ShortcutKeys Skeleton
+  Slider Spacer Span Spinner Split SubMenu Switch Tab TabPanel Table TableRow Tabs Terminal Text TextField TitleBar
+  Toasts TreeView VDivider Within`
+- Settings, chained after an element:
+  `Absolute Accent AlignItems AlignSelf Animate At Body Bold Border BorderBottom BorderLeft BorderLine BorderRight
+  BorderTop Bounce Busy Caption Cell CellSpan Center Checked ClickMessage Clip ClosesOuter Columns Control Cursor
+  Decoration Decorative Default DescribedBy Description DialogTop Direction Disabled DismissOnScrim Display
+  DragOverBorder DragOverFill Draggable Ellipsis Error Expanded FallbackLabel FieldMeta Fill FillHeight FillWidth Fit
+  FocusRing Focusable Font FontSize ForwardIconTo ForwardKeyTo ForwardLabelTo ForwardTextTo Gap Glass Gradient Grow
+  HasMenuIcon Heading HeadingLevel Height HideOnHover HitTest HoverBorder HoverFill HoverTextColor Id Inert
+  InstantFeedback Italic ItemsCenter ItemsEnd ItemsStart ItemsStretch Justify KeepsFocus Label LabelledBy Lead
+  LetterSpacing Lifted LineHeight LineNumbers LinearGradient Liquid Loop Margin Masked MatchAnchorWidth MaxHeight
+  MaxHeightOfParent MaxWidth MaxWidthOfParent MenuAlign MenuRole MinHeight MinWidth Morph Muted NaturalWidth OnChange
+  OnClick OnClose OnContextMenu OnCopy OnDismiss OnDoubleClick OnDrag OnDrop OnFileDrop OnFocusChange OnKey
+  OnMiddleClick OnPointerMove OnResize OnScroll OnSelectAll OnStep OnText OnWheel Opacity Overlay Pad PadBottom
+  PadLeft PadRight PadTop PadX PadY PaintSpring Part Pill Pin Placeholder PreserveSelectionFill PressedFill
+  PressedTextColor ProgressValue RadialGradient Radius ReadOnly RichEditor RingArc RingsFocus Role Rotate RovingFocus
+  Rows Scale Scrim Scroll ScrollBoth ScrollX ScrollY Scrollbars ScrollsItself SelectRole Selectable Selected
+  SelectionIndicator SelfCenter SelfEnd SelfStart SelfStretch Shadow Share SharesHover Shortcut ShowOnHover Shrink
+  Size SizeForTableColumn Small Snap Spellcheck Spin SplitPosition StickToEnd Sticky Strikethrough Stripes Subscript
+  Superscript TabGroup TabIndex TabList TabSize TextAlign TextColor TextColors TextDirection TextMarks TextMatches
+  Title Tooltip Transform TransformOrigin Transition Translate Underline Value ValueText VirtualHeaders Virtualize
+  Width WindowCaption WindowDrag Wrap WrapItems`
+- A container's own, in its `using`:
+  `Below ByWidth ControlObject IsVirtualPast RowsNearView RowsOnScreen`
+- From a render or a command, bare:
+  `At Below BoundsOf ByWidth CanDragOut ClickCursor ClipboardText CloseInspector CloseWindow Colors Context
+  ContextPoint CurrentUi CustomFrame Dispatch Drag DragOut DragOutAnswer DropSlot FileDialogAnswer Focus FocusIsIn
+  FollowsSystemTheme Format Inspector InspectorShortcut Invalidate IsDragOver IsHeadless MiddleClickScrolls Modifiers
+  Motion Now OnFileDrag OpenInspector OpenUrl OpenWindow PointerIsIn Post Quit ReducedMotion ReducedTransparency
+  RenderAt RenderNextFrame RenderStats RightClickGoesOnPastMenus Root Run ScrollIntoView ScrollOffsetOf ScrollRangeOf
+  ScrollTo ScrollToRow SelectAllText SemanticActions SemanticTree SetClipboard Shortcut Show ShowFileDialog Spelling
+  TextScale Theme TooltipDelay Track Tree WaitingOnUser WindowButtons WindowTitle`
+- `Icons`:
+  `Back Check ChevronDown ChevronUp Close Copy Forward Menu Minus More Plus Search`
+- `Colors`:
+  `Accent AccentFill AccentText Background Border Error ErrorFill Field FieldBorder FocusRing Hover Knob KnobShadow
+  Match MutedText OnAccent Pressed RaisedSurface Scrim Scrollbar ScrollbarActive ScrollbarHover Selection SpellError
+  Stripe Success SuccessFill Surface Text Tooltip TooltipText Track Warning Well`
+
 ## Docs
 
+- [API](docs/api/README.md): each public type and member with its doc comment, a page a namespace
 - [README](README.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
 - [AGENTS.md](AGENTS.md): how to build and check a page without seeing it, and how to change the framework
 - [Architecture](docs/architecture.md): design, threads, measurements and known risks

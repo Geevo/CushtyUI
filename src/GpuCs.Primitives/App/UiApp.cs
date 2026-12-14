@@ -2702,7 +2702,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list with the id <paramref name="listId"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
-    /// rows on screen). It comes to the nearer edge, or with <paramref name="centred"/> to the middle, so what's round
+    /// rows on screen). It comes to the nearer edge, or with <c>centred</c> to the middle, so what's round
     /// it shows (a row picked from elsewhere); a row already in view stays where it is.</summary>
     public void ScrollToRow(string listId, int row) => ScrollToRow(listId, row, centred: false);
 
@@ -3032,7 +3032,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
 
     /// <summary>
-    /// Ctrl+Shift+I opens an <see cref="Desktop.Inspector"/> on this window, and closes it. On by default where
+    /// Ctrl+Shift+I opens an <c>Inspector</c> on this window, and closes it. On by default where
     /// <see cref="DevTools.IsOn"/>: in <c>dotnet run</c>, and in a published build only with <c>GPUCS_DEVTOOLS=1</c>.
     /// </summary>
     public bool InspectorShortcut { get; set; } = true;

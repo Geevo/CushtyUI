@@ -1,0 +1,100 @@
+# RichTextState
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.Text](GpuCs.Text.md). Sealed class: An app-owned rich text document with its caret, selection, IME composition and undo history: paragraphs, headings at six levels, rules, bullet, numbered and task list items with levels, quotes and code blocks, holding text with bold, italic, underline, strikethrough, code and links. Shown and edited by `ui.RichTextEditor`. It is stored flat: one character buffer in which each block ends with '\n' (the last one too, hidden), a parallel table of attributes (the marks and link of each character, the kind, level and identity of each block on its '\n'), and a table of where the blocks end. A line break inside a block is U+2028. Indexes (caret, selection) are into `RichTextState.Text`. Typing, moving and formatting allocate nothing once the buffers have grown; a link's address is stored once and shared by every character in it.
+
+- `RichTextState(int capacity = 256)`
+- `RichTextState(string text)`
+- `int Anchor { get; private set; }`
+- `int BlockCount { get; }`
+- `static char BlockSeparator = '\n'`: Ends a block in `RichTextState.Text`.
+- `bool CanRedo { get; }`
+- `bool CanUndo { get; }`
+- `int Caret { get; private set; }`
+- `int CurrentMatch { get; }`: The match the selection is exactly on, or -1.
+- `MarkdownDocument? Document { get; internal set; }`
+- `ReadOnlySpan<char> FindQuery { get; }`: What `Find` looks for; empty finds nothing.
+- `bool HasSelection { get; }`
+- `bool IsEmpty { get; }`
+- `int Length { get; }`
+- `static char LineBreak = '\u2028'`: A line break inside a block (Shift+Enter, <br>).
+- `RichLinkAction LinkAction { get; internal set; }`: Set before the editor's link message: what asked for it.
+- `string? LinkClicked { get; internal set; }`: With `RichLinkAction.Open`: the address clicked.
+- `bool MarkdownShortcuts { get; set; }`: Whether Markdown formats as it is typed. At a paragraph's start "- ", "* " or "+ " makes a list item, "1. " a numbered one, "> " a quote, "# ", "## " and "### " a heading and "```" a code block. Typing the closing `**`, `*`, `_`, `~~` or ``` of a span bolds, slants, strikes or codes it. Undo puts the Markdown back.
+- `int MatchCount { get; }`: How many matches there are.
+- `static int MaxLevel = 8`: The deepest list level.
+- `static int MaxUndo = 500`: Undo steps kept.
+- `ReadOnlySpan<char> Preedit { get; }`: The IME's composition, shown at the caret.
+- `int PreeditCursor { get; private set; }`
+- `ReadOnlySpan<char> RawText { get; }`
+- `int SelectionEnd { get; }`
+- `int SelectionStart { get; }`
+- `ReadOnlySpan<char> Text { get; }`: The document: blocks separated by '\n', line breaks inside them U+2028.
+- `int TextVersion { get; private set; }`: Changes with the text and its formatting only.
+- `RichMark TypingMarks { get; }`
+- `int Version { get; private set; }`: Changes with anything: text, formatting, caret, selection, composition.
+- `uint AttrAt(int index)`
+- `RichBlock Block(int block)`
+- `TextAlign BlockAlign(int block)`
+- `RichBlock BlockAt(int index)`: The block at the caret.
+- `int BlockEnd(int block)`: The index just after block `block`'s last character (where its '\n' is).
+- `int BlockId(int block)`: A number that stays with a block while it is edited (for keys).
+- `int BlockOf(int index)`: The block holding `index` (an index at a block's end is in that block).
+- `int BlockStart(int block)`: The index of block `block`'s first character.
+- `ReadOnlySpan<char> BlockText(int block)`: Block `block`'s text (line breaks are U+2028).
+- `void ClearFind()`: Stops highlighting matches.
+- `void ClearFormatting()`: Removes the marks and links in the selection (with none, from what is typed next).
+- `void DeleteBackward(bool word = false)`: Backspace: the selection, or the character (Ctrl: the word) before the caret. At a block's start a list item first goes out a level, then out of the list; a quote or code block becomes a paragraph; a paragraph joins the block before it.
+- `void DeleteForward(bool word = false)`: Delete: the selection, or the character (Ctrl: the word) after the caret; at a block's end the next block joins it.
+- `bool Find(ReadOnlySpan<char> query, bool matchCase = false)`: Looks for `query` (ignoring case unless `matchCase`), and selects the first match from the selection's start on, wrapping to the top, as a browser's find does while you type. Every match stays highlighted until the query changes or `ClearFind`. A query that hasn't changed does nothing. True if there is a match.
+- `bool FindNext()`: Selects the next match after the selection, wrapping to the first. False if there is none.
+- `bool FindPrevious()`: Selects the match before the selection, wrapping to the last. False if there is none.
+- `static RichTextState FromHtml(string html)`: A document read from HTML.
+- `static RichTextState FromMarkdown(string markdown)`: A document read from Markdown.
+- `(float Width, float Height) ImageSize(int image)`
+- `string? ImageTarget(int image)`
+- `bool Indent()`: One level deeper for the list items the selection touches. False if none is a list item.
+- `void Insert(ReadOnlySpan<char> text)`: Types `text` over the selection with the marks at the caret. '\n' starts a new block like the caret's. Consecutive typing is undone a word at a time.
+- `void InsertLineBreak()`: A line break inside the block (Shift+Enter).
+- `static bool IsImage(uint attr)`
+- `string? LinkAddress(int id)`
+- `string? LinkAt(int index)`: The address of the link at `index` (or just before it, at its end), or null.
+- `static int LinkId(uint attr)`
+- `(int Start, int End) LinkRange(int index)`: The run of characters around `index` sharing its link, or (index, index) for none.
+- `int ListNumber(int block)`: The number a numbered item shows: items count up at their level; a block outside a list, or a bullet at the same level, starts the count again, and so does going back out to a shallower level for the deeper ones.
+- `RichMarkState MarkState(RichMark mark)`: Whether `mark` is on across the selection (Mixed when on for part of it), or, with no selection, for what is typed next.
+- `static RichMark Marks(uint attr)`
+- `RichMark MarksAt(int index)`: The marks of the character at `index`.
+- `int MatchEnd(int match)`: Where match `match` ends.
+- `int MatchStart(int match)`: Where match `match` starts; they are in order.
+- `void Move(CaretMove move, bool extend = false)`
+- `void MoveTo(int index, bool extend = false)`
+- `bool Outdent()`: One level out for the list items the selection touches; from the outermost, out of the list. False if none is a list item.
+- `void Paste(ReadOnlySpan<char> text)`: Pastes plain text over the selection as one step ('\n' starts a block like the caret's).
+- `void PasteHtml(string html)`: Pastes HTML over the selection as one step: its blocks keep their kinds, and its last block joins the caret's (taking its kind when the caret's block was empty).
+- `void PasteMarkdown(string markdown)`: Pastes Markdown over the selection as one step, as `PasteHtml` pastes HTML.
+- `bool Redo()`: Puts back the last step undone.
+- `void ReplaceSpelling(in Misspelling misspelling, string replacement)`: Replaces a misspelled word with `replacement` (a suggestion), keeping its marks, as one undo step.
+- `void Select(int anchor, int caret)`
+- `void SelectAll()`
+- `void SelectBlock(int index)`: The whole block at `index` (a triple click).
+- `void SelectWord(int index)`: The word (or run of spaces or punctuation) at `index`, within its block.
+- `string SelectedHtml()`: The selection as HTML, or "" when nothing is selected.
+- `string SelectedMarkdown()`: The selection as Markdown, or "" when nothing is selected.
+- `int SelectedText(ref char[] buffer)`: The selection as plain text into `buffer` (grown if needed), its length: as `SelectedText`, with nothing allocated once the buffer and this editor's own are big enough.
+- `string SelectedText()`: The selection as plain text (as `ToPlainText`).
+- `void SetBlock(RichBlock block)`: Makes the blocks the selection touches `block`.
+- `void SetHtml(ReadOnlySpan<char> html)`: Replaces the document with one read from HTML.
+- `void SetLink(string? address)`: Makes the selection a link to `address` (null removes links from it). With no selection, changes (or removes) the link at the caret; outside a link, inserts the address as a link.
+- `void SetMarkdown(ReadOnlySpan<char> markdown)`: Replaces the document with one read from Markdown.
+- `void SetPreedit(ReadOnlySpan<char> text, int cursor)`: Sets the IME's composition (shown at the caret, typed over the selection when committed). Empty ends it.
+- `void SetText(ReadOnlySpan<char> text)`: Replaces the document with plain text: one paragraph per line.
+- `Misspelling? SpellingAt(int index)`: The misspelled word at (or just before) `index`, with up to five suggestions; null if that word is spelled right, or the editor isn't checked.
+- `void SplitBlock()`: Enter: splits the block at the caret. In an empty list item or quote it leaves the list or quote instead; in a code block it adds a line, and leaves the block from an empty last line.
+- `string ToHtml()`: The document as HTML (p, br, ul/ol/li, blockquote, pre, b, i, u, s, code, a href).
+- `string ToMarkdown()`: The document as Markdown.
+- `string ToPlainText()`: The document as plain text: blocks on their own lines, list items with "- " or "1. ", quotes with "> ".
+- `void ToggleBlock(RichBlockKind kind)`: Makes the blocks the selection touches `kind`, or paragraphs where they all are already. List items moved between bullets and numbers keep their level.
+- `void ToggleMark(RichMark mark)`: Turns `mark` on across the selection, or off where it is on throughout. With no selection, for what is typed next. (Links are set with `SetLink`.)
+- `bool Undo()`: Takes back the last step (a word of typing, a run of deletion, a formatting or block change, a paste).

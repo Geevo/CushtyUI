@@ -1,0 +1,73 @@
+# Compositor
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.Compositing](GpuCs.Compositing.md). Sealed class: Presentation-side state: the presented value of every visual property and the springs moving them. Owned by a single thread (the render thread). It never calls application code, so animations advance without re-running components, event handlers or layout.
+
+- `Compositor(GlyphCache? glyphCache = null, ImageCache? imageCache = null)`: Presentation-side state: the presented value of every visual property and the springs moving them. Owned by a single thread (the render thread). It never calls application code, so animations advance without re-running components, event handlers or layout.
+- `int ActiveTrackCount { get; private set; }`: Number of spring channels that were still moving after the last `Tick`.
+- `ColorF Background { get; private set; }`
+- `static SpringSpec BounceBackSpring`: Spring back from overscroll once input stops.
+- `int CapacityGrowths { get; private set; }`: Times the visual storage grew (a new high-water mark of live visuals; each one allocates once).
+- `static double CaretBlinkHalfPeriod = 0.53`: Caret on/off half-period, and how long after the last edit or move it keeps blinking (then it stays on and frames stop).
+- `static double CaretBlinkTimeout = 10.600000000000001`
+- `ColorF ClearColor { get; }`: What the surface is cleared to: the background, or nothing round a window that draws its own shadow.
+- `static double ColorRestDelta = 0.00196078431372549`: Settle threshold for colour/opacity channels: half an 8-bit step, so the final snap is at most one rounding step on screen. A quarter step (0.001) kept a 0.15 s spring presenting for about 19 ms of frames that changed nothing visible.
+- `static double FontSizeSettle = 0.1`: A text visual whose font size changed again within this many seconds is drawn from size buckets; this long after its last change it is redrawn sharp at its exact size.
+- `FrameStyle FrameStyle { get; set; }`: How a window drawing its own frame draws it: its shadow, corners and outline (the desktop's by default).
+- `int FramesPlaced { get; private set; }`: Times every visual was placed again (where it is, what clips it, its opacity): a frame where only colours changed, a hover fading, reuses the last frame's places.
+- `static double GeometryRestDelta = 0.05`: Settle threshold for geometry channels, in logical px (≤ 0.1 physical px at 2× scale).
+- `GlyphCache? Glyphs { get; }`
+- `ImageCache Images { get; }`: The image atlas this compositor fills (the renderer mirrors `ImageCache.Page`).
+- `static int InertVisualIds = 2130706432`: Visual ids from here up are the window's own marks over the content (an inspector's outline): never hit by the pointer. Elements use ids below it.
+- `int Inset { get; private set; }`: Physical px of transparent margin round the window on each side, where a window with its own frame draws its shadow (0: the surface is the window). The surface is the viewport; the scene starts this far into it.
+- `bool IsAnimating { get; }`
+- `bool IsLooping { get; }`: A looping visual (a spinner) was drawn in the last frame and the window isn't hidden: the next frame is due at the display's pace. Removed, scrolled out, transparent or in a hidden window, a loop draws nothing.
+- `int LastCulledCount { get; private set; }`: Visuals skipped by the last `BuildScene` because they were clipped out entirely.
+- `int LastGlyphCount { get; private set; }`: Glyph quads emitted by the last `BuildScene`.
+- `int LastImageCount { get; private set; }`: Image quads emitted by the last `BuildScene`.
+- `int LastLayers { get; private set; }`: Layers the last scene drew (groups whose parts overlap, faded as one).
+- `int LastLiquidGroups { get; private set; }`: Liquid groups the last scene drew (one quad each).
+- `ColorF MatchColor { get; private set; }`: Find matches, behind the text.
+- `static int MaxLiquidShapes = 8`: Most shapes a liquid group draws in one quad; further members draw their own boxes.
+- `static double MaxOverscroll = 120`
+- `static double MoveRestDelta = 0.01`: Settle threshold for a transform's move, in logical px. What it carries moves in fractions of a pixel, text too, so the snap to rest must be too small to see: at `Compositor.GeometryRestDelta` a page sliding in ended with its text's edges changing by 12 levels in one frame, after frames that changed them by 1. A visual's own position rests to this too, for the same reason (a dialog recentring as it grows).
+- `bool NeedsRedraw { get; private set; }`: True when something changed that requires a redraw even if nothing is animating.
+- `static double OverscrollRelease = 0.12`: Seconds without scroll input before an overscrolled container springs back.
+- `static double OverscrollResistance = 0.35`: Overscroll beyond the content edge is resisted by this factor and capped at `Compositor.MaxOverscroll`.
+- `static SpringSpec RetireFade`: Fade used when a popup closes.
+- `int RetiringVisualCount { get; private set; }`: Visuals still painting after their popup closed (tests/diagnostics).
+- `static double RotationRestDelta = 0.01`: Settle threshold for rotation, in degrees (0.1 px at 600 px from the origin).
+- `float Scale { get; private set; }`
+- `static double ScaleRestDelta = 5E-06`: Settle threshold for scale channels: 700 px from the origin, half a wide window, rests within 1/256 px, under a level at a sharp edge. At 0.00005 a page zooming into place changed by 8 levels everywhere in its last frame.
+- `static SpringSpec ScrollSpring`: Wheel scrolling: a short critically damped spring, retargeted by every wheel event.
+- `int ScrollVersion { get; private set; }`: Incremented whenever a sampled scroll offset changes or a transform moves (each frame it animates, the frame after, and when one is set). Content then moved under a stationary pointer, so the host re-runs hover hit testing.
+- `ColorF ScrollbarActiveColor { get; private set; }`
+- `ColorF ScrollbarColor { get; private set; }`
+- `ColorF ScrollbarHoverColor { get; private set; }`
+- `ColorF SelectionColor { get; private set; }`: Selection highlight colour, and scrollbar thumbs at rest and while dragged (the theme's; see `ChromeColor`).
+- `ColorF SpellErrorColor { get; private set; }`: The wavy line under misspelled words.
+- `static float SweepSpeed = 900`: How fast a `LoopKind.Sweep` crosses the window, in px a second: the same over a wide window as a narrow one, so it passes over what it lights at one pace.
+- `static float TrailThinning = 0.3`: How much a stretching indicator thins: its height goes as its stretch to the minus this.
+- `int ViewportPixelHeight { get; private set; }`
+- `int ViewportPixelWidth { get; private set; }`
+- `int VisualCount { get; }`
+- `ColorF WindowTextColor { get; private set; }`: The theme's text colour, which a frame of the window's own mixes its outline from.
+- `void Apply(in CompositorCommand command)`
+- `void BuildScene(Scene scene, double time)`: Samples every visual at `time` into `scene`.
+- `void CheckTimers(double now)`: Marks a redraw if a timed change (caret blink) happened since the last frame drew the caret.
+- `int DecorationCount(int visualId)`: Visual whose decorations are shown, and how many (tests).
+- `string DescribeActive(double time)`: Diagnostics only (allocates): lists still-moving channels as "id.channel=value→target".
+- `float FrameActiveAt(double time, out bool done)`: How active the frame looks at `time`, 0 to 1.
+- `Vector2 GetScrollOffset(int id, double time)`: Scroll offset (presented) of a scroll container.
+- `int GetTextRects(int visualId, CommandKind kind, Span<Vector4> output)`: The visual's text rectangles of one kind (BoxRect, LineRect, SelectRect), relative to it; returns how many (tests).
+- `(int Count, int Font, float Size) GetTextRun(int visualId)`
+- `void Invalidate()`: Forces one redraw of the current state (after the GPU device was replaced, for example).
+- `double NextDeadline(double now)`: When the next timed redraw is due (a caret blink toggle), or +∞. The render loop sleeps until then instead of forever; once the caret stops blinking there is no deadline and idle is zero frames again.
+- `bool Tick(double time)`: Advances all springs to `time` and retires settled ones. Returns true if anything is still animating (another frame will be needed).
+- `void Trim()`: Gives back what grew for a busier moment (`CommandKind.Trim`): the visuals close up, and their arrays, their springs (renumbered in the visuals' own order), the paint order's keys, the frame and the glyph and text-rect runs shrink to what is live where each holds four times that. Nothing drawn changes.
+- `bool TryGetBounds(int id, double time, out RectF bounds)`: Test/diagnostic access to a presented value.
+- `bool TryGetCaret(out int visualId, out Vector3 caret)`: The caret's visual and rect relative to it (tests, IME placement); false if hidden.
+- `bool TryGetOnScreen(int id, double time, out RectF rect, out float opacity)`: Where a visual is drawn on screen, after its own and its ancestors' transforms (the bounding box, if one rotates), and the opacity it is drawn at (its own times its ancestors').
+- `bool TryGetPresented(int id, double time, out RectF rect, out RectF clip)`: Presented rect (after ancestors' scroll offsets) and the clip applied to it.
+- `void WriteSnapshot(PresentationSnapshot snapshot, double time)`: Writes presented bounds and clips (for hit testing on the app side) at `time`.

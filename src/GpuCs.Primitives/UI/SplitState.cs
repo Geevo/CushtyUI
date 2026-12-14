@@ -1,7 +1,7 @@
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned position of a <see cref="Ui{TMsg}.Split"/>'s divider: keep one instance per splitter and pass it on
+/// App-owned position of a <c>Split</c>'s divider: keep one instance per splitter and pass it on
 /// every render. The element tree writes <see cref="Position"/> as the user drags the divider or presses keys.
 /// </summary>
 public sealed class SplitState

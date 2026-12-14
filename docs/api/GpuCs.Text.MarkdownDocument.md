@@ -1,0 +1,12 @@
+# MarkdownDocument
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.Text](GpuCs.Text.md). Sealed class: Markdown read for showing, as a chat or a document shows it: the blocks a `RichTextState` holds (paragraphs, headings, lists, quotes, with their inline marks and links), and between them what an editor can't hold, fenced code with its language and GitHub's tables. Read once, when the text changes; drawn each render by `ui.Markdown`, or part by part (`ui.RichText`, `ui.CodeBlock`, `ui.MarkdownTable`) for a page that draws its own code block or table. Prose is a part a block: a paragraph, a heading, a whole list or quote, so a reply read again as it streams in keeps the parts it had (`Parse` with `previous`).
+
+- `string? LinkClicked { get; internal set; }`: The address of the link last clicked, or pressed with Enter, in the document as `ui.Markdown` drew it with a link message: read it when that message comes. It is the address as written, a relative one too.
+- `Func<string, ImageSource?>? LoadImage { get; set; }`: Loads an image, `![text](address)`, by its address as written (a relative one too): the image, or null to show its text. A paragraph of nothing but images (a logo, a row of badges) is drawn as those images, each its own size up to the text's width; an image amid text is its text, as a link to it. Each address is asked for once, and the document keeps what came back: the app owns it, to dispose of with the document. Set it before the document is first drawn.
+- `IReadOnlyList<MarkdownPart> Parts { get; }`
+- `string Source { get; }`: The Markdown the document was read from.
+- `ImageSource? ImageAt(string address)`
+- `static MarkdownDocument Parse(string markdown, MarkdownDocument? previous = null, bool streaming = false)`: Reads `markdown`. Given the document read from it before, `previous`, the parts the text before the change still decides are kept, the same objects with their layout and any selection in them, and only what follows is read again: a reply growing as it streams in costs what its last blocks cost. `previous` is given up to the new document (its parts and loaded images are the new one's), so keep only what this returns. `streaming`: the text is still coming, and what its end leaves half made shows as it will be once made: an open code span, bold or link closed where the text stops, a fence's or a table's first line held until the line is whole, a lone `*` or ``` at the end held. Read the finished text once without it.

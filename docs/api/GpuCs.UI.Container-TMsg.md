@@ -1,0 +1,320 @@
+# Container<TMsg>
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.UI](GpuCs.UI.md). Readonly struct: A container being described this render (`Row()`, `Column()`, `Card()`), open as it's made: what follows goes in it until the `using` round it ends, `using (Row().Gap(8)) { ... }`. Only a container goes in a `using`; a leaf (a `Text`, a `Button`) is an `Element`, which doesn't open, so a `using` round one doesn't compile. It takes every setting an element does and is one where an element is asked for.
+
+- `object? ControlObject { get; }`: The stateful control object attached to this element, if any.
+- `VirtualWindow RowsOnScreen { get; }`: For a `Virtualize` list open as it was made: the rows on screen, to describe from `First` to `End - 1`, which a `foreach` walks. Ask inside its `using`, once its settings are chained: using (Container<Msg> list = Column(label: "People").FillWidth().Virtualize(count, 32)) { foreach (int person in list.RowsOnScreen) { PersonRow(person); } }
+- `Container<TMsg> Absolute(float x, float y)`: Removes the element from flow and places it at (x, y) within the parent's padding box.
+- `Container<TMsg> Accent(bool accent = true)`: On a `Segmented` control: fills the sliding active pill with `Theme.AccentFill` and its label with `Theme.OnAccent` instead of the neutral surface pill.
+- `Container<TMsg> AlignItems(Align align)`
+- `Container<TMsg> AlignItems(Align? value)`: As `AlignItems` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> AlignSelf(Align align)`: Places this element across its parent's main axis itself, over the parent's `AlignItems`: a block centred in a column, say. Not stretched and sized by its content, it is no wider than the parent.
+- `Container<TMsg> AlignSelf(Align? value)`: As `AlignSelf` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Animate(SpringSpec? value)`: As `Animate` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Animate(in SpringSpec spring)`: Changes to this element's bounds and paint (from re-render or re-layout) spring to their new values on `spring`, and so do its descendants'. Every element already moves on the theme's spring (see `ElementTree.Motion`); this picks another spring, or brings motion back inside a `Snap`. It also holds while the pointer drags, which otherwise snaps what moves.
+- `Container<TMsg> At(float x, float y)`: For a `Popup`: opens at this window point (logical px) rather than beside its anchor.
+- `bool Below(float width)`: Whether this container, open as it was made, is narrower than `width` logical px, for a part of a page that lays out by the room it's given rather than the window's (a container query): using (Container<Msg> detail = Card(id: "detail").Grow()) { bool stacked = detail.Below(480); using (Row().Gap(12).Direction(stacked ? Axis.Column : Axis.Row)) { ... } } The answer is from the width it was last laid out at (before its first layout, the window's); where the layout that follows crosses the width, the window is described again before it's shown. Ask inside its `using`, once its key is set, up to four widths an element. The headless script's `sweep` finds the window widths where an answer changes and checks the page each side of them.
+- `Container<TMsg> Body()`: Sets the font size to the theme's FontSize (body text, where an element set another size).
+- `Container<TMsg> Bold(bool on = true)`: The bold face of the element's font (bold italic if it is italic).
+- `Container<TMsg> Border(Edges widths, ColorF color)`: A border with its own width on each side, in one colour, as CSS's border-top and the rest: zero leaves a side out. `Border(new Edges(0, 0, 0, 1), color)` is a line along the bottom. The widths animate together.
+- `Container<TMsg> Border(Outline outline)`: The border an `Outline` holds, its widths and colour.
+- `Container<TMsg> Border(Outline? value)`: As `Border` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Border(float width, ColorF color)`
+- `Container<TMsg> BorderBottom(float width, ColorF color)`: Draws a border along the bottom edge only.
+- `Container<TMsg> BorderLeft(float width, ColorF color)`: Draws a border along the left edge only.
+- `Container<TMsg> BorderLine(BorderLine line)`: The border's line: solid (the default), dashed or dotted.
+- `Container<TMsg> BorderRight(float width, ColorF color)`: Draws a border along the right edge only.
+- `Container<TMsg> BorderTop(float width, ColorF color)`: Draws a border along the top edge only.
+- `Container<TMsg> Bounce(float period, float height = 0.8, float delay = 0)`: Lifts the element by `height` of its own height and sets it down again once every `period` seconds, `delay` of a period late (typing dots take turns with delays 0, 0.15 and 0.3). Run by the compositor, like `Spin`: the app is not woken.
+- `Container<TMsg> Busy(bool busy = true)`: What this element holds is still loading (skeletons stand in for it): a screen reader says so, as for `aria-busy`.
+- `T ByWidth<T>(float at, T narrow, T wide)`: `narrow` when this container is narrower than `at` (`Below`), else `wide`.
+- `T ByWidth<T>(float at, T narrow, float at2, T medium, T wide)`: Three sizes of this container: `narrow` under `at`, `medium` under `at2`, else `wide`.
+- `Container<TMsg> Caption()`: Sets the font size to the theme's CaptionSize (a caption, a timestamp or a hint).
+- `Container<TMsg> Cell(int column, int row, int columnSpan = 1, int rowSpan = 1)`: Puts this child of a grid in a cell (0-based column and row), spanning columns and rows to its right and below.
+- `Container<TMsg> CellSpan(int columnSpan, int rowSpan = 1)`: Makes this child of a grid span columns and rows, in the next free cells that fit it.
+- `Container<TMsg> Center()`
+- `Container<TMsg> Center(bool on)`: As `Center` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Checked(bool? isChecked)`: Read as checked, unchecked, or (null) mixed.
+- `Container<TMsg> ClickMessage(TMsg message)`: Attaches a notification `message` for a stateful control without making the element itself clickable.
+- `Container<TMsg> Clip()`: Clips descendants to this element's bounds.
+- `Container<TMsg> Clip(bool on)`: As `Clip` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> ClosesOuter(Element<TMsg> outer)`: Declares that disposing this scope also closes its enclosing wrapper scopes up through `outer`.
+- `Container<TMsg> Columns(int count)`: A grid of `count` equal columns (`Track.Fr(1)` each).
+- `Container<TMsg> Columns(int? value)`: As `Columns` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Columns(params ReadOnlySpan<Track> tracks)`: A grid's column tracks, left to right.
+- `Container<TMsg> Control(object? control)`: Attaches a stateful control object to this element for tree-driven scrolling and focus.
+- `Container<TMsg> Cursor(PointerCursor cursor)`: The pointer's shape over this element and its children (unless one sets its own), and while it is dragged.
+- `Container<TMsg> Cursor(PointerCursor? value)`: As `Cursor` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Decoration(TextDecoration decoration)`: Sets underline or strikethrough text decoration on a text or span element.
+- `Container<TMsg> Decorative()`: Marks this element as purely decorative (`Role.Decoration`).
+- `Container<TMsg> Default(bool isDefault = true)`: The button Enter presses in its `Dialog`, wherever the focus is (unless on another button). It has the focus when the dialog opens. Outside a dialog, Enter presses it while no dialog or popup is open: the OK of a window used as a dialog.
+- `Container<TMsg> DescribedBy(int id)`: Described by another element's text (ARIA `aria-describedby`): the hint under a field, the explanation beside a switch. Found as `LabelledBy` finds its element.
+- `Container<TMsg> DescribedBy(string id)`: Described by another element's text (ARIA `aria-describedby`): the hint under a field, the explanation beside a switch. Found as `LabelledBy` finds its element.
+- `Container<TMsg> Description(string description)`: What a screen reader says after the name and role, for a hint that isn't on screen. Beats `DescribedBy`; without either, a tooltip describes the element.
+- `Container<TMsg> DialogTop(float top)`: Places a dialog this far from the window's top, centred across it, rather than in the window's middle: a command palette's place, which stays put as its results come and go. Kept `DialogMargin` from the bottom; in a window too short for it, it moves up.
+- `Container<TMsg> Direction(Axis axis)`
+- `Container<TMsg> Disabled(bool disabled = true)`: Turns the element and everything in it off: clicks, hover, presses, drags, typing and assistive actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's `Theme.DisabledOpacity`. Tooltips still show. Reported as disabled in the semantic tree.
+- `Container<TMsg> DismissOnScrim(bool on = true)`: A press on a dialog's scrim, anywhere outside it, sends its `OnDismiss`, as a command palette or a picker closes; the press goes no further. A dialog without it is closed only by Escape or its own buttons.
+- `Container<TMsg> Display()`: Sets the font size to the theme's DisplaySize (a hero's headline or a big number).
+- `void Dispose()`: Closes this container, opened as it was made: the end of the `using` round it.
+- `Container<TMsg> DragOverBorder(ColorF color)`: The border's colour while a drag is over this drop target, at the width it has.
+- `Container<TMsg> DragOverBorder(ColorF? value)`: As `DragOverBorder` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> DragOverBorder(Outline outline)`: The border while a drag is over this drop target, as an `Outline`: `(2, t.Accent)`.
+- `Container<TMsg> DragOverBorder(Outline? value)`: As `DragOverBorder` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> DragOverBorder(float width, ColorF color)`: The border while a drag is over this drop target, its width and colour.
+- `Container<TMsg> DragOverFill(ColorF color)`: The fill while a drag inside the app is over this drop target (`OnDrop`), in place of working out `ui.IsDragOver(drop)` in the render: the target under the drag lights up and the one it left goes back. Give it only while the drag is one the target takes, `.DragOverFill(takesFiles ? lit : null)`.
+- `Container<TMsg> DragOverFill(ColorF? value)`: As `DragOverFill` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Draggable(long payload, DragAxis axis = Both)`: Makes the element a drag source: pressing on it and moving the pointer 4 px starts a drag that carries `payload` (an id of the app's choosing, read back from `DragState.Payload`). A press that doesn't move still clicks. Not while disabled. With `axis` the drag moves only that way, inside the source's parent: a tab slides along its strip, a row up and down its list. `DragState.Point` is then the pointer held on that line, so the preview, the target under it and the drop all follow the line, wherever the pointer goes.
+- `Container<TMsg> Ellipsis(EllipsisAt at)`: Truncates lines that don't fit with "…" at `at`: a path keeps its end with `EllipsisAt.Start`, as CSS's `direction: rtl` with `text-overflow: ellipsis`.
+- `Container<TMsg> Ellipsis(EllipsisAt? value)`: As `Ellipsis` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Ellipsis(bool ellipsis = true)`: Truncates lines that don't fit the arranged width with "…".
+- `Container<TMsg> Error(string? message)`: Marks a field's value as wrong: its border turns `Theme.Error`, and its focus ring too while it has the focus, a screen reader hears it as invalid with `message` as its description, and `check` and `find` say invalid. Null clears it. `Field` does this and shows the message under the field.
+- `Container<TMsg> Expanded(bool expanded)`: Read as expanded or collapsed. A screen reader's expand or collapse is a click on the element when it is in the other state.
+- `Container<TMsg> FallbackLabel(string? label)`: Sets a fallback accessible label that an explicit `Label` or `LabelledBy` overrides.
+- `Container<TMsg> FieldMeta(string label, string? error = null, string? hint = null)`: Marks a form field container: its control (the first child, or the one after a label keyed `Ui.FieldLabelKey`) takes the label, the error and the hint.
+- `Container<TMsg> Fill(ColorF color)`
+- `Container<TMsg> Fill(ColorF? value)`: As `Fill` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> FillHeight()`
+- `Container<TMsg> FillHeight(bool on)`: As `FillHeight` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> FillWidth()`
+- `Container<TMsg> FillWidth(bool on)`: As `FillWidth` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Fit(ImageFit fit)`: For an `Image`: how the image is fitted into the element's box.
+- `Container<TMsg> FocusRing(bool shown = true)`: With false, the element draws no focus ring when it has the focus, as CSS's `outline-none`: a text field set in a larger box, a chat app's message box, whose caret already shows where typing goes. Keep the ring on anything without a caret, or a keyboard user can't tell where the focus is.
+- `Container<TMsg> FocusRing(bool? value)`: As `FocusRing` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Focusable(bool focusable = true)`: Makes the element a Tab stop that a press focuses, with the focus ring shown for the keyboard. `OnStep` does this too; `OnKey` doesn't (a container can take the keys of what is focused inside it). `Focusable(false)` keeps it out of the focus, a box with `OnClick` too: no Tab stop, and a press on it focuses nothing of it, as a click handler on a web page's nav (a crumb bar's room between its crumbs).
+- `Container<TMsg> Font(FontId font)`
+- `Container<TMsg> Font(FontId? value)`: As `Font` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> FontSize(float size)`: The text's size in logical px, times the OS's text size (`Ui.TextScale`).
+- `Container<TMsg> FontSize(float? value)`: As `FontSize` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> ForwardIconTo(Element<TMsg> icon)`: Forwards icon styling (`TextColor`, size) from a composite control to its inner icon.
+- `Container<TMsg> ForwardKeyTo(Element<TMsg> outer)`: Forwards `Id` calls on this element (a control's body) to its `outer` element.
+- `Container<TMsg> ForwardLabelTo(Element<TMsg> outer)`: Transfers this element's accessible label to `outer` when this scope closes, if `outer` has no label of its own.
+- `Container<TMsg> ForwardTextTo(Element<TMsg> text)`: Forwards text styling (`TextColor`, `FontSize`) from a control to its label.
+- `Container<TMsg> Gap(float column, float row)`: A grid's gaps between columns and between rows; a wrapping row's between items and between lines.
+- `Container<TMsg> Gap(float gap)`
+- `Container<TMsg> Gap(float? value)`: As `Gap` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Glass()`: Draws the element as glass in the theme's look (`Theme.Glass`): what is behind it shows through, blurred and bent at the edge. Its fill is the tint (a later `Fill` or `HoverFill` changes it), and the theme's glass shadow applies unless the element sets one. With reduced transparency it is the theme's solid surface instead.
+- `Container<TMsg> Glass(in GlassStyle style)`: Draws the element as glass with its own look (see `Glass`).
+- `Container<TMsg> Gradient(GradientFill gradient)`: Fills with a gradient or stripes: `.Gradient(GradientFill.Linear(from, to, 90))`.
+- `Container<TMsg> Gradient(GradientFill? value)`: As `Gradient` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Grow(bool on)`: As `Grow` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Grow(float weight = 1)`
+- `Container<TMsg> HasMenuIcon(bool hasIcon = true)`: Marks a menu item as carrying an icon so sibling items align their labels.
+- `Container<TMsg> Heading()`: Sets the font size to the theme's HeadingSize (a section's heading; its role stays text).
+- `Container<TMsg> HeadingLevel(byte level)`: Makes the element a heading at a level, 1 to 6, as HTML's `h1` to `h6`: a screen reader names the level and moves between headings by it. Text with no role of its own becomes `Role.Heading`.
+- `Container<TMsg> Height(Length height)`: The element's height. A fixed height below a control's own minimum (a select's 30 px) lowers it, so the height asked for is the one drawn; a minHeight given with it still holds.
+- `Container<TMsg> Height(Length? value)`: As `Height` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> HideOnHover()`: Hides this element while the pointer is over its row or the focus is inside it, the other way round from `ShowOnHover`: a row's time that its actions take the place of. It fades as they do.
+- `Container<TMsg> HideOnHover(bool on)`: As `HideOnHover` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> HitTest(bool hit = true)`: Whether the pointer finds this element and what's in it (true by default). `HitTest(false)` lets a click, a hover and the wheel through to what's under it, as a shade, a badge or a glow drawn over a control should: the element is still drawn and still read by a screen reader, and a key still reaches it.
+- `Container<TMsg> HitTest(bool? value)`: As `HitTest` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> HoverBorder(ColorF color)`: The border's colour while the pointer is over the element, at the width `Border` gave: a field or card whose edge comes up on hover. The focus ring still wins while it has the focus.
+- `Container<TMsg> HoverBorder(ColorF? value)`: As `HoverBorder` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> HoverBorder(Outline outline)`: The border while the pointer is over the element, as an `Outline`: each side at its own width, `(new Edges(0, 0, 0, 2), t.Accent)` a line along the bottom.
+- `Container<TMsg> HoverBorder(Outline? value)`: As `HoverBorder` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> HoverBorder(float width, ColorF color)`: The border while the pointer is over the element, its width and colour.
+- `Container<TMsg> HoverFill(ColorF color)`
+- `Container<TMsg> HoverFill(ColorF? value)`: As `HoverFill` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> HoverTextColor(ColorF color)`: The text's colour while the pointer is over the element, as CSS's `:hover { color }`: a muted icon button that comes up to the text's colour, a link that darkens. Drawn by the compositor, with no render. A part of a row that changes with the row takes `SharesHover` too.
+- `Container<TMsg> HoverTextColor(ColorF? value)`: As `HoverTextColor` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Id(ElementId id)`: Gives the element a stable identity across renders.
+- `Container<TMsg> Id(int id)`: Which one this element is among its siblings, kept from render to render: a list row's item, or a name to find it by (`Focus`, `LabelledBy`). Ids are per parent, so `Id(1)` in each row doesn't clash. Without one, an element is known by the line that made it, and among elements from that line (a loop) by which one it is, so one shown or hidden above it doesn't move it. On a control that hands back its body to fill (`Expander`, `Table`), it names the whole control.
+- `Container<TMsg> Id(long id)`: An id from a 62-bit number, a database row's: never the same as an int or a string id.
+- `Container<TMsg> Id(string id)`: Which one this element is among its siblings, kept from render to render: a list row's item, or a name to find it by (`Focus`, `LabelledBy`). Ids are per parent, so `Id(1)` in each row doesn't clash. Without one, an element is known by the line that made it, and among elements from that line (a loop) by which one it is, so one shown or hidden above it doesn't move it. On a control that hands back its body to fill (`Expander`, `Table`), it names the whole control.
+- `Container<TMsg> Inert(bool inert = true)`: Excludes this element and its subtree from hit-testing, focus and the semantic tree.
+- `Container<TMsg> InstantFeedback()`: Hover and press feedback on this element changes in one frame, not on gpu-cs's feedback curves.
+- `bool IsVirtualPast(int count)`: Whether this element is virtualised and its visible window extends past `count`.
+- `Container<TMsg> Italic()`: The italic face of the element's font (bold italic if it is bold).
+- `Container<TMsg> Italic(bool on)`: As `Italic` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> ItemsCenter()`: Centres children along the cross axis (`Align.Center`).
+- `Container<TMsg> ItemsEnd()`: Aligns children to the end of the cross axis (`Align.End`).
+- `Container<TMsg> ItemsStart()`: Aligns children to the start of the cross axis (`Align.Start`).
+- `Container<TMsg> ItemsStretch()`: Stretches children across the cross axis (`Align.Stretch`).
+- `Container<TMsg> Justify(Justify justify)`
+- `Container<TMsg> Justify(Justify? value)`: As `Justify` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> KeepsFocus(bool keeps = true)`: A press on this element, or on anything inside it, leaves the focus where it was: a formatting toolbar's buttons act on the editor's selection without taking the caret away. A menu opened from here gives the focus back when it closes. Keyboard users still reach the buttons with Tab.
+- `Container<TMsg> Label(ReadOnlySpan<char> label)`: The accessible name from a span, copied into this render: a name chosen between two, one formatted, `.Label(busy ? "Working" : Format($"Remove {name}"))`, allocates nothing while it stays the same.
+- `Container<TMsg> Label(ref UiTextHandler<TMsg> label)`: The accessible name with values in it, formatted into this render's text as `Text($"...")` is: an icon button's `.Label($"More options for {provider}")`, a row's `.Label($"{name}, {count} unread")`. It allocates nothing while it stays the same.
+- `Container<TMsg> Label(string label)`: The element's accessible name, used instead of its text: for icon-only buttons, or a field described by a label elsewhere. Pass a string the app keeps (a literal or a field): it is stored, not copied.
+- `Container<TMsg> LabelledBy(int id)`: Named by another element's text (ARIA `aria-labelledby`): a setting's title for its slider or switch. The nearest element with that id counts: the first inside this one's parent, else inside its grandparent, and so on, so each copy of a component finds its own. `Label` wins.
+- `Container<TMsg> LabelledBy(string id)`: Named by another element's text (ARIA `aria-labelledby`): a setting's title for its slider or switch. The nearest element with that id counts: the first inside this one's parent, else inside its grandparent, and so on, so each copy of a component finds its own. `Label` wins.
+- `Container<TMsg> Lead()`: Sets the font size to the theme's LeadSize (a lead paragraph or a card's title).
+- `Container<TMsg> LetterSpacing(float px)`: Logical px added after each character, as CSS's `letter-spacing` (negative tightens).
+- `Container<TMsg> LetterSpacing(float? value)`: As `LetterSpacing` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Lifted()`: The look of something picked up, for what a `DragPreview` holds: a little larger, edged in the accent, on a soft shadow. Flat: tilting makes edges and text jagged.
+- `Container<TMsg> LineHeight(float multiple)`: Line height as a multiple of the font size (0 = the font's own).
+- `Container<TMsg> LineHeight(float? value)`: As `LineHeight` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> LineNumbers(bool on = true)`: Numbers a multiline text field's lines in a gutter at its left, the caret's line in the accent colour, as a code editor does. A line is the text between line breaks: one wrapped onto several rows has one number. The numbers are drawn with the field's text, scrolling with it, and aren't text: not selected, copied or read.
+- `Container<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)`: Fills with a linear gradient from `from` to `to`. The angle is in degrees as in CSS: 0 runs bottom to top, 90 left to right, 180 (the default) top to bottom; the ends reach the corners.
+- `Container<TMsg> Liquid(float blend = 24)`: Makes the element a liquid group: its children's boxes (the first `Compositor.MaxLiquidShapes`) are drawn as one shape. Where two come within `blend` logical px of each other they grow a neck and run together, and they come apart the same way as they move away; each keeps its own springs. The shape is filled with the children's fills, shading from one to the next across a neck, or drawn as glass when the group has `Glass()` (then the children's fills are its tint). The group draws no box of its own, and the children's shadows and borders are not drawn; their contents are, over the shape.
+- `Container<TMsg> Loop(LoopKind kind, float period, float from = 0, float span = 0)`: Attaches a compositor-driven looping animation (`LoopKind`) that runs on the GPU without waking the app thread. Only draws frames while the element is on screen. A text's `.Loop(LoopKind.Shimmer, 2)` runs a light through its glyphs.
+- `Container<TMsg> Margin(Edges margin)`: Room kept round the element in its row or column, on top of the parent's gap: a gap above one child of a column without a spacer. See `LayoutStyle.Margin`.
+- `Container<TMsg> Margin(Edges? value)`: As `Margin` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Masked(bool masked = true)`: Masks a text field's characters as dots (for password inputs).
+- `Container<TMsg> MatchAnchorWidth(bool match = true)`: Controls whether a popup matches its anchor's width.
+- `Container<TMsg> MaxHeight(float height)`
+- `Container<TMsg> MaxHeight(float? value)`: As `MaxHeight` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> MaxHeightOfParent(float share)`: The most of its parent's content height this takes, 0.55 for CSS's max-height: 55%.
+- `Container<TMsg> MaxHeightOfParent(float? value)`: As `MaxHeightOfParent` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> MaxWidth(float width)`
+- `Container<TMsg> MaxWidth(float? value)`: As `MaxWidth` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> MaxWidthOfParent(float share)`: The most of its parent's content width this takes, 0.55 for CSS's max-width: 55%.
+- `Container<TMsg> MaxWidthOfParent(float? value)`: As `MaxWidthOfParent` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> MenuAlign(float iconPad, float checkPad)`: Sets the left padding added to non-icon items and the right padding added to non-check items when aligning a menu's rows on close.
+- `Container<TMsg> MenuRole(MenuPart part)`: Marks which part of a menu bar or menu this element is.
+- `Container<TMsg> MinHeight(float height)`: The element's least height, which it may shrink to in a column short of room, as MinWidth.
+- `Container<TMsg> MinHeight(float? value)`: As `MinHeight` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> MinWidth(float width)`: The element's least width. Below the width its content gives it, it also lets the element shrink to it in a row short of room, as CSS's min-width: 0 does a flex item, without shrink: true.
+- `Container<TMsg> MinWidth(float? value)`: As `MinWidth` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Morph(int key)`: Gives the element a morph key. When an element with a morph key goes and another with the same key comes in the same update, the new one starts at the old one's place, size, corner radius and fill and springs to its own (on its `Animate` spring, or `ElementTree.MorphSpring`); the old one's contents fade out over it and the new one's fade in. The two can be anywhere in the tree. Without a match, the element just comes or goes.
+- `Container<TMsg> Morph(string key)`: Gives the element a morph key. When an element with a morph key goes and another with the same key comes in the same update, the new one starts at the old one's place, size, corner radius and fill and springs to its own (on its `Animate` spring, or `ElementTree.MorphSpring`); the old one's contents fade out over it and the new one's fade in. The two can be anywhere in the tree. Without a match, the element just comes or goes.
+- `Container<TMsg> Muted()`: Sets the text colour to the current theme's `Theme.MutedText`.
+- `Container<TMsg> NaturalWidth()`: Keeps this element at its content's width in a column that stretches its children, at the column's start, as a button is made; `FillWidth()` or `SelfStretch()` stretches it again.
+- `Container<TMsg> OnChange(TMsg message)`: For a `TextField`: delivered after each edit the user makes to its text (typing, deleting, pasting, undo), not when the app sets the text. A search box reads the new text here to filter as it is typed.
+- `Container<TMsg> OnChange(TMsg? value)`: As `OnChange` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> OnClick(TMsg message)`: Message delivered to the app's Update when this element is clicked (pressed and released over it).
+- `Container<TMsg> OnClick(TMsg? value)`: As `OnClick` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)`: Runs `finalize` while this element's scope is still open, right before it closes. Pass a static method group to avoid per-frame allocations.
+- `Container<TMsg> OnContextMenu(TMsg message)`: Message delivered for a right-button press on this element (or anything in it that has no menu of its own), and for the Menu key or Shift+F10 while it or something in it has keyboard focus. Open a `ContextMenu` in response: `Ui.ContextPoint` is set first.
+- `Container<TMsg> OnCopy(TMsg message)`: Sends `message` for Ctrl+C (Cmd+C) in this `Selectable` element's text, in place of copying the selection, whether or not any of its text is selected: the app copies what it holds selected, which may be more than is on screen. `ElementTree.GetSelectedText` has the part the tree selected.
+- `Container<TMsg> OnDismiss(TMsg message)`: For a `Popup`: message delivered when the user presses outside it or presses Escape.
+- `Container<TMsg> OnDismiss(TMsg? value)`: As `OnDismiss` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> OnDoubleClick(TMsg message)`: Delivers `message` on the second press of a double click (the first press is a press as usual).
+- `Container<TMsg> OnDoubleClick(TMsg? value)`: As `OnDoubleClick` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> OnDrag(PointerDrag drag, TMsg message)`: Delivers `message` when the element is pressed, as the pointer moves while held (at most once a frame) and when it is released or the drag is given up, with `drag` filled in. The element holds the pointer meanwhile. The press also focuses it if it is focusable.
+- `Container<TMsg> OnDrop(TMsg message)`: Makes the element a drop target for drags inside the app: releasing a drag over it (or over anything in it that isn't a target itself) sends `message`, with `Ui.Drag` describing the drop while `Update` runs. Not while disabled.
+- `Container<TMsg> OnFileDrop(TMsg message)`: Makes the element a target for files or text dragged in from another app: `message` is sent on the drop, with `DragState.Files` or `DragState.Text` holding what was dropped. On a `Dialog`, its scrim takes them too: files let go of anywhere in the window go to it.
+- `Container<TMsg> OnFileDrop(TMsg? value)`: As `OnFileDrop` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> OnFocusChange(TMsg message)`: Delivers `message` when the focus comes into this element or anything inside it from outside, and when it leaves for somewhere outside (or nowhere), as a web page's `focusin` and `focusout`: `FocusIsIn(key)` in the command says which. A path field that closes back to its crumbs on a click elsewhere takes it. A move between two things inside it sends nothing.
+- `Container<TMsg> OnFocusChange(TMsg? value)`: As `OnFocusChange` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> OnKey(KeyState key, TMsg message)`: Delivers `message` for each key pressed while this element, or anything inside it, has the focus, with `key` filled in: for a control that reads the modifiers or the repeat itself (a game, a terminal, a colour pad). A few keys, each with its command, are `OnKey`. Keys that type go to a focused text field first. Set `KeyState.Handled` to false in `Update` to pass a key on to the elements around this one, then shortcuts and `OnKeyDown`. On a single-line text field it also gets Escape, which otherwise leaves the field, and Up, Down and Enter.
+- `Container<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg command)`: Runs `command` when `key` with exactly `modifiers` is pressed while this element or anything inside it has the focus, as `OnKey`: `.OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`.
+- `Container<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg? command)`: As `OnKey` when `command` has one; null leaves the key unbound, to go on to the elements around: `.OnKey(Keys.Escape, replying ? CancelReplyCommand : null)`.
+- `Container<TMsg> OnKey(int key, TMsg command)`: Runs `command` when `key`, with no modifier, is pressed while this element or anything inside it has the focus: `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Escape, CloseCommand)`. A key it doesn't bind goes on to the elements around it, then shortcuts. `Keys.Enter` is the keypad's Enter too, and a held key repeats. On a single-line text field, Escape, Up, Down and Enter come here when bound (Escape otherwise leaves the field). Add `Focusable` for a control that takes the focus itself; `OnKey(KeyState, ...)` sees every key, for a control reading the modifiers or the repeat.
+- `Container<TMsg> OnKey(int key, TMsg? command)`: As `OnKey` when `command` has one; null leaves the key unbound, to go on to the elements around: `.OnKey(Keys.Escape, replying ? CancelReplyCommand : null)`.
+- `Container<TMsg> OnMiddleClick(TMsg message)`: Message delivered for a press of the middle button on this element (or anything in it that has none of its own): a tab closed, a row opened in the background. Over a text field with none, the press pastes the primary selection as it would.
+- `Container<TMsg> OnPointerMove(PointerState pointer, TMsg message)`: Delivers `message` as the pointer moves over the element (at most once a frame), and once when it leaves.
+- `Container<TMsg> OnResize(TMsg message)`: `message` is sent after a layout gives this element a size other than the one last reported (its first layout included): read it with `Tree.TryGetLaidOutBounds` to fit the content to it, as a toolbar putting what doesn't fit under More (`TryGetBounds` still gives the size on screen from before). The app describes again after it, before the frame is shown.
+- `Container<TMsg> OnScroll(TMsg message)`: Message delivered when this scroller's offset changes, however it moved: the wheel, its bar, keys, a scroll to the end following new content. Once a presented frame at most; read where it is with `ScrollOffsetOf` and how far it goes with `ScrollRangeOf`, to show a "jump to latest" button once it's left the end.
+- `Container<TMsg> OnSelectAll(TMsg message)`: Sends `message` for Ctrl+A (Cmd+A) in this `Selectable` element's text, in place of selecting all the text it shows: for a document that shows only the part on screen (a virtual list of lines), whose all is more than the tree has. The selection is left as it was.
+- `Container<TMsg> OnStep(StepState step, TMsg message, Axis? axis = null)`: Turns the arrow keys (one step), Page Up and Page Down (ten) and Home and End into `step` and delivers `message`; a screen reader's increment, decrement and set value come the same way. `axis` limits the arrows to Left and Right (`Axis.Row`) or Up and Down (`Axis.Column`, where Down moves forward); by default Right and Up move forward. The element becomes focusable and reads as a slider unless it has another role. Give it a `Value` for the screen reader.
+- `Container<TMsg> OnText(TextState text, TMsg message)`: Delivers `message` with the text a key (or an input method) types while this element, or anything inside it that isn't a text field, has the focus, `text` filled in. Text input runs while it's focused, as it does for a field: a terminal takes its typing this way, and its other keys (Enter, the arrows, Ctrl and a letter) with `OnKey`, passing on the keys that type. Add `Focusable` for the element to take the focus itself.
+- `Container<TMsg> OnWheel(WheelState wheel, TMsg message)`: Delivers `message` for a wheel or touchpad scroll over the element, instead of scrolling what is around it.
+- `Container<TMsg> Opacity(float opacity)`
+- `Container<TMsg> Opacity(float? value)`: As `Opacity` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Overlay(bool overlay = true)`: Marks this element as an overlay layered above normal document flow.
+- `Container<TMsg> Pad(Edges padding)`: Padding on each side as given, one side alone with `new Edges(Top: 8)`.
+- `Container<TMsg> Pad(Edges? value)`: As `Pad` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Pad(float all)`: Padding on every side; `PadX`, `PadY`, `PadTop` and the rest then change only their own: `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`.
+- `Container<TMsg> PadBottom(float bottom)`: Padding below, the other sides left as they were.
+- `Container<TMsg> PadLeft(float left)`: Padding on the left, the other sides left as they were.
+- `Container<TMsg> PadRight(float right)`: Padding on the right, the other sides left as they were.
+- `Container<TMsg> PadTop(float top)`: Padding above, the other sides left as they were: `.Pad(12).PadTop(16)`.
+- `Container<TMsg> PadX(float horizontal)`: Padding left and right, the top and bottom left as they were: `.Pad(8).PadX(16)`.
+- `Container<TMsg> PadY(float vertical)`: Padding top and bottom, the left and right left as they were: `.PadX(16).PadY(8)`.
+- `Container<TMsg> PaintSpring(SpringSpec spring)`: Changes to this element's paint (fill, colours, opacity), hover and press included, move on `spring` rather than gpu-cs's own curves; its layout doesn't. For a native control's own transition, as libadwaita's 200 ms on a window control's circle.
+- `Container<TMsg> Part(ControlPart part)`: Marks which part of a composite control this element plays for input, layout and semantics.
+- `Container<TMsg> Part(ControlPart part, object? control, int optionIndex = 0)`: Marks which part of a stateful composite control this element plays, attaching its `control` state and optional `optionIndex`.
+- `Container<TMsg> Pill()`: Rounds corners into a full pill shape.
+- `Container<TMsg> Pin(Align x, Align y, float dx = 0, float dy = 0)`: Removes the element from flow and pins it inside its parent's padding (its content box): `x` and `y` say where along each axis (`Start`, `Center` or `End`), then `dx` and `dy` move it from there, a negative one back into the padding. A "jump to latest" button over the bottom of a list is `Pin(Align.Center, Align.End, 0, -14)`. It stays pinned as the parent changes size.
+- `Container<TMsg> Pin(PinPosition pin)`: Pins the element where `pin` says.
+- `Container<TMsg> Pin(PinPosition? value)`: As `Pin` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Placeholder(bool showsPlaceholder = true)`: Marks a text element or paragraph as showing placeholder text.
+- `Container<TMsg> PreserveSelectionFill(bool preserve = true)`: Keeps the selection fill when selected so an explicit fill only applies when unselected. Turned off, a fill set while it was on applies, before or after this in the chain.
+- `Container<TMsg> PressedFill(ColorF color)`
+- `Container<TMsg> PressedFill(ColorF? value)`: As `PressedFill` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> PressedTextColor(ColorF color)`: The text's colour while the element is pressed, in place of `HoverTextColor`.
+- `Container<TMsg> PressedTextColor(ColorF? value)`: As `PressedTextColor` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> ProgressValue(float value)`: Sets the semantic progress value (0 to 1, or negative for indeterminate) for screen readers and layout checks.
+- `Container<TMsg> RadialGradient(ColorF inner, ColorF outer, bool toEdges = false)`: Fills with a radial gradient from `inner` at the centre to `outer` at the corners, or at the edges when `toEdges` (a glow on a round element then fades out with no rim).
+- `Container<TMsg> Radius(float radius)`
+- `Container<TMsg> Radius(float? value)`: As `Radius` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> RichEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink)`: Binds a rich-text editor container to its state, change message, and optional link message.
+- `Container<TMsg> RingArc(ColorF start, ColorF end, float angleDegrees, float thickness, ColorF track, float radius)`: Draws a circular arc along the inside of the element's largest centred square over a round track border.
+- `Container<TMsg> RingsFocus(bool on = true)`: A box around a text field and what goes with it (a search icon, a hint, a clear button): when the field directly inside it has focus, the box draws the focus ring instead of the field. Give the field no border of its own.
+- `Container<TMsg> Role(Role role, bool isChecked = false)`: Sets what the element is for accessibility and tools, overriding the role worked out from how it was built. `isChecked` is the state of a checkbox or switch. `Role.Decoration` leaves the element and its subtree out of the semantic tree.
+- `Container<TMsg> Rotate(float degrees)`: Rotates the element clockwise by `degrees` about its transform origin.
+- `Container<TMsg> RovingFocus(Roving kind)`: Configures roving-tabindex arrow-key navigation across this container's items.
+- `Container<TMsg> Rows(params ReadOnlySpan<Track> tracks)`: A grid's row tracks, top to bottom; rows needed past these are `Track.Auto`.
+- `VirtualWindow RowsNearView(ReadOnlySpan<long> keys)`: For a column of many rows in a scrolling page, among other content: the rows near what the scroller shows, to describe from `First` to `End - 1`, each one element, in order; the rest stand as space as tall as they were laid out. `keys` say which row is which, one a row (an id's hash, say), so a row's height stays with it when rows are added, removed or moved. Ask inside its `using`, before anything else goes in it: using (Container models = Column(label: "Models").Gap(4)) { foreach (int model in models.RowsNearView(_modelKeys)) { ModelRow(_models[model]); } } A page that is one list scrolls it as a `Virtualize` list instead.
+- `Container<TMsg> Scale(float scale)`: Scales the element about its transform origin (the centre by default).
+- `Container<TMsg> Scale(float scaleX, float scaleY)`
+- `Container<TMsg> Scrim(ColorF fill, float blur = 0)`: The look of a dialog's scrim, the cover over the rest of the window: its colour, and how much what's under it is blurred (the sigma, as CSS's `backdrop-filter: blur()` takes it; 0: none). With reduced transparency there's no blur.
+- `Container<TMsg> Scroll(ScrollMode mode = Vertical)`: Makes this a scroll container. Wheel/trackpad scrolling runs on the render thread (the app is not called per scroll frame); content along the scroll axes doesn't size the element, so give it a fixed size or let it grow.
+- `Container<TMsg> Scroll(ScrollMode? value)`: As `Scroll` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> ScrollBoth()`: Enables scrolling on both axes (`ScrollMode.Both`).
+- `Container<TMsg> ScrollX()`: Enables horizontal scrolling (`ScrollMode.Horizontal`).
+- `Container<TMsg> ScrollY()`: Enables vertical scrolling (`ScrollMode.Vertical`).
+- `Container<TMsg> Scrollbars(bool on)`: As `Scrollbars` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Scrollbars(float thickness = 6, bool gutter = false)`: Shows overlay scrollbars on the axes whose content overflows. The compositor draws the thumb from the presented offset every frame; dragging it, or clicking the track to page, needs no re-render. The bars lie over the content; with `gutter` the content keeps out from under them (code, a document), with a strip as wide as a bar, widened on hover (`Theme.ScrollbarHoverThickness`), and the gap either side of it added to the padding on the bars' sides.
+- `Container<TMsg> ScrollsItself(ScrollMode axes = Vertical)`: Says the app scrolls this box's content itself along `axes`, as a reader moving its rows by line with its own OnWheel and OnKey: the box clips, check doesn't call what runs past it along them cut off, and nothing scrolls it natively, so a key its OnKey leaves isn't scrolled by a scroll area of its own.
+- `Container<TMsg> ScrollsItself(ScrollMode? value)`: As `ScrollsItself` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> SelectRole(SelectPart part, SelectState state, int optionIndex = 0)`: Marks which part of a select dropdown this element plays.
+- `Container<TMsg> Selectable(bool on = true)`: Makes the text inside this element selectable: drag, double-click a word, triple-click a paragraph, Shift+click and Shift+arrows; Ctrl+A selects all of it and Ctrl+C copies. One selection can run across its labels and paragraphs. `OnSelectAll` and `OnCopy` give those two keys to the app instead.
+- `Container<TMsg> Selected(bool selected)`: Read as selected or not (an option, a row, a star).
+- `Container<TMsg> SelectionIndicator(bool indicator = true)`: Marks this element as its container's selection indicator: layout places it under (or, on a droplet tab list or segmented track, over) the selected item and it springs from one to the next. It takes no room among its siblings. Make it the container's first child.
+- `Container<TMsg> SelfCenter()`: Centres this element along its parent's cross axis (`Align.Center`).
+- `Container<TMsg> SelfEnd()`: Aligns this element to the end of its parent's cross axis (`Align.End`).
+- `Container<TMsg> SelfStart()`: Aligns this element to the start of its parent's cross axis (`Align.Start`).
+- `Container<TMsg> SelfStretch()`: Stretches this element across its parent's cross axis (`Align.Stretch`): a button as wide as its column, which a button isn't unless told.
+- `Container<TMsg> Shadow(BoxShadow? value)`: As `Shadow` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Shadow(float offsetX, float offsetY, float blur, ColorF color, float spread = 0)`: A drop shadow (CSS box-shadow): offset, blur radius and colour in logical px, and a spread that grows the shape. It follows the corner radius, animates with the element's spring, and isn't drawn under the element.
+- `Container<TMsg> Shadow(in BoxShadow shadow)`
+- `Container<TMsg> Share(bool on)`: As `Share` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Share(float weight = 1)`: Takes a share of its row's (or column's) room by `weight` alone, whatever its content: three cards with `Share()` are a third each, and `Share(2)` beside `Share()` two thirds. `Grow` and `FillWidth` start from the content's size and share only what is left, so a card with more text gets more. This is CSS's `flex: 1`, and what `Width(1).Grow()` was written for. In a column no taller than its children need, as columns stacked when narrow by `Direction(Axis.Column)`, each keeps its own height, there being no room to share.
+- `Container<TMsg> SharesHover()`: Takes its hover and press from the nearest element above it that reacts to them (a button, a clickable row): its `HoverFill` and `PressedFill` show while that one is hovered or pressed, and the pointer over it is over that one. For a part of a control that changes with it, such as the circle inside a caption button that is smaller than the button's box.
+- `Container<TMsg> Shortcut(KeyChord chord)`: Sends this element's `OnClick` message when `key` with exactly `modifiers` is pressed anywhere in the window (not on key repeat, not while the element is disabled). While a text field has focus only chords with Ctrl, Alt or Super, or a function key, are shortcuts; while a menu is open only the menu's own shortcuts work. Reported to screen readers as the element's key binding.
+- `Container<TMsg> Shortcut(int key, KeyModifiers modifiers = None)`: Sends this element's `OnClick` message when `key` with exactly `modifiers` is pressed anywhere in the window (not on key repeat, not while the element is disabled). While a text field has focus only chords with Ctrl, Alt or Super, or a function key, are shortcuts; while a menu is open only the menu's own shortcuts work. Reported to screen readers as the element's key binding.
+- `Container<TMsg> ShowOnHover()`: Shows this element only while the pointer is over the row it belongs to (the nearest element above it with a hover fill, a click, a drag or a double click), or the focus is inside that row: the actions on a chat message or a mail row, the line down a sidebar's edge. It fades in and out, stays in the accessibility tree and can still be reached with Tab.
+- `Container<TMsg> ShowOnHover(bool on)`: As `ShowOnHover` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Shrink(bool shrink = true)`: Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its `MinWidth` (or `MinHeight`), as CSS's flex-shrink. Its `Width` is then where it starts: `.Width(200).Shrink().MinWidth(120)` is 200 where it fits and narrower where it doesn't.
+- `Container<TMsg> Shrink(bool? value)`: As `Shrink` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Size(Length side)`: The same width and height, a square.
+- `Container<TMsg> Size(Length width, Length height)`
+- `Container<TMsg> Size(Length? value)`: As `Size` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> SizeForTableColumn(TableState state, int column)`: Applies the table column's width, grow weight and shrink-to-fit rule to this element.
+- `Container<TMsg> Small()`: Sets the font size to the theme's SmallSize (secondary text).
+- `Container<TMsg> Snap()`: Changes to this element's bounds and paint, and its descendants', take effect at once instead of springing. For content that follows something live (a ticking value, a chart fed every frame). An `Animate` inside brings motion back for that part.
+- `Container<TMsg> Spellcheck(bool on = true)`: For a `TextField` or `RichTextEditor`: misspelled words get a wavy line, checked with the app's `Spelling` checker. Only the words an edit touches are checked again, and the word being typed is left alone until the caret leaves it. Never for a password field. `SpellingAt` on the editor gives the word under a point with its suggestions, for the field's context menu.
+- `Container<TMsg> Spin(float secondsPerTurn, bool turning = true)`: Turns the element and what is in it a full turn every `secondsPerTurn`, run by the compositor (the app is not woken). Like `Spinner`, it draws frames only while it is on screen. With `turning` false it stops where it is and draws nothing more, and turning again goes on from there, as a change of speed does: a picture that turns while music plays. Starting or stopping a spin with `Spin` and no `Spin` instead makes it a new element, as a button becoming a spinner is.
+- `Container<TMsg> SplitPosition(float position)`: Sets the divider position for a split container.
+- `Container<TMsg> StickToEnd(bool on = true)`: Scrolled to its end, this scroll container stays there as its content grows, scrolling on to each new end: a chat, a log, a terminal. Scrolled up to read, it stays where it is. A `Virtualize` list also starts at its end.
+- `Container<TMsg> Sticky(bool on = true, float top = 0)`: Holds this element at the top of the scroll container it's in as the content scrolls under it, until the end of its parent pushes it on: a group's header in a long list, a page's title. Drawn over what scrolls under it. A direct child of the scroller stays for good. Held with what's inside it, a search row with its field. `top` holds it that far below the top, under another held element: a project's header under a search row 40 px tall takes `.Sticky(top: 40)`.
+- `Container<TMsg> Strikethrough(bool on = true)`: Strikes the text through, in its colour, at the font's strikeout position and thickness.
+- `Container<TMsg> Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180)`: Fills with stripes: bands `width` px wide, `first` then `second` in turn, counted from the start edge along the angle (as in `LinearGradient`: 180, the default, runs top to bottom, so the bands lie across). A CSS repeating-linear-gradient with hard stops, as a diff's deleted-line bar is drawn.
+- `Container<TMsg> TabGroup(int index = 0)`: Makes this container a tab group: the tab indices inside it order its own stops, among themselves, and the group as a whole takes its place in the order around it as one element with `index` would, so a panel's `TabIndex(1)` goes first in the panel, not first on the page. Doesn't make it focusable.
+- `Container<TMsg> TabIndex(int index)`: Tab order: elements with a positive index come first, lowest first, then the rest in document order. A negative index takes the focus from a press (or a screen reader) but Tab skips it. Makes the element focusable.
+- `Container<TMsg> TabList(TabLook look)`: On a tab list: how it and its tabs look. A droplet's selection indicator covers the whole selected tab, as a segmented control's pill does, rather than underlining it.
+- `Container<TMsg> TabSize(int spaces)`: How many spaces apart a tab's stops are, as CSS's `tab-size` (8 unless set): code and a text viewer often want 4.
+- `Container<TMsg> TabSize(int? value)`: As `TabSize` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> TextAlign(TextAlign align)`
+- `Container<TMsg> TextAlign(TextAlign? value)`: As `TextAlign` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> TextColor(ColorF color)`
+- `Container<TMsg> TextColor(ColorF? value)`: As `TextColor` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> TextColors(IReadOnlyList<StyledRun>? runs, ReadOnlySpan<ColorF> colors)`: Colours stretches of a text field's text, as a highlighter colours code: each run names its colour by number in `colors` (a token's kind, its colour read from the theme at render), and text in no run, or in one past the colours' end, has the field's own. The runs are in the editor's text, in order and not overlapping. The field colours the glyphs it laid out, so wrapping, scrolling and right-to-left text keep their colours and nothing is drawn twice. An edit moves text the runs don't follow: give them again for the new text.
+- `Container<TMsg> TextDirection(TextDirection direction)`: Which way the text's paragraphs run, as CSS's `direction`: the theme's (`Theme.TextDirection`, left to right unless set) unless set here. Text that may be in any language, a message's body, sets `TextDirection.Auto` to take each paragraph's way from its first strong letter, as HTML's `dir="auto"`.
+- `Container<TMsg> TextMarks(IReadOnlyList<TextMark>? marks)`: Draws a wavy line under stretches of a text field's text, as an editor marks a compiler's errors and warnings: each mark in its kind's colour from the theme (an error's, a warning's, the accent for information, success's, the muted text's for neutral). The marks are in the editor's text, and an edit moves text they don't follow: give them again for the new text. They're drawn with the field's text, scrolling and wrapping with it.
+- `Container<TMsg> Title()`: Sets the font size to the theme's TitleSize (a page's title).
+- `Container<TMsg> Tooltip(string? text)`: Text shown in a bubble below this element after the pointer rests on it for `UiApp.TooltipDelay`; null for none, so one only some sizes need reads `.Tooltip(narrow ? name : null)`.
+- `Container<TMsg> Transform(in Transform2D transform)`
+- `Container<TMsg> TransformOrigin(float x, float y)`: The point scaling and rotation are about, as fractions of the element's size: (0, 0) top left, (0.5, 0.5) the centre (default).
+- `Container<TMsg> Transition(Transition? value)`: As `Transition` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> Transition(in Transition transition)`: How the element replaces the one with the same morph key (see `Morph`), in place of the default morph: the old one leaves with all it holds as the new one comes, by a fade, a slide, a push or a zoom. Give it to both (the new one's decides) and give their parent `Clip`, so neither moves over what is beside them. With reduced motion, or when nothing animates, the new one is there at once.
+- `Container<TMsg> Translate(float x, float y)`: Moves the element by (x, y) logical px after layout.
+- `Container<TMsg> Underline(bool on = true)`: Underlines a `ui.Span`'s text, in its colour, at the font's underline position and thickness. Only spans draw it so far: on a `ui.Text` it does nothing yet, so put the words in a `ui.Paragraph` with a `ui.Span`.
+- `Container<TMsg> Value(double value, double min, double max, double step = 0)`: The value a screen reader reads, between `min` and `max`, moving by `step` (0: a hundredth of the range). It reads as a number unless `ValueText` says it.
+- `Container<TMsg> ValueText(string? text)`: The value as words, such as "3 of 5 stars". Keep the string in app state; don't build it here.
+- `Container<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)`: For a `Virtualize` list: rows that start a group (a month, a letter) get `headerHeight` more room above them for a heading. `rows` holds their indices in ascending order, the first `count` of it; the list keeps a copy. Each of those rows is arranged `rowHeight + headerHeight` tall: describe the heading at its top and the row under it. Finding a row's place costs a binary search, so a long list with many groups scrolls as a plain one does.
+- `Container<TMsg> Virtualize(ListRows rows, TMsg edges)`: Makes this a vertically scrolling list of `rows`, each as tall as it lays out: chat messages, a feed. In its `using`, take `RowsOnScreen` first and describe rows `First` to `End - 1`, in order, each keyed by the app's id for it. Rows taller than they were estimated, or inserted above the view, leave what is in view where it is. `edges` comes when `ListRows.AtEnd` or `ListRows.NearStart` changes: show "jump to latest", load older rows. Add `StickToEnd()` for a list that starts at its end and follows rows added there.
+- `Container<TMsg> Virtualize(ListRows rows, TMsg edges, TMsg moved)`: As `Virtualize`, and `moved` comes when the row at the top of the view (`ListRows.TopRow`) changes as it scrolls: a reader's "Line 1,234 of 5,196", a hex viewer's offset. `ShowAtTop` puts a row there from a command.
+- `Container<TMsg> Virtualize(int count, float rowHeight)`: Makes this a vertically scrolling list of `count` rows, each `rowHeight` tall (plus `Gap`). Only rows near the visible range are described: in its `using`, take `RowsOnScreen` first and describe rows `First` to `End - 1`, in order, keyed by index. Scrolling stays on the render thread; the app re-renders only when the realised window moves by a page.
+- `Container<TMsg> Virtualize(int count, float rowHeight, int dataCount)`: As `Virtualize`, reserving trailing rows past `dataCount` for the container itself (such as a loading row added on close) while capping the caller's window to `dataCount`.
+- `Container<TMsg> Width(Length width)`: The element's width. A fixed width below a control's own minimum (a select's or a field's) lowers it, so the width asked for is the one drawn; a minWidth given with it still holds.
+- `Container<TMsg> Width(Length? value)`: As `Width` when `value` has one; null leaves the element as it is.
+- `Container<TMsg> WindowCaption(WindowPart part)`: Marks a custom-frame caption button's window action (minimize, maximize, close, menu).
+- `Container<TMsg> WindowDrag()`: In a window with a custom frame (`WindowFrame.Custom`), the element moves the window as the system's title bar does: dragging it moves the window, a double click maximizes or restores it, a right click opens the window menu. What inside it takes a click, focus or a drag of its own keeps it. `TitleBar` is a row with it; use it for a bar of another shape, a sidebar's top or a tab strip's empty end.
+- `Container<TMsg> WindowDrag(bool on)`: As `WindowDrag` when `on` is true; false leaves the element as it is.
+- `Container<TMsg> Wrap(bool wrap = true)`: Text wraps at spaces to the element's width or max width. On a row or column, which has no text of its own, its items wrap onto more lines, as `WrapItems`: `ui.Row().Gap(8).Wrap()` is a row of chips that wraps. A multiline text field wraps by default; `Wrap(false)` scrolls its long lines across instead, its width not widened by them, the caret kept in view and line numbers kept at its left.
+- `Container<TMsg> WrapItems(bool wrap = true, bool balance = false)`: Children that don't fit flow onto more lines: a row's onto rows below, a column's into columns beside, spaced by `Gap(along, between)`. Growable children share what is left of their line. It asks for one line's length and shrinks to fit like wrapping text. With `balance` the lines are filled evenly, as CSS's `text-wrap: balance` does for words: in as few lines, each as short as it can be, so seven tiles that fit six to a line go four and three, not six and one alone. Good for tiles and cards; chips and tags read fine filled line by line.

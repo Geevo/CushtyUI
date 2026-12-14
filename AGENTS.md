@@ -5,8 +5,9 @@ Each command here exists in the tree; if one doesn't work, that's a bug to repor
 
 ## A new app
 
-llms.txt has a whole app in three files (csproj, Program.cs, a page) and a one-screen list of the layout calls,
-controls and theme colours. Start from it rather than from the README or a sample.
+llms.txt has a whole app in three files (csproj, Program.cs, a page) and every call a page can make, by name.
+Start from it rather than from the README or a sample. docs/api has each public type, a page each, with what each
+member takes and its doc comment.
 
 ## You can't see the window, so ask the app
 
@@ -138,6 +139,9 @@ that should have caught it, a default that's wrong. Add it with a test that fail
 say in the commit what was measured.
 
 - Build: `dotnet build GpuCs.slnx -c Release -v:q -nologo` (warnings are errors).
+- llms.txt and docs/api are written by `dotnet run --project eng/ApiDocs -c Release`: llms.txt's prose is
+  `eng/ApiDocs/llms.md`, its app `samples/Notes`, its lists and docs/api the libraries and their doc comments.
+  Change those and run it; the analyzer tests fail while either is stale, or while llms.txt names a call that's gone.
 - One test class: `dotnet run --project tests/GpuCs.Tests -c Release -- --treenode-filter "/*/*/LayoutChecksTests/*"`.
 - The full suite renders on the GPU and runs many windows at once: give it a memory cap and a timeout.
   It runs under JIT and, for anything claimed allocation-free, under NativeAOT

@@ -7,12 +7,12 @@ namespace GpuCs.UI;
 public sealed partial class Ui<TMsg>
 {
     /// <summary>
-    /// The answers this pass's <see cref="Element{TMsg}.Below"/> calls gave, mixed together: the headless script's
+    /// The answers this pass's <c>Below</c> calls gave, mixed together: the headless script's
     /// <c>sweep</c> resizes the window until it changes, to find where a container's layout does.
     /// </summary>
     internal long ContainerAnswers { get; private set; }
 
-    /// <summary>How many <see cref="Element{TMsg}.Below"/> calls this pass made.</summary>
+    /// <summary>How many <c>Below</c> calls this pass made.</summary>
     internal int ContainerQueries { get; private set; }
 
     internal bool ElementBelow(int index, float width)

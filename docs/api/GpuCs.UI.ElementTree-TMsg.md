@@ -1,0 +1,253 @@
+# ElementTree<TMsg>
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.UI](GpuCs.UI.md). Sealed class: The persistent element tree. Each `Update` reconciles a fresh `Ui` description against the retained nodes by (parent, key), re-lays out only dirty subtrees, and sends the compositor commands for what actually changed. Steady-state passes allocate nothing.
+
+- `ElementTree(ICompositorSink sink)`
+- `static float AutoScrollRamp = 40`: How far past a scroll container's edge (logical px) the pointer goes for each step up in autoscroll speed: one more `ElementTree.AutoScrollSpeed` each, to four times it.
+- `static float AutoScrollSpeed = 900`: Autoscroll speed (logical px per second) with the pointer at, or past, a scroll container's edge.
+- `static float DialogMargin = 24`: The least distance a dialog keeps from the window's edge.
+- `bool DragActive { get; private set; }`: A drag is in progress (in-app or from another app).
+- `bool DragExternal { get; }`: The drag in progress came from another app.
+- `int DragTargetVisualId { get; }`: Visual id of the drop target under the drag, or -1.
+- `static float DragThreshold = 4`: How far (logical px) the pointer must move with the button held before a press becomes a drag.
+- `bool DraggingElement { get; }`: True while an element with `OnDrag` holds the pointer.
+- `bool DraggingScrollbar { get; }`: True while a scrollbar thumb is held.
+- `bool DraggingSlider { get; }`: True while a slider's knob, a divider, a column edge or the colour square is held.
+- `int DuplicateIds { get; private set; }`: Sibling elements seen with a key an earlier sibling already used, since the tree was created. They are kept (with a derived key) rather than failing the update; the first is reported once on stderr.
+- `long ElementsMadeOrRemoved { get; private set; }`: How many elements the tree has made and removed, counted up: an update that changes it may have put another element under the pointer, which a hit test finds only once that frame is shown.
+- `static SpringSpec FeedbackFade`: When hover passes straight from one element to the next (rows that touch), the old one goes out on this: fast at first, gone in about 100 ms. On a spring from rest the row the pointer left held near full before it fell, so moving across a list lit three or four rows alike.
+- `static SpringSpec FeedbackFadeOpacity`: `ElementTree.FeedbackFade` for opacity. Opacity blends in linear light, where the eye sees a fade as slower than the same curve on a colour: on 28 ms a row's actions read at 80% a frame after the row went out, its fill at 56%. On 14 ms they keep within a step of the fill.
+- `static SpringSpec FeedbackIn`: ...and the new one comes on on this: most of the way in 60 ms. Switched on in one frame, at 240 Hz rows touching each other read as a hard cut next to a list that eased; this way the two cross. Press feedback comes on at once.
+- `static SpringSpec FeedbackInOpacity`: `ElementTree.FeedbackIn` for opacity, longer this time: blended in linear light an opacity fading in looks further on than a colour on the same curve (220 to the fill's 123 a 60 Hz frame in, on 12.5 ms; 159 on 50 ms).
+- `static SpringSpec FeedbackSoft`: When hover comes from nothing or goes to nothing (items with space between them), it eases on and off on this instead: a light popping on at once next to empty space reads as a blink, not as one light moving.
+- `static SpringSpec FeedbackSoftOpacity`: `ElementTree.FeedbackSoft` for opacity, shorter for the reason `ElementTree.FeedbackFadeOpacity` is.
+- `double FieldTimerDue { get; }`: When a held stepper next repeats (infinity when none is held).
+- `bool FocusRingShown { get; }`: The focused element shows the focus ring: it was reached with a key, not given the focus by a press, as a browser's `:focus-visible`.
+- `TextEditor? FocusedEditor { get; }`: The focused text field's editor, or null (start/stop platform text input on change).
+- `int FocusedEditorVisualId { get; }`: Visual id of the focused text field, or -1.
+- `RichTextState? FocusedRich { get; }`: The focused rich-text editor's state, or null.
+- `int FocusedVisualId { get; }`
+- `bool HasTextSelection { get; }`: A non-empty selection of selectable text.
+- `bool HeldHasClick { get; }`: The held element has `OnClick` as well: a release over it is a click.
+- `int HoveredVisualId { get; }`: Node index of the element currently hovered (has hover fill or a click handler), or -1.
+- `bool ImagesChanged { get; }`: True if an image this tree shows has finished loading (or failed) since it was last described: re-render, so it lays out at its natural size and is drawn. An image finishing in another window, or nowhere on screen, is false.
+- `ColorF InspectBackground { get; }`
+- `int InspectRoot { get; }`
+- `int InspectVersion { get; }`
+- `static SpringSpec InteractionSpring`: Spring used for hover/press fill changes on elements without their own `Animate`.
+- `int LastArranged { get; private set; }`
+- `int LastCommands { get; private set; }`
+- `int LastMeasured { get; private set; }`: Nodes re-measured / re-arranged and commands sent by the last operation (for tests and profiling).
+- `int LayoutPasses { get; private set; }`: Extra layout passes caused by text re-wrapping (total since creation; tests and profiling).
+- `static double LeaveFade = 0.6`: The share of a transition's spring the element that leaves fades out over.
+- `static float LineStep = 40`: Arrow keys scroll by this many logical px.
+- `bool MenuHoverOpensNext { get; private set; }`: Whether the last `MenuHover` closes a submenu on the way to opening the hovered one.
+- `int MenuHoverVisualId { get; }`: Visual id of the element the pointer is over for `MenuHover`, or -1.
+- `ScrollMode MiddleScrollAxes { get; }`: The axes the middle press scrolls: those its scroller scrolls and has more content along.
+- `static float MiddleScrollDeadZone = 12`: How far the pointer goes from where it was pressed before anything scrolls (logical px).
+- `Vector2 MiddleScrollOrigin { get; }`: Where the middle button went down to scroll (window, logical px).
+- `bool MiddleScrolling { get; }`: Whether a middle press is scrolling something.
+- `static SpringSpec MorphFade`: How fast a morph's contents cross-fade.
+- `static SpringSpec MorphSpring`: Spring a morph moves on when the new element has no `Animate` of its own.
+- `MotionMode Motion { get; set; }`: `MotionMode.Full` (the default): every change to an element's bounds or paint springs, on the theme's spring or an `Animate` one, what comes into a parent on screen fades in, what goes fades out where it was (growing into or shrinking out of its place when something after it moves), and a theme change fades; an element inherits this from its parent, `Snap` turning it off for a subtree and `Animate` back on. `MotionMode.Off`: only elements with `Animate` move. Either way an element's first frame, a window resize, a virtualised list's rows as it scrolls, what follows the pointer (a drag preview, all a held `OnDrag`, slider or column edge changes) and what typing reflows are placed at once, and reduced motion snaps all. A drag and drop is not a hold: what it moves aside springs.
+- `ReadOnlySpan<int> NoHitVisualIds { get; }`: Visual ids of drag previews and everything in them: hit tests skip them.
+- `int NodeCount { get; private set; }`
+- `static float PageFraction = 0.9`: PageUp/PageDown and track clicks move by this fraction of the viewport, keeping a little context.
+- `float PixelScale { get; set; }`: Device pixels per logical pixel; bounds are snapped to this grid for crisp edges.
+- `static float PlaceholderAlpha = 0.45`: Alpha multiplier of a field's placeholder text.
+- `bool PointerLed { get; set; }`: Whether the last input was the pointer's, not a key's: a `Focus` the app asks for after a click focuses with no ring, as a click's own focus does, until a key is used. The host clears it on each key.
+- `static SpringSpec PopupFadeIn`: Fade-in of an opening popup.
+- `static float PopupGap = 4`: Gap between a popup and its anchor, and the least distance it keeps from the window edge.
+- `bool PopupTransitions { get; set; }`: Popups fade in when they open and out when they close.
+- `int PressedVisualId { get; }`
+- `static int RootVisualId = 1`
+- `static double RowLeaveFade = 0.4`: The share of its spring a row leaving a list fades out over: quickly, as it draws above the row it tucks under.
+- `bool ScrollbarDragPending { get; }`: True if a thumb drag has moved since it was last flushed.
+- `static float ScrollbarHitSlop = 4`: Extra reach outside the bar, so a 6 px thumb is not a 6 px target.
+- `static SpringSpec ScrollbarHoverSpring`: How the thumb widens and lights with the pointer over its bar, when the theme asks it to.
+- `int ScrollbarHovered { get; }`: The scroller whose bar the pointer is over (its node), or -1; followed only when the theme widens or lights one.
+- `bool SelectionDragging { get; }`: A selection of text is being dragged out with the pointer.
+- `long SemanticVersion { get; }`
+- `ITextShaper? Shaper { get; set; }`: Shapes text elements; without one they measure as empty.
+- `PresentationSnapshot? Snapshot { get; set; }`: What was last presented (set by the host). Popups use it to place themselves against where their anchor is on screen; without it they assume nothing is scrolled.
+- `double SpellTimerDue { get; }`: When the spelling timer wants to run: now while there is checking left to do, else never.
+- `ISpellChecker? Spelling { get; set; }`: The checker for fields marked `Spellcheck`; null checks nothing. Setting it checks them again.
+- `static double StepDelay = 0.4`: A held stepper first repeats after this, then every `ElementTree.StepRepeat`.
+- `static double StepRepeat = 0.06`
+- `static double StretchLead = 0.6`: A tab underline's leading and trailing edges move on its spring's duration times these.
+- `static double StretchTrail = 1.3`: A tab underline's leading and trailing edges move on its spring's duration times these.
+- `bool TableBoxAtEdge { get; }`: The pointer is where the rows of the table being boxed scroll: start the auto-scroll timer.
+- `bool TableBoxing { get; }`: A table's selection box is being drawn.
+- `bool TextFocused { get; }`: A text field or rich-text editor has the focus: text input runs and plain keys type.
+- `(int AnchorVisual, int Anchor, int FocusVisual, int Focus) TextSelection { get; }`: The selection as (anchor visual, index, focus visual, index); visual ids are 0 when there is none (tests).
+- `static SpringSpec ThemeFade`: Every colour, the window's own included, moves to a new theme together on this, with no bounce.
+- `double ToastTimerDue { get; }`: When a toast times out or a leaving one is removed, or +inf.
+- `int TooltipOwnerVisualId { get; }`: Visual id of the element under the pointer whose tooltip applies (nearest ancestor-or-self with one), or -1. While a dismissible popup (a menu) is open, only elements inside it have tooltips: a tooltip for the button that opened it would cover the menu.
+- `KeyChord TooltipShortcut { get; }`: The keys of the shown tooltip's element's `Shortcut`, drawn in the bubble.
+- `string? TooltipText { get; }`: Tooltip text of `ElementTree.TooltipOwnerVisualId`, or null.
+- `int TopPopupVisualId { get; }`: Visual id of the top-most open popup that has `OnDismiss`, or a dialog; -1 if none.
+- `double TypeAheadTimerDue { get; }`: When the type-ahead bubble on the focused table goes, or +inf.
+- `bool VirtualWindowsStale { get; }`: True if a virtualised list needs a different window of rows than the last description gave it (scrolled across a page boundary, resized, or laid out for the first time): re-render.
+- `bool WantsTextInput { get; }`: Text input should run: a field has the focus, or a table with type-ahead, which takes letters but leaves plain keys (Delete, a letter shortcut) to the window.
+- `static double WheelLatchRest = 0.5`: How long the wheel rests before its next event starts a new run (`Wheel`), in seconds.
+- `bool WidthQueriesStale { get; }`: True if an element asked `Below` was laid out on the other side of a width it was asked about than it answered: describe the window again before it's shown.
+- `void Attach(Ui<TMsg> ui)`: Lets `ui` ask this tree which rows of each virtualised list to describe.
+- `int ChildAt(int parentVisualId, int index)`: Visual id of the `index`-th child of `parentVisualId`, or -1.
+- `bool CloseSelect()`: Escape: closes the open select list (focus goes back to its button). False if none is open.
+- `bool CloseSelectOutside(int hitVisualId)`: A press on `hitVisualId` while a select's list is open: outside the list (its button included) it closes the list, and the press goes no further.
+- `bool ColumnEdgeDoubleClick(int hitVisualId, out bool changed, out TMsg message)`: The second press of a double click on a table's column edge: the column fits what it shows, its title and its cells in the rows on screen, or with `EdgeDoubleClick.Reset` takes back the width it was made with, as `TableAction.Resize`. True if the press was on an edge; `changed` and its message if the width was another.
+- `PointerCursor CursorAt(int hitVisualId, PointerCursor clickCursor = Default)`: The pointer's shape over `hitVisualId`: an element's own `Cursor`, resize arrows over a column edge, an I-beam over a text field, `clickCursor` over anything else that acts on a click; while something is held, its shape.
+- `bool DragAutoScroll(float dt, double now)`: While dragging near (or past) the top or bottom edge of the scroll container the drag is over, scrolls it by one step of `dt` seconds, faster closer to the edge. False when the pointer is away from the edges or the container can't move that way: nothing to repeat.
+- `bool DragEnd()`: Ends the drag (dropped or cancelled) and clears `Ui.Drag`. True if one was running.
+- `bool DragMove(float x, float y)`: The pointer moved to (x, y) with the left button held. True if the move belongs to a drag: one already running, or one this move started (the press on the source is then cancelled, so no click follows).
+- `void DragPress(int hitVisualId, float x, float y)`: A left press at (x, y) on `hitVisualId`: remembers the drag source under it, if any.
+- `bool DragTrack(int hitVisualId)`: After the drag moved (or content scrolled under it): the drop target now under the pointer (`hitVisualId`, hit-tested without the preview), where in it the pointer is, and the hover. Returns true: the app should describe the window again for the new position.
+- `string DumpSemantics()`: The semantic tree as indented text (see `Dump`).
+- `bool EditorContextPress(int hitVisualId, float x, float y, PresentationSnapshot? snapshot, double now)`: A right-button press on a text field or rich editor, before its context menu opens: it takes the focus, and the caret goes to the press unless that is inside the selection, as desktops do, so the menu can offer the spelling of the word under the pointer. True if it was in one.
+- `EditResult EditorKey(in PlatformEvent keyEvent, ITextInputHost? host, double now)`: A key pressed while a text field has focus: caret movement, selection, deletion, clipboard (through `host`), undo/redo; Escape leaves the field. Printable keys are swallowed (their characters arrive as `PlatformEventKind.TextInput`). Returns `EditResult.TextChanged` when the field must be re-rendered.
+- `TextEditor? EditorOf(int visualId)`: The editor of a live text field, or null.
+- `bool EditorPointerDown(int hitVisualId, float x, float y, int clicks, KeyModifiers modifiers, PresentationSnapshot? snapshot, double now)`: Pointer pressed over `hitVisualId`: inside a text field it focuses the field and places the caret (Shift extends the selection, a double click selects a word, a triple click the line in a multiline field and everything in a single-line one); holding and dragging then extends the selection, by lines after a triple click. Returns true if a field took the press.
+- `bool EditorPointerMove(float x, float y, PresentationSnapshot? snapshot, double now)`: While a press that began in a field is held, extends its selection to the pointer. Returns true while selecting.
+- `bool EditorPointerUp()`: Ends a selection drag. Returns true if one was in progress.
+- `EditResult EditorText(in PlatformEvent textEvent, double now)`: `PlatformEventKind.TextInput` (committed text: typed over the selection) or `PlatformEventKind.TextEditing` (the IME's composition) for the focused field.
+- `void EditorTextSet(int visualId)`: A screen reader set the text of the field `visualId` (see `EditorOf`): a combo box or chip field hears of it and opens its list, as typing would.
+- `bool ElementDoubleClick(int hitVisualId, out TMsg message)`
+- `bool ElementDragCancel(out bool deliver, out TMsg message)`: Gives up a held element's drag (Escape, the window losing the pointer); as a release with `Cancelled`.
+- `void ElementHover(int hitVisualId, float x, float y)`: Where the pointer is now, for elements with `OnPointerMove`: the one it left is told once, the one it is over gets the point. The messages are queued (`TryTakeMessage`). -1 when the pointer left the window.
+- `int ElementOfVisual(int visualId)`
+- `bool ElementPointerDown(int hitVisualId, float x, float y, int clicks, KeyModifiers modifiers, double now, out bool deliver, out TMsg message)`: A press over an element with `OnDrag` (or inside one): it takes the pointer until the release, and is focused if it can be. Returns true if one took the press; `deliver` and its message if its hook wants the press delivered.
+- `bool ElementPointerMove(float x, float y, out bool deliver, out TMsg message)`: While an element holds the pointer: the move. Returns true while one is held.
+- `bool ElementPointerUp(float x, float y, bool cancelled, out bool deliver, out TMsg message)`: The release (or, with `cancelled`, Escape or the window losing the pointer) of a held element. Returns true if one was held.
+- `bool ElementWheel(int hitVisualId, float x, float y, float dx, float dy, KeyModifiers modifiers, double now, out bool deliver, out TMsg message)`: A wheel over an element with `OnWheel` (or inside one). Returns true if one took it; false leaves it to scroll containers. One inside the scroller a run of wheel events is latched to (`Wheel`) is passed over, so a fling down a page goes past a map or a terminal that comes under the pointer.
+- `void ExternalDragBegin()`: Files or text are being dragged in from another app (the first drop event of a drag).
+- `void ExternalDragMove(float x, float y)`: Where an external drag is (window logical px).
+- `void ExternalDropFile(string path)`: A file path delivered by an external drop.
+- `void ExternalDropText(string text)`: Text delivered by an external drop (appended if there is more than one piece).
+- `bool FieldKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)`: Keys for fields, before a text field sees them. A number field: Up and Down step (Page Up and Page Down ten steps), Enter reads the text. A date or colour field: Space, Enter and Alt+Down open it; Up and Down on a closed date field move a day. In the calendar: the arrows, Home, End, Page Up and Page Down (Shift: a year) move the day, Enter and Space pick it. Escape closes the popup; Tab stays in it. Returns true if the key was used; `send` and the field's message if the value changed.
+- `bool FieldPointerDown(int hitVisualId, double now, out bool send, out TMsg message)`: A press that a field takes before anything else: a number field's stepper (it steps, focuses the field's text and repeats while held) or a password field's reveal button (pressed, the focus stays in the field). Returns true if a field took it; `send` and its message if the value changed.
+- `void FieldPointerUp()`: The button was released: a held stepper stops repeating.
+- `bool FieldTimer(double now, out bool send, out TMsg message)`: A held stepper's repeat, when due: `send` and its message if the value changed.
+- `int FindChild(int parentVisualId, int key)`: Visual id of the child of `parentVisualId` with explicit int key `key`, or -1.
+- `void FlushScrollbarDrag(double now)`: Sends the recorded thumb-drag offset to the compositor.
+- `void Focus(int visualId, double now)`: Focuses the element with this visual id (-1 clears focus).
+- `bool FocusById(int key, double now)`: Focuses the first element with this int key, as `FocusById` does.
+- `bool FocusById(string key, double now)`: Focuses the first element with this key, as a click or Tab would (scrolling it into view). False when there is none, or it doesn't take the focus.
+- `bool FocusIsIn(int key)`: Whether the focus is on the element with this key or anything inside it, as CSS's `:focus-within`.
+- `bool FocusIsIn(string key)`: Whether the focus is on the element with this key or anything inside it, as CSS's `:focus-within`.
+- `bool FocusMenuBar(double now)`: F10: focuses the first title of the window's first menu bar. False if it has none.
+- `bool FocusNext(bool backward, double now)`: Moves focus to the next (or previous) clickable element in tree order, wrapping around. A radio group or tab list is one stop: Tab lands on its selected item (or its first) and the next Tab leaves it.
+- `string GetSelectedHtml()`: The selection as HTML: a paragraph per label or paragraph, with bold and italic from the four default fonts and underline and strikethrough from spans' decorations. "" when nothing is selected.
+- `int GetSelectedText(ref char[] buffer)`: The selected text (labels and paragraphs on separate lines) into `buffer`; returns its length.
+- `IReadOnlyList<SemanticNode> GetSemantics()`
+- `TextLayout? GetTextLayout(int visualId)`: Shaped layout of a text element (tests, tooling); null if none.
+- `void Highlight(int id)`
+- `void HoldScroll(int hitVisualId, double now)`: Stops the scroll containers at and above `hitVisualId` where they're drawn now, their springs and any overscroll let go: a touch on a list still moving from a fling holds it there.
+- `uint Identity(int visualId)`: Which element made in this tree a visual id is, 0 if none is alive there: an id is used again once its element is gone, so two elements at one id, one after the other, have different numbers.
+- `void InspectActions(int id, List<ElementAction> into)`
+- `int InspectFirstChild(int id)`
+- `int InspectNextSibling(int id)`
+- `bool IsScrim(int hitVisualId)`: Whether `hitVisualId` is an open dialog's scrim.
+- `bool IsWindowControlAt(int hitVisualId)`: Whether a press at `hitVisualId` is on something the app marked as the window's own: a caption button, or a place that moves the window. A press on a dialog's scrim over one goes to it.
+- `RectF LayoutRect(int visualId)`: Target layout rectangle (not the animated, presented one).
+- `bool ListKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)`: Keys on a focused tree or table (see `TreeView` and `Table`). Returns true if a list took the key; `send` and its message when the app should hear about it.
+- `bool ListPointerDown(int hitVisualId, KeyModifiers modifiers, int clicks, double now, out TMsg message)`: A left press on a tree or table: selects the row under it (Ctrl and Shift as in a file manager; a double click activates), or opens or closes a tree row by its chevron. Returns true with the list's message if it took the press.
+- `bool MenuBarKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)`: Keys for menu bars, before `MenuKey`. On a focused title: Left and Right (Home, End) move along the bar, Down opens it (its message). In an open menu: Right on a submenu item opens it, Left in a submenu closes it, and otherwise Left and Right open the neighbouring title's menu. `send` says whether `message` is to be sent.
+- `bool MenuHover(out TMsg message, out bool delayed)`: What the pointer resting where it is asks of open menus. Over a title of a bar whose menu is open (another title's): that title's message, at once (`delayed` false). Over a closed submenu item: its message; over another item of a menu with an open submenu: that submenu's dismiss message; both after a rest (`delayed` true). False when nothing is asked. When the message closes another submenu and the pointer is over a closed submenu item, `ElementTree.MenuHoverOpensNext` is true: ask again once the window is described without the closed one, for the message that opens this one.
+- `bool MenuKey(int key, bool shift, double now)`: Keys while a dismissible popup is open: Up/Down move focus to the previous/next item (wrapping), Home/End to the first/last, Tab/Shift+Tab cycle without leaving the popup. Returns false for other keys and when no such popup is open.
+- `void MiddleScrollEnd()`: Ends scrolling with the middle button.
+- `void MiddleScrollMove(float x, float y)`: The pointer moved while the middle press scrolls.
+- `bool MiddleScrollRelease()`: The middle button let go: dragged while held, the scrolling ends; pressed and let go where it was, it goes on until a click. True if it ended.
+- `bool MiddleScrollStart(int hitVisualId, float x, float y, PresentationSnapshot snapshot)`: A middle press at a window point: the innermost scroller there with more to show starts scrolling with the pointer. False where nothing under it scrolls.
+- `bool MiddleScrollStep(float dt, double now)`: A frame of scrolling with the middle button, `dt` seconds since the last: the scroller moves towards the pointer, faster the farther it is past the dead zone. False once it has ended, or its scroller has gone.
+- `bool ModalBlocks(int hitVisualId)`: True while a dialog is open and `hitVisualId` is outside it: the input goes nowhere.
+- `bool NextKeyHandler(int keyCode, KeyModifiers modifiers, bool repeat, ref int cursor, out bool deliver, out TMsg message, out KeyState? key)`: The next element key handler for a key, walking out from the focused element: each element's `OnKey`, then its `OnStep`. Start with `cursor` at -1. Each true return is one handler's turn: deliver the message if `deliver`; stop if `key` is null (a step took it) or its `KeyState.Handled` is still true afterwards, otherwise call again.
+- `bool OverScrollbar(int hitVisualId, float x, float y, PresentationSnapshot snapshot)`: Whether the window point is on a scrollbar, where a press would take the bar rather than what's under it: the arrow shows there, not the I-beam of a text field or the hand of a link.
+- `EditResult PastePrimary(int hitVisualId, float x, float y, ITextInputHost? host, PresentationSnapshot? snapshot, double now)`: A middle press at a window point: over a field or a rich editor that takes text, the caret goes there and the primary selection is pasted at it, as Linux apps do. `EditResult.None` where nothing takes it, or the primary selection is empty.
+- `bool PointerDown(int hitVisualId, double now)`
+- `bool PointerIsIn(int key)`: Whether the pointer is over the element with this key or anything inside it (a panel held open while someone reaches into it), as of the last pointer move.
+- `bool PointerIsIn(string key)`: Whether the pointer is over the element with this key or anything inside it (a panel held open while someone reaches into it), as of the last pointer move.
+- `bool PointerLeave(double now)`
+- `bool PointerMove(int hitVisualId, double now, bool still = false)`: Pointer moved; `hitVisualId` is the top-most presented visual under it (or -1). With `still` the pointer hasn't moved but what is under it may have (content scrolled, the window described again): a hover a key cleared in a menu or list stays cleared while it is over that one still.
+- `bool PointerUp(int hitVisualId, double now, out TMsg message)`: Returns true and the element's message if the release completes a click.
+- `(int Node, long Key) PressTarget(int hitVisualId)`: The second press of a double click over an element with `OnDoubleClick` (or inside one).
+- `VirtualWindow RealisedRows(int visualId)`: Rows realised by the virtualised list with this visual id: [First, End).
+- `void RefreshHighlight()`
+- `bool RevealById(string key, double now)`: Scrolls the nearest scroller around the first element with this key so the element shows.
+- `bool RevealRow(string listKey, int row, double now, bool centred = false)`: Scrolls a `Virtualize` list (the first element with `listKey`) so row `row` shows, whether or not that row is realised yet: at the nearer edge, or the middle with `centred`.
+- `bool RevealVisual(int visualId, double now, float margin = 8)`: Scrolls every scroller the element is in, innermost first, so the element shows; false if there is none.
+- `void RichEdited(int visualId, bool changed)`: After an assistive technology changed a rich editor's text or selection: tell the app, move the caret.
+- `RichTextState? RichOf(int visualId)`: The state of a live rich-text editor, or null.
+- `bool RovingKey(int key, KeyModifiers modifiers, double now, out bool moved, out TMsg message)`: Arrow keys on an item of a radio group (Up, Down, Left, Right), tab list (Left, Right, Home, End) or list box (Up, Down, Home, End, stopping at its ends): moves focus to the next enabled item, wrapping, and returns its click message (selection follows focus). Ctrl+Tab and Ctrl+Shift+Tab select the next or previous tab of the tab list nearest the focus, wherever the focus is (true with `moved` false when there is nothing to move to).
+- `int ScrimVisuals(Span<int> into)`: The visual ids of the open dialogs' scrims, into `into` as far as it holds them: a hit test skipping them finds what's under a dialog. Returns how many it wrote.
+- `bool ScrollById(string key, float x, float y, double now)`: Puts the scroller keyed `key` at `x`, `y` from its start at once, as far as it goes: a place kept in a history, put back. NaN leaves that axis as it is. False if no scroller has the key.
+- `bool ScrollKey(int key, int hitVisualId, double now)`: PageUp/PageDown, Home/End and Up/Down arrows scroll the container holding keyboard focus, else the one under the pointer (`hitVisualId`), else the first one in the tree. Returns true if the key scrolled something.
+- `bool ScrollRichToBlock(string key, int block, double now)`: Scrolls the rich text editor with this key (or the scroller around it) so block `block` sits at the top, as far as the scroll goes: for an outline that jumps to a heading. False if there is no such block shown.
+- `bool ScrollbarDragTo(float x, float y)`: Pointer moved while a thumb is held: records where the list should scroll to, without sending anything. `FlushScrollbarDrag` sends it. Several moves can arrive per frame: the app records each and flushes once per presented frame, together with the rows for the new offset. Returns true while dragging.
+- `void ScrollbarHover(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)`: Pointer moved, no thumb held: widens and lights the bar it's over, and lets go of the one it left, when the theme sets `Theme.ScrollbarHoverThickness` or `Theme.ScrollbarHover`. A held thumb stays lit until it's let go and the pointer moves off it.
+- `void ScrollbarHoverLeave(double now)`: The pointer left the window: the bar it was over goes back to rest.
+- `bool ScrollbarPointerDown(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)`: Pointer pressed at (`x`, `y`) over `hitVisualId`. On a scrollbar thumb it starts a drag; on its track it pages towards the pointer. Returns true if a scrollbar took the press (the element under it must not be pressed).
+- `bool ScrollbarPointerMove(float x, float y, double now)`: Pointer moved: if a thumb is held, scrolls so the thumb follows the pointer. Returns true while dragging.
+- `bool ScrollbarPointerUp(double now)`: Ends a thumb drag. Returns true if one was in progress.
+- `bool SelectAllById(string key)`: Selects all the text inside the first element keyed `key`, which must be (or be inside) a `Selectable()` element: a menu's Select all. False when there is no such text.
+- `bool SelectKey(int key, KeyModifiers modifiers, double now, out bool picked, out TMsg message)`: Keys for selects. On a closed select's button: Space, Enter, Alt+Down or Alt+Up open its list; Up, Down, Home and End change the value (`picked` and the select's message). While a list is open: Enter or Space picks the focused option, Alt+Up closes, and typing the start of a label moves to it; the arrows, Home and End are the menu keys. Returns true when the key was used.
+- `bool SelectionAutoScroll(float dt, double now, out bool deliver, out TMsg message)`: While a selection is dragged past an edge of the box its text scrolls in, above or below it or to either side, scrolls that box a step of `dt` seconds, faster the further past its edge the pointer is, and first extends the selection to what the last step brought under the pointer. Each way goes by the nearest box around the text that scrolls that way, so text in a box scrolling sideways inside a page scrolling down scrolls both. A `Scroll()` box moves itself; a box that scrolls itself is sent its `OnWheel` message with the step as the wheel's delta, in `message`, both ways in one when it scrolls both, and only the one going up or down when two such boxes would each want one. False when the pointer is within the box or it can't go further that way: nothing to repeat.
+- `(int Start, int End) SelectionOf(int visualId)`: The selected range of one text element's characters, empty if none (tests).
+- `bool SliderKey(int key, KeyModifiers modifiers, out bool changed, out TMsg message)`: As `SliderKey`, with modifiers: the focused element's step keys (a slider, a splitter divider, anything with `OnStep`), and the colour square's arrows.
+- `bool SliderKey(int key, out bool changed, out TMsg message)`: Arrow, Page and Home/End keys on a focused slider. Returns true if a slider is focused and the key is one of those; `changed` and its message if the value moved.
+- `bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message)`: Pointer pressed over a slider (or another element with `OnDrag`), a column edge or the colour square: focuses it and holds it. Returns true if one took the press; `changed` and its message if it moved.
+- `bool SliderPointerDown(int hitVisualId, float x, float y, double now, out bool changed, out TMsg message)`: As `SliderPointerDown`, with the pointer's y.
+- `bool SliderPointerMove(float x, float y, out bool changed, out TMsg message)`: As `SliderPointerMove`, with the pointer's y.
+- `bool SliderPointerMove(float x, out bool changed, out TMsg message)`: While a slider (or a handle) is held, moves it to the pointer. Returns true while one is held.
+- `bool SliderPointerUp()`: Releases a held slider or handle. Returns true if one was held.
+- `void SpellTimer(double now)`: Checks the next slice of words, and the word the caret has left; sends the changed squiggles.
+- `void SyncFocusedEditor(double now)`: Re-sends the focused field's caret, selection and composition after the app changed its editor without re-rendering (caret moves and selection never need a re-render).
+- `void SyncScrollOffsets(PresentationSnapshot snapshot)`: Takes the presented scroll offsets of virtualised lists from the render thread's snapshot.
+- `bool TableBoxAutoScroll(float dt, double now, out bool deliver, out TMsg message)`: While the box is held at its rows' top or bottom edge, or past it, scrolls them a step of `dt` seconds and selects what the last step brought under the box. False when the pointer is away from the edges or the rows can't go further: nothing to repeat.
+- `bool TableBoxMove(float x, float y, out bool deliver, out TMsg message)`: The pointer moved while a press `TableBoxPress` took is held: past a few px from the press, the box is drawn to it and selects the rows it spans. True while such a press is held (the move is the box's); `deliver` when the selection changed.
+- `bool TableBoxPress(int hitVisualId, float x, float y, KeyModifiers modifiers, int clicks, double now, out bool deliver, out TMsg message)`: A press that may start a table's selection box (see `TableState.SelectionBox`): on a row but not on a control in it, or on the table under its rows. A row press selects as a click does now, one under the rows clears the selection (without Ctrl); `deliver` and `message` say what the app hears. False for any other press, a Shift+press, a double click, or a row that is dragged itself.
+- `bool TableBoxRelease(out bool deliver, out TMsg message)`: The button was released over a press `TableBoxPress` took: the box goes, its rows staying selected. True if there was one; `deliver` when a box was drawn, its `TableAction.Select` with `TableState.Boxing` false.
+- `bool TableTyped(ReadOnlySpan<char> text, double now, out bool send, out TMsg message)`: Text typed on a table with `TableState.TypeAhead`: selects the row whose name starts with what was typed, focuses it and scrolls it into view, and shows the bubble. True if a table took it; the message, the table's, when a row was chosen.
+- `bool TakeHeldGivenUp()`: The held element's drag was given up since the host last asked: its element went, was disabled or a modal opened over it, and the cancelled release is queued (`TryTakeMessage`). A move not yet delivered is stale then: the drag already reads as released.
+- `int TakePrimarySelection(ref char[] buffer)`: The selection to offer as the primary selection into `buffer`, its length; -1 while it is as last offered, empty or still being dragged out. A password field's selection is never offered.
+- `bool TakeRenderRequest()`: True once after the tree changed state the description depends on without an app message (a select's list opened or closed): the host should render again.
+- `WindowPart TakeWindowAction()`: The caption button (minimize, maximize, close) the click just delivered was, once: the host does it in place of the click's message. None for any other click.
+- `bool ToastKey(double now)`: F6: the focus goes to the newest toast's first button, or, from inside the stack, back where it was. False when there is no toast to go to, or a dialog is open over the stack: the focus stays in the dialog.
+- `void ToastTimer(double now)`: Times toasts out and removes those done leaving; a timeout is a message the host takes.
+- `void Trim(Ui<TMsg> ui)`: After a rest (the host's, about 10 s with nothing to do): gives back what the tree and `ui`'s buffers grew to for a page larger than the one shown now. The arrays kept by node shrink to the highest live node, the spare text layouts to the newest few, the description's buffers to what the last render used. Nothing shown changes; an array shrinks only when it holds four times what it uses.
+- `bool TryActivate(int visualId, out bool deliver, out TMsg message)`: A screen reader's "click" on a live, enabled clickable element: returns false if it can't be clicked; otherwise `deliver` and the message to deliver (what Enter on it would). A select's button opens or closes its list instead (moving focus into it, as the keyboard does), and an option is picked.
+- `bool TryActivateFocused(out TMsg message, int key = 32)`: Enter/Space on the focused element: returns its click message.
+- `bool TryContextMenu(int hitVisualId, out TMsg message)`
+- `bool TryContextMenuFocused(out TMsg message, out Vector2 point)`: The Menu key or Shift+F10: the context-menu message of the focused element or the nearest element above it with one, and where to open it (the focused element's presented bottom-left corner, window px).
+- `bool TryDefault(out TMsg message)`: Enter, when the focus isn't on something that takes it: the click message of the open dialog's `Default()` button, or with no dialog or popup open, the window's (a window used as a dialog). False with an open popup, no default, or a disabled one.
+- `bool TryDismissOutside(int hitVisualId, out TMsg message)`: A press on `hitVisualId`: if it is outside the top-most dismissible popup, returns that popup's dismiss message. The press should then go no further.
+- `bool TryDismissOutside(int hitVisualId, out TMsg message, out bool goesOn, bool rightClickGoesOn = false, bool wheel = false)`: As `TryDismissOutside`, closing every open menu the press is outside of at once: the message is the outermost one's. `goesOn` is true when the press then goes on to what it hit: in a menu that stays open (a submenu's parent), or outside a popup placed at a point (a context menu), so a right click on another row opens that row's menu and a left click selects it, as a file manager's do. A press outside a popup beside its opener (a menu button's, a menu bar's) only closes it, or the opener would open it again. A dialog is closed from outside only with `DismissOnScrim`. With `rightClickGoesOn`, a right click outside any menu goes on too, as on Windows: a right click doesn't open a menu's opener. A `wheel` outside closes a menu but never a dialog.
+- `bool TryDismissTop(out TMsg message)`: Escape: the top-most dismissible popup's dismiss message (none for a dialog without `OnDismiss`).
+- `bool TryDrop(out TMsg message)`: The drag was released (or the external drop completed) after `DragTrack`: the target's message, with `DragState.Dropped` set for `Update`. False if it isn't over an enabled target, or an external drop brought nothing. Call `DragEnd` after delivering it.
+- `bool TryExpand(int visualId, bool expand, out bool deliver, out TMsg message)`: A screen reader's expand or collapse: a click on an element that says it is `Expanded` (or a built-in expander or menu) when it is in the other state. Returns false if it can't be expanded or collapsed.
+- `bool TryFocusedChange(out TMsg message)`: Visual id of the keyboard-focused element, or -1.
+- `bool TryFocusedText(ReadOnlySpan<char> text, out TMsg message)`: Committed text that no field took, for the focused element's `OnText` or the nearest one around it: the message to deliver, its `TextState` filled in. False when nothing focused takes text.
+- `bool TryGetBounds(ReadOnlySpan<int> visualIds, Span<RectF> bounds)`
+- `bool TryGetBounds(int key, out RectF bounds)`: The element's rectangle in the window as last presented (laid out, if not yet drawn), by its key.
+- `bool TryGetBounds(string key, out RectF bounds)`: The element's rectangle in the window as last presented (laid out, if not yet drawn), by its key.
+- `bool TryGetLaidOutBounds(int key, out RectF bounds)`: The element's rectangle from the layout that just ran, by its key: what an `OnResize` message reports, where `TryGetBounds` still gives the frame on screen, laid out before the resize.
+- `bool TryGetLaidOutBounds(string key, out RectF bounds)`: The element's rectangle from the layout that just ran, by its key: what an `OnResize` message reports, where `TryGetBounds` still gives the frame on screen, laid out before the resize.
+- `bool TryGetScrollOffset(string key, out Vector2 offset)`: How far the scroller keyed `key` (a `Scroll()` box, a `Virtualize` list, a table by its own key) is scrolled from its start, in logical px, as last presented. False if no scroller has the key.
+- `bool TryGetScrollRange(string key, out Vector2 range)`: How far the scroller keyed `key` can go from its start, as last laid out: its content less what it shows, on each axis (a long list of measured rows' whole document). False if no scroller has the key.
+- `bool TryGetTextInputArea(PresentationSnapshot? snapshot, out RectF area, out float caretX)`: Where the IME should put its candidate window: the focused field's caret line, in window logical px (using its presented position), and the caret's x within it.
+- `bool TryGetWindowPartRect(WindowPart part, out RectF rect)`: The layout rectangle of the first element that is `part` (a caption button, `Ui.WindowButtons`), in logical px; false when there is none. Walks the tree without allocating.
+- `bool TryInspect(int id, out ElementInfo info)`
+- `bool TryMiddleClick(int hitVisualId, out TMsg message)`: A right-button press on `hitVisualId`: the context-menu message of the nearest element at or above it that has one. False if there is none, or the element (or one above it) is disabled.
+- `bool TrySelectItem(int visualId, bool selected, out bool deliver, out TMsg message)`: A screen reader's add to or take from a list's selection: a table's row joins or leaves the rows selected, the rest kept, as Ctrl+click does. Returns false for an item whose list selects one only (a tree's row, a tab, an option), which the caller selects alone.
+- `bool TrySetValue(int visualId, double value, out bool changed, out TMsg message)`: A screen reader's value for a colour square or a number field, as it was asked for (a number field keeps a double's places); `changed` and its message if the value moved.
+- `bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message, out bool menuOpen)`: A key press: the click message of the live, enabled element whose `Shortcut` is this chord nearest where the person is working, so two panes can each bind one chord. The search starts at the focused element, or with nothing focused at the one the last press landed on, and goes out an ancestor at a time, each one's elements in tree order, along the focus path; with neither, the whole tree in order. While a dismissible popup (a menu) is open only elements inside it count, and `menuOpen` says so, so window-level shortcuts can be skipped too.
+- `bool TryStep(int visualId, int steps, double target, out bool deliver, out TMsg message)`: A screen reader's increment (+1), decrement (-1) or set value (`target`, NaN for none) on an element with `OnStep`. Returns false if it has none.
+- `bool TryTakeMessage(out TMsg message)`: A message the tree owes the app (a number or hex field read back as focus left it), oldest first. The host drains these after each event.
+- `bool TryTakeSelectionMessage(out TMsg message)`: The message the last key sent for a `Selectable()` element's `OnSelectAll` or `OnCopy`, taken once: `EditorKey` returns Handled for it.
+- `void TypeAheadTimer(double now)`: Hides the type-ahead bubble a second after the last letter.
+- `bool UnderModal(int hitVisualId)`: True while a dialog is open and `hitVisualId` is outside it, the window's own parts too: what the app does there (its menu on its title bar) waits for the dialog.
+- `void Update(Ui<TMsg> ui, double now, bool animate = true)`
+- `bool WantsHover(int hitVisualId)`: True if an element under the pointer (or that it just left) has `OnPointerMove`.
+- `bool Wheel(int hitVisualId, float dx, float dy, double now)`: Scrolls the scroll containers at and above `hitVisualId`: each takes the part of the delta along the axes it scrolls, nearest first, and the rest goes on to the ones around it. A touchpad's scroll down over a code block that scrolls sideways moves the page, and only its sideways part moves the block. A run of events less than `ElementTree.WheelLatchRest` apart stays on the scroller its first one moved while the pointer is in it, so a fling down a page isn't caught by a list inside it that comes under the pointer. Only sends commands: the render thread animates the offsets.
+- `WindowPart WindowPartAt(int hitVisualId)`: `WindowPart.TitleBar` when a press at `hitVisualId` belongs to the window's title bar: the nearest element at or above it marked `WindowDrag()`, with nothing between that takes the press itself (a click, focus, a drag, a context menu, text). None otherwise.

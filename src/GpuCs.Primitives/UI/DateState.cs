@@ -14,7 +14,7 @@ internal interface IFieldPopup
 }
 
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.DateField"/>: keep one instance per field and pass it on every render.
+/// App-owned state of a <c>DateField</c>: keep one instance per field and pass it on every render.
 /// The tree opens and closes the calendar itself, moves through it, and writes <see cref="Value"/> when a day is
 /// picked (or Up and Down move it on the closed field), then delivers the field's message.
 /// </summary>

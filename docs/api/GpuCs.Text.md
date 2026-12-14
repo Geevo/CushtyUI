@@ -1,0 +1,52 @@
+# GpuCs.Text
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+- [AtlasPage](GpuCs.Text.AtlasPage.md), sealed class: One shelf-packed CPU-side atlas texture with a dirty region for upload.
+- [CaretMove](GpuCs.Text.CaretMove.md), enum: Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).
+- [CodeToken](GpuCs.Text.CodeToken.md), enum: What a run of source code is, for colouring it.
+- [CodeTokenizer](GpuCs.Text.CodeTokenizer.md), static class: Splits source code into runs to colour, for a code block in a chat or a document: comments, strings, numbers, keywords, calls, types and punctuation, the shapes C, C#, Java, JavaScript, TypeScript, Rust, Go, Python and shell share, and in JSON, YAML and TOML their keys and literals.
+- [DecorationMetrics](GpuCs.Text.DecorationMetrics.md), readonly struct: Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).
+- [EllipsisAt](GpuCs.Text.EllipsisAt.md), enum: Where an ellipsised line gives way when it's too long: its end, its start (keeping the end, as CSS's `direction: rtl` with `text-overflow: ellipsis` does for a path) or its middle (keeping both ends).
+- [FontId](GpuCs.Text.FontId.md), readonly struct: Index of a font registered with the host's font library.
+- [FontMetrics](GpuCs.Text.FontMetrics.md), readonly struct: Vertical metrics in logical pixels at a given size.
+- [GlyphCache](GpuCs.Text.GlyphCache.md), sealed class: Render-thread glyph cache: rasterizes on first use into CPU-side atlases (shelf packed) and tracks the dirty regions for upload.
+- [GlyphEntry](GpuCs.Text.GlyphEntry.md), readonly struct: Where a rasterized glyph lives in the atlas.
+- [GlyphIds](GpuCs.Text.GlyphIds.md), static class: Packing of a fallback font into a glyph id (OpenType glyph ids are 16-bit).
+- [GlyphImage](GpuCs.Text.GlyphImage.md), readonly struct: A bitmap produced by a rasterizer, valid until its next call: 8-bit coverage, or for colour glyphs (`GlyphImage.Color`) premultiplied BGRA, 4 bytes a pixel.
+- [HunspellDictionary](GpuCs.Text.HunspellDictionary.md), sealed class: A Hunspell dictionary (an `.aff` and a `.dic` file) read in C#, with no native library.
+- [IGlyphRasterizer](GpuCs.Text.IGlyphRasterizer.md), interface: Rasterizes glyphs at physical pixel sizes (render thread).
+- [ISpellChecker](GpuCs.Text.ISpellChecker.md), interface: What a text field asks about spelling.
+- [ITextShaper](GpuCs.Text.ITextShaper.md), interface: Turns text into positioned glyphs (application thread).
+- [IWordBreaker](GpuCs.Text.IWordBreaker.md), interface: Finds the word boundaries of a piece of text by Unicode's rules (UAX #29), for Ctrl+arrows, Ctrl+Backspace and a double-click.
+- [LayoutGlyph](GpuCs.Text.LayoutGlyph.md), struct: A glyph positioned relative to its text box: `LayoutGlyph.Y` is the baseline.
+- [LineBreak](GpuCs.Text.LineBreak.md), static class: Line-break opportunity after a UTF-16 code unit (UAX #14 classes, as libunibreak reports them).
+- [MarkdownDocument](GpuCs.Text.MarkdownDocument.md), sealed class: Markdown read for showing, as a chat or a document shows it: the blocks a `RichTextState` holds (paragraphs, headings, lists, quotes, with their inline marks and links), and between them what an editor can't hold, fenced code with its language and GitHub's tables.
+- [MarkdownPart](GpuCs.Text.MarkdownPart.md), sealed class: One part of a `MarkdownDocument`, in the order they're read.
+- [MarkdownPartKind](GpuCs.Text.MarkdownPartKind.md), enum: What a part of a `MarkdownDocument` is.
+- [MarkdownTable](GpuCs.Text.MarkdownTable.md), sealed class: A table read from Markdown: its header, rows and how each column is aligned.
+- [Misspelling](GpuCs.Text.Misspelling.md), readonly struct: A misspelled word in a text: where it is, and what it might have been.
+- [NoGlyphs](GpuCs.Text.NoGlyphs.md), sealed class: Rasterizes no glyphs: a `GlyphCache` for vector paths alone when there are no fonts.
+- [RichBlock](GpuCs.Text.RichBlock.md), readonly struct: A block's kind and, for list items, its level (0 is the outermost).
+- [RichBlockKind](GpuCs.Text.RichBlockKind.md), enum: What a block of rich text is.
+- [RichLinkAction](GpuCs.Text.RichLinkAction.md), enum: Why a rich text editor sent its link message: Ctrl+K (edit the link here), or Ctrl+click on one (open it).
+- [RichMark](GpuCs.Text.RichMark.md), enum: Inline formatting of rich text.
+- [RichMarkState](GpuCs.Text.RichMarkState.md), enum: Whether a mark is on across the selection (or for what is typed next), off, or on for part of it.
+- [RichTextState](GpuCs.Text.RichTextState.md), sealed class: An app-owned rich text document with its caret, selection, IME composition and undo history: paragraphs, headings at six levels, rules, bullet, numbered and task list items with levels, quotes and code blocks, holding text with bold, italic, underline, strikethrough, code and links.
+- [ShapedGlyph](GpuCs.Text.ShapedGlyph.md), struct: One shaped glyph of a paragraph, in logical (reading) order.
+- [SpellChecker](GpuCs.Text.SpellChecker.md), sealed class: Checks spelling with the Hunspell dictionaries the desktop already has (`/usr/share/hunspell`, `/usr/share/myspell`) and any folder the app adds, so an app can ship its own on any OS.
+- [TerminalAttributes](GpuCs.Text.TerminalAttributes.md), enum: How a terminal cell's text is drawn, as SGR sets it.
+- [TerminalBuffer](GpuCs.Text.TerminalBuffer.md), sealed class: What a terminal shows: the output of a program read as VT100 and xterm escape sequences into a grid of cells, with the lines that scrolled off its top kept for scrolling back.
+- [TerminalColor](GpuCs.Text.TerminalColor.md), readonly struct: A colour as a terminal program names it: the terminal's own (foreground or background), one of the 256 of its palette, or red, green and blue.
+- [TerminalStyle](GpuCs.Text.TerminalStyle.md), readonly struct: A cell's colours and attributes.
+- [TextAlign](GpuCs.Text.TextAlign.md), enum
+- [TextDecoration](GpuCs.Text.TextDecoration.md), enum: Lines drawn with text, in the text colour.
+- [TextDirection](GpuCs.Text.TextDirection.md), enum: Which way a paragraph runs, as CSS's `direction`: set, or from its first strong character (`TextDirection.Auto`, as HTML's `dir="auto"`, so a line of Arabic runs and aligns right to left).
+- [TextEditor](GpuCs.Text.TextEditor.md), sealed class: The editable state behind a `TextField`: text, caret, selection, IME composition and undo history.
+- [TextFilter](GpuCs.Text.TextFilter.md), enum: Which characters a `TextEditor` takes (typed, pasted or dropped); others are left out.
+- [TextLayout](GpuCs.Text.TextLayout.md), sealed class: Shaped, line-broken text for one element (application thread).
+- [TextLine](GpuCs.Text.TextLine.md), struct
+- [TextRun](GpuCs.Text.TextRun.md), readonly struct: One style run of a paragraph: characters up to `TextRun.End` (UTF-16, exclusive) are shaped with this font and size.
+- [TextStyle](GpuCs.Text.TextStyle.md), struct: Layout-affecting text properties (colour lives in `PaintStyle`).
+- [WordBoundaries](GpuCs.Text.WordBoundaries.md), static class: The segments of a line of text, as a person moves through it word by word: a word, a run of spaces, or a run of punctuation.
+- [WordStyle](GpuCs.Text.WordStyle.md), enum: Which platform's word movement and selection a text field follows.

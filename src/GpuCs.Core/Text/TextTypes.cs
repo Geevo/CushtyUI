@@ -309,7 +309,7 @@ public enum EllipsisAt : byte { End, Start, Middle }
 /// </summary>
 public enum TextDirection : byte { Auto, LeftToRight, RightToLeft }
 
-/// <summary>Layout-affecting text properties (colour lives in <see cref="UI.PaintStyle"/>).</summary>
+/// <summary>Layout-affecting text properties (colour lives in <c>PaintStyle</c>).</summary>
 public record struct TextStyle
 {
     public FontId Font;

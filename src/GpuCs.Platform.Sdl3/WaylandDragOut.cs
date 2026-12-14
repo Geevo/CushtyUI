@@ -94,7 +94,7 @@ internal static unsafe class WaylandDragOut
     private static readonly List<nint> Offers = [];
 
     /// <summary>
-    /// Starts the drag from <paramref name="surface"/>, the window's. False where it can't: no data device manager at
+    /// Starts the drag from <c>surface</c>, the window's. False where it can't: no data device manager at
     /// version 3, the button already up, or a drag going on.
     /// </summary>
     /// <summary>The compositor offers a data device manager and a seat to drag with.</summary>

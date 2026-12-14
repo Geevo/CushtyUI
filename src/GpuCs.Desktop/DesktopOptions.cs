@@ -13,17 +13,17 @@ public sealed record DesktopOptions
     public int MinHeight { get; init; }
     /// <summary>
     /// Opens the main window maximized; <see cref="Width"/> and <see cref="Height"/> are then the size it restores to
-    /// (<see cref="WindowOptions.Maximized"/>).
+    /// (<c>WindowOptions.Maximized</c>).
     /// </summary>
     public bool Maximized { get; init; }
     /// <summary>
     /// Where the main window's top-left goes, in screen coordinates; null for where the system puts it. Ignored on
-    /// Wayland (<see cref="WindowOptions.X"/>).
+    /// Wayland (<c>WindowOptions.X</c>).
     /// </summary>
     public int? X { get; init; }
     public int? Y { get; init; }
     /// <summary>
-    /// Who draws the main window's frame: the system, or the app (<see cref="WindowOptions.Frame"/>).
+    /// Who draws the main window's frame: the system, or the app (<c>WindowOptions.Frame</c>).
     /// </summary>
     public GpuCs.Platform.WindowFrame Frame { get; init; }
     /// <summary>

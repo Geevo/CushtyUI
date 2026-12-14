@@ -1,0 +1,88 @@
+# Keys
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.Platform](GpuCs.Platform.md). Static class: Well-known key codes (match ASCII / SDL keycodes for printable keys).
+
+- `int A = 97`
+- `int Application = 1073741925`: The context-menu key on PC keyboards (SDL "Application").
+- `int B = 98`
+- `int Backquote = 96`
+- `int Backslash = 92`
+- `int Backspace = 8`
+- `int BrowserBack = 1073742106`: The Back and Forward keys of keyboards that have them (SDL "AC Back", "AC Forward"); a mouse's side buttons come as these too.
+- `int BrowserForward = 1073742107`: The Back and Forward keys of keyboards that have them (SDL "AC Back", "AC Forward"); a mouse's side buttons come as these too.
+- `int C = 99`
+- `int Comma = 44`
+- `int D = 100`
+- `int D0 = 48`
+- `int D1 = 49`
+- `int D2 = 50`
+- `int D3 = 51`
+- `int D4 = 52`
+- `int D5 = 53`
+- `int D6 = 54`
+- `int D7 = 55`
+- `int D8 = 56`
+- `int D9 = 57`
+- `int Delete = 127`
+- `int Down = 1073741905`
+- `int E = 101`
+- `int End = 1073741901`
+- `int Enter = 13`
+- `int EqualsSign = 61`
+- `int Escape = 27`
+- `int F = 102`
+- `int F1 = 1073741882`
+- `int F10 = 1073741891`
+- `int F11 = 1073741892`
+- `int F12 = 1073741893`
+- `int F2 = 1073741883`
+- `int F3 = 1073741884`
+- `int F4 = 1073741885`
+- `int F5 = 1073741886`
+- `int F6 = 1073741887`
+- `int F7 = 1073741888`
+- `int F8 = 1073741889`
+- `int F9 = 1073741890`
+- `int G = 103`
+- `int H = 104`
+- `int Home = 1073741898`
+- `int I = 105`
+- `int Insert = 1073741897`
+- `int J = 106`
+- `int K = 107`
+- `int KeypadEnter = 1073741912`
+- `int L = 108`
+- `int Left = 1073741904`
+- `int LeftBracket = 91`
+- `int M = 109`
+- `int Menu = 1073741942`: The Menu key some keyboards have instead (SDL "Menu").
+- `int Minus = 45`
+- `int N = 110`
+- `int O = 111`
+- `int P = 112`
+- `int PageDown = 1073741902`
+- `int PageUp = 1073741899`
+- `int Period = 46`
+- `int Q = 113`
+- `int Quote = 39`
+- `int R = 114`
+- `int Right = 1073741903`
+- `int RightBracket = 93`
+- `int S = 115`
+- `int Semicolon = 59`
+- `int Slash = 47`
+- `int Space = 32`
+- `int T = 116`
+- `int Tab = 9`
+- `int U = 117`
+- `int Up = 1073741906`
+- `int V = 118`
+- `int W = 119`
+- `int X = 120`
+- `int Y = 121`
+- `int Z = 122`
+- `bool IsBrowserKey(int key)`: A key that goes back or forward: one a focused text field leaves to the page's shortcuts.
+- `bool IsFunctionKey(int key)`: True for F1–F12.
+- `string Name(int key)`: A short English name for a key code: "S", "F5", "Delete", "PageUp", "/".

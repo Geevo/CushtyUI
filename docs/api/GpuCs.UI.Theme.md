@@ -1,0 +1,70 @@
+# Theme
+
+Written by `dotnet run --project eng/ApiDocs` from the libraries' doc comments: change a comment, not this.
+
+In [GpuCs.UI](GpuCs.UI.md). Record: The colours, radius and motion the built-in controls draw with, and that apps read for their own elements (`ui.Theme.Surface`, `ui.Theme.MutedText`, ...), so one switch restyles the whole window. Each window has one (`UiApp.Theme`); `Theme.System` follows the OS's light or dark setting. Colours set on an element (`Fill`, `TextColor`, ...) override it. Build one with an object initialiser, or start from `Theme.Dark` or `Theme.Light` with `WithAccent`.
+
+- `Theme()`
+- `ColorF Accent { get; init; }`: Checked boxes, selected radios and tabs, switches that are on, slider and progress fills.
+- `ColorF AccentFill { get; }`: The fill of a primary button, under `Theme.OnAccent` text: `Theme.Accent` made just dark or light enough for the text to read at 4.5:1, the same colour where it already does. Dark's bright blue is 2.9:1 under its near-white text, which `check` failed on every primary button of an app using the default theme.
+- `ColorF AccentText { get; }`: The accent as text and icons on `Theme.Background`, `Theme.Surface` and `Theme.RaisedSurface`: `Theme.Accent` made just light or dark enough to read at 4.5:1 (`ReadableOn`), the same colour where it already does. Follows the accent and surfaces as they change.
+- `object? AppColors { get; init; }`: An app's own colours, which the theme carries to every page: a record of them, one for each theme, `Theme.Light with { AppColors = MyColors.Light }`, read back with `App`. `Follow` and `WithAccent` keep each theme's.
+- `ColorF Background { get; init; }`: The window's background, behind everything.
+- `ColorF Border { get; init; }`: Borders of popups and cards, and separators.
+- `float CaptionSize { get; init; }`: The type scale's size for a caption, a timestamp or a hint (`.Caption()`).
+- `float CardRadius { get; init; }`: Corner radius of a `Card` (logical px).
+- `BoxShadow CardShadow { get; init; }`: The shadow under a `Card`: a faint one, as a card sits on the page rather than over it.
+- `static Theme Dark { get; }`: The dark theme: gpu-cs's look before themes existed.
+- `float DisabledOpacity { get; init; }`: Opacity multiplier of `Disabled()` elements.
+- `float DisplaySize { get; init; }`: The type scale's largest size, for a hero's headline or a big number (`.Display()`).
+- `ColorF Error { get; init; }`: Errors and destructive actions.
+- `ColorF ErrorFill { get; }`: The fill of a destructive button, under `Theme.OnAccent` text: `Theme.Error` made dark or light enough for the text to read at 4.5:1. A bright error colour reads as text on a dark page, but not under white.
+- `ColorF Field { get; init; }`: Background and border of text fields, unchecked boxes and select buttons.
+- `ColorF FieldBorder { get; init; }`
+- `ColorF FocusRing { get; init; }`: The keyboard focus ring.
+- `bool FollowsSystem { get; private set; }`: True for `Theme.System` and themes made by `Follow`.
+- `float FontSize { get; init; }`: Font size (logical px) of text that doesn't set `FontSize`, the body of the type scale that `.Caption()`, `.Small()`, `.Body()`, `.Lead()`, `.Heading()`, `.Title()` and `.Display()` set text to.
+- `GlassStyle Glass { get; init; }`: The look of `.Glass()` elements. With reduced transparency they draw `Theme.Surface` instead.
+- `float HeadingSize { get; init; }`: The type scale's size for a section's heading (`.Heading()`).
+- `ColorF Hover { get; init; }`: Tints laid over a control's row while the pointer is on it, and while it is pressed.
+- `bool IsDark { get; init; }`: Dark backgrounds, light text.
+- `bool KeyCaps { get; init; }`: A shortcut's keys drawn as a cap each (Ctrl, Shift, P) in menus, the command palette, tooltips and `ShortcutKeys(chord)`, rather than as one "Ctrl+Shift+P".
+- `ColorF Knob { get; init; }`: Slider and switch knobs, and the shadow under them (transparent: none).
+- `ColorF KnobShadow { get; init; }`
+- `float LeadSize { get; init; }`: The type scale's size for a lead paragraph or a card's title (`.Lead()`).
+- `static Theme Light { get; }`: The light theme.
+- `ColorF Match { get; init; }`: Find matches in a rich editor, behind the text; the current one is drawn twice over.
+- `ColorF MutedText { get; init; }`: Secondary text: hints, captions, an option's second line.
+- `ColorF OnAccent { get; init; }`: Marks drawn on the accent: check marks and radio dots.
+- `ColorF Pressed { get; init; }`
+- `float Radius { get; init; }`: Corner radius of fields, buttons and control rows (logical px).
+- `ColorF RaisedSurface { get; init; }`: Popups, menus and select lists.
+- `ColorF Scrim { get; init; }`: Laid over the window behind a `Dialog`.
+- `ColorF Scrollbar { get; init; }`: Overlay scrollbar thumbs, at rest and while dragged.
+- `ColorF ScrollbarActive { get; init; }`
+- `ColorF ScrollbarHover { get; init; }`: A thumb with the pointer over its bar; transparent (the default) keeps the colour it has at rest. The thumb moves to it on `ScrollbarHoverSpring`, as it does to `Theme.ScrollbarHoverThickness`.
+- `float ScrollbarHoverThickness { get; init; }`: What a thumb widens to, towards the content, with the pointer over its bar (logical px), and how far from its edge the bar takes a press: a thin bar that's easy to grab. 0 (the default) keeps each bar as thick as `Scrollbars()` made it.
+- `ColorF Selection { get; init; }`: Selected text, behind the glyphs.
+- `float SmallSize { get; init; }`: The type scale's size for secondary text, a little under the body (`.Small()`).
+- `ColorF SpellError { get; init; }`: The wavy line under a misspelled word.
+- `SpringSpec Spring { get; init; }`: How controls move to a new state (a check appearing, a knob sliding, a tab underline moving).
+- `ColorF Stripe { get; init; }`: Laid over every other row of a striped table (`TableState.Striped`).
+- `VectorPath? SubMenuMark { get; init; }`: What a submenu's row ends with, a filled triangle say; null is a "›".
+- `ColorF Success { get; init; }`: Success: a done banner or toast.
+- `ColorF SuccessFill { get; }`: The fill of a success badge or button, under `Theme.OnAccent` text: `Theme.Success` made dark or light enough for the text and icon to read at 4.5:1.
+- `ColorF Surface { get; init; }`: Cards, panels and sidebars on the background.
+- `static Theme System { get; }`: Follows the OS: `Theme.Dark` while it prefers dark, `Theme.Light` otherwise, switching when the setting changes. A placeholder: windows resolve it with `Resolve`; never drawn with directly.
+- `ColorF Text { get; init; }`: Text that doesn't set `TextColor`.
+- `TextDirection TextDirection { get; init; }`: Which way text that doesn't set `TextDirection` runs: left to right unless set, as a browser's page is, so a Hebrew file name or an Arabic string in code reads in place. An app in a right-to-left language sets `TextDirection.RightToLeft` here, and text that may be in any language, a message's body or a list of scripts, sets `TextDirection.Auto` on itself to take its way from its first strong letter.
+- `float TitleSize { get; init; }`: The type scale's size for a page's title (`.Title()`).
+- `ColorF Tooltip { get; init; }`
+- `ColorF TooltipText { get; init; }`
+- `ColorF Track { get; init; }`: The unfilled part of sliders and progress bars, and switches that are off.
+- `ColorF Warning { get; init; }`: Warnings: a banner or toast that asks for care.
+- `ColorF Well { get; init; }`: The faint neutral fill of a well, laid over the surface it sits on: behind a count, a search box, a key or inline code. As strong as `Theme.Hover` by default, but a well, not the pointer being over something.
+- `T App<T>()`: The app's own colours this theme carries (`Theme.AppColors`): `Colors.App<MyColors>().Faint`.
+- `static Theme Follow(Theme light, Theme dark)`: Follows the OS like `Theme.System`, between an app's own pair of themes.
+- `ColorF Readable(ColorF text, ColorF fill = default(ColorF), ColorF under = default(ColorF), float minContrast = 4.5)`: `text` made just light or dark enough to read at `minContrast` on `fill`, laid over `under` (a card's or sidebar's own fill), laid over `Theme.Surface` and `Theme.Background`: a tag's colour on its own tint on a card (`t.Readable(tag, tag.WithAlpha(0.2f), t.RaisedSurface)`), or muted text on a selected row (`t.Readable(t.MutedText, selected ? t.Selection : default)`). Leave the fills out for text straight on the page.
+- `Theme Resolve(SystemTheme system)`: The theme to draw with: for a theme that follows the OS, its light or dark one; else this one.
+- `ColorF Tint(ColorF color, float alpha = 0.1)`: `color` as a soft fill behind text: a selected row, a tag, a diff's added (`Tint(Success)`) or removed (`Tint(Error)`) line. `alpha` is how much of the colour shows on a light theme; a dark one shows 1.75 times as much, as a colour shows less there.
+- `Theme WithAccent(ColorF accent)`: A copy of this theme with a different accent (and focus ring and selection), for brand colours.
