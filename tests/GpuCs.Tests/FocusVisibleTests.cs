@@ -51,9 +51,9 @@ internal sealed partial class FocusApp : ComponentApp
     }
 }
 
-// Focus the app moves, or a dialog moves as it opens and closes, shows its ring as a browser's :focus-visible does:
-// after a key, not after a press. Opening Settings with the mouse drew a ring on its close button, and closing a
-// dialog left one on the title bar's button that opened it, in an app that had never had a key pressed.
+// Focus the app moves, or a dialog moves as it opens and closes, shows its ring as Windows' focus cues do: after a key
+// that moves the focus, not after a press, a shortcut or typing. Opening Settings with the mouse drew a ring on its
+// close button, closing a dialog left one on the button that opened it, and F11 for focus mode ringed the page.
 public class FocusVisibleTests
 {
     private static HeadlessHost Open(FontLibrary fonts, FocusApp app)
@@ -64,7 +64,7 @@ public class FocusVisibleTests
     }
 
     [Test]
-    public async Task FocusAskedForAfterAClickShowsNoRingAndAfterAKeyDoes()
+    public async Task FocusAskedForAfterAClickShowsNoRingAndAfterATabDoes()
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new FocusApp();
@@ -105,7 +105,7 @@ public class FocusVisibleTests
     }
 
     [Test]
-    public async Task ADialogOpenedWithAShortcutShowsTheRingAndSoDoesTheFocusItGivesBack()
+    public async Task ADialogOpenedWithAShortcutShowsNoRingUntilTheFocusIsMovedByKey()
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new FocusApp();
@@ -120,24 +120,76 @@ public class FocusVisibleTests
         host.Settle();
         await Assert.That(app.Open).IsTrue();
         await Assert.That(host.Focused?.Name).IsEqualTo("Done");
-        await Assert.That(app.AppTree.FocusRingShown).IsTrue();
+        await Assert.That(app.AppTree.FocusRingShown).IsFalse();
 
         host.Key(Keys.Escape);
         host.Settle();
         await Assert.That(app.Open).IsFalse();
         await Assert.That(host.Focused?.Name).IsEqualTo("Settings");
+        await Assert.That(app.AppTree.FocusRingShown).IsFalse();
+    }
+
+    [Test]
+    public async Task ADialogOpenedWithAShortcutAfterATabShowsTheRingAndSoDoesTheFocusItGivesBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FocusApp();
+        using HeadlessHost host = Open(fonts, app);
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Focus the name");
+        host.Key(Keys.D, KeyModifiers.Ctrl);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Done");
+        await Assert.That(app.AppTree.FocusRingShown).IsTrue();
+
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Focus the name");
         await Assert.That(app.AppTree.FocusRingShown).IsTrue();
     }
 
     [Test]
-    public async Task AModifierPressedAloneLeavesTheRingHidden()
+    public async Task AnArrowInADialogShowsTheRing()
     {
-        // Ctrl pressed and let go, as for a Ctrl+click not made, isn't a key used: the focus the app moves a second
-        // after a click still shows no ring.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FocusApp();
+        using HeadlessHost host = Open(fonts, app);
+        host.Click("Settings", Role.Button);
+        host.Settle();
+        await Assert.That(app.AppTree.FocusRingShown).IsFalse();
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Done");
+        await Assert.That(app.AppTree.FocusRingShown).IsTrue();
+    }
+
+    [Test]
+    public async Task ArrowsMovingAFieldsCaretLeaveTheRingHidden()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FocusApp();
+        using HeadlessHost host = Open(fonts, app);
+        host.Click("Name", Role.TextField);
+        host.Type("Ada");
+        host.Key(Keys.Left);
+        host.Key(Keys.Home);
+        host.Key(Keys.Right);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Name");
+        await Assert.That(app.AppTree.FocusRingShown).IsFalse();
+    }
+
+    [Test]
+    public async Task AShortcutOrAModifierLeavesTheRingHidden()
+    {
+        // F11 for focus mode, or Ctrl pressed and let go, moves no focus: what the app focuses a second after a click
+        // still shows no ring.
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new FocusApp();
         using HeadlessHost host = Open(fonts, app);
         host.Click("Focus the name later", Role.Button);
+        host.Key(Keys.F11);
         host.Key(LeftCtrl);
         host.Advance(1.5);
         host.Settle();
@@ -146,7 +198,7 @@ public class FocusVisibleTests
     }
 
     [Test]
-    public async Task ADialogOpenAtStartShowsNoRingUntilAKeyIsUsed()
+    public async Task ADialogOpenAtStartShowsNoRingUntilATab()
     {
         // A dialog that opens by itself, a "Recover unsaved work" at launch, with nothing pressed yet.
         using FontLibrary fonts = Headless.BundledFonts();

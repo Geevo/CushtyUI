@@ -321,6 +321,16 @@ public static class Keys
     /// <summary>Shift, Ctrl, Alt or the Windows or Command key, left or right, pressed on its own.</summary>
     public static bool IsModifier(int key) => key is >= (Mask | 224) and <= (Mask | 231);
 
+    /// <summary>
+    /// The keys that move the focus between elements, and so bring back the focus ring a click hid: the arrows, Home,
+    /// End, PageUp and PageDown (but not while a text field has the focus, where they move its caret), F6 between
+    /// areas, F10 and Alt on its own for the menus, and the Menu key. Tab is one where it moves the focus, not where an
+    /// editor binds it to indent. Typing, editing and shortcuts aren't, as Windows keeps its focus cues hidden.
+    /// </summary>
+    public static bool IsNavigation(int key) =>
+        key is Up or Down or Left or Right or Home or End or PageUp or PageDown or F6 or F10 or Application or Menu
+            or (Mask | 226) or (Mask | 230); // the left and right Alt
+
     /// <summary>A short English name for a key code: "S", "F5", "Delete", "PageUp", "/".</summary>
     public static string Name(int key) => key switch
     {

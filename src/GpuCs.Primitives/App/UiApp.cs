@@ -1046,11 +1046,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _eventModifiers = platformEvent.Modifiers;
         }
 
-        // Focus moved by the app or a dialog shows its ring after a key and not after a press, as a browser's
-        // :focus-visible. A modifier on its own, Ctrl held for a Ctrl+click, isn't a key used.
-        if (platformEvent.Kind == PlatformEventKind.KeyDown && !Keys.IsModifier(platformEvent.Key))
+        // The focus ring shows once a key has moved the focus and not after a press, as Windows' focus cues: what the
+        // app or a dialog focuses after a navigation key rings, after a click or a shortcut doesn't. Tab is counted
+        // where it moves the focus (Navigated), arrows not while they move a text field's caret.
+        bool caretKey = platformEvent.Key is not (Keys.F6 or Keys.F10 or Keys.Application or Keys.Menu)
+            && !Keys.IsModifier(platformEvent.Key);
+        if (platformEvent.Kind == PlatformEventKind.KeyDown
+            && Keys.IsNavigation(platformEvent.Key)
+            && !(caretKey && tree.TextFocused))
         {
-            tree.PointerLed = false;
+            tree.Navigated();
         }
         else if (platformEvent.Kind == PlatformEventKind.PointerDown) // a touch comes here as a press
         {

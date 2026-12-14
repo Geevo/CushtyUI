@@ -866,7 +866,6 @@ public sealed partial class ElementTree<TMsg>
                 cursor = (node << 1) | 1;
                 deliver = true;
                 message = bound;
-                ShowRingForKeys();
                 return true;
             }
 
@@ -885,11 +884,6 @@ public sealed partial class ElementTree<TMsg>
 
                 message = input.KeyMessage;
                 key = state;
-                if (deliver)
-                {
-                    ShowRingForKeys();
-                }
-
                 return true;
             }
 
@@ -909,7 +903,6 @@ public sealed partial class ElementTree<TMsg>
                 step.Modifiers = modifiers;
                 deliver = step.Fire();
                 message = input.StepMessage;
-                ShowRingForKeys();
                 return true;
             }
         }
@@ -975,9 +968,14 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    // A key used by the focused element brings back the ring a press hid.
-    private void ShowRingForKeys()
+    /// <summary>
+    /// A key moved the focus, or would have: the ring a press hid comes back, and what is focused next rings too, until
+    /// the next press. The host calls it for <c>Keys.IsNavigation</c>; Tab, F6 and a menu's or dialog's arrows call it
+    /// where they move the focus.
+    /// </summary>
+    public void Navigated()
     {
+        PointerLed = false;
         if (!_quietFocus || _focused < 0)
         {
             return;

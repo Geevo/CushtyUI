@@ -8469,7 +8469,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (handled)
         {
-            ShowRingForKeys(); // where the focus stays too, a dialog's one control
+            Navigated(); // the arrows and Tab in a menu or a dialog, where the focus stays too, a dialog's one control
         }
 
         return handled;
@@ -9383,8 +9383,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // TabGroup the same holds among its own stops, and the group sits in the order around it as one stop (TabBefore).
     private bool FocusNextWithin(int root, int end, bool backward)
     {
-        PointerLed = false; // a Tab is a key, wherever it comes from
-        ShowRingForKeys(); // and shows the ring where the focus stays too, a page's one control
+        Navigated(); // the ring shows where the focus stays too, a page's one control
         int currentGroup;
         if (_focused < 0)
         {

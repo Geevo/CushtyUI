@@ -20,6 +20,8 @@ internal sealed partial class TabBindingApp : ComponentApp
 
     public bool TabMoves { get; set; }
 
+    public ElementTree<Command> AppTree => Tree;
+
     [Command]
     private void Indent() => Indents++;
 
@@ -71,6 +73,7 @@ public class TabBindingTests
         host.Settle();
         await Assert.That(app.Indents).IsEqualTo(1);
         await Assert.That(host.Focused?.Name).IsEqualTo("Source");
+        await Assert.That(app.AppTree.FocusRingShown).IsFalse(); // a Tab that moved no focus rings nothing
 
         host.Key(Keys.Tab, KeyModifiers.Shift);
         host.Settle();
