@@ -24,6 +24,7 @@ internal sealed class NoticesApp : ComponentApp<NoticeMsg>
     public bool ErrorShown = true;
     public readonly TextEditor Host = new();
     public ToastState Notices { get; init; } = new();
+    public PinPosition? ToastPin { get; init; }
     public readonly int[] Counts = new int[16];
     public readonly List<(ToastEvent, int)> ToastEvents = [];
 
@@ -83,7 +84,12 @@ internal sealed class NoticesApp : ComponentApp<NoticeMsg>
             Button("Show toast", new NoticeMsg(ShowToast)).Id(5);
         }
 
-        Toasts(Notices, new NoticeMsg(ToastChanged)).Id(9);
+        Element<NoticeMsg> toasts = Toasts(Notices, new NoticeMsg(ToastChanged)).Id(9);
+        if (ToastPin is { } pin)
+        {
+            toasts.Pin(pin);
+        }
+
         if (Asking)
         {
             using (Dialog(id: 10, label: "Sending"))
@@ -335,6 +341,66 @@ public class NoticesTests
         host.Advance(6);
         host.Settle();
         await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
+    }
+
+    // An editor showing its errors as toasts, and at the bottom right they covered its status bar: pinned to the top right
+    // under its title bar and toolbar, the stack grows down from there, the newest last, F6 reaching it and the oldest
+    // going out of view past three as at the bottom.
+    [Test]
+    public async Task AToastStackPinnedToTheTopRightGrowsDownUnderItsInset()
+    {
+        const float Inset = 96;
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new NoticesApp { ToastPin = new PinPosition(Align.End, Align.Start, 0, Inset) };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Show toast", Role.Button);
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.Enter);
+        host.Settle();
+        List<SemanticNode> shown = Notifications(host);
+        await Assert.That(shown.Count).IsEqualTo(2);
+        await Assert.That(shown[0].Bounds.Y).IsEqualTo(Inset + 16f);
+        await Assert.That(shown[0].Bounds.Right).IsEqualTo(NoticesApp.Width - 16f);
+        await Assert.That(shown[1].Bounds.Y).IsGreaterThan(shown[0].Bounds.Bottom);
+
+        host.Key(Keys.F6);
+        SemanticNode? focused = null;
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Is(SemanticState.Focused))
+            {
+                focused = node;
+            }
+        }
+
+        await Assert.That(focused?.Name).IsEqualTo("Undo");
+        await Assert.That(focused!.Bounds.Y).IsGreaterThan(shown[1].Bounds.Y); // the newest's
+        host.Key(Keys.F6);
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.Enter);
+        host.Settle();
+        shown = Notifications(host);
+        await Assert.That(shown.Count).IsEqualTo(3);
+        await Assert.That(shown[0].Bounds.Y).IsEqualTo(Inset + 16f);
+        await Assert.That(shown[2].Bounds.Bottom).IsLessThan(NoticesApp.Height - 16f);
+    }
+
+    private static List<SemanticNode> Notifications(HeadlessHost host)
+    {
+        List<SemanticNode> found = [];
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Role == Role.Notification)
+            {
+                found.Add(node);
+            }
+        }
+
+        return found;
     }
 
     // F6 took the focus from a dialog's Done to a toast's Undo under it, and Enter ran Undo with the dialog open.

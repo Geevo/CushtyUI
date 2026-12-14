@@ -7710,14 +7710,29 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (node.Part == ControlPart.Toasts)
         {
-            // Toasts stack up from the window's bottom right corner.
+            // Toasts stack in the window's corner their pin names, the bottom right unless the page pins them
+            // elsewhere, moved by the pin's offset: Pin(Align.End, Align.Start, 0, 96) is the top right, under 96 px
+            // of title bar and toolbar. The newest is last in either corner, so a toast coming in moves no other.
             RectF win0 = _nodes[0].Rect;
-            float toastWidth = MathF.Min(node.Measured.X, MathF.Max(0, win0.Width - (2 * ToastMargin)));
-            float toastHeight = MathF.Min(node.Measured.Y, MathF.Max(0, win0.Height - (2 * ToastMargin)));
+            ref LayoutStyle layout = ref node.Layout;
+            float roomX = win0.Width - (2 * ToastMargin) - MathF.Abs(layout.Offset.X);
+            float roomY = win0.Height - (2 * ToastMargin) - MathF.Abs(layout.Offset.Y);
+            float toastWidth = MathF.Min(node.Measured.X, MathF.Max(0, roomX));
+            float toastHeight = MathF.Min(node.Measured.Y, MathF.Max(0, roomY));
+            float left = layout.PinX switch
+            {
+                Align.Start => win0.X + ToastMargin,
+                Align.Center => win0.X + ((win0.Width - toastWidth) / 2),
+                _ => win0.Right - ToastMargin - toastWidth,
+            };
+            float top = layout.PinY switch
+            {
+                Align.Start => win0.Y + ToastMargin + ToastTopRoom,
+                Align.Center => win0.Y + ((win0.Height - toastHeight) / 2),
+                _ => win0.Bottom - ToastMargin - toastHeight,
+            };
             Vector2 at = PresentedShift(node.SentClip);
-            float left = win0.Right - ToastMargin - toastWidth - at.X;
-            float top = win0.Bottom - ToastMargin - toastHeight - at.Y;
-            return new RectF(left, top, toastWidth, toastHeight);
+            return new RectF(left + layout.Offset.X - at.X, top + layout.Offset.Y - at.Y, toastWidth, toastHeight);
         }
 
         RectF anchorRect;

@@ -4,6 +4,7 @@ namespace GpuCs.UI;
 public sealed partial class ElementTree<TMsg>
 {
     private const float ToastMargin = 6; // and the slots' room for their shadows: the cards end 16 px from the edges
+    private const float ToastTopRoom = 8; // a slot's top is 2 px, not its shadows' 10, so a top stack's moves down 8
     private int _toastStack = -1;  // the Toasts() overlay found by the last update, or -1
     private int _toastReturn = -1; // where F6 came from
 

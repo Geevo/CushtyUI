@@ -249,7 +249,10 @@ public static partial class UiComponents
         return button;
     }
 
-    /// <summary>The toasts in <paramref name="state"/>, stacked up from the window's bottom right corner.</summary>
+    /// <summary>
+    /// The toasts in <paramref name="state"/>, stacked in the window's bottom right corner, or the one a chained
+    /// <c>Pin</c> names: <c>.Pin(Align.End, Align.Start, 0, 96)</c> is the top right, 96 px down.
+    /// </summary>
     private static Element<TMsg> ToastsCore<TMsg>(
         Ui<TMsg> ui,
         ToastState state,
@@ -270,7 +273,7 @@ public static partial class UiComponents
             .Width(width)
             .Animate(ui.Theme.Spring)
             .Overlay()
-            .Absolute(0, 0)
+            .Pin(Align.End, Align.End)
             .Part(ControlPart.Toasts, state)
             .ClickMessage(changed);
         using (ui.Open(stack))
