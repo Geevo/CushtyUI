@@ -185,7 +185,8 @@ means the dialog's element (`click "Refund" button`).
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; keys one at a time,
   `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`, a key not bound going on to the
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
-  one-line field an unbound Escape leaves it). Window-wide keys:
+  one-line field an unbound Escape leaves it; Tab is bound only on the focused element itself, an editor indenting,
+  and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
   side buttons too. `WindowTitle(text)` in a render renames the window. Timers are asked for in a render too, each
   render that still wants one: `At(_uploadNext, StepCommand)` runs a command when the clock (`Now`) reaches a time,

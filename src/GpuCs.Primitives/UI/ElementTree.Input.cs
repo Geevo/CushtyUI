@@ -856,9 +856,11 @@ public sealed partial class ElementTree<TMsg>
             }
 
             ref InputDesc<TMsg> input = ref _inputs[node];
-            // Tab moves the focus, unless a field is offering suggestions: then it picks one.
+            // Tab moves the focus, unless a field is offering suggestions: then it picks one. The focused element, a
+            // field and its box, can keep Tab or Shift+Tab by binding that chord itself, an editor indenting.
             bool movesFocus = keyCode == Keys.Tab && (modifiers & ~KeyModifiers.Shift) == 0
-                && FocusedEditor is not { Suggesting: true };
+                && FocusedEditor is not { Suggesting: true }
+                && !(OfTheFocus(node) && BoundKey(input.KeyBindings, keyCode, modifiers) is not null);
             if (phase == 0 && !movesFocus && BoundKey(input.KeyBindings, keyCode, modifiers) is { } bound)
             {
                 cursor = (node << 1) | 1;
@@ -931,6 +933,14 @@ public sealed partial class ElementTree<TMsg>
 
         return null;
     }
+
+    // The focused element, or the box round the focused text of a field.
+    private bool OfTheFocus(int node) =>
+        node == _focused
+        || (_focused >= 0
+            && node == _nodes[_focused].Parent
+            && _nodes[_focused].Part == ControlPart.FieldText
+            && IsFieldBox(_nodes[node].Part));
 
     // A single-line field gives up Escape, Up and Down (and Enter) to its OnKey: one that sees every key, or one that
     // binds this one with any modifiers; a field in a box (a search field) to the box's too.

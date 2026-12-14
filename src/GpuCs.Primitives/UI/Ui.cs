@@ -4001,8 +4001,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// or anything inside it has the focus: <c>.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Escape, CloseCommand)</c>.
     /// A key it doesn't bind goes on to the elements around it, then shortcuts. <see cref="Keys.Enter"/> is the
     /// keypad's Enter too, and a held key repeats. On a single-line text field, Escape, Up, Down and Enter come here
-    /// when bound (Escape otherwise leaves the field). Add <c>Focusable</c> for a control that takes the focus itself;
-    /// <c>OnKey(KeyState, ...)</c> sees every key, for a control reading the modifiers or the repeat.
+    /// when bound (Escape otherwise leaves the field). Tab and Shift+Tab move the focus past every binding but the
+    /// focused element's own: an editor binding <c>OnKey(Keys.Tab, IndentCommand)</c> keeps Tab, a keyboard trap that
+    /// needs a way out, a key that unbinds it (<c>OnKey(Keys.Tab, tabMoves ? null : IndentCommand)</c>) as Ctrl+M
+    /// does in VS Code. Add <c>Focusable</c> for a control that takes the focus itself; <c>OnKey(KeyState, ...)</c>
+    /// sees every key, for a control reading the modifiers or the repeat.
     /// </summary>
     public Element<TMsg> OnKey(int key, TMsg command) => OnKey(key, KeyModifiers.None, command);
 

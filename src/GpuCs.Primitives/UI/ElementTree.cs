@@ -6095,10 +6095,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool PointerLeave(double now) => PointerMove(-1, now);
 
     /// <summary>
-    /// Whether the last input was the pointer's, not a key's: a <c>Focus</c> the app asks for after a click focuses
-    /// with no ring, as a click's own focus does, until a key is used. The host clears it on each key.
+    /// Whether the last input was the pointer's, not a key's: focus that moves after a click, a <c>Focus</c> the app
+    /// asks for, a dialog focusing its first control as it opens or giving the focus back as it closes, shows no ring,
+    /// as a click's own focus does, until a key is used. The host sets it on each press and clears it on each key. It
+    /// starts set: a dialog that opens by itself as the app starts shows no ring until the first key.
     /// </summary>
-    public bool PointerLed { get; set; }
+    public bool PointerLed { get; set; } = true;
 
     // A pressed button, tab, option or the like takes the focus as it's pressed; a list's rows (their list holds it),
     // a text field (its own press places the caret), a menu and a toolbar inside an editor's reach keep their own ways.
@@ -8465,6 +8467,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             HoldHover(menu);
         }
 
+        if (handled)
+        {
+            ShowRingForKeys(); // where the focus stays too, a dialog's one control
+        }
+
         return handled;
     }
 
@@ -9376,6 +9383,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // TabGroup the same holds among its own stops, and the group sits in the order around it as one stop (TabBefore).
     private bool FocusNextWithin(int root, int end, bool backward)
     {
+        PointerLed = false; // a Tab is a key, wherever it comes from
+        ShowRingForKeys(); // and shows the ring where the focus stays too, a page's one control
         int currentGroup;
         if (_focused < 0)
         {
@@ -10304,7 +10313,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _focused = node;
-        _quietFocus = false;
+        _quietFocus = PointerLed; // after a press, focus the app or a dialog moves shows no ring until a key is used
         _pressFocus = false;
         // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
         int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1, enteredGroup = RevealGroupAt(node);

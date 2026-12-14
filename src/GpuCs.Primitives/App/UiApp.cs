@@ -1046,9 +1046,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _eventModifiers = platformEvent.Modifiers;
         }
 
-        if (platformEvent.Kind == PlatformEventKind.KeyDown)
+        // Focus moved by the app or a dialog shows its ring after a key and not after a press, as a browser's
+        // :focus-visible. A modifier on its own, Ctrl held for a Ctrl+click, isn't a key used.
+        if (platformEvent.Kind == PlatformEventKind.KeyDown && !Keys.IsModifier(platformEvent.Key))
         {
-            tree.PointerLed = false; // a Focus asked for after a key shows its ring
+            tree.PointerLed = false;
+        }
+        else if (platformEvent.Kind == PlatformEventKind.PointerDown) // a touch comes here as a press
+        {
+            tree.PointerLed = true;
         }
 
         if (platformEvent.Kind

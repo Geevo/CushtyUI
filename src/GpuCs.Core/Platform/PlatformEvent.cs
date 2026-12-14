@@ -318,6 +318,9 @@ public static class Keys
     /// <summary>True for F1–F12.</summary>
     public static bool IsFunctionKey(int key) => key is >= F1 and <= F12;
 
+    /// <summary>Shift, Ctrl, Alt or the Windows or Command key, left or right, pressed on its own.</summary>
+    public static bool IsModifier(int key) => key is >= (Mask | 224) and <= (Mask | 231);
+
     /// <summary>A short English name for a key code: "S", "F5", "Delete", "PageUp", "/".</summary>
     public static string Name(int key) => key switch
     {
