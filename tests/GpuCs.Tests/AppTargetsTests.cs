@@ -8,34 +8,18 @@ namespace GpuCs.Tests;
 /// </summary>
 public class AppTargetsTests
 {
-    // A .NET 10 app is moved off the SDK's ILCompiler to the patched one the targets name, and its NativeAOT runtime
-    // pack with it: a compiler and runtime of different versions don't link. Which 10.0 patch it is changes with
-    // each SDK, so the test doesn't say.
+    // An app keeps the ILCompiler its SDK brings, with no explicit reference and no runtime version: the targets
+    // raised a .NET 10 app's to 10.0.15, a fixed patch to keep up with by hand, and given a PackageReference every
+    // NativeAOT publish warned "Delete explicit 'Microsoft.DotNet.ILCompiler' package reference in your project
+    // file", which the app couldn't do.
     [Test]
-    public async Task ANet10AppIsGivenThePatchedILCompiler()
+    [Arguments("net10.0")]
+    [Arguments("net11.0")]
+    public async Task AnAppKeepsItsSdksILCompiler(string framework)
     {
-        (string compiler, string runtime, _) = await Evaluate("net10.0");
-        await Assert.That(compiler).StartsWith("10.0.");
-        await Assert.That(runtime).IsEqualTo(compiler);
-    }
-
-    // The patched compiler is the SDK's own pack at another version, not a PackageReference: given one, every
-    // NativeAOT publish warned "Delete explicit 'Microsoft.DotNet.ILCompiler' package reference in your project file",
-    // which the app couldn't do, as the targets added it.
-    [Test]
-    public async Task AnAppIsGivenNoExplicitILCompilerReference()
-    {
-        (_, _, bool explicitReference) = await Evaluate("net10.0");
-        await Assert.That(explicitReference).IsFalse();
-    }
-
-    // A .NET 11 app keeps its SDK's: given 10.0.15, its NativeAOT publish stopped with "Overriding
-    // System.Private.CoreLib.dll with a newer version is not supported".
-    [Test]
-    public async Task ANet11AppKeepsItsOwnILCompiler()
-    {
-        (string compiler, string runtime, bool explicitReference) = await Evaluate("net11.0");
-        await Assert.That(compiler.StartsWith("10.0.", StringComparison.Ordinal)).IsFalse();
+        (string compiler, string runtime, bool explicitReference) = await Evaluate(framework);
+        string major = framework[3..framework.IndexOf('.', StringComparison.Ordinal)];
+        await Assert.That(compiler).StartsWith($"{major}.");
         await Assert.That(runtime).IsEqualTo("");
         await Assert.That(explicitReference).IsFalse();
     }

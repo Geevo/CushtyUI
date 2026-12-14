@@ -18,7 +18,6 @@
     <GpuCsAppTargetsImported>true</GpuCsAppTargetsImported>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
-    <GpuCsILCompilerVersion Condition="'$(GpuCsILCompilerVersion)' == '' and $(TargetFramework.StartsWith('net10.'))">10.0.15</GpuCsILCompilerVersion>
   </PropertyGroup>
   <!-- NativeAOT folds methods whose bodies are the same into one: the Gallery 53 KB smaller, its frames timing the
        same. Folded methods share an address, so two delegates to different ones can compare equal; gpu-cs compares
@@ -28,25 +27,6 @@
   <PropertyGroup Condition="'$(IlcFoldIdenticalMethodBodies)' == ''">
     <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
   </PropertyGroup>
-  <!-- The SDK's own pack, at the patched version, rather than a PackageReference to it: the SDK warns at publish
-       about an explicit reference ("Delete explicit 'Microsoft.DotNet.ILCompiler' package reference"), which an app
-       can't remove as this file adds it, and a central package version isn't needed. Only raised, never lowered: SDK
-       10.0.401 brings 10.0.12, 11.0.101 brings 10.0.16 for net10. -->
-  <Target Name="GpuCsPatchedILCompiler" BeforeTargets="ProcessFrameworkReferences"
-          Condition="'$(PublishAot)' == 'true' and '$(GpuCsILCompilerVersion)' != ''">
-    <ItemGroup>
-      <_GpuCsOlderILCompiler Include="@(KnownILCompilerPack)"
-          Condition="'%(TargetFramework)' == '$(TargetFramework)'
-                     and $([MSBuild]::VersionLessThan('%(ILCompilerPackVersion)', '$(GpuCsILCompilerVersion)'))" />
-      <KnownILCompilerPack Condition="'%(TargetFramework)' == '$(TargetFramework)' and '@(_GpuCsOlderILCompiler)' != ''">
-        <ILCompilerPackVersion>$(GpuCsILCompilerVersion)</ILCompilerPackVersion>
-      </KnownILCompilerPack>
-    </ItemGroup>
-    <PropertyGroup Condition="'@(_GpuCsOlderILCompiler)' != '' and '$(RuntimeIdentifier)' != ''">
-      <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
-    </PropertyGroup>
-  </Target>
-
   <!-- Hot reload in a debug build that isn't being published, so dotnet watch, or an IDE's hot reload, patches a page
        and its windows render again (GpuCs.Desktop's HotReload). .NET 10's trimming targets turn off the runtime's
        update support and the startup hook dotnet watch connects with in any app that sets PublishAot, dotnet run
