@@ -151,4 +151,44 @@ public class MultilineFieldTests
             }
         }
     }
+
+    // A file saved on Windows ends its lines CRLF, and an app that keeps a document's own line endings shows them as
+    // they are: End put the caret between the CR and the LF, so typing went between them and Shift+End then a copy
+    // took the CR. A CRLF is one line break: End stops before it, Shift+End takes the line without it, Right steps
+    // over it, and after an edit the line still ends before its CR.
+    [Test]
+    public async Task ACrlfIsOneLineBreak()
+    {
+        const string Text = "# Using code\r\n\r\n```csharp";
+        using FontLibrary fonts = Headless.BundledFonts();
+        var source = new TextEditor { Multiline = true };
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(16);
+            ui.TextField(source, "Source").Width(300).Label("Source");
+        });
+        source.SetText(Text);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        RectF field = host.Find("Source", Role.TextField).Bounds;
+        host.Click(field.X + 20, field.Y + 12);
+
+        host.Key(Keys.Home, KeyModifiers.Ctrl);
+        host.Key(Keys.End, KeyModifiers.Shift);
+        host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo("# Using code");
+
+        host.Key(Keys.End);
+        host.Type("X");
+        host.Settle();
+        await Assert.That(source.Text.ToString()).IsEqualTo("# Using codeX\r\n\r\n```csharp");
+
+        host.Key(Keys.Home);
+        host.Key(Keys.End);
+        await Assert.That(source.Caret).IsEqualTo("# Using codeX".Length);
+        host.Key(Keys.Right);
+        await Assert.That(source.Caret).IsEqualTo("# Using codeX\r\n".Length);
+        host.Key(Keys.End);
+        await Assert.That(source.Caret).IsEqualTo("# Using codeX\r\n".Length);
+    }
 }

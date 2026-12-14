@@ -78,7 +78,7 @@ public sealed class TextLayout
     {
         public int Start, Count;        // shaped glyphs
         public float Width;
-        public int CharStart, CharEnd;  // characters, excluding the '\n'
+        public int CharStart, CharEnd;  // characters, excluding the '\n' and a '\r' before it
         public bool Rtl;
     }
     private byte[] _breaks = new byte[16];  // per character: LineBreak class of the position after it
@@ -418,7 +418,9 @@ public sealed class TextLayout
 
         Array.Copy(_shaped, tailStart, _tailGlyphs, 0, tailGlyphs);
         Array.Copy(_paragraphs, last + 1, _tailParagraphs, 0, tailParagraphs);
-        int oldEnd = _paragraphs[last].CharEnd;
+        // The edit's region runs to the next paragraph's line break, or the text's end: a paragraph's CharEnd leaves
+        // out the CR of a CRLF, which an edit may have taken away or put back.
+        int oldEnd = tailParagraphs > 0 ? _tailParagraphs[0].CharStart - 1 : _textLength - delta;
         int tailChars = tailParagraphs > 0 ? _textLength - (_tailParagraphs[0].CharStart + delta) : 0;
         if (tailChars > 0)
         {
@@ -533,6 +535,13 @@ public sealed class TextLayout
 
     private void ShapeParagraph(ITextShaper shaper, ReadOnlySpan<char> all, int start, int end)
     {
+        // A CRLF is one line break, as a file saved on Windows has: the paragraph ends before its CR, which isn't drawn
+        // and isn't a place the caret stops, so End goes before it and Shift+End doesn't take it.
+        if (end > start && end < all.Length && all[end] == '\n' && all[end - 1] == '\r')
+        {
+            end--;
+        }
+
         ShapedLast++;
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
