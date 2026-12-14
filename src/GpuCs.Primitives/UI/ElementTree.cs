@@ -1592,6 +1592,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 replaced = existing;
             }
 
+            // So is one placed over the window where an element in the flow was, or the other way: a palette's scrim,
+            // made on the line of the empty box the palette leaves while shut, took the box's node and, in a page
+            // that springs, grew across the window out of the box's place rather than fading in over all of it.
+            if (found && !_nodes[existing].IsNew && _nodes[existing].Overlay != items[childItem].Overlay)
+            {
+                _byKey.Remove(new NodeKey(index, key));
+                found = false;
+            }
+
             if (!found)
             {
                 existing = CreateNode(index, key);

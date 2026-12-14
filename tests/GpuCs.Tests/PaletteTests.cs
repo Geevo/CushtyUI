@@ -1,3 +1,4 @@
+using GpuCs.Diagnostics;
 using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
@@ -19,6 +20,7 @@ public class PaletteTests
         public readonly List<int> Ran = [];
         public int Closes;
         public PaletteStyle Style;
+        public bool AsAPage; // in a page that springs, with no id, as the Gallery's Menus page has it
 
         private readonly PaletteCommand<int>[] _commands =
         [
@@ -35,8 +37,20 @@ public class PaletteTests
         protected override void Render()
         {
             Root.Pad(20).Gap(8).Fill(Colors.Background);
+            if (AsAPage)
+            {
+                Root.Animate(Colors.Spring);
+            }
+
             Button("Commands", OpenMessage, id: 1).Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
-            CommandPalette(Palette, _commands, CloseMessage, style: Style, id: 2);
+            if (AsAPage)
+            {
+                CommandPalette(Palette, _commands, CloseMessage, style: Style);
+            }
+            else
+            {
+                CommandPalette(Palette, _commands, CloseMessage, style: Style, id: 2);
+            }
         }
 
         protected override void Update(UiContext ui, int message)
@@ -98,6 +112,28 @@ public class PaletteTests
         // Its letters at the starts of words where they can be: T of Toggle and T of terminal, not the g's.
         await Assert.That(Marked("Toggle terminal", "tt")).IsEqualTo("T......t.......");
     }
+
+    [Test]
+    public async Task ItsScrimFadesInOverTheWholeWindow()
+    {
+        // The palette leaves a box where it is while shut, made on the line its scrim is: opened, the scrim took that
+        // box's node and, in a page that springs, grew out of it across the window rather than fading in over it.
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PaletteApp { AsAPage = true };
+        using HeadlessHost host = Open(fonts, app);
+        host.Settle();
+        RgbaImage shut = host.Capture();
+        host.Key(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        host.Advance(2.0 / 60);
+        RgbaImage opening = host.Capture();
+        int[] corners = [Darkened(shut, opening, 4, 4), Darkened(shut, opening, 795, 4),
+            Darkened(shut, opening, 4, 595), Darkened(shut, opening, 795, 595)];
+        await Assert.That(corners.Max()).IsGreaterThan(0);
+        await Assert.That(corners.Max() - corners.Min()).IsLessThanOrEqualTo(1);
+    }
+
+    private static int Darkened(RgbaImage before, RgbaImage after, int x, int y) =>
+        before.Pixel(x, y)[0] - after.Pixel(x, y)[0];
 
     [Test]
     public async Task TypingFindsTheCommandsBestFirstAndEnterRunsTheOne()
