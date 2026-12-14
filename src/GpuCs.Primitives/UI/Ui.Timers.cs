@@ -39,15 +39,20 @@ public sealed partial class Ui<TMsg>
         }
     }
 
+    // Whether the render asked to be made again at the next frame.
+    internal bool NextFrameWanted { get; private set; }
+
     /// <summary>
     /// Renders the window again at the next frame, as long as each render asks: what changes every frame, a game, a
-    /// chart of live data. Motion the framework draws (springs, transitions) needs none: it renders while it moves.
+    /// chart of live data. The next render is made once this one's frame is under way, one a frame, never faster than
+    /// the display shows them. Motion the framework draws (springs, transitions) needs none: it renders while it moves.
     /// </summary>
-    public void RenderNextFrame() => RenderDue = Now;
+    public void RenderNextFrame() => NextFrameWanted = true;
 
     private void ResetTimers()
     {
         _timers.Clear();
         RenderDue = double.PositiveInfinity;
+        NextFrameWanted = false;
     }
 }

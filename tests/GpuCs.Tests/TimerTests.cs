@@ -80,6 +80,24 @@ public class TimerTests
         host.Advance(10 / 60.0);
         await Assert.That(app.Renders - before).IsEqualTo(0);
     }
+
+    // RenderNextFrame was a timer due at once: on the desktop the app's thread rendered again as soon as it had
+    // rendered, 375 times a second for a 240 Hz display, a whole core spent on frames no one saw. The next render now
+    // waits for the frame the last one made to be under way, the clock asking for nothing meanwhile.
+    [Test]
+    public async Task ARenderForTheNextFrameWaitsForTheFrameNotTheClock()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LiveApp();
+        using HeadlessHost host = CommandTests.Open(app, fonts);
+        host.Settle();
+        await Assert.That(app.NextTimer(host.Ui)).IsEqualTo(double.PositiveInfinity);
+        await Assert.That(app.AwaitsNextFrame).IsTrue();
+
+        int before = app.Renders;
+        host.Pump(); // the frame the render made is under way
+        await Assert.That(app.Renders - before).IsEqualTo(1);
+    }
 }
 
 /// <summary>An upload taking a step each 0.2 s until done, the page asking for the next as it renders.</summary>

@@ -958,9 +958,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         foreach (HeadlessHost window in _root._windows)
         {
+            // The presentation event a render that asked for the next frame waits for is its timer, and timers don't
+            // count: a page that renders every frame would never settle.
+            int waitedFor = window._presentationPending && window._app.AwaitsNextFrame ? 1 : 0;
             if (window.Compositor.IsAnimating
                 || window.Compositor.NeedsRedraw
-                || window.Ui.HasPostedEvents
+                || window.Ui.PostedEventCount > waitedFor
                 || window.Ui.CrossThreadWake)
             {
                 return true;

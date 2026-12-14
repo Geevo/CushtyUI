@@ -972,7 +972,41 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     public int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, ref ShapedGlyph[] glyphs) =>
         Shape(text, runs, TextDirection.Auto, ref glyphs);
 
+    // Short texts of one font and size shaped before; emptied when the fonts there are change, as what a text shapes
+    // to depends on them (a font for characters that had none).
+    private readonly ShapeCache _cache = new();
+    private int _cacheGeneration, _cacheFonts;
+
+    /// <summary>Texts given back from the cache of short texts shaped before, and texts added to it (tests).</summary>
+    internal ShapeCache Cache => _cache;
+
     public int Shape(
+        ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
+    {
+        if (runs.Length != 1 || text.IsEmpty || text.Length > ShapeCache.MaxText)
+        {
+            return ShapeText(text, runs, direction, ref glyphs);
+        }
+
+        if (_cacheGeneration != _library.Generation || _cacheFonts != _library.Count)
+        {
+            _cache.Clear();
+            _cacheGeneration = _library.Generation;
+            _cacheFonts = _library.Count;
+        }
+
+        if (_cache.TryGet(text, runs[0], direction, ref glyphs, out int kept, out bool rightToLeft))
+        {
+            LastParagraphRtl = rightToLeft;
+            return kept;
+        }
+
+        int count = ShapeText(text, runs, direction, ref glyphs);
+        _cache.Add(text, runs[0], direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        return count;
+    }
+
+    private int ShapeText(
         ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
     {
         LastParagraphRtl = false;

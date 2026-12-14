@@ -397,6 +397,8 @@ public sealed class UiContext : ICompositorSink
 
     internal bool HasPostedEvents => _postedCount > 0;
 
+    internal int PostedEventCount => _postedCount;
+
     internal bool TryTakePostedEvent(out PlatformEvent platformEvent)
     {
         if (_postedCount == 0)

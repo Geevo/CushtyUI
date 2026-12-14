@@ -689,6 +689,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private readonly List<(double Due, TMsg Command)> _timersRun = [];
     private double _timerDue = double.PositiveInfinity;
     private double _renderDue = double.PositiveInfinity;
+    // The pace tick a render that asked for the next frame was made at, or -1: the next is made once it has moved on.
+    private long _nextFrameTick = -1;
 
     // A timer set from outside the app's renders: the inspector's, which the window it looks at sets as it changes.
     internal virtual double InnerTimerDue => double.PositiveInfinity;
@@ -1094,6 +1096,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 _invalid = true;
                 break;
             case PlatformEventKind.PresentationChanged:
+                // The frame a render that asked for the next one made is under way: the next is made now.
+                if (_nextFrameTick >= 0 && ui.PaceTick != _nextFrameTick)
+                {
+                    _nextFrameTick = -1;
+                    _invalid = true;
+                }
+
                 if (DevTools.IsEnabled && _inspector != null)
                 {
                     tree.RefreshHighlight(); // the outlined element scrolled or moved
@@ -2392,6 +2401,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _pacedInputStamp = 0;
     }
 
+    internal sealed override bool AwaitsNextFrame => _nextFrameTick >= 0;
+
     public sealed override double NextTimer(UiContext ui)
     {
         double due = Math.Min(Math.Min(_timerDue, _renderDue), Math.Min(InnerTimerDue, _tooltipDue));
@@ -3329,6 +3340,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         TakeTimers();
+        // A render that asked for the next frame is made again once this one's frame is under way, not as soon as it
+        // is done: made at once, they came as fast as the app's thread could make them, frames no one saw, a whole
+        // core used.
+        _nextFrameTick = _ui.NextFrameWanted ? ui.PaceTick : -1;
+        if (_ui.NextFrameWanted)
+        {
+            ui.WakeAfterNextPresent();
+        }
+
         if (DevTools.IsEnabled && _inspector != null)
         {
             Tree.RefreshHighlight();

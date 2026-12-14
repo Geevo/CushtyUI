@@ -37,6 +37,10 @@ public abstract class AppBase
     /// </summary>
     public virtual double NextTimer(UiContext ui) => double.PositiveInfinity;
 
+    // Whether a render asked for the next frame and waits for the one it made to be under way: a timer of a kind, so a
+    // headless host settling doesn't wait for it.
+    internal virtual bool AwaitsNextFrame => false;
+
     /// <summary>
     /// Whether a drag held at the edge of what scrolls is scrolling it, which goes on until the button is let go:
     /// a headless script holding a drag settles only until it starts.
