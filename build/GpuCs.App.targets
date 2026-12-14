@@ -30,13 +30,22 @@
   </PropertyGroup>
   <!-- The SDK's own pack, at the patched version, rather than a PackageReference to it: the SDK warns at publish
        about an explicit reference ("Delete explicit 'Microsoft.DotNet.ILCompiler' package reference"), which an app
-       can't remove as this file adds it, and a central package version isn't needed. -->
-  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsILCompilerVersion)' != ''">
-    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(GpuCsILCompilerVersion)" />
-  </ItemGroup>
-  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '' and '$(GpuCsILCompilerVersion)' != ''">
-    <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
-  </PropertyGroup>
+       can't remove as this file adds it, and a central package version isn't needed. Only raised, never lowered: SDK
+       10.0.401 brings 10.0.12, 11.0.101 brings 10.0.16 for net10. -->
+  <Target Name="GpuCsPatchedILCompiler" BeforeTargets="ProcessFrameworkReferences"
+          Condition="'$(PublishAot)' == 'true' and '$(GpuCsILCompilerVersion)' != ''">
+    <ItemGroup>
+      <_GpuCsOlderILCompiler Include="@(KnownILCompilerPack)"
+          Condition="'%(TargetFramework)' == '$(TargetFramework)'
+                     and $([MSBuild]::VersionLessThan('%(ILCompilerPackVersion)', '$(GpuCsILCompilerVersion)'))" />
+      <KnownILCompilerPack Condition="'%(TargetFramework)' == '$(TargetFramework)' and '@(_GpuCsOlderILCompiler)' != ''">
+        <ILCompilerPackVersion>$(GpuCsILCompilerVersion)</ILCompilerPackVersion>
+      </KnownILCompilerPack>
+    </ItemGroup>
+    <PropertyGroup Condition="'@(_GpuCsOlderILCompiler)' != '' and '$(RuntimeIdentifier)' != ''">
+      <RuntimeFrameworkVersion>$(GpuCsILCompilerVersion)</RuntimeFrameworkVersion>
+    </PropertyGroup>
+  </Target>
 
   <!-- Hot reload in a debug build that isn't being published, so dotnet watch, or an IDE's hot reload, patches a page
        and its windows render again (GpuCs.Desktop's HotReload). .NET 10's trimming targets turn off the runtime's
