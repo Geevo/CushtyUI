@@ -1639,7 +1639,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public ReadOnlySpan<float> Breakpoints => _app is IInspected inspected ? inspected.Breakpoints : [];
 
     /// <summary>
-    /// The last render's container queries (<c>Below</c>): how many there were, and their
+    /// The last render's container queries (<see cref="Element{TMsg}.Below"/>): how many there were, and their
     /// answers mixed together, which changes where a container's layout does.
     /// </summary>
     public (int Count, long Answers) ContainerAnswers =>
@@ -1724,7 +1724,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Double-clicks the middle of the element with this name (and role), scrolled into view as
-    /// <c>Click</c> does.
+    /// <see cref="Click(string, Role)"/> does.
     /// </summary>
     public SemanticNode DoubleClick(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {

@@ -3,7 +3,7 @@ using GpuCs.Imaging;
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned state of a <c>Select</c>: keep one instance per select and pass it on every render.
+/// App-owned state of a <see cref="Ui{TMsg}.Select"/>: keep one instance per select and pass it on every render.
 /// The element tree opens and closes the list itself (no message) and writes <see cref="Selected"/> when an
 /// option is picked, then delivers the select's message.
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class SelectState(int selected = 0)
     internal bool OpenedByKey;
 }
 
-/// <summary>One option of a <c>Select</c>: a label, optionally a second line and an icon.</summary>
+/// <summary>One option of a <see cref="Ui{TMsg}.Select"/>: a label, optionally a second line and an icon.</summary>
 public readonly record struct SelectOption(
     string Label,
     string? Secondary = null,

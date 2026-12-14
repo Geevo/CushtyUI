@@ -5,7 +5,7 @@ using GpuCs.Text;
 namespace GpuCs.UI;
 
 /// <summary>
-/// One command in a <c>CommandPalette</c>: its name, what taking it sends, and how it's shown and
+/// One command in a <see cref="Ui{TMsg}.CommandPalette"/>: its name, what taking it sends, and how it's shown and
 /// found.
 /// </summary>
 /// <param name="Name">What it's called and found by, "Toggle word wrap".</param>
@@ -28,7 +28,7 @@ public readonly record struct PaletteCommand<TMsg>(
     string? Detail = null);
 
 /// <summary>
-/// A <c>CommandPalette</c>'s look where an app's differs from gpu-cs's: each left unset is the
+/// A <see cref="Ui{TMsg}.CommandPalette"/>'s look where an app's differs from gpu-cs's: each left unset is the
 /// default. A palette's keys follow <see cref="Theme.KeyCaps"/>.
 /// </summary>
 public readonly record struct PaletteStyle
@@ -59,7 +59,7 @@ public readonly record struct PaletteStyle
 }
 
 /// <summary>
-/// What a <c>CommandPalette</c> calls what it lists, where it lists something other than commands
+/// What a <see cref="Ui{TMsg}.CommandPalette"/> calls what it lists, where it lists something other than commands
 /// (files, a document's headings): each left unset is the default.
 /// </summary>
 /// <example><c>new PaletteWords { Name = "Files", Search = "Search files", NoMatches = "No files match" }</c></example>
@@ -79,7 +79,7 @@ public readonly record struct PaletteWords
 }
 
 /// <summary>
-/// App-owned state of a <c>CommandPalette</c>: whether it's open, what's typed in it and the commands
+/// App-owned state of a <see cref="Ui{TMsg}.CommandPalette"/>: whether it's open, what's typed in it and the commands
 /// taken lately. Keep one per window. <see cref="Open"/> it from a command (a button, a shortcut such as Ctrl+Shift+P)
 /// and <see cref="Close"/> it from the palette's close message; taking a command closes it.
 /// </summary>

@@ -754,13 +754,13 @@ def write_optional(root):
     w("public readonly partial struct Element<TMsg>")
     w("{")
     for name, type_, _ in OPTIONAL:
-        w(f'    /// <summary>As <c>{name}</c> when <paramref name="value"/> has one; null leaves the')
+        w(f'    /// <summary>As <see cref="{name}({type_})"/> when <paramref name="value"/> has one; null leaves the')
         w("    /// element as it is.</summary>")
         w("    [SetsNothingForNone]")
         w(f"    public Element<TMsg> {name}({type_}? value) => value.HasValue ? {name}(value.Value) : this;")
         w("")
     for name in SWITCHES:
-        w(f'    /// <summary>As <c>{name}</c> when <paramref name="on"/> is true; false leaves the element')
+        w(f'    /// <summary>As <see cref="{name}()"/> when <paramref name="on"/> is true; false leaves the element')
         w("    /// as it is.</summary>")
         w("    [SetsNothingForNone]")
         w(f"    public Element<TMsg> {name}(bool on) => on ? {name}() : this;")

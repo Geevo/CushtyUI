@@ -10,7 +10,7 @@ public sealed record WindowOptions
     public bool Resizable { get; init; } = true;
     /// <summary>
     /// Who draws the frame: the system (title bar, borders, caption buttons), or the app
-    /// (<c>WindowFrame.Custom</c>), with <c>ui.TitleBar()</c> and <c>ui.WindowButtons()</c>. A custom frame
+    /// (<see cref="WindowFrame.Custom"/>), with <c>ui.TitleBar()</c> and <c>ui.WindowButtons()</c>. A custom frame
     /// still resizes from its edges.
     /// </summary>
     public GpuCs.Platform.WindowFrame Frame { get; init; }

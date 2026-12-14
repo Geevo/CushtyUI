@@ -2,7 +2,7 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-/// <summary>A column of a <c>Table</c>.</summary>
+/// <summary>A column of a <see cref="Ui{TMsg}.Table"/>.</summary>
 /// <param name="Header">The column's title.</param>
 /// <param name="Width">Its starting width in logical px (the user can drag it wider or narrower).</param>
 /// <param name="MinWidth">The narrowest the user can make it.</param>
@@ -21,7 +21,7 @@ public readonly record struct TableColumn(
     float Share = 0,
     string? Tooltip = null);
 
-/// <summary>What the user asked a <c>Table</c> for: read it in the table's message.</summary>
+/// <summary>What the user asked a <see cref="Ui{TMsg}.Table"/> for: read it in the table's message.</summary>
 public enum TableAction : byte
 {
     None,
@@ -78,7 +78,7 @@ public enum TableDensity : byte
 }
 
 /// <summary>
-/// App-owned state of a <c>Table</c>: keep one instance per table and pass it on every render. It holds
+/// App-owned state of a <see cref="Ui{TMsg}.Table"/>: keep one instance per table and pass it on every render. It holds
 /// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
 /// sorts or filters, it decides what stays selected).
 /// </summary>
@@ -227,7 +227,7 @@ public sealed class TableState
     /// A row's name, for type-ahead: with it set, letters typed on the table select the first row from the current one
     /// whose name starts with them (typed within a second of each other, ignoring case), scroll it into view and show
     /// what was typed in a bubble at the table's corner; the same letter again steps to the next name it starts, as in
-    /// a file manager. The row is in the table's order, as <c>TableRow</c> gets it. Null (the default): no
+    /// a file manager. The row is in the table's order, as <see cref="TableRow"/> gets it. Null (the default): no
     /// type-ahead.
     /// </summary>
     public Func<int, string>? TypeAhead { get; set; }

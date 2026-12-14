@@ -214,7 +214,7 @@ public sealed class UiContext : ICompositorSink
     public FrameStyle FrameStyle { get; internal set; } = FrameStyle.Current;
 
     /// <summary>
-    /// The app's icon (<c>DesktopOptions.Icon</c>) as an image, which a custom frame's title bar shows where the
+    /// The app's icon (<see cref="DesktopOptions.Icon"/>) as an image, which a custom frame's title bar shows where the
     /// desktop's does; null when the app gave none or it couldn't be read.
     /// </summary>
     public Imaging.ImageSource? AppIcon { get; internal set; }
@@ -224,8 +224,8 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>
     /// Where the window goes back to when restored, to save as the app closes and give to
-    /// <c>DesktopOptions.X</c>, <c>DesktopOptions.Width</c> and the rest next time, with
-    /// <see cref="IsMaximized"/> as <c>DesktopOptions.Maximized</c>: while it is maximized, the bounds it had
+    /// <see cref="DesktopOptions.X"/>, <see cref="DesktopOptions.Width"/> and the rest next time, with
+    /// <see cref="IsMaximized"/> as <see cref="DesktopOptions.Maximized"/>: while it is maximized, the bounds it had
     /// before; otherwise the bounds it has. Its position is null on Wayland.
     /// </summary>
     public WindowBounds RestoredBounds => WindowControls?.RestoredBounds ?? default;

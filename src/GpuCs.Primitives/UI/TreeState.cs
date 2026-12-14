@@ -3,7 +3,7 @@ using GpuCs.Imaging;
 namespace GpuCs.UI;
 
 /// <summary>
-/// One visible row of a <c>TreeView</c>: the app flattens its hierarchy into these, in order, leaving
+/// One visible row of a <see cref="Ui{TMsg}.TreeView"/>: the app flattens its hierarchy into these, in order, leaving
 /// out the children of closed nodes.
 /// </summary>
 /// <param name="Label">What the row says (and what typing finds it by).</param>
@@ -29,7 +29,7 @@ public readonly record struct TreeRow(
     string? Detail = null,
     ColorF? IconColor = null);
 
-/// <summary>What the user asked a <c>TreeView</c> for: read it in the tree's message.</summary>
+/// <summary>What the user asked a <see cref="Ui{TMsg}.TreeView"/> for: read it in the tree's message.</summary>
 public enum TreeAction : byte
 {
     None,
@@ -46,7 +46,7 @@ public enum TreeAction : byte
 }
 
 /// <summary>
-/// App-owned state of a <c>TreeView</c>: keep one instance per tree and pass it on every render. The
+/// App-owned state of a <see cref="Ui{TMsg}.TreeView"/>: keep one instance per tree and pass it on every render. The
 /// tree writes <see cref="Selected"/> and, with each message, <see cref="Action"/> and <see cref="Target"/>; the app
 /// opens and closes rows in its own data and flattens it again.
 /// </summary>

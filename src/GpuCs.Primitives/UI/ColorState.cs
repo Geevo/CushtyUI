@@ -3,7 +3,7 @@ using GpuCs.Text;
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned state of a <c>ColorField</c>: keep one instance per field and pass it on every render.
+/// App-owned state of a <see cref="Ui{TMsg}.ColorField"/>: keep one instance per field and pass it on every render.
 /// The colour is kept as hue, saturation and brightness (so the hue stays put while the colour is grey) and alpha.
 /// The tree opens and closes the picker itself and delivers the field's message whenever the colour changes.
 /// </summary>

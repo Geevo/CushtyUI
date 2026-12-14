@@ -27,7 +27,7 @@ public enum ComboEvent : byte
 }
 
 /// <summary>
-/// App-owned state of a <c>ComboBox</c>: keep one instance per field and pass it on every render
+/// App-owned state of a <see cref="Ui{TMsg}.ComboBox"/>: keep one instance per field and pass it on every render
 /// with the suggestions for its text, which the app filters. Typing delivers the field's message with
 /// <see cref="Event"/> <see cref="ComboEvent.Edited"/> and opens the list; Down and Up move through it while the
 /// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list, and with it
@@ -186,7 +186,7 @@ public class ComboState(bool mustMatch = false) : ICommitField
 }
 
 /// <summary>
-/// App-owned state of a <c>ChipField</c>: the chips, and the text being typed for the next one with
+/// App-owned state of a <see cref="Ui{TMsg}.ChipField"/>: the chips, and the text being typed for the next one with
 /// its suggestions (as <see cref="ComboState"/>). Enter, a comma or taking a suggestion makes the text a chip;
 /// Backspace in an empty text selects the last chip and again removes it; Left and Right move between chips.
 /// </summary>

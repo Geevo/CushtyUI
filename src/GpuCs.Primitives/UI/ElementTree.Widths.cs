@@ -27,7 +27,7 @@ public sealed partial class ElementTree<TMsg>
         _askedByPath.TryGetValue(path, out int node) && _nodes[node].HasRect ? _nodes[node].Rect.Width : float.NaN;
 
     /// <summary>
-    /// True if an element asked <c>Below</c> was laid out on the other side of a width it was
+    /// True if an element asked <see cref="Element{TMsg}.Below"/> was laid out on the other side of a width it was
     /// asked about than it answered: describe the window again before it's shown.
     /// </summary>
     public bool WidthQueriesStale

@@ -21,7 +21,7 @@ public enum ToastEvent : byte
 public readonly record struct Toast(int Id, string Text, NoticeKind Kind, string? Action, double Timeout);
 
 /// <summary>
-/// App-owned toasts for <c>Toasts</c>: keep one instance per window and pass it on every render.
+/// App-owned toasts for <see cref="Ui{TMsg}.Toasts"/>: keep one instance per window and pass it on every render.
 /// <see cref="Show"/> adds a toast; the element tree runs their timers (paused while the pointer is over the stack or
 /// the focus is in it), and each one that closes, times out or has its action pressed sets <see cref="Event"/> and
 /// <see cref="Target"/> and delivers the stack's message. Showing, closing and timing out allocate nothing once the

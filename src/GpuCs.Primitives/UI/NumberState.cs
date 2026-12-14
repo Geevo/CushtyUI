@@ -11,7 +11,7 @@ internal interface ICommitField
 }
 
 /// <summary>
-/// App-owned state of a <c>NumberField</c>: keep one instance per field and pass it on every render.
+/// App-owned state of a <see cref="Ui{TMsg}.NumberField"/>: keep one instance per field and pass it on every render.
 /// The text being typed is the field's own (<see cref="Editor"/>); the tree reads it into <see cref="Value"/> when
 /// editing ends (Enter, or focus leaving the field), or when it steps, and delivers the field's message if the value
 /// changed.

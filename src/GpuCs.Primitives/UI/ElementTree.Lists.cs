@@ -312,7 +312,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// Keys on a focused tree or table (see <c>TreeView</c> and <c>Table</c>). Returns
+    /// Keys on a focused tree or table (see <see cref="Ui{TMsg}.TreeView"/> and <see cref="Ui{TMsg}.Table"/>). Returns
     /// true if a list took the key; <paramref name="send"/> and its message when the app should hear about it.
     /// </summary>
     public bool ListKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)

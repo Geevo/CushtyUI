@@ -84,7 +84,7 @@ internal sealed unsafe class TransferRing : IDisposable
     }
 
     /// <summary>
-    /// Stages a 2D pixel sub-rect from <paramref name="pixels"/> (row stride <c>sourceRowBytes</c>)
+    /// Stages a 2D pixel sub-rect from <paramref name="pixels"/> (row stride <paramref name="sourceRowBytes"/>)
     /// with 512-byte offset alignment and 256-byte row pitch (D3D12 optimal; zero driver temp copy).
     /// </summary>
     public uint StageTextureRect(

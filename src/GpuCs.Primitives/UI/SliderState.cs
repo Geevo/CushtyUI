@@ -1,7 +1,7 @@
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned value of a <c>Slider</c>: keep one instance per slider and pass it on
+/// App-owned value of a <see cref="Ui{TMsg}.Slider"/>: keep one instance per slider and pass it on
 /// every render. The element tree writes <see cref="Value"/> as the user drags or presses keys.
 /// </summary>
 public sealed class SliderState

@@ -668,8 +668,8 @@ public static class DesktopHost
         or PlatformEventKind.DropComplete;
 
     /// <summary>
-    /// The window is <c>pixelWidth</c> by <c>pixelHeight</c>, its surface that and
-    /// <c>inset</c> round it.
+    /// The window is <paramref name="pixelWidth"/> by <paramref name="pixelHeight"/>, its surface that and
+    /// <paramref name="inset"/> round it.
     /// </summary>
     /// <summary>Whether a resize or expose is of the size the window's last frame already has.</summary>
     internal static bool ShownAlready(in PlatformEvent platformEvent, (int Width, int Height) presented)

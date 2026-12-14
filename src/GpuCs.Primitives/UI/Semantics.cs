@@ -473,7 +473,7 @@ public static class Semantics
     }
 
     /// <summary>
-    /// <c>Dump</c> with each run of three or more hidden siblings (rows
+    /// <see cref="Dump(IReadOnlyList{SemanticNode})"/> with each run of three or more hidden siblings (rows
     /// scrolled off screen, a closed page's parts) as its first, in full, and one line naming the rest:
     /// <c>… 24 more hidden: "Row 3", "Row 4", … "Row 26"</c>. A scrolled list's off-screen rows were most of a page's
     /// dump.
