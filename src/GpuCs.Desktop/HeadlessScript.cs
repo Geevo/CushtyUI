@@ -89,7 +89,8 @@ public static class HeadlessScript
           motion reduced | full         change the system's reduced motion setting
           capture | shot <file.png> ["name" [role]] [pad=N]
                                         render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0);
-                                        with an element, scrolled into view and cut to it and 24 px (or N) around
+                                        with an element, scrolled into view and cut to it and 24 px (or N) around;
+                                        a click settles first, so a transition shows finished: film shows it running
           film <file.png> <seconds> ["name" [role]] [pad=N]
                                         render every frame of the next seconds into one sheet, left to right then
                                         down, cut to the element and 24 px (or N) around it; after click or key

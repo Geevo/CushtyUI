@@ -94,7 +94,8 @@ kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0
 A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it: `shot c.png "Ingredients" group`. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
 `typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
-`expect "Refund order" gone`; `advance 0.5` moves the clock (a toast timing out). With a dialog open, a name
+`expect "Refund order" gone`; `advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
+it settles to; a transition as it runs is `click "Reader" tab nosettle; film t.png 0.45`, every frame in one sheet. With a dialog open, a name
 means the dialog's element (`click "Refund" button`).
 
 ## What there is
