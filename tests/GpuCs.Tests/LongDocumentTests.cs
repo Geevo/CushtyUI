@@ -15,7 +15,7 @@ public class LongDocumentTests
         using FontLibrary fonts = Headless.BundledFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
         var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true };
-        string text = string.Join("\n", Enumerable.Range(0, 1000).Select(i => $"line {i} of the document"));
+        string text = string.Join("\n", Enumerable.Range(0, 1000).Select(line => $"line {line} of the document"));
         var layout = new TextLayout();
         layout.Layout(shaper, text, style, 300);
         await Assert.That(layout.ShapedLast).IsEqualTo(1000);
@@ -79,7 +79,7 @@ public class LongDocumentTests
     public async Task ALongFieldSendsTheLinesNearWhatIsShown()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        string source = string.Join("\n", Enumerable.Range(0, 3000).Select(i => $"line {i} of a long document"));
+        string source = string.Join("\n", Enumerable.Range(0, 3000).Select(line => $"line {line} of a long document"));
         var code = new TextEditor() { Multiline = true };
         code.SetText(source);
         var app = new SceneApp(ui =>

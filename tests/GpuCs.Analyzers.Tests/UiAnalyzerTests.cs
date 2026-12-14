@@ -529,6 +529,77 @@ public class UiAnalyzerTests
         await Assert.That(found014[1]).StartsWith("LoadSessions starts async work in the constructor");
     }
 
+    // GPUCS015: waiting on a task, which hangs the window when an await inside the task needs the app thread to
+    // carry on, as an app's signer store's file write did; in a page or in a class it calls. A task awaited or checked
+    // as finished first, one waited on in a lambda (Run's work) or made by Task.Run, and Main are left alone.
+    [Test]
+    public async Task WaitingOnATaskIsFound()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
+            private sealed class TrustPage : ComponentView<M>
+            {
+                private System.Threading.Tasks.Task<int> _count = System.Threading.Tasks.Task.FromResult(1);
+
+                private void Trust()
+                {
+                    WriteAsync().Wait();
+                    WriteAsync().GetAwaiter().GetResult();
+                    int count = _count.Result;
+                    System.Threading.Tasks.Task.WaitAll(WriteAsync());
+                    if (_count.IsCompleted)
+                    {
+                        count += _count.Result;
+                    }
+
+                    _ = System.Threading.Tasks.Task.Run(() => WriteAsync().Wait());
+                }
+
+                private async System.Threading.Tasks.Task Gather()
+                {
+                    System.Threading.Tasks.Task<int> first = ReadAsync();
+                    await System.Threading.Tasks.Task.WhenAll(first, _count);
+                    int sum = first.Result + _count.Result;
+                }
+
+                private System.Threading.Tasks.Task WriteAsync() => System.Threading.Tasks.Task.CompletedTask;
+
+                private System.Threading.Tasks.Task<int> ReadAsync() => System.Threading.Tasks.Task.FromResult(1);
+
+                protected override void Render()
+                {
+                }
+            }
+
+            private sealed class SignerStore
+            {
+                public int Read() => System.Threading.Tasks.Task.FromResult(1).Result;
+
+                public void Save() => System.Threading.Tasks.Task.Run(static () => { }).Wait();
+
+                public bool Flush()
+                {
+                    System.Threading.Tasks.Task writing = System.Threading.Tasks.Task.Run(static () => { });
+                    return writing.Wait(1000);
+                }
+
+                public static void Main() => System.Threading.Tasks.Task.Delay(1).Wait();
+            }
+            """);
+
+        string[] found015 = [.. found
+            .Where(diagnostic => diagnostic.Id == "GPUCS015")
+            .Select(diagnostic => diagnostic.GetMessage().Split(" waits on a task")[0])
+            .Order(StringComparer.Ordinal)];
+        await Assert.That(found015).IsEquivalentTo((string[])
+        [
+            "System.Threading.Tasks.Task.FromResult(1).Result",
+            "System.Threading.Tasks.Task.WaitAll(WriteAsync())",
+            "WriteAsync().GetAwaiter().GetResult()",
+            "WriteAsync().Wait()",
+            "_count.Result",
+        ]);
+    }
+
     // GPUCS012: a container kept in an Element local can't go in the using that closes it and has no RowsOnScreen.
     // Passing one where an element is asked for, or returning one after its using, is what the conversion is for.
     [Test]

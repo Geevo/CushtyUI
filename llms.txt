@@ -220,7 +220,8 @@ means the dialog's element (`click "Refund" button`).
 - Work that waits: a `[Command] async void Refresh()` carries on on the app thread after each `await` and the
   window renders after it. The first load goes in `protected override async void Started(UiContext ui)`, which runs
   once before the first render as a command does, never in the constructor (GPUCS014), where an await carries on on
-  the thread pool. A stream that never ends (a server's events) runs on a task of its own,
+  the thread pool. Never wait on a task on the app thread (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`), in a
+  page or a class it calls: its await waits for the thread the wait holds and the window hangs (GPUCS015); await it. A stream that never ends (a server's events) runs on a task of its own,
   `_ = Task.Run(() => ReadEvents())`, that hands what comes to the app with `Post(EventCommand(item))`, safe from
   any thread; a headless `wait "Reply" 5` lets real time pass for it.
 - Files and popups: `ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },

@@ -54,7 +54,7 @@ public class VectorPathLifetimeTests
         Collect();
         await Assert.That(ids.Count(id => VectorPath.Find(id) != null)).IsEqualTo(0);
         // its parsed layers too (all but the line, the same in every diagram, which another diagram's test may hold)
-        await Assert.That(layers.Where((_, i) => i % 2 == 0).Count(id => VectorPath.Find(id) != null)).IsEqualTo(0);
+        await Assert.That(layers.Where((_, at) => at % 2 == 0).Count(id => VectorPath.Find(id) != null)).IsEqualTo(0);
     }
 
     // Parse remembers what it made while anything holds it: the same data gives the same path, so it can be called

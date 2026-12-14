@@ -38,7 +38,7 @@
   </PropertyGroup>
 
   <!-- gpu-cs's analyzers and generator (src/GpuCs.Analyzers): mistakes in UI code found as it is typed, GPUCS001 to
-       GPUCS010, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
+       GPUCS015, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
        GpuCsAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>GPUCS002</NoWarn> or an
        .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. -->
   <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
@@ -46,7 +46,7 @@
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <PropertyGroup Condition="'$(GpuCsAnalyzers)' == 'false'">
-    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS009;GPUCS010;GPUCS011;GPUCS012;GPUCS013</NoWarn>
+    <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS009;GPUCS010;GPUCS011;GPUCS012;GPUCS013;GPUCS014;GPUCS015</NoWarn>
   </PropertyGroup>
 
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find

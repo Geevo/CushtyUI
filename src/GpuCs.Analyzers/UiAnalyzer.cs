@@ -90,6 +90,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "render reads; start it in Started(ui), which runs as a command does",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS014");
 
+    public static readonly DiagnosticDescriptor WaitsOnTask = new(
+        "GPUCS015", "Waiting on a task on the app thread",
+        "{0} waits on a task, holding the app thread until it finishes, and an await in the task carries on on the app "
+            + "thread, so neither goes on and the window hangs; await it in an async command, or Run(...) it with a "
+            + "command for its result",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS015");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         StringEachRender,
@@ -104,6 +111,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         ContainerAsElement,
         CommandTakesContext,
         WorkInConstructor,
+        WaitsOnTask,
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -151,6 +159,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
             start.RegisterOperationAction(context => StartedInConstructor(context, types), OperationKind.Invocation);
+            start.RegisterOperationAction(
+                Waits, OperationKind.Invocation, OperationKind.PropertyReference);
             INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
             INamedTypeSymbol? uiContext = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiContext");
             if (command != null && uiContext != null)
@@ -1093,7 +1103,127 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool IsAwaitable(ITypeSymbol type) =>
+    // GPUCS015: waiting on a task, task.Result, task.Wait(), task.GetAwaiter().GetResult() or Task.WaitAll, anywhere
+    // in an app, as a page's command reaches a helper class's code too (an app's trust command hung in a file write
+    // its signer store waited on). The app thread is its synchronisation context, so an await in the task waits for
+    // the thread the wait holds. Left alone: Main and top-level statements, before the window has an app thread; a
+    // wait in a lambda or local function (Run's work, on the thread pool); one on Task.Run(...), whose work starts on
+    // the thread pool; and one on a task the method awaited or checked IsCompleted on before, as after
+    // await Task.WhenAll(first, second).
+    private static void Waits(OperationAnalysisContext context)
+    {
+        if (context.ContainingSymbol is IMethodSymbol { Name: "Main" or "<Main>$", IsStatic: true })
+        {
+            return;
+        }
+
+        IOperation operation = context.Operation;
+        IOperation? task = operation switch
+        {
+            IPropertyReferenceOperation { Property.Name: "Result", Instance: { } instance }
+                when IsAwaitable(instance.Type) => instance,
+            IInvocationOperation { TargetMethod.Name: "Wait", Instance: { } instance }
+                when IsAwaitable(instance.Type) => instance,
+            IInvocationOperation
+            {
+                TargetMethod.Name: "GetResult",
+                Instance: IInvocationOperation { TargetMethod.Name: "GetAwaiter", Instance: { } instance },
+            } when IsAwaitable(instance.Type) => instance,
+            IInvocationOperation { TargetMethod: { Name: "WaitAll" or "WaitAny", IsStatic: true } method }
+                when method.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task" => operation,
+            _ => null,
+        };
+        if (task == null || InLambda(operation) || IsTaskRun(Unwrap(task)))
+        {
+            return;
+        }
+
+        ISymbol? waited = Referenced(Unwrap(task));
+        if (waited != null && (FinishedBefore(operation, waited) || HoldsTaskRun(operation, waited)))
+        {
+            return;
+        }
+
+        context.ReportDiagnostic(
+            Diagnostic.Create(WaitsOnTask, operation.Syntax.GetLocation(), operation.Syntax.ToString()));
+    }
+
+    private static bool IsTaskRun(IOperation task) =>
+        task is IInvocationOperation { TargetMethod: { Name: "Run", IsStatic: true } run }
+            && run.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task";
+
+    // Whether the task is a local made by Task.Run: Task writing = Task.Run(...); then writing.Wait(timeout).
+    private static bool HoldsTaskRun(IOperation wait, ISymbol task) =>
+        task is ILocalSymbol
+            && Root(wait).Descendants().Any(operation => operation is IVariableDeclaratorOperation declarator
+                && SymbolEqualityComparer.Default.Equals(declarator.Symbol, task)
+                && declarator.Initializer?.Value is { } value
+                && IsTaskRun(Unwrap(value)));
+
+    private static IOperation Root(IOperation operation)
+    {
+        while (operation.Parent != null)
+        {
+            operation = operation.Parent;
+        }
+
+        return operation;
+    }
+
+    private static bool InLambda(IOperation operation)
+    {
+        for (IOperation? at = operation.Parent; at != null; at = at.Parent)
+        {
+            if (at is IAnonymousFunctionOperation or ILocalFunctionOperation)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static ISymbol? Referenced(IOperation operation) => operation switch
+    {
+        ILocalReferenceOperation local => local.Local,
+        IFieldReferenceOperation field => field.Field,
+        IParameterReferenceOperation parameter => parameter.Parameter,
+        IPropertyReferenceOperation property => property.Property,
+        _ => null,
+    };
+
+    // Whether the method awaits the task, alone or among others, or reads its IsCompleted, before the wait.
+    private static bool FinishedBefore(IOperation wait, ISymbol task)
+    {
+        int at = wait.Syntax.SpanStart;
+        foreach (IOperation operation in Root(wait).Descendants())
+        {
+            if (operation.Syntax.SpanStart >= at)
+            {
+                continue;
+            }
+
+            bool finished = operation switch
+            {
+                IAwaitOperation awaited => Mentions(awaited.Operation, task),
+                IPropertyReferenceOperation { Property.Name: "IsCompleted" or "IsCompletedSuccessfully" } done =>
+                    done.Instance != null && Mentions(done.Instance, task),
+                _ => false,
+            };
+            if (finished)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Mentions(IOperation operation, ISymbol symbol) =>
+        SymbolEqualityComparer.Default.Equals(Referenced(Unwrap(operation)), symbol)
+            || operation.Descendants().Any(inner => SymbolEqualityComparer.Default.Equals(Referenced(inner), symbol));
+
+    private static bool IsAwaitable(ITypeSymbol? type) =>
         type is INamedTypeSymbol { Name: "Task" or "ValueTask" } named
             && named.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks";
 
