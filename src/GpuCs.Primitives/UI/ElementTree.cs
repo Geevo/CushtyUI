@@ -211,6 +211,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public float WrapCross;         // and the depth of its lines measured at that length
         public bool HasSentCaret;       // caret + decorations sent for the current focus
         public Vector3 SentCaret;
+        public bool SentCaretHidden;    // sent with no caret drawn, as the field was read-only
         public Vector3 SentInputAnchor; // where the IME's candidates go: the composition's start, else the caret
         public bool HasRichLink;       // a rich-text editor given a link message
         public int SentEditVersion, SentEditTextVersion;
@@ -6925,7 +6926,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.HasSentCaret
             && node.SentEditVersion == editor.Version
             && node.SentEditTextVersion == node.TextVersion
-            && node.SentEditBox == box)
+            && node.SentEditBox == box
+            && node.SentCaretHidden == node.ReadOnly)
         {
             return;
         }
@@ -6938,8 +6940,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         var caretRect = new Vector3(originX + caretX, originY + lineTop, lineHeight);
-        // also restarts the blink
-        Send(CompositorCommand.Caret(index + 1, caretRect.X, caretRect.Y, caretRect.Z, _now));
+        // Also restarts the blink. A read-only field draws none, as nothing typed goes there: its caret still moves
+        // with the keys, scrolling what's shown and ending a Shift selection, as in a browser's read-only field.
+        float drawnHeight = node.ReadOnly ? 0 : caretRect.Z;
+        Send(CompositorCommand.Caret(index + 1, caretRect.X, caretRect.Y, drawnHeight, _now));
         Send(CompositorCommand.ClearDecorations(index + 1, _now));
         if (!editor.Preedit.IsEmpty)
         {
@@ -6991,6 +6995,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.HasSentCaret = true;
         node.SentCaret = caretRect;
+        node.SentCaretHidden = node.ReadOnly;
         node.SentInputAnchor = caretRect;
         if (!editor.Preedit.IsEmpty)
         {

@@ -107,4 +107,39 @@ public class ReadOnlyTests
         await Assert.That(code.Caret).IsEqualTo(text.Length);
         await Assert.That(host.Check()).IsEmpty();
     }
+
+    // A read-only field drew a blinking caret where nothing typed could go. It draws none, clicked or moved by the
+    // keys, its selection still drawn; made editable again, it draws one.
+    [Test]
+    public async Task AReadOnlyFieldDrawsNoCaret()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var notes = new TextEditor();
+        notes.SetText("Read me, don't write me");
+        bool readOnly = true;
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(16);
+            ui.TextField(notes, "Notes").Width(300).Label("Notes").ReadOnly(readOnly);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 120, Fonts = fonts });
+        host.Settle();
+        SemanticNode field = host.Find("Notes", Role.TextField);
+        host.Click(field.Bounds.X + 40, field.Bounds.Center.Y);
+        host.Settle();
+        await Assert.That(app.Tree.FocusedVisualId).IsEqualTo(field.VisualId);
+        await Assert.That(host.Compositor.TryGetCaret(out _, out _)).IsFalse();
+
+        host.Key(Keys.End, KeyModifiers.Shift);
+        host.Settle();
+        await Assert.That(notes.HasSelection).IsTrue();
+        await Assert.That(host.Compositor.TryGetCaret(out _, out _)).IsFalse();
+        await Assert.That(host.Compositor.DecorationCount(field.VisualId)).IsGreaterThan(0);
+
+        readOnly = false;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Compositor.TryGetCaret(out int shown, out _)).IsTrue();
+        await Assert.That(shown).IsEqualTo(field.VisualId);
+    }
 }
