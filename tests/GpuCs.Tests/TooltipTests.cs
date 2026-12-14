@@ -1,6 +1,7 @@
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Desktop;
+using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Scene;
@@ -93,6 +94,105 @@ public class TooltipTests
             .Within(0.5f);
         await Assert.That(bubble.Y).IsLessThan(card.Bottom);
         await Assert.That(bubble.X).IsEqualTo(pointerX).Within(0.5f);
+    }
+
+    [Test]
+    public async Task AnImageTooltipShowsItsPictureFittedOverItsCaptionAfterTheDelay()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ThumbnailApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF entry = host.Find("cat.png").Bounds;
+        host.PointerMove(entry.X + 10, entry.Y + 10);
+        host.Advance(app.TooltipDelay / 2);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
+
+        host.Advance(app.TooltipDelay);
+        RectF bubble = host.Find("cat.png", Role.Tooltip).Bounds;
+        RectF picture = app.AppTree.LayoutRect(app.AppTree.ChildAt(Bubble(app), 0));
+        await Assert.That(picture.Width).IsEqualTo(160); // 320 by 160 fitted in the 160 px square
+        await Assert.That(picture.Height).IsEqualTo(80);
+        await Assert.That(bubble.Y).IsGreaterThan(entry.Bottom); // below the entry, the caption under the picture
+        await Assert.That(bubble.Bottom).IsGreaterThan(picture.Bottom + 10);
+    }
+
+    [Test]
+    public async Task AnImageTooltipWithNoCaptionIsThePictureAloneAndAPressHidesIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ThumbnailApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF entry = host.Find("dog.png").Bounds;
+        host.PointerMove(entry.X + 10, entry.Y + 10);
+        host.Advance(1);
+        await Assert.That(app.RenderStats.TooltipShownFor).IsGreaterThan(0);
+        RectF bubble = app.AppTree.LayoutRect(Bubble(app));
+        RectF picture = app.AppTree.LayoutRect(app.AppTree.ChildAt(Bubble(app), 0));
+        await Assert.That(picture.Width).IsEqualTo(60); // 60 by 120, its 120 px square set by the call
+        await Assert.That(picture.Height).IsEqualTo(120);
+        await Assert.That(bubble.Height).IsLessThan(picture.Height + 20);
+
+        host.Click(entry.X + 10, entry.Y + 10);
+        host.Settle();
+        await Assert.That(app.RenderStats.TooltipShownFor).IsEqualTo(-1);
+    }
+
+    [Test]
+    public async Task AnImageTooltipAtTheWindowsEdgeStaysInside()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ThumbnailApp { AtTheCorner = true };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        RectF entry = host.Find("cat.png").Bounds;
+        host.PointerMove(entry.Right - 4, entry.Y + 10);
+        host.Advance(1);
+        RectF bubble = host.Find("cat.png", Role.Tooltip).Bounds;
+        await Assert.That(bubble.Right).IsLessThanOrEqualTo(600);
+        await Assert.That(bubble.Bottom).IsLessThanOrEqualTo(entry.Y); // no room below: above the entry
+        await Assert.That(bubble.Y).IsGreaterThanOrEqualTo(0);
+    }
+
+    // The bubble, the last of the root's children: UiApp adds it after the page.
+    private static int Bubble(ThumbnailApp app)
+    {
+        int last = -1;
+        for (int index = 0; app.AppTree.ChildAt(ElementTree<Msg>.RootVisualId, index) is int child && child > 0;
+            index++)
+        {
+            last = child;
+        }
+
+        return last;
+    }
+
+    // Two image files' entries, as an editor's file list shows them: one captioned, one with a smaller square.
+    private sealed class ThumbnailApp : ComponentApp<Msg>
+    {
+        private readonly ImageSource _cat = ImageSource.FromPixels(320, 160, new byte[320 * 160 * 4]);
+        private readonly ImageSource _dog = ImageSource.FromPixels(60, 120, new byte[60 * 120 * 4]);
+
+        public bool AtTheCorner { get; init; }
+
+        public ElementTree<Msg> AppTree => Tree;
+
+        protected override void Render()
+        {
+            Root.Pad(20).Gap(8);
+            if (AtTheCorner)
+            {
+                Root.ItemsEnd().Justify(Justify.End);
+            }
+
+            Text("cat.png", id: 1).TooltipImage(_cat).Tooltip("cat.png");
+            Text("dog.png", id: 2).TooltipImage(_dog, 120);
+        }
+
+        protected override void Update(UiContext ui, Msg message)
+        {
+        }
     }
 
     private sealed class TallCardApp : ComponentApp<Msg>

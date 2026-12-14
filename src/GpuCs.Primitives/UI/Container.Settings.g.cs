@@ -1086,6 +1086,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Superscript()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Superscript()
+    {
+        _element.Superscript();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Subscript()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Subscript()
+    {
+        _element.Subscript();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Selectable(bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Selectable(bool on = true)
@@ -1323,6 +1339,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> TextMarks(IReadOnlyList<TextMark>? marks)
     {
         _element.TextMarks(marks);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.TextMatches(IReadOnlyList{TextMatch}?, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TextMatches(IReadOnlyList<TextMatch>? matches, int current = -1)
+    {
+        _element.TextMatches(matches, current);
         return this;
     }
 
@@ -1594,6 +1618,15 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.ReadOnly(bool)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ReadOnly(bool readOnly = true)
+    {
+        _element.ReadOnly(readOnly);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Busy(bool)"/>
     [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1616,6 +1649,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Tooltip(string? text)
     {
         _element.Tooltip(text);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.TooltipImage(ImageSource?, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TooltipImage(ImageSource? image, float size = 160)
+    {
+        _element.TooltipImage(image, size);
         return this;
     }
 

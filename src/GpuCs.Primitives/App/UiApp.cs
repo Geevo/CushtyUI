@@ -50,6 +50,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // Tooltips: the element under the pointer that has one, when its bubble is due, and the one shown.
     private int _tooltipOwner = -1;
     private string? _tooltipText;
+    private ImageSource? _tooltipImage;
     private System.Numerics.Vector2 _tooltipAt; // where the pointer rested as it showed: the bubble goes by it
     private double _tooltipDue = double.PositiveInfinity, _tooltipHiddenAt = double.NegativeInfinity;
 
@@ -1995,6 +1996,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         RenderStats.TooltipShownFor = -1;
         _tooltipText = null;
+        _tooltipImage = null;
         _tooltipHiddenAt = ui.Now;
         _invalid = true;
     }
@@ -2430,10 +2432,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         if (ui.Now >= _tooltipDue)
         {
             _tooltipDue = double.PositiveInfinity;
-            if (Tree.TooltipOwnerVisualId == _tooltipOwner && Tree.TooltipText is { } text)
+            if (Tree.TooltipOwnerVisualId == _tooltipOwner && (Tree.TooltipText != null || Tree.TooltipImage != null))
             {
                 RenderStats.TooltipShownFor = _tooltipOwner;
-                _tooltipText = text;
+                _tooltipText = Tree.TooltipText;
+                _tooltipImage = Tree.TooltipImage;
                 _tooltipAt = new System.Numerics.Vector2(_pointerX, _pointerY);
                 _invalid = true;
             }
@@ -3248,7 +3251,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             RenderStats.AppRenderAllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - renderBefore;
             if (RenderStats.TooltipShownFor > 0)
             {
-                _ui.TooltipBubble(_tooltipText!, RenderStats.TooltipShownFor, _tooltipAt, Tree.TooltipShortcut);
+                _ui.TooltipBubble(_tooltipText, _tooltipImage, Tree.TooltipImageSize, RenderStats.TooltipShownFor,
+                    _tooltipAt, Tree.TooltipShortcut);
             }
 
             if (Tree.MiddleScrolling)
@@ -3261,14 +3265,17 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             {
                 RenderStats.TooltipShownFor = -1;
                 _tooltipText = null;
+                _tooltipImage = null;
                 continue;
             }
 
-            // The owner's tooltip says something else now, or nothing: the bubble was described with the old text.
-            if (RenderStats.TooltipShownFor > 0 && Tree.TooltipText != _tooltipText)
+            // The owner's tooltip says or shows something else now, or nothing: the bubble was described with the old.
+            if (RenderStats.TooltipShownFor > 0
+                && (Tree.TooltipText != _tooltipText || Tree.TooltipImage != _tooltipImage))
             {
                 _tooltipText = Tree.TooltipText;
-                if (_tooltipText == null)
+                _tooltipImage = Tree.TooltipImage;
+                if (_tooltipText == null && _tooltipImage == null)
                 {
                     RenderStats.TooltipShownFor = -1;
                 }

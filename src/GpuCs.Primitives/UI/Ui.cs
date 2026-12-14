@@ -80,6 +80,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool HasDismiss;
     public TMsg Dismiss;
     public string? Tooltip;
+    public ImageSource? TooltipImage;
+    public float TooltipImageSize;
     public SelectState? Select;     // a Select's button, list or option (SelectPart says which); Click holds its
                                     // message
     public SelectPart SelectPart;
@@ -1277,7 +1279,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// element, just below the pointer. <c>UiApp</c> adds it at the root after <c>Render</c> when a <c>Tooltip</c>
     /// is due.
     /// </summary>
-    internal void TooltipBubble(string text, int anchorVisualId, Vector2 pointer, KeyChord keys = default)
+    internal void TooltipBubble(string? text, ImageSource? image, float imageSize, int anchorVisualId, Vector2 pointer,
+        KeyChord keys = default)
     {
         Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).PadX(8).PadY(5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
@@ -1289,12 +1292,17 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.Role = Role.Tooltip;
         using (Open(element))
         {
+            if (image != null)
+            {
+                TooltipPicture(image, imageSize, text != null);
+            }
+
             // The keys of the element's Shortcut after what it does, as a desktop's tooltips name them.
-            if (keys.IsNone)
+            if (text != null && keys.IsNone)
             {
                 Text(text).FontSize(Theme.FontSize - 1).TextColor(Theme.TooltipText).Wrap();
             }
-            else
+            else if (text != null)
             {
                 using (Open(BoxCore().Direction(Axis.Row).Gap(8).AlignItems(Align.Center)))
                 {
@@ -1306,6 +1314,32 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     internal const string TooltipKey = "gpu-cs.tooltip";
+
+    // A tooltip's picture, fitted in a square of `size` with its aspect kept (the square itself until it has loaded),
+    // over the caption if there is one.
+    private void TooltipPicture(ImageSource image, float size, bool captioned)
+    {
+        Vector2 natural = image.Size;
+        float width = size;
+        float height = size;
+        if (natural.X > 0 && natural.Y > 0)
+        {
+            float scale = MathF.Min(size / natural.X, size / natural.Y);
+            width = MathF.Round(natural.X * scale);
+            height = MathF.Round(natural.Y * scale);
+        }
+
+        Element<TMsg> picture = ImageCore(image).Size(width, height).Fit(ImageFit.Contain).Radius(4)
+            .Role(Role.Decoration);
+        if (captioned)
+        {
+            picture.Margin(new Edges(Top: 3, Bottom: 4));
+        }
+        else
+        {
+            picture.Margin(new Edges(Top: 3, Bottom: 3));
+        }
+    }
 
     /// <summary>
     /// The mark where the middle button went down to scroll, <paramref name="origin"/>: a disc with arrows along the
@@ -4414,6 +4448,19 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Tooltip(string? text)
     {
         Desc.Tooltip = text;
+        return this;
+    }
+
+    /// <summary>
+    /// A picture shown in the tooltip bubble, fitted in a <paramref name="size"/> px square with its aspect kept, a
+    /// <c>Tooltip</c> text as its caption: an image file's thumbnail, <c>.TooltipImage(_thumb).Tooltip("cat.png")</c>.
+    /// It shows, moves and hides as a text tooltip does; null for none. The picture is decoration: the caption, if
+    /// any, is the element's description. <paramref name="image"/> is app state, made once and kept.
+    /// </summary>
+    public Element<TMsg> TooltipImage(ImageSource? image, float size = 160)
+    {
+        Desc.TooltipImage = image;
+        Desc.TooltipImageSize = size;
         return this;
     }
 

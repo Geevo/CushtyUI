@@ -172,6 +172,8 @@ means the dialog's element (`click "Refund" button`).
 - A look for a state, chained, with no re-render: `.HoverFill(Colors.Hover)`, `.HoverTextColor(Colors.Accent)`,
   `.HoverBorder(Colors.Accent)`, `.PressedFill(Colors.Pressed)`, `.PressedTextColor(...)`, and on a drop target
   `.DragOverFill(lit).DragOverBorder(litBorder)`, where `ColorF? lit` is null unless the drag is one it takes.
+- A thumbnail on hover: `.TooltipImage(_thumb).Tooltip("cat.png")`, the picture fitted in a 160 px square
+  (`.TooltipImage(_thumb, 120)`) over its caption, `_thumb` an `ImageSource` kept in a field.
 - Drags from other apps: `.OnFileDrop(DropCommand)` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
   in the command;
   `OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand)` for a hint while one is over the window, and

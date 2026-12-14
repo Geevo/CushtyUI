@@ -446,6 +446,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg[] _moves = new TMsg[256];
     private TMsg[] _fileDrops = new TMsg[256];
     private string?[] _tooltips = new string?[256];
+    private ImageSource?[] _tooltipImages = new ImageSource?[256];
+    private float[] _tooltipImageSizes = new float[256];
     private SelectState?[] _selects = new SelectState?[256];
     private object?[] _controls = new object?[256]; // a splitter's, tree's or table's state, on each of its parts
     private string?[] _labels = new string?[256];
@@ -1156,6 +1158,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             _tooltips[index] = desc.Tooltip;
+            _tooltipImages[index] = desc.TooltipImage;
+            _tooltipImageSizes[index] = desc.TooltipImageSize;
             _selects[index] = desc.Select;
             _controls[index] = desc.Control;
             node.Part = desc.Part;
@@ -1877,6 +1881,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _moves, size);
         Array.Resize(ref _fileDrops, size);
         Array.Resize(ref _tooltips, size);
+        Array.Resize(ref _tooltipImages, size);
+        Array.Resize(ref _tooltipImageSizes, size);
         Array.Resize(ref _inputs, size);
         Array.Resize(ref _selects, size);
         Array.Resize(ref _controls, size);
@@ -1915,6 +1921,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.AnchorNode = -1;
         _editors[index] = null;
         _tooltips[index] = null;
+        _tooltipImages[index] = null;
         _inputs[index] = default;
         _selects[index] = null;
         _controls[index] = null;
@@ -2290,6 +2297,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _editors[index] = null;
         _tooltips[index] = null;
+        _tooltipImages[index] = null;
         if (node.HasInput)
         {
             _inputs[index] = default;
@@ -8964,7 +8972,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_tooltips[node] != null)
+            if (_tooltips[node] != null || _tooltipImages[node] != null)
             {
                 return node;
             }
@@ -8982,6 +8990,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>Tooltip text of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
     public string? TooltipText => ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltips[owner] : null;
+
+    /// <summary>The picture in the tooltip of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
+    public ImageSource? TooltipImage => ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltipImages[owner] : null;
+
+    /// <summary>The square <see cref="TooltipImage"/> is fitted in, in logical px.</summary>
+    public float TooltipImageSize =>
+        ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltipImageSizes[owner] : 0;
 
     /// <summary>The keys of the shown tooltip's element's <c>Shortcut</c>, drawn in the bubble.</summary>
     public KeyChord TooltipShortcut =>
