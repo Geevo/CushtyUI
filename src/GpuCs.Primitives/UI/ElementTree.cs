@@ -278,6 +278,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
         // the width an image or icon with an auto height was last given: its height follows it
         public float AspectAt;
+        public bool HasHandlers;       // the last render gave it some message: one of the Has... below, or a control's
+        public bool HasScrolled;
         public bool HasContextMenu;
         public bool HasMiddleClick;
         public Vector2 ReportedScroll;  // an OnScroll scroller's offset when its message was last sent
@@ -472,6 +474,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private char[] _chars = [];
     private Track[] _renderTracks = [];
     private InputDesc<TMsg>[] _renderInputs = [];
+    private HandlerDesc<TMsg>[] _renderHandlers = [];
+    private readonly HandlerDesc<TMsg>[] _noHandlers = new HandlerDesc<TMsg>[1];
     private KeyBinding<TMsg>[] _renderKeyBindings = [];
     // custom controls' handlers and values (Node.HasInput)
     private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256];
@@ -557,6 +561,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _renderTracks = ui.Tracks;
         _renderInks = ui.Inks;
         _renderInputs = ui.Inputs;
+        _renderHandlers = ui.Handlers;
         _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
         _toastStack = -1;
@@ -1145,8 +1150,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     && desc.Transition.Kind == TransitionKind.Morph;
             }
 
-            node.HasClick = desc.HasClick;
-            _clicks[index] = desc.Click; // always: a control's message (ClickMessage) comes without HasClick
+            if (desc.Handlers > 0 || node.HasHandlers || node.IsNew)
+            {
+                TakeHandlers(index, desc.Handlers);
+            }
+
             if (desc.Input > 0)
             {
                 _inputs[index] = _renderInputs[desc.Input - 1];
@@ -1248,10 +1256,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Disabled = disabled;
             node.Inert = inert;
             node.ReadOnly = readOnly;
-            KeepHandler(
-                _contextMenus, index, desc.ContextMenu, desc.HasContextMenu, ref node.HasContextMenu, node.IsNew);
-            KeepHandler(
-                _middleClicks, index, desc.MiddleClick, desc.HasMiddleClick, ref node.HasMiddleClick, node.IsNew);
             if (node.Sticky != desc.Sticky)
             {
                 _orderDirty = true;
@@ -1264,25 +1268,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _stickies.Add(index);
             }
 
-            if (desc.HasScrolled)
-            {
-                _scrolled[index] = desc.Scrolled;
-                _scrollWatchers.Add(index);
-            }
-
-            node.HasChange = desc.HasChange;
-            _changes[index] = desc.Change; // always: a list's edges message (Virtualize) comes without HasChange
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
             node.WindowPart = desc.WindowPart;
             node.Payload = desc.Payload;
             node.DragAxis = desc.DragAxis;
             node.DropGap = desc.DropGap;
-            KeepHandler(_drops, index, desc.Drop, desc.HasDrop, ref node.HasDrop, node.IsNew);
-            KeepHandler(_resizes, index, desc.Resize, desc.HasResize, ref node.HasResize, node.IsNew);
             SyncWidthAsks(index, ref desc);
-            KeepHandler(_moves, index, desc.Moved, desc.HasMoved, ref node.HasMoved, node.IsNew);
-            KeepHandler(_fileDrops, index, desc.FileDrop, desc.HasFileDrop, ref node.HasFileDrop, node.IsNew);
             SyncImage(index, ref desc);
             SyncGridTracks(index, ref desc);
             bool pathToggled = SyncPath(index, ref desc); // an icon is drawn in the text colour
@@ -1318,7 +1310,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _orderDirty = true;
             }
 
-            KeepHandler(_dismiss, index, desc.Dismiss, desc.HasDismiss, ref node.HasDismiss, node.IsNew);
             if (overlay)
             {
                 node.AnchorNode = desc.AnchorVisual > 0 ? NodeOf(desc.AnchorVisual) : -1;
@@ -1484,8 +1475,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.Selectable = desc.Selectable;
-            KeepHandler(_selectAlls, index, desc.SelectAll, desc.HasSelectAll, ref node.HasSelectAll, node.IsNew);
-            KeepHandler(_copies, index, desc.Copy, desc.HasCopy, ref node.HasCopy, node.IsNew);
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
             if (node.IsNew || textToggled || pathToggled || disabledToggled || !SameBits(in node.Paint, in desc.Paint))
             {
@@ -2487,10 +2476,38 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in kept)).SequenceEqual(
             MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in given)));
 
-    // Stores the handler of one kind an element has, where it has one or had one to clear, and whether it has one: most
-    // elements have none of a dozen kinds, and storing each kind's empty command on every update, a copy the GC is
-    // told of, was about 7% of updating a page of 2,000 changing labels. A new node stores its own over what a node
-    // that had its slot left.
+    // Stores the messages an element delivers, from its slot in the render's, or clears them where it had some and has
+    // none now (slot 0). Most elements have none and never come here; a new node does, as its place may hold what the
+    // node that had it before left.
+    private void TakeHandlers(int index, int slot)
+    {
+        ref HandlerDesc<TMsg> given = ref slot > 0 ? ref _renderHandlers[slot - 1] : ref _noHandlers[0];
+        ref Node node = ref _nodes[index];
+        bool isNew = node.IsNew;
+        node.HasHandlers = slot > 0;
+        // Stored without asking: a control's own message and a list's edges come with no flag.
+        node.HasClick = given.HasClick;
+        _clicks[index] = given.Click;
+        node.HasChange = given.HasChange;
+        _changes[index] = given.Change;
+        KeepHandler(_contextMenus, index, given.ContextMenu, given.HasContextMenu, ref node.HasContextMenu, isNew);
+        KeepHandler(_middleClicks, index, given.MiddleClick, given.HasMiddleClick, ref node.HasMiddleClick, isNew);
+        KeepHandler(_dismiss, index, given.Dismiss, given.HasDismiss, ref node.HasDismiss, isNew);
+        KeepHandler(_drops, index, given.Drop, given.HasDrop, ref node.HasDrop, isNew);
+        KeepHandler(_fileDrops, index, given.FileDrop, given.HasFileDrop, ref node.HasFileDrop, isNew);
+        KeepHandler(_resizes, index, given.Resize, given.HasResize, ref node.HasResize, isNew);
+        KeepHandler(_moves, index, given.Moved, given.HasMoved, ref node.HasMoved, isNew);
+        KeepHandler(_selectAlls, index, given.SelectAll, given.HasSelectAll, ref node.HasSelectAll, isNew);
+        KeepHandler(_copies, index, given.Copy, given.HasCopy, ref node.HasCopy, isNew);
+        KeepHandler(_richLinks, index, given.RichLink, given.HasRichLink, ref node.HasRichLink, isNew);
+        KeepHandler(_scrolled, index, given.Scrolled, given.HasScrolled, ref node.HasScrolled, isNew);
+        if (given.HasScrolled)
+        {
+            _scrollWatchers.Add(index);
+        }
+    }
+
+    // Stores the message of one kind, where the element has one or had one to clear, and whether it has one.
     private static void KeepHandler(TMsg[] handlers, int index, in TMsg handler, bool has, ref bool had, bool isNew)
     {
         if (has || had || isNew)

@@ -83,8 +83,6 @@ public sealed partial class ElementTree<TMsg>
     private void ReconcileRich(int node, ref ElementDesc<TMsg> desc)
     {
         _richShapes[node] = desc.RichShape;
-        _richLinks[node] = desc.RichLink;
-        _nodes[node].HasRichLink = desc.HasRichLink;
     }
 
     private int RichRootAbove(int node)

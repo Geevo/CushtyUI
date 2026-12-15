@@ -60,6 +60,48 @@ public partial class HandlerStoreTests
         await Assert.That(held.IsAlive).IsFalse();
     }
 
+    // An element given one message of every kind, then none.
+    private sealed class EveryKindApp : ComponentApp
+    {
+        public Target? Held;
+
+        protected override void Render()
+        {
+            var box = Box(id: 1, role: Role.Button, label: "Box").Width(100).Height(40);
+            if (Held != null)
+            {
+                Command command = Command.Of(Held, target => target.Clicks++);
+                box.OnClick(command).OnContextMenu(command).OnMiddleClick(command).OnScroll(command);
+                box.OnDrop(command).OnFileDrop(command).OnResize(command).OnDismiss(command);
+                box.OnSelectAll(command).OnCopy(command);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference Hold(EveryKindApp app)
+    {
+        var target = new Target();
+        app.Held = target;
+        return new WeakReference(target);
+    }
+
+    [Test]
+    public async Task EveryKindOfHandlerTakenAwayLetsGoOfItsTarget()
+    {
+        var app = new EveryKindApp();
+        WeakReference held = Hold(app);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 100, Render = false });
+        host.Settle();
+        app.Held = null;
+        app.Invalidate();
+        host.Settle();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        await Assert.That(held.IsAlive).IsFalse();
+    }
+
     // The live script's report names the slowest command and the last before the slowest render, and kept the
     // commands to do so, holding what they were made on long after the element was gone.
     [Test]

@@ -6,7 +6,7 @@ public sealed partial class Ui<TMsg>
 {
     /// <summary>
     /// Gives back what the description's buffers grew to for a page larger than the one shown now, keeping what the
-    /// last render described (the tree reads its text, tracks and inputs between renders). After a rest; see
+    /// last render described (the tree reads its text, tracks, inputs and handlers between renders). After a rest; see
     /// <see cref="ElementTree{TMsg}.Trim"/>.
     /// </summary>
     internal void Trim()
@@ -33,6 +33,12 @@ public sealed partial class Ui<TMsg>
         if (inputs < Inputs.Length)
         {
             Array.Resize(ref Inputs, inputs);
+        }
+
+        int handlers = Capacity.Trimmed(Handlers.Length, HandlerCount, 16);
+        if (handlers < Handlers.Length)
+        {
+            Array.Resize(ref Handlers, handlers);
         }
     }
 }

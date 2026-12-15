@@ -36,8 +36,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public SpringSpec Spring;
     public bool Animated;
     public bool Snap;
-    public bool HasClick;
-    public TMsg Click;
     public bool HasText;
     public int TextStart;
     public int TextLength;
@@ -77,8 +75,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public PopupPlacement Placement;
     public bool MatchAnchorWidth;
     public int AnchorVisual;        // explicit anchor (visual id); 0 = the parent
-    public bool HasDismiss;
-    public TMsg Dismiss;
     public string? Tooltip;
     public ImageSource? TooltipImage;
     public float TooltipImageSize;
@@ -128,16 +124,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
     public bool ReadOnly;           // ReadOnly(): no input, not dimmed, read as read-only
     public bool NoHit;              // HitTest(false): the pointer goes through it and its subtree to what's under
-    public bool HasChange;
-    public TMsg Change;             // OnChange(): a text field's text edited by the user
-    public bool HasContextMenu;
-    public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
-    public bool HasMiddleClick;
-    public TMsg MiddleClick;        // OnMiddleClick(): a press of the middle button
-    public bool HasScrolled;
     public bool Sticky;             // Sticky(): held at its scroller's top while its parent shows
     public float StickyTop;         // Sticky(top:): held this far below the top, under another held element
-    public TMsg Scrolled;           // OnScroll(): a scroller's offset changed, however it moved
     public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
     public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
     public Vector2 Point;
@@ -149,14 +137,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public DragAxis DragAxis;       // Draggable(payload, axis): the drag moves only along this axis
     public bool DropGap;            // DropGap(): the place a dragged item would land, left out of Drag.Slot
     public long Payload;
-    public bool HasDrop;
-    public TMsg Drop;               // OnDrop(): an in-app drag released over it
-    public bool HasResize;
-    public TMsg Resize;             // OnResize(): its laid-out size changed
-    public bool HasMoved;
-    public TMsg Moved;              // Virtualize(rows, edges, moved): the row at the top of its view changed
-    public bool HasFileDrop;
-    public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
     public long SpansVersion;       // Paragraph(StyledText, looks): the same text and looks as last render, which
     public bool SpansKept;          // the paragraph keeps the spans of, so none were given
@@ -167,17 +147,46 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
     public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
-    public bool HasSelectAll, HasCopy;
-    public TMsg SelectAll, Copy;    // OnSelectAll(), OnCopy(): Ctrl+A and Ctrl+C there go to the app
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
     public byte Level;              // a heading's level, 1 to 6; 0 for none
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
-    public int Input;               // its handlers and screen-reader values: index + 1 in Ui.Inputs (0 = none)
+    public int Handlers;            // its clicks, drops and other messages: index + 1 in Ui.Handlers (0 = none)
+    public int Input;               // its input states and screen-reader values: index + 1 in Ui.Inputs (0 = none)
     public long RichShape;          // a rich-text editor: what its blocks were described from
                                     // (RichTextState.ShapeVersion)
+}
+
+/// <summary>
+/// The messages an element delivers. Most elements have none, and these are 520 bytes of commands, so they're kept out
+/// of <see cref="ElementDesc{TMsg}"/>, which is cleared and read for every element on every render.
+/// </summary>
+internal struct HandlerDesc<TMsg> where TMsg : struct
+{
+    public bool HasClick;           // OnClick(): not set for a control's own message, which Click holds too
+    public bool HasDismiss;
+    public bool HasChange;          // OnChange(): not set for a list's edges message, which Change holds too
+    public bool HasContextMenu;
+    public bool HasMiddleClick;
+    public bool HasScrolled;
+    public bool HasDrop;
+    public bool HasResize;
+    public bool HasMoved;
+    public bool HasFileDrop;
+    public bool HasSelectAll, HasCopy;
     public bool HasRichLink;
-    public TMsg RichLink;           // and the message Ctrl+K or Ctrl+click on a link delivers
+    public TMsg Click;
+    public TMsg Dismiss;            // OnDismiss(): a popup's Escape or press outside
+    public TMsg Change;             // OnChange(): a text field's text edited by the user
+    public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
+    public TMsg MiddleClick;        // OnMiddleClick(): a press of the middle button
+    public TMsg Scrolled;           // OnScroll(): a scroller's offset changed, however it moved
+    public TMsg Drop;               // OnDrop(): an in-app drag released over it
+    public TMsg Resize;             // OnResize(): its laid-out size changed
+    public TMsg Moved;              // Virtualize(rows, edges, moved): the row at the top of its view changed
+    public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
+    public TMsg SelectAll, Copy;    // OnSelectAll(), OnCopy(): Ctrl+A and Ctrl+C there go to the app
+    public TMsg RichLink;           // a rich-text editor's: Ctrl+K or Ctrl+click on a link
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -325,6 +334,35 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     internal int KeyBindingCount;
     internal InputDesc<TMsg>[] Inputs = new InputDesc<TMsg>[16];
     internal int InputCount;
+    internal HandlerDesc<TMsg>[] Handlers = new HandlerDesc<TMsg>[16];
+    internal int HandlerCount;
+    private int _reachedHandlers; // the most handler slots filled since they were last cleared
+
+    // The element's messages, a slot made on first use. Hold the reference no longer than the setting of them: another
+    // element's first may move the slots.
+    internal ref HandlerDesc<TMsg> HandlersOf(int index)
+    {
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        if (desc.Handlers == 0)
+        {
+            if (HandlerCount == Handlers.Length)
+            {
+                Array.Resize(ref Handlers, HandlerCount * 2);
+            }
+
+            Handlers[HandlerCount] = default;
+            desc.Handlers = ++HandlerCount;
+        }
+
+        return ref Handlers[desc.Handlers - 1];
+    }
+
+    // The message of the element's click, or of the control it is, without making it a slot.
+    private TMsg ClickOf(int index)
+    {
+        int slot = Items[index].Handlers;
+        return slot > 0 ? Handlers[slot - 1].Click : default;
+    }
 
     // The element's input slot, made on first use.
     internal ref InputDesc<TMsg> InputOf(int index)
@@ -548,6 +586,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         WindowTitleText = null;
         ResetTimers();
         InputCount = 0;
+        _reachedHandlers = Math.Max(_reachedHandlers, HandlerCount);
+        HandlerCount = 0;
         _depth = 0;
         _pendingParagraph = -1;
         _pendingText = null;
@@ -581,6 +621,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         ReadableText(_stack[0], Theme.Background);
+        // Slots the last render filled past this one's hold commands, and what those were made on: cleared, so what's
+        // no longer shown can be collected.
+        if (_reachedHandlers > HandlerCount)
+        {
+            Array.Clear(Handlers, HandlerCount, _reachedHandlers - HandlerCount);
+        }
+
+        _reachedHandlers = HandlerCount;
     }
 
     /// <summary>
@@ -1014,7 +1062,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>Notification message attached to the innermost open container, if any.</summary>
-    public TMsg ParentClick => _depth > 0 ? Items[_stack[_depth - 1]].Click : default;
+    public TMsg ParentClick => _depth > 0 ? ClickOf(_stack[_depth - 1]) : default;
 
     /// <summary>Room each end of a droplet tab list leaves for the droplet to overshoot (logical px).</summary>
     public const float DropletRoom = 10;
@@ -1179,7 +1227,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         var state = (SplitState)splitDesc.Control!;
         state.Row = row;
         Resizing |= state.DividerDrag.Phase != DragPhase.Up;
-        TMsg changed = splitDesc.Click;
+        TMsg changed = ClickOf(split);
         Element<TMsg> divider = BoxCore().Id("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
             .Justify(Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
             .OnDrag(state.DividerDrag, changed).OnStep(state.DividerSteps, changed, row ? Axis.Row : Axis.Column)
@@ -2127,6 +2175,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     private ref ElementDesc<TMsg> Desc => ref _ui.Items[Index];
+
+    private ref HandlerDesc<TMsg> Handlers => ref _ui.HandlersOf(Index);
     internal int Index { get; }
     internal Ui<TMsg> Owner => _ui;
 
@@ -3113,10 +3163,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Desc;
         desc.Part = ControlPart.RichText;
         desc.Control = state;
-        desc.Click = changed;
         desc.RichShape = state.ShapeVersion;
-        desc.RichLink = link;
-        desc.HasRichLink = hasLink;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Click = changed;
+        handlers.RichLink = link;
+        handlers.HasRichLink = hasLink;
         return this;
     }
 
@@ -3191,7 +3242,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ClickMessage(TMsg message)
     {
-        Desc.Click = message;
+        Handlers.Click = message;
         return this;
     }
 
@@ -3428,9 +3479,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(rows);
         Virtualize(rows.Count, rows.Estimate);
-        ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Control = rows;
-        desc.Change = edges;
+        Desc.Control = rows;
+        Handlers.Change = edges;
         return this;
     }
 
@@ -3442,9 +3492,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Virtualize(ListRows rows, TMsg edges, TMsg moved)
     {
         Virtualize(rows, edges);
-        ref ElementDesc<TMsg> desc = ref Desc;
-        desc.HasMoved = true;
-        desc.Moved = moved;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Moved = moved;
+        handlers.HasMoved = true;
         return this;
     }
 
@@ -3595,8 +3645,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnSelectAll(TMsg message)
     {
-        Desc.SelectAll = message;
-        Desc.HasSelectAll = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.SelectAll = message;
+        handlers.HasSelectAll = true;
         return this;
     }
 
@@ -3607,8 +3658,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnCopy(TMsg message)
     {
-        Desc.Copy = message;
-        Desc.HasCopy = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Copy = message;
+        handlers.HasCopy = true;
         return this;
     }
 
@@ -3793,8 +3845,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnClick(TMsg message)
     {
-        Desc.Click = message;
-        Desc.HasClick = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Click = message;
+        handlers.HasClick = true;
         return this;
     }
 
@@ -3813,9 +3866,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnChange(TMsg message)
     {
         // A password or search field is a box round its text: the text is what is edited, so it takes the message.
-        ref ElementDesc<TMsg> desc = ref _ui.Items[FieldText];
-        desc.Change = message;
-        desc.HasChange = true;
+        ref HandlerDesc<TMsg> handlers = ref _ui.HandlersOf(FieldText);
+        handlers.Change = message;
+        handlers.HasChange = true;
         return this;
     }
 
@@ -3824,8 +3877,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnDismiss(TMsg message)
     {
-        Desc.Dismiss = message;
-        Desc.HasDismiss = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Dismiss = message;
+        handlers.HasDismiss = true;
         return this;
     }
 
@@ -3882,8 +3936,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnContextMenu(TMsg message)
     {
-        Desc.ContextMenu = message;
-        Desc.HasContextMenu = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.ContextMenu = message;
+        handlers.HasContextMenu = true;
         return this;
     }
 
@@ -3894,8 +3949,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnMiddleClick(TMsg message)
     {
-        Desc.MiddleClick = message;
-        Desc.HasMiddleClick = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.MiddleClick = message;
+        handlers.HasMiddleClick = true;
         return this;
     }
 
@@ -3906,8 +3962,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnScroll(TMsg message)
     {
-        Desc.Scrolled = message;
-        Desc.HasScrolled = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Scrolled = message;
+        handlers.HasScrolled = true;
         return this;
     }
 
@@ -4353,8 +4410,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnDrop(TMsg message)
     {
-        Desc.Drop = message;
-        Desc.HasDrop = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Drop = message;
+        handlers.HasDrop = true;
         return this;
     }
 
@@ -4366,8 +4424,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnResize(TMsg message)
     {
-        Desc.Resize = message;
-        Desc.HasResize = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.Resize = message;
+        handlers.HasResize = true;
         return this;
     }
 
@@ -4378,11 +4437,12 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnFileDrop(TMsg message)
     {
-        Desc.FileDrop = message;
-        Desc.HasFileDrop = true;
+        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        handlers.FileDrop = message;
+        handlers.HasFileDrop = true;
         if (Index > 0 && Desc.Modal && _ui.Items[Index - 1].Scrim)
         {
-            ref ElementDesc<TMsg> scrim = ref _ui.Items[Index - 1];
+            ref HandlerDesc<TMsg> scrim = ref _ui.HandlersOf(Index - 1);
             scrim.FileDrop = message;
             scrim.HasFileDrop = true;
         }
