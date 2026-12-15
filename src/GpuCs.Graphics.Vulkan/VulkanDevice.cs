@@ -14,8 +14,17 @@ internal sealed unsafe class Gpu
     private static readonly Lock InstanceLock = new();
     private static nint s_instance;
 
+    private static readonly Lock WindowsLock = new();
+    private static Gpu? s_windows;
+
+    private readonly List<Programs> _programs = [];
     private PhysicalDeviceMemory _memory;
-    private Programs? _programs;
+    private int _users;
+
+    /// <summary>
+    /// Held to submit, present or wait, as each window draws on a thread of its own and a queue takes one at a time.
+    /// </summary>
+    public Lock QueueLock { get; } = new();
 
     public nint Physical { get; private init; }
     public nint Device { get; private init; }
@@ -146,6 +155,48 @@ internal sealed unsafe class Gpu
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The device the app's windows share, made by the first of them: one each costs memory, and NVIDIA's Windows
+    /// driver (621.24) never closes three of the handles it opens for a device. Give it back when done with it.
+    /// </summary>
+    public static Gpu TakeForWindow(AdapterUse use, Gpu? started = null)
+    {
+        lock (WindowsLock)
+        {
+            Gpu gpu = started ?? (s_windows != null && use != AdapterUse.Software ? s_windows : Make(use));
+
+            // One on the CPU isn't shared, so that a window opened once the GPU is back draws on that.
+            if (!gpu.IsSoftware)
+            {
+                s_windows ??= gpu;
+            }
+
+            gpu._users++;
+            return gpu;
+        }
+    }
+
+    /// <summary>
+    /// Lets go of a window's device, and of the device itself after the last window's. A lost one is given to no
+    /// other window, and the windows still on it each find out for themselves.
+    /// </summary>
+    public void GiveBack(bool lost)
+    {
+        lock (WindowsLock)
+        {
+            _users--;
+            if (s_windows == this && (lost || _users == 0))
+            {
+                s_windows = null;
+            }
+
+            if (_users == 0)
+            {
+                Release();
+            }
+        }
     }
 
     /// <summary>
@@ -333,13 +384,20 @@ internal sealed unsafe class Gpu
     /// <summary>The shaders' pipelines for a target of this format, kept with the device as it's reused.</summary>
     public Programs ProgramsFor(int format)
     {
-        if (_programs == null || _programs.Format != format)
+        lock (_programs)
         {
-            _programs?.Release(Device);
-            _programs = new Programs(Device, format);
-        }
+            foreach (Programs made in _programs)
+            {
+                if (made.Format == format)
+                {
+                    return made;
+                }
+            }
 
-        return _programs;
+            var programs = new Programs(Device, format);
+            _programs.Add(programs);
+            return programs;
+        }
     }
 
     public ulong MakeFence() => MakeFlagged(FlagsInfo.Fence);
@@ -358,10 +416,22 @@ internal sealed unsafe class Gpu
         return made;
     }
 
+    public void WaitIdle()
+    {
+        lock (QueueLock)
+        {
+            _ = Vk.DeviceWaitIdle(Device);
+        }
+    }
+
     public void Release()
     {
-        _ = Vk.DeviceWaitIdle(Device);
-        _programs?.Release(Device);
+        WaitIdle();
+        foreach (Programs programs in _programs)
+        {
+            programs.Release(Device);
+        }
+
         Vk.DestroyDevice(Device, 0);
     }
 }

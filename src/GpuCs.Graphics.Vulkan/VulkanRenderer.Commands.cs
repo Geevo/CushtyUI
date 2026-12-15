@@ -80,7 +80,10 @@ public sealed unsafe partial class VulkanRenderer
 
         if (result >= 0)
         {
-            result = Vk.QueueSubmit(_gpu!.Queue, 1, &info, fence);
+            lock (_gpu!.QueueLock)
+            {
+                result = Vk.QueueSubmit(_gpu.Queue, 1, &info, fence);
+            }
         }
 
         if (result < 0)

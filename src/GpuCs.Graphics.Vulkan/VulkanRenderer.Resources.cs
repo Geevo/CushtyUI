@@ -194,7 +194,7 @@ public sealed unsafe partial class VulkanRenderer
         }
 
         nint device = _gpu.Device;
-        _ = Vk.DeviceWaitIdle(device);
+        _gpu.WaitIdle();
         _inFrame = false;
         _recording = false;
         _imageTaken = false;
@@ -232,7 +232,11 @@ public sealed unsafe partial class VulkanRenderer
             _surface = 0;
         }
 
-        if (IsOffscreen && _lossReason == null && !_gpu.IsSoftware)
+        if (!IsOffscreen)
+        {
+            _gpu.GiveBack(lost: _lossReason != null);
+        }
+        else if (_lossReason == null && !_gpu.IsSoftware)
         {
             lock (DeviceLock)
             {

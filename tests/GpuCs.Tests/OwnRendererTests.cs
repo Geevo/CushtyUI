@@ -5,6 +5,7 @@ using GpuCs.Graphics.Vulkan;
 using GpuCs.Rendering;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
+using VulkanGpu = GpuCs.Graphics.Vulkan.Gpu;
 
 namespace GpuCs.Tests;
 
@@ -131,5 +132,31 @@ public class OwnRendererTests
         }
 
         await Assert.That(OffscreenDevices(backend) - before).IsLessThanOrEqualTo(1);
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task VulkanWindowsShareADeviceAndMoveTogetherToANewOneWhenItIsLost()
+    {
+        SkipWithout(RendererBackend.Vulkan);
+        VulkanGpu first = VulkanGpu.TakeForWindow(AdapterUse.Display);
+        if (first.IsSoftware)
+        {
+            first.GiveBack(lost: false);
+            Skip.Test("No GPU here, and one on the CPU isn't shared");
+        }
+
+        VulkanGpu second = VulkanGpu.TakeForWindow(AdapterUse.Display);
+        await Assert.That(second).IsSameReferenceAs(first);
+
+        first.GiveBack(lost: true);
+        VulkanGpu firstAfter = VulkanGpu.TakeForWindow(AdapterUse.GpuOnly);
+        second.GiveBack(lost: true);
+        VulkanGpu secondAfter = VulkanGpu.TakeForWindow(AdapterUse.GpuOnly);
+        await Assert.That(firstAfter).IsNotSameReferenceAs(first);
+        await Assert.That(secondAfter).IsSameReferenceAs(firstAfter);
+
+        firstAfter.GiveBack(lost: false);
+        secondAfter.GiveBack(lost: false);
     }
 }

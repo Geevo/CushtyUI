@@ -155,10 +155,10 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
 
     private static Gpu TakeDevice(bool offscreen, AdapterUse use)
     {
-        // After a loss the device is always a new one, on the adapter asked for.
+        // After a loss the device is never the lost one, and is on the adapter asked for.
         if (use != AdapterUse.Display)
         {
-            return Gpu.Make(use);
+            return offscreen ? Gpu.Make(use) : Gpu.TakeForWindow(use);
         }
 
         if (offscreen && TryTakePooled(out Gpu? pooled))
@@ -167,16 +167,17 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
         }
 
         Gpu? started = Interlocked.Exchange(ref s_startedDevice, null)?.GetAwaiter().GetResult();
+        if (!offscreen)
+        {
+            return Gpu.TakeForWindow(use, started);
+        }
+
         if (started != null)
         {
             return started;
         }
 
-        if (offscreen)
-        {
-            Interlocked.Increment(ref s_offscreenDevicesCreated);
-        }
-
+        Interlocked.Increment(ref s_offscreenDevicesCreated);
         return Gpu.Make(use);
     }
 

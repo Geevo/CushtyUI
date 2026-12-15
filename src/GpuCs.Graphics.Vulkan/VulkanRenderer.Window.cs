@@ -373,7 +373,12 @@ public sealed unsafe partial class VulkanRenderer
             Swapchains = &swapchain,
             Images = &index,
         };
-        int result = Vk.QueuePresent(_gpu!.Queue, &info);
+        int result;
+        lock (_gpu!.QueueLock)
+        {
+            result = Vk.QueuePresent(_gpu.Queue, &info);
+        }
+
         if (result == Vk.OutOfDate)
         {
             _needsReconfigure = true;
