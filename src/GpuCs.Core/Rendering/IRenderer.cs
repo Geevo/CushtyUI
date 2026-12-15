@@ -11,6 +11,8 @@ public enum RendererBackend : byte
     Auto,
     /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
     SdlGpu,
+    /// <summary>D3D11 itself, on Windows (a prototype: <c>GPUCS_RENDERER=d3d11</c>).</summary>
+    D3D11,
 }
 
 public enum PresentPacing

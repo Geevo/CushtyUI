@@ -63,7 +63,7 @@ public static class DesktopHost
     {
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
-        SdlGpuRenderer.StartDevice();
+        RendererFactory.StartDevice(options.Renderer);
         if (DevTools.IsEnabled)
         {
             if (HeadlessScript.Requested(out string script, out bool inline))
