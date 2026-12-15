@@ -54,6 +54,12 @@ public readonly struct Command : IEquatable<Command>
         return handler;
     }
 
+    /// <summary>
+    /// This command with only what names it, for a report to keep: not its target and values, which a kept command
+    /// would hold alive.
+    /// </summary>
+    internal Command ForReport() => _handler != null ? new(null, _handler, _invoke!, 0, null) : default;
+
     /// <summary>The method this command calls, as <see cref="Named"/> gave it; null for one never named.</summary>
     public string? Name => _handler != null && Names.TryGetValue(_handler, out string? name) ? name : null;
 

@@ -613,13 +613,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             CommandScope.Leave(scope);
             SynchronizationContext.SetSynchronizationContext(outer);
             long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            TMsg named = ForReport(message);
             if (took > _slowestUpdate)
             {
                 _slowestUpdate = took;
-                _slowestMessage = message;
+                _slowestMessage = named;
             }
 
-            _lastMessage = message;
+            _lastMessage = named;
             _delivered = true;
         }
     }
@@ -652,6 +653,19 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _slowestRenderAfter = _lastMessage;
             _renderAfterMessage = _delivered;
         }
+    }
+
+    // A message as a report keeps it: a command by what names it, as the command itself held its target alive, a page
+    // or a row, after the element it was on had gone; anything else as it is.
+    private static TMsg ForReport(TMsg message)
+    {
+        if (typeof(TMsg) == typeof(Command))
+        {
+            Command named = System.Runtime.CompilerServices.Unsafe.As<TMsg, Command>(ref message).ForReport();
+            return System.Runtime.CompilerServices.Unsafe.As<Command, TMsg>(ref named);
+        }
+
+        return message;
     }
 
     // A message as a report names it: a command by its method, anything else as it prints.

@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 // second for 235 frames of 2,000 changing numbers. And a page whose render changed nothing was answered at once, the
 // render thread having nothing to draw, so it rendered again as soon as it had, 46,000 times a second.
 [NotInParallel("windows")]
-public class EveryFrameTests
+public partial class EveryFrameTests
 {
     private sealed class EveryFrameApp(bool changing) : ComponentApp
     {
@@ -51,8 +51,42 @@ public class EveryFrameTests
         }
     }
 
+    // Minimises itself once shown, then counts its renders for a second.
+    private sealed partial class MinimisedApp : ComponentApp
+    {
+        public int Renders;
+        public int RendersMinimised = -1;
+        private double _quitAt = -1;
+
+        [Command]
+        private void Done(UiContext ui)
+        {
+            RendersMinimised = Renders;
+            ui.Quit();
+        }
+
+        protected override void Render()
+        {
+            Renders++;
+            if (_quitAt < 0 && Renders == 30)
+            {
+                Renders = 0;
+                _quitAt = Now + 1;
+                Context.Minimize();
+            }
+
+            if (_quitAt >= 0)
+            {
+                At(_quitAt, DoneCommand);
+            }
+
+            Text($"{Renders}");
+            RenderNextFrame();
+        }
+    }
+
     // Runs the page in a real window until it quits, or skips the test where there is no window to be had.
-    private static bool Run(EveryFrameApp app)
+    private static bool Run(ComponentApp app)
     {
         int exit = int.MinValue;
         var runner = new Thread(() =>
@@ -72,7 +106,10 @@ public class EveryFrameTests
             {
                 exit = -1;
             }
-        });
+        })
+        {
+            IsBackground = true, // a page that never quits fails the test rather than holding the run open
+        };
         runner.Start();
         if (!runner.Join(TimeSpan.FromSeconds(60)))
         {
@@ -111,6 +148,21 @@ public class EveryFrameTests
         double perSecond = app.Renders / (app.To - app.From);
         await Assert.That(perSecond).IsLessThan(500);
         await Assert.That(perSecond).IsGreaterThan(20);
+    }
+
+    // Minimised, nothing it draws is seen: it renders no more until shown, as a browser's requestAnimationFrame waits.
+    [Test]
+    public async Task AMinimisedPageWaitsToBeShown()
+    {
+        var app = new MinimisedApp();
+        if (!Run(app))
+        {
+            Skip.Test("no window");
+            return;
+        }
+
+        // the render that minimised it, and one more already asked for
+        await Assert.That(app.RendersMinimised).IsLessThan(5);
     }
 
     [Test]

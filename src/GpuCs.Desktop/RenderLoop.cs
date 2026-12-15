@@ -381,8 +381,8 @@ internal sealed class RenderLoop
             //    due. No polling: with no blinking caret the wait has no timeout at all.
             _compositor.CheckTimers(_clock.Now);
             // A resize drained after the last frame's acquire was drawn at the size before it: draw it at its own.
-            if (!_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw
-                && !renderer.ResizePending)
+            bool nothingToDraw = !_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw;
+            if ((nothingToDraw || _compositor.IsHidden) && !renderer.ResizePending)
             {
                 lastPresent = 0;
                 _continuing = false;
@@ -717,7 +717,8 @@ internal sealed class RenderLoop
     // refresh after the last time; infinite with none waiting.
     private double FrameWakeIn()
     {
-        if (!_snapshot.FrameWakeDue(_queue.Taken))
+        // Minimised, a page rendering every frame waits to be shown, as a browser's requestAnimationFrame does.
+        if (_compositor.IsHidden || !_snapshot.FrameWakeDue(_queue.Taken))
         {
             return double.PositiveInfinity;
         }

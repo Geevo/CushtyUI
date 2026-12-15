@@ -29,6 +29,10 @@ public class HandlerStoreTests
         }
     }
 
+    // Read in a method of its own, so no slot of the test's keeps the target.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int Clicks(WeakReference held) => ((Target)held.Target!).Clicks;
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference Hold(ToggleApp app)
     {
@@ -45,6 +49,29 @@ public class HandlerStoreTests
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 100, Render = false });
         host.Settle();
         await Assert.That(held.IsAlive).IsTrue();
+
+        app.Held = null;
+        app.Clickable = false;
+        app.Invalidate();
+        host.Settle();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        await Assert.That(held.IsAlive).IsFalse();
+    }
+
+    // The live script's report names the slowest command and the last before the slowest render, and kept the
+    // commands to do so, holding what they were made on long after the element was gone.
+    [Test]
+    public async Task AClickedCommandIsNotKeptByTheReport()
+    {
+        var app = new ToggleApp();
+        WeakReference held = Hold(app);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 100, Render = false });
+        host.Settle();
+        host.Click("Box", Role.Button);
+        host.Settle();
+        await Assert.That(Clicks(held)).IsEqualTo(1);
 
         app.Held = null;
         app.Clickable = false;

@@ -714,6 +714,12 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
     /// at the display's pace. Removed, scrolled out, transparent or in a hidden window, a loop draws nothing.
     /// </summary>
     public bool IsLooping => _loopsDrawn && !_hidden;
+
+    /// <summary>
+    /// The window is minimised or hidden: nothing drawn would be seen, so no frame is drawn until it is shown again,
+    /// which redraws it.
+    /// </summary>
+    public bool IsHidden => _hidden;
     private bool _loopsDrawn, _hidden;
 
     public void Apply(in CompositorCommand command)
