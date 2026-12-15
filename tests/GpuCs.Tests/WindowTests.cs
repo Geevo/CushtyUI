@@ -483,10 +483,15 @@ public class WindowTests
                 host.Settle();
             }
 
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 20; i++)
             {
                 Round();
             }
+
+            // Counted again from 0, so the rounds measured show the texts just shown: the cache of short texts grows
+            // with new ones, up to its limit.
+            app.Clicks = 0;
+            app.Applied = 0;
 
             long bytes;
             using (NoGc.Region())
@@ -500,9 +505,9 @@ public class WindowTests
                 bytes = GC.GetAllocatedBytesForCurrentThread() - before;
             }
 
-            await Assert.That(app.SettingsApp!.Toggles).IsEqualTo(25);
-            await Assert.That(app.Applied).IsEqualTo(25);
-            await Assert.That(app.Clicks).IsEqualTo(25);
+            await Assert.That(app.SettingsApp!.Toggles).IsEqualTo(40);
+            await Assert.That(app.Applied).IsEqualTo(20);
+            await Assert.That(app.Clicks).IsEqualTo(20);
             await Allocations.AssertNone(bytes);
         }
     }

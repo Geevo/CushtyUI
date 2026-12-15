@@ -33,6 +33,20 @@ public sealed partial class ElementTree<TMsg>
         ref Node node = ref _nodes[index];
         IReadOnlyList<StyledRun>? runs = desc.Editor != null && !desc.Masked ? desc.ColorRuns : null;
         int colors = runs == null ? 0 : desc.InkCount;
+        if (runs == null && !desc.LineNumbers)
+        {
+            // Nearly every element: nothing to keep room for or to compare.
+            node.InkCount = 0;
+            node.ColorRuns = null;
+            if (node.InkHash != 0)
+            {
+                node.InkHash = 0;
+                MarkDirty(index);
+            }
+
+            return;
+        }
+
         if (node.Inks == null || node.Inks.Length < colors)
         {
             node.Inks = new ColorF[Math.Max(colors, 4)];
