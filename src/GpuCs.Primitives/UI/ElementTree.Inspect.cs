@@ -43,7 +43,7 @@ public enum ElementFlags
 /// app's call that described it and <see cref="SourceMember"/> the method it was in; a control's inner parts have
 /// none (their nearest ancestor with one says where). <see cref="TextWidth"/> and <see cref="TextHeight"/> are what its
 /// text takes laid out (its widest line and all its lines), 0 without text, and <see cref="TextAlign"/> where its lines
-/// sit across its box.
+/// sit across its box. <see cref="Extras"/> holds the paint few elements have.
 /// </summary>
 public readonly record struct ElementInfo(
     int Id,
@@ -67,7 +67,8 @@ public readonly record struct ElementInfo(
     float FontSize = 0,
     RectF LayoutBounds = default,
     TextAlign TextAlign = TextAlign.Start,
-    KeyChord Shortcut = default)
+    KeyChord Shortcut = default,
+    PaintExtras Extras = default)
 {
     /// <summary>
     /// The source file as shown: relative to the folder above the framework's <c>src</c> when it's in it.
@@ -690,7 +691,8 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             layout?.Style.Size ?? 0,
             node.Rect,
             layout?.Style.Align ?? TextAlign.Start,
-            node.HasClick ? node.Shortcut : default);
+            node.HasClick ? node.Shortcut : default,
+            node.HasExtras ? _extras[id] : default);
         return true;
     }
 

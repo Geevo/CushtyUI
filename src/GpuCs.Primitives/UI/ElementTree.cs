@@ -116,6 +116,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public SpringSpec Spring;       // effective spring
         public LayoutStyle Layout;
         public PaintStyle Paint;
+        public bool HasExtras;         // the last render gave it some of PaintExtras: in _extras
         public Vector2 Measured;        // base size from content / fixed sizes
         public RectF Rect;              // arranged, absolute, logical px
         public bool HasRect;
@@ -475,6 +476,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private Track[] _renderTracks = [];
     private InputDesc<TMsg>[] _renderInputs = [];
     private HandlerDesc<TMsg>[] _renderHandlers = [];
+    private PaintExtras[] _renderExtras = [];
+    private PaintExtras[] _extras = new PaintExtras[256]; // what Node.Paint says the element has of them
     private readonly HandlerDesc<TMsg>[] _noHandlers = new HandlerDesc<TMsg>[1];
     private KeyBinding<TMsg>[] _renderKeyBindings = [];
     // custom controls' handlers and values (Node.HasInput)
@@ -562,6 +565,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _renderInks = ui.Inks;
         _renderInputs = ui.Inputs;
         _renderHandlers = ui.Handlers;
+        _renderExtras = ui.Extras;
         _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
         _toastStack = -1;
@@ -1476,7 +1480,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             node.Selectable = desc.Selectable;
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
-            if (node.IsNew || textToggled || pathToggled || disabledToggled || !SameBits(in node.Paint, in desc.Paint))
+            node.HasExtras = desc.Extras > 0;
+            bool extrasChanged = desc.Extras > 0 && TakeExtras(index, desc.Extras);
+            if (node.IsNew || textToggled || pathToggled || disabledToggled || extrasChanged
+                || !SameBits(in node.Paint, in desc.Paint))
             {
                 bool isNew = node.IsNew;
                 node.Paint = desc.Paint;
@@ -1848,6 +1855,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         Array.Resize(ref _nodes, size);
         Array.Resize(ref _clicks, size);
+        Array.Resize(ref _extras, size);
         Array.Resize(ref _texts, size);
         Array.Resize(ref _editors, size);
         Array.Resize(ref _richShapes, size);
@@ -2475,6 +2483,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         where T : unmanaged =>
         MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in kept)).SequenceEqual(
             MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in given)));
+
+    // Stores the rarer paint an element has, and says whether it changed. One with none left keeps what it had, which
+    // its paint's flags then say isn't there.
+    private bool TakeExtras(int index, int slot)
+    {
+        ref PaintExtras given = ref _renderExtras[slot - 1];
+        if (SameBits(in _extras[index], in given))
+        {
+            return false;
+        }
+
+        _extras[index] = given;
+        return true;
+    }
 
     // Stores the messages an element delivers, from its slot in the render's, or clears them where it had some and has
     // none now (slot 0). Most elements have none and never come here; a new node does, as its place may hold what the
@@ -5675,6 +5697,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ref Node node = ref _nodes[index];
         ref PaintStyle paint = ref node.Paint;
+        ref readonly PaintExtras extras = ref _extras[index];
         ColorF fill = paint.Fill;
         int state = index; // whose hover and press this element shows: its own, or with SharesHover its owner's
         if (paint.SharesHover)
@@ -5696,7 +5719,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (dragOver && paint.HasDragOverFill)
         {
-            fill = paint.DragOverFill;
+            fill = extras.DragOverFill;
         }
 
         ColorF borderColor = paint.BorderColor;
@@ -5704,15 +5727,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Vector4 sides = paint.BorderSides;
         if (dragOver && paint.HasDragOverBorder)
         {
-            borderColor = paint.DragOverBorderColor;
-            borderWidth = paint.DragOverBorderWidth >= 0 ? paint.DragOverBorderWidth : borderWidth;
-            sides = paint.HasDragOverBorderSides ? paint.DragOverBorderSides : sides;
+            borderColor = extras.DragOverBorderColor;
+            borderWidth = extras.DragOverBorderWidth >= 0 ? extras.DragOverBorderWidth : borderWidth;
+            sides = paint.HasDragOverBorderSides ? extras.DragOverBorderSides : sides;
         }
         else if (hovered && paint.HasHoverBorder)
         {
-            borderColor = paint.HoverBorderColor;
-            borderWidth = paint.HoverBorderWidth >= 0 ? paint.HoverBorderWidth : borderWidth;
-            sides = paint.HasHoverBorderSides ? paint.HoverBorderSides : sides;
+            borderColor = extras.HoverBorderColor;
+            borderWidth = extras.HoverBorderWidth >= 0 ? extras.HoverBorderWidth : borderWidth;
+            sides = paint.HasHoverBorderSides ? extras.HoverBorderSides : sides;
         }
 
         BorderLine line = paint.BorderLine;
@@ -5790,7 +5813,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             // Any change to its paint, a press too, as a CSS transition moves it.
             animate = !first && !_snapPaint;
-            spec = opacitySpec = paint.FeedbackSpring;
+            spec = opacitySpec = extras.FeedbackSpring;
         }
 
         if (first || node.SentFill != fill)
@@ -5890,31 +5913,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // Compared only for glass: field by field, the look of 108 bytes was most of this for every element.
         if (paint.IsGlass != node.SentIsGlass
             || (paint.IsGlass
-                && (!SameBits(in node.SentGlass, in paint.Glass) || node.SentGlassText != paint.GlassText)))
+                && (!SameBits(in node.SentGlass, in extras.Glass) || node.SentGlassText != extras.GlassText)))
         {
             // The look is set at once; the tint is the fill, which animates.
-            ref readonly GlassStyle glass = ref paint.Glass;
+            ref readonly GlassStyle glass = ref extras.Glass;
             var lens = new Vector4(glass.Blur, glass.Depth, glass.LensWidth, glass.Chroma);
             SendPaint(index, VisualProperty.Glass, lens, false, spec);
             var look = new Vector4(glass.Saturation, glass.MinContrast, paint.IsGlass ? 1 : 0, glass.Magnify);
             SendPaint(index, VisualProperty.GlassLook, look, false, spec);
-            SendPaint(index, VisualProperty.GlassText, paint.GlassText.ToVector4(), false, spec);
+            SendPaint(index, VisualProperty.GlassText, extras.GlassText.ToVector4(), false, spec);
             SendPaint(index, VisualProperty.GlassRim, glass.Rim.ToVector4(), false, spec);
             var surface = new Vector4(glass.Haze, glass.Texture, glass.TextureScale, glass.Grain);
             SendPaint(index, VisualProperty.GlassSurface, surface, false, spec);
             node.SentIsGlass = paint.IsGlass;
-            node.SentGlass = paint.Glass;
-            node.SentGlassText = paint.GlassText;
+            node.SentGlass = extras.Glass;
+            node.SentGlassText = extras.GlassText;
         }
 
         ColorF ownTextColor = paint.TextColor;
         if (pressed && paint.HasPressedTextColor)
         {
-            ownTextColor = paint.PressedTextColor;
+            ownTextColor = extras.PressedTextColor;
         }
         else if (hovered && paint.HasHoverTextColor)
         {
-            ownTextColor = paint.HoverTextColor;
+            ownTextColor = extras.HoverTextColor;
         }
 
         ColorF textColor = node.ShowsPlaceholder

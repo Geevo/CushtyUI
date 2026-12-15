@@ -136,6 +136,53 @@ public class StatePaintTests
         await Assert.That(IsGreenAt(over, bottom)).IsFalse();
     }
 
+    private sealed class HoverColourApp : ComponentApp<int>
+    {
+        public ColorF? Hover = Green;
+
+        protected override void Render()
+        {
+            Root.Fill(Black).Pad(20);
+            Element<int> card = Box(id: 1, role: Role.Button, label: "Card").Size(120, 60).Fill(Black).Border(6, Red);
+            if (Hover is { } colour)
+            {
+                card.HoverBorder(colour);
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    // The paint few elements have is kept apart from the rest: a render changing only that still shows, and one
+    // taking it away goes back.
+    [Test]
+    public async Task AHoverBorderChangedWhileHoveredShows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new HoverColourApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        SemanticNode card = host.Find("Card");
+        (int X, int Y) edge = ((int)card.Bounds.X + 2, (int)card.Bounds.Center.Y);
+        host.PointerMove(card.Bounds.Center.X, card.Bounds.Center.Y);
+        host.Settle();
+        await Assert.That(IsGreenAt(host.Capture(), edge)).IsTrue();
+
+        app.Hover = new ColorF(0, 0, 1, 1);
+        app.Invalidate();
+        host.Settle();
+        int blue = host.Capture().Pixel(edge.X, edge.Y)[2];
+        await Assert.That(blue).IsGreaterThan(200);
+
+        app.Hover = null;
+        app.Invalidate();
+        host.Settle();
+        int red = host.Capture().Pixel(edge.X, edge.Y)[0];
+        await Assert.That(red).IsGreaterThan(200);
+    }
+
     private static bool IsGreenAt(RgbaImage shot, (int X, int Y) at)
     {
         Span<byte> pixel = shot.Pixel(at.X, at.Y);

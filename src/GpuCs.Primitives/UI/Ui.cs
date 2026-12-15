@@ -33,6 +33,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int NextSibling;
     public LayoutStyle Layout;
     public PaintStyle Paint;
+    public int Extras;              // the paint few elements have: index + 1 in Ui.Extras (0 = none)
     public SpringSpec Spring;
     public bool Animated;
     public bool Snap;
@@ -357,6 +358,27 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return ref Handlers[desc.Handlers - 1];
     }
 
+    internal PaintExtras[] Extras = new PaintExtras[16];
+    internal int ExtrasCount;
+
+    // The element's rarer paint, a slot made on first use: held no longer than HandlersOf's.
+    internal ref PaintExtras ExtrasOf(int index)
+    {
+        ref ElementDesc<TMsg> desc = ref Items[index];
+        if (desc.Extras == 0)
+        {
+            if (ExtrasCount == Extras.Length)
+            {
+                Array.Resize(ref Extras, ExtrasCount * 2);
+            }
+
+            Extras[ExtrasCount] = default;
+            desc.Extras = ++ExtrasCount;
+        }
+
+        return ref Extras[desc.Extras - 1];
+    }
+
     // The message of the element's click, or of the control it is, without making it a slot.
     private TMsg ClickOf(int index)
     {
@@ -586,6 +608,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         WindowTitleText = null;
         ResetTimers();
         InputCount = 0;
+        ExtrasCount = 0;
         _reachedHandlers = Math.Max(_reachedHandlers, HandlerCount);
         HandlerCount = 0;
         _depth = 0;
@@ -2177,6 +2200,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     private ref ElementDesc<TMsg> Desc => ref _ui.Items[Index];
 
     private ref HandlerDesc<TMsg> Handlers => ref _ui.HandlersOf(Index);
+
+    private ref PaintExtras Extras => ref _ui.ExtrasOf(Index);
     internal int Index { get; }
     internal Ui<TMsg> Owner => _ui;
 
@@ -2653,7 +2678,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> PaintSpring(SpringSpec spring)
     {
         Desc.Paint.Feedback = FeedbackMotion.Spring;
-        Desc.Paint.FeedbackSpring = spring;
+        Extras.FeedbackSpring = spring;
         return this;
     }
 
@@ -2755,7 +2780,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> HoverTextColor(ColorF color)
     {
-        Desc.Paint.HoverTextColor = color;
+        Extras.HoverTextColor = color;
         Desc.Paint.HasHoverTextColor = true;
         // An icon button's label and icon change with the button, the pointer over either being over it.
         foreach (int part in (ReadOnlySpan<int>)[Desc.TextTo, Desc.IconTo])
@@ -2763,7 +2788,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
             if (part != 0)
             {
                 ref PaintStyle paint = ref _ui.Items[part - 1].Paint;
-                paint.HoverTextColor = color;
+                _ui.ExtrasOf(part - 1).HoverTextColor = color;
                 paint.HasHoverTextColor = true;
                 paint.SharesHover = true;
             }
@@ -2775,14 +2800,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>The text's colour while the element is pressed, in place of <see cref="HoverTextColor"/>.</summary>
     public Element<TMsg> PressedTextColor(ColorF color)
     {
-        Desc.Paint.PressedTextColor = color;
+        Extras.PressedTextColor = color;
         Desc.Paint.HasPressedTextColor = true;
         foreach (int part in (ReadOnlySpan<int>)[Desc.TextTo, Desc.IconTo])
         {
             if (part != 0)
             {
                 ref PaintStyle paint = ref _ui.Items[part - 1].Paint;
-                paint.PressedTextColor = color;
+                _ui.ExtrasOf(part - 1).PressedTextColor = color;
                 paint.HasPressedTextColor = true;
                 paint.SharesHover = true;
             }
@@ -2800,8 +2825,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>The border while the pointer is over the element, its width and colour.</summary>
     public Element<TMsg> HoverBorder(float width, ColorF color)
     {
-        Desc.Paint.HoverBorderColor = color;
-        Desc.Paint.HoverBorderWidth = width;
+        Extras.HoverBorderColor = color;
+        Extras.HoverBorderWidth = width;
         Desc.Paint.HasHoverBorder = true;
         Desc.Paint.HasHoverBorderSides = false;
         return this;
@@ -2814,7 +2839,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> DragOverFill(ColorF color)
     {
-        Desc.Paint.DragOverFill = color;
+        Extras.DragOverFill = color;
         Desc.Paint.HasDragOverFill = true;
         return this;
     }
@@ -2828,7 +2853,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> DragOverBorder(Outline outline)
     {
         DragOverBorder(Widest(outline.Widths), outline.Color);
-        Desc.Paint.DragOverBorderSides = SidesOf(outline.Widths);
+        Extras.DragOverBorderSides = SidesOf(outline.Widths);
         Desc.Paint.HasDragOverBorderSides = true;
         return this;
     }
@@ -2840,7 +2865,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> HoverBorder(Outline outline)
     {
         HoverBorder(Widest(outline.Widths), outline.Color);
-        Desc.Paint.HoverBorderSides = SidesOf(outline.Widths);
+        Extras.HoverBorderSides = SidesOf(outline.Widths);
         Desc.Paint.HasHoverBorderSides = true;
         return this;
     }
@@ -2848,8 +2873,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>The border while a drag is over this drop target, its width and colour.</summary>
     public Element<TMsg> DragOverBorder(float width, ColorF color)
     {
-        Desc.Paint.DragOverBorderColor = color;
-        Desc.Paint.DragOverBorderWidth = width;
+        Extras.DragOverBorderColor = color;
+        Extras.DragOverBorderWidth = width;
         Desc.Paint.HasDragOverBorder = true;
         Desc.Paint.HasDragOverBorderSides = false;
         return this;
@@ -2965,8 +2990,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         {
             Desc.Paint.Fill = style.Tint;
             Desc.Paint.IsGlass = true;
-            Desc.Paint.Glass = style;
-            Desc.Paint.GlassText = _ui.Theme.Text;
+            Extras.Glass = style;
+            Extras.GlassText = _ui.Theme.Text;
         }
 
         if (Desc.Paint.Shadow.IsNone)
@@ -4380,8 +4405,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         if (blur > 0 && !_ui.ReducedTransparency)
         {
             scrim.Paint.IsGlass = true;
-            scrim.Paint.Glass = new GlassStyle { Tint = fill, Blur = blur, Saturation = 1 };
-            scrim.Paint.GlassText = _ui.Theme.Text;
+            ref PaintExtras extras = ref _ui.ExtrasOf(Index - 1);
+            extras.Glass = new GlassStyle { Tint = fill, Blur = blur, Saturation = 1 };
+            extras.GlassText = _ui.Theme.Text;
         }
 
         return this;

@@ -40,5 +40,11 @@ public sealed partial class Ui<TMsg>
         {
             Array.Resize(ref Handlers, handlers);
         }
+
+        int extras = Capacity.Trimmed(Extras.Length, ExtrasCount, 16);
+        if (extras < Extras.Length)
+        {
+            Array.Resize(ref Extras, extras);
+        }
     }
 }

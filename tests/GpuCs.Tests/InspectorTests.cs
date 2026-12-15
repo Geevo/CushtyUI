@@ -43,7 +43,7 @@ internal sealed class InspectedApp : ComponentApp<InsMsg>
     {
         BadgeLine = NextLine();
         ui.Box().Id(3).Morph(5).PadX(12).PadY(4).Width(Length.Fill(2)).Height(10).Scale(1.03f)
-            .Fill(new ColorF(1, 0, 0, 0.5f)).Label("Badge");
+            .Fill(new ColorF(1, 0, 0, 0.5f)).DragOverFill(new ColorF(0, 1, 0, 0.5f)).Label("Badge");
     }
 
     protected override void Update(UiContext ui, InsMsg message)
@@ -254,6 +254,7 @@ public class InspectorTests
         await Assert.That(details["Layout.Height"]).IsEqualTo("10");
         await Assert.That(details["Layout.Padding"]).IsEqualTo("4 top and bottom, 12 left and right");
         await Assert.That(details["Paint.Fill"]).IsEqualTo("#FF000080");
+        await Assert.That(details["Paint.DragOverFill"]).IsEqualTo("#00FF0080");
         await Assert.That(details["Paint.Transform"]).IsEqualTo("scale 1.03");
         await Assert.That(details["Paint.Morph"]).IsEqualTo("#5");
 

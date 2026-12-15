@@ -540,6 +540,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
         AddChanged("Layout", info.Layout.ToString(), default(LayoutStyle).ToString());
         AddChanged("Paint", info.Paint.ToString(), DefaultPaint.ToString());
+        AddChanged("Paint", info.Extras.ToString(), default(PaintExtras).ToString());
         int children = 0;
         for (int child = elements.InspectFirstChild(info.Id); child >= 0; child = elements.InspectNextSibling(child))
         {

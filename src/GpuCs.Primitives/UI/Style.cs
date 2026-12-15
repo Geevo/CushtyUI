@@ -437,29 +437,7 @@ public record struct PaintStyle
     public ColorF PressedFill;
     public bool HasHoverFill;
     public bool HasPressedFill;
-    /// <summary>The text's colour while hovered, or while the owner is with <see cref="SharesHover"/>.</summary>
-    public ColorF HoverTextColor;
-    /// <summary>The text's colour while pressed.</summary>
-    public ColorF PressedTextColor;
-    /// <summary>
-    /// The border's colour while hovered, and its width when <see cref="HoverBorderWidth"/> isn't negative.
-    /// </summary>
-    public ColorF HoverBorderColor;
-    public float HoverBorderWidth;
-    /// <summary>
-    /// Each side's share of <see cref="HoverBorderWidth"/>, as <see cref="BorderSides"/>, when
-    /// <see cref="HasHoverBorderSides"/>: an <see cref="Outline"/> with a width of its own on each side.
-    /// </summary>
-    public Vector4 HoverBorderSides;
-    /// <summary>The fill while a drag inside the app is over this drop target.</summary>
-    public ColorF DragOverFill;
-    /// <summary>The border's colour while a drag is over this drop target, and its width unless negative.</summary>
-    public ColorF DragOverBorderColor;
-    public float DragOverBorderWidth;
-    /// <summary>
-    /// Each side's share of <see cref="DragOverBorderWidth"/> when <see cref="HasDragOverBorderSides"/>.
-    /// </summary>
-    public Vector4 DragOverBorderSides;
+    // Which of PaintExtras the element has: their values are kept apart, as most elements have none.
     public bool HasHoverTextColor;
     public bool HasPressedTextColor;
     public bool HasHoverBorder;
@@ -489,11 +467,10 @@ public record struct PaintStyle
     /// </summary>
     public bool SharesHover;
     /// <summary>
-    /// How hover and press feedback moves on this element; <see cref="FeedbackSpring"/> with <see
+    /// How hover and press feedback moves on this element; <see cref="PaintExtras.FeedbackSpring"/> with <see
     /// cref="FeedbackMotion.Spring"/>.
     /// </summary>
     public FeedbackMotion Feedback;
-    public Motion.SpringSpec FeedbackSpring;
     /// <summary>Glyph colour of text elements.</summary>
     public ColorF TextColor;
     public BoxShadow Shadow;
@@ -507,16 +484,54 @@ public record struct PaintStyle
     /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
     public Transform2D Transform;
     /// <summary>
-    /// Drawn as glass (<see cref="Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against <see
-    /// cref="GlassText"/>.
+    /// Drawn as glass (<see cref="PaintExtras.Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against
+    /// <see cref="PaintExtras.GlassText"/>.
     /// </summary>
     public bool IsGlass;
-    public GlassStyle Glass;
-    public ColorF GlassText;
     /// <summary>Morph key (see <c>Element.Morph</c>); 0 = none.</summary>
     public long Morph;
     /// <summary>A liquid group's blend distance (see <c>Element.Liquid</c>); 0 = not a group.</summary>
     public float LiquidBlend;
+}
+
+/// <summary>
+/// The paint few elements have: what hover, a press and a drag change besides the fill, a feedback spring of the
+/// element's own, and glass. <see cref="PaintStyle"/> says which are set; these are over half its size, and it's
+/// compared and copied for every element whose paint changes.
+/// </summary>
+public record struct PaintExtras
+{
+    /// <summary>
+    /// The text's colour while hovered, or while the owner is with <see cref="PaintStyle.SharesHover"/>.
+    /// </summary>
+    public ColorF HoverTextColor;
+    /// <summary>The text's colour while pressed.</summary>
+    public ColorF PressedTextColor;
+    /// <summary>
+    /// The border's colour while hovered, and its width when <see cref="HoverBorderWidth"/> isn't negative.
+    /// </summary>
+    public ColorF HoverBorderColor;
+    public float HoverBorderWidth;
+    /// <summary>
+    /// Each side's share of <see cref="HoverBorderWidth"/>, as <see cref="PaintStyle.BorderSides"/>, when
+    /// <see cref="PaintStyle.HasHoverBorderSides"/>: an <see cref="Outline"/> with a width of its own on each side.
+    /// </summary>
+    public Vector4 HoverBorderSides;
+    /// <summary>The fill while a drag inside the app is over this drop target.</summary>
+    public ColorF DragOverFill;
+    /// <summary>The border's colour while a drag is over this drop target, and its width unless negative.</summary>
+    public ColorF DragOverBorderColor;
+    public float DragOverBorderWidth;
+    /// <summary>
+    /// Each side's share of <see cref="DragOverBorderWidth"/> when <see cref="PaintStyle.HasDragOverBorderSides"/>.
+    /// </summary>
+    public Vector4 DragOverBorderSides;
+    /// <summary>How its paint moves with <see cref="FeedbackMotion.Spring"/>.</summary>
+    public Motion.SpringSpec FeedbackSpring;
+    /// <summary>The look of an element drawn as glass (<see cref="PaintStyle.IsGlass"/>).</summary>
+    public GlassStyle Glass;
+    /// <summary>The text colour the glass is kept readable under.</summary>
+    public ColorF GlassText;
 }
 
 /// <summary>
