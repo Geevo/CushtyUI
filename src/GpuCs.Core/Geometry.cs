@@ -177,7 +177,8 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
             A + ((other.A - A) * amount));
 
     /// <summary>WCAG's relative luminance of the colour, 0 for black to 1 for white, ignoring alpha.</summary>
-    public float Luminance => (0.2126f * ToLinear(R)) + (0.7152f * ToLinear(G)) + (0.0722f * ToLinear(B));
+    public float Luminance =>
+        (0.2126f * LinearForLuminance(R)) + (0.7152f * LinearForLuminance(G)) + (0.0722f * LinearForLuminance(B));
 
     /// <summary>WCAG's contrast ratio between this colour and <paramref name="other"/>, 1 to 21, ignoring alpha: text
     /// wants 4.5, or 3 from 24 px or for a control's edge.</summary>
@@ -196,6 +197,13 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     /// </summary>
     public ColorF ReadableOn(ColorF background, float minContrast = 4.5f)
     {
+        // Most text reads already, and saying so takes a few nanoseconds, less than looking it up: a page of 2,000
+        // labels on as many tints asked for each on every render.
+        if (Contrast(background) >= minContrast)
+        {
+            return this;
+        }
+
         // The search takes a few microseconds; pages ask for the same few pairs every render, so the answers are kept,
         // a small table per thread.
         Readable[] cache = s_readable ??= new Readable[64];
@@ -281,6 +289,37 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
         return new(ToSrgb((4.0767416621f * longCone) - (3.3077115913f * mediumCone) + (0.2309699292f * shortCone)),
             ToSrgb((-1.2684380046f * longCone) + (2.6097574011f * mediumCone) - (0.3413193965f * shortCone)),
             ToSrgb((-0.0041960863f * longCone) - (0.7034186147f * mediumCone) + (1.7076147010f * shortCone)), alpha);
+    }
+
+    // ToLinear for WCAG's luminance, from a table between points 1/4096 apart, as a contrast is asked of every label
+    // on every render and MathF.Pow took most of it: a luminance within 1.4e-7 of the formula's, about a float's own
+    // step. Oklab's conversions keep the formula, so mixed colours stay as they were.
+    private static float LinearForLuminance(float channel)
+    {
+        if (channel <= 0.04045f || channel >= 1f)
+        {
+            return ToLinear(channel);
+        }
+
+        float place = channel * LinearSteps;
+        int below = (int)place;
+        float[] table = LinearTable;
+        return table[below] + ((table[below + 1] - table[below]) * (place - below));
+    }
+
+    private const int LinearSteps = 4096;
+
+    private static readonly float[] LinearTable = MakeLinearTable();
+
+    private static float[] MakeLinearTable()
+    {
+        var table = new float[LinearSteps + 1];
+        for (int i = 0; i <= LinearSteps; i++)
+        {
+            table[i] = (float)Math.Pow(((i / (double)LinearSteps) + 0.055) / 1.055, 2.4);
+        }
+
+        return table;
     }
 
     private static float ToLinear(float channel) =>

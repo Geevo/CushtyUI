@@ -384,7 +384,12 @@ internal sealed class RenderLoop
             bool nothingToDraw = !_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw;
             if ((nothingToDraw || _compositor.IsHidden) && !renderer.ResizePending)
             {
-                lastPresent = 0;
+                // A page rendering every frame passes through here between its frames, and they are still one run.
+                if (!_pageEveryFrame)
+                {
+                    lastPresent = 0;
+                }
+
                 _continuing = false;
                 _pacer?.Poll();
                 // Input whose commands changed nothing on screen (a wheel at the end of a list, a hover
@@ -486,7 +491,8 @@ internal sealed class RenderLoop
             pendingInput = Drain(renderer, pendingInput, committedOnly: true, holdResize);
             // What this frame shows is taken: a render that asked to be woken once it was is answered now, rather
             // than after the present, so the next has the whole frame to be made in.
-            if (_snapshot.TakeFrameWake(_queue.Taken))
+            _pageEveryFrame = _snapshot.TakeFrameWake(_queue.Taken);
+            if (_pageEveryFrame)
             {
                 _lastFrameWake = Stopwatch.GetTimestamp();
                 _snapshot.MarkCaughtUp();
@@ -712,6 +718,9 @@ internal sealed class RenderLoop
 
     // When a page rendering every frame was last told to render, a Stopwatch timestamp.
     private long _lastFrameWake;
+
+    // The last frame answered a page rendering every frame: the time to the next present is a present interval.
+    private bool _pageEveryFrame;
 
     // Seconds until a page rendering every frame whose render is taken may be told to render again (0 or less: now), a
     // refresh after the last time; infinite with none waiting.

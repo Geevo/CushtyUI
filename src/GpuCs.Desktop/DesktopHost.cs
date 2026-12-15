@@ -490,6 +490,7 @@ public static class DesktopHost
         long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
         windows.CloseAll(except: main);
         bool joined = render.Stop(TimeSpan.FromSeconds(2));
+        LastSessionStats = render.Stats;
         PrintSummary(render, processAge, joined, launchStart);
         if (mainBase >= 0)
         {
@@ -695,6 +696,9 @@ public static class DesktopHost
     }
 
     private const double LoopWarmUpSeconds = 5;
+
+    /// <summary>The frame statistics of the last window session to end, its summary's numbers, for tests.</summary>
+    internal static FrameStats? LastSessionStats { get; private set; }
 
     private static void PrintSummary(RenderLoop render, double processAgeAtMain, bool joined, long launchStart)
     {

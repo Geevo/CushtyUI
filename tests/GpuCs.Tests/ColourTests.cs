@@ -18,6 +18,25 @@ public class ColourTests
 {
     // ---- Colours ---------------------------------------------------------------------------------------------------
 
+    // Luminance comes from a table, as a contrast is asked of every label on every render: it stays within about a
+    // float's step of WCAG's formula over every channel value, and on each side of where the formula changes.
+    [Test]
+    public async Task LuminanceKeepsToTheFormula()
+    {
+        double worst = 0;
+        for (int step = 0; step <= 100_000; step++)
+        {
+            float channel = step / 100_000f;
+            double exact = channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+            worst = Math.Max(worst, Math.Abs(new ColorF(channel, channel, channel, 1).Luminance - exact));
+        }
+
+        await Assert.That(worst).IsLessThan(2e-7);
+        await Assert.That(ColorF.White.Luminance).IsEqualTo(1f);
+        await Assert.That(ColorF.Black.Luminance).IsEqualTo(0f);
+        await Assert.That((double)ColorF.White.Contrast(ColorF.Black)).IsEqualTo(21).Within(1e-4);
+    }
+
     [Test]
     public async Task HexMixAndOklab()
     {

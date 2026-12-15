@@ -1,5 +1,6 @@
 using GpuCs.Compositing;
 using GpuCs.Desktop;
+using GpuCs.Diagnostics;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -40,6 +41,14 @@ public partial class EveryFrameTests
 
             if (changing)
             {
+                // About 2 ms a render, as a page of a few thousand changing numbers takes: the render thread waits
+                // for the next and goes idle between frames.
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                while (System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds < 2)
+                {
+                    Thread.SpinWait(100);
+                }
+
                 Text($"{Renders}");
             }
             else
@@ -132,6 +141,11 @@ public partial class EveryFrameTests
         long frames = app.LastFrame - app.FirstFrame;
         await Assert.That(frames).IsGreaterThan(20);
         await Assert.That((double)app.Renders / frames).IsLessThan(1.1);
+
+        // Its frames are one run, though the render thread waits between them for the next render: the report's
+        // present intervals are theirs (it had one or none in a run of hundreds).
+        FrameStats stats = DesktopHost.LastSessionStats!;
+        await Assert.That(stats.IntervalMs.Count).IsGreaterThan((int)(stats.FramesRendered / 2));
     }
 
     [Test]

@@ -16,8 +16,7 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
     public static TerminalColors For(Theme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        if (Made.TryGetValue(theme, out TerminalColors? last) && last.Background == theme.Background
-            && last.Foreground == theme.Text)
+        if (Made.TryGetValue(theme, out TerminalColors? last) && Fits(last, theme))
         {
             return last;
         }
@@ -25,10 +24,27 @@ public sealed record TerminalColors(ColorF Background, ColorF Foreground, ColorF
         TerminalColors made = theme.IsDark
             ? new(theme.Background, theme.Text, ColorF.FromRgb(0xb4cbff), DarkPalette)
             : new(theme.Background, theme.Text, ColorF.FromRgb(0x26384e), LightPalette);
-        Made.AddOrUpdate(theme, made);
+        // Two windows' threads asking at once for a theme not asked for before keep the first's, so each is given the
+        // same colours after (the second's replaced the first's, which its thread had already been given).
+        if (last == null)
+        {
+            if (Made.TryAdd(theme, made))
+            {
+                return made;
+            }
 
+            if (Made.TryGetValue(theme, out TerminalColors? first) && Fits(first, theme))
+            {
+                return first;
+            }
+        }
+
+        Made.AddOrUpdate(theme, made);
         return made;
     }
+
+    private static bool Fits(TerminalColors colors, Theme theme) =>
+        colors.Background == theme.Background && colors.Foreground == theme.Text;
 
     // Each theme's colours, kept while the theme is: two windows on different themes, or tests on many at once, each
     // find their own (one kept for dark and one for light made them again each time the two took turns).
