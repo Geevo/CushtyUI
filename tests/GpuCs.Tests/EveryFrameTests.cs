@@ -10,7 +10,9 @@ namespace GpuCs.Tests;
 // made while the image was waited for, was taken into the same frame and the one before it never shown, 310 renders a
 // second for 235 frames of 2,000 changing numbers. And a page whose render changed nothing was answered at once, the
 // render thread having nothing to draw, so it rendered again as soon as it had, 46,000 times a second.
-[NotInParallel("windows")]
+// Its windows are on the desktop's accessibility bus, where AtSpiCheck.py finds an app by its process: run beside
+// one of those tests, the script read this page instead.
+[NotInParallel(["windows", "atspi"])]
 public partial class EveryFrameTests
 {
     private sealed class EveryFrameApp(bool changing) : ComponentApp
