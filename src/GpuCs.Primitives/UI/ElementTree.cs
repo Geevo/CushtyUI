@@ -1145,7 +1145,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     && desc.Transition.Kind == TransitionKind.Morph;
             }
 
-            KeepHandler(_clicks, index, desc.Click, desc.HasClick, ref node.HasClick, node.IsNew);
+            node.HasClick = desc.HasClick;
+            _clicks[index] = desc.Click; // always: a control's message (ClickMessage) comes without HasClick
             if (desc.Input > 0)
             {
                 _inputs[index] = _renderInputs[desc.Input - 1];
@@ -1269,7 +1270,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _scrollWatchers.Add(index);
             }
 
-            KeepHandler(_changes, index, desc.Change, desc.HasChange, ref node.HasChange, node.IsNew);
+            node.HasChange = desc.HasChange;
+            _changes[index] = desc.Change; // always: a list's edges message (Virtualize) comes without HasChange
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
             node.WindowPart = desc.WindowPart;
