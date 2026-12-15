@@ -209,7 +209,12 @@ public sealed unsafe partial class VulkanRenderer
             Old = _swapchain,
         };
         ulong made;
-        int result = Vk.CreateSwapchain(_gpu!.Device, &info, 0, &made);
+        int result;
+        lock (_gpu!.QueueLock) // its images are memory taken (Gpu.TakeMemory)
+        {
+            result = Vk.CreateSwapchain(_gpu.Device, &info, 0, &made);
+        }
+
         RetireSwapchain();
         if (result < 0)
         {

@@ -22,7 +22,8 @@ internal sealed unsafe class Gpu
     private int _users;
 
     /// <summary>
-    /// Held to submit, present or wait, as each window draws on a thread of its own and a queue takes one at a time.
+    /// Held to submit, present or wait, as each window draws on a thread of its own and a queue takes one at a time,
+    /// and to take or free memory, which NVIDIA's Linux driver can't have beside them.
     /// </summary>
     public Lock QueueLock { get; } = new();
 
@@ -317,17 +318,28 @@ internal sealed unsafe class Gpu
 
         ulong memory;
         var info = new MemoryInfo { Size = needs.Size, MemoryType = (uint)type };
-        int result = Vk.AllocateMemory(Device, &info, 0, &memory);
+        int result = TakeMemory(&info, &memory);
         int other = result < 0 ? FindType(needs.TypeBits, least) : type;
         if (other >= 0 && other != type)
         {
             // The small heap that is both the GPU's and the CPU's is full.
             info.MemoryType = (uint)other;
-            result = Vk.AllocateMemory(Device, &info, 0, &memory);
+            result = TakeMemory(&info, &memory);
         }
 
         Vk.Check(result, "vkAllocateMemory");
         return memory;
+    }
+
+    // Vulkan lets memory be taken while another window's thread has the queue, but NVIDIA's Linux driver (620.85.02)
+    // now and then crashed in vkQueueSubmit or vkQueuePresentKHR with another thread in vkAllocateMemory: 3 of the
+    // 1,770 times that three windows opened together, and none of 1,860 with the lock.
+    private int TakeMemory(MemoryInfo* info, ulong* memory)
+    {
+        lock (QueueLock)
+        {
+            return Vk.AllocateMemory(Device, info, 0, memory);
+        }
     }
 
     private int FindType(uint allowed, uint wanted)
@@ -375,7 +387,17 @@ internal sealed unsafe class Gpu
                 RetiredKind.Semaphore => Vk.DestroySemaphore,
                 _ => Vk.DestroySwapchain,
             };
-            destroy(Device, item.Handle, 0);
+            if (item.Kind is RetiredKind.Memory or RetiredKind.Swapchain)
+            {
+                lock (QueueLock) // as taking memory does (TakeMemory)
+                {
+                    destroy(Device, item.Handle, 0);
+                }
+            }
+            else
+            {
+                destroy(Device, item.Handle, 0);
+            }
         }
 
         retired.Clear();

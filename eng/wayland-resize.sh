@@ -10,6 +10,8 @@
 #   VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json WAIT=10 eng/wayland-resize.sh   (lavapipe)
 #   ACTION=maximize eng/wayland-resize.sh         (the title bar double-clicked: maximize, restore, twice)
 #   ACTION=min eng/wayland-resize.sh              (the right edge dragged in past the minimum width and back)
+#   ACTION=open eng/wayland-resize.sh             (no input: waits for the app to end by itself, at most WAIT seconds,
+#                                                  and prints its exit code and the windows drawn to too early)
 #
 # Prints all of it; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
 # dbus-run-session and python3. An app with a frame of its own draws a 78 px shadow margin, so the right edge of a
@@ -56,6 +58,15 @@ for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/$sock" ] && break; sleep 0.05; do
 export WAYLAND_DISPLAY=$sock
 ( SDL_VIDEODRIVER=wayland SDL_APP_ID=gpucs-resize WAYLAND_DEBUG=client exec "$@" > "$OUT/app.out" 2> "$OUT/app.log" ) &
 app=$!
+if [ "${ACTION:-drag}" = open ]; then
+    ( sleep "${WAIT:-6}"; kill $app ) 2>/dev/null &
+    late=$!
+    wait $app
+    echo "the app ended with $?"
+    kill $late $kw 2>/dev/null
+    python3 "$here/wayland-first-frame.py" "$OUT/app.log"
+    exit 0
+fi
 sleep "${WAIT:-6}"
 # Where KWin puts the window, from a script of its own (eng/kwin-geometry.js), to $OUT/kwin.log.
 id=$(dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript \

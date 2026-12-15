@@ -141,6 +141,32 @@ internal sealed class RenderLoop
     /// Called on the render thread once each frame has been presented (<c>Sdl3Window.AfterPresent</c>).
     /// </summary>
     public Action? AfterPresent { get; set; }
+
+    /// <summary>
+    /// Set before <see cref="Begin"/> for a window that may not be drawn to until it's shown
+    /// (<c>Sdl3Window.DrawsOnlyOnceShown</c>): the device is made meanwhile, and no frame is.
+    /// </summary>
+    public bool WaitsUntilShown
+    {
+        get => Volatile.Read(ref _waitsUntilShown);
+        init => _waitsUntilShown = value;
+    }
+
+    private bool _waitsUntilShown;
+
+    /// <summary>
+    /// The window is on screen and its page has been committed at the size the compositor gave it (app thread, after
+    /// each batch): nothing after the first.
+    /// </summary>
+    public void Shown()
+    {
+        if (WaitsUntilShown)
+        {
+            Volatile.Write(ref _waitsUntilShown, false);
+            _queue.Wake();
+        }
+    }
+
     private int _presentationChangedPending;
     private int _lastScrollVersion;
 
@@ -162,7 +188,7 @@ internal sealed class RenderLoop
         _clock = clock;
         _surface = surface;
         _options = options;
-        _thread = new Thread(Run) { Name = "gpu-cs render", IsBackground = true };
+        _thread = new Thread(RunUntilStopped) { Name = "gpu-cs render", IsBackground = true };
         _stopping = () => _stop; // delegates created once
         _beforeFrameStart = () =>
         {
@@ -176,6 +202,44 @@ internal sealed class RenderLoop
         };
     }
 
+    private static readonly List<RenderLoop> Running = StopAllAsTheProcessExits();
+
+    // Environment.Exit ends the process with windows open and drawing, and the driver's own exit handlers then free
+    // what a thread inside the driver is using: NVIDIA's crashes. .NET says it's exiting before they run.
+    private static List<RenderLoop> StopAllAsTheProcessExits()
+    {
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => StopAll(TimeSpan.FromSeconds(2));
+        return [];
+    }
+
+    private static void StopAll(TimeSpan timeout)
+    {
+        RenderLoop[] loops;
+        lock (Running)
+        {
+            loops = [.. Running];
+            foreach (RenderLoop loop in loops)
+            {
+                // One stopped already was woken then, and its queue may be gone with its window.
+                if (!loop._stop)
+                {
+                    loop._stop = true;
+                    loop._queue.Wake();
+                }
+            }
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        foreach (RenderLoop loop in loops)
+        {
+            TimeSpan left = timeout - Stopwatch.GetElapsedTime(start);
+            if (loop._thread != Thread.CurrentThread && left > TimeSpan.Zero)
+            {
+                loop._thread.Join(left);
+            }
+        }
+    }
+
     /// <summary>
     /// Starts the thread, which makes the GPU device and surface; <see cref="WaitUntilReady"/> waits for them, so the
     /// app's thread can do its own first work meanwhile.
@@ -184,7 +248,11 @@ internal sealed class RenderLoop
     {
         _initialWidth = pixelWidth;
         _initialHeight = pixelHeight;
-        _thread.Start();
+        lock (Running)
+        {
+            Running.Add(this);
+            _thread.Start();
+        }
     }
 
     /// <summary>Waits until the GPU device and surface are created; throws if they couldn't be.</summary>
@@ -202,6 +270,21 @@ internal sealed class RenderLoop
         _stop = true;
         _queue.Wake();
         return _thread.Join(timeout);
+    }
+
+    private void RunUntilStopped()
+    {
+        try
+        {
+            Run();
+        }
+        finally
+        {
+            lock (Running)
+            {
+                Running.Remove(this);
+            }
+        }
     }
 
     private void Run()
@@ -373,6 +456,12 @@ internal sealed class RenderLoop
             if (!_queue.AtCommitPoint)
             {
                 Stats.DeferredForBatch++;
+                _queue.WaitForWork();
+                continue;
+            }
+
+            if (WaitsUntilShown)
+            {
                 _queue.WaitForWork();
                 continue;
             }

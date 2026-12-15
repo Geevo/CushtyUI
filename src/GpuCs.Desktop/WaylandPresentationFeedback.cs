@@ -597,7 +597,12 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     {
         while (wl_display_prepare_read_queue(_display, _queue) != 0)
         {
-            wl_display_dispatch_queue_pending(_display, _queue);
+            // The connection has ended: what is queued is never dispatched, so the queue never empties.
+            if (wl_display_dispatch_queue_pending(_display, _queue) < 0)
+            {
+                Thread.Sleep(milliseconds);
+                return;
+            }
         }
 
         wl_display_flush(_display);

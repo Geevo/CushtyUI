@@ -15,16 +15,29 @@ public partial class WaylandResizeTests
     [GeneratedRegex(@"(\d+) commits with a buffer, (\d+) stretched")]
     private static partial Regex Counted();
 
+    [GeneratedRegex(@"(\d+) misplaced or stretched")]
+    private static partial Regex Misplaced();
+
     [GeneratedRegex(@"KWin placed the window at (\d+) positions")]
     private static partial Regex Placed();
 
     [GeneratedRegex(@"KWin left the window at (\d+)x(\d+)")]
     private static partial Regex Left();
 
+    [GeneratedRegex(@"the app ended with (\d+)")]
+    private static partial Regex Ended();
+
+    [GeneratedRegex(@"(\d+) windows configured, (\d+) drawn to before it")]
+    private static partial Regex DrawnTo();
+
+    // With its own Vulkan renderer the first frame was of the page's own size, KWin having given the window another as
+    // it came up (the rule in the script, or any window that opens maximized or tiled): one misplaced, every time.
     [Test, NotInParallel("nested-kwin")]
-    public async Task AFastResizeOnWaylandNeitherMovesNorStretchesTheWindow()
+    [Arguments("vulkan"), Arguments("sdl")]
+    public async Task AFastResizeOnWaylandNeitherMovesNorStretchesTheWindow(string renderer)
     {
-        string printed = await Resize("drag");
+        string printed = await Resize("drag", renderer);
+        await Assert.That(int.Parse(Misplaced().Match(printed).Groups[1].Value)).IsEqualTo(0).Because(printed);
         Match counted = Counted().Match(printed), placed = Placed().Match(printed);
         await Assert.That(int.Parse(counted.Groups[2].Value)).IsEqualTo(0).Because(printed);
         await Assert.That(int.Parse(placed.Groups[1].Value)).IsEqualTo(1).Because(printed);
@@ -34,9 +47,10 @@ public partial class WaylandResizeTests
     // sends xdg_toplevel its minimum again from its frame callback before each ack, and it had the surface's, 1156
     // for the Gallery's 1000, which KWin read as the window's; ended at 1156x640 without the fix.
     [Test, NotInParallel("nested-kwin")]
-    public async Task DraggingPastTheMinimumWidthLeavesTheWindowAtIt()
+    [Arguments("vulkan"), Arguments("sdl")]
+    public async Task DraggingPastTheMinimumWidthLeavesTheWindowAtIt(string renderer)
     {
-        string printed = await Resize("min");
+        string printed = await Resize("min", renderer);
         Match left = Left().Match(printed);
         await Assert.That(left.Success).IsTrue().Because(printed);
         // At the minimum, give or take a step KWin hadn't taken yet under the suite's load (1020 once): not 1156.
@@ -45,7 +59,53 @@ public partial class WaylandResizeTests
         await Assert.That(int.Parse(Placed().Match(printed).Groups[1].Value)).IsEqualTo(1).Because(printed);
     }
 
-    private static async Task<string> Resize(string action)
+    // Three windows opened together, each drawing every frame, and Environment.Exit with all of them open. A frame
+    // committed between SDL making a window's xdg_surface and the compositor configuring it ends the app's connection
+    // (xdg_surface error 3), 2 of 5 times under load, and each child window was drawn to before it. And the driver's
+    // exit handlers freed what the render threads were using: NVIDIA's crashed, 139, every time. Not with SDL_GPU,
+    // which crashes in NVIDIA's driver (620.85.02) now and then with three windows drawing.
+    [Test, NotInParallel("nested-kwin")]
+    public async Task WindowsOpenedTogetherAreDrawnOnceConfiguredAndTheProcessExitsCleanly()
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["ACTION"] = "open",
+            ["WAIT"] = "30",
+            ["STRESS_WINDOWS"] = "3",
+            ["GPUCS_RENDERER"] = "vulkan",
+        };
+        string printed = await RunNested("samples/Stress/bin/Release/net10.0/Stress.dll", settings);
+        Match drawn = DrawnTo().Match(printed);
+        if (!drawn.Success || drawn.Groups[1].Value == "0")
+        {
+            Skip.Test("no window came up in the nested KWin: " + printed);
+        }
+
+        await Assert.That(drawn.Value).IsEqualTo("3 windows configured, 0 drawn to before it").Because(printed);
+        await Assert.That(Ended().Match(printed).Groups[1].Value).IsEqualTo("0").Because(printed);
+    }
+
+    private static async Task<string> Resize(string action, string renderer)
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["ACTION"] = action,
+            ["WAIT"] = "8",
+            ["GPUCS_RENDERER"] = renderer,
+        };
+        string printed = await RunNested("samples/Gallery/bin/Release/net10.0/Gallery.dll", settings);
+        Match counted = Counted().Match(printed), placed = Placed().Match(printed);
+        bool cameUp = counted.Success && int.Parse(counted.Groups[1].Value) >= 5;
+        bool scriptRan = placed.Success && int.Parse(placed.Groups[1].Value) != 0;
+        if (!cameUp || !scriptRan)
+        {
+            Skip.Test("the window didn't come up in the nested KWin, or KWin's script didn't run: " + printed);
+        }
+
+        return printed;
+    }
+
+    private static async Task<string> RunNested(string sample, Dictionary<string, string> settings)
     {
         if (!OperatingSystem.IsLinux())
         {
@@ -63,10 +123,10 @@ public partial class WaylandResizeTests
             Skip.Test("not run from the repository");
         }
 
-        string gallery = Path.Combine(root!, "samples/Gallery/bin/Release/net10.0/Gallery.dll");
-        if (!File.Exists(gallery))
+        string app = Path.Combine(root!, sample);
+        if (!File.Exists(app))
         {
-            Skip.Test("the Release Gallery isn't built");
+            Skip.Test("not built: " + sample);
         }
 
         if (!OnPath("kwin_wayland") || !OnPath("dbus-run-session") || !OnPath("dbus-send") || !OnPath("python3"))
@@ -78,27 +138,21 @@ public partial class WaylandResizeTests
         Directory.CreateDirectory(output);
         try
         {
-            var psi = new ProcessStartInfo(Path.Combine(root!, "eng/wayland-resize.sh"), ["dotnet", gallery])
+            var psi = new ProcessStartInfo(Path.Combine(root!, "eng/wayland-resize.sh"), ["dotnet", app])
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
             psi.Environment["OUT"] = output;
-            psi.Environment["WAIT"] = "8";
-            psi.Environment["ACTION"] = action;
+            foreach ((string name, string value) in settings)
+            {
+                psi.Environment[name] = value;
+            }
+
             using var run = Process.Start(psi)!;
             string printed = await run.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(150));
             await run.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            Match counted = Counted().Match(printed), placed = Placed().Match(printed);
-            bool cameUp = counted.Success && int.Parse(counted.Groups[1].Value) >= 5;
-            bool scriptRan = placed.Success && int.Parse(placed.Groups[1].Value) != 0;
-            if (!cameUp || !scriptRan)
-            {
-                Skip.Test("the window didn't come up in the nested KWin, or KWin's script didn't run: "
-                    + printed.Trim());
-            }
-
             return printed.Trim();
         }
         finally

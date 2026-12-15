@@ -230,7 +230,10 @@ internal sealed class DesktopWindows(
             Title = options.Title,
             LiveStats = false
         };
-        var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer);
+        var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer)
+        {
+            WaitsUntilShown = window.DrawsOnlyOnceShown,
+        };
         render.PresentationChanged = window.Wake; // one delegate, created once
         render.BeforePresent = window.BeforePresent;
         render.AfterPresent = window.AfterPresent;

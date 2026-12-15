@@ -346,11 +346,14 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     // its size unchanged, and the next frame, the new size, went with none: the right edge dragged to the minimum,
     // 1020 to 1000, and KWin moved the window 10 px right (KWin 6.8, XdgToplevelWindow::handleRoleCommit,
     // preferredSpontaneousGravity). So under KWin a commit changing the size during a drag acks the configure of the
-    // size its frame was drawn for, the newest of that size. Not simply the newest: acked with a frame drawn for an
-    // older size, it went with that frame, and the frame of its own size after it had none, 30 px in a fast drag.
-    // SDL acks too, which KWin takes as it takes any ack (wlroots would not: an ack it has had is an error).
+    // size its frame was drawn for, the first of that size not acked yet. Not simply the newest: acked with a frame
+    // drawn for an older size, it went with that frame, and the frame of its own size after it had none, 30 px in a
+    // fast drag. SDL acks too, the newest, and KWin goes by the last ack before a commit, so one of SDL's is followed
+    // by our last again: a frame of the size before, drawn once more, then uses up none of the ones still to come.
+    // Without that 7 fast drags in 40 moved the window, by up to 80 px. KWin takes an ack it has had as no ack
+    // (wlroots would not: it's an error there).
     internal nint XdgSurface { get; private set; }
-    private readonly (uint Serial, int Width, int Height)[] _serials = new (uint, int, int)[16];
+    private readonly (uint Serial, int Width, int Height)[] _serials = new (uint, int, int)[32];
     private int _serialCount;
     private int _configureWidth, _configureHeight; // the surface size of the toplevel configure before its serial
     private uint _ackedSerial; // the last configure we acked; with the above, under _frameLock
@@ -360,27 +363,52 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         lock (_frameLock)
         {
             _serials[_serialCount++ % _serials.Length] = (serial, _configureWidth, _configureHeight);
+            if (!_dragging)
+            {
+                _ackedSerial = serial; // SDL's ack of it is the one that counts
+            }
         }
     }
 
-    // Under _frameLock: acks the newest configure of this surface size, if it's newer than the last we acked.
+    // Under _frameLock: acks the configure this frame was drawn for. One of no size that was asked for, or whose
+    // configure has gone with another, takes the next there is.
     private void AckConfigureOfSize(int width, int height)
     {
-        for (int i = _serialCount - 1; i >= 0 && i >= _serialCount - _serials.Length; i--)
+        uint next = 0;
+        for (int i = Math.Max(0, _serialCount - _serials.Length); i < _serialCount; i++)
         {
             (uint serial, int configuredWidth, int configuredHeight) = _serials[i % _serials.Length];
-            if (configuredWidth != width || configuredHeight != height)
+            if (serial <= _ackedSerial)
             {
                 continue;
             }
 
-            if (serial > _ackedSerial)
+            if (configuredWidth == width && configuredHeight == height)
             {
-                WindowMove.AckConfigure(XdgSurface, serial);
-                _ackedSerial = serial;
+                next = serial;
+                break;
             }
 
-            return;
+            if (next == 0)
+            {
+                next = serial;
+            }
+        }
+
+        if (next != 0)
+        {
+            _ackedSerial = next;
+        }
+
+        AckAgain();
+    }
+
+    // Under _frameLock: our last ack, after one of SDL's.
+    private void AckAgain()
+    {
+        if (_ackedSerial != 0)
+        {
+            WindowMove.AckConfigure(XdgSurface, _ackedSerial);
         }
     }
 
@@ -517,19 +545,26 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             }
 
             bool resized = width != _frameWidth || height != _frameHeight || margin != _frameMargin;
-            if (resized && WindowMove.IsKWin && XdgSurface != 0)
+            if (WindowMove.IsKWin && XdgSurface != 0)
             {
-                AckConfigureOfSize(width, height);
+                if (resized)
+                {
+                    AckConfigureOfSize(width, height);
+                }
+                else
+                {
+                    AckAgain();
+                }
             }
 
             SendFrame(width, height, margin);
         }
     }
 
-    // SDL has just set the viewport to the window's new size. A frame the render thread presented before that may
-    // not be committed yet (Mesa commits from a thread of its own once the GPU is done, 50 ms later on lavapipe):
-    // set it back to that frame's size, which the next frame's own BeforePresent replaces.
-    private void ReassertViewport()
+    // SDL has just set the viewport to the window's new size, and acked its configure. A frame the render thread
+    // presented before that may not be committed yet (Mesa commits from a thread of its own once the GPU is done,
+    // 50 ms later on lavapipe): set both back to that frame's, which the next frame's own BeforePresent replaces.
+    private void ReassertPresented()
     {
         if (_waylandViewport == 0)
         {
@@ -541,6 +576,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             if (_presentedW > 0)
             {
                 WaylandViewport.Set(_waylandViewport, _presentedW, _presentedH);
+            }
+
+            if (_dragging && _ownShadow && WindowMove.IsKWin && XdgSurface != 0)
+            {
+                AckAgain(); // SDL has acked too
             }
         }
     }
@@ -1057,9 +1097,41 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
     }
 
+    /// <summary>
+    /// Whether the window may be drawn to only once it's shown. On Wayland a frame committed after SDL has made its
+    /// toplevel and before the compositor has configured it is a protocol error, which ends the app's connection.
+    /// Elsewhere a frame drawn before has the window come up with its page in it.
+    /// </summary>
+    public bool DrawsOnlyOnceShown => VideoDriver == "wayland";
+
+    /// <summary>
+    /// Whether the window is on screen: as <see cref="Show"/> returns, or later for one whose parent isn't shown yet,
+    /// which SDL shows after it.
+    /// </summary>
+    public bool IsShown { get; private set; }
+
     public void Show()
     {
         Sdl.SDL_ShowWindow(Handle);
+        NoteShown();
+    }
+
+    // SDL says a window is shown when it has only put it off until its parent is, so on Wayland this asks for the
+    // surface SDL makes as it shows one. SDL has taken that surface's first configure whenever it returns to us.
+    private void NoteShown()
+    {
+        uint properties = Sdl.SDL_GetWindowProperties(Handle);
+        if (IsShown || (DrawsOnlyOnceShown && GetPointer(properties, "SDL.window.wayland.xdg_surface") == 0))
+        {
+            return;
+        }
+
+        IsShown = true;
+        HookFrame();
+    }
+
+    private void HookFrame()
+    {
         if (!_ownShadow || _toplevel != 0)
         {
             return;
@@ -1684,6 +1756,11 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             case SdlEventType.WindowRestored:
             case SdlEventType.WindowExposed:
                 {
+                    if (!IsShown)
+                    {
+                        NoteShown();
+                    }
+
                     UpdateFrame();
                     (int width, int height) = PixelSize;
                     float scale = Scale;
@@ -1710,7 +1787,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
                     (_lastPixelWidth, _lastPixelHeight, _lastScale, _lastInset) = (width, height, scale, inset);
                     _density = Sdl.SDL_GetWindowPixelDensity(Handle);
-                    ReassertViewport();
+                    ReassertPresented();
                     platformEvent.Kind = PlatformEventKind.Resized;
                     platformEvent.Width = width;
                     platformEvent.Height = height;

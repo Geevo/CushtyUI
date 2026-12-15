@@ -341,6 +341,12 @@ public static class DesktopHost
                     each.Ui.Commit();
                 }
 
+                // After the batch that had the size it came up with, so its first frame isn't of the size before.
+                if (each.Window.IsShown)
+                {
+                    each.Render.Shown();
+                }
+
                 each.HadEvents = false;
             }
 
