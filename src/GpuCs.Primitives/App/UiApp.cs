@@ -2340,6 +2340,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         if (!tree.ScrollbarDragPending && !_slidePending && !_dragPending && !_hoverPending)
         {
+            // A release sends or drops the last move itself, and the next drag isn't measured from that one.
+            _pacedInputStamp = 0;
             if (_invalid)
             {
                 AfterAction(ui);
