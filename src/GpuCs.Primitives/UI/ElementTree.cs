@@ -5824,7 +5824,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         ref readonly Transform2D paintTransform = ref paint.Transform;
-        if (node.SentTransform != paintTransform)
+        if (!SameBits(in node.SentTransform, in paintTransform))
         {
             var transform = new Vector4(
                 paintTransform.TranslateX,
@@ -5838,7 +5838,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         ref readonly BoxShadow shadow = ref paint.Shadow;
-        if (first ? !shadow.IsNone : node.SentShadow != shadow)
+        if (first ? !shadow.IsNone : !SameBits(in node.SentShadow, in shadow))
         {
             // Fading a shadow in or out keeps its geometry: only the colour animates from or to transparent.
             BoxShadow geometry = shadow.IsNone && !first ? node.SentShadow : shadow;
@@ -5868,8 +5868,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentStripeWidth = paint.StripeWidth;
         }
 
-        bool glassChanged = node.SentGlass != paint.Glass || node.SentGlassText != paint.GlassText;
-        if (paint.IsGlass != node.SentIsGlass || (paint.IsGlass && glassChanged))
+        // Compared only for glass: field by field, the look of 108 bytes was most of this for every element.
+        if (paint.IsGlass != node.SentIsGlass
+            || (paint.IsGlass
+                && (!SameBits(in node.SentGlass, in paint.Glass) || node.SentGlassText != paint.GlassText)))
         {
             // The look is set at once; the tint is the fill, which animates.
             ref readonly GlassStyle glass = ref paint.Glass;
