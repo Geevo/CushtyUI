@@ -156,7 +156,8 @@ public sealed class WebAppHost : IDisposable
 
         // Deliver PresentationChanged whenever the compositor moved a scroll offset (e.g. Chat scrolling to the latest
         // messages on first load) or the app requested a wake, so virtualised lists immediately populate their window.
-        if (_compositor.ScrollVersion != _lastScrollVersion || _snapshot.TakeWakeRequest())
+        bool woken = _snapshot.TakeWakeRequest() | _snapshot.TakeFrameWake();
+        if (_compositor.ScrollVersion != _lastScrollVersion || woken)
         {
             _lastScrollVersion = _compositor.ScrollVersion;
             _snapshot.MarkCaughtUp();

@@ -45,6 +45,8 @@ public sealed class PresentationSnapshot
     private long _frame;
     private long _paceTick;
     private int _wakeRequested;
+    private int _frameWakeRequested;
+    private long _frameWakeAfter;
 
     /// <summary>Frames presented so far (incremented when a snapshot is published).</summary>
     public long Frame => Volatile.Read(ref _frame);
@@ -76,6 +78,29 @@ public sealed class PresentationSnapshot
     /// <summary>Render thread: true once per <see cref="RequestWake"/>.</summary>
     public bool TakeWakeRequest() =>
         Volatile.Read(ref _wakeRequested) != 0 && Interlocked.Exchange(ref _wakeRequested, 0) != 0;
+
+    /// <summary>
+    /// App thread: asks the render thread to signal the app (PresentationChanged) once the commands sent before
+    /// <paramref name="sent"/>, a place in the queue, are taken into a frame: a page rendering every frame renders the
+    /// next then. Answered at the frame's start, as <see cref="RequestWake"/> is, the next render was made while the
+    /// render thread waited for its image and taken into the same frame, two renders a frame and one shown.
+    /// </summary>
+    public void RequestFrameWake(long sent)
+    {
+        Volatile.Write(ref _frameWakeAfter, sent);
+        Volatile.Write(ref _frameWakeRequested, 1);
+    }
+
+    /// <summary>
+    /// Render thread: true once per <see cref="RequestFrameWake"/>, once the commands sent before it are taken
+    /// (<paramref name="taken"/>, how far it has read the queue).
+    /// </summary>
+    public bool TakeFrameWake(long taken = long.MaxValue) =>
+        FrameWakeDue(taken) && Interlocked.Exchange(ref _frameWakeRequested, 0) != 0;
+
+    /// <summary>Render thread: whether <see cref="TakeFrameWake"/> would answer now, without answering.</summary>
+    public bool FrameWakeDue(long taken) =>
+        Volatile.Read(ref _frameWakeRequested) != 0 && taken >= Volatile.Read(ref _frameWakeAfter);
 
     /// <summary>Times a buffer grew to a new high-water mark (render thread; growth accounting).</summary>
     public int Growths { get; private set; }

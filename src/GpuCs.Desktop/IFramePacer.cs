@@ -34,4 +34,7 @@ internal interface IFramePacer
 
     /// <summary>Right after the present: the submit time.</summary>
     void AfterPresent(long submit);
+
+    /// <summary>The display's refresh period in milliseconds, or 0 until it is known.</summary>
+    double RefreshMs { get; }
 }

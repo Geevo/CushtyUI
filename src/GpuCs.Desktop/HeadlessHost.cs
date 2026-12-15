@@ -1196,7 +1196,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Compositor.CheckTimers(now);
         if (!Compositor.IsAnimating && !Compositor.IsLooping && !Compositor.NeedsRedraw)
         {
-            if (Snapshot.TakeWakeRequest())
+            if (Snapshot.TakeWakeRequest() | Snapshot.TakeFrameWake())
             {
                 Snapshot.MarkCaughtUp();
                 NotifyPresentation();
@@ -1237,7 +1237,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Compositor.WriteSnapshot(Snapshot, now);
         LastFrameAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
         FramesRendered++;
-        bool wake = Snapshot.TakeWakeRequest();
+        bool wake = Snapshot.TakeWakeRequest() | Snapshot.TakeFrameWake();
         if (Compositor.ScrollVersion != _lastScrollVersion || wake)
         {
             _lastScrollVersion = Compositor.ScrollVersion;

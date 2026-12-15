@@ -3346,7 +3346,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _nextFrameTick = _ui.NextFrameWanted ? ui.PaceTick : -1;
         if (_ui.NextFrameWanted)
         {
-            ui.WakeAfterNextPresent();
+            ui.WakeWhenInFrame();
         }
 
         if (DevTools.IsEnabled && _inspector != null)

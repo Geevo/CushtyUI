@@ -400,15 +400,26 @@ internal sealed class RenderLoop
                 {
                     Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: true);
                 }
-                // Nothing to present: answer a pending wake request now rather than after a present.
-                if (_snapshot.TakeWakeRequest())
+                // Nothing to present: answer a pending wake request now rather than after a present. A page rendering
+                // every frame whose render changed nothing is answered a refresh after the last, as if there had been a
+                // frame: at once, it rendered again as soon as it had, 46,000 times a second.
+                double frameWakeIn = FrameWakeIn();
+                bool woken = _snapshot.TakeWakeRequest();
+                if (frameWakeIn <= 0 && _snapshot.TakeFrameWake(_queue.Taken))
+                {
+                    _lastFrameWake = Stopwatch.GetTimestamp();
+                    frameWakeIn = double.PositiveInfinity;
+                    woken = true;
+                }
+
+                if (woken)
                 {
                     _snapshot.MarkCaughtUp();
                     NotifyPresentation();
                 }
 
                 double idleNow = _clock.Now;
-                double deadline = _compositor.NextDeadline(idleNow);
+                double deadline = Math.Min(_compositor.NextDeadline(idleNow), idleNow + frameWakeIn);
                 if (double.IsPositiveInfinity(deadline))
                 {
                     _queue.WaitForWork();
@@ -473,6 +484,15 @@ internal sealed class RenderLoop
             //    (a fast drag of the right edge left it at 3 positions, 145, 100 and 60 px; held only here, at one).
             bool holdResize = OperatingSystem.IsWindows();
             pendingInput = Drain(renderer, pendingInput, committedOnly: true, holdResize);
+            // What this frame shows is taken: a render that asked to be woken once it was is answered now, rather
+            // than after the present, so the next has the whole frame to be made in.
+            if (_snapshot.TakeFrameWake(_queue.Taken))
+            {
+                _lastFrameWake = Stopwatch.GetTimestamp();
+                _snapshot.MarkCaughtUp();
+                NotifyPresentation();
+            }
+
             long allocAfterDrain = GC.GetAllocatedBytesForCurrentThread();
 
             // 5. Sample everything at one instant, after the wait, so motion is as fresh as possible.
@@ -689,6 +709,23 @@ internal sealed class RenderLoop
     }
 
     private long _commandsSinceReport;
+
+    // When a page rendering every frame was last told to render, a Stopwatch timestamp.
+    private long _lastFrameWake;
+
+    // Seconds until a page rendering every frame whose render is taken may be told to render again (0 or less: now), a
+    // refresh after the last time; infinite with none waiting.
+    private double FrameWakeIn()
+    {
+        if (!_snapshot.FrameWakeDue(_queue.Taken))
+        {
+            return double.PositiveInfinity;
+        }
+
+        double refreshMs = _pacer?.RefreshMs ?? 0;
+        double period = refreshMs > 0 ? refreshMs / 1000 : 1 / 60.0;
+        return period - Stopwatch.GetElapsedTime(_lastFrameWake).TotalSeconds;
+    }
     private static readonly bool LatencyTrace = Environment.GetEnvironmentVariable("GPUCS_LAT_TRACE") == "1";
     private long _previousPresent;
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using GpuCs.Compositing;
 using GpuCs.Imaging;
 using GpuCs.Motion;
@@ -1121,7 +1122,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             TakeNumberGutter(index, ref desc);
 
-            if (node.IsNew || !node.Layout.Equals(desc.Layout))
+            if (node.IsNew || !SameBits(in node.Layout, in desc.Layout))
             {
                 node.Layout = desc.Layout;
                 MarkDirty(index);
@@ -1144,8 +1145,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     && desc.Transition.Kind == TransitionKind.Morph;
             }
 
-            node.HasClick = desc.HasClick;
-            _clicks[index] = desc.Click;
+            KeepHandler(_clicks, index, desc.Click, desc.HasClick, ref node.HasClick, node.IsNew);
             if (desc.Input > 0)
             {
                 _inputs[index] = _renderInputs[desc.Input - 1];
@@ -1247,10 +1247,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Disabled = disabled;
             node.Inert = inert;
             node.ReadOnly = readOnly;
-            node.HasContextMenu = desc.HasContextMenu;
-            _contextMenus[index] = desc.ContextMenu;
-            node.HasMiddleClick = desc.HasMiddleClick;
-            _middleClicks[index] = desc.MiddleClick;
+            KeepHandler(
+                _contextMenus, index, desc.ContextMenu, desc.HasContextMenu, ref node.HasContextMenu, node.IsNew);
+            KeepHandler(
+                _middleClicks, index, desc.MiddleClick, desc.HasMiddleClick, ref node.HasMiddleClick, node.IsNew);
             if (node.Sticky != desc.Sticky)
             {
                 _orderDirty = true;
@@ -1269,23 +1269,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _scrollWatchers.Add(index);
             }
 
-            node.HasChange = desc.HasChange;
-            _changes[index] = desc.Change;
+            KeepHandler(_changes, index, desc.Change, desc.HasChange, ref node.HasChange, node.IsNew);
             node.Shortcut = desc.Shortcut;
             node.Draggable = desc.Draggable;
             node.WindowPart = desc.WindowPart;
             node.Payload = desc.Payload;
             node.DragAxis = desc.DragAxis;
             node.DropGap = desc.DropGap;
-            node.HasDrop = desc.HasDrop;
-            _drops[index] = desc.Drop;
-            node.HasResize = desc.HasResize;
-            _resizes[index] = desc.Resize;
+            KeepHandler(_drops, index, desc.Drop, desc.HasDrop, ref node.HasDrop, node.IsNew);
+            KeepHandler(_resizes, index, desc.Resize, desc.HasResize, ref node.HasResize, node.IsNew);
             SyncWidthAsks(index, ref desc);
-            node.HasMoved = desc.HasMoved;
-            _moves[index] = desc.Moved;
-            node.HasFileDrop = desc.HasFileDrop;
-            _fileDrops[index] = desc.FileDrop;
+            KeepHandler(_moves, index, desc.Moved, desc.HasMoved, ref node.HasMoved, node.IsNew);
+            KeepHandler(_fileDrops, index, desc.FileDrop, desc.HasFileDrop, ref node.HasFileDrop, node.IsNew);
             SyncImage(index, ref desc);
             SyncGridTracks(index, ref desc);
             bool pathToggled = SyncPath(index, ref desc); // an icon is drawn in the text colour
@@ -1321,8 +1316,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _orderDirty = true;
             }
 
-            node.HasDismiss = desc.HasDismiss;
-            _dismiss[index] = desc.Dismiss;
+            KeepHandler(_dismiss, index, desc.Dismiss, desc.HasDismiss, ref node.HasDismiss, node.IsNew);
             if (overlay)
             {
                 node.AnchorNode = desc.AnchorVisual > 0 ? NodeOf(desc.AnchorVisual) : -1;
@@ -1488,12 +1482,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.Selectable = desc.Selectable;
-            node.HasSelectAll = desc.HasSelectAll;
-            node.HasCopy = desc.HasCopy;
-            _selectAlls[index] = desc.SelectAll;
-            _copies[index] = desc.Copy;
+            KeepHandler(_selectAlls, index, desc.SelectAll, desc.HasSelectAll, ref node.HasSelectAll, node.IsNew);
+            KeepHandler(_copies, index, desc.Copy, desc.HasCopy, ref node.HasCopy, node.IsNew);
             bool disabledToggled = node.OwnDisabled != desc.Disabled;
-            if (node.IsNew || textToggled || pathToggled || disabledToggled || !node.Paint.Equals(desc.Paint))
+            if (node.IsNew || textToggled || pathToggled || disabledToggled || !SameBits(in node.Paint, in desc.Paint))
             {
                 bool isNew = node.IsNew;
                 node.Paint = desc.Paint;
@@ -2483,6 +2475,28 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasSentText = false;
         node.HasSentTextColor = false;
         MarkDirty(index);
+    }
+
+    // Whether a style is the one a node has, bit for bit: a record struct's Equals takes the other by value, a copy of
+    // 512 bytes for a paint, and compares field by field, both for each element on each update. Only 0 and -0 differ
+    // from it, and then the style is sent again.
+    private static bool SameBits<T>(in T kept, in T given)
+        where T : unmanaged =>
+        MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in kept)).SequenceEqual(
+            MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in given)));
+
+    // Stores the handler of one kind an element has, where it has one or had one to clear, and whether it has one: most
+    // elements have none of a dozen kinds, and storing each kind's empty command on every update, a copy the GC is
+    // told of, was about 7% of updating a page of 2,000 changing labels. A new node stores its own over what a node
+    // that had its slot left.
+    private static void KeepHandler(TMsg[] handlers, int index, in TMsg handler, bool has, ref bool had, bool isNew)
+    {
+        if (has || had || isNew)
+        {
+            handlers[index] = handler;
+        }
+
+        had = has;
     }
 
     private void ReconcileText(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)

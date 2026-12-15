@@ -45,6 +45,12 @@ public sealed class CommandQueue : IDisposable
 
     public int Count => (int)(Volatile.Read(ref _tail) - Volatile.Read(ref _head));
 
+    /// <summary>Commands sent so far, committed or not: a position a reader's <see cref="Taken"/> reaches.</summary>
+    public long Sent => Volatile.Read(ref _tail);
+
+    /// <summary>Commands taken so far by the reader: what was sent before this position is in what it draws.</summary>
+    public long Taken => Volatile.Read(ref _head);
+
     /// <summary>Producer only. Waits (spinning, then yielding) while the ring is full.</summary>
     public void Enqueue(in CompositorCommand command)
     {

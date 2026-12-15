@@ -467,4 +467,14 @@ public sealed class UiContext : ICompositorSink
         _snapshot.RequestWake();
         _queue.Wake();
     }
+
+    /// <summary>
+    /// Delivers a PresentationChanged event once what was sent so far is taken into a frame (or at once if the render
+    /// thread is idle): a page rendering every frame renders again then, one render a frame.
+    /// </summary>
+    internal void WakeWhenInFrame()
+    {
+        _snapshot.RequestFrameWake(_queue.Sent);
+        _queue.Wake();
+    }
 }
