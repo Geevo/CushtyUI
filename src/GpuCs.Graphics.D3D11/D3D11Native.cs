@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using GpuCs.Rendering;
 
 namespace GpuCs.Graphics.D3D11;
 
@@ -169,14 +170,14 @@ internal static unsafe partial class Native
         }
     }
 
-    /// <summary>A device on the adapter a high-performance preference picks, as SDL's D3D12 renderer chooses.</summary>
-    public static Gpu MakeDevice()
+    /// <summary>
+    /// A device on the adapter a high-performance preference picks. <see cref="AdapterUse.GpuOnly"/> throws when that
+    /// is a CPU one, <see cref="AdapterUse.Display"/> takes whatever there is, and
+    /// <see cref="AdapterUse.Software"/> asks for Windows' own CPU one, WARP.
+    /// </summary>
+    public static Gpu MakeDevice(AdapterUse use)
     {
-        const int FeatureLevel11_0 = 0xB000;
-        const uint BgraSupport = 0x20;
-        const uint SdkVersion = 7;
         const int HighPerformance = 2;
-        const uint SoftwareAdapter = 2;
         nint factory = 0;
         nint adapter = 0;
         Guid factoryId = Factory6Id;
@@ -184,31 +185,31 @@ internal static unsafe partial class Native
         Check(CreateDXGIFactory1(&factoryId, &factory), "CreateDXGIFactory1");
         try
         {
-            Check(
-                ((delegate* unmanaged[Stdcall]<nint, uint, int, Guid*, nint*, int>)Table(factory)[29])(
-                    factory, 0, HighPerformance, &adapterId, &adapter),
-                "EnumAdapterByGpuPreference");
-            AdapterDesc desc;
-            Check(
-                ((delegate* unmanaged[Stdcall]<nint, AdapterDesc*, int>)Table(adapter)[10])(adapter, &desc),
-                "GetDesc1");
-            int level = FeatureLevel11_0;
-            int got;
-            nint device = 0;
-            nint context = 0;
-            uint flags = BgraSupport
-                | (uint)int.Parse(Environment.GetEnvironmentVariable("GPUCS_D3D11_FLAGS") ?? "0");
-            Check(
-                D3D11CreateDevice(adapter, 0, 0, flags, &level, 1, SdkVersion, &device, &got, &context),
-                "D3D11CreateDevice");
-            return new Gpu
+            if (use != AdapterUse.Software)
             {
-                Factory = factory,
-                Device = device,
-                Context = context,
-                Name = new string(desc.Description),
-                IsSoftware = (desc.Flags & SoftwareAdapter) != 0,
-            };
+                int found = ((delegate* unmanaged[Stdcall]<nint, uint, int, Guid*, nint*, int>)Table(factory)[29])(
+                    factory, 0, HighPerformance, &adapterId, &adapter);
+                if (use == AdapterUse.GpuOnly)
+                {
+                    Check(found, "EnumAdapterByGpuPreference");
+                }
+            }
+
+            Gpu? gpu = TryMakeDevice(factory, adapter, out int error);
+            if (gpu == null && adapter != 0 && use == AdapterUse.Display)
+            {
+                gpu = TryMakeDevice(factory, 0, out error);
+            }
+
+            Check(error, "D3D11CreateDevice");
+            if (use == AdapterUse.GpuOnly && gpu!.IsSoftware)
+            {
+                gpu.Factory = 0; // let go of below
+                gpu.Release();
+                throw new InvalidOperationException("Only a CPU adapter is there.");
+            }
+
+            return gpu!;
         }
         catch
         {
@@ -220,6 +221,54 @@ internal static unsafe partial class Native
             Release(ref adapter);
         }
     }
+
+    // With no adapter, WARP's.
+    private static Gpu? TryMakeDevice(nint factory, nint adapter, out int error)
+    {
+        const int FeatureLevel11_0 = 0xB000;
+        const uint BgraSupport = 0x20;
+        const uint Debug = 0x2;
+        const uint SdkVersion = 7;
+        const int GivenAdapter = 0;
+        const int Warp = 5;
+        const uint SoftwareAdapter = 2;
+        string name = "Microsoft Basic Render Driver";
+        bool software = true;
+        if (adapter != 0)
+        {
+            AdapterDesc desc;
+            error = ((delegate* unmanaged[Stdcall]<nint, AdapterDesc*, int>)Table(adapter)[10])(adapter, &desc);
+            if (error < 0)
+            {
+                return null;
+            }
+
+            name = new string(desc.Description);
+            software = (desc.Flags & SoftwareAdapter) != 0;
+        }
+
+        int level = FeatureLevel11_0;
+        int got;
+        nint device = 0;
+        nint context = 0;
+        bool debug = Environment.GetEnvironmentVariable("GPUCS_GPU_DEBUG") == "1";
+        error = D3D11CreateDevice(
+            adapter, adapter != 0 ? GivenAdapter : Warp, 0, BgraSupport | (debug ? Debug : 0), &level, 1, SdkVersion,
+            &device, &got, &context);
+        return error < 0
+            ? null
+            : new Gpu { Factory = factory, Device = device, Context = context, Name = name, IsSoftware = software };
+    }
+
+    /// <summary>True when the display can show a frame the moment it's presented, part way down the screen.</summary>
+    public static bool AllowsTearing(nint factory)
+    {
+        const int PresentAllowTearing = 0;
+        int allowed = 0;
+        int result = ((delegate* unmanaged[Stdcall]<nint, int, void*, uint, int>)Table(factory)[28])(
+            factory, PresentAllowTearing, &allowed, sizeof(int));
+        return result >= 0 && allowed != 0;
+    }
 }
 
 /// <summary>A D3D11 device, its immediate context and the factory that made its adapter.</summary>
@@ -230,6 +279,10 @@ internal sealed class Gpu
     public nint Context;
     public required string Name;
     public bool IsSoftware;
+
+    /// <summary>Its driver was reset or its GPU taken away: nothing made on it works again.</summary>
+    public unsafe bool IsLost =>
+        ((delegate* unmanaged[Stdcall]<nint, int>)Native.Table(Device)[39])(Device) < 0;
 
     public void Release()
     {

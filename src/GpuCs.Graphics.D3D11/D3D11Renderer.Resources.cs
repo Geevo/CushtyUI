@@ -1,3 +1,4 @@
+using GpuCs.Rendering;
 using GpuCs.Scene;
 
 namespace GpuCs.Graphics.D3D11;
@@ -7,9 +8,9 @@ public sealed unsafe partial class D3D11Renderer
 {
     private const uint ConstantBytes = 32;
 
-    private void CreateDeviceResources()
+    private void CreateDeviceResources(AdapterUse use)
     {
-        _gpu = TakeDevice(IsOffscreen);
+        _gpu = TakeDevice(IsOffscreen, use);
         _format = IsOffscreen ? Native.FormatRgba8 : Native.FormatBgra8;
         _quadVertex = CreateShader("quad.vert", vertex: true);
         _quadPixel = CreateShader("quad.frag", vertex: false);
@@ -181,8 +182,11 @@ public sealed unsafe partial class D3D11Renderer
         return texture;
     }
 
-    private Texture CreateTexture2D(uint width, uint height, int layers, int format, bool target)
+    // Makes a texture in place of what it held, keeping the object, so a window being resized allocates nothing.
+    private void MakeTexture(ref Texture? texture, uint width, uint height, int layers, int format, bool target)
     {
+        texture ??= new Texture();
+        texture.Release();
         var desc = new Native.TextureDesc
         {
             Width = Math.Max(1u, width),
@@ -194,33 +198,31 @@ public sealed unsafe partial class D3D11Renderer
             Usage = Native.UsageDefault,
             Bind = Native.BindShaderResource | (target ? Native.BindRenderTarget : 0),
         };
-        nint resource = CreateTextureResource(&desc);
-        var texture = new Texture { Resource = resource, Read = CreateReadView(resource) };
-        if (target)
+        texture.Resource = CreateTextureResource(&desc);
+        texture.Read = CreateReadView(texture.Resource);
+        if (!target)
         {
-            const int Plain = 4;
-            const int Array = 5;
-            texture.Targets = new nint[layers];
-            for (int layer = 0; layer < layers; layer++)
-            {
-                var view = new Native.TargetViewDesc
-                {
-                    Format = format,
-                    Dimension = layers > 1 ? Array : Plain,
-                    FirstSlice = (uint)layer,
-                    SliceCount = 1,
-                };
-                texture.Targets[layer] = CreateTargetView(resource, &view);
-            }
+            return;
         }
 
-        return texture;
-    }
+        const int Plain = 4;
+        const int Array = 5;
+        if (texture.Targets.Length != layers)
+        {
+            texture.Targets = new nint[layers];
+        }
 
-    private static void ReleaseTexture(ref Texture? texture)
-    {
-        texture?.Release();
-        texture = null;
+        for (int layer = 0; layer < layers; layer++)
+        {
+            var view = new Native.TargetViewDesc
+            {
+                Format = format,
+                Dimension = layers > 1 ? Array : Plain,
+                FirstSlice = (uint)layer,
+                SliceCount = 1,
+            };
+            texture.Targets[layer] = CreateTargetView(texture.Resource, &view);
+        }
     }
 
     private void EnsureQuadCapacity(int count) =>
@@ -253,17 +255,16 @@ public sealed unsafe partial class D3D11Renderer
 
     private void EnsureSceneTexture()
     {
-        uint width = Room(_sceneWidth, _width, MaxTextureSide);
-        uint height = Room(_sceneHeight, _height, MaxTextureSide);
+        uint width = FramePlan.Room(_sceneWidth, _width, MaxTextureSide);
+        uint height = FramePlan.Room(_sceneHeight, _height, MaxTextureSide);
         if (_sceneTexture != null && _sceneWidth == width && _sceneHeight == height)
         {
             return;
         }
 
-        ReleaseTexture(ref _sceneTexture);
         _sceneWidth = width;
         _sceneHeight = height;
-        _sceneTexture = CreateTexture2D(width, height, 1, _format, target: true);
+        MakeTexture(ref _sceneTexture, width, height, 1, _format, target: true);
     }
 
     private void ReleaseDeviceResources()
@@ -275,8 +276,8 @@ public sealed unsafe partial class D3D11Renderer
 
         _inFrame = false;
         ClearState();
-        ReleaseTexture(ref _targetTexture);
-        ReleaseTexture(ref _sceneTexture);
+        _targetTexture?.Release();
+        _sceneTexture?.Release();
         _sceneWidth = _sceneHeight = 0;
         ReleaseBackdrop();
         ReleaseLayers();
@@ -284,13 +285,13 @@ public sealed unsafe partial class D3D11Renderer
         _quadCapacity = 0;
         _transformBuffer.Release();
         _transformCapacity = 0;
-        ReleaseTexture(ref _atlasTexture);
+        _atlasTexture?.Release();
         _atlasVersion = -1;
         _atlasSource = null;
-        ReleaseTexture(ref _colorAtlasTexture);
+        _colorAtlasTexture?.Release();
         _colorAtlasVersion = -1;
         _colorAtlasSource = null;
-        ReleaseTexture(ref _imageAtlasTexture);
+        _imageAtlasTexture?.Release();
         _imageAtlasVersion = -1;
         _imageAtlasSource = null;
         Native.Release(ref _download);
@@ -309,7 +310,7 @@ public sealed unsafe partial class D3D11Renderer
         Native.Release(ref _linearSampler);
         ReleaseSwapChain();
         Flush(); // a window takes one swapchain: the old one goes now, not when the driver gets to it
-        if (IsOffscreen && _lossReason == null)
+        if (IsOffscreen && _lossReason == null && !_gpu.IsSoftware)
         {
             lock (DeviceLock)
             {

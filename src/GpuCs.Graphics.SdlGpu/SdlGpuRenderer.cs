@@ -36,6 +36,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
     private readonly NativeSurface _native;
     private readonly PresentPacing _pacing;
+    private readonly FramePlan _plan = new();
     private nint _window;
     private uint _windowProps;
     private nint _device;
@@ -721,8 +722,8 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
     private void EnsureSceneTexture()
     {
-        uint width = Room(_sceneWidth, _width, MaxTextureSide);
-        uint height = Room(_sceneHeight, _height, MaxTextureSide);
+        uint width = FramePlan.Room(_sceneWidth, _width, MaxTextureSide);
+        uint height = FramePlan.Room(_sceneHeight, _height, MaxTextureSide);
         if (_sceneTexture != 0 && _sceneWidth == width && _sceneHeight == height)
         {
             return;
@@ -860,6 +861,41 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         return FrameStatus.Presented;
     }
 
+    // Changes when a glyph or an image may have moved in its atlas.
+    private ulong AtlasVersions =>
+        ((ulong)(uint)_atlasVersion << 40) ^ ((ulong)(uint)_colorAtlasVersion << 20) ^ (uint)_imageAtlasVersion;
+
+    // True when the main target must be a texture of its own, as a blur reads it and a swapchain's can't be read.
+    private bool PlanFrame(Scene.Scene scene, ColorF clear, float scale)
+    {
+        if (scene.Glasses.Length > 0 && scene.Quads.Length > 0)
+        {
+            EnsureGlassCapacity(scene.Glasses.Length);
+            EnsureBackdropTextures();
+        }
+
+        _plan.Make(scene, clear, scale, Origin, _width, _height, AtlasVersions);
+        if (_plan.LayerDepths > 0)
+        {
+            EnsureLayerTextures(_plan.LayerDepths);
+        }
+
+        if (_plan.Blurs == 0)
+        {
+            return false;
+        }
+
+        if (IsOffscreen)
+        {
+            _plan.PrepareBlurs(_width, _height, _backdropWidth, _backdropHeight);
+            return false;
+        }
+
+        EnsureSceneTexture();
+        _plan.PrepareBlurs(_sceneWidth, _sceneHeight, _backdropWidth, _backdropHeight);
+        return true;
+    }
+
     public void EndFrame(
         Scene.Scene scene,
         ColorF clear,
@@ -881,7 +917,6 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
         ReadOnlySpan<TransformPrimitive> transforms = scene.Transforms;
         ReadOnlySpan<LiquidShape> liquids = scene.LiquidShapes;
-        ReadOnlySpan<GlassPrimitive> glasses = scene.Glasses;
 
         EnsureQuadCapacity(quads.Length);
         EnsureTransformCapacity(transforms.Length);
@@ -892,52 +927,15 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
         QueueAtlasSync(glyphs, images);
 
-        // Glass planning (must run before staging _glassUpload).
-        int segments = 0;
-        LastBackdropBlurs = 0;
-        bool useSceneTarget = false;
-        if (glasses.Length > 0 && quads.Length > 0)
-        {
-            EnsureGlassCapacity(glasses.Length);
-            glasses.CopyTo(_glassUpload);
-            for (int i = 0; i < glasses.Length; i++)
-            {
-                _glassUpload[i].Look.Z = -1;
-            }
-
-            EnsureBackdropTextures();
-            segments = PlanBackdrops(quads, transforms, glasses);
-            for (int segmentIndex = 0; segmentIndex < segments; segmentIndex++)
-            {
-                ref Segment segment = ref _segments[segmentIndex];
-                Regions regions = RegionsOf(segment, scale);
-                ulong hash = BackdropHash(quads, transforms, liquids, segment, regions, scale, clear);
-                segment.Reused = _layerValid[segment.Layer] && _layerHash[segment.Layer] == hash;
-                _layerHash[segment.Layer] = hash;
-                _layerValid[segment.Layer] = true;
-                if (!segment.Reused)
-                {
-                    if (!IsOffscreen && !useSceneTarget)
-                    {
-                        EnsureSceneTexture();
-                        useSceneTarget = true;
-                    }
-
-                    PrepareBlur(segmentIndex, regions);
-                    LastBackdropBlurs++;
-                }
-            }
-        }
-
-        LastBackdropSegments = segments;
+        // Planned before the glass is staged, which the plan tells its backdrop layers.
+        bool useSceneTarget = PlanFrame(scene, clear, scale);
+        ReadOnlySpan<GlassPrimitive> glasses = _plan.Glasses;
 
         // Stage all per-frame buffer + atlas uploads in a single TransferRing map and single CopyPass.
         uint quadsBytes = (uint)(quads.Length * QuadPrimitive.SizeInBytes);
         uint transformsBytes = transforms.Length > 1 ? (uint)(transforms.Length * TransformPrimitive.SizeInBytes) : 0;
         uint liquidsBytes = (uint)(liquids.Length * LiquidShape.SizeInBytes);
-        uint glassesBytes = glasses.Length > 0 && quads.Length > 0
-            ? (uint)(glasses.Length * GlassPrimitive.SizeInBytes)
-            : 0;
+        uint glassesBytes = (uint)(glasses.Length * GlassPrimitive.SizeInBytes);
         uint totalTransferBytes =
             TransferRing.AlignUp(quadsBytes, 16)
             + TransferRing.AlignUp(transformsBytes, 16)
@@ -981,7 +979,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
             uint glassesOffset = 0;
             if (glassesBytes > 0)
             {
-                fixed (GlassPrimitive* data = _glassUpload)
+                fixed (GlassPrimitive* data = glasses)
                 {
                     glassesOffset = transfer.StageBytes(data, glassesBytes);
                 }
@@ -1046,10 +1044,8 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
             mainTarget = swapchain;
         }
 
-        ReadOnlySpan<LayerSpan> layers = scene.Layers;
-        int passes = PlanPasses(quads, layers, segments);
-        LastLayers = layers.Length;
-        LastPasses = passes;
+        int passes = _plan.PassCount;
+        LastLayers = scene.Layers.Length;
 
         var clearColor = new SdlFColor
         {
@@ -1086,13 +1082,13 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
         for (int passIndex = 0; passIndex < passes; passIndex++)
         {
-            ref Pass planned = ref _passes[passIndex];
+            ref readonly FramePlan.Pass planned = ref _plan.PassAt(passIndex);
             bool last = passIndex == passes - 1;
             if (!planned.Clear && planned.End <= planned.Start && !last && passIndex > 0)
             {
-                if (planned.Backdrop >= 0 && !_segments[planned.Backdrop].Reused)
+                if (planned.Backdrop >= 0 && !_plan.SegmentAt(planned.Backdrop).Reused)
                 {
-                    EncodeBackdrop(cmd, mainTarget, planned.Backdrop, RegionsOf(_segments[planned.Backdrop], scale));
+                    EncodeBackdrop(cmd, mainTarget, planned.Backdrop);
                 }
 
                 continue;
@@ -1115,8 +1111,8 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
             if (planned.Target > 0)
             {
-                LayerScissor(
-                    quads[planned.Area], scale, out int sx, out int sy, out int scissorWidth, out int scissorHeight);
+                _plan.LayerScissor(
+                    quads[planned.Area], out int sx, out int sy, out int scissorWidth, out int scissorHeight);
                 var scissor = new SdlRect { X = sx, Y = sy, Width = scissorWidth, Height = scissorHeight };
                 SdlGpu.SDL_SetGPUScissor(renderPass, &scissor);
                 if (planned.Clear && scissorWidth > 0 && scissorHeight > 0)
@@ -1154,9 +1150,9 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
             SdlGpu.SDL_EndGPURenderPass(renderPass);
 
-            if (planned.Backdrop >= 0 && !_segments[planned.Backdrop].Reused)
+            if (planned.Backdrop >= 0 && !_plan.SegmentAt(planned.Backdrop).Reused)
             {
-                EncodeBackdrop(cmd, mainTarget, planned.Backdrop, RegionsOf(_segments[planned.Backdrop], scale));
+                EncodeBackdrop(cmd, mainTarget, planned.Backdrop);
             }
         }
 

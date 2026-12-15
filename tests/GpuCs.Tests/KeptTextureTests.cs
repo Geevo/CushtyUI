@@ -1,6 +1,6 @@
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
-using GpuCs.Graphics.SdlGpu;
+using GpuCs.Rendering;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
@@ -17,14 +17,14 @@ public class KeptTextureTests
     public async Task ATextureIsKeptWhileTheWindowFitsItWithLittleToSpare()
     {
         const uint Limit = 8192;
-        await Assert.That(SdlGpuRenderer.Room(0, 900, Limit)).IsEqualTo(1024u);
-        await Assert.That(SdlGpuRenderer.Room(1024, 912, Limit)).IsEqualTo(1024u); // a drag's next step: kept
-        await Assert.That(SdlGpuRenderer.Room(1024, 1024, Limit)).IsEqualTo(1024u);
-        await Assert.That(SdlGpuRenderer.Room(1024, 1025, Limit)).IsEqualTo(1152u); // outgrown
-        await Assert.That(SdlGpuRenderer.Room(1024, 769, Limit)).IsEqualTo(1024u);
-        await Assert.That(SdlGpuRenderer.Room(1024, 768, Limit)).IsEqualTo(768u);   // 256 to spare: let go
-        await Assert.That(SdlGpuRenderer.Room(0, 8100, Limit)).IsEqualTo(8192u);
-        await Assert.That(SdlGpuRenderer.Room(0, 8100, 8100)).IsEqualTo(8100u);     // never past the device's largest
+        await Assert.That(FramePlan.Room(0, 900, Limit)).IsEqualTo(1024u);
+        await Assert.That(FramePlan.Room(1024, 912, Limit)).IsEqualTo(1024u); // a drag's next step: kept
+        await Assert.That(FramePlan.Room(1024, 1024, Limit)).IsEqualTo(1024u);
+        await Assert.That(FramePlan.Room(1024, 1025, Limit)).IsEqualTo(1152u); // outgrown
+        await Assert.That(FramePlan.Room(1024, 769, Limit)).IsEqualTo(1024u);
+        await Assert.That(FramePlan.Room(1024, 768, Limit)).IsEqualTo(768u);   // 256 to spare: let go
+        await Assert.That(FramePlan.Room(0, 8100, Limit)).IsEqualTo(8192u);
+        await Assert.That(FramePlan.Room(0, 8100, 8100)).IsEqualTo(8100u);     // never past the device's largest
     }
 
     // Glass and a faded group against the window's right and bottom edges, where the blur and the lens read past the

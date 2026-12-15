@@ -8,6 +8,8 @@ public sealed unsafe partial class D3D11Renderer
 {
     private const uint SwapChainBuffers = 2;
     private const uint WaitableSwapChain = 0x40;
+    private const uint TearingSwapChain = 0x800;
+    private const uint PresentWithTearing = 0x200;
     private const uint FrameWaitMilliseconds = 1000;
 
     private nint Context => _gpu!.Context;
@@ -180,8 +182,7 @@ public sealed unsafe partial class D3D11Renderer
 
         if (IsOffscreen)
         {
-            ReleaseTexture(ref _targetTexture);
-            _targetTexture = CreateTexture2D(_width, _height, 1, _format, target: true);
+            MakeTexture(ref _targetTexture, _width, _height, 1, _format, target: true);
             return;
         }
 
@@ -196,7 +197,7 @@ public sealed unsafe partial class D3D11Renderer
             Native.Release(ref _backBuffer);
             Flush();
             int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, int, uint, int>)
-                Native.Table(_swapChain)[13])(_swapChain, 0, _width, _height, 0, WaitableSwapChain);
+                Native.Table(_swapChain)[13])(_swapChain, 0, _width, _height, 0, _swapChainFlags);
             if (result < 0)
             {
                 _lossReason = $"ResizeBuffers failed: 0x{result:X8}";
@@ -228,6 +229,8 @@ public sealed unsafe partial class D3D11Renderer
         const uint NoWindowChanges = 1;
         const uint NoAltEnter = 2;
         nint factory = _gpu!.Factory;
+        _tears = _pacing == PresentPacing.Immediate && Native.AllowsTearing(factory);
+        _swapChainFlags = WaitableSwapChain | (_tears ? TearingSwapChain : 0);
         var desc = new Native.SwapChainDesc
         {
             Width = _width,
@@ -238,7 +241,7 @@ public sealed unsafe partial class D3D11Renderer
             BufferCount = SwapChainBuffers,
             Scaling = ScalingNone,
             SwapEffect = FlipDiscard,
-            Flags = WaitableSwapChain,
+            Flags = _swapChainFlags,
         };
         nint made;
         Native.Check(
@@ -351,7 +354,7 @@ public sealed unsafe partial class D3D11Renderer
     {
         uint interval = _pacing == PresentPacing.Fifo ? 1u : 0u;
         int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Native.Table(_swapChain)[8])(
-            _swapChain, interval, 0);
+            _swapChain, interval, _tears ? PresentWithTearing : 0);
         _frameTaken = false;
         if (result < 0)
         {
@@ -368,7 +371,7 @@ public sealed unsafe partial class D3D11Renderer
             throw new InvalidOperationException("ReadPixels needs an offscreen renderer.");
         }
 
-        if (_targetTexture == null)
+        if (_targetTexture is null or { Resource: 0 })
         {
             throw new InvalidOperationException("Nothing has been rendered.");
         }

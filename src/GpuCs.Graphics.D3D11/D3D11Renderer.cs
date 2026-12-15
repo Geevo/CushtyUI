@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
@@ -28,10 +29,13 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
 
     private readonly NativeSurface _native;
     private readonly PresentPacing _pacing;
+    private readonly FramePlan _plan = new();
     private Gpu? _gpu;
     private nint _swapChain;
     private nint _frameReady; // set when the swapchain can take another frame
     private bool _frameTaken; // waited for, and not presented yet
+    private uint _swapChainFlags;
+    private bool _tears;
     private nint _backBuffer;
     private int _format;
 
@@ -119,14 +123,14 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
 
         _native = native;
         _pacing = pacing;
-        CreateDeviceResources();
+        CreateDeviceResources(AdapterUse.Display);
         Resize(pixelWidth, pixelHeight);
     }
 
     private D3D11Renderer(int pixelWidth, int pixelHeight)
     {
         IsOffscreen = true;
-        CreateDeviceResources();
+        CreateDeviceResources(AdapterUse.Display);
         Resize(pixelWidth, pixelHeight);
     }
 
@@ -135,34 +139,60 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
     private static readonly Lock DeviceLock = new();
     private static readonly Stack<Gpu> FreeOffscreenDevices = new();
     private static Task<Gpu>? s_startedDevice;
+    private static int s_offscreenDevicesCreated;
+
+    internal static int OffscreenDeviceCount => Volatile.Read(ref s_offscreenDevicesCreated);
 
     /// <summary>
     /// Starts making the device the first renderer will use, on a thread of its own, beside the app's fonts and window.
     /// </summary>
-    public static void StartDevice() => s_startedDevice ??= Task.Run(Native.MakeDevice);
+    public static void StartDevice() => s_startedDevice ??= Task.Run(() => Native.MakeDevice(AdapterUse.Display));
 
-    private static Gpu TakeDevice(bool offscreen)
+    private static Gpu TakeDevice(bool offscreen, AdapterUse use)
     {
-        if (offscreen)
+        // After a loss the device is always a new one, on the adapter asked for.
+        if (use != AdapterUse.Display)
         {
-            lock (DeviceLock)
-            {
-                if (FreeOffscreenDevices.TryPop(out Gpu? reused))
-                {
-                    return reused;
-                }
-            }
+            return Native.MakeDevice(use);
         }
 
-        return Interlocked.Exchange(ref s_startedDevice, null)?.GetAwaiter().GetResult() ?? Native.MakeDevice();
+        while (offscreen && TryTakePooled(out Gpu? pooled))
+        {
+            if (!pooled.IsLost)
+            {
+                return pooled;
+            }
+
+            pooled.Release();
+        }
+
+        Gpu? started = Interlocked.Exchange(ref s_startedDevice, null)?.GetAwaiter().GetResult();
+        if (started != null)
+        {
+            return started;
+        }
+
+        if (offscreen)
+        {
+            Interlocked.Increment(ref s_offscreenDevicesCreated);
+        }
+
+        return Native.MakeDevice(use);
+    }
+
+    private static bool TryTakePooled([NotNullWhen(true)] out Gpu? gpu)
+    {
+        lock (DeviceLock)
+        {
+            return FreeOffscreenDevices.TryPop(out gpu);
+        }
     }
 
     // ---- Glyphs and images -------------------------
 
     private void CreateAtlas(ref Texture? atlas, int size, int format)
     {
-        ReleaseTexture(ref atlas);
-        atlas = CreateTexture2D((uint)size, (uint)size, 1, format, target: false);
+        MakeTexture(ref atlas, (uint)size, (uint)size, 1, format, target: false);
     }
 
     private void SyncAtlases(GlyphCache? cache, ImageCache? images)
@@ -237,56 +267,39 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
 
     // ---- A frame -----------------------------------
 
-    // Finds the glass, and what under it has to be blurred again. True when a window's frame must be drawn into a
-    // texture first, as a swapchain's buffer can't be read.
-    private bool PlanGlass(Scene.Scene scene, ColorF clear, float scale, out int segments)
+    // Changes when a glyph or an image may have moved in its atlas.
+    private ulong AtlasVersions =>
+        ((ulong)(uint)_atlasVersion << 40) ^ ((ulong)(uint)_colorAtlasVersion << 20) ^ (uint)_imageAtlasVersion;
+
+    // True when the main target must be a texture of its own, as a blur reads it and a swapchain's can't be read.
+    private bool PlanFrame(Scene.Scene scene, ColorF clear, float scale)
     {
-        ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
-        ReadOnlySpan<GlassPrimitive> glasses = scene.Glasses;
-        segments = 0;
-        LastBackdropBlurs = 0;
-        LastBackdropSegments = 0;
-        if (glasses.Length == 0 || quads.Length == 0)
+        if (scene.Glasses.Length > 0 && scene.Quads.Length > 0)
+        {
+            EnsureGlassCapacity(scene.Glasses.Length);
+            EnsureBackdropTextures();
+        }
+
+        _plan.Make(scene, clear, scale, Origin, _width, _height, AtlasVersions);
+        if (_plan.LayerDepths > 0)
+        {
+            EnsureLayerTextures(_plan.LayerDepths);
+        }
+
+        if (_plan.Blurs == 0)
         {
             return false;
         }
 
-        bool useSceneTarget = false;
-        EnsureGlassCapacity(glasses.Length);
-        glasses.CopyTo(_glassUpload);
-        for (int i = 0; i < glasses.Length; i++)
+        if (IsOffscreen)
         {
-            _glassUpload[i].Look.Z = -1;
+            _plan.PrepareBlurs(_width, _height, _backdropWidth, _backdropHeight);
+            return false;
         }
 
-        EnsureBackdropTextures();
-        segments = PlanBackdrops(quads, scene.Transforms, glasses);
-        for (int index = 0; index < segments; index++)
-        {
-            ref Segment segment = ref _segments[index];
-            Regions regions = RegionsOf(segment, scale);
-            ulong hash = BackdropHash(
-                quads, scene.Transforms, scene.LiquidShapes, segment, regions, scale, clear);
-            segment.Reused = _layerValid[segment.Layer] && _layerHash[segment.Layer] == hash;
-            _layerHash[segment.Layer] = hash;
-            _layerValid[segment.Layer] = true;
-            if (segment.Reused)
-            {
-                continue;
-            }
-
-            if (!IsOffscreen && !useSceneTarget)
-            {
-                EnsureSceneTexture();
-                useSceneTarget = true;
-            }
-
-            PrepareBlur(index, regions);
-            LastBackdropBlurs++;
-        }
-
-        LastBackdropSegments = segments;
-        return useSceneTarget;
+        EnsureSceneTexture();
+        _plan.PrepareBlurs(_sceneWidth, _sceneHeight, _backdropWidth, _backdropHeight);
+        return true;
     }
 
     public void EndFrame(
@@ -309,28 +322,23 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
         EnsureTransformCapacity(transforms.Length);
         EnsureLiquidCapacity(scene.LiquidShapes.Length);
         SyncAtlases(glyphs, images);
-        bool useSceneTarget = PlanGlass(scene, clear, scale, out int segments);
+        bool useSceneTarget = PlanFrame(scene, clear, scale);
 
         UploadBuffer(_quadBuffer, quads);
         UploadBuffer(_transformBuffer, transforms.Length > 1 ? transforms : default);
         UploadBuffer(_liquidBuffer, scene.LiquidShapes);
-        if (quads.Length > 0)
-        {
-            UploadBuffer<GlassPrimitive>(_glassBuffer, _glassUpload.AsSpan(0, scene.Glasses.Length));
-        }
+        UploadBuffer(_glassBuffer, _plan.Glasses);
 
         Texture? mainTexture = useSceneTarget ? _sceneTexture : _targetTexture;
         nint mainTarget = mainTexture?.Targets[0] ?? _backBuffer;
-        int passes = PlanPasses(quads, scene.Layers, segments);
         LastLayers = scene.Layers.Length;
-        LastPasses = passes;
-        for (int index = 0; index < passes; index++)
+        for (int index = 0; index < _plan.PassCount; index++)
         {
-            Pass pass = _passes[index];
+            ref readonly FramePlan.Pass pass = ref _plan.PassAt(index);
             DrawPass(pass, quads, mainTarget, clear, scale);
-            if (pass.Backdrop >= 0 && !_segments[pass.Backdrop].Reused)
+            if (pass.Backdrop >= 0 && !_plan.SegmentAt(pass.Backdrop).Reused)
             {
-                EncodeBackdrop(mainTexture!, pass.Backdrop, RegionsOf(_segments[pass.Backdrop], scale));
+                EncodeBackdrop(mainTexture!, pass.Backdrop);
             }
         }
 
@@ -349,7 +357,8 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
         Present();
     }
 
-    private void DrawPass(in Pass pass, ReadOnlySpan<QuadPrimitive> quads, nint mainTarget, ColorF clear, float scale)
+    private void DrawPass(
+        in FramePlan.Pass pass, ReadOnlySpan<QuadPrimitive> quads, nint mainTarget, ColorF clear, float scale)
     {
         if (!pass.Clear && pass.End <= pass.Start)
         {
@@ -368,7 +377,7 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
         }
         else
         {
-            LayerScissor(quads[pass.Area], scale, out int x, out int y, out int width, out int height);
+            _plan.LayerScissor(quads[pass.Area], out int x, out int y, out int width, out int height);
             SetScissor(x, y, x + width, y + height);
             if (pass.Clear && width > 0 && height > 0)
             {
@@ -383,7 +392,7 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
         }
     }
 
-    private void DrawQuads(in Pass pass, float scale)
+    private void DrawQuads(in FramePlan.Pass pass, float scale)
     {
         var globals = new Globals
         {
@@ -427,7 +436,7 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
     {
         ReleaseDeviceResources();
         _lossReason = null;
-        CreateDeviceResources();
+        CreateDeviceResources(use);
         _needsReconfigure = true;
     }
 
