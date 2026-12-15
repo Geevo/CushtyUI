@@ -11,7 +11,7 @@ namespace GpuCs.Graphics.SdlGpu;
 internal static unsafe partial class D3D12DeviceHold
 {
     private const int FeatureLevel11_0 = 0xB000;
-    private const int HighPerformance = 1; // DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, as SDL asks unless told low power
+    private const int HighPerformance = 2; // DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, as SDL asks unless told low power
     private const int EnumAdapterByGpuPreferenceSlot = 29; // IDXGIFactory6's own method, after those it inherits
 
     private static readonly Guid Factory6 = new("c1b6694f-ff09-44a9-b03c-77900a0a1d17");
