@@ -7,6 +7,7 @@
     <InternalsVisibleTo Include="GpuCs.Primitives" />
     <InternalsVisibleTo Include="GpuCs.Desktop" />
     <InternalsVisibleTo Include="GpuCs.Graphics.D3D11" />
+    <InternalsVisibleTo Include="GpuCs.Graphics.Vulkan" />
     <InternalsVisibleTo Include="GpuCs.Graphics.SdlGpu" />
     <InternalsVisibleTo Include="GpuCs.Web" />
     <InternalsVisibleTo Include="GpuCs.Tests" />

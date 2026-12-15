@@ -16,9 +16,8 @@ namespace GpuCs.Desktop;
 /// it, with no two frames queued for the same refresh: <see cref="Pace"/>. The lead before the refresh is the
 /// recent peak of a frame's work (acquire to submit; rises at once, decays 1/128 a frame) plus the compositor's
 /// margin, how long before a refresh it needs the frame (KWin on hardware: 5.3 ms at 120 Hz, more than a refresh
-/// at 240 Hz). A frame shown a refresh late with the refresh before it free sets the margin 1 ms past its slack;
-/// each 2 s without one narrows it by 0.25 ms (1 to 50 ms). While frames take a refresh or more, they start at
-/// once, as under FIFO.
+/// at 240 Hz), which <see cref="CompositorMargin"/> learns. While frames take a refresh or more, they start at once,
+/// as under FIFO.
 /// </para>
 /// The compositor reports CLOCK_MONOTONIC, which is what <see cref="Stopwatch"/> reads on Linux. Each window has
 /// its own event queue, dispatched on its render thread. Allocation-free after creation.
@@ -128,9 +127,8 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     // Pacing.
     private long _lead;             // ticks before the refresh a paced frame starts: _work + _margin
     private long _work;             // upper estimate of a frame's start to its submit
-    private long _margin;           // what the compositor needs after our submit: grows with late frames
+    private CompositorMargin _margin = new(); // what the compositor needs after our submit
     private long _frameStart;       // when the frame being made started (Pace returned)
-    private long _lastLate;         // when a paced frame was last late (the margin narrows after 2 s without one)
     private long _plannedTarget;    // the refresh the frame being made is for
 
     /// <summary>Input to on-screen, for frames that carried input.</summary>
@@ -145,7 +143,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     /// <summary>Recent peak of a frame's start to its submit, ms.</summary>
     public double WorkMs => _work * 1000.0 / Stopwatch.Frequency;
     /// <summary>The compositor's margin in <see cref="LeadMs"/>, ms.</summary>
-    public double MarginMs => _margin * 1000.0 / Stopwatch.Frequency;
+    public double MarginMs => _margin.Ticks * 1000.0 / Stopwatch.Frequency;
     public double RefreshMs => _refresh * 1000.0 / Stopwatch.Frequency;
 
     /// <summary>Starts the windows and counts over, on the render thread.</summary>
@@ -271,8 +269,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         Instances[index] = this;
         _display = surface.Display;
         _surface = surface.Window;
-        _margin = Stopwatch.Frequency * 3 / 1000; // 3 ms to start; adapts
-        _lead = _margin;
+        _lead = _margin.Ticks;
 
         _queue = wl_display_create_queue(_display);
         _wrapper = wl_proxy_create_wrapper(_display);
@@ -417,27 +414,11 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         if (pending.Target != 0 && self._refresh > 0)
         {
             self.PacedFrames++;
-            if (shown - pending.Target > self._refresh / 2)
+            bool late = self._margin.Shown(
+                pending.Target, pending.Submit, pending.Margin, self._lastShown, shown, self._refresh);
+            if (late)
             {
                 self.LateFrames++;
-                // The compositor needed the frame earlier: the margin widens by 1 ms. Only if the refresh before ours
-                // had already gone by (otherwise a late frame ahead of this one held it back), and only if it was
-                // submitted on schedule (a frame whose work ran over was late for that, which the work peak takes
-                // in). Setting it straight past the late frame's slack trusted one outlier: KWin at 240 Hz once
-                // missed a frame submitted 11 ms ahead, and the margin stayed 12 ms for the rest of the run.
-                bool refreshBeforeGone = self._lastShown < pending.Target - (self._refresh / 2);
-                bool submittedOnSchedule = pending.Target - pending.Submit >= pending.Margin;
-                if (refreshBeforeGone && submittedOnSchedule)
-                {
-                    self._margin = Math.Min(self._margin + (Stopwatch.Frequency / 1000), MaxMargin);
-                }
-
-                self._lastLate = shown;
-            }
-            else if (shown - self._lastLate >= 2 * Stopwatch.Frequency)
-            {
-                self._margin = Math.Max(self._margin - (Stopwatch.Frequency / 4000), Stopwatch.Frequency / 1000);
-                self._lastLate = shown;
             }
         }
 
@@ -489,7 +470,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             return;
         }
 
-        _lead = _work + _margin;
+        _lead = _work + _margin.Ticks;
 
         // The refresh the latest frame in flight is expected at; ours comes after it.
         // Each frame in flight takes a refresh of its own after the last one shown, however it was planned: a
@@ -505,7 +486,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         // as FIFO does, 77 ms at p95).
         if (_work >= _refresh)
         {
-            int limit = 1 + (int)(Math.Max(_margin, Stopwatch.Frequency / 200) / _refresh);
+            int limit = 1 + (int)(Math.Max(_margin.Ticks, Stopwatch.Frequency / 200) / _refresh);
             while (inFlight > limit && !stop())
             {
                 WaitForEvents(1);
@@ -586,7 +567,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             if (expected == 0)
             {
                 long submitted = pending.Submit != 0 ? pending.Submit : now;
-                expected = NextRefresh(submitted + _margin);
+                expected = NextRefresh(submitted + _margin.Ticks);
             }
 
             latest = Math.Max(latest, expected);
@@ -600,11 +581,6 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
 
         return inFlight;
     }
-
-    /// <summary>
-    /// The compositor's margin never grows past this (50 ms: a compositor three refreshes deep at 60 Hz).
-    /// </summary>
-    private static readonly long MaxMargin = Stopwatch.Frequency / 20;
 
     private static readonly long AcquireCountsUpTo = Stopwatch.Frequency / 500; // 2 ms
 
@@ -698,7 +674,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             Input = inputStamp,
             Continuing = continuing,
             Target = _plannedTarget,
-            Margin = _margin,
+            Margin = _margin.Ticks,
         };
         _plannedTarget = 0;
         wl_display_flush(_display);

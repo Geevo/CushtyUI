@@ -1,24 +1,33 @@
 using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Graphics.D3D11;
+using GpuCs.Graphics.Vulkan;
 using GpuCs.Rendering;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// The D3D11 renderer draws what the SDL_GPU one draws, and goes on drawing it after its device is replaced.
-public class D3D11RendererTests
+// gpu-cs's own renderers, D3D11's and Vulkan's, draw what the SDL_GPU one draws, and go on drawing it after their
+// device is replaced.
+public class OwnRendererTests
 {
     private const int Size = 220;
 
-    private static void SkipWithoutD3D11()
+    private static void SkipWithout(RendererBackend backend)
     {
-        if (!OperatingSystem.IsWindows())
+        bool isHere = backend == RendererBackend.D3D11
+            ? OperatingSystem.IsWindows()
+            : OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+        if (!isHere)
         {
-            Skip.Test("D3D11 is Windows only");
+            Skip.Test($"{backend} isn't on this system");
         }
     }
+
+    private static int OffscreenDevices(RendererBackend backend) => backend == RendererBackend.D3D11
+        ? D3D11Renderer.OffscreenDeviceCount
+        : VulkanRenderer.OffscreenDeviceCount;
 
     // Text, a gradient, glass over stripes and a faded group: each kind of pass, shader path and texture.
     private static SceneApp Scene() => new(ui =>
@@ -59,25 +68,30 @@ public class D3D11RendererTests
     }
 
     [Test]
-    public async Task ItDrawsWhatTheSdlRendererDraws()
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    public async Task ItDrawsWhatTheSdlRendererDraws(RendererBackend backend)
     {
-        SkipWithoutD3D11();
+        SkipWithout(backend);
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost sdl = Open(Scene(), fonts, RendererBackend.SdlGpu);
-        using HeadlessHost d3d11 = Open(Scene(), fonts, RendererBackend.D3D11);
+        using HeadlessHost own = Open(Scene(), fonts, backend);
 
-        await Assert.That(d3d11.RendererDescription).Contains("direct3d11");
-        await Assert.That(d3d11.LastBackdropSegments).IsEqualTo(1);
-        await Assert.That(d3d11.LastLayers).IsEqualTo(1);
-        await Assert.That(LargestDifference(sdl.Capture(), d3d11.Capture())).IsLessThanOrEqualTo(2);
+        await Assert.That(own.RendererDescription)
+            .Contains(backend == RendererBackend.D3D11 ? "gpu-cs/direct3d11" : "gpu-cs/vulkan");
+        await Assert.That(own.LastBackdropSegments).IsEqualTo(1);
+        await Assert.That(own.LastLayers).IsEqualTo(1);
+        await Assert.That(LargestDifference(sdl.Capture(), own.Capture())).IsLessThanOrEqualTo(2);
     }
 
     [Test]
-    public async Task ItDrawsTheSameAfterItsDeviceIsReplacedInSoftwareAndOnTheGpu()
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    public async Task ItDrawsTheSameAfterItsDeviceIsReplacedInSoftwareAndOnTheGpu(RendererBackend backend)
     {
-        SkipWithoutD3D11();
+        SkipWithout(backend);
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost host = Open(Scene(), fonts, RendererBackend.D3D11);
+        using HeadlessHost host = Open(Scene(), fonts, backend);
         IRenderer renderer = host.Renderer!;
         RgbaImage before = host.Capture();
         bool startedInSoftware = renderer.IsSoftware;
@@ -85,8 +99,12 @@ public class D3D11RendererTests
         renderer.ForceDeviceLoss();
         await Assert.That(renderer.BeginFrame()).IsEqualTo(FrameStatus.DeviceLost);
         renderer.RecreateDevice(AdapterUse.Software);
-        await Assert.That(renderer.IsSoftware).IsTrue();
-        await Assert.That(LargestDifference(before, host.Capture())).IsLessThanOrEqualTo(4); // WARP rounds its own way
+        if (backend == RendererBackend.D3D11)
+        {
+            await Assert.That(renderer.IsSoftware).IsTrue(); // Windows has WARP; a CPU Vulkan driver is an extra
+        }
+
+        await Assert.That(LargestDifference(before, host.Capture())).IsLessThanOrEqualTo(4); // a CPU rounds its own way
 
         if (startedInSoftware)
         {
@@ -100,16 +118,18 @@ public class D3D11RendererTests
 
     [Test]
     [NotInParallel]
-    public async Task AClosedRenderersOffscreenDeviceIsReusedByTheNextOne()
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    public async Task AClosedRenderersOffscreenDeviceIsReusedByTheNextOne(RendererBackend backend)
     {
-        SkipWithoutD3D11();
+        SkipWithout(backend);
         using FontLibrary fonts = Headless.BundledFonts();
-        int before = D3D11Renderer.OffscreenDeviceCount;
+        int before = OffscreenDevices(backend);
         for (int i = 0; i < 10; i++)
         {
-            using HeadlessHost host = Open(Scene(), fonts, RendererBackend.D3D11);
+            using HeadlessHost host = Open(Scene(), fonts, backend);
         }
 
-        await Assert.That(D3D11Renderer.OffscreenDeviceCount - before).IsLessThanOrEqualTo(1);
+        await Assert.That(OffscreenDevices(backend) - before).IsLessThanOrEqualTo(1);
     }
 }

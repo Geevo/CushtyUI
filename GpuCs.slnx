@@ -10,6 +10,7 @@
     <Project Path="src/GpuCs.Desktop/GpuCs.Desktop.csproj" />
     <Project Path="src/GpuCs.Graphics.D3D11/GpuCs.Graphics.D3D11.csproj" />
     <Project Path="src/GpuCs.Graphics.SdlGpu/GpuCs.Graphics.SdlGpu.csproj" />
+    <Project Path="src/GpuCs.Graphics.Vulkan/GpuCs.Graphics.Vulkan.csproj" />
     <Project Path="src/GpuCs.Platform.AtSpi/GpuCs.Platform.AtSpi.csproj" />
     <Project Path="src/GpuCs.Platform.Uia/GpuCs.Platform.Uia.csproj" />
     <Project Path="src/GpuCs.Platform.Sdl3/GpuCs.Platform.Sdl3.csproj" />

@@ -13,6 +13,8 @@ public enum RendererBackend : byte
     SdlGpu,
     /// <summary>D3D11 itself, on Windows (a prototype: <c>GPUCS_RENDERER=d3d11</c>).</summary>
     D3D11,
+    /// <summary>Vulkan itself, on Linux and Windows (a prototype: <c>GPUCS_RENDERER=vulkan</c>).</summary>
+    Vulkan,
 }
 
 public enum PresentPacing
