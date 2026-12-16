@@ -32,6 +32,7 @@ public class MarksTests
         layout.Layout(shaper, text, Style, width);
         nodes[index].TextLayout = layout;
         nodes[index].HasSentText = true;
+        nodes[index].EndSentLine = layout.LineCount;
         nodes[index].SentTextBox = new Vector4(0, 0, width, layout.LineCount * 20);
         return (new Marks(nodes, new Sender(sent)) { Shaper = shaper }, nodes, index, sent);
     }
@@ -135,5 +136,19 @@ public class MarksTests
 
         string ranges = Marked(nodes, text, MarkSource.Find);
         await Assert.That(ranges).IsEqualTo("0-3 Match, 5-9 Match");
+    }
+
+    [Test]
+    public async Task OnlyTheLinesSentAreMarked()
+    {
+        (Marks marks, Nodes nodes, int text, Sent sent) = AText("a\nb\nc\nd");
+        (nodes[text].FirstSentLine, nodes[text].EndSentLine) = (1, 3);
+
+        marks.Add(new MarkRange(0, 7, MarkLook.Match));
+        marks.Set(text, MarkSource.Find);
+        marks.Send(text);
+
+        string tops = string.Join(' ', sent.Rects(CommandKind.MatchRect).Select(rect => rect.Y));
+        await Assert.That(tops).IsEqualTo("20 40");
     }
 }

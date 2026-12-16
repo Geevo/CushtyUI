@@ -35,6 +35,7 @@ public sealed partial class ElementTree<TMsg>
         TrimSpareTexts();
         _marks.Trim();
         _fields.Trim();
+        _fieldDrawing.Trim();
         ui.Trim();
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;

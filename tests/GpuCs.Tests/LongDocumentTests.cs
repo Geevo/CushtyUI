@@ -91,7 +91,7 @@ public class LongDocumentTests
         host.Settle();
         int visual = host.Find("Code", Role.TextField).VisualId;
         TextLayout layout = app.Tree.GetTextLayout(visual)!;
-        await Assert.That(layout.GlyphCount).IsGreaterThan(ElementTree<Msg>.BandedGlyphs);
+        await Assert.That(layout.GlyphCount).IsGreaterThan(FieldDrawing.BandedGlyphs);
 
         (int atTop, _, _) = host.Compositor.GetTextRun(visual);
         float lowestAtTop = LowestGlyph(host, visual, atTop);

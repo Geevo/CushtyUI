@@ -33,6 +33,7 @@ public class DocumentsTests
             node.OptionIndex = block;
             node.TextLayout = layout;
             node.HasSentText = true;
+            node.EndSentLine = layout.LineCount;
             node.SentRect = new RectF(0, block * 20, 1000, 20);
             node.SentTextBox = new Vector4(0, 0, 1000, 20);
             if (before < 0)

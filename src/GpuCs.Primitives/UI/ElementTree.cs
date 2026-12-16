@@ -261,6 +261,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _marks = new Marks(_nodes, _sender);
         _scrollers = new Scrollers(_nodes, _sender);
         _fields = new Fields(_nodes, _sender, _marks, _scrollers);
+        _fieldDrawing = new FieldDrawing(_nodes, _sender, _fields, ShownOfText);
         _documents = new Documents(_nodes, _sender, _marks, _scrollers);
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
@@ -319,7 +320,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;
-        _renderInks = ui.Inks;
         _render = ui;
         _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
@@ -1318,10 +1318,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _labels[index] = null;
         _a11y[index] = default;
         node.IconPath = null;
-        node.ColorRuns = null;
-        node.Inks = null;
         _marks.Forget(index);
         _fields.Drop(index);
+        _fieldDrawing.Drop(index);
         _documents.Drop(index);
         _matches.Drop(index);
         _misspellings.Drop(index);
@@ -1701,46 +1700,34 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Rect.Y + nodeLayout.Padding.Top - node.SentRect.Y,
             MathF.Max(0, node.Rect.Width - nodeLayout.Padding.Horizontal),
             MathF.Max(0, node.Rect.Height - nodeLayout.Padding.Vertical));
-        int caretLine = NumberedCaretLine(index, layout);
         if (node.HasSentText
             && node.SentTextVersion == node.TextVersion
             && node.SentTextBox == box
-            && node.SentInkHash == node.InkHash
-            && node.SentCaretLine == caretLine
             && node.Marks is not { Stale: true }
-            && !node.BandStale)
+            && !_fieldDrawing.HasChanged(index, layout))
         {
             return;
         }
 
-        node.BandStale = false;
-        node.SentInkHash = node.InkHash;
-        node.SentCaretLine = caretLine;
-
+        (node.FirstSentLine, node.EndSentLine) = (0, layout.LineCount);
+        int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
         if (node.IsParagraph)
         {
-            SyncParagraph(index, layout, box);
-            node.HasSentText = true;
-            node.SentTextVersion = node.TextVersion;
-            node.SentTextBox = box;
-            _marks.Send(index);
-            return;
+            SyncParagraph(index, layout, count, box);
         }
-
-        int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
-        TextStyle style = layout.Style;
-        bool clip = node.Field != null;
-        (int firstLine, int endLine) = FieldBand(index, layout);
-        int from = firstLine == 0 ? 0 : _lineEnds![firstLine - 1];
-        int to = endLine == 0 ? 0 : _lineEnds![endLine - 1];
-        if (endLine == layout.LineCount)
+        else if (node.Field != null)
         {
-            to = count;
+            _fieldDrawing.Send(index, layout, _placed.AsSpan(0, count), _lineEnds, box, Shaper, _theme);
         }
-
-        int numbers = node.NumberGutter > 0 ? NumberGlyphCount(layout, firstLine, endLine) : 0;
-        Send(CompositorCommand.Text(index + 1, to - from + numbers, style.Font.Value, style.Size, Now, clip: clip));
-        SendFieldGlyphs(index, layout, count, box, caretLine, firstLine, endLine);
+        else
+        {
+            Send(CompositorCommand.Text(index + 1, count, layout.Style.Font.Value, layout.Style.Size, Now));
+            for (int i = 0; i < count; i++)
+            {
+                ref LayoutGlyph glyph = ref _placed[i];
+                Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now));
+            }
+        }
 
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
@@ -1753,9 +1740,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// line as its box (fill, border, hit area) with its underline and strikethrough. Glyphs that belong to no span
     /// (an ellipsis) stay on the paragraph's own visual. Spans share the paragraph's bounds, so positions are the same.
     /// </summary>
-    private void SyncParagraph(int node, TextLayout layout, Vector4 box)
+    private void SyncParagraph(int node, TextLayout layout, int count, Vector4 box)
     {
-        int count = layout.Place(Shaper!, box.Z, box.W, ref _placed, ref _lineEnds);
         int runs = layout.Runs.Length;
         if (_runCounts.Length < runs + 1)
         {
@@ -3546,6 +3532,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     /// <summary>
+    /// What's shown of an element's text, top to bottom in its layout's coordinates: the element as presented, cut by
+    /// what clips it, its own scroll counted. Before it's presented, its own height from its scroll.
+    /// </summary>
+    private (float Top, float Bottom) ShownOfText(int index)
+    {
+        ref Node node = ref _nodes[index];
+        float scroll = ScrollOffset(index).Y;
+        if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
+        {
+            RectF shown = entry.Bounds.Intersect(entry.Clip);
+            float origin = entry.Bounds.Y + node.Layout.Padding.Top - scroll;
+            return shown.Height > 0 ? (shown.Y - origin, shown.Bottom - origin) : (scroll, scroll);
+        }
+
+        float window = _nodes[0].HasRect ? _nodes[0].Rect.Height : node.Rect.Height;
+        return (scroll, scroll + MathF.Min(node.Rect.Height, window));
+    }
+
+    /// <summary>
     /// The rows to realise: the page holding the top of the viewport, the next page (the viewport can
     /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
     /// boundary, so steady scrolling re-renders once per page, not per frame.
@@ -3675,7 +3680,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
             }
 
-            return _sections.Stale || FieldBandsStale;
+            return _sections.Stale || _fieldDrawing.Stale;
         }
     }
 
@@ -3707,7 +3712,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         // A list scrolled within the rows it has (no new window, so no layout) hears which are shown here.
         TellRowsShown();
-        CheckFieldBands();
+        foreach (int field in _fieldDrawing.ScrolledPast())
+        {
+            MarkDirty(field);
+        }
+
         foreach (int watcher in _scrollWatchers)
         {
             ref Node node = ref _nodes[watcher];
@@ -5781,6 +5790,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private readonly Scrollers _scrollers;
     private readonly Fields _fields;
+    private readonly FieldDrawing _fieldDrawing;
     private bool _holdReveal; // the next sync of a field's caret doesn't scroll to it
     private char[] _clipboard = new char[256];
 

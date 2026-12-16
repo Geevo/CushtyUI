@@ -262,16 +262,16 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         ReadOnlySpan<LayoutGlyph> glyphs = layout.Glyphs;
         int rects = 0;
         // The line before too: a selection from its end shows the break there.
-        int firstLine = Math.Max(0, layout.LineOf(start) - 1);
-        int lastLine = runsOn ? lines.Length - 1 : Math.Min(lines.Length - 1, layout.LineOf(end));
+        int firstLine = Math.Max(node.FirstSentLine, layout.LineOf(start) - 1);
+        int lastLine = Math.Min(lines.Length, node.EndSentLine) - 1;
+        if (!runsOn)
+        {
+            lastLine = Math.Min(lastLine, layout.LineOf(end));
+        }
+
         for (int lineIndex = firstLine; lineIndex <= lastLine; lineIndex++)
         {
             ref readonly TextLine line = ref lines[lineIndex];
-            if (node.Banded && (line.Top + line.Height < node.BandTop || line.Top > node.BandBottom))
-            {
-                continue;
-            }
-
             bool goesOn = end > line.CharEnd || (runsOn && lineIndex == lines.Length - 1);
             bool pastEnd = selection && goesOn && start <= line.CharEnd;
             if (!pastEnd && (end <= line.CharStart || start >= line.CharEnd))

@@ -22,6 +22,7 @@ public class MisspellingsTests
         layout.Layout(shaper, text, new TextStyle { Size = 20 }, 0);
         nodes[field].TextLayout = layout;
         nodes[field].HasSentText = true;
+        nodes[field].EndSentLine = layout.LineCount;
         nodes[field].SentTextBox = new Vector4(0, 0, 1000, 20);
         var marks = new Marks(nodes, sender) { Shaper = shaper };
         var documents = new Documents(nodes, sender, marks, new Scrollers(nodes, sender));

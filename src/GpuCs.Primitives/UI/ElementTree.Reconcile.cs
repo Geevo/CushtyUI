@@ -162,7 +162,7 @@ public sealed partial class ElementTree<TMsg>
         bool drawnToggled = node.HasText != desc.HasText;
         if ((parts & Features.Field) != 0)
         {
-            TakeNumberGutter(ref node, index, ref desc);
+            TakeLineNumbers(index, ref desc);
         }
 
         TakeLayout(ref node, index, ref desc);
@@ -668,6 +668,24 @@ public sealed partial class ElementTree<TMsg>
         MarkDirty(index);
     }
 
+    // A field that numbers its lines has their gutter in its padding at the left.
+    private void TakeLineNumbers(int index, ref ElementDesc<TMsg> desc)
+    {
+        ref readonly FieldDesc field = ref _render.Fields[desc.Field];
+        if (field.NumbersTaken)
+        {
+            return;
+        }
+
+        float gutter = _fieldDrawing.TakeNumbers(index, in field, Shaper, desc.Text.Font, desc.Text.Size);
+        if (gutter > 0)
+        {
+            Edges padding = desc.Layout.Padding;
+            desc.Layout.Padding = padding with { Left = padding.Left + gutter };
+            _render.Fields.Of(ref desc.Field, ref desc.Parts).NumbersTaken = true;
+        }
+    }
+
     // The text field it is, or the document: its editor, and what is marked in its text.
     private void TakeField(ref Node node, int index, ref ElementDesc<TMsg> desc, bool readOnly)
     {
@@ -675,7 +693,12 @@ public sealed partial class ElementTree<TMsg>
         bool document = _render.Controls[desc.Control].Part == DocumentPart.Document;
         _fields.Take(index, in field, readOnly);
         node.ShowsPlaceholder = field.ShowsPlaceholder;
-        SetTextColors(ref node, index, ref desc);
+        ReadOnlySpan<ColorF> inks = _render.Inks.AsSpan(field.InkStart, field.InkCount);
+        if (_fieldDrawing.Take(index, in field, inks, _theme))
+        {
+            MarkDirty(index);
+        }
+
         SetTextMarks(index, in field);
         bool spell = field.Spellcheck && !field.Masked && (field.Editor != null || document);
         _misspellings.Take(index, field.Editor, spell);

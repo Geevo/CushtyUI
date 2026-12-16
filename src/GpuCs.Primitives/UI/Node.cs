@@ -78,6 +78,8 @@ internal struct Node
     public bool HasSentText;
     public int SentTextVersion;
     public Vector4 SentTextBox;     // content origin (relative to the visual) and size
+    public int FirstSentLine;       // the lines sent, up to EndSentLine: all of them but for a long field
+    public int EndSentLine;
     public bool HasSentTextColor;
     public ColorF SentTextColor;
     public int SentClip;            // node index of the clip ancestor last sent (-1 = none)
@@ -111,19 +113,9 @@ internal struct Node
     public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
     public float ScrollY;           // presented scroll offset, from the snapshot
     public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
-    public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
-    public ColorF[]? Inks;          // and their colours, InkCount of them
-    public int InkCount;
-    public int InkHash;             // what the runs and colours came to, and the hash they were last sent with
-    public int SentInkHash;
-    public float NumberGutter;      // LineNumbers(): the gutter's width, in the padding at the left
-    public int SentCaretLine;       // the line whose number was sent in the accent colour
-    public int SentPinned;          // the numbers last sent held still across its scroll, after its text
-    public bool Banded;             // a long field sends the lines near what's shown, BandTop to BandBottom
-    public bool BandStale;          // scrolled past them: sent again at the next layout
-    public float BandTop, BandBottom;
     public TextLayout? TextLayout;  // its text as shaped and laid out, null for none
     public Field? Field;            // the text field it is, null for none: Fields keeps it
+    public DrawnField? Drawn;       // its colours and line numbers, null for a plain one: FieldDrawing keeps them
     public MarkSet? Marks;          // what is marked on its text, null for nothing: Marks keeps it
     public float WrapAt;            // a wrapping container: the line length it was last arranged to, if WrapKnown
     public bool WrapKnown;          // arranged once: a line of 0, a box narrower than its padding, is a length too
