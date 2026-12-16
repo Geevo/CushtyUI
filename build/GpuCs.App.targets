@@ -4,7 +4,7 @@
     Directory.Build.targets imports it; an app elsewhere imports it too (MSBuild doesn't carry a referenced
     project's targets over):
       <Import Project="path/to/gpu-cs/build/GpuCs.App.targets" />
-    The GpuCs.Primitives package has this same file, imported by NuGet, with native/out beside its folder as here.
+    The GpuCs package has this same file, imported by NuGet, with native/out beside its folder as here.
     Without it an app still builds and runs, but on the system's SDL, HarfBuzz and
     FreeType, and -p:GpuCsStaticNative=true links nothing in.
   -->
@@ -129,7 +129,7 @@
   <Target Name="GpuCsSayNotInPackage" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsInPackage)' == 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="This GpuCs.Primitives package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3, FreeType and HarfBuzz. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="This GpuCs package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3, FreeType and HarfBuzz. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">

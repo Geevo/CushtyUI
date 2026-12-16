@@ -13,7 +13,7 @@
     <!-- Every library must stay trimming/AOT clean; analyzers turn violations into build errors. -->
     <IsAotCompatible>true</IsAotCompatible>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- The packages are made in packaging/, from the libraries; nothing else is one. -->
+    <!-- The package is made in packaging/, from the libraries; no library is one of its own. -->
     <IsPackable>false</IsPackable>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>

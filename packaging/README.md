@@ -2,11 +2,12 @@
 
 Desktop apps in C#, drawn on the GPU and published with NativeAOT as one executable.
 
-- `GpuCs` is everything: the components (buttons, fields, lists, dialogs, themes) and what they are drawn with.
-- `GpuCs.Primitives` is the same without the components, for an app that makes its own from rows, columns, text,
-  images and input.
+One package, with every renderer and the native libraries in it, so there is nothing else to install or build. An app
+inherits one of:
 
-Both bring every renderer and the native libraries, so there is nothing else to install or build.
+- `ComponentApp`, with the components: buttons, fields, lists, dialogs and the rest.
+- `UiApp`, without them, to make its own from rows, columns, text, images and input. NativeAOT leaves out what an app
+  doesn't use.
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">

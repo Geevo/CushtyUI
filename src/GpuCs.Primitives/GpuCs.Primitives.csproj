@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>GpuCs</RootNamespace>
-    <!-- Restore knows a project by its PackageId, and packaging/GpuCs.Primitives has this one's name. -->
-    <PackageId>GpuCs.Primitives.Library</PackageId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />

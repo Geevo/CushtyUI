@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace GpuCs.Tests;
 
 /// <summary>
-/// The two NuGet packages as an app outside the repository gets them: packed, restored from a folder, built and run.
+/// The NuGet package as an app outside the repository gets it: packed, restored from a folder, built and run.
 /// </summary>
 public class PackageTests
 {
@@ -34,10 +34,11 @@ public class PackageTests
         }
         """;
 
-    // The app is the one in the packages' README, so that what it shows builds. [Command] methods need the generator,
-    // the usings and the native libraries come from the package's build file: an app that runs has had all three.
+    // The first app is the one in the package's README, so that what it shows builds. [Command] methods need the
+    // generator, and the usings and the native libraries come from the package's build file: an app that runs has had
+    // all three.
     [Test]
-    public async Task AnAppRunsOnEitherPackageAlone()
+    public async Task AnAppRunsOnThePackageWithTheComponentsAndWithout()
     {
         string? root = Root();
         if (root == null || !OperatingSystem.IsWindows() || !File.Exists(Native(root, "win-x64", "SDL3.dll")))
@@ -50,7 +51,7 @@ public class PackageTests
         Directory.CreateDirectory(packages);
         try
         {
-            string project = Path.Combine(root, "packaging", "GpuCs");
+            string project = Path.Combine(root, "packaging");
             await Run("dotnet", folder, "pack", project, "-c", "Release", $"-p:PackageOutputPath={packages}", "-v:q");
             await File.WriteAllTextAsync(Path.Combine(folder, "nuget.config"), $"""
                 <configuration>
@@ -60,15 +61,12 @@ public class PackageTests
             string readme = await File.ReadAllTextAsync(Path.Combine(root, "packaging", "README.md"));
             // Without PublishAot, whose compiler is a package this restore has no source for.
             string app = Block(readme, "xml").Replace("<PublishAot>true</PublishAot>", "", StringComparison.Ordinal);
-            string primitives = app.Replace("\"GpuCs\"", "\"GpuCs.Primitives\"", StringComparison.Ordinal);
 
             string components = await BuildAndClick(folder, "Full", app, Block(readme, "csharp"));
             await Assert.That(components).Contains("Clicked 1 times");
-            await Assert.That(File.Exists(Output(folder, "Full", "GpuCs.Components.dll"))).IsTrue();
 
-            string bare = await BuildAndClick(folder, "Bare", primitives, PrimitivesApp);
+            string bare = await BuildAndClick(folder, "Bare", app, PrimitivesApp);
             await Assert.That(bare).Contains("Clicked 1 times");
-            await Assert.That(File.Exists(Output(folder, "Bare", "GpuCs.Components.dll"))).IsFalse();
         }
         finally
         {

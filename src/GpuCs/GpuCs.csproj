@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>GpuCs</RootNamespace>
-    <!-- Restore knows a project by its PackageId, and packaging/GpuCs has this one's name. -->
+    <!-- Restore knows a project by its PackageId, and the package has this one's name. -->
     <PackageId>GpuCs.Library</PackageId>
   </PropertyGroup>
   <ItemGroup>
