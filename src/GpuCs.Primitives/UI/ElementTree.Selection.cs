@@ -231,7 +231,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>The selected range of one text element's characters, empty if none (tests).</summary>
     public (int Start, int End) SelectionOf(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         return node < 0 ? default : (_nodes[node].SelA, _nodes[node].SelB);
     }
 
@@ -428,8 +428,8 @@ public sealed partial class ElementTree<TMsg>
     {
         _goneSide = EndSide.Unknown;
         if (_selRoot < 0
-            || !((_selAnchorNode >= 0 && IsInside(_selAnchorNode, child))
-                || (_selFocusNode >= 0 && IsInside(_selFocusNode, child))))
+            || !((_selAnchorNode >= 0 && _nodes.IsInside(_selAnchorNode, child))
+                || (_selFocusNode >= 0 && _nodes.IsInside(_selFocusNode, child))))
         {
             return;
         }
@@ -510,7 +510,7 @@ public sealed partial class ElementTree<TMsg>
         int node = _selRoot;
         for (int level = depth - 1; level >= 0; level--)
         {
-            if (!_byKey.TryGetValue(new NodeKey(node, keys[level]), out node) || !_nodes[node].Alive)
+            if ((node = _nodes.Find(node, keys[level])) < 0 || !_nodes[node].Alive)
             {
                 return -1;
             }
@@ -573,10 +573,10 @@ public sealed partial class ElementTree<TMsg>
 
         bool anchorValid = _selAnchorNode < 0
             ? _selAnchorDepth > 0
-            : IsSelectableText(_selAnchorNode) && IsInside(_selAnchorNode, _selRoot);
+            : IsSelectableText(_selAnchorNode) && _nodes.IsInside(_selAnchorNode, _selRoot);
         bool focusValid = _selFocusNode < 0
             ? _selFocusDepth > 0
-            : IsSelectableText(_selFocusNode) && IsInside(_selFocusNode, _selRoot);
+            : IsSelectableText(_selFocusNode) && _nodes.IsInside(_selFocusNode, _selRoot);
         if (!anchorValid || !focusValid)
         {
             ClearTextSelection();
@@ -879,7 +879,7 @@ public sealed partial class ElementTree<TMsg>
         KeyModifiers modifiers,
         PresentationSnapshot? snapshot)
     {
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         int root = hit >= 0 ? SelectableRoot(hit) : -1;
         // A press on anything that takes a click outside the text, or anywhere in a menu, leaves the selection as it
         // is, as a browser's does, so a menu's Copy or a toolbar's button can read it; anywhere else outside the text
@@ -1184,7 +1184,7 @@ public sealed partial class ElementTree<TMsg>
     /// inside) a <c>Selectable()</c> element: a menu's Select all. False when there is no such text.</summary>
     public bool SelectAllById(string key)
     {
-        int node = NodeOfKey(ElementIds.Of(key));
+        int node = _nodes.WithKey(ElementIds.Of(key));
         if (node < 0 || !_nodes[node].Alive)
         {
             return false;

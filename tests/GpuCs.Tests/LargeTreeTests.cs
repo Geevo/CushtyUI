@@ -2,6 +2,7 @@ using System.Globalization;
 using GpuCs.Hosting;
 using GpuCs.Text.FreeType;
 using static GpuCs.Tests.RandomTreeTests;
+using Node = GpuCs.Tests.RandomTreeTests.Node;
 
 namespace GpuCs.Tests;
 

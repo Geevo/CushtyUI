@@ -42,7 +42,7 @@ public sealed partial class ElementTree<TMsg>
     // The list of rows the focus is on, on one of its rows and not a control in one, or -1.
     private int FocusedList()
     {
-        if (_focused < 0 || _focused >= _highWater || !_nodes[_focused].Alive)
+        if (_focused < 0 || _focused >= _nodes.HighWater || !_nodes[_focused].Alive)
         {
             return -1;
         }
@@ -248,7 +248,7 @@ public sealed partial class ElementTree<TMsg>
     public bool ListPointerDown(int hitVisualId, KeyModifiers modifiers, int clicks, double now, out TMsg message)
     {
         message = default;
-        int node = NodeOf(hitVisualId);
+        int node = _nodes.OfVisual(hitVisualId);
         int cell = -1;
         for (; node >= 0; cell = node, node = _nodes[node].Parent)
         {

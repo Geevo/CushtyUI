@@ -16,7 +16,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool MiddleScrollStart(int hitVisualId, float x, float y, PresentationSnapshot snapshot)
     {
-        for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
+        for (int index = _nodes.OfVisual(hitVisualId); index >= 0; index = _nodes[index].Parent)
         {
             ref Node node = ref _nodes[index];
             if (node.Disabled || node.Inert || node.Layout.Scroll == ScrollMode.None || !node.HasSentExtent)
@@ -71,7 +71,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int scroller = MiddleScroll.Scroller;
-        if (scroller >= _highWater || !_nodes[scroller].Alive || _nodes[scroller].Key != MiddleScroll.ScrollerKey)
+        if (scroller >= _nodes.HighWater || !_nodes[scroller].Alive || _nodes[scroller].Key != MiddleScroll.ScrollerKey)
         {
             MiddleScroll.End();
             return false;

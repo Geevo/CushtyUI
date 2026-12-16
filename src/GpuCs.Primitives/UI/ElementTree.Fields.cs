@@ -161,7 +161,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool FieldPointerDown(int hitVisualId, double now, int clicks = 1)
     {
-        for (int current = NodeOf(hitVisualId); current >= 0; current = _nodes[current].Parent)
+        for (int current = _nodes.OfVisual(hitVisualId); current >= 0; current = _nodes[current].Parent)
         {
             ref Node node = ref _nodes[current];
             if (node.Disabled)

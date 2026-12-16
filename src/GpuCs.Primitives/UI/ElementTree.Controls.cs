@@ -68,7 +68,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         {
             if (ControlAt(node) is { } control)
             {
-                bool over = _hovered >= 0 && IsInside(_hovered, node);
+                bool over = _hovered >= 0 && _nodes.IsInside(_hovered, node);
                 control.FireHover(this, node, over ? _hovered : -1, over ? PartOf(node, _hovered) : null);
             }
         }
@@ -166,9 +166,9 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         }
     }
 
-    private bool InsideControl(int node) => (_hovered >= 0 && IsInside(_hovered, node)) || FocusInside(node);
+    private bool InsideControl(int node) => (_hovered >= 0 && _nodes.IsInside(_hovered, node)) || FocusInside(node);
 
-    private bool FocusInside(int node) => _focused >= 0 && IsInside(_focused, node);
+    private bool FocusInside(int node) => _focused >= 0 && _nodes.IsInside(_focused, node);
 
     void IControlHost.FocusMainPart(int node) => SetFocus(InnerPart(node));
 
@@ -204,8 +204,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     bool IControlHost.Dismiss(int node, int part)
     {
         int owner = PartIn(node, part);
-        int end = owner >= 0 ? NextOutside(owner) : -1;
-        for (int popup = owner; popup >= 0 && popup != end; popup = NextPreOrder(popup))
+        int end = owner >= 0 ? _nodes.NextOutside(owner) : -1;
+        for (int popup = owner; popup >= 0 && popup != end; popup = _nodes.Next(popup))
         {
             if (_nodes[popup].Overlay && _nodes[popup].HasDismiss)
             {
@@ -220,8 +220,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     int? IControlHost.PartAfter(int node, int? from, int step)
     {
         int? next = null;
-        int end = NextOutside(node);
-        for (int child = node; child >= 0 && child != end; child = NextPreOrder(child))
+        int end = _nodes.NextOutside(node);
+        for (int child = node; child >= 0 && child != end; child = _nodes.Next(child))
         {
             if (PartNumber(node, child) is not { } part || !IsFocusable(child))
             {
@@ -241,8 +241,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     int? IControlHost.ExpandedPart(int node)
     {
-        int end = NextOutside(node);
-        for (int child = node; child >= 0 && child != end; child = NextPreOrder(child))
+        int end = _nodes.NextOutside(node);
+        for (int child = node; child >= 0 && child != end; child = _nodes.Next(child))
         {
             if (PartNumber(node, child) is { } part && _inputs[child].Expanded == 2)
             {
@@ -264,9 +264,9 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // The focus goes to the next element in a control, after the one it's on, whose text starts with the letter.
     private void FocusLetterIn(int control, char letter)
     {
-        int end = NextOutside(control), first = -1, next = -1;
-        bool passed = _focused < 0 || !IsInside(_focused, control);
-        for (int node = _nodes[control].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(control), first = -1, next = -1;
+        bool passed = _focused < 0 || !_nodes.IsInside(_focused, control);
+        for (int node = _nodes[control].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (node == _focused)
             {
@@ -276,7 +276,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
             if (_nodes[node].Overlay)
             {
-                node = LastInSubtree(node); // not into a popup open in it
+                node = _nodes.LastInSubtree(node); // not into a popup open in it
                 continue;
             }
 
@@ -332,8 +332,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     private int VirtualListIn(int control)
     {
-        int end = NextOutside(control);
-        for (int node = control; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(control);
+        for (int node = control; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (_nodes[node].Virtual)
             {
@@ -370,7 +370,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     /// </summary>
     public void EditorTextSet(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node >= 0 && _nodes[node].Alive)
         {
             ControlEdited(node);
@@ -380,10 +380,10 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // A press that landed outside the controls the focus is in.
     private void PressOutsideControls(int hitVisualId)
     {
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         foreach (int node in _ownControls)
         {
-            if (ControlAt(node) is { } control && FocusInside(node) && !IsInside(hit, node))
+            if (ControlAt(node) is { } control && FocusInside(node) && !_nodes.IsInside(hit, node))
             {
                 control.FirePressOutside(this, node);
             }
@@ -417,7 +417,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // A control moves the focus out of an open popup, to open another: that is where it goes back to when they close.
     private void LeavePopupsFor(int node)
     {
-        for (int i = _menuDepth - 1; i >= 0 && !IsInside(node, _menuPopup[i]); i--)
+        for (int i = _menuDepth - 1; i >= 0 && !_nodes.IsInside(node, _menuPopup[i]); i--)
         {
             _menuReturn[i] = node;
             _menuReturnQuiet[i] = false;
@@ -443,8 +443,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // The element of a control made with this ClickPart, if it can have the focus, or -1.
     private int PartIn(int control, int part)
     {
-        int end = NextOutside(control);
-        for (int node = control; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(control);
+        for (int node = control; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (PartNumber(control, node) == part && IsFocusable(node))
             {
@@ -458,8 +458,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // The element of a control made with this ClickPart, or -1.
     private int AnyPartIn(int control, int part)
     {
-        int end = NextOutside(control);
-        for (int node = control; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(control);
+        for (int node = control; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (PartNumber(control, node) == part)
             {
@@ -531,7 +531,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private bool DismissControlOutside(int hitVisualId)
     {
         int popup = OpenControlPopup();
-        if (popup < 0 || IsInside(NodeOf(hitVisualId), popup))
+        if (popup < 0 || _nodes.IsInside(_nodes.OfVisual(hitVisualId), popup))
         {
             return false;
         }
@@ -558,7 +558,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     {
         int popup = OpenControlPopup();
         bool focused = _focused >= 0 && _nodes[_focused].Alive && !_nodes[_focused].Disabled;
-        bool inPopup = popup >= 0 && focused && IsInside(_focused, popup);
+        bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focused, popup);
         int from = popup >= 0 && !inPopup ? popup : _focused;
         if (popup < 0 && !focused)
         {
@@ -586,7 +586,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         if (inPopup && key == Keys.Tab && plain)
         {
             LastCommands = 0;
-            FocusNextWithin(popup, NextOutside(popup), (modifiers & KeyModifiers.Shift) != 0);
+            FocusNextWithin(popup, _nodes.NextOutside(popup), (modifiers & KeyModifiers.Shift) != 0);
             return true;
         }
 
@@ -609,7 +609,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
         _now = now;
         int hadFocus = _focused;
-        bool inPopup = popup >= 0 && focused && IsInside(_focused, popup);
+        bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focused, popup);
         int from = popup >= 0 && !inPopup ? popup : _focused;
         for (int node = from; node >= 0; node = _nodes[node].Parent)
         {
@@ -675,7 +675,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         return _nodes[_heldPart].Alive
             && _pressed == _heldPart
             && !_nodes[_heldPart].Disabled
-            && (modal < 0 || IsInside(_heldPart, modal));
+            && (modal < 0 || _nodes.IsInside(_heldPart, modal));
     }
 
     private void ReleaseHeldPart()
@@ -730,7 +730,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         int current = -1;
         for (int i = 0; i < _focusAreas.Count; i++)
         {
-            if (TakesKey(_focusAreas[i], chord, popup) && _focused >= 0 && IsInside(_focused, _focusAreas[i]))
+            if (TakesKey(_focusAreas[i], chord, popup) && _focused >= 0 && _nodes.IsInside(_focused, _focusAreas[i]))
             {
                 current = i;
             }
@@ -775,7 +775,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         _nodes[area].Alive
             && _nodes[area].HasInput
             && _inputs[area].FocusKey == chord
-            && (popup < 0 || IsInside(area, popup));
+            && (popup < 0 || _nodes.IsInside(area, popup));
 
     // The first thing in the area that takes the focus, or the first in the last of its children that has one.
     private int FocusTargetIn(int area)
@@ -783,8 +783,8 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         int target = -1;
         for (int child = _nodes[area].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            int end = NextOutside(child);
-            for (int node = child; node >= 0 && node != end; node = NextPreOrder(node))
+            int end = _nodes.NextOutside(child);
+            for (int node = child; node >= 0 && node != end; node = _nodes.Next(node))
             {
                 if (IsFocusable(node))
                 {

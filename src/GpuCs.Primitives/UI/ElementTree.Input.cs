@@ -114,7 +114,7 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = HandlerAbove(NodeOf(hitVisualId), InputKind.Drag);
+        int node = HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Drag);
         if (node < 0)
         {
             return false;
@@ -280,7 +280,7 @@ public sealed partial class ElementTree<TMsg>
         int held = _held;
         int modal = TopModal();
         bool hasDrag = _nodes[held].Alive && _nodes[held].HasInput && _inputs[held].Drag != null;
-        if (hasDrag && (modal < 0 || IsInside(held, modal)))
+        if (hasDrag && (modal < 0 || _nodes.IsInside(held, modal)))
         {
             _heldDrag = _inputs[held].Drag;
             _heldMessage = _inputs[held].DragMessage;
@@ -311,7 +311,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public (int Node, long Key) PressTarget(int hitVisualId)
     {
-        int hitNode = NodeOf(hitVisualId);
+        int hitNode = _nodes.OfVisual(hitVisualId);
         for (int node = hitNode; node >= 0; node = _nodes[node].Parent)
         {
             if (IsListRow(node)
@@ -331,7 +331,7 @@ public sealed partial class ElementTree<TMsg>
 
     public bool ElementDoubleClick(int hitVisualId, out TMsg message)
     {
-        int node = HandlerAbove(NodeOf(hitVisualId), InputKind.DoubleClick);
+        int node = HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.DoubleClick);
         message = node >= 0 ? _inputs[node].DoubleClick : default;
         return node >= 0;
     }
@@ -354,7 +354,7 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         int latch = -1;
         if (modifiers == KeyModifiers.None && LatchedWheel(hit, now, out int latched))
         {
@@ -370,7 +370,7 @@ public sealed partial class ElementTree<TMsg>
                 break; // a popup's wheel isn't the page's that made it
             }
 
-            if (latch >= 0 && node != latch && IsInside(node, latch))
+            if (latch >= 0 && node != latch && _nodes.IsInside(node, latch))
             {
                 continue;
             }
@@ -399,7 +399,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public void ElementHover(int hitVisualId, float x, float y)
     {
-        int node = hitVisualId < 0 ? -1 : HandlerAbove(NodeOf(hitVisualId), InputKind.Move);
+        int node = hitVisualId < 0 ? -1 : HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Move);
         if (_moveOwner >= 0
             && _moveOwner != node
             && _nodes[_moveOwner].Alive
@@ -433,7 +433,7 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>True if an element under the pointer (or that it just left) has <c>OnPointerMove</c>.</summary>
     public bool WantsHover(int hitVisualId) =>
-        _moveOwner >= 0 || (hitVisualId > 0 && HandlerAbove(NodeOf(hitVisualId), InputKind.Move) >= 0);
+        _moveOwner >= 0 || (hitVisualId > 0 && HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Move) >= 0);
 
     // A press focuses the nearest element that takes the focus, without the keyboard's ring.
     private void FocusForPress(int node)
@@ -500,7 +500,7 @@ public sealed partial class ElementTree<TMsg>
 
     private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
     {
-        for (int node = 0; node < _highWater; node++)
+        for (int node = 0; node < _nodes.HighWater; node++)
         {
             if (!_nodes[node].Alive || _nodes[node].Key != key)
             {
@@ -517,7 +517,7 @@ public sealed partial class ElementTree<TMsg>
 
     private bool TryGetBoundsOfKey(long key, out RectF bounds)
     {
-        for (int node = 0; node < _highWater; node++)
+        for (int node = 0; node < _nodes.HighWater; node++)
         {
             if (!_nodes[node].Alive || _nodes[node].Key != key)
             {
@@ -543,19 +543,6 @@ public sealed partial class ElementTree<TMsg>
 
         bounds = default;
         return false;
-    }
-
-    private int NodeOfKey(long key)
-    {
-        for (int node = 0; node < _highWater; node++)
-        {
-            if (_nodes[node].Alive && _nodes[node].Key == key)
-            {
-                return node;
-            }
-        }
-
-        return -1;
     }
 
     // A key on a control that hands back its body to fill (a table, an expander) names the whole control, but what
@@ -590,7 +577,7 @@ public sealed partial class ElementTree<TMsg>
 
     private bool FocusNodeOfKey(long elementKey, double now)
     {
-        int node = InnerPart(NodeOfKey(elementKey));
+        int node = InnerPart(_nodes.WithKey(elementKey));
         if (node >= 0 && IsListContainer(node))
         {
             // A tree or table takes the focus on its current row; while that row is scrolled off and not realised,
@@ -622,7 +609,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool RevealVisual(int visualId, double now, float margin = 8)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node < 0)
         {
             return false;
@@ -652,7 +639,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>Scrolls the nearest scroller around the first element with this key so the element shows.</summary>
     public bool RevealById(string key, double now)
     {
-        int node = NodeOfKey(ElementIds.Of(key));
+        int node = _nodes.WithKey(ElementIds.Of(key));
         if (node < 0)
         {
             return false;
@@ -666,7 +653,7 @@ public sealed partial class ElementTree<TMsg>
     // The scroller an app means by a key: the element itself, or a table's rows.
     private int ScrollerOfKey(string key)
     {
-        int node = InnerPart(NodeOfKey(ElementIds.Of(key)));
+        int node = InnerPart(_nodes.WithKey(ElementIds.Of(key)));
         return node >= 0 && (_nodes[node].Virtual || _nodes[node].Layout.Scroll != ScrollMode.None) ? node : -1;
     }
 
@@ -759,7 +746,7 @@ public sealed partial class ElementTree<TMsg>
     /// <paramref name="centred"/>.</summary>
     public bool RevealRow(string listKey, int row, double now, bool centred = false)
     {
-        int node = InnerPart(NodeOfKey(ElementIds.Of(listKey)));
+        int node = InnerPart(_nodes.WithKey(ElementIds.Of(listKey)));
         if (node < 0 || !_nodes[node].Virtual || row < 0 || row >= _nodes[node].VCount)
         {
             return false;
@@ -831,7 +818,7 @@ public sealed partial class ElementTree<TMsg>
             phase = cursor & 1;
         }
 
-        for (; node >= 0 && node < _highWater && _nodes[node].Alive; node = _nodes[node].Parent, phase = 0)
+        for (; node >= 0 && node < _nodes.HighWater && _nodes[node].Alive; node = _nodes[node].Parent, phase = 0)
         {
             if (_nodes[node].Disabled)
             {
@@ -1008,7 +995,7 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node < 0 || _nodes[node].Disabled || !_nodes[node].HasInput || _inputs[node].Step is not { } step)
         {
             return false;
@@ -1038,7 +1025,7 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node < 0 || _nodes[node].Disabled)
         {
             return false;
@@ -1077,7 +1064,7 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node < 0
             || _nodes[node].Disabled
             || !IsListRow(node)

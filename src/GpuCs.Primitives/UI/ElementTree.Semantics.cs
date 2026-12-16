@@ -15,7 +15,7 @@ public sealed partial class ElementTree<TMsg>
     {
         var list = new List<SemanticNode>();
         var name = new StringBuilder();
-        if (_highWater > 0 && _nodes[0].Alive)
+        if (_nodes.HighWater > 0 && _nodes[0].Alive)
         {
             Describe(0, -1, 0, inMenu: false, list, name);
         }
@@ -38,16 +38,16 @@ public sealed partial class ElementTree<TMsg>
 
         // Where each visual's presented entry is, by visual id: one pass over the snapshot for all of them.
         int count = Snapshot.CopyEntries(ref _presented);
-        if (_entryOf.Length < _highWater + 1)
+        if (_entryOf.Length < _nodes.HighWater + 1)
         {
-            _entryOf = new int[Math.Max(_highWater + 1, _entryOf.Length * 2)];
+            _entryOf = new int[Math.Max(_nodes.HighWater + 1, _entryOf.Length * 2)];
         }
 
-        _entryOf.AsSpan(0, _highWater + 1).Fill(-1);
+        _entryOf.AsSpan(0, _nodes.HighWater + 1).Fill(-1);
         for (int i = 0; i < count; i++)
         {
             int id = _presented[i].Id;
-            if (id > 0 && id <= _highWater)
+            if (id > 0 && id <= _nodes.HighWater)
             {
                 _entryOf[id] = i;
             }
@@ -55,7 +55,7 @@ public sealed partial class ElementTree<TMsg>
 
         for (int i = 0; i < visualIds.Length; i++)
         {
-            int node = NodeOf(visualIds[i]);
+            int node = _nodes.OfVisual(visualIds[i]);
             if (node < 0)
             {
                 continue;
@@ -102,7 +102,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool TryActivate(int visualId, out bool deliver, out TMsg message)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node >= 0
             && _nodes[node].Alive
             && _nodes[node].IsSpan
@@ -138,7 +138,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool TrySetValue(int visualId, double value, out bool changed, out TMsg message)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         changed = false;
         message = default;
         if (node < 0 || !_nodes[node].Alive || _nodes[node].Disabled)
@@ -152,7 +152,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>The editor of a live text field, or null.</summary>
     public TextEditor? EditorOf(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         return node >= 0 && _nodes[node].Alive && !_nodes[node].Disabled ? _editors[node] : null;
     }
 

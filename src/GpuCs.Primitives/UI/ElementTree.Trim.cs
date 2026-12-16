@@ -7,13 +7,11 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>Spare text layouts kept through a trim, the newest; a page that needs more makes them again.</summary>
     private const int SpareTextsKept = 64;
 
-    private const int MinimumNodes = 256;
-
     /// <summary>How many nodes the tree's arrays hold room for (tests).</summary>
-    internal int NodeCapacity => _nodes.Length;
+    internal int NodeCapacity => _nodes.Capacity;
 
     /// <summary>The array of nodes itself, to see it collected once it's let go (tests).</summary>
-    internal object NodeArray => _nodes;
+    internal object NodeArray => _nodes.Array;
 
     /// <summary>
     /// After a rest (the host's, about 10 s with nothing to do): gives back what the tree and
@@ -23,46 +21,17 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public void Trim(Ui<TMsg> ui)
     {
-        int live = _highWater;
-        while (live > 0 && !_nodes[live - 1].Alive)
+        _nodes.Trim();
+        if (_clicks.Length != _nodes.Capacity)
         {
-            live--;
-        }
-
-        if (live < _highWater)
-        {
-            // Free nodes past the last live one are forgotten, so the next node made past it is made new.
-            int kept = 0;
-            for (int i = 0; i < _freeCount; i++)
-            {
-                if (_free[i] < live)
-                {
-                    _free[kept++] = _free[i];
-                }
-            }
-
-            _freeCount = kept;
-            _highWater = live;
-        }
-
-        int nodes = Capacity.Trimmed(_nodes.Length, live, MinimumNodes);
-        if (nodes < _nodes.Length)
-        {
-            ResizeNodes(nodes);
-            if (_tabPosition.Length > nodes)
+            ResizeBeside(_nodes.Capacity);
+            if (_tabPosition.Length > _nodes.Capacity)
             {
                 _tabPosition = [];
             }
         }
 
-        int free = Capacity.Trimmed(_free.Length, _freeCount, 64);
-        if (free < _free.Length)
-        {
-            Array.Resize(ref _free, free);
-        }
-
         TrimSpareTexts();
-        Capacity.TrimExcess(_byKey, 256);
         ui.Trim();
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;

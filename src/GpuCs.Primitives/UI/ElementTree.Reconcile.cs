@@ -1,11 +1,6 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using GpuCs.Compositing;
-using GpuCs.Imaging;
 using GpuCs.Motion;
-using GpuCs.Platform;
-using GpuCs.Text;
 
 namespace GpuCs.UI;
 
@@ -41,13 +36,14 @@ public sealed partial class ElementTree<TMsg>
             return; // its spans are what they were
         }
 
-        bool clipsChildren = ClipsChildren(in desc) || _nodes[index].AlphaGroup || _nodes[index].TransformGroup;
+        ref Node node = ref _nodes[index]; // until a child is made: that may move them all
+        bool clipsChildren = ClipsChildren(in desc) || node.AlphaGroup || node.TransformGroup;
         if (clipsChildren)
         {
             state.Clip = index;
         }
 
-        NoteSpans(index, in desc, state.Clip);
+        NoteSpans(ref node, index, in desc, state.Clip);
         // A virtualised list's rows may be matched by slot, so a scroll would slide each one to another row's
         // place: they move by default only when rows came or went, which a scroll never does.
         if (list.Virtual)
@@ -57,7 +53,7 @@ public sealed partial class ElementTree<TMsg>
 
         // Remember the previous child order, then rebuild the child list from the description.
         int oldStart = _scratchTop;
-        for (int child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             PushScratch(child);
         }
@@ -91,7 +87,8 @@ public sealed partial class ElementTree<TMsg>
                 _nodes[prev].NextSibling = child;
             }
 
-            _nodes[child].NextSibling = -1;
+            ref Node met = ref _nodes[child];
+            met.NextSibling = -1;
             prev = child;
             if (list.Virtual)
             {
@@ -101,7 +98,7 @@ public sealed partial class ElementTree<TMsg>
                     EnterRow(index, child, row, ref carried, ref run);
                 }
 
-                _nodes[child].RowIndex = row;
+                met.RowIndex = row;
             }
 
             Reconcile(items, childItem, child, in state);
@@ -157,7 +154,7 @@ public sealed partial class ElementTree<TMsg>
         // A read-only text field still takes the pointer and keys: it is selected, scrolled and copied from, and its
         // editor refuses the edits.
         bool disabled = state.Disabled || (state.ReadOnly && _render.Fields[desc.Field].Editor == null);
-        bool keepsSpans = KeepsSpans(index, in desc, in state, disabled);
+        bool keepsSpans = KeepsSpans(ref node, index, in desc, in state, disabled);
         // A feature is taken by an element that has it, or had it last time and is to be rid of it. A new element has
         // them all to begin with, and so takes each one's defaults once.
         Features parts = desc.Parts | node.Parts;
@@ -165,14 +162,14 @@ public sealed partial class ElementTree<TMsg>
         bool drawnToggled = node.HasText != desc.HasText;
         if ((parts & Features.Field) != 0)
         {
-            TakeNumberGutter(index, ref desc);
+            TakeNumberGutter(ref node, index, ref desc);
         }
 
         TakeLayout(ref node, index, ref desc);
         TakeState(ref node, index, in desc, in state, disabled);
         if ((parts & Features.Handlers) != 0)
         {
-            TakeHandlers(index, desc.Handlers);
+            TakeHandlers(ref node, index, desc.Handlers);
         }
 
         if ((parts & Features.Input) != 0)
@@ -212,19 +209,19 @@ public sealed partial class ElementTree<TMsg>
 
         if ((parts & Features.Width) != 0)
         {
-            SyncWidthAsks(index, ref desc);
+            SyncWidthAsks(ref node, index, ref desc);
         }
 
         if ((parts & Features.Grid) != 0)
         {
-            SyncGridTracks(index, ref desc);
+            SyncGridTracks(ref node, index, ref desc);
         }
 
         if ((parts & Features.Picture) != 0)
         {
-            SyncImage(index, ref desc);
-            drawnToggled |= SyncPath(index, ref desc);
-            drawnToggled |= SyncPlot(index, ref desc);
+            SyncImage(ref node, index, ref desc);
+            drawnToggled |= SyncPath(ref node, index, ref desc);
+            drawnToggled |= SyncPlot(ref node, index, ref desc);
         }
 
         if ((parts & Features.Motion) != 0)
@@ -241,7 +238,7 @@ public sealed partial class ElementTree<TMsg>
         TakeClip(ref node, index, in desc, in state);
         if ((parts & Features.Section) != 0)
         {
-            TakeSection(index, ref node, ref desc);
+            _sections.Take(index, in _render.Sections[desc.Section], _render.SectionKeyArray, desc.Layout.Gap);
         }
 
         rowsCame = 0;
@@ -304,7 +301,7 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    // The messages it delivers, and what it does with the pointer and keys.
+    // What it does with the pointer and keys.
     private void TakeInput(ref Node node, int index, in ElementDesc<TMsg> desc)
     {
         if (desc.Input == 0)
@@ -518,7 +515,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (overlay.Shown)
         {
-            node.AnchorNode = overlay.AnchorVisual > 0 ? NodeOf(overlay.AnchorVisual) : -1;
+            node.AnchorNode = overlay.AnchorVisual > 0 ? _nodes.OfVisual(overlay.AnchorVisual) : -1;
             if (_overlayCount == _overlays.Length)
             {
                 Array.Resize(ref _overlays, _overlayCount * 2);
@@ -601,7 +598,7 @@ public sealed partial class ElementTree<TMsg>
         {
             if (node.Virtual)
             {
-                DropRows(index);
+                DropRows(ref node, index);
             }
 
             return 0;
@@ -657,9 +654,8 @@ public sealed partial class ElementTree<TMsg>
         return rowMotion ? countChange : 0;
     }
 
-    private void DropRows(int index)
+    private void DropRows(ref Node node, int index)
     {
-        ref Node node = ref _nodes[index];
         _virtualByPath.Remove(node.Path);
         node.Virtual = false;
         node.VHeaderCount = 0;
@@ -682,8 +678,8 @@ public sealed partial class ElementTree<TMsg>
         }
 
         node.ShowsPlaceholder = field.ShowsPlaceholder;
-        SetTextColors(index, ref desc);
-        SetTextMarks(index, ref desc);
+        SetTextColors(ref node, index, ref desc);
+        SetTextMarks(ref node, index, ref desc);
         bool spell = field.Spellcheck && !field.Masked && (field.Editor != null || document);
         if (spell != node.Spellcheck)
         {
@@ -717,7 +713,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (span.IsSpan)
         {
-            ReconcileSpan(index, ref desc);
+            ReconcileSpan(ref node, index, ref desc);
         }
         else if (keepsSpans)
         {
@@ -725,16 +721,16 @@ public sealed partial class ElementTree<TMsg>
         }
         else if (desc.HasText)
         {
-            ReconcileText(index, items, ref desc);
+            ReconcileText(ref node, index, items, ref desc);
         }
         else if (node.HasText)
         {
-            ClearText(index);
+            ClearText(ref node, index);
         }
 
         if (!span.IsSpan && node.IsSpan)
         {
-            ClearSpan(index);
+            ClearSpan(ref node, index);
         }
 
         return keepsSpans;
@@ -745,10 +741,9 @@ public sealed partial class ElementTree<TMsg>
         _render.Spans[desc.Span].SpansKept && desc.FirstChild < 0;
 
     // What a paragraph's spans were taken at, for the next update to know whether it keeps them (KeepsSpans).
-    private void NoteSpans(int index, in ElementDesc<TMsg> desc, int childClip)
+    private void NoteSpans(ref Node node, int index, in ElementDesc<TMsg> desc, int childClip)
     {
         ref readonly SpanDesc span = ref _render.Spans[desc.Span];
-        ref Node node = ref _nodes[index];
         node.KeptSpansVersion = span.IsParagraph && !SpansLeftOut(in desc) ? span.SpansVersion : 0;
         node.KeptChildClip = childClip;
         if (node.KeptSpansVersion != 0)
@@ -818,35 +813,38 @@ public sealed partial class ElementTree<TMsg>
             key = position;
         }
 
-        bool found = _byKey.TryGetValue(new NodeKey(parent, key), out int child);
+        int child = _nodes.Find(parent, key);
+        bool found = child >= 0;
         if (found && _nodes[child].Generation == _generation)
         {
             // A key already used by an earlier sibling this update (or a Key() equal to an unkeyed
             // sibling's position). Don't fail the frame: the first keeps the key and this one gets a
             // derived key, stable across updates as long as the sibling order is.
             key = ResolveDuplicateKey(parent, key);
-            found = _byKey.TryGetValue(new NodeKey(parent, key), out child);
-        }
-        // An element that starts or stops looping under the same key, a button that becomes a spinner, is a new
-        // element: kept, the spinner sprang from the button's box and drew its fill, turned by the spin, a tall
-        // tilted pill. The old one shrinks into the new one's box as it fades, and the new one comes in where it
-        // is (FinishReplacements). Role alone isn't the test: a password field shown and hidden changes role and
-        // keeps its focus.
-        int replaced = -1;
-        if (found && !_nodes[child].IsNew && _nodes[child].SentLoop.X != motion.Loop.X)
-        {
-            _byKey.Remove(new NodeKey(parent, key));
-            found = false;
-            replaced = child;
+            child = _nodes.Find(parent, key);
+            found = child >= 0;
         }
 
-        // So is one placed over the window where an element in the flow was, or the other way: a palette's scrim,
-        // made on the line of the empty box the palette leaves while shut, took the box's node and, in a page
-        // that springs, grew across the window out of the box's place rather than fading in over all of it.
-        if (found && !_nodes[child].IsNew && _nodes[child].Overlay != _render.Overlays[desc.Overlay].Shown)
+        int replaced = -1;
+        if (found)
         {
-            _byKey.Remove(new NodeKey(parent, key));
-            found = false;
+            ref Node met = ref _nodes[child];
+            // An element that starts or stops looping under the same key, a button that becomes a spinner, is a new
+            // element: kept, the spinner sprang from the button's box and drew its fill, turned by the spin, a tall
+            // tilted pill. The old one shrinks into the new one's box as it fades, and the new one comes in where it
+            // is (FinishReplacements). Role alone isn't the test: a password field shown and hidden changes role and
+            // keeps its focus.
+            bool loops = met.SentLoop.X != motion.Loop.X;
+            // So is one placed over the window where an element in the flow was, or the other way: a palette's scrim,
+            // made on the line of the empty box the palette leaves while shut, took the box's node and, in a page
+            // that springs, grew across the window out of the box's place rather than fading in over all of it.
+            bool lifted = met.Overlay != _render.Overlays[desc.Overlay].Shown;
+            if (!met.IsNew && (loops || lifted))
+            {
+                _nodes.ForgetKey(child);
+                found = false;
+                replaced = loops ? child : -1;
+            }
         }
 
         if (!found)
@@ -855,8 +853,9 @@ public sealed partial class ElementTree<TMsg>
             _nodes[child].Path = ElementPath.Mix(_nodes[parent].Path, key);
             if (replaced >= 0)
             {
-                _nodes[replaced].ReplacedBy = child + 1;
-                _nodes[replaced].ReplacerLoops = motion.Loop.X != 0;
+                ref Node old = ref _nodes[replaced];
+                old.ReplacedBy = child + 1;
+                old.ReplacerLoops = motion.Loop.X != 0;
             }
         }
 
@@ -922,10 +921,9 @@ public sealed partial class ElementTree<TMsg>
     // Whether a paragraph of a StyledText keeps the spans it has: the version is the one its spans were taken at,
     // and nothing they take from it or the update has changed, its text style, colour and decoration, the theme, what
     // it inherits. (A paragraph's node keeps its decoration, as a span's does, for this.)
-    private bool KeepsSpans(int index, in ElementDesc<TMsg> desc, in Inherited state, bool disabled)
+    private bool KeepsSpans(ref Node node, int index, in ElementDesc<TMsg> desc, in Inherited state, bool disabled)
     {
         ref readonly SpanDesc span = ref _render.Spans[desc.Span];
-        ref Node node = ref _nodes[index];
         return span.IsParagraph
             && span.SpansVersion != 0
             && node.KeptSpansVersion == span.SpansVersion

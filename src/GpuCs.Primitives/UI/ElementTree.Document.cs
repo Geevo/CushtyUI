@@ -40,7 +40,9 @@ public sealed partial class ElementTree<TMsg>
     // The focused element or the nearest around it with OnText, or -1.
     private int TextHandler()
     {
-        for (int node = _focused; node >= 0 && node < _highWater && _nodes[node].Alive; node = _nodes[node].Parent)
+        for (int node = _focused;
+            node >= 0 && node < _nodes.HighWater && _nodes[node].Alive;
+            node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
             {
@@ -141,7 +143,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool ScrollToBlock(string key, int block, double now)
     {
-        int root = NodeOfKey(ElementIds.Of(key));
+        int root = _nodes.WithKey(ElementIds.Of(key));
         if (root < 0 || _nodes[root].Part != DocumentPart.Document)
         {
             return false;
@@ -904,7 +906,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>The state of a live document, or null.</summary>
     public DocumentState? DocumentOf(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         bool isDocument = node >= 0
             && _nodes[node].Alive
             && !_nodes[node].Disabled
@@ -917,7 +919,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public void DocumentEdited(int visualId, bool changed)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         if (node < 0 || _nodes[node].Part != DocumentPart.Document)
         {
             return;

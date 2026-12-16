@@ -28,10 +28,9 @@ public sealed partial class ElementTree<TMsg>
     private float _digitSize;
 
     /// <summary>Takes a field's runs and their colours from its description, noting when they changed.</summary>
-    private void SetTextColors(int index, ref ElementDesc<TMsg> desc)
+    private void SetTextColors(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly FieldDesc field = ref _render.Fields[desc.Field];
-        ref Node node = ref _nodes[index];
         IReadOnlyList<StyledRun>? runs = field.Editor != null && !field.Masked ? field.ColorRuns : null;
         int colors = runs == null ? 0 : field.InkCount;
         if (runs == null && !field.LineNumbers)
@@ -89,9 +88,8 @@ public sealed partial class ElementTree<TMsg>
     /// A multiline field numbering its lines takes the gutter into its padding at the left, as wide as the most digits
     /// its numbers have.
     /// </summary>
-    private void TakeNumberGutter(int index, ref ElementDesc<TMsg> desc)
+    private void TakeNumberGutter(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[index];
         ref readonly FieldDesc field = ref _render.Fields[desc.Field];
         if (field is not { LineNumbers: true, Masked: false, Editor: { Multiline: true } editor })
         {

@@ -543,7 +543,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
 
     public int InspectNextSibling(int id) => Lives(id) ? _nodes[id].NextSibling : -1;
 
-    private bool Lives(int id) => id >= 0 && id < _nodes.Length && _nodes[id].Alive;
+    private bool Lives(int id) => id >= 0 && id < _nodes.Capacity && _nodes[id].Alive;
 
     public int ElementOfVisual(int visualId) => Lives(visualId - 1) ? visualId - 1 : -1;
 
@@ -699,7 +699,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
     /// <inheritdoc/>
     public void InspectActions(int id, List<ElementAction> into)
     {
-        if ((uint)id >= (uint)_nodes.Length || !_nodes[id].Alive)
+        if ((uint)id >= (uint)_nodes.Capacity || !_nodes[id].Alive)
         {
             return;
         }

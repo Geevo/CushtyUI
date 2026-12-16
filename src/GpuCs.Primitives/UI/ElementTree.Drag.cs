@@ -61,7 +61,7 @@ public sealed partial class ElementTree<TMsg>
     {
         _dragCandidate = -1;
         _dragStart = new Vector2(x, y);
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
             {
@@ -333,11 +333,11 @@ public sealed partial class ElementTree<TMsg>
         DragState drag = DragInfo;
         int target = -1;
         int modal = TopModal();
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             // While a dialog is open only what's in it takes a drop, and its scrim (which takes the dialog's files),
             // though it's made inside a drop zone of the page.
-            bool outside = modal >= 0 && !IsInside(node, modal);
+            bool outside = modal >= 0 && !_nodes.IsInside(node, modal);
             if (_nodes[node].Disabled || (outside && !IsScrimOf(node, modal)))
             {
                 break;
@@ -356,9 +356,9 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int scroller = -1;
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
-            if (modal >= 0 && !IsInside(node, modal))
+            if (modal >= 0 && !_nodes.IsInside(node, modal))
             {
                 break;
             }
@@ -372,7 +372,7 @@ public sealed partial class ElementTree<TMsg>
 
         // Dragged out above or below the list being scrolled, the pointer is over what's around it (the page), and
         // the list goes on scrolling, faster the further out, until the pointer is over another scroller of its own.
-        bool around = scroller < 0 || (_autoScroll >= 0 && IsInside(_autoScroll, scroller));
+        bool around = scroller < 0 || (_autoScroll >= 0 && _nodes.IsInside(_autoScroll, scroller));
         if (!(around && PastEndOf(_autoScroll, drag.Point)))
         {
             _autoScroll = scroller;
@@ -418,8 +418,8 @@ public sealed partial class ElementTree<TMsg>
             drag.TargetPoint = new Vector2(point.X - bounds.X, point.Y - bounds.Y);
             drag.TargetSize = new Vector2(bounds.Width, bounds.Height);
             drag.Slot = _external ? -1 : SlotIn(target, drag);
-            int field = EditorAbove(NodeOf(hitVisualId));
-            bool fieldTakes = field >= 0 && (IsInside(field, target) || IsInside(target, field));
+            int field = EditorAbove(_nodes.OfVisual(hitVisualId));
+            bool fieldTakes = field >= 0 && (_nodes.IsInside(field, target) || _nodes.IsInside(target, field));
             drag.TextIndex = fieldTakes ? EditorIndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
             ShowDropCaret(fieldTakes ? field : -1, drag.TextIndex);
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
@@ -488,7 +488,7 @@ public sealed partial class ElementTree<TMsg>
                 Vector3 caret = _nodes[_focused].SentCaret;
                 Send(CompositorCommand.Caret(_focused + 1, caret.X, caret.Y, caret.Z, _now));
             }
-            else if (left < _highWater && _nodes[left].Alive)
+            else if (left < _nodes.HighWater && _nodes[left].Alive)
             {
                 Send(CompositorCommand.Caret(left + 1, 0, 0, 0, _now));
             }
@@ -557,7 +557,7 @@ public sealed partial class ElementTree<TMsg>
             || !_nodes[scroller].Alive
             || _nodes[scroller].Disabled
             || _nodes[scroller].Inert
-            || (modal >= 0 && !IsInside(scroller, modal))
+            || (modal >= 0 && !_nodes.IsInside(scroller, modal))
             || Snapshot == null
             || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds))
         {

@@ -88,7 +88,7 @@ public sealed partial class ElementTree<TMsg>
         PresentationSnapshot? snapshot,
         double now)
     {
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         int field = EditorAbove(hit);
         int root = field < 0 ? DocumentAbove(hit) : -1;
         if (host == null || (field < 0 && root < 0))

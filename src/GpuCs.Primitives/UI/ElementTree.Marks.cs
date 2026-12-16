@@ -11,21 +11,19 @@ namespace GpuCs.UI;
 // right-to-left text keep them in place, and kept while the focus is elsewhere.
 public sealed partial class ElementTree<TMsg>
 {
-    private void SetTextMarks(int index, ref ElementDesc<TMsg> desc)
+    private void SetTextMarks(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly FieldDesc field = ref _render.Fields[desc.Field];
-        ref Node node = ref _nodes[index];
         bool marked = field.Editor != null && !field.Masked;
         node.TextMarks = marked ? field.TextMarks : null;
         node.TextMatches = marked ? field.TextMatches : null;
         node.CurrentMatch = field.CurrentMatch;
-        UpdateMarkHash(index);
+        UpdateMarkHash(ref node, index);
     }
 
     // What the field's marks, matches and inactive selection are, and their colours: a change sends them again.
-    private void UpdateMarkHash(int index)
+    private void UpdateMarkHash(ref Node node, int index)
     {
-        ref Node node = ref _nodes[index];
         IReadOnlyList<TextMark>? marks = node.TextMarks;
         IReadOnlyList<TextMatch>? matches = node.TextMatches;
         (int selectFrom, int selectTo) = InactiveSelection(index);
@@ -84,7 +82,7 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        UpdateMarkHash(index);
+        UpdateMarkHash(ref _nodes[index], index);
         SyncText(index);
     }
 

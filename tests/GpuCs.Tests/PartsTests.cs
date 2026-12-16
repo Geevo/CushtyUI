@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using GpuCs.Hosting;
@@ -100,6 +101,7 @@ public class PartsTests
         Features marked = Features.None;
         foreach (PartStore store in stores)
         {
+            await Assert.That(BitOperations.IsPow2((uint)store.Feature)).IsTrue();
             await Assert.That(store.Feature & marked).IsEqualTo(Features.None);
             marked |= store.Feature;
         }
@@ -170,6 +172,24 @@ public class PartsTests
     {
         app.Held = new object();
         return new WeakReference(app.Held);
+    }
+
+    [Test]
+    public async Task ARemovedElementLetsGoOfItsHandlersThoughNothingTakesItsPlace()
+    {
+        var app = new ReusedApp();
+        WeakReference held = Hold(app);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 100, Render = false });
+        host.Settle();
+        await Assert.That(held.IsAlive).IsTrue();
+
+        app.Held = null;
+        app.Invalidate();
+        host.Settle();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        await Assert.That(held.IsAlive).IsFalse();
     }
 
     // A new element takes the place in the tree's arrays of one that went. With no handler to store, it

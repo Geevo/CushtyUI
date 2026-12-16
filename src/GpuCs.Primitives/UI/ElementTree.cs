@@ -81,267 +81,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public MotionMode Motion { get; set; } = MotionMode.Full;
 
-    private struct Node
-    {
-        public Features Parts;          // the features the last render gave it: all of them when it is new
-        public long Key;
-        public int Parent;
-        public int FirstChild;
-        public int NextSibling;
-        public uint Generation;
-        public uint Made;               // which node made in this tree it is: a visual id's slot is used again
-        public bool Alive;
-        public bool IsNew;
-        public int MorphFrom;           // 1 + index in _morphFrom this update when it starts from a morph source
-        public int ReplacedBy;          // 1 + the node that took its key this update (a button that became a spinner)
-        public bool ReplacerLoops;      //   and whether that one loops
-        public uint MorphGeneration;    // == _generation: this update it (or an ancestor) morphs, its contents
-        public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
-        public SpringSpec MorphSpec;
-        public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
-        public uint JumpGeneration;     // == _generation: this update it moved at once, and its contents go with it
-        public uint SpringGeneration;   // == _generation: this update it moves on a spring, and what keeps its place
-                                        //   in it goes on that spring
-        public Vector2 Jump;            // how far it moved this update
-        public int RowIndex;            // a virtual list's row: its index when last described
-        // == _generation: it comes into a list whose rows move, from EnterShift off its place
-        public uint EnterGeneration;
-        public float EnterShift;
-        public bool EnterFades;         //   and fades in (it was inserted, not carried in from past the window)
-        public bool Appears;            // new under a parent already shown, with motion: fades in where layout puts it
-        public bool MeasureDirty;
-        public bool ArrangeDirty;
-        public bool HasClick;
-        public bool Animated;           // effective: moves on Spring (the default, an Animate(), unless a Snap())
-        public bool OwnSpring;          // Spring comes from an Animate() on it or an ancestor, not the theme
-        public SpringSpec Spring;       // effective spring
-        public LayoutStyle Layout;
-        public PaintStyle Paint;
-        public bool HasExtras;         // the last render gave it some of PaintExtras: in _extras
-        public Vector2 Measured;        // base size from content / fixed sizes
-        public RectF Rect;              // arranged, absolute, logical px
-        public bool HasRect;
-        public RectF SentRect;
-        public bool HasSentRect;
-        public int SentOrder;
-        public bool HasSentPaint;
-        public ColorF SentFill;
-        public ColorF SentBorderColor;
-        public float SentBorderWidth;
-        public Vector4 SentBorderSides;
-        public BorderLine SentBorderLine;
-        public float SentRadius;
-        public float SentOpacity;
-        public BoxShadow SentShadow;
-        public GradientKind SentGradient;
-        public ColorF SentGradientTo;
-        public float SentGradientAngle;
-        public float SentStripeWidth;
-        public bool SentIsGlass;
-        public GlassStyle SentGlass;
-        public ColorF SentGlassText;
-        public float SentLiquidBlend;
-        public int SentLiquidGroup;     // visual id of the liquid group it was sent as a member of
-        public bool HasText;
-        public int TextVersion;         // bumped whenever the shaped layout changes
-        public bool HasSentText;
-        public int SentTextVersion;
-        public Vector4 SentTextBox;     // content origin (relative to the visual) and size
-        public bool HasSentTextColor;
-        public ColorF SentTextColor;
-        public int SentClip;            // node index of the clip ancestor last sent (-1 = none)
-        public bool HasSentExtent;
-        public Vector2 SentExtent;
-        public float SentScrollbar;
-        public Vector2 Gutter;          // Scrollbars(gutter: true): the strip kept for the bars, right and bottom
-        public Vector2 SentGutter;
-        public long Path;               // identity path, as the builder computes it
-        public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
-        public int VCount;
-        public int VDataCount;             // without the rows past the data, a loading row
-        public float VRowHeight;
-        public int[]? VHeaders;         // VirtualHeaders(): the tree's own copy, ascending
-        public int VHeaderCount;
-        public float VHeaderHeight;
-        public int VFirst, VEnd;        // the window the last description realised
-        public bool IsSection;          // RowsNearView: rows SectionFirst.. of its keys described (Sections)
-        public long SectionPath;        // what the render asks for it by
-        public int SectionFirst, SectionEnd;
-        public float SectionAbove;      // the padding it was given for the rows above them
-        // Virtualize(rows, edges): rows of their own heights, measured as they're laid out
-        public ListRows? VRows;
-        public int VRowsVersion;        // its Version as last laid out
-        public long ShiftedUntil;       // a snapshot frame: offsets presented before it may not have the last shift yet
-        public bool SentStick;          // StickToEnd() as last sent with the extent
-        public bool RevealGroup;        // has ShowOnHover elements below it that it shows while hovered
-        public bool HasSharers;         // has SharesHover elements below it that follow its hover and press
-        // another ListRows took the list over (another chat): put it back where it was read
-        public bool VRowsSwapped;
-        // A list of measured rows taller than BandLength is laid out from an origin near the view, in the document's
-        // pixels: its rows, its extent and the offset the compositor keeps are from there, so they stay where a float
-        // counts whole pixels however long the document is.
-        public double VOrigin;
-        public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
-        public float ScrollY;           // presented scroll offset, from the snapshot
-        public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
-        public bool Spellcheck;         // a text field or document whose words are checked
-        public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
-        public ColorF[]? Inks;          // and their colours, InkCount of them
-        public int InkCount;
-        public int InkHash;             // what the runs and colours came to, and the hash they were last sent with
-        public int SentInkHash;
-        public float NumberGutter;      // LineNumbers(): the gutter's width, in the padding at the left
-        public int SentCaretLine;       // the line whose number was sent in the accent colour
-        public int SentPinned;          // the numbers last sent held still across its scroll, after its text
-        public bool Banded;             // a long field sends the lines near what's shown, BandTop to BandBottom
-        public bool BandStale;          // scrolled past them: sent again at the next layout
-        public float BandTop, BandBottom;
-        public int SpellHash;           // the squiggles sent on this text's visual (0: none)
-        public IReadOnlyList<TextMark>? TextMarks; // a field's marks, drawn as squiggles in their kinds' colours
-        public IReadOnlyList<TextMatch>? TextMatches; // a field's find matches, highlighted behind its text
-        public int CurrentMatch;                      // the one the find is on, drawn twice; -1 for none
-        public int MarkHash, SentMarkHash; // the marks and their colours, and those sent (0: none)
-        public int MatchHash;           // the find highlights sent on this text's visual (0: none)
-        public int FindKey;             // a document: the matches and blocks its highlights were last sent for
-        // a document: the current match last scrolled into view (its find version and start)
-        public long FindShown;
-        public bool FindRoot;           // a document listed in _findRoots
-        public int FindPass;            // the find pass that last visited this root (drops a root listed twice)
-        public int SpellKey;            // a spellchecked root: the state its marks were last brought up to
-        public int SpellPass;           // the spelling pass that last visited this root (drops a root listed twice)
-        public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
-        public float WrapAt;            // a wrapping container: the line length it was last arranged to, if WrapKnown
-        public bool WrapKnown;          // arranged once: a line of 0, a box narrower than its padding, is a length too
-        public float WrapCross;         // and the depth of its lines measured at that length
-        public bool HasSentCaret;       // caret + decorations sent for the current focus
-        public Vector3 SentCaret;
-        public bool SentCaretHidden;    // sent with no caret drawn, as the field was read-only
-        public Vector3 SentInputAnchor; // where the IME's candidates go: the composition's start, else the caret
-        public bool HasLinkMessage;      // a document given a link message
-        public int SentEditVersion, SentEditTextVersion;
-        public Vector4 SentEditBox;
-        public bool Overlay;            // a popup: placed against its anchor after layout, ordered last, unclipped
-        public bool InWindow;           // OverWindow(): its pin places it in the window
-        public float WindowMargin;
-        public PopupPlacement Placement;
-        public bool MatchAnchorWidth;
-        public int AnchorNode;          // explicit anchor node (-1 = the parent)
-        public bool HasDismiss;
-        public bool SentUnclipped;
-        public bool SentPassThrough;
-        public bool NoHit;              // it or a box round it is HitTest(false): sent with its clip
-        // visual id of the scroller this one's children follow sideways (FollowSideways)
-        public int SentScrollFollow;
-        public bool PinnedCells;           // a row whose cells were last told which are pinned
-        public bool HasFollower;           // holds an element that goes sideways with a scroller beside it
-        public bool RingsForParent;
-        public ScrollFollowMode SentPin;   // a row's cell (PinCells): held at an end, or under those
-        public Vector2 SentPinLimits;
-        public bool Sticky;             // held at its scroller's top (Sticky()); drawn after the scroller's content
-        public float StickyTop;         // how far below the top it's held
-        public int SentStickTo;         // the scroller it was last told to stick to (visual id), 0 for none
-        public Vector2 SentStickLimits;
-        public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
-        public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
-        public Transform2D SentTransform;
-        public Role Role;               // as described (None = worked out when the semantic tree is read)
-        public bool Checked;
-        public Roving Roving;
-        public int OptionIndex;
-        public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
-        public bool Droplet;            // a tab list whose indicator covers the selected tab, as a segmented control's
-        public bool RingsFocus;         // draws the focus ring of the text field directly inside it
-        public bool NoFocusRing;        // its focus shows another way (a caret)
-        public Transition Transition;   // how it replaces the element with the same morph key
-        // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest
-        // share what is left
-        public bool GrowCapped;
-        public float CappedAt;
-        public bool PressGoesOn;
-        public bool IsDefault;          // the button Enter presses in its dialog
-        public bool Invalid;            // a field whose value is wrong (Error, Field)
-        public bool Busy;               // what it holds is still loading
-        public bool Scrim;              // a dialog's scrim: placed over the whole window
-        public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
-        public bool ControlPopup;       // a popup the control round it opens and closes
-        public bool RovingStart;        // where Tab enters the group it's in
-        public bool DismissOnScrim;     // a press outside the dialog sends its dismiss message
-        public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
-        public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
-        public bool HasProgress;
-        public float Progress;          // 0..1, or -1: indeterminate
-        public bool OwnDisabled;        // Disabled() on this element (dimmed)
-        public bool Disabled;           // effective: its own or an ancestor's
-        // inside a shut expander (or another Inert element): no input, not in the semantic tree
-        public bool Inert;
-        // ReadOnly(), its own or an ancestor's, and not turned off otherwise: no input, as Disabled, but read as
-        // read-only
-        public bool ReadOnly;
-        public int SentImageId;
-        public ImageFit SentFit;
-        public ImageState SentImageState;
-        public int SentPathId;
-        public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly
-        public int SentPlotId, SentPlotVersion; // a Plot's series and its version when last sent
-        public float SentPlotWidth, SentPlotArea;
-        public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
-        // the width an image or icon with an auto height was last given: its height follows it
-        public float AspectAt;
-        public bool HasScrolled;
-        public bool HasContextMenu;
-        public bool HasMiddleClick;
-        public Vector2 ReportedScroll;  // an OnScroll scroller's offset when its message was last sent
-        public bool HasChange;
-        public KeyChord Shortcut;
-        public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
-        public Vector2 Point;
-        public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
-        public bool HasPointer;         // a tooltip: by Pointer, where the pointer rested (window logical px)
-        public Vector2 Pointer;
-        public bool Draggable;
-        public WindowPart WindowPart;   // WindowDrag() or a caption button
-        public DragAxis DragAxis;
-        public bool DropGap;
-        public bool MainPart;           // what it's in is focused and scrolled through it
-        public bool NamesParent;        // its words name what it's in
-        public bool NamedByParent;      // it has the name of what it's in
-        public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
-        public long Payload;
-        public bool HasDrop;
-        public bool HasResize;
-        public bool HasMoved;           // a list of measured rows that says when its top row changes
-        public Vector2 ReportedSize; // the size last sent with OnResize
-        public Vector4 WidthAsks;    // the widths the last render's Below asked about on it, and the width it answered
-        public int WidthAskCount;    // from: where a layout crosses one, the window is described again
-        public float WidthAnswered;
-        public bool HasFileDrop;
-        public bool IsParagraph;        // its children are spans: their text is laid out as its own
-        public long KeptSpansVersion;   // a StyledText paragraph's text and looks when it last took its spans
-        public int KeptChildClip;       // and the clip its spans had then
-        // a run of its parent paragraph: gets that paragraph's glyphs for its characters
-        public bool IsSpan;
-        public int SpanStart, SpanEnd;  // a span's characters in its paragraph's text
-        public TextDecoration Decoration;
-        public bool Selectable;
-        public bool HasSelectAll, HasCopy; // OnSelectAll(), OnCopy() on a Selectable() element
-        public int SelA, SelB;          // the part of the text selection in this text node
-        public bool SelMore;            // the selection runs on past its end (a sliver shows the break)
-        public uint SelStamp;
-        public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
-        public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
-        public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
-        public DocumentPart Part;           // a document (its state is in _controls) or a block of one
-        public bool TellsClick;             // a click tells the IClickTarget in _controls
-        public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
-        public bool Masked;                 // a password's text: shown as dots, not copied
-        public bool EscapeClears;           // a text field: Escape empties it before it leaves it
-        public int LayoutVersion;           // a layout of the app's own: as it was when described
-    }
-
-    private readonly record struct NodeKey(int Parent, long Key);
-
     private readonly ICompositorSink _sink;
-    private readonly Dictionary<NodeKey, int> _byKey = new(256);
 
     /// <summary>
     /// Sibling elements seen with a key an earlier sibling already used, since the tree was created. They
@@ -411,23 +151,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (long attempt = 1; ; attempt++)
         {
             long candidate = ElementPath.Mix(key, unchecked((long)0x9E3779B97F4A7C15UL * attempt));
-            if (!_byKey.TryGetValue(new NodeKey(parent, candidate), out int other)
-                || _nodes[other].Generation != _generation)
+            int other = _nodes.Find(parent, candidate);
+            if (other < 0 || _nodes[other].Generation != _generation)
             {
                 return candidate;
             }
         }
     }
     private readonly Dictionary<long, int> _virtualByPath = new(4);
-    private Node[] _nodes = new Node[256];
+    private readonly Nodes _nodes = new();
     private TMsg[] _clicks = new TMsg[256];
-    private int _highWater;
-    private int[] _free = new int[64];
-    private int _freeCount;
     private int[] _scratch = new int[256];
     private int _scratchTop;
     private uint _generation;
-    private uint _nodesMade;
     private double _now;
     private bool _animateLayout;
     private bool _orderDirty;
@@ -519,6 +255,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public ElementTree(ICompositorSink sink)
     {
         _sink = sink;
+        _sections = new Sections(_nodes, ScrollOffset);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
     }
@@ -535,7 +272,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Device pixels per logical pixel; bounds are snapped to this grid for crisp edges.</summary>
     public float PixelScale { get; set; } = 1;
 
-    public int NodeCount { get; private set; }
+    public int NodeCount => _nodes.Count;
 
     /// <summary>
     /// Nodes re-measured / re-arranged and commands sent by the last operation (for tests and profiling).
@@ -568,7 +305,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _generation++;
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
-        _sectionKeyBuffer = ui.SectionKeyArray;
         _renderTracks = ui.Tracks;
         _renderInks = ui.Inks;
         _render = ui;
@@ -630,7 +366,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             LayoutPasses++;
         }
 
-        MeasureSections();
+        _sections.Measure();
         StickHeaders();
         if (_orderDirty)
         {
@@ -1061,7 +797,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // painted node is checked (SyncPaint sends only what differs). Runs once per switch.
     private void RepaintAll()
     {
-        for (int node = 0; node < _nodes.Length; node++)
+        for (int node = 0; node < _nodes.Capacity; node++)
         {
             if (_nodes[node].Alive && _nodes[node].HasSentPaint)
             {
@@ -1160,9 +896,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // Every array kept by node index, made the same length: grown as a node is made past the end, shrunk by Trim.
-    private void ResizeNodes(int size)
+    private void ResizeBeside(int size)
     {
-        Array.Resize(ref _nodes, size);
         Array.Resize(ref _clicks, size);
         Array.Resize(ref _extras, size);
         Array.Resize(ref _texts, size);
@@ -1195,26 +930,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private int CreateNode(int parent, long key)
     {
-        int index;
-        if (_freeCount > 0)
+        int index = _nodes.Add(parent, key);
+        if (_clicks.Length != _nodes.Capacity)
         {
-            index = _free[--_freeCount];
-        }
-        else
-        {
-            index = _highWater++;
-            if (index == _nodes.Length)
-            {
-                ResizeNodes(index * 2);
-            }
+            ResizeBeside(_nodes.Capacity);
         }
 
         ElementsMadeOrRemoved++;
         ref Node node = ref _nodes[index];
-        node = default;
-        node.Key = key;
-        node.Parent = parent;
-        node.FirstChild = node.NextSibling = -1;
         node.SentOrder = -1;
         node.SentClip = -1;
         node.AnchorNode = -1;
@@ -1228,14 +951,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _sources[index] = default;
         _a11y[index] = default;
         _images[index] = null;
-        node.Alive = node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
-        node.Made = ++_nodesMade;
-        if (parent >= 0)
-        {
-            _byKey.Add(new NodeKey(parent, key), index);
-        }
-
-        NodeCount++;
+        node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
         Send(CompositorCommand.Create(index + 1, _now));
         return index;
     }
@@ -1279,10 +995,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// natural size, so layout runs again.
     /// </summary>
     /// <summary>Copies a grid's tracks from the pass's arena when they changed (re-laying it out).</summary>
-    private void SyncGridTracks(int index, ref ElementDesc<TMsg> desc)
+    private void SyncGridTracks(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly GridDesc grid = ref _render.Grids[desc.Grid];
-        ref Node node = ref _nodes[index];
         int columns = desc.Layout.Grid ? grid.ColumnCount : 0;
         int rows = desc.Layout.Grid ? grid.RowCount : 0;
         ReadOnlySpan<Track> columnTracks = _renderTracks.AsSpan(grid.ColumnStart, columns);
@@ -1309,10 +1024,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         MarkDirty(index);
     }
 
-    private void SyncImage(int index, ref ElementDesc<TMsg> desc)
+    private void SyncImage(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
-        ref Node node = ref _nodes[index];
         ImageSource? image = picture.Image;
         _images[index] = image;
         int id = image?.Id ?? 0;
@@ -1336,9 +1050,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>Sends the icon's path when it changed; a new view box size lays out again.</summary>
     /// <returns>Whether it became or stopped being an icon.</returns>
-    private bool SyncPath(int index, ref ElementDesc<TMsg> desc)
+    private bool SyncPath(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[index];
         VectorPath? path = _render.Pictures[desc.Picture].IconPath;
         int id = path?.Id ?? 0;
         if (id == node.SentPathId)
@@ -1362,10 +1075,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>Sends a plot's points when its series, its version or its style changed.</summary>
     /// <returns>Whether it became or stopped being a plot.</returns>
-    private bool SyncPlot(int index, ref ElementDesc<TMsg> desc)
+    private bool SyncPlot(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
-        ref Node node = ref _nodes[index];
         PlotSeries? series = picture.Plot;
         int id = series?.Id ?? 0;
         if (id == 0 && node.SentPlotId == 0)
@@ -1457,24 +1169,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         ref Node node = ref _nodes[index];
-        // Only when the key is still this node's: a morph source is removed late, after its parent may have gone
-        // and its slot (and so this key) been taken by another node.
-        var nodeKey = new NodeKey(node.Parent, node.Key);
-        if (_byKey.TryGetValue(nodeKey, out int owner) && owner == index)
-        {
-            _byKey.Remove(nodeKey);
-        }
-
+        _nodes.Remove(index);
         if (node.Virtual)
         {
             _virtualByPath.Remove(node.Path);
         }
 
-        if (node.IsSection)
-        {
-            DropSection(index, ref node);
-        }
-
+        _sections.Drop(index);
         if (node.WidthAskCount > 0)
         {
             _askedByPath.Remove(node.Path);
@@ -1482,8 +1183,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         node.Virtual = false;
-        node.Alive = false;
-        node.FirstChild = node.NextSibling = -1;
         if (_hovered == index)
         {
             _hovered = -1;
@@ -1597,23 +1296,32 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasInput = false;
         }
 
-        _controls[index] = null;
-        _images[index] = null;
-        // what a removed element held goes with it, not when its slot is next taken
-        node.IconPath = null;
-        node.ColorRuns = null;
-        node.TextMarks = null;
-        ReleaseText(index);
+        LetGo(index, ref node);
         node.Overlay = false;
-        if (_freeCount == _free.Length)
-        {
-            Array.Resize(ref _free, _free.Length * 2);
-        }
-
-        _free[_freeCount++] = index;
-        NodeCount--;
         ElementsMadeOrRemoved++;
         Send(CompositorCommand.Remove(index + 1, _now));
+    }
+
+    // What a removed element held goes with it, not when its place is next taken.
+    private void LetGo(int index, ref Node node)
+    {
+        if ((node.Parts & Features.Handlers) != 0)
+        {
+            TakeHandlers(ref node, index, 0);
+        }
+
+        _controls[index] = null;
+        _images[index] = null;
+        _labels[index] = null;
+        _a11y[index] = default;
+        node.IconPath = null;
+        node.ColorRuns = null;
+        node.Inks = null;
+        node.TextMarks = null;
+        node.TextMatches = null;
+        node.VHeaders = null;
+        node.VRows = null;
+        ReleaseText(index);
     }
 
     private void ReleaseText(int node)
@@ -1731,12 +1439,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// A span has no layout of its own: its paragraph shapes it with the others. A new span, or one whose lines
     /// change, has the paragraph send its glyphs again (a changed run of text re-lays the paragraph out anyway).
     /// </summary>
-    private void ReconcileSpan(int index, ref ElementDesc<TMsg> desc)
+    private void ReconcileSpan(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[index];
         if (node.HasText)
         {
-            ClearText(index);
+            ClearText(ref node, index);
         }
 
         bool changed = node.IsNew || !node.IsSpan || node.Decoration != desc.Decoration;
@@ -1758,9 +1465,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    private void ClearSpan(int index)
+    private void ClearSpan(ref Node node, int index)
     {
-        ref Node node = ref _nodes[index];
         node.IsSpan = false;
         if (node.HasSentText)
         {
@@ -1802,10 +1508,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Stores the messages an element delivers, from its slot in the render's, or clears them where it had some and has
     // none now (slot 0). Most elements have none and never come here; a new node does, as its place may hold what the
     // node that had it before left.
-    private void TakeHandlers(int index, int slot)
+    private void TakeHandlers(ref Node node, int index, int slot)
     {
         ref readonly HandlerDesc<TMsg> given = ref _render.Handlers[slot];
-        ref Node node = ref _nodes[index];
         bool isNew = node.IsNew;
         // Stored without asking: a control's own message and a list's edges come with no flag.
         node.HasClick = given.HasClick;
@@ -1840,17 +1545,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         had = has;
     }
 
-    private void ReconcileText(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
+    private void ReconcileText(ref Node node, int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
     {
         ref readonly SpanDesc span = ref _render.Spans[desc.Span];
-        ref Node node = ref _nodes[index];
         if (span.IsParagraph || node.IsParagraph)
         {
             node.IsParagraph = span.IsParagraph;
             _paragraphStart = desc.TextStart;
             if (span.IsParagraph)
             {
-                ReconcileParagraph(index, items, ref desc);
+                ReconcileParagraph(ref node, index, items, ref desc);
                 return;
             }
         }
@@ -1893,9 +1597,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private const float SubscriptDrop = 1 / 5f;
 
     /// <summary>A paragraph is laid out like a label, with one style run per span.</summary>
-    private void ReconcileParagraph(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
+    private void ReconcileParagraph(ref Node node, int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
     {
-        ref Node node = ref _nodes[index];
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
         bool fresh = _texts[index] == null;
@@ -1960,9 +1663,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     // A node that no longer shows text gives its layout back, so a long one isn't kept by a box.
-    private void ClearText(int index)
+    private void ClearText(ref Node node, int index)
     {
-        ref Node node = ref _nodes[index];
         node.HasText = false;
         ReleaseText(index);
         MarkDirty(index);
@@ -2277,7 +1979,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Shaped layout of a text element (tests, tooling); null if none.</summary>
     public TextLayout? GetTextLayout(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         return node >= 0 && _nodes[node].HasText ? _texts[node] : null;
     }
 
@@ -3952,7 +3654,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         get
         {
-            for (int node = 0; node < _highWater; node++)
+            for (int node = 0; node < _nodes.HighWater; node++)
             {
                 if (_images[node] is { } image && image.State != _nodes[node].SentImageState)
                 {
@@ -3987,7 +3689,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
             }
 
-            return SectionsStale || FieldBandsStale;
+            return _sections.Stale || FieldBandsStale;
         }
     }
 
@@ -4040,7 +3742,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
     public VirtualWindow RealisedRows(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         return node >= 0 && _nodes[node].Virtual ? new VirtualWindow(_nodes[node].VFirst, _nodes[node].VEnd) : default;
     }
 
@@ -5291,7 +4993,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // moves, as GTK, Qt and the web do.
     private void HoldHover(int container)
     {
-        if (_hovered < 0 || !IsInside(_hovered, container))
+        if (_hovered < 0 || !_nodes.IsInside(_hovered, container))
         {
             return;
         }
@@ -5313,7 +5015,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         if (BehindModal(hit, TopModal()))
         {
             hit = -1; // nothing behind a dialog hovers
@@ -5325,7 +5027,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool revealed = Reveal(RevealGroupAt(hit));
         if (_hoverHeldIn >= 0)
         {
-            if (still && target >= 0 && IsInside(target, _hoverHeldIn))
+            if (still && target >= 0 && _nodes.IsInside(target, _hoverHeldIn))
             {
                 target = -1;
             }
@@ -5403,15 +5105,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int target = FindUp(NodeOf(hitVisualId), pressable: true);
+        int target = FindUp(_nodes.OfVisual(hitVisualId), pressable: true);
         _pressKeptFocus = false;
-        if (KeepsFocusAbove(NodeOf(hitVisualId)))
+        if (KeepsFocusAbove(_nodes.OfVisual(hitVisualId)))
         {
             _pressKeptFocus = _focused >= 0; // a toolbar: the editor keeps it
         }
-        else if (HandlerAbove(NodeOf(hitVisualId), InputKind.Focus) >= 0)
+        else if (HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Focus) >= 0)
         {
-            FocusForPress(NodeOf(hitVisualId)); // a custom control takes the focus, quietly
+            FocusForPress(_nodes.OfVisual(hitVisualId)); // a custom control takes the focus, quietly
         }
         else if (target >= 0 && FocusesOnPress(target))
         {
@@ -5425,7 +5127,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         PointerLed = true;
         _takenPress = -1;
         _pressed = target;
-        _shortcutContext = NodeOf(hitVisualId);
+        _shortcutContext = _nodes.OfVisual(hitVisualId);
         if (target >= 0)
         {
             SyncInteraction(target);
@@ -5455,7 +5157,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false; // the control acted on the press
         }
 
-        int over = NodeOf(hitVisualId);
+        int over = _nodes.OfVisual(hitVisualId);
         for (int node = over; node >= 0; node = _nodes[node].Parent)
         {
             if (node != pressed)
@@ -5497,7 +5199,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int start = NodeOf(hitVisualId);
+        int start = _nodes.OfVisual(hitVisualId);
         bool latched = LatchedWheel(start, now, out int latch);
         _wheelLast = now;
         if (latched)
@@ -5571,7 +5273,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         latch = _wheelLatch;
         return latch >= 0
             && now - _wheelLast < WheelLatchRest
-            && latch < _highWater
+            && latch < _nodes.HighWater
             && _nodes[latch].Alive
             && _nodes[latch].Key == _wheelLatchKey
             && _nodes[latch].Layout.Scroll != ScrollMode.None
@@ -5753,7 +5455,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _now = now;
         float thickness = _theme?.ScrollbarHoverThickness ?? 0;
-        if (_barHovered >= 0 && _barHovered < _nodes.Length)
+        if (_barHovered >= 0 && _barHovered < _nodes.Capacity)
         {
             var rest = new Vector4(0, thickness, 0, 0);
             int left = _barHovered + 1;
@@ -5785,7 +5487,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         bar = default;
         float hoverThickness = _theme?.ScrollbarHoverThickness ?? 0;
-        for (int index = NodeOf(hitVisualId); index >= 0; index = _nodes[index].Parent)
+        for (int index = _nodes.OfVisual(hitVisualId); index >= 0; index = _nodes[index].Parent)
         {
             ref Node node = ref _nodes[index];
             bool takesInput = !node.Disabled && !node.Inert;
@@ -5880,7 +5582,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         int node = _dragScroller;
         int modal = TopModal();
-        bool underModal = modal >= 0 && !IsInside(node, modal);
+        bool underModal = modal >= 0 && !_nodes.IsInside(node, modal);
         if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert || underModal)
         {
             // Gone, turned off or under a modal opened while held: it takes no more of the drag, as it would take no
@@ -5958,7 +5660,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             if (_nodes[node].Layout.Scroll != ScrollMode.None)
             {
@@ -6013,12 +5715,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int scroller = ScrollerAbove(_focused);
         if (scroller < 0)
         {
-            scroller = ScrollerAbove(NodeOf(hitVisualId));
+            scroller = ScrollerAbove(_nodes.OfVisual(hitVisualId));
         }
 
         if (scroller < 0)
         {
-            for (int index = 0; index >= 0 && index < _highWater; index = NextPreOrder(index))
+            for (int index = 0; index >= 0 && index < _nodes.HighWater; index = _nodes.Next(index))
             {
                 if (_nodes[index].Alive && (_nodes[index].Layout.Scroll & ScrollMode.Vertical) != 0)
                 {
@@ -6430,8 +6132,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int node = EditorAbove(NodeOf(hitVisualId));
-        if (node < 0 && DocumentPointerDown(NodeOf(hitVisualId), x, y, clicks, modifiers, snapshot))
+        int node = EditorAbove(_nodes.OfVisual(hitVisualId));
+        if (node < 0 && DocumentPointerDown(_nodes.OfVisual(hitVisualId), x, y, clicks, modifiers, snapshot))
         {
             return true;
         }
@@ -7148,7 +6850,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool InDismissible(int node)
     {
         int top = TopDismissible();
-        return top >= 0 && IsInside(node, top);
+        return top >= 0 && _nodes.IsInside(node, top);
     }
 
     // The top-most open dialog, or -1.
@@ -7179,7 +6881,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>
     /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it: the input goes nowhere.
     /// </summary>
-    public bool ModalBlocks(int hitVisualId) => BehindModal(NodeOf(hitVisualId), TopModal());
+    public bool ModalBlocks(int hitVisualId) => BehindModal(_nodes.OfVisual(hitVisualId), TopModal());
 
     /// <summary>
     /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it, the window's own parts too: what
@@ -7188,12 +6890,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool UnderModal(int hitVisualId)
     {
         int modal = TopModal();
-        return modal >= 0 && !IsInside(NodeOf(hitVisualId), modal);
+        return modal >= 0 && !_nodes.IsInside(_nodes.OfVisual(hitVisualId), modal);
     }
 
     // Whether a dialog is open and this element is outside it, so input to it goes nowhere. What the app marked as
     // the window's own, a press that moves it or a caption button, still works, as a system frame does over a dialog.
-    private bool BehindModal(int node, int modal) => modal >= 0 && !IsInside(node, modal) && !IsWindowControl(node);
+    private bool BehindModal(int node, int modal) =>
+        modal >= 0 && !_nodes.IsInside(node, modal) && !IsWindowControl(node);
 
     // Whether the element is a caption button (or a part of one), or a press on it moves the window (WindowDrag()).
     private bool IsWindowControl(int node)
@@ -7217,7 +6920,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Whether <paramref name="hitVisualId"/> is an open dialog's scrim.</summary>
     public bool IsScrim(int hitVisualId)
     {
-        int node = NodeOf(hitVisualId);
+        int node = _nodes.OfVisual(hitVisualId);
         return node >= 0 && _nodes[node].Scrim;
     }
 
@@ -7244,7 +6947,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Whether a press at <paramref name="hitVisualId"/> is on something the app marked as the window's own: a caption
     /// button, or a place that moves the window. A press on a dialog's scrim over one goes to it.
     /// </summary>
-    public bool IsWindowControlAt(int hitVisualId) => IsWindowControl(NodeOf(hitVisualId));
+    public bool IsWindowControlAt(int hitVisualId) => IsWindowControl(_nodes.OfVisual(hitVisualId));
 
     /// <summary>
     /// A press on <paramref name="hitVisualId"/>: if it is outside the top-most dismissible popup,
@@ -7274,18 +6977,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         if (_nodes[overlay].Modal)
         {
             bool closes = !wheel
                 && _nodes[overlay].DismissOnScrim
                 && _nodes[overlay].HasDismiss
-                && !IsInside(hit, overlay);
+                && !_nodes.IsInside(hit, overlay);
             message = closes ? _dismiss[overlay] : default;
             return closes;
         }
 
-        if (IsInside(hit, overlay))
+        if (_nodes.IsInside(hit, overlay))
         {
             return false;
         }
@@ -7303,7 +7006,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 break;
             }
 
-            if (IsInside(hit, ancestor))
+            if (_nodes.IsInside(hit, ancestor))
             {
                 goesOn = _nodes[ancestor].PressGoesOn;
                 break;
@@ -7361,8 +7064,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // default.
     private int FieldIn(int dialog)
     {
-        int end = NextOutside(dialog);
-        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(dialog);
+        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (_editors[node] is { Multiline: false } && IsFocusable(node))
             {
@@ -7375,8 +7078,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private int DefaultIn(int dialog)
     {
-        int end = NextOutside(dialog);
-        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(dialog);
+        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (_nodes[node].IsDefault && _nodes[node].HasClick && !_nodes[node].Disabled)
             {
@@ -7397,7 +7100,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryMiddleClick(int hitVisualId, out TMsg message)
     {
         message = default;
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
             {
@@ -7417,7 +7120,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryContextMenu(int hitVisualId, out TMsg message)
     {
         message = default;
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
             {
@@ -7474,13 +7177,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int top = TopDismissible();
         menuOpen = top >= 0;
         int start = top >= 0 ? top : 0;
-        if (_highWater == 0 || !_nodes[start].Alive)
+        if (_nodes.HighWater == 0 || !_nodes[start].Alive)
         {
             return false;
         }
 
         int context = _focused >= 0 ? _focused : _shortcutContext;
-        bool reachable = context >= 0 && _nodes[context].Alive && IsInside(context, start);
+        bool reachable = context >= 0 && _nodes[context].Alive && _nodes.IsInside(context, start);
         int scope = reachable ? context : start;
         int searched = -1;
         while (scope >= 0)
@@ -7507,13 +7210,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // The first element in tree order under scope, itself included and skip's subtree not, with this chord.
     private int FindShortcut(int scope, int skip, int key, KeyModifiers modifiers)
     {
-        int end = NextOutside(scope);
+        int end = _nodes.NextOutside(scope);
         int index = scope;
         while (index >= 0 && index != end)
         {
             if (index == skip)
             {
-                index = NextOutside(skip);
+                index = _nodes.NextOutside(skip);
                 continue;
             }
 
@@ -7523,7 +7226,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return index;
             }
 
-            index = NextPreOrder(index);
+            index = _nodes.Next(index);
         }
 
         return -1;
@@ -7540,19 +7243,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool[] _menuReturnQuiet = new bool[4]; // that element had a press's quiet focus, with no ring
     private int _menuDepth;
     private bool _pressKeptFocus; // the last press was in a KeepsFocus element, with something focused
-
-    private bool IsInside(int node, int ancestor)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (node == ancestor)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     private void TrackMenus()
     {
@@ -7578,15 +7268,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int inherited = -1; // where focus goes back to when the popup that opens now closes, if not where it is
         if (closed)
         {
-            bool focusLost = _focused < 0 || (top >= 0 && !IsInside(_focused, top));
+            bool focusLost = _focused < 0 || (top >= 0 && !_nodes.IsInside(_focused, top));
             bool canRestore = restore >= 0 && _nodes[restore].Alive;
-            if (focusLost && canRestore && top >= 0 && !IsInside(restore, top))
+            if (focusLost && canRestore && top >= 0 && !_nodes.IsInside(restore, top))
             {
                 // A menu's item opened a dialog: closing the dialog goes back to what opened the menu.
                 inherited = restore;
             }
 
-            if (focusLost && canRestore && (top < 0 || IsInside(restore, top)))
+            if (focusLost && canRestore && (top < 0 || _nodes.IsInside(restore, top)))
             {
                 // A button pressed to open the menu, and the menu closed with the pointer (a pick, a press outside):
                 // the focus goes back without the ring, as a browser's :focus-visible. A key closing it shows it.
@@ -7666,8 +7356,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool MenuEdge(int menu, bool last)
     {
         int target = -1;
-        int end = NextOutside(menu);
-        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(menu);
+        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (!IsFocusable(node))
             {
@@ -7688,20 +7378,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         SetFocus(target);
         return true;
-    }
-
-    // The first node after node's subtree in pre-order, or -1.
-    private int NextOutside(int node)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].NextSibling >= 0)
-            {
-                return _nodes[node].NextSibling;
-            }
-        }
-
-        return -1;
     }
 
     /// <summary>
@@ -7736,7 +7412,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        bool inside = _focused >= 0 && IsInside(_focused, menu);
+        bool inside = _focused >= 0 && _nodes.IsInside(_focused, menu);
         switch (key)
         {
             case Keys.Home:
@@ -7753,9 +7429,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                         return MenuEdge(menu, last: backward);
                     }
 
-                    int end = NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
+                    int end = _nodes.NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
                     bool passed = false;
-                    for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+                    for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
                     {
                         if (node == _focused)
                         {
@@ -7806,27 +7482,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    private int LastInSubtree(int node)
-    {
-        while (_nodes[node].FirstChild >= 0)
-        {
-            int child = _nodes[node].FirstChild;
-            while (_nodes[child].NextSibling >= 0)
-            {
-                child = _nodes[child].NextSibling;
-            }
-
-            node = child;
-        }
-
-        return node;
-    }
-
     // The first non-space character of the first text in node's subtree, or '\0'.
     private char FirstLetter(int node)
     {
-        int end = NextOutside(node);
-        for (int descendant = node; descendant >= 0 && descendant != end; descendant = NextPreOrder(descendant))
+        int end = _nodes.NextOutside(node);
+        for (int descendant = node; descendant >= 0 && descendant != end; descendant = _nodes.Next(descendant))
         {
             if (!_nodes[descendant].HasText || _texts[descendant] is not { } layout)
             {
@@ -7929,7 +7589,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         if (float.IsNaN(y))
         {
-            y = MiddleY(HandlerAbove(NodeOf(hitVisualId), InputKind.Drag));
+            y = MiddleY(HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Drag));
         }
 
         return ElementPointerDown(hitVisualId, x, y, 1, KeyModifiers.None, now, out changed, out message);
@@ -7977,7 +7637,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         else
         {
-            index = NodeOf(hitVisualId);
+            index = _nodes.OfVisual(hitVisualId);
         }
 
         for (; index >= 0; index = _nodes[index].Parent)
@@ -8154,24 +7814,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return length;
     }
 
-    private int NextPreOrder(int node)
-    {
-        if (_nodes[node].FirstChild >= 0)
-        {
-            return _nodes[node].FirstChild;
-        }
-
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].NextSibling >= 0)
-            {
-                return _nodes[node].NextSibling;
-            }
-        }
-
-        return -1;
-    }
-
     /// <summary>
     /// Moves focus to the next (or previous) clickable element in tree order, wrapping around. A radio group or
     /// tab list is one stop: Tab lands on its selected item (or its first) and the next Tab leaves it.
@@ -8203,9 +7845,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             currentGroup = RovingGroupOf(_focused);
         }
 
-        if (_tabPosition.Length < _nodes.Length)
+        if (_tabPosition.Length < _nodes.Capacity)
         {
-            _tabPosition = new int[_nodes.Length];
+            _tabPosition = new int[_nodes.Capacity];
         }
 
         // Pass 0 numbers the nodes and finds where the focus is in the order; pass 1 picks the stop before or after
@@ -8216,7 +7858,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int pass = 0; pass < 2; pass++)
         {
             int lastGroup = -1, position = 0;
-            for (int node = root; node >= 0 && node != end; node = NextPreOrder(node))
+            for (int node = root; node >= 0 && node != end; node = _nodes.Next(node))
             {
                 position++;
                 _tabPosition[node] = position;
@@ -8350,8 +7992,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        int end = NextOutside(group), first = -1, selected = -1;
-        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(group), first = -1, selected = -1;
+        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (!IsFocusable(node))
             {
@@ -8380,10 +8022,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // The group's enabled items before and after `from` (wrapping round), and its first and last.
     private void RovingNeighbours(int group, int from, out int prev, out int next, out int first, out int last)
     {
-        int end = NextOutside(group);
+        int end = _nodes.NextOutside(group);
         prev = next = first = last = -1;
         bool passed = false;
-        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (node == from)
             {
@@ -8589,17 +8231,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         for (int i = 0; i < count; i++)
         {
             long path = _orphanPaths[i];
-            for (int match = 0; match < _highWater; match++)
+            for (int match = 0; match < _nodes.HighWater; match++)
             {
                 if (!_nodes[match].Alive || _nodes[match].Path != path)
                 {
                     continue;
                 }
 
-                int end = NextOutside(match);
+                int end = _nodes.NextOutside(match);
                 for (int descendant = _nodes[match].FirstChild;
                     descendant >= 0 && descendant != end;
-                    descendant = NextPreOrder(descendant))
+                    descendant = _nodes.Next(descendant))
                 {
                     if (!IsFocusable(descendant) || OverlayAbove(descendant) != OverlayAbove(match))
                     {
@@ -8607,7 +8249,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     }
 
                     int group = RovingGroupOf(descendant);
-                    int entry = group >= 0 && IsInside(group, match) ? RovingEntry(group) : -1;
+                    int entry = group >= 0 && _nodes.IsInside(group, match) ? RovingEntry(group) : -1;
                     SetFocus(entry >= 0 ? entry : descendant);
                     if (_orphanQuiet)
                     {
@@ -8678,8 +8320,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private int SelectedItem(int group)
     {
-        int end = NextOutside(group);
-        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
+        int end = _nodes.NextOutside(group);
+        for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
             if (_nodes[node].HasClick && _nodes[node].Checked)
             {
@@ -8716,7 +8358,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        for (int node = 0; node >= 0; node = NextPreOrder(node))
+        for (int node = 0; node >= 0; node = _nodes.Next(node))
         {
             if (_nodes[node].Roving == Roving.Tabs)
             {
@@ -8732,7 +8374,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         LastCommands = 0;
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         SetFocus(node >= 0 && IsFocusable(node) ? node : -1);
     }
 
@@ -8968,7 +8610,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// bar: the nearest element at or above it marked <c>WindowDrag()</c>, with nothing between that takes the press
     /// itself (a click, focus, a drag, a context menu, text). None otherwise.
     /// </summary>
-    public WindowPart WindowPartAt(int hitVisualId) => WindowPartOf(NodeOf(hitVisualId));
+    public WindowPart WindowPartAt(int hitVisualId) => WindowPartOf(_nodes.OfVisual(hitVisualId));
 
     private WindowPart WindowPartOf(int hit)
     {
@@ -9002,7 +8644,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // The pointer is on something inside this element that takes input of its own (a row's cell that drags): the
     // element shows its hover too, as CSS's :hover holds for every element the pointer is inside. Not while dragging,
     // where the hovered element is the drop target.
-    private bool HoversInside(int node) => _hovered >= 0 && _dragTarget < 0 && IsInside(_hovered, node);
+    private bool HoversInside(int node) => _hovered >= 0 && _dragTarget < 0 && _nodes.IsInside(_hovered, node);
 
     // The hover moved to or from this element: those around it showing a hover of their own follow (HoversInside).
     private void SyncHoverAround(int node)
@@ -9109,7 +8751,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool Revealed(int node)
     {
         int group = FindUp(_nodes[node].Parent, pressable: false);
-        return group >= 0 && (group == _revealGroup || _focused >= 0 && !_pressFocus && IsInside(_focused, group));
+        return group >= 0
+            && (group == _revealGroup || (_focused >= 0 && !_pressFocus && _nodes.IsInside(_focused, group)));
     }
 
     // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No
@@ -9144,19 +8787,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
-    private int NodeOf(int visualId)
-    {
-        int node = visualId - 1;
-        return node >= 0 && node < _highWater && _nodes[node].Alive ? node : -1;
-    }
-
     /// <summary>
     /// Which element made in this tree a visual id is, 0 if none is alive there: an id is used again once its element
     /// is gone, so two elements at one id, one after the other, have different numbers.
     /// </summary>
     public uint Identity(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         return node >= 0 ? _nodes[node].Made : 0;
     }
 
@@ -9166,14 +8803,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// Visual id of the child of <paramref name="parentVisualId"/> with explicit int key <paramref name="key"/>, or -1.
     /// </summary>
     public int FindChild(int parentVisualId, int key) =>
-        _byKey.TryGetValue(new NodeKey(parentVisualId - 1, (1L << 62) | (uint)key), out int node) ? node + 1 : -1;
+        _nodes.Find(parentVisualId - 1, (1L << 62) | (uint)key) is >= 0 and int node ? node + 1 : -1;
 
     /// <summary>
     /// Visual id of the <paramref name="index"/>-th child of <paramref name="parentVisualId"/>, or -1.
     /// </summary>
     public int ChildAt(int parentVisualId, int index)
     {
-        int parent = NodeOf(parentVisualId);
+        int parent = _nodes.OfVisual(parentVisualId);
         if (parent < 0)
         {
             return -1;
@@ -9233,7 +8870,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Target layout rectangle (not the animated, presented one).</summary>
     public RectF LayoutRect(int visualId)
     {
-        int node = NodeOf(visualId);
+        int node = _nodes.OfVisual(visualId);
         return node < 0 ? default : _nodes[node].Rect;
     }
 }

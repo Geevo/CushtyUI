@@ -6,10 +6,9 @@ public sealed partial class ElementTree<TMsg>
 {
     private readonly Dictionary<long, int> _askedByPath = new(4);
 
-    private void SyncWidthAsks(int index, ref ElementDesc<TMsg> desc)
+    private void SyncWidthAsks(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly WidthDesc width = ref _render.Widths[desc.Width];
-        ref Node node = ref _nodes[index];
         if (width.AskCount > 0)
         {
             _askedByPath[node.Path] = index;

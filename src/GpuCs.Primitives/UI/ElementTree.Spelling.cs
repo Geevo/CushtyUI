@@ -494,7 +494,7 @@ public sealed partial class ElementTree<TMsg>
     public bool EditorContextPress(int hitVisualId, float x, float y, PresentationSnapshot? snapshot, double now)
     {
         _now = now;
-        int hit = NodeOf(hitVisualId);
+        int hit = _nodes.OfVisual(hitVisualId);
         int node = EditorAbove(hit);
         if (node >= 0)
         {

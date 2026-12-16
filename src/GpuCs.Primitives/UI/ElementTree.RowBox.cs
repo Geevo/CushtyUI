@@ -51,7 +51,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        int node = NodeOf(hitVisualId);
+        int node = _nodes.OfVisual(hitVisualId);
         int row = -1;
         for (; node >= 0; node = _nodes[node].Parent)
         {
@@ -213,7 +213,7 @@ public sealed partial class ElementTree<TMsg>
     {
         int body = _boxBody;
         int modal = TopModal();
-        bool underModal = modal >= 0 && !IsInside(body, modal);
+        bool underModal = modal >= 0 && !_nodes.IsInside(body, modal);
         return _nodes[body].Alive && !_nodes[body].Disabled && !_nodes[body].Inert && !underModal;
     }
 
