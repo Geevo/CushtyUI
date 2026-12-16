@@ -14,10 +14,10 @@ public class WindowsUiaTests
     // The Gallery's executable, built beside the tests (the solution builds it): a process of its own, so that nothing
     // it sets (the Gallery keeps its fonts' ids in statics, and the host sets others) leaks into the tests that run
     // after.
-    private static string? GalleryExe()
+    internal static string? GalleryExe()
     {
         string dir = AppContext.BaseDirectory;
-        for (int up = 0; up < 8 && dir != null; up++, dir = Path.GetDirectoryName(dir)!)
+        for (int up = 0; up < 10 && dir != null; up++, dir = Path.GetDirectoryName(dir)!)
         {
             string candidate = Path.Combine(dir, "samples", "Gallery", "bin", "Release", "net10.0", "Gallery.exe");
             if (File.Exists(candidate))

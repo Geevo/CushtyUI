@@ -2513,8 +2513,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Centres what's inside, both ways: a container's children, or the text of a <c>Text</c>, as
+    /// <c>TextAlign(TextAlign.Center)</c>. The element itself stays where its parent puts it; <c>SelfCenter()</c>
+    /// centres that.
+    /// </summary>
     public Element<TMsg> Center()
     {
+        TextDesc.Text.Align = GpuCs.Text.TextAlign.Center;
         Desc.Layout.AlignItems = Align.Center;
         Desc.Layout.Justify = UI.Justify.Center;
         return this;

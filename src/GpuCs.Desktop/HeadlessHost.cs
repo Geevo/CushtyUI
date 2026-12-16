@@ -31,7 +31,7 @@ public sealed record HeadlessOptions
     /// </summary>
     public bool Render { get; init; } = true;
 
-    /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdlgpu</c> when Auto).</summary>
+    /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdl</c>, say, when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
 
     /// <summary>Clock time at start (seconds).</summary>

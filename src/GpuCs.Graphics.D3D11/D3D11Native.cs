@@ -72,7 +72,7 @@ internal static unsafe partial class Native
     public struct BlendDesc
     {
         public int AlphaToCoverage, Independent;
-        public int Enable, Source, Destination, Op, SourceAlpha, DestinationAlpha, OpAlpha;
+        public int Enable, Source, Destination, Op, SourceAlpha, DestinationAlpha, AlphaOp;
         public int WriteMask; // a byte and its padding
         public fixed int Unused[7 * 8];
     }
@@ -182,6 +182,11 @@ internal static unsafe partial class Native
         nint adapter = 0;
         Guid factoryId = Factory6Id;
         Guid adapterId = Adapter1Id;
+        if (Environment.GetEnvironmentVariable("GPUCS_TEST_D3D11_FAILS") == "device")
+        {
+            throw new InvalidOperationException("GPUCS_TEST_D3D11_FAILS=device");
+        }
+
         Check(CreateDXGIFactory1(&factoryId, &factory), "CreateDXGIFactory1");
         try
         {

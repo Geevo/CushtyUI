@@ -296,7 +296,7 @@ internal struct BlendAttachment()
     public const int OneMinusSourceAlpha = 7;
 
     public uint Enable;
-    public int Source, Destination, Op, SourceAlpha, DestinationAlpha, OpAlpha;
+    public int Source, Destination, Op, SourceAlpha, DestinationAlpha, AlphaOp;
     public uint WriteMask = 0xF;
 }
 

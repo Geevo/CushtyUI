@@ -6,18 +6,34 @@ using GpuCs.Rendering;
 
 namespace GpuCs.Desktop;
 
+/// <summary>
+/// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
+/// an error; the default, D3D11 on Windows, gives way to SDL_GPU where it can't start.
+/// </summary>
 internal static class RendererFactory
 {
-    private static RendererBackend Choose(RendererBackend requested)
+    // Set once D3D11 failed as the default, so the app's next window doesn't try it again.
+    private static volatile bool s_defaultFailed;
+
+    private static RendererBackend Choose(RendererBackend requested, out bool isDefault)
     {
+        isDefault = false;
         if (requested == RendererBackend.Auto)
         {
-            requested = Environment.GetEnvironmentVariable("GPUCS_RENDERER") switch
+            switch (Environment.GetEnvironmentVariable("GPUCS_RENDERER"))
             {
-                "d3d11" => RendererBackend.D3D11,
-                "vulkan" => RendererBackend.Vulkan,
-                _ => RendererBackend.SdlGpu,
-            };
+                case "d3d11":
+                    requested = RendererBackend.D3D11;
+                    break;
+                case "vulkan":
+                    requested = RendererBackend.Vulkan;
+                    break;
+                case "sdl" or "sdlgpu":
+                    return RendererBackend.SdlGpu;
+                default:
+                    isDefault = OperatingSystem.IsWindows() && !s_defaultFailed;
+                    return isDefault ? RendererBackend.D3D11 : RendererBackend.SdlGpu;
+            }
         }
 
         bool isHere = requested switch
@@ -31,7 +47,7 @@ internal static class RendererFactory
 
     public static void StartDevice(RendererBackend requested)
     {
-        switch (Choose(requested))
+        switch (Choose(requested, out _))
         {
             case RendererBackend.D3D11:
                 D3D11Renderer.StartDevice();
@@ -47,18 +63,47 @@ internal static class RendererFactory
 
     public static IRenderer CreateWindowed(
         RendererBackend requested, NativeSurface surface, int pixelWidth, int pixelHeight, PresentPacing pacing)
-        => Choose(requested) switch
+    {
+        RendererBackend backend = Choose(requested, out bool isDefault);
+        try
         {
-            RendererBackend.D3D11 => new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing),
-            RendererBackend.Vulkan => new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing),
-            _ => new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing),
-        };
+            return backend switch
+            {
+                RendererBackend.D3D11 => new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing),
+                RendererBackend.Vulkan => new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing),
+                _ => new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing),
+            };
+        }
+        catch (Exception error) when (isDefault)
+        {
+            GiveUpOnDefault(error);
+            return new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+    }
 
     public static IRenderer CreateOffscreen(RendererBackend requested, int pixelWidth, int pixelHeight)
-        => Choose(requested) switch
+    {
+        RendererBackend backend = Choose(requested, out bool isDefault);
+        try
         {
-            RendererBackend.D3D11 => D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight),
-            RendererBackend.Vulkan => VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight),
-            _ => SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight),
-        };
+            return backend switch
+            {
+                RendererBackend.D3D11 => D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight),
+                RendererBackend.Vulkan => VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight),
+                _ => SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight),
+            };
+        }
+        catch (Exception error) when (isDefault)
+        {
+            GiveUpOnDefault(error);
+            return SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+    }
+
+    private static void GiveUpOnDefault(Exception error)
+    {
+        s_defaultFailed = true;
+        string reason = error.Message.Split('\n')[0];
+        Console.Error.WriteLine($"[gpu-cs] D3D11 can't start ({reason}); drawing with SDL_GPU instead");
+    }
 }

@@ -7,11 +7,14 @@ namespace GpuCs.Rendering;
 /// <summary>Which GPU rendering backend to use.</summary>
 public enum RendererBackend : byte
 {
-    /// <summary>Selects the default backend (or <c>GPUCS_RENDERER</c> if set).</summary>
+    /// <summary>
+    /// The one <c>GPUCS_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c> or <c>sdl</c>), or else the default: D3D11 on
+    /// Windows, with SDL_GPU where that can't start, and SDL_GPU everywhere else.
+    /// </summary>
     Auto,
     /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
     SdlGpu,
-    /// <summary>D3D11 itself, on Windows (a prototype: <c>GPUCS_RENDERER=d3d11</c>).</summary>
+    /// <summary>D3D11 itself, on Windows, where it's the default.</summary>
     D3D11,
     /// <summary>Vulkan itself, on Linux and Windows (a prototype: <c>GPUCS_RENDERER=vulkan</c>).</summary>
     Vulkan,

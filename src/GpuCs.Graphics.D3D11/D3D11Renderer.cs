@@ -123,15 +123,36 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
 
         _native = native;
         _pacing = pacing;
-        CreateDeviceResources(AdapterUse.Display);
-        Resize(pixelWidth, pixelHeight);
+        Start(pixelWidth, pixelHeight);
     }
 
     private D3D11Renderer(int pixelWidth, int pixelHeight)
     {
         IsOffscreen = true;
-        CreateDeviceResources(AdapterUse.Display);
-        Resize(pixelWidth, pixelHeight);
+        Start(pixelWidth, pixelHeight);
+    }
+
+    // The swapchain is made here rather than with the first frame, so that a window D3D11 can't draw to is known while
+    // another renderer can still take it. That needs this one's swapchain gone from the window, so a failure lets go of
+    // all that was made.
+    private void Start(int pixelWidth, int pixelHeight)
+    {
+        try
+        {
+            CreateDeviceResources(AdapterUse.Display);
+            Resize(pixelWidth, pixelHeight);
+            ConfigureTarget();
+            if (Environment.GetEnvironmentVariable("GPUCS_TEST_D3D11_FAILS") == "window")
+            {
+                throw new InvalidOperationException("GPUCS_TEST_D3D11_FAILS=window");
+            }
+        }
+        catch (Exception error)
+        {
+            _lossReason ??= error.Message; // its device isn't one to use again
+            ReleaseDeviceResources();
+            throw;
+        }
     }
 
     public static D3D11Renderer CreateOffscreen(int pixelWidth, int pixelHeight) => new(pixelWidth, pixelHeight);

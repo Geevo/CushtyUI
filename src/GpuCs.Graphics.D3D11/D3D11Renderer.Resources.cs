@@ -38,7 +38,7 @@ public sealed unsafe partial class D3D11Renderer
             Op = Add,
             SourceAlpha = One,
             DestinationAlpha = OneMinusSourceAlpha,
-            OpAlpha = Add,
+            AlphaOp = Add,
             WriteMask = 0xF,
         };
         nint made;
