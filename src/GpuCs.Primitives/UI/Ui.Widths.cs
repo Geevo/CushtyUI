@@ -27,7 +27,7 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> desc = ref Items[index];
         // Its key, or a parent's, may have been chained since it opened: its path as the tree will know it.
         desc.Path = OpenPath();
-        ref WidthDesc asked = ref Widths.Of(ref desc.Width);
+        ref WidthDesc asked = ref Widths.Of(ref desc.Width, ref desc.Parts);
         if (asked.AskCount == 0)
         {
             float laidOut = Windows?.LaidOutWidth(desc.Path) ?? float.NaN;

@@ -23,7 +23,7 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> desc = ref Items[index];
         // Known by where it's asked from and its first row: an id chained on the container after this (as a control's
         // id: is) isn't on it yet, and a loop's sections differ in their rows.
-        ref SectionDesc section = ref Sections.Of(ref desc.Section);
+        ref SectionDesc section = ref Sections.Of(ref desc.Section, ref desc.Parts);
         section.Path = ElementPath.Mix(OpenPath(), keys.IsEmpty ? 0 : keys[0]);
         if (_sectionKeyCount + keys.Length > _sectionKeys.Length)
         {

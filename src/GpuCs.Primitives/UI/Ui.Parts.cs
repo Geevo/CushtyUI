@@ -13,9 +13,43 @@ namespace GpuCs.UI;
 // and no others, and a new one is a new part. Every part is kept in a PartStore of Ui's, made by the first setting
 // an element has of it and read the same way whether the element has it or not.
 
-/// <summary>What is done to every part, whatever it holds.</summary>
-internal abstract class PartStore
+/// <summary>
+/// The features an element can have, one for each part. The first setting an element has of one marks it, so the tree
+/// takes the features an element has or had last time (<c>TakeDescription</c>) and none of the others. The paint takes
+/// <see cref="Extras"/>, the text <see cref="Span"/>, and <see cref="Scope"/> is the builder's own.
+/// </summary>
+[Flags]
+internal enum Features : uint
 {
+    None = 0,
+    Handlers = 1 << 0,
+    Input = 1 << 1,
+    Extras = 1 << 2,
+    Scope = 1 << 3,
+    Control = 1 << 4,
+    Semantics = 1 << 5,
+    Focus = 1 << 6,
+    Overlay = 1 << 7,
+    Tooltip = 1 << 8,
+    Field = 1 << 9,
+    Span = 1 << 10,
+    List = 1 << 11,
+    Section = 1 << 12,
+    Picture = 1 << 13,
+    Motion = 1 << 14,
+    Drag = 1 << 15,
+    Sticky = 1 << 16,
+    Grid = 1 << 17,
+    Width = 1 << 18,
+    All = (1 << 19) - 1,
+}
+
+/// <summary>What is done to every part, whatever it holds.</summary>
+internal abstract class PartStore(Features feature)
+{
+    /// <summary>The feature it has the settings of, marked on an element given its first.</summary>
+    public Features Feature => feature;
+
     /// <summary>A render begins: no element has the part yet.</summary>
     public abstract void Begin();
 
@@ -28,7 +62,7 @@ internal abstract class PartStore
 
 /// <summary>One feature's settings for the elements of a render that have any: a slot each, reused every render.
 /// </summary>
-internal sealed class PartStore<T> : PartStore where T : struct
+internal sealed class PartStore<T>(Features feature) : PartStore(feature) where T : struct
 {
     private const int Least = 16;
 
@@ -44,11 +78,12 @@ internal sealed class PartStore<T> : PartStore where T : struct
     /// An element's part, to set, made on first use. Hold the reference no longer than the setting of it: another
     /// element's first may move them.
     /// </summary>
-    public ref T Of(ref int slot)
+    public ref T Of(ref int slot, ref Features parts)
     {
         if (slot == 0)
         {
             slot = Add();
+            parts |= Feature;
         }
 
         return ref _parts[slot];
@@ -320,25 +355,25 @@ internal struct WidthDesc
 
 public sealed partial class Ui<TMsg>
 {
-    internal readonly PartStore<HandlerDesc<TMsg>> Handlers = new();
-    internal readonly PartStore<InputDesc<TMsg>> Inputs = new();
-    internal readonly PartStore<PaintExtras> Extras = new();
-    internal readonly PartStore<ScopeDesc<TMsg>> Scopes = new();
-    internal readonly PartStore<ControlDesc> Controls = new();
-    internal readonly PartStore<SemanticsDesc> Semantics = new();
-    internal readonly PartStore<FocusDesc> Focuses = new();
-    internal readonly PartStore<OverlayDesc> Overlays = new();
-    internal readonly PartStore<TooltipDesc> Tooltips = new();
-    internal readonly PartStore<FieldDesc> Fields = new();
-    internal readonly PartStore<SpanDesc> Spans = new();
-    internal readonly PartStore<ListDesc> Lists = new();
-    internal readonly PartStore<SectionDesc> Sections = new();
-    internal readonly PartStore<PictureDesc> Pictures = new();
-    internal readonly PartStore<MotionDesc> Motions = new();
-    internal readonly PartStore<DragDesc> Drags = new();
-    internal readonly PartStore<StickyDesc> Stickies = new();
-    internal readonly PartStore<GridDesc> Grids = new();
-    internal readonly PartStore<WidthDesc> Widths = new();
+    internal readonly PartStore<HandlerDesc<TMsg>> Handlers = new(Features.Handlers);
+    internal readonly PartStore<InputDesc<TMsg>> Inputs = new(Features.Input);
+    internal readonly PartStore<PaintExtras> Extras = new(Features.Extras);
+    internal readonly PartStore<ScopeDesc<TMsg>> Scopes = new(Features.Scope);
+    internal readonly PartStore<ControlDesc> Controls = new(Features.Control);
+    internal readonly PartStore<SemanticsDesc> Semantics = new(Features.Semantics);
+    internal readonly PartStore<FocusDesc> Focuses = new(Features.Focus);
+    internal readonly PartStore<OverlayDesc> Overlays = new(Features.Overlay);
+    internal readonly PartStore<TooltipDesc> Tooltips = new(Features.Tooltip);
+    internal readonly PartStore<FieldDesc> Fields = new(Features.Field);
+    internal readonly PartStore<SpanDesc> Spans = new(Features.Span);
+    internal readonly PartStore<ListDesc> Lists = new(Features.List);
+    internal readonly PartStore<SectionDesc> Sections = new(Features.Section);
+    internal readonly PartStore<PictureDesc> Pictures = new(Features.Picture);
+    internal readonly PartStore<MotionDesc> Motions = new(Features.Motion);
+    internal readonly PartStore<DragDesc> Drags = new(Features.Drag);
+    internal readonly PartStore<StickyDesc> Stickies = new(Features.Sticky);
+    internal readonly PartStore<GridDesc> Grids = new(Features.Grid);
+    internal readonly PartStore<WidthDesc> Widths = new(Features.Width);
 
     // Every part, for what is done to them all: a part that isn't here is never begun again.
     private PartStore[] AllParts => field ??=

@@ -116,7 +116,7 @@ public sealed partial class ElementTree<TMsg>
         float gutter = MathF.Ceiling((digits * widest) + NumberGap);
         Edges padding = desc.Layout.Padding;
         desc.Layout.Padding = padding with { Left = padding.Left + gutter };
-        _render.Fields.Of(ref desc.Field).NumbersTaken = true;
+        _render.Fields.Of(ref desc.Field, ref desc.Parts).NumbersTaken = true;
         node.NumberGutter = gutter;
     }
 
