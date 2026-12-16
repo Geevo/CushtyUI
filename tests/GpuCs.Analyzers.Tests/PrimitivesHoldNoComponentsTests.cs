@@ -18,8 +18,6 @@ public class PrimitivesHoldNoComponentsTests
         "RichText", "RichBlock", "RichLink", "ColumnTitles", "ActiveCell",
     ];
 
-    private static readonly string[] MenuPartsLeft = ["Bar", "Title", "Menu", "Item", "Sub", "Heading"];
-
     private static readonly string[] StatesLeft = ["TableState", "TreeState"];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
@@ -30,20 +28,17 @@ public class PrimitivesHoldNoComponentsTests
     ];
 
     [Test]
-    [Arguments("ControlPart")]
-    [Arguments("MenuPart")]
-    public async Task NoComponentsPartIsAdded(string name)
+    public async Task NoComponentsPartIsAdded()
     {
-        string[] left = name == "MenuPart" ? MenuPartsLeft : PartsLeft;
         var parts = Declared<EnumDeclarationSyntax>()
-            .Where(declared => declared.Identifier.ValueText == name)
+            .Where(declared => declared.Identifier.ValueText == "ControlPart")
             .SelectMany(declared => declared.Members)
             .Select(member => member.Identifier.ValueText)
             .Where(part => part != "None")
             .ToList();
 
-        await Assert.That(parts).IsEquivalentTo(left)
-            .Because($"{name} names components' parts: one that moved comes off the list here, and none is added");
+        await Assert.That(parts).IsEquivalentTo(PartsLeft)
+            .Because("ControlPart names components' parts: one that moved comes off the list here, and none is added");
     }
 
     [Test]

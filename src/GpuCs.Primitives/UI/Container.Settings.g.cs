@@ -179,6 +179,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.PadMore(Edges)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PadMore(Edges more)
+    {
+        _element.PadMore(more);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Margin(Edges)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Margin(Edges margin)
@@ -683,35 +691,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.MenuRole(MenuPart)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> MenuRole(MenuPart part)
-    {
-        _element.MenuRole(part);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.MatchAnchorWidth(bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MatchAnchorWidth(bool match = true)
     {
         _element.MatchAnchorWidth(match);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.HasMenuIcon(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> HasMenuIcon(bool hasIcon = true)
-    {
-        _element.HasMenuIcon(hasIcon);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.MenuAlign(float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> MenuAlign(float iconPad, float checkPad)
-    {
-        _element.MenuAlign(iconPad, checkPad);
         return this;
     }
 
@@ -1553,6 +1537,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Control{T}()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Control<T>() where T : ControlState, new()
+    {
+        _element.Control<T>();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ClickPart()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ClickPart()
+    {
+        _element.ClickPart();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.ClickPart(int)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ClickPart(int part)
@@ -1662,6 +1662,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> ControlPopup()
     {
         _element.ControlPopup();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PressGoesOn(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PressGoesOn(bool on = true)
+    {
+        _element.PressGoesOn(on);
         return this;
     }
 

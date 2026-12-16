@@ -17,6 +17,7 @@ public abstract class ControlState
     private int _node;
     private IControlHost? _host;
     private int? _focusPart;
+    private int _hovered = -1; // the element in it the pointer is over
 
     /// <summary>When <see cref="OnTimer"/> runs, on the window's clock; infinity, as at first, for never.</summary>
     public double Due { get; protected set; } = double.PositiveInfinity;
@@ -36,6 +37,18 @@ public abstract class ControlState
     /// </summary>
     protected int? FocusedPart { get; private set; }
 
+    /// <summary>The pointer is over something in the control that can be clicked, one of its parts or not.</summary>
+    protected bool Hovered => _hovered >= 0;
+
+    /// <summary>
+    /// The part the pointer is over, as <see cref="FocusedPart"/> is the one with the focus; null when it's elsewhere,
+    /// or over none of the parts.
+    /// </summary>
+    protected int? HoveredPart { get; private set; }
+
+    /// <summary>The first part that is open (<c>Expanded(true)</c>), or null: the title whose menu shows.</summary>
+    protected int? ExpandedPart => _host?.ExpandedPart(_node);
+
     /// <summary>From <see cref="OnClick"/>: a key or a screen reader clicked, not the pointer.</summary>
     protected bool ClickedByKey { get; private set; }
 
@@ -51,6 +64,14 @@ public abstract class ControlState
 
     /// <summary><see cref="Inside"/> changed.</summary>
     protected virtual void OnInside()
+    {
+    }
+
+    /// <summary>
+    /// The pointer moved onto something else that can be clicked in the control, or off all of it:
+    /// <see cref="Hovered"/> and <see cref="HoveredPart"/> say what it's over now.
+    /// </summary>
+    protected virtual void OnHover()
     {
     }
 
@@ -157,6 +178,14 @@ public abstract class ControlState
     {
     }
 
+    /// <summary>
+    /// The window is about to use this state for another element, one it made itself (<c>Control&lt;T&gt;()</c>) whose
+    /// element has gone: what the control keeps goes back to how a new one has it.
+    /// </summary>
+    protected virtual void OnReset()
+    {
+    }
+
     /// <summary>From a hook: sends the control's message.</summary>
     protected void Send() => _sent = true;
 
@@ -200,6 +229,40 @@ public abstract class ControlState
     /// </summary>
     protected void FocusPart(int part) => _focusPart = part;
 
+    /// <summary>
+    /// From a hook: moves the focus to the next element in the control whose text starts with
+    /// <paramref name="letter"/>, round from the last to the first: a letter typed in a menu.
+    /// </summary>
+    protected void FocusLetter(char letter) => _host?.FocusLetter(_node, letter);
+
+    /// <summary>From a hook: clicks the element made with <c>ClickPart(part)</c>, as a key on it would.</summary>
+    protected void ClickOn(int part) => _host?.Click(_node, part);
+
+    /// <summary>
+    /// From a hook: sends the <c>OnDismiss</c> of the popup open in the element made with <c>ClickPart(part)</c>. False
+    /// if there is none.
+    /// </summary>
+    protected bool DismissPart(int part) => _host?.Dismiss(_node, part) ?? false;
+
+    /// <summary>
+    /// The part after <paramref name="from"/> that can have the focus, or before it with a <paramref name="step"/> of
+    /// -1; from null, the first, or the last. Null past the end.
+    /// </summary>
+    protected int? PartAfter(int? from, int step) => _host?.PartAfter(_node, from, step);
+
+    /// <summary>Whether a part is open (<c>Expanded</c>), or null for one that doesn't open.</summary>
+    protected bool? IsExpanded(int part) => _host?.IsExpanded(_node, part);
+
+    // As a new one, for another element.
+    internal void Reset()
+    {
+        Due = double.PositiveInfinity;
+        Inside = Focused = ClickedByKey = false;
+        FocusedPart = HoveredPart = Held = null;
+        _hovered = -1;
+        OnReset();
+    }
+
     internal void FireRendered(IControlHost host, int node, bool inside, bool focused, int? focusedPart)
     {
         Begin(host, node);
@@ -220,6 +283,20 @@ public abstract class ControlState
         Begin(host, node);
         Inside = inside;
         OnInside();
+        End();
+    }
+
+    internal void FireHover(IControlHost host, int node, int hovered, int? hoveredPart)
+    {
+        if (hovered == _hovered)
+        {
+            return;
+        }
+
+        Begin(host, node);
+        _hovered = hovered;
+        HoveredPart = hoveredPart;
+        OnHover();
         End();
     }
 
@@ -385,6 +462,18 @@ internal interface IControlHost
 
     void FocusPart(int node, int part, bool afterRender);
 
+    void FocusLetter(int node, char letter);
+
+    void Click(int node, int part);
+
+    bool Dismiss(int node, int part);
+
+    int? PartAfter(int node, int? from, int step);
+
+    int? ExpandedPart(int node);
+
+    bool? IsExpanded(int node, int part);
+
     void RevealPart(int node, int part);
 
     void RevealRow(int node, int row);
@@ -395,4 +484,21 @@ internal interface IControlHost
 internal interface IControlHost<TMsg> : IControlHost where TMsg : struct
 {
     void Send(TMsg message);
+}
+
+// The kind of state an element asked the window to keep for it (Control<T>()).
+internal abstract class ControlKind
+{
+    public abstract ControlState Make();
+
+    public abstract bool Is(ControlState state);
+}
+
+internal sealed class ControlKind<T> : ControlKind where T : ControlState, new()
+{
+    public static readonly ControlKind<T> Instance = new();
+
+    public override ControlState Make() => new T();
+
+    public override bool Is(ControlState state) => state.GetType() == typeof(T);
 }

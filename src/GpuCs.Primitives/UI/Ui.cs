@@ -97,10 +97,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool RingsFocus;         // draws the focus ring of a text field directly inside it
     public bool NoFocusRing;        // shows its focus some other way (a caret): no ring
     public Transition Transition;   // how it replaces the element with the same morph key
-    public MenuPart MenuPart;       // a menu bar, title, menu, item or submenu item
-    public bool MenuIcon;           // a menu item that shows an icon before its label
-    public float MenuIconPad;       // left padding added to non-icon menu items when a sibling has an icon
-    public float MenuCheckPad;      // right padding added to plain menu items when a sibling has a check mark
+    public bool PressGoesOn;        // a press that closes a popup open over this one goes on to what it hit
     public bool IsDefault;          // Default(): the button Enter presses in its dialog
     public bool Invalid;            // Error(): a field whose value is wrong
     public bool Busy;               // Busy(): what it holds is still loading
@@ -411,6 +408,27 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     // The element's input slot, made on first use.
+    // The next part of the nearest control open, for ClickPart().
+    internal int NextPartNumber()
+    {
+        for (int i = _depth - 1; i >= 0; i--)
+        {
+            int around = _stack[i];
+            if (Items[around].Input == 0)
+            {
+                continue;
+            }
+
+            ref InputDesc<TMsg> input = ref InputOf(around);
+            if (input.Control != null || input.ControlKind != null)
+            {
+                return input.PartsMade++;
+            }
+        }
+
+        throw new InvalidOperationException("ClickPart() numbers the parts of a control: it goes in a Control.");
+    }
+
     internal ref InputDesc<TMsg> InputOf(int index)
     {
         ref ElementDesc<TMsg> desc = ref Items[index];
@@ -1204,47 +1222,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>The spring a knob turns into a droplet and back on: quick, with a wobble.</summary>
     public static readonly SpringSpec DropletSpring = new(0.42, 0.32);
-
-    // Lines a menu's items up. When any item has an icon, the items without one move their labels over; when any item
-    // is a check item, the plain items keep the check mark's room at the right, so every shortcut ends at one edge.
-    private void AlignMenu(int menu)
-    {
-        float iconPad = Items[menu].MenuIconPad;
-        float checkPad = Items[menu].MenuCheckPad;
-        bool icons = false, checks = false;
-        for (int item = Items[menu].FirstChild; item >= 0; item = Items[item].NextSibling)
-        {
-            icons |= Items[item].MenuIcon;
-            checks |= Items[item].MenuPart == MenuPart.Item && Items[item].Role == Role.CheckMenuItem;
-        }
-
-        if ((!icons || iconPad <= 0) && (!checks || checkPad <= 0))
-        {
-            return;
-        }
-
-        for (int item = Items[menu].FirstChild; item >= 0; item = Items[item].NextSibling)
-        {
-            ref ElementDesc<TMsg> itemDesc = ref Items[item];
-            if (itemDesc.MenuPart is not (MenuPart.Item or MenuPart.Sub or MenuPart.Heading))
-            {
-                continue;
-            }
-
-            Edges padding = itemDesc.Layout.Padding;
-            if (icons && iconPad > 0 && !itemDesc.MenuIcon)
-            {
-                padding = padding with { Left = padding.Left + iconPad };
-            }
-
-            if (checks && checkPad > 0 && itemDesc.MenuPart == MenuPart.Item && itemDesc.Role != Role.CheckMenuItem)
-            {
-                padding = padding with { Right = padding.Right + checkPad };
-            }
-
-            itemDesc.Layout.Padding = padding;
-        }
-    }
 
     // Dialogs --------------------------------------------------------------------------------------
 
@@ -2113,14 +2090,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             onClose(this, new Element<TMsg>(this, top));
         }
 
-        ControlPart part = Items[top].Part;
-        if (part == ControlPart.TableRow)
+        if (Items[top].Part == ControlPart.TableRow)
         {
             SizeCells(top);
-        }
-        else if (Items[top].MenuPart == MenuPart.Menu)
-        {
-            AlignMenu(top);
         }
 
         int labelTarget = Items[top].LabelTo - 1;
@@ -2366,6 +2338,20 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Pad(Edges padding)
     {
         Desc.Layout.Padding = padding;
+        return this;
+    }
+
+    /// <summary>
+    /// More padding on top of what it has: a control lines up what the page put in it, as it closes (<c>OnClose</c>).
+    /// </summary>
+    public Element<TMsg> PadMore(Edges more)
+    {
+        Edges padding = Desc.Layout.Padding;
+        Desc.Layout.Padding = new Edges(
+            padding.Left + more.Left,
+            padding.Top + more.Top,
+            padding.Right + more.Right,
+            padding.Bottom + more.Bottom);
         return this;
     }
 
@@ -3029,36 +3015,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Marks which part of a menu bar or menu this element is.</summary>
-    public Element<TMsg> MenuRole(MenuPart part)
-    {
-        Desc.MenuPart = part;
-        return this;
-    }
-
     /// <summary>Controls whether a popup matches its anchor's width.</summary>
     public Element<TMsg> MatchAnchorWidth(bool match = true)
     {
         Desc.MatchAnchorWidth = match;
-        return this;
-    }
-
-    /// <summary>Marks a menu item as carrying an icon so sibling items align their labels.</summary>
-    public Element<TMsg> HasMenuIcon(bool hasIcon = true)
-    {
-        Desc.MenuIcon = hasIcon;
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the left padding added to non-icon items and the right padding added to non-check items when aligning a
-    /// menu's rows on close.
-    /// </summary>
-    public Element<TMsg> MenuAlign(float iconPad, float checkPad)
-    {
-        ref ElementDesc<TMsg> desc = ref Desc;
-        desc.MenuIconPad = iconPad;
-        desc.MenuCheckPad = checkPad;
         return this;
     }
 
@@ -4418,6 +4378,26 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// As <see cref="Control(ControlState, TMsg)"/>, with a <typeparamref name="T"/> that the window makes and keeps
+    /// for as long as the element is there: a control with nothing in its state an app would want, as a menu's.
+    /// </summary>
+    public Element<TMsg> Control<T>() where T : ControlState, new()
+    {
+        In.ControlKind = ControlKind<T>.Instance;
+        return this;
+    }
+
+    /// <summary>
+    /// As <see cref="ClickPart(int)"/>, numbered from 0 in the order the control's parts are made: a menu's items,
+    /// which the page puts in it.
+    /// </summary>
+    public Element<TMsg> ClickPart()
+    {
+        In.ClickPart = _ui.NextPartNumber();
+        return this;
+    }
+
+    /// <summary>
     /// A click on this element tells the control round it which of its parts it was, as
     /// <see cref="ControlState.OnClick"/>'s <paramref name="part"/>, before the <c>OnClick</c> message is delivered: a
     /// list's remove buttons, all with one message and each its row's number.
@@ -4565,6 +4545,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         Desc.ControlPopup = true;
         Handlers.HasDismiss = true;
+        return this;
+    }
+
+    /// <summary>
+    /// On a <see cref="Ui{TMsg}.Popup"/>: a press that closes a popup opened from this one goes on to what it hit in
+    /// this one, so an item is picked though a submenu was open; and so does a right click outside it where the
+    /// system's menus let one through (Windows). Otherwise such a press only closes the popup.
+    /// </summary>
+    public Element<TMsg> PressGoesOn(bool on = true)
+    {
+        Desc.PressGoesOn = on;
         return this;
     }
 

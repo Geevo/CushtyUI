@@ -252,7 +252,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // share what is left
         public bool GrowCapped;
         public float CappedAt;
-        public MenuPart MenuPart;
+        public bool PressGoesOn;
         public bool IsDefault;          // the button Enter presses in its dialog
         public bool Invalid;            // a field whose value is wrong (Error, Field)
         public bool Busy;               // what it holds is still loading
@@ -1168,7 +1168,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             if (desc.Input > 0)
             {
+                ControlState? had = _inputs[index].ControlKind != null ? _inputs[index].Control : null;
+                ControlKind? kind = _renderInputs[desc.Input - 1].ControlKind;
+                ControlState? kept = kind != null ? KeptControl(kind, had) : null;
+                if (had != null && had != kept)
+                {
+                    _spareControls.Add(had);
+                }
+
                 _inputs[index] = _renderInputs[desc.Input - 1];
+                if (kept != null)
+                {
+                    _inputs[index].Control = kept;
+                }
+
                 node.HasInput = true;
                 if (_inputs[index].Control != null)
                 {
@@ -1182,7 +1195,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             else if (node.HasInput)
             {
-                _inputs[index] = default;
+                DropInput(index);
                 node.HasInput = false;
             }
 
@@ -1256,7 +1269,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.RingsFocus = desc.RingsFocus;
             node.NoFocusRing = desc.NoFocusRing;
             node.Transition = desc.Transition;
-            node.MenuPart = desc.MenuPart;
+            node.PressGoesOn = desc.PressGoesOn;
             node.IsDefault = desc.IsDefault;
             node.Invalid = desc.Invalid;
             node.Busy = desc.Busy;
@@ -1931,7 +1944,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _editors[index] = null;
         _tooltips[index] = null;
         _tooltipImages[index] = null;
-        _inputs[index] = default;
+        DropInput(index);
         _controls[index] = null;
         _labels[index] = null;
         _sources[index] = default;
@@ -2308,7 +2321,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltipImages[index] = null;
         if (node.HasInput)
         {
-            _inputs[index] = default;
+            DropInput(index);
             node.HasInput = false;
         }
 
@@ -6138,7 +6151,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && !IsListRow(node)
         && !IsListContainer(node)
         && _nodes[node].Part == ControlPart.None
-        && _nodes[node].MenuPart == MenuPart.None
         && !(_nodes[node].HasInput && _inputs[node].NoPressFocus)
         && RovingGroupOf(node) is var group
         && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
@@ -8066,14 +8078,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             if (IsInside(hit, ancestor))
             {
-                goesOn = _nodes[ancestor].MenuPart == MenuPart.Menu;
+                goesOn = _nodes[ancestor].PressGoesOn;
                 break;
             }
 
             target = ancestor;
         }
 
-        goesOn |= _nodes[target].HasPoint || (rightClickGoesOn && _nodes[target].MenuPart == MenuPart.Menu);
+        goesOn |= _nodes[target].HasPoint || (rightClickGoesOn && _nodes[target].PressGoesOn);
         message = _dismiss[target];
         return true;
     }
@@ -8301,7 +8313,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool[] _menuReturnQuiet = new bool[4]; // that element had a press's quiet focus, with no ring
     private int _menuDepth;
     private bool _pressKeptFocus; // the last press was in a KeepsFocus element, with something focused
-    private bool _menuSwitch; // the next menu to open was asked for with Left or Right from its neighbour's
 
     private bool IsInside(int node, int ancestor)
     {
@@ -8371,10 +8382,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Array.Resize(ref _menuReturn, _menuDepth * 2);
                 Array.Resize(ref _menuReturnQuiet, _menuDepth * 2);
             }
-            // Switched to with Left or Right from a neighbour's menu: focus goes back to its own title.
-            int title = _nodes[top].Parent;
-            bool switched = _menuSwitch && title >= 0 && _nodes[title].MenuPart == MenuPart.Title;
-            _menuSwitch = false;
+
             _menuPopup[_menuDepth] = top;
             if (inherited >= 0)
             {
@@ -8383,8 +8391,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             else
             {
-                _menuReturnQuiet[_menuDepth] = !switched && _quietFocus;
-                _menuReturn[_menuDepth++] = switched ? title : _focused;
+                _menuReturnQuiet[_menuDepth] = _quietFocus;
+                _menuReturn[_menuDepth++] = _focused;
             }
 
             if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
@@ -8410,7 +8418,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     SetFocus(-1);
                 }
             }
-            else if (_pressKeptFocus && !switched)
+            else if (_pressKeptFocus)
             {
                 // Opened by a press in a toolbar: its first item takes the keys, without the ring; closing it gives the
                 // focus back to the editor.
@@ -8421,7 +8429,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     SyncPaint(_focused, interaction: true);
                 }
             }
-            else if (_focused >= 0 && !_pressFocus || switched)
+            else if (_focused >= 0 && !_pressFocus)
             {
                 MenuEdge(top, last: false); // a press's quiet focus isn't a keyboard open
             }
@@ -8566,52 +8574,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
                     return true;
                 }
-            case >= 'a' and <= 'z' or >= '0' and <= '9' when _nodes[menu].MenuPart == MenuPart.Menu:
-                return MenuTypeAhead(menu, (char)key);
             default:
                 return false;
         }
-    }
-
-    // A letter or digit in a menu: focus moves to the next item after the focused one whose label starts with it.
-    private bool MenuTypeAhead(int menu, char letter)
-    {
-        int end = NextOutside(menu), first = -1, next = -1;
-        bool passed = _focused < 0 || !IsInside(_focused, menu);
-        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
-        {
-            if (node == _focused)
-            {
-                passed = true;
-                continue;
-            }
-
-            if (_nodes[node].Overlay)
-            { node = LastInSubtree(node); continue; } // not into a submenu
-
-            if (!IsFocusable(node) || char.ToLowerInvariant(FirstLetter(node)) != letter)
-            {
-                continue;
-            }
-
-            if (first < 0)
-            {
-                first = node;
-            }
-
-            if (passed && next < 0)
-            {
-                next = node;
-            }
-        }
-
-        int target = next >= 0 ? next : first;
-        if (target >= 0)
-        {
-            SetFocus(target);
-        }
-
-        return true;
     }
 
     private int LastInSubtree(int node)
@@ -8654,329 +8619,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         return '\0';
     }
-
-    // Menu bars ---------------------------------------------------------------------------------------
-
-    // The title an open menu hangs from, through any submenus: the parent of the outermost menu holding node, if that
-    // is a menu bar's title.
-    private int TitleOf(int node)
-    {
-        int title = -1;
-        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
-        {
-            if (_nodes[ancestor].Overlay && _nodes[ancestor].MenuPart == MenuPart.Menu)
-            {
-                title = _nodes[ancestor].Parent;
-            }
-        }
-
-        return title >= 0 && _nodes[title].MenuPart == MenuPart.Title ? title : -1;
-    }
-
-    // The menu (popup) holding node nearest it, or -1.
-    private int MenuOf(int node)
-    {
-        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
-        {
-            if (_nodes[ancestor].Overlay && _nodes[ancestor].MenuPart == MenuPart.Menu)
-            {
-                return ancestor;
-            }
-        }
-
-        return -1;
-    }
-
-    // The title next to title in its bar (wrapping), or the first or last with edge; skips disabled ones.
-    private int NeighbourTitle(int title, bool forward, bool edge)
-    {
-        int prev = -1, next = -1, first = -1, last = -1;
-        bool passed = false;
-        for (int child = _nodes[_nodes[title].Parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if (child == title)
-            {
-                passed = true;
-            }
-
-            if (_nodes[child].MenuPart != MenuPart.Title || !IsFocusable(child))
-            {
-                continue;
-            }
-
-            if (first < 0)
-            {
-                first = child;
-            }
-
-            last = child;
-            if (child == title)
-            {
-                continue;
-            }
-
-            if (!passed)
-            {
-                prev = child;
-            }
-            else if (next < 0)
-            {
-                next = child;
-            }
-        }
-
-        if (edge)
-        {
-            return forward ? last : first;
-        }
-
-        if (forward)
-        {
-            return next >= 0 ? next : first;
-        }
-
-        return prev >= 0 ? prev : last;
-    }
-
-    /// <summary>
-    /// Keys for menu bars, before <see cref="MenuKey"/>. On a focused title: Left and Right (Home, End) move along
-    /// the bar, Down opens it (its message). In an open menu: Right on a submenu item opens it, Left in a submenu
-    /// closes it, and otherwise Left and Right open the neighbouring title's menu. <paramref name="send"/> says
-    /// whether <paramref name="message"/> is to be sent.
-    /// </summary>
-    public bool MenuBarKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)
-    {
-        send = false;
-        message = default;
-        if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift)) != 0)
-        {
-            return false;
-        }
-
-        if (key is not (Keys.Left or Keys.Right or Keys.Home or Keys.End or Keys.Down))
-        {
-            return false;
-        }
-
-        _now = now;
-        LastCommands = 0;
-        int top = TopDismissible();
-        if (top >= 0)
-        {
-            if (_nodes[top].MenuPart != MenuPart.Menu || key is not (Keys.Left or Keys.Right))
-            {
-                return false;
-            }
-
-            bool inside = _focused >= 0 && IsInside(_focused, top);
-            if (key == Keys.Right && inside && _nodes[_focused].MenuPart == MenuPart.Sub && IsFocusable(_focused))
-            {
-                if (IsExpanded(_focused))
-                {
-                    int sub = OpenMenuUnder(_focused);
-                    if (sub >= 0)
-                    {
-                        MenuEdge(sub, last: false);
-                    }
-
-                    return true;
-                }
-
-                send = true;
-                message = _clicks[_focused];
-                return true;
-            }
-
-            int parentMenu = _nodes[top].Parent >= 0 ? MenuOf(_nodes[top].Parent) : -1;
-            if (key == Keys.Left && parentMenu >= 0 && _nodes[top].HasDismiss)
-            {
-                send = true;
-                message = _dismiss[top];
-                return true;
-            }
-
-            int title = TitleOf(top);
-            if (title < 0)
-            {
-                return false;
-            }
-
-            int to = NeighbourTitle(title, key == Keys.Right, edge: false);
-            if (to < 0 || to == title)
-            {
-                return true;
-            }
-
-            _menuSwitch = true;
-            send = true;
-            message = _clicks[to];
-            return true;
-        }
-
-        if (_focused < 0 || _nodes[_focused].MenuPart != MenuPart.Title)
-        {
-            return false;
-        }
-
-        if (key == Keys.Down)
-        {
-            if (!IsFocusable(_focused))
-            {
-                return false;
-            }
-
-            send = true;
-            message = _clicks[_focused];
-            return true;
-        }
-
-        int target = NeighbourTitle(_focused, key is Keys.Right or Keys.End, edge: key is Keys.Home or Keys.End);
-        if (target >= 0)
-        {
-            SetFocus(target);
-        }
-
-        return true;
-    }
-
-    private int OpenMenuUnder(int item)
-    {
-        int end = NextOutside(item);
-        for (int node = _nodes[item].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
-        {
-            if (_nodes[node].Overlay && _nodes[node].MenuPart == MenuPart.Menu)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>F10: focuses the first title of the window's first menu bar. False if it has none.</summary>
-    public bool FocusMenuBar(double now)
-    {
-        if (_highWater == 0 || TopDismissible() >= 0)
-        {
-            return false;
-        }
-
-        for (int node = 0; node >= 0; node = NextPreOrder(node))
-        {
-            if (_nodes[node].MenuPart != MenuPart.Bar)
-            {
-                continue;
-            }
-
-            for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-            {
-                if (_nodes[child].MenuPart != MenuPart.Title || !IsFocusable(child))
-                {
-                    continue;
-                }
-
-                _now = now;
-                LastCommands = 0;
-                SetFocus(child);
-                return true;
-            }
-
-            return false;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// What the pointer resting where it is asks of open menus. Over a title of a bar whose menu is open (another
-    /// title's): that title's message, at once (<paramref name="delayed"/> false). Over a closed submenu item: its
-    /// message; over another item of a menu with an open submenu: that submenu's dismiss message; both after a
-    /// rest (<paramref name="delayed"/> true). False when nothing is asked. When the message closes another submenu
-    /// and the pointer is over a closed submenu item, <see cref="MenuHoverOpensNext"/> is true: ask again once the
-    /// window is described without the closed one, for the message that opens this one.
-    /// </summary>
-    public bool MenuHover(out TMsg message, out bool delayed)
-    {
-        message = default;
-        delayed = false;
-        MenuHoverOpensNext = false;
-        int hovered = _hovered;
-        if (hovered < 0 || !_nodes[hovered].Alive || _nodes[hovered].Disabled)
-        {
-            return false;
-        }
-
-        if (_nodes[hovered].MenuPart == MenuPart.Title)
-        {
-            if (IsExpanded(hovered))
-            {
-                return false;
-            }
-
-            for (int child = _nodes[_nodes[hovered].Parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-            {
-                if (child == hovered || _nodes[child].MenuPart != MenuPart.Title || !IsExpanded(child))
-                {
-                    continue;
-                }
-
-                message = _clicks[hovered];
-                return true;
-            }
-
-            return false;
-        }
-
-        int menu = MenuOf(hovered);
-        if (menu < 0)
-        {
-            return false;
-        }
-
-        delayed = true;
-        // A submenu open under this menu, from another item: close it (the outermost one, which takes the rest).
-        int top = TopDismissible();
-        if (top >= 0 && top != menu && IsInside(top, menu) && !IsInside(top, hovered))
-        {
-            int close = top;
-            for (int ancestor = _nodes[top].Parent;
-                ancestor >= 0 && ancestor != menu;
-                ancestor = _nodes[ancestor].Parent)
-            {
-                if (_nodes[ancestor].Overlay && _nodes[ancestor].HasDismiss)
-                {
-                    close = ancestor;
-                }
-            }
-
-            if (!_nodes[close].HasDismiss)
-            {
-                return false;
-            }
-
-            message = _dismiss[close];
-            MenuHoverOpensNext = _nodes[hovered].MenuPart == MenuPart.Sub && !IsExpanded(hovered);
-            return true;
-        }
-
-        if (_nodes[hovered].MenuPart == MenuPart.Sub && !IsExpanded(hovered) && top == menu)
-        {
-            message = _clicks[hovered];
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool IsExpanded(int node) => _nodes[node].HasInput && _inputs[node].Expanded == 2;
-
-    /// <summary>
-    /// Whether the last <see cref="MenuHover"/> closes a submenu on the way to opening the hovered one.
-    /// </summary>
-    public bool MenuHoverOpensNext { get; private set; }
-
-    /// <summary>Visual id of the element the pointer is over for <see cref="MenuHover"/>, or -1.</summary>
-    public int MenuHoverVisualId => _hovered >= 0 && MenuOf(_hovered) >= 0 ? _hovered + 1 : -1;
 
     // Tooltips -------------------------------------------------------------------------------------
 
@@ -9431,7 +9073,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
                 int tab = TabIndexOf(node);
                 if (tab < 0
-                    || _nodes[node].MenuPart == MenuPart.Title
                     || _nodes[node].Part == ControlPart.Header)
                 {
                     // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after
@@ -10022,6 +9663,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _parkedSelection = -1;
         }
 
+        SyncFocusedControls();
         if (old >= 0 && _nodes[old].Alive)
         {
             SyncPaint(old, interaction: true);
@@ -10030,7 +9672,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 SyncPaint(RingOwner(old), interaction: true);
             }
 
-            SyncFocusedControls();
             bool park = toMenu
                 && (_editors[old] is { HasSelection: true }
                     || (_nodes[old].Part == ControlPart.RichText && Rich(old).HasSelection));

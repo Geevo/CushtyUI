@@ -1774,14 +1774,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             case PlatformEventKind.KeyDown when !platformEvent.Repeat && Shortcut(tree, ui, in platformEvent):
                 break;
             case PlatformEventKind.KeyDown
-                when platformEvent.Key == Keys.F10
-                    && platformEvent.Modifiers == KeyModifiers.None
-                    && !platformEvent.Repeat
-                    && tree.FocusMenuBar(ui.Now):
-                break;
-            case PlatformEventKind.KeyDown
                 when !platformEvent.Repeat
                     && tree.MoveFocusByKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
+                break;
+            case PlatformEventKind.KeyDown
+                when tree.SliderKey(platformEvent.Key, platformEvent.Modifiers, out bool stepped, out TMsg stepMessage):
+                if (stepped)
+                {
+                    Dispatch(ui, stepMessage);
+                }
+
                 break;
             case PlatformEventKind.KeyDown
                 when tree.UnusedKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
@@ -1796,27 +1798,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 if (listed)
                 {
                     Dispatch(ui, listKeyMessage);
-                }
-
-                break;
-            case PlatformEventKind.KeyDown
-                when tree.SliderKey(platformEvent.Key, platformEvent.Modifiers, out bool stepped, out TMsg stepMessage):
-                if (stepped)
-                {
-                    Dispatch(ui, stepMessage);
-                }
-
-                break;
-            case PlatformEventKind.KeyDown
-                when tree.MenuBarKey(
-                    platformEvent.Key,
-                    platformEvent.Modifiers,
-                    ui.Now,
-                    out bool sendMenu,
-                    out TMsg menuMessage):
-                if (sendMenu)
-                {
-                    Dispatch(ui, menuMessage);
                 }
 
                 break;
@@ -1888,7 +1869,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         TrackTooltip(ui);
-        TrackMenuHover(ui);
+        Tree.ControlsHover(ui.Now); // a title or submenu the pointer came to
         TakeTreeMessages(ui);
         if (_invalid)
         {
@@ -1944,42 +1925,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         else
         {
             _tooltipDue = double.PositiveInfinity;
-        }
-    }
-
-    /// <summary>
-    /// How long the pointer rests on a submenu item before it opens (or on another item before an open one closes).
-    /// </summary>
-    public const double MenuHoverDelay = 0.2;
-
-    private int _menuHoverOver = -1;
-    private double _menuHoverDue = double.PositiveInfinity;
-
-    // The pointer moved onto another element: over a title of a bar with an open menu, open that one now; in a menu,
-    // time the submenu to open or close.
-    private void TrackMenuHover(UiContext ui)
-    {
-        ElementTree<TMsg> tree = Tree;
-        int over = tree.HoveredVisualId;
-        if (over == _menuHoverOver)
-        {
-            return;
-        }
-
-        _menuHoverOver = over;
-        _menuHoverDue = double.PositiveInfinity;
-        if (!tree.MenuHover(out TMsg message, out bool delayed))
-        {
-            return;
-        }
-
-        if (delayed)
-        {
-            _menuHoverDue = ui.Now + MenuHoverDelay;
-        }
-        else
-        {
-            Dispatch(ui, message);
         }
     }
 
@@ -2399,7 +2344,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         double due = Math.Min(Math.Min(_timerDue, _renderDue), Math.Min(InnerTimerDue, _tooltipDue));
         due = Math.Min(due, _touch.NextStep);
         due = Math.Min(due, _autoScrollAt);
-        due = Math.Min(due, _menuHoverDue);
         due = Math.Min(due, Tree.TypeAheadTimerDue);
         return Math.Min(due, Math.Min(Tree.ControlTimerDue, Tree.SpellTimerDue));
     }
@@ -2441,29 +2385,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 _tooltipImage = Tree.TooltipImage;
                 _tooltipAt = new System.Numerics.Vector2(_pointerX, _pointerY);
                 _invalid = true;
-            }
-        }
-
-        if (ui.Now >= _menuHoverDue)
-        {
-            _menuHoverDue = double.PositiveInfinity;
-            if (Tree.HoveredVisualId == _menuHoverOver && Tree.MenuHover(out TMsg message, out bool delayed) && delayed)
-            {
-                bool opensNext = Tree.MenuHoverOpensNext;
-                Dispatch(ui, message);
-                // Resting on a submenu item while another submenu is open: that one closes, then this one opens,
-                // without a second rest (the pointer hasn't moved, so none would come).
-                if (opensNext)
-                {
-                    Rebuild(ui, animate: true);
-                    if (Tree.HoveredVisualId == _menuHoverOver
-                        && Tree.MenuHover(out message, out delayed)
-                        && delayed
-                        && !Tree.MenuHoverOpensNext)
-                    {
-                        Dispatch(ui, message);
-                    }
-                }
             }
         }
 

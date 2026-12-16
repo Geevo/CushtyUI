@@ -510,11 +510,6 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.ContextMenu;
         }
 
-        if (node.MenuPart is MenuPart.Title or MenuPart.Sub)
-        {
-            state |= SemanticState.Expandable;
-        }
-
         if (node.HasInput)
         {
             ref InputDesc<TMsg> input = ref _inputs[index];

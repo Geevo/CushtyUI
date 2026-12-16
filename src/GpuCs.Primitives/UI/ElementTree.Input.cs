@@ -69,7 +69,7 @@ public sealed partial class ElementTree<TMsg>
                 InputKind.Move => input.Move != null,
                 InputKind.Wheel => input.Wheel != null,
                 InputKind.DoubleClick => input.HasDoubleClick,
-                _ => input.TakesFocus,
+                _ => input.TakesFocus && !input.NoPressFocus,
             };
             if (has)
             {
@@ -1095,10 +1095,6 @@ public sealed partial class ElementTree<TMsg>
             }
 
             expanded = _inputs[node].Expanded == 2;
-        }
-        else if (_nodes[node].MenuPart is MenuPart.Title or MenuPart.Sub)
-        {
-            expanded = false;
         }
         else
         {

@@ -286,6 +286,8 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public IValueSource? LiveValue;  // the value read when asked, in place of Value
     public ControlState? Control;    // a control of the app's own
     public TMsg ControlMessage;
+    public ControlKind? ControlKind; // the state is the window's to keep, not the app's
+    public int PartsMade;            // the parts in it that ClickPart() has numbered
     public int? ClickPart;           // what a click on it tells the control round it
     public bool ClickIsQuiet;        // a click is for the control only: no message
     public bool NoPressFocus;        // a press leaves nothing with the focus

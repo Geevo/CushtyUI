@@ -141,9 +141,6 @@ public enum ControlPart : byte
     ActiveCell,
 }
 
-/// <summary>Which part of a menu bar or menu an element is.</summary>
-public enum MenuPart : byte { None, Bar, Title, Menu, Item, Sub, Heading }
-
 [Flags]
 public enum SemanticState : uint
 {

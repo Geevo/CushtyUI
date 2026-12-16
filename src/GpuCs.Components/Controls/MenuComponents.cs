@@ -31,7 +31,8 @@ public static partial class UiComponents
             .Fill(ui.Theme.Surface)
             .AlignItems(Align.Center)
             .Role(Role.MenuBar)
-            .MenuRole(MenuPart.Bar);
+            .Control<MenuBarState>()
+            .FocusKey(new KeyChord(Keys.F10));
     }
 
     /// <summary>
@@ -55,7 +56,9 @@ public static partial class UiComponents
             .Role(Role.MenuItem)
             .Fill(open ? theme.Pressed : ColorF.Transparent)
             .HoverFill(open ? theme.Pressed : theme.Hover)
-            .MenuRole(MenuPart.Title)
+            .ClickPart()
+            .FocusOnPress(false)
+            .TabIndex(-1) // F10 reaches the bar, and the arrows go along it
             .Expanded(open);
         using (ui.Open(title))
         {
@@ -130,14 +133,16 @@ public static partial class UiComponents
             .MinWidth(200)
             .Shadow(0, 6, 18, new ColorF(0, 0, 0, ui.Theme.IsDark ? 0.45f : 0.18f))
             .MatchAnchorWidth(false)
-            .MenuRole(MenuPart.Menu)
-            .MenuAlign(MenuIconSize + MenuIconGap, MenuCheckWidth + MenuRowGap)
+            .Control<MenuState>()
+            .PressGoesOn()
+            .OnClose(AlignMenu)
             .Role(Role.Menu);
     }
 
     private static Element<TMsg> MenuRow<TMsg>(
         Ui<TMsg> ui,
         TMsg click,
+        MenuRowLook look,
         string callerFile,
         int callerLine,
         string callerMember) where TMsg : struct =>
@@ -148,7 +153,61 @@ public static partial class UiComponents
             .Radius(ui.Theme.Radius - 2)
             .HoverFill(ui.Theme.Hover)
             .AlignItems(Align.Center)
-            .OnClick(click);
+            .OnClick(click)
+            .ClickPart()
+            .FocusOnPress(false)
+            .Tag(look);
+
+    // Lines a menu's items up. When any item has an icon, those without one move their labels over; when any is a check
+    // item, the plain ones keep the check mark's room at the right, so every shortcut ends at one edge.
+    private static void AlignMenu<TMsg>(Ui<TMsg> ui, Element<TMsg> menu) where TMsg : struct
+    {
+        bool icons = false;
+        bool checks = false;
+        for (Element<TMsg>? item = menu.FirstChild; item is { } row; item = row.NextSibling)
+        {
+            if (row.TagObject is MenuRowLook look)
+            {
+                icons |= look.HasIcon;
+                checks |= look.HasCheck;
+            }
+        }
+
+        if (!icons && !checks)
+        {
+            return;
+        }
+
+        for (Element<TMsg>? item = menu.FirstChild; item is { } row; item = row.NextSibling)
+        {
+            if (row.TagObject is MenuRowLook look)
+            {
+                float left = icons && !look.HasIcon ? MenuIconSize + MenuIconGap : 0;
+                float right = checks && look.KeepsCheckRoom ? MenuCheckWidth + MenuRowGap : 0;
+                row.PadMore(new Edges(Left: left, Right: right));
+            }
+        }
+    }
+
+    // What AlignMenu goes by, put on a menu's rows as they're made.
+    private sealed record MenuRowLook(bool HasIcon, bool HasCheck = false, bool KeepsCheckRoom = false)
+    {
+        public static readonly MenuRowLook Item = new(false, KeepsCheckRoom: true);
+        public static readonly MenuRowLook ItemWithIcon = new(true, KeepsCheckRoom: true);
+        public static readonly MenuRowLook Check = new(false, HasCheck: true);
+        public static readonly MenuRowLook CheckWithIcon = new(true, HasCheck: true);
+        public static readonly MenuRowLook Plain = new(false);
+        public static readonly MenuRowLook PlainWithIcon = new(true);
+    }
+
+    extension<TMsg>(UiApp<TMsg>) where TMsg : struct
+    {
+        /// <summary>
+        /// How long the pointer rests on a submenu item before it opens (or on another item before an open one
+        /// closes), in seconds.
+        /// </summary>
+        public static double MenuHoverDelay => MenuState.HoverDelay;
+    }
 
     /// <summary>
     /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
@@ -163,13 +222,13 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> item = MenuRow(ui, click, callerFile, callerLine, callerMember)
+        MenuRowLook look = icon == null ? MenuRowLook.Item : MenuRowLook.ItemWithIcon;
+        Element<TMsg> item = MenuRow(ui, click, look, callerFile, callerLine, callerMember)
             .Role(Role.MenuItem)
-            .Shortcut(shortcut)
-            .MenuRole(MenuPart.Item);
+            .Shortcut(shortcut);
         using (ui.Open(item))
         {
-            MenuLabel(ui, item, label, icon);
+            MenuLabel(ui, label, icon);
             MenuChord(ui, shortcut);
         }
 
@@ -191,13 +250,13 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         Theme theme = ui.Theme;
-        Element<TMsg> item = MenuRow(ui, toggle, callerFile, callerLine, callerMember)
+        MenuRowLook look = icon == null ? MenuRowLook.Check : MenuRowLook.CheckWithIcon;
+        Element<TMsg> item = MenuRow(ui, toggle, look, callerFile, callerLine, callerMember)
             .Role(Role.CheckMenuItem, isChecked)
-            .Shortcut(shortcut)
-            .MenuRole(MenuPart.Item);
+            .Shortcut(shortcut);
         using (ui.Open(item))
         {
-            MenuLabel(ui, item, label, icon);
+            MenuLabel(ui, label, icon);
             MenuChord(ui, shortcut);
             ui.Icon(MenuTick).Size(MenuCheckWidth, MenuCheckWidth)
                 .TextColor(isChecked ? theme.Accent : ColorF.Transparent)
@@ -208,7 +267,7 @@ public static partial class UiComponents
         return item;
     }
 
-    private static void MenuLabel<TMsg>(Ui<TMsg> ui, Element<TMsg> item, ReadOnlySpan<char> label, VectorPath? icon)
+    private static void MenuLabel<TMsg>(Ui<TMsg> ui, ReadOnlySpan<char> label, VectorPath? icon)
         where TMsg : struct
     {
         if (icon == null)
@@ -217,7 +276,6 @@ public static partial class UiComponents
             return;
         }
 
-        item.HasMenuIcon();
         using (ui.Row().Grow(1).Gap(MenuIconGap).AlignItems(Align.Center))
         {
             ui.Icon(icon).Size(MenuIconSize, MenuIconSize).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
@@ -249,7 +307,7 @@ public static partial class UiComponents
             .Bold()
             .TextColor(ui.Theme.MutedText)
             .Role(Role.Heading)
-            .MenuRole(MenuPart.Heading);
+            .Tag(MenuRowLook.Plain);
     }
 
     /// <summary>A line between groups of menu items.</summary>
@@ -281,9 +339,9 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> item = MenuRow(ui, toggle, callerFile, callerLine, callerMember)
+        MenuRowLook look = icon == null ? MenuRowLook.Plain : MenuRowLook.PlainWithIcon;
+        Element<TMsg> item = MenuRow(ui, toggle, look, callerFile, callerLine, callerMember)
             .Role(Role.MenuItem)
-            .MenuRole(MenuPart.Sub)
             .Expanded(open);
         if (open)
         {
@@ -292,7 +350,7 @@ public static partial class UiComponents
 
         using (ui.Open(item))
         {
-            MenuLabel(ui, item, label, icon);
+            MenuLabel(ui, label, icon);
             if (ui.Theme.SubMenuMark is { } mark)
             {
                 ui.Icon(mark).Size(10, 10).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
@@ -321,8 +379,9 @@ public static partial class UiComponents
         return ui.Popup(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .At(ui.ContextPoint.X, ui.ContextPoint.Y)
             .MinWidth(160)
-            .MenuRole(MenuPart.Menu)
-            .MenuAlign(MenuIconSize + MenuIconGap, MenuCheckWidth + MenuRowGap)
+            .Control<MenuState>()
+            .PressGoesOn()
+            .OnClose(AlignMenu)
             .Role(Role.Menu);
     }
 }
