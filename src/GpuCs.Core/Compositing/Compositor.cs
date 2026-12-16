@@ -764,51 +764,8 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 Trim();
                 break;
             case CommandKind.SetLoop:
-                {
-                    if (!_indexById.TryGetValue(command.VisualId, out int loopIndex))
-                    {
-                        break;
-                    }
-
-                    ref Visual loopVisual = ref _visuals[loopIndex];
-                    if (loopVisual.Xf == 0)
-                    {
-                        if (command.Value.X == 0)
-                        {
-                            break;
-                        }
-
-                        loopVisual.Xf = AllocXform();
-                        _xforms[loopVisual.Xf - 1].OriginX = _xforms[loopVisual.Xf - 1].OriginY = 0.5f;
-                    }
-
-                    ref Xform loopXform = ref _xforms[loopVisual.Xf - 1];
-                    var kind = (LoopKind)command.Value.X;
-                    bool held = kind == LoopKind.Spin && command.Value.Z != 0;
-                    if (kind == LoopKind.Spin && loopXform.Loop == LoopKind.Spin)
-                    {
-                        // Held, resumed or turning at a new speed, a spin goes on from the angle it has now rather than
-                        // jumping to the one the clock gives the new speed.
-                        float angle = SpinAngle(loopXform, command.Time) % 360;
-                        loopXform.LoopPeriod = command.Value.Y;
-                        loopXform.SpinHeld = false;
-                        loopXform.SpinTurn = held
-                            ? angle
-                            : angle - SpinAngle(loopXform with { SpinTurn = 0 }, command.Time);
-                    }
-                    else
-                    {
-                        loopXform.SpinTurn = 0;
-                    }
-
-                    loopXform.SpinHeld = held;
-                    loopXform.Loop = kind;
-                    loopXform.LoopPeriod = command.Value.Y;
-                    loopXform.LoopFrom = held ? 0 : command.Value.Z;
-                    loopXform.LoopSpan = command.Value.W;
-                    NeedsRedraw = true;
-                    break;
-                }
+                SetLoop(in command);
+                break;
             case CommandKind.SetWindowActive:
                 SetFrameActive(command.Value.X != 0, time);
                 break;
@@ -872,18 +829,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
                 break;
             case CommandKind.SetCaret:
-                if (command.Value.Z > 0)
-                {
-                    _caretVisual = command.VisualId;
-                    _caret = new Vector3(command.Value.X, command.Value.Y, command.Value.Z);
-                    _caretEpoch = time;
-                    _drawnBlinkPhase = -1;
-                }
-                else if (_caretVisual == command.VisualId)
-                {
-                    _caretVisual = 0;
-                }
-
+                SetCaret(in command, time);
                 break;
             case CommandKind.ClearDecorations:
                 _decoVisual = command.VisualId;
@@ -891,21 +837,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 break;
             case CommandKind.Highlight:
             case CommandKind.Underline:
-                if (_decoVisual != command.VisualId)
-                {
-                    _decoVisual = command.VisualId;
-                    _decoCount = 0;
-                }
-
-                if (_decoCount == _decoRects.Length)
-                {
-                    Array.Resize(ref _decoRects, _decoCount * 2);
-                    Array.Resize(ref _decoUnderline, _decoCount * 2);
-                    CapacityGrowths++;
-                }
-
-                _decoRects[_decoCount] = command.Value;
-                _decoUnderline[_decoCount++] = command.Kind == CommandKind.Underline;
+                AddDecoration(in command);
                 break;
             case CommandKind.TextGlyph:
                 if (_indexById.TryGetValue(command.VisualId, out int glyphIndex))
@@ -939,65 +871,10 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             case CommandKind.MatchRect:
             case CommandKind.PlotStyle:
             case CommandKind.PlotPoint:
-                if (_indexById.TryGetValue(command.VisualId, out int rectIndex))
-                {
-                    ref Visual rectVisual = ref _visuals[rectIndex];
-                    if (rectVisual.RectFill < rectVisual.RectCount)
-                    {
-                        _rects[rectVisual.RectStart + rectVisual.RectFill++] = new TextRect
-                        {
-                            Rect = command.Value,
-                            Kind = command.Kind,
-                        };
-                        if (command.Kind == CommandKind.BoxRect)
-                        {
-                            bool firstPiece = rectVisual.BoxRects == 0;
-                            rectVisual.BoxExtent = Extend(rectVisual.BoxExtent, command.Value, firstPiece);
-                            rectVisual.BoxRects++;
-                            _boxRectLive++;
-                        }
-                    }
-                }
-
+                AddRect(in command);
                 break;
             case CommandKind.SetScrollExtent:
-                if (_indexById.TryGetValue(command.VisualId, out int stopIndex) && float.IsNaN(command.Value.X))
-                {
-                    StopScrolling(ref _visuals[stopIndex]);
-                }
-                else if (_indexById.TryGetValue(command.VisualId, out int extentIndex))
-                {
-                    ref Visual extentVisual = ref _visuals[extentIndex];
-                    // At the bottom (or heading there) before the content grew: go on to the new bottom, as a chat or
-                    // a log does when a line comes in. Scrolled up to read, it stays where it is.
-                    bool atEnd = extentVisual.Scrollable && extentVisual.StickToEnd && !extentVisual.ScrollbarDragging
-                        && _tracks[extentVisual.TrackSlot][ScrollY].Target >= MaxScroll(ref extentVisual, 1) - 1;
-                    extentVisual.Scrollable = true;
-                    extentVisual.StickToEnd = command.Value.W != 0;
-                    extentVisual.ScrollExtent = new Vector2(command.Value.X, command.Value.Y);
-                    extentVisual.ScrollbarSize = command.Value.Z;
-                    if (atEnd && extentVisual.StickToEnd)
-                    {
-                        ref SpringTrack end = ref _tracks[extentVisual.TrackSlot][ScrollY];
-                        double bottom = MaxScroll(ref extentVisual, 1);
-                        if (bottom > end.Target)
-                        {
-                            end.AnimateTo(bottom, ScrollSpring, time);
-                            if (end.IsActive)
-                            {
-                                ActiveTrackCount++;
-                            }
-                        }
-                    }
-                    // Content shrank under the offset (a filtered list, deleted text): jump to the new end,
-                    // as browsers do. Springing back would sweep through every row in between, and a
-                    // virtualised list would re-render for each page it passed.
-                    if (!extentVisual.Overscrolled)
-                    {
-                        SnapScrollIntoRange(ref extentVisual);
-                    }
-                }
-
+                SetScrollExtent(in command, time);
                 break;
             case CommandKind.SetScrollRange:
                 if (_indexById.TryGetValue(command.VisualId, out int rangeIndex))
@@ -1011,24 +888,30 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 if (_indexById.TryGetValue(command.VisualId, out int revealIndex))
                 {
                     bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
+                    _visuals[revealIndex].Live = true;
                     Reveal(ref _visuals[revealIndex], command.Value, time, centred);
                 }
 
                 break;
             case CommandKind.ScrollBy:
-                if (_indexById.TryGetValue(command.VisualId, out int scrollByIndex) && command.Value.Z != 0)
+                if (_indexById.TryGetValue(command.VisualId, out int scrollByIndex))
                 {
-                    ScrollWithin(scrollByIndex, command.Value.X, command.Value.Y, time);
-                }
-                else if (_indexById.TryGetValue(command.VisualId, out scrollByIndex))
-                {
-                    ScrollChain(scrollByIndex, command.Value.X, command.Value.Y, time);
+                    _visuals[scrollByIndex].Live = true;
+                    if (command.Value.Z != 0)
+                    {
+                        ScrollWithin(scrollByIndex, command.Value.X, command.Value.Y, time);
+                    }
+                    else
+                    {
+                        ScrollChain(scrollByIndex, command.Value.X, command.Value.Y, time);
+                    }
                 }
 
                 break;
             case CommandKind.ScrollTo:
                 if (_indexById.TryGetValue(command.VisualId, out int scrollToIndex))
                 {
+                    _visuals[scrollToIndex].Live = true;
                     ScrollTo(ref _visuals[scrollToIndex], command.Value, time);
                 }
 
@@ -1043,84 +926,235 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
 
                 break;
             case CommandKind.BoundsFollow:
-                if (_indexById.TryGetValue(command.VisualId, out int followerIndex)
-                    && _indexById.TryGetValue((int)command.Value.X, out int ledIndex))
-                {
-                    ref Channels follower = ref _tracks[_visuals[followerIndex].TrackSlot];
-                    ref Channels led = ref _tracks[_visuals[ledIndex].TrackSlot];
-                    follower[X] = led[X];
-                    follower[X].Shift(command.Value.Y);
-                    follower[Y] = led[Y];
-                    follower[Y].Shift(command.Value.Z);
-                    if (follower[X].IsActive || follower[Y].IsActive)
-                    {
-                        ActiveTrackCount++; // corrected on next Tick
-                    }
-                }
-
+                FollowBounds(in command);
                 break;
             case CommandKind.ScrollShift:
-                if (_indexById.TryGetValue(command.VisualId, out int shiftIndex) && _visuals[shiftIndex].Scrollable)
-                {
-                    ref Visual shiftVisual = ref _visuals[shiftIndex];
-                    ref Channels shiftTracks = ref _tracks[shiftVisual.TrackSlot];
-                    // Rows above measured as they came into view, on the way to the end of a list that keeps to its
-                    // end (jump to the newest message): holding them still would stop that many pixels short of the
-                    // end, and then the list no longer follows what comes in. It goes on to the end instead.
-                    bool toEnd = shiftVisual.StickToEnd
-                        && !shiftVisual.ScrollbarDragging
-                        && shiftTracks[ScrollY].Target >= MaxScroll(ref shiftVisual, 1) - 1;
-                    if (command.Value.X != 0)
-                    {
-                        shiftTracks[ScrollX].Shift(command.Value.X);
-                    }
-
-                    if (command.Value.Y != 0)
-                    {
-                        shiftTracks[ScrollY].Shift(command.Value.Y);
-                    }
-
-                    if (toEnd && shiftTracks[ScrollY].Target != MaxScroll(ref shiftVisual, 1))
-                    {
-                        if (shiftTracks[ScrollY].IsActive)
-                        {
-                            shiftTracks[ScrollY].AnimateTo(MaxScroll(ref shiftVisual, 1), ScrollSpring, time);
-                        }
-                        else
-                        {
-                            shiftTracks[ScrollY].Snap(MaxScroll(ref shiftVisual, 1));
-                        }
-                    }
-                }
-
+                ShiftScroll(in command, time);
                 break;
         }
 
+        // A redraw, with every visual placed again unless only a colour changed.
         bool colourOnly = command.Kind == CommandKind.SetProperty
             && command.Property is VisualProperty.Fill
                 or VisualProperty.BorderColor
                 or VisualProperty.TextColor
                 or VisualProperty.ShadowColor
                 or VisualProperty.GradientColor;
-        bool movesTracks = command.Kind is CommandKind.SetProperty
-            or CommandKind.ScrollBy
-            or CommandKind.SetScrollExtent
-            or CommandKind.ScrollIntoView
-            or CommandKind.ScrollIntoViewCentred
-            or CommandKind.ScrollTo
-            or CommandKind.ScrollShift;
-        if (movesTracks && _indexById.TryGetValue(command.VisualId, out int live))
+        _needsRedraw = true;
+        _frameStale |= !colourOnly;
+    }
+
+    // A visual that turns, pulses or sweeps for as long as it's there.
+    private void SetLoop(in CompositorCommand command)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
         {
-            _visuals[live].Live = true;
+            return;
         }
 
-        if (colourOnly)
+        ref Visual visual = ref _visuals[index];
+        if (visual.Xf == 0)
         {
-            _needsRedraw = true;
+            if (command.Value.X == 0)
+            {
+                return;
+            }
+
+            visual.Xf = AllocXform();
+            _xforms[visual.Xf - 1].OriginX = _xforms[visual.Xf - 1].OriginY = 0.5f;
+        }
+
+        ref Xform xform = ref _xforms[visual.Xf - 1];
+        var kind = (LoopKind)command.Value.X;
+        bool held = kind == LoopKind.Spin && command.Value.Z != 0;
+        if (kind == LoopKind.Spin && xform.Loop == LoopKind.Spin)
+        {
+            // Held, resumed or turning at a new speed, a spin goes on from the angle it has now rather than
+            // jumping to the one the clock gives the new speed.
+            float angle = SpinAngle(xform, command.Time) % 360;
+            xform.LoopPeriod = command.Value.Y;
+            xform.SpinHeld = false;
+            xform.SpinTurn = held
+                ? angle
+                : angle - SpinAngle(xform with { SpinTurn = 0 }, command.Time);
         }
         else
         {
-            NeedsRedraw = true;
+            xform.SpinTurn = 0;
+        }
+
+        xform.SpinHeld = held;
+        xform.Loop = kind;
+        xform.LoopPeriod = command.Value.Y;
+        xform.LoopFrom = held ? 0 : command.Value.Z;
+        xform.LoopSpan = command.Value.W;
+        NeedsRedraw = true;
+    }
+
+    private void SetCaret(in CompositorCommand command, double time)
+    {
+        if (command.Value.Z > 0)
+        {
+            _caretVisual = command.VisualId;
+            _caret = new Vector3(command.Value.X, command.Value.Y, command.Value.Z);
+            _caretEpoch = time;
+            _drawnBlinkPhase = -1;
+        }
+        else if (_caretVisual == command.VisualId)
+        {
+            _caretVisual = 0;
+        }
+    }
+
+    // A highlight or an underline of the one visual that has them: another's clears them first.
+    private void AddDecoration(in CompositorCommand command)
+    {
+        if (_decoVisual != command.VisualId)
+        {
+            _decoVisual = command.VisualId;
+            _decoCount = 0;
+        }
+
+        if (_decoCount == _decoRects.Length)
+        {
+            Array.Resize(ref _decoRects, _decoCount * 2);
+            Array.Resize(ref _decoUnderline, _decoCount * 2);
+            CapacityGrowths++;
+        }
+
+        _decoRects[_decoCount] = command.Value;
+        _decoUnderline[_decoCount++] = command.Kind == CommandKind.Underline;
+    }
+
+    private void AddRect(in CompositorCommand command)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            return;
+        }
+
+        ref Visual visual = ref _visuals[index];
+        if (visual.RectFill < visual.RectCount)
+        {
+            _rects[visual.RectStart + visual.RectFill++] = new TextRect
+            {
+                Rect = command.Value,
+                Kind = command.Kind,
+            };
+            if (command.Kind == CommandKind.BoxRect)
+            {
+                bool firstPiece = visual.BoxRects == 0;
+                visual.BoxExtent = Extend(visual.BoxExtent, command.Value, firstPiece);
+                visual.BoxRects++;
+                _boxRectLive++;
+            }
+        }
+    }
+
+    private void SetScrollExtent(in CompositorCommand command, double time)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            return;
+        }
+
+        ref Visual visual = ref _visuals[index];
+        visual.Live = true;
+        if (float.IsNaN(command.Value.X))
+        {
+            StopScrolling(ref visual);
+            return;
+        }
+
+        // At the bottom (or heading there) before the content grew: go on to the new bottom, as a chat or
+        // a log does when a line comes in. Scrolled up to read, it stays where it is.
+        bool atEnd = visual.Scrollable && visual.StickToEnd && !visual.ScrollbarDragging
+            && _tracks[visual.TrackSlot][ScrollY].Target >= MaxScroll(ref visual, 1) - 1;
+        visual.Scrollable = true;
+        visual.StickToEnd = command.Value.W != 0;
+        visual.ScrollExtent = new Vector2(command.Value.X, command.Value.Y);
+        visual.ScrollbarSize = command.Value.Z;
+        if (atEnd && visual.StickToEnd)
+        {
+            ref SpringTrack end = ref _tracks[visual.TrackSlot][ScrollY];
+            double bottom = MaxScroll(ref visual, 1);
+            if (bottom > end.Target)
+            {
+                end.AnimateTo(bottom, ScrollSpring, time);
+                if (end.IsActive)
+                {
+                    ActiveTrackCount++;
+                }
+            }
+        }
+        // Content shrank under the offset (a filtered list, deleted text): jump to the new end,
+        // as browsers do. Springing back would sweep through every row in between, and a
+        // virtualised list would re-render for each page it passed.
+        if (!visual.Overscrolled)
+        {
+            SnapScrollIntoRange(ref visual);
+        }
+    }
+
+    // A visual put where another is going, on its way with it.
+    private void FollowBounds(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int followerIndex)
+            && _indexById.TryGetValue((int)command.Value.X, out int ledIndex))
+        {
+            ref Channels follower = ref _tracks[_visuals[followerIndex].TrackSlot];
+            ref Channels led = ref _tracks[_visuals[ledIndex].TrackSlot];
+            follower[X] = led[X];
+            follower[X].Shift(command.Value.Y);
+            follower[Y] = led[Y];
+            follower[Y].Shift(command.Value.Z);
+            if (follower[X].IsActive || follower[Y].IsActive)
+            {
+                ActiveTrackCount++; // corrected on next Tick
+            }
+        }
+    }
+
+    // Content came or went above what a scroller shows: what's on screen stays where it is.
+    private void ShiftScroll(in CompositorCommand command, double time)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            return;
+        }
+
+        ref Visual visual = ref _visuals[index];
+        visual.Live = true;
+        if (visual.Scrollable)
+        {
+            ref Channels tracks = ref _tracks[visual.TrackSlot];
+            // Rows above measured as they came into view, on the way to the end of a list that keeps to its
+            // end (jump to the newest message): holding them still would stop that many pixels short of the
+            // end, and then the list no longer follows what comes in. It goes on to the end instead.
+            bool toEnd = visual.StickToEnd
+                && !visual.ScrollbarDragging
+                && tracks[ScrollY].Target >= MaxScroll(ref visual, 1) - 1;
+            if (command.Value.X != 0)
+            {
+                tracks[ScrollX].Shift(command.Value.X);
+            }
+
+            if (command.Value.Y != 0)
+            {
+                tracks[ScrollY].Shift(command.Value.Y);
+            }
+
+            if (toEnd && tracks[ScrollY].Target != MaxScroll(ref visual, 1))
+            {
+                if (tracks[ScrollY].IsActive)
+                {
+                    tracks[ScrollY].AnimateTo(MaxScroll(ref visual, 1), ScrollSpring, time);
+                }
+                else
+                {
+                    tracks[ScrollY].Snap(MaxScroll(ref visual, 1));
+                }
+            }
         }
     }
 
@@ -1521,6 +1555,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         }
 
         ref Visual visual = ref _visuals[index];
+        visual.Live = true;
         if (command.Property == VisualProperty.Reveal)
         {
             visual.Reveal = command.Value.X != 0;
