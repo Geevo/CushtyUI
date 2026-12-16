@@ -1,0 +1,5 @@
+<Project>
+  <!-- NuGet imports the file with the package's name into every project that uses the package. -->
+  <Import Project="$(MSBuildThisFileDirectory)GpuCs.App.targets"
+          Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(GpuCsAppTargetsImported)' != 'true'" />
+</Project>

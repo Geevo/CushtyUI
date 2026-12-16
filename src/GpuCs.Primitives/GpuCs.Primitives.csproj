@@ -1,17 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>GpuCs</RootNamespace>
+    <!-- Restore knows a project by its PackageId, and packaging/GpuCs.Primitives has this one's name. -->
+    <PackageId>GpuCs.Primitives.Library</PackageId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="GpuCs" />
     <InternalsVisibleTo Include="GpuCs.Desktop" />
     <InternalsVisibleTo Include="GpuCs.Web" />
     <InternalsVisibleTo Include="GpuCs.Platform.Uia" />
     <InternalsVisibleTo Include="GpuCs.Platform.AtSpi" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
+    <!-- Markdown only: the rows of a long document near the view. -->
     <InternalsVisibleTo Include="GpuCs.Components" />
   </ItemGroup>
 </Project>

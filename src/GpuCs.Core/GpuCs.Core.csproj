@@ -3,7 +3,6 @@
     <RootNamespace>GpuCs</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="GpuCs" />
     <InternalsVisibleTo Include="GpuCs.Primitives" />
     <InternalsVisibleTo Include="GpuCs.Desktop" />
     <InternalsVisibleTo Include="GpuCs.Graphics.D3D11" />
@@ -11,6 +10,7 @@
     <InternalsVisibleTo Include="GpuCs.Graphics.SdlGpu" />
     <InternalsVisibleTo Include="GpuCs.Web" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
+    <!-- Markdown only: the rows of a long document near the view. -->
     <InternalsVisibleTo Include="GpuCs.Components" />
   </ItemGroup>
 </Project>

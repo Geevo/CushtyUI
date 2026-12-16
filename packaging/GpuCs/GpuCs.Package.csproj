@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The GpuCs package: the components, and the GpuCs.Primitives package for all they are drawn with, so the native
+       libraries are in one package and an app that uses both downloads them once. -->
+  <PropertyGroup>
+    <PackageId>GpuCs</PackageId>
+    <Description>The gpu-cs UI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" PrivateAssets="all" />
+    <!-- PrivateAssets none: an app that names only GpuCs gets the analyzers and the build file too. -->
+    <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.Package.csproj" PrivateAssets="none" />
+  </ItemGroup>
+  <Target Name="GpuCsPackLibraries" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/" Include="@(ReferenceCopyLocalPaths)"
+                            Condition="'%(Filename)' == 'GpuCs.Components' and ('%(Extension)' == '.dll' or '%(Extension)' == '.xml')" />
+    </ItemGroup>
+  </Target>
+  <!-- The components use GpuCs.Primitives' internals, so they need the version they were built with, not "or later". -->
+  <Target Name="GpuCsPackExactVersion" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)">
+        <ProjectVersion>[$(PackageVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+  </Target>
+  <!-- One dotnet pack makes the pair. -->
+  <Target Name="GpuCsPackPrimitives" AfterTargets="Pack">
+    <MSBuild Projects="..\GpuCs.Primitives\GpuCs.Primitives.Package.csproj" Targets="Pack" Properties="NoBuild=true" />
+  </Target>
+</Project>

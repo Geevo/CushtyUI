@@ -4,6 +4,7 @@
     Directory.Build.targets imports it; an app elsewhere imports it too (MSBuild doesn't carry a referenced
     project's targets over):
       <Import Project="path/to/gpu-cs/build/GpuCs.App.targets" />
+    The GpuCs.Primitives package has this same file, imported by NuGet, with native/out beside its folder as here.
     Without it an app still builds and runs, but on the system's SDL, HarfBuzz and
     FreeType, and -p:GpuCsStaticNative=true links nothing in.
   -->
@@ -16,6 +17,8 @@
          itself, as one made from llms.txt does, rather than import it twice (MSB4011, an error with warnings as
          errors). -->
     <GpuCsAppTargetsImported>true</GpuCsAppTargetsImported>
+    <!-- From the package, not the repository: NuGet brings the analyzers, and there is nothing here to build. -->
+    <GpuCsInPackage Condition="!Exists('$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers')">true</GpuCsInPackage>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
   </PropertyGroup>
@@ -41,7 +44,7 @@
        GPUCS015, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
        GpuCsAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>GPUCS002</NoWarn> or an
        .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. -->
-  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+  <ItemGroup Condition="'$(GpuCsInPackage)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
@@ -83,14 +86,20 @@
     <!-- An executable, console or not: a Windows app is a WinExe, and was given the system's libraries unwarned. -->
     <GpuCsIsExecutable Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">true</GpuCsIsExecutable>
     <GpuCsNativeRid>$(RuntimeIdentifier)</GpuCsNativeRid>
-    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</GpuCsNativeRid>
-    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</GpuCsNativeRid>
+    <!-- No identifier given: this machine's own, as dotnet run uses. -->
+    <_GpuCsArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_GpuCsArch>
+    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-$(_GpuCsArch)</GpuCsNativeRid>
+    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-$(_GpuCsArch)</GpuCsNativeRid>
+    <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-$(_GpuCsArch)</GpuCsNativeRid>
     <GpuCsNativeDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)/</GpuCsNativeDir>
+    <GpuCsNativeStaticDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-static/</GpuCsNativeStaticDir>
+    <!-- An app on the package that publishes with NativeAOT is one executable without asking; dotnet run, which
+         isn't publishing, still loads the libraries next to it. GpuCsStaticNative=false keeps them apart. -->
+    <GpuCsStaticNative Condition="'$(GpuCsStaticNative)' == '' and '$(GpuCsInPackage)' == 'true' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true' and (Exists('$(GpuCsNativeStaticDir)SDL3.lib') or Exists('$(GpuCsNativeDir)libSDL3.a'))">true</GpuCsStaticNative>
     <GpuCsNativeShared Condition="'$(GpuCsIsExecutable)' == 'true' and Exists('$(GpuCsNativeDir)libgpucs-native.so')">true</GpuCsNativeShared>
     <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
-    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeRid)' == 'win-x64' and Exists('$(GpuCsNativeDir)SDL3.dll') and Exists('$(GpuCsNativeDir)harfbuzz.dll') and Exists('$(GpuCsNativeDir)freetype.dll')">true</GpuCsNativeSharedWin>
+    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and Exists('$(GpuCsNativeDir)SDL3.dll') and Exists('$(GpuCsNativeDir)harfbuzz.dll') and Exists('$(GpuCsNativeDir)freetype.dll')">true</GpuCsNativeSharedWin>
     <GpuCsNativeSharedWin Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeSharedWin>
-    <GpuCsNativeStaticDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-static/</GpuCsNativeStaticDir>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true'">
@@ -106,15 +115,21 @@
        right-to-left text is laid out left to right: a new worktree of gpu-cs has no native/out, and seven tests
        failed there with nothing saying why. The build says so. GpuCsSystemLibraries=true says it's meant. -->
   <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
              Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeRid)' == 'win-x64' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
              Text="gpu-cs's Windows native DLLs (SDL3.dll, freetype.dll, harfbuzz.dll, ...) weren't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Populate or link native/out/win-x64 (see native/README.md), build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
+  </Target>
+
+  <Target Name="GpuCsSayNotInPackage" BeforeTargets="CoreCompile"
+          Condition="'$(GpuCsInPackage)' == 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+    <Warning Code="GPUCS100"
+             Text="This GpuCs.Primitives package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3, FreeType and HarfBuzz. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">

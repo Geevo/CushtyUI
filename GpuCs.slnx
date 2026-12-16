@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/packaging/">
+    <Project Path="packaging/GpuCs/GpuCs.Package.csproj" />
+    <Project Path="packaging/GpuCs.Primitives/GpuCs.Primitives.Package.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Gallery/Gallery.csproj" />
     <Project Path="samples/Stress/Stress.csproj" />
