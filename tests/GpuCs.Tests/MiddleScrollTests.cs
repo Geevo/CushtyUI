@@ -42,8 +42,8 @@ public class MiddleScrollTests
         Vector2 origin = new(list.X + 150, list.Y + 150);
 
         host.MiddleClick(origin.X, origin.Y);
-        await Assert.That(app.Tree.MiddleScrolling).IsTrue();
-        await Assert.That(app.Tree.MiddleScrollAxes).IsEqualTo(ScrollMode.Vertical);
+        await Assert.That(app.Tree.MiddleScroll.Active).IsTrue();
+        await Assert.That(app.Tree.MiddleScroll.Axes).IsEqualTo(ScrollMode.Vertical);
         await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.ResizeVertical);
         await Assert.That(clicked).IsEqualTo(0);
 
@@ -69,7 +69,7 @@ public class MiddleScrollTests
 
         host.Click(origin.X, origin.Y);
         host.Settle();
-        await Assert.That(app.Tree.MiddleScrolling).IsFalse();
+        await Assert.That(app.Tree.MiddleScroll.Active).IsFalse();
         await Assert.That(clicked).IsEqualTo(0);
         await Assert.That(host.TextInput.Cursor).IsNotEqualTo(PointerCursor.ResizeVertical);
         float ended = ScrolledY(host);
@@ -98,6 +98,6 @@ public class MiddleScrollTests
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
         host.Settle();
         host.MiddleClick(150, 150);
-        await Assert.That(app.Tree.MiddleScrolling).IsFalse();
+        await Assert.That(app.Tree.MiddleScroll.Active).IsFalse();
     }
 }

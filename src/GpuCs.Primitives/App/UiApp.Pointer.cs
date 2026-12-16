@@ -572,10 +572,10 @@ public abstract partial class UiApp<TMsg>
         switch (platformEvent.Kind)
         {
             case PlatformEventKind.PointerMove:
-                tree.MiddleScrollMove(platformEvent.X, platformEvent.Y);
+                tree.MiddleScroll.Move(platformEvent.X, platformEvent.Y);
                 return true;
             case PlatformEventKind.PointerUp when platformEvent.Button == PointerButton.Middle:
-                if (tree.MiddleScrollRelease())
+                if (tree.MiddleScroll.Release())
                 {
                     EndMiddleScroll(ui);
                 }
@@ -597,7 +597,7 @@ public abstract partial class UiApp<TMsg>
 
     private void EndMiddleScroll(UiContext ui)
     {
-        Tree.MiddleScrollEnd();
+        Tree.MiddleScroll.End();
         _invalid = true; // the mark goes
         SyncCursor(ui, _pointerX, _pointerY);
     }
@@ -608,9 +608,9 @@ public abstract partial class UiApp<TMsg>
         int hit = ui.HitTest(x, y);
         bool arrow = Tree.DragActive || (ui.Snapshot is { } snapshot && Tree.OverScrollbar(hit, x, y, snapshot));
         PointerCursor cursor = arrow ? PointerCursor.Default : Tree.CursorAt(hit, ClickCursor);
-        if (Tree.MiddleScrolling)
+        if (Tree.MiddleScroll.Active)
         {
-            cursor = Tree.MiddleScrollAxes switch
+            cursor = Tree.MiddleScroll.Axes switch
             {
                 ScrollMode.Vertical => PointerCursor.ResizeVertical,
                 ScrollMode.Horizontal => PointerCursor.ResizeHorizontal,

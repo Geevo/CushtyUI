@@ -41,7 +41,7 @@ public abstract partial class UiApp<TMsg>
         }
 
         NoteInput(tree, in platformEvent);
-        if (tree.MiddleScrolling && MiddleScrollEvent(ui, tree, in platformEvent))
+        if (tree.MiddleScroll.Active && MiddleScrollEvent(ui, tree, in platformEvent))
         {
             return;
         }

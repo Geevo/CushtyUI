@@ -1130,7 +1130,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _lastAutoScroll = ui.Now;
             bool deliver = false;
             TMsg wheelMessage = default;
-            bool more = Tree.MiddleScrolling ? Tree.MiddleScrollStep(elapsed, ui.Now)
+            bool more = Tree.MiddleScroll.Active ? Tree.MiddleScrollStep(elapsed, ui.Now)
                 : Tree.DragActive ? Tree.DragAutoScroll(elapsed, ui.Now)
                 : Tree.RowBoxing ? Tree.RowBoxAutoScroll(elapsed, ui.Now)
                 : Tree.SelectionAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage);
@@ -1898,9 +1898,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     _tooltipAt, Tree.TooltipShortcut);
             }
 
-            if (Tree.MiddleScrolling)
+            if (Tree.MiddleScroll.Active)
             {
-                _ui.MiddleScrollMark(Tree.MiddleScrollOrigin, Tree.MiddleScrollAxes);
+                _ui.MiddleScrollMark(Tree.MiddleScroll.Origin, Tree.MiddleScroll.Axes);
             }
 
             Tree.Update(_ui, ui.Now, animate);
