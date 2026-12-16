@@ -14,9 +14,13 @@ public abstract class ControlState
     private bool _sent;
     private bool _redraw;
     private int _running; // hooks running: one may move the focus, which runs another
-    private int _node;
-    private IControlHost? _host;
     private int? _focusPart;
+
+    // The element tree and the element, while a hook runs.
+    internal IControlHost? Host { get; private set; }
+
+    internal int Node { get; private set; }
+
     private int _hovered = -1; // the element in it the pointer is over
 
     /// <summary>When <see cref="OnTimer"/> runs, on the window's clock; infinity, as at first, for never.</summary>
@@ -47,7 +51,7 @@ public abstract class ControlState
     protected int? HoveredPart { get; private set; }
 
     /// <summary>The first part that is open (<c>Expanded(true)</c>), or null: the title whose menu shows.</summary>
-    protected int? ExpandedPart => _host?.ExpandedPart(_node);
+    protected int? ExpandedPart => Host?.ExpandedPart(Node);
 
     /// <summary>From <see cref="OnClick"/>: a key or a screen reader clicked, not the pointer.</summary>
     protected bool ClickedByKey { get; private set; }
@@ -120,9 +124,10 @@ public abstract class ControlState
 
     /// <summary>
     /// A screen reader asked for the element in it that has <c>Expanded</c> to open or close. Return true if the
-    /// control did; otherwise it's clicked when that would change it.
+    /// control did; otherwise it's clicked when that would change it. <paramref name="part"/> is the part it is, or
+    /// is in; null for none.
     /// </summary>
-    protected virtual bool OnExpand(bool expand) => false;
+    protected virtual bool OnExpand(int? part, bool expand) => false;
 
     /// <summary>
     /// The element in it made with <c>ClickPart(part)</c> was pressed. Return true to take the press: the focus stays
@@ -195,7 +200,7 @@ public abstract class ControlState
     /// </summary>
     protected void Send<TMsg>(TMsg message) where TMsg : struct
     {
-        if (_host is not IControlHost<TMsg> host)
+        if (Host is not IControlHost<TMsg> host)
         {
             throw new InvalidOperationException(
                 $"A {typeof(TMsg).Name} can be sent only from a hook, in a window whose messages it is one of.");
@@ -207,13 +212,13 @@ public abstract class ControlState
     /// <summary>
     /// From a hook: scrolls the element made with <c>ClickPart(part)</c> into view, the focus staying where it is.
     /// </summary>
-    protected void RevealPart(int part) => _host?.RevealPart(_node, part);
+    protected void RevealPart(int part) => Host?.RevealPart(Node, part);
 
     /// <summary>From a hook: scrolls the control's virtual list so that <paramref name="row"/> shows.</summary>
-    protected void RevealRow(int row) => _host?.RevealRow(_node, row);
+    protected void RevealRow(int row) => Host?.RevealRow(Node, row);
 
     /// <summary>From a hook: the control's virtual list is at its top at once, its rows found anew.</summary>
-    protected void ScrollToTop() => _host?.ScrollToTop(_node);
+    protected void ScrollToTop() => Host?.ScrollToTop(Node);
 
     /// <summary>From a hook: describes the window again without a message.</summary>
     protected void Redraw() => _redraw = true;
@@ -221,7 +226,7 @@ public abstract class ControlState
     /// <summary>
     /// From a hook: moves the focus to the control's <c>MainPart()</c>, or to its element if it has none.
     /// </summary>
-    protected void FocusMainPart() => _host?.FocusMainPart(_node);
+    protected void FocusMainPart() => Host?.FocusMainPart(Node);
 
     /// <summary>
     /// From a hook: moves the focus to the element made with <c>ClickPart(part)</c>, once the window is described again
@@ -233,25 +238,25 @@ public abstract class ControlState
     /// From a hook: moves the focus to the next element in the control whose text starts with
     /// <paramref name="letter"/>, round from the last to the first: a letter typed in a menu.
     /// </summary>
-    protected void FocusLetter(char letter) => _host?.FocusLetter(_node, letter);
+    protected void FocusLetter(char letter) => Host?.FocusLetter(Node, letter);
 
     /// <summary>From a hook: clicks the element made with <c>ClickPart(part)</c>, as a key on it would.</summary>
-    protected void ClickOn(int part) => _host?.Click(_node, part);
+    protected void ClickOn(int part) => Host?.Click(Node, part);
 
     /// <summary>
     /// From a hook: sends the <c>OnDismiss</c> of the popup open in the element made with <c>ClickPart(part)</c>. False
     /// if there is none.
     /// </summary>
-    protected bool DismissPart(int part) => _host?.Dismiss(_node, part) ?? false;
+    protected bool DismissPart(int part) => Host?.Dismiss(Node, part) ?? false;
 
     /// <summary>
     /// The part after <paramref name="from"/> that can have the focus, or before it with a <paramref name="step"/> of
     /// -1; from null, the first, or the last. Null past the end.
     /// </summary>
-    protected int? PartAfter(int? from, int step) => _host?.PartAfter(_node, from, step);
+    protected int? PartAfter(int? from, int step) => Host?.PartAfter(Node, from, step);
 
     /// <summary>Whether a part is open (<c>Expanded</c>), or null for one that doesn't open.</summary>
-    protected bool? IsExpanded(int part) => _host?.IsExpanded(_node, part);
+    protected bool? IsExpanded(int part) => Host?.IsExpanded(Node, part);
 
     // As a new one, for another element.
     internal void Reset()
@@ -352,10 +357,10 @@ public abstract class ControlState
         End();
     }
 
-    internal bool FireExpand(IControlHost host, int node, bool expand)
+    internal bool FireExpand(IControlHost host, int node, int? part, bool expand)
     {
         Begin(host, node);
-        bool done = OnExpand(expand);
+        bool done = OnExpand(part, expand);
         End();
         return done;
     }
@@ -419,16 +424,16 @@ public abstract class ControlState
         End();
     }
 
-    private void Begin(IControlHost host, int node)
+    internal void Begin(IControlHost host, int node)
     {
         _running++;
-        _host = host;
-        _node = node;
+        Host = host;
+        Node = node;
         Now = host.Now;
     }
 
     // What the hooks asked for is done once the outermost is over.
-    private void End()
+    internal void End()
     {
         _running--;
         if (_running > 0)
@@ -439,14 +444,14 @@ public abstract class ControlState
         bool send = _sent;
         bool redraw = _redraw;
         _sent = _redraw = false;
-        IControlHost host = _host!;
-        _host = null;
+        IControlHost host = Host!;
+        Host = null;
         int? focusPart = _focusPart;
         _focusPart = null;
-        host.AfterHook(_node, send, redraw);
+        host.AfterHook(Node, send, redraw);
         if (focusPart is { } part)
         {
-            host.FocusPart(_node, part, afterRender: send || redraw);
+            host.FocusPart(Node, part, afterRender: send || redraw);
         }
     }
 }
@@ -479,6 +484,10 @@ internal interface IControlHost
     void RevealRow(int node, int row);
 
     void ScrollToTop(int node);
+
+    void MoveToRow(int node, int row, int cell, bool centred);
+
+    int RowsInView(int node);
 }
 
 internal interface IControlHost<TMsg> : IControlHost where TMsg : struct

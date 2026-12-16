@@ -222,7 +222,7 @@ internal sealed class RoomState : ControlState
         Redraw();
     }
 
-    protected override bool OnExpand(bool expand)
+    protected override bool OnExpand(int? part, bool expand)
     {
         IsOpen = expand;
         Redraw();

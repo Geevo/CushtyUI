@@ -539,7 +539,7 @@ internal sealed class PaletteCombo(PaletteState palette) : ComboState
     {
     }
 
-    protected override bool OnExpand(bool expand) => false;
+    protected override bool OnExpand(int? part, bool expand) => false;
 
     private protected override void TakePart(int part)
     {

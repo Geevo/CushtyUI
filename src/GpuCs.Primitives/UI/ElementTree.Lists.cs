@@ -12,26 +12,50 @@ public sealed partial class ElementTree<TMsg>
     // Focus a press put on a control (QuietFocus): it doesn't hold its row's ShowOnHover elements open.
     private bool _pressFocus;
 
-    private bool IsListContainer(int node) =>
-        _nodes[node].Part is ControlPart.Tree or ControlPart.TableBody && _controls[node] != null;
+    // Focus moved to a row by a press on it, not by a key.
+    private bool _pressingRow;
 
+    // The control whose rows this virtual list holds: the list itself, or what it's made right in.
+    private RowsState? RowsAt(int list)
+    {
+        if (!_nodes[list].Virtual)
+        {
+            return null;
+        }
+
+        int parent = _nodes[list].Parent;
+        return ControlAt(list) as RowsState ?? (parent >= 0 ? ControlAt(parent) as RowsState : null);
+    }
+
+    // The element with that control.
+    private int ControlOf(int list) => ControlAt(list) is RowsState ? list : _nodes[list].Parent;
+
+    private bool IsListContainer(int node) => RowsAt(node) != null;
+
+    // A row is made right in its list, and has its number.
     private bool IsListRow(int node) =>
-        _nodes[node].Part is ControlPart.TreeRow or ControlPart.TableRow && _controls[node] != null;
+        _nodes[node].HasInput
+            && _inputs[node].ClickPart != null
+            && _nodes[node].Parent is >= 0 and int list
+            && IsListContainer(list);
 
-    // The row the keyboard is on in a list: the tree's selection, the table's focus row.
-    private int CurrentRow(int list) => _controls[list] switch
+    // The list of rows the focus is on, on one of its rows and not a control in one, or -1.
+    private int FocusedList()
     {
-        TreeState tree => tree.Selected,
-        TableState table => table.FocusRow,
-        _ => -1,
-    };
+        if (_focused < 0 || _focused >= _highWater || !_nodes[_focused].Alive)
+        {
+            return -1;
+        }
 
-    private int RowCount(int list) => _controls[list] switch
-    {
-        TreeState tree => tree.Count,
-        TableState table => table.Count,
-        _ => 0,
-    };
+        if (IsListContainer(_focused))
+        {
+            return _focused;
+        }
+
+        return IsListRow(_focused) ? _nodes[_focused].Parent : -1;
+    }
+
+    private int RowOf(int node) => _inputs[node].ClickPart!.Value;
 
     // The realised element of a list's row, or -1.
     private int RowNode(int list, int row)
@@ -43,7 +67,7 @@ public sealed partial class ElementTree<TMsg>
 
         for (int child = _nodes[list].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_nodes[child].Alive && IsListRow(child) && _nodes[child].OptionIndex == row)
+            if (_nodes[child].Alive && _nodes[child].HasInput && _inputs[child].ClickPart == row)
             {
                 return child;
             }
@@ -66,46 +90,47 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    // The cell of a row shown for a column, by its place in the order the columns are shown, or -1.
-    private int CellOf(int row, TableState table, int column)
+    // The element at this place in a row, or -1.
+    private int CellAt(int row, int place)
     {
-        int place = table.ColumnOrder.IndexOf(column);
-        for (int child = _nodes[row].FirstChild; child >= 0 && place >= 0; child = _nodes[child].NextSibling)
+        int cell = place >= 0 ? _nodes[row].FirstChild : -1;
+        for (; cell >= 0 && place > 0; place--)
         {
-            if (place-- == 0)
-            {
-                return child;
-            }
+            cell = _nodes[cell].NextSibling;
         }
 
-        return -1;
+        return cell;
     }
 
-    private int ListOf(int node)
+    // Which of a row's elements this is, counted from 0; -1 for none.
+    private int PlaceInRow(int row, int cell)
     {
-        for (; node >= 0; node = _nodes[node].Parent)
+        if (cell < 0)
         {
-            if (IsListContainer(node))
-            {
-                return node;
-            }
+            return -1;
         }
 
-        return -1;
+        int place = 0;
+        for (int child = _nodes[row].FirstChild; child >= 0 && child != cell; child = _nodes[child].NextSibling)
+        {
+            place++;
+        }
+
+        return place;
     }
 
     // After an update: a list holding the focus for a row that is realised again gives it to the row; and a focused
-    // table row the app moved FocusRow from (a folder opened, its first row chosen) gives it to that row.
+    // row the app moved its list's current row from (a folder opened, its first row chosen) gives it to that row.
     private void RestoreListFocus()
     {
         if (_focused >= 0 && IsListRow(_focused))
         {
-            int list = ListOf(_focused);
-            if (list >= 0 && _controls[list] is TableState { FocusRow: >= 0 } table
-                && table.FocusRow != _nodes[_focused].OptionIndex)
+            int list = _nodes[_focused].Parent;
+            int current = RowsAt(list)!.RowNow;
+            if (current >= 0 && current != RowOf(_focused))
             {
                 int was = _focused;
-                int focusRow = RowNode(list, table.FocusRow);
+                int focusRow = RowNode(list, current);
                 _focused = focusRow >= 0 ? focusRow : list; // the list holds it until the row is realised
                 _semanticChanges++;
                 SyncPaint(was, interaction: false);
@@ -123,7 +148,7 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        int row = RowNode(_focused, CurrentRow(_focused));
+        int row = RowNode(_focused, RowsAt(_focused)!.RowNow);
         if (row < 0)
         {
             return;
@@ -184,27 +209,55 @@ public sealed partial class ElementTree<TMsg>
         Send(CompositorCommand.Reveal(list + 1, withMargin, _now, centred));
     }
 
+    void IControlHost.MoveToRow(int node, int row, int cell, bool centred)
+    {
+        int list = VirtualListIn(node);
+        if (list < 0)
+        {
+            return;
+        }
+
+        FocusRow(list, row, quiet: _pressingRow, centred);
+        int built = cell >= 0 ? RowNode(list, row) : -1;
+        if (built >= 0 && CellAt(built, cell) is >= 0 and int part)
+        {
+            RevealInScroller(part);
+        }
+
+        if (!_pressingRow)
+        {
+            HoldHover(list);
+        }
+    }
+
+    // How many rows fit in the list, the last cut off not counted.
+    int IControlHost.RowsInView(int node)
+    {
+        int list = VirtualListIn(node);
+        if (list < 0)
+        {
+            return 0;
+        }
+
+        ref Node rows = ref _nodes[list];
+        float view = rows.Rect.Height - rows.Layout.Padding.Vertical;
+        return (int)(view / MathF.Max(1, rows.VRowHeight + rows.Layout.Gap));
+    }
+
     /// <summary>
-    /// A left press on a tree or table: selects the row under it (Ctrl and Shift as in a file manager; a double click
-    /// activates), or opens or closes a tree row by its chevron. Returns true with the list's message if it took the
-    /// press.
+    /// A left press on a list of rows (<see cref="RowsState"/>): the list hears which row is under it, with Ctrl and
+    /// Shift and how quickly it follows others. Returns true with the row's message if the list took the press.
     /// </summary>
     public bool ListPointerDown(int hitVisualId, KeyModifiers modifiers, int clicks, double now, out TMsg message)
     {
         message = default;
         int node = NodeOf(hitVisualId);
-        int chevron = -1;
         int cell = -1;
         for (; node >= 0; cell = node, node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
             {
                 return false;
-            }
-
-            if (_nodes[node].Part == ControlPart.TreeChevron)
-            {
-                chevron = node;
             }
 
             if (IsListRow(node))
@@ -218,446 +271,54 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        if (node < 0 || _controls[node] is TableState { Selectable: false })
+        if (node < 0)
         {
             return false;
         }
 
         _now = now;
         LastCommands = 0;
-        PressRow(node, chevron >= 0, modifiers, clicks, out message, cell);
-        return true;
+        return PressRow(node, PlaceInRow(node, cell), modifiers, clicks, out message);
     }
 
-    // A press on a row (or its chevron, or one of its cells): selects, toggles or activates, and focuses the row
-    // without a ring.
-    private void PressRow(int node, bool chevron, KeyModifiers modifiers, int clicks, out TMsg message, int cell = -1)
+    // A press on a row or one of its cells, which its list may take: it then has the focus, without a ring.
+    private bool PressRow(int node, int cell, KeyModifiers modifiers, int clicks, out TMsg message)
     {
         int list = _nodes[node].Parent;
-        int row = _nodes[node].OptionIndex;
+        int row = RowOf(node);
         message = _clicks[node];
-        if (_controls[node] is TreeState tree)
+        _pressingRow = true;
+        bool taken = RowsAt(list)!.FireRowPress(this, ControlOf(list), row, cell, clicks, modifiers);
+        _pressingRow = false;
+        if (taken)
         {
-            TreeRow treeRow = (uint)row < (uint)tree.Count ? tree.Rows[row] : default;
-            if (chevron && treeRow.HasChildren)
-            {
-                tree.Ask(treeRow.Expanded ? TreeAction.Collapse : TreeAction.Expand, row);
-            }
-            else if (tree.OpenOnClick && treeRow.HasChildren)
-            {
-                tree.Selected = row;
-                tree.Ask(treeRow.Expanded ? TreeAction.Collapse : TreeAction.Expand, row); // every click, however quick
-            }
-            else
-            {
-                tree.Selected = row;
-                // The second click of a run activates; a third is a click again, not a second activation undoing it.
-                tree.Ask(clicks == 2 ? TreeAction.Activate : TreeAction.Select, row);
-            }
-        }
-        else if (_controls[node] is TableState table)
-        {
-            if (table.CellSelection)
-            {
-                // One cell, so one row: Ctrl and Shift add none.
-                modifiers = KeyModifiers.None;
-                table.FocusColumn = cell >= 0 ? ColumnOfCell(node, table, cell) : table.FocusColumn;
-            }
-
-            bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
-            bool shift = (modifiers & KeyModifiers.Shift) != 0;
-            bool second = clicks == 2; // its first click did the selecting; this one opens the row
-            if (shift && table.Anchor >= 0)
-            {
-                table.SelectRange(table.Anchor, row, add: ctrl);
-            }
-            else if (ctrl)
-            {
-                if (!second)
-                {
-                    table.Select(row, !table.IsSelected(row));
-                }
-
-                table.Anchor = row;
-            }
-            else
-            {
-                if (!(clicks >= 2 && table.IsSelected(row))) // a double click keeps a range it lands in
-                {
-                    table.ClearSelection();
-                    table.Select(row);
-                }
-
-                table.Anchor = row;
-            }
-
-            table.FocusRow = row;
-            table.Ask(second ? TableAction.Activate : TableAction.Select, row);
+            FocusRow(list, row, quiet: true);
         }
 
-        FocusRow(list, row, quiet: true);
-    }
-
-    // The column a row's cell is shown for: the cells are in the order the columns are shown.
-    private int ColumnOfCell(int row, TableState table, int cell)
-    {
-        int place = 0;
-        for (int child = _nodes[row].FirstChild; child >= 0 && child != cell; child = _nodes[child].NextSibling)
-        {
-            place++;
-        }
-
-        ReadOnlySpan<int> order = table.ColumnOrder;
-        return place < order.Length ? order[place] : table.FocusColumn;
+        return taken;
     }
 
     /// <summary>
-    /// Keys on a focused tree or table (see <see cref="Ui{TMsg}.TreeView"/> and <see cref="Ui{TMsg}.Table"/>). Returns
-    /// true if a list took the key; <paramref name="send"/> and its message when the app should hear about it.
+    /// Text typed with the focus on a list of rows that finds one by it (<see cref="RowsState.OnTyping"/>). True if the
+    /// list used it.
     /// </summary>
-    public bool ListKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)
+    public bool RowsTyped(ReadOnlySpan<char> text, double now)
     {
-        send = false;
-        message = default;
-        if (_focused < 0)
-        {
-            return false;
-        }
-
-        int list = -1;
-        if (IsListContainer(_focused))
-        {
-            list = _focused;
-        }
-        else if (IsListRow(_focused))
-        {
-            list = _nodes[_focused].Parent;
-        }
-
-        if (list < 0
-            || !IsListContainer(list)
-            || (modifiers & KeyModifiers.Alt) != 0
-            || _controls[list] is TableState { Selectable: false })
+        int list = text.IsEmpty ? -1 : TypingList();
+        if (list < 0)
         {
             return false;
         }
 
         _now = now;
         LastCommands = 0;
-        message = _clicks[list];
-        int count = RowCount(list);
-        int current = IsListRow(_focused) ? _nodes[_focused].OptionIndex : CurrentRow(list);
-        float view = _nodes[list].Rect.Height - _nodes[list].Layout.Padding.Vertical;
-        int page = Math.Max(1, (int)(view / MathF.Max(1, _nodes[list].VRowHeight + _nodes[list].Layout.Gap)) - 1);
-        int target;
-        switch (key)
-        {
-            case Keys.Up:
-                target = current < 0 ? count - 1 : current - 1;
-                break;
-            case Keys.Down:
-                target = current + 1;
-                break;
-            case Keys.Home:
-                target = 0;
-                break;
-            case Keys.End:
-                target = count - 1;
-                break;
-            case Keys.PageUp:
-                target = current - page;
-                break;
-            case Keys.PageDown:
-                target = current < 0 ? page : current + page;
-                break;
-            default:
-                return _controls[list] is TreeState tree ? TreeKey(list, tree, key, modifiers, ref send)
-                    : _controls[list] is TableState table && TableKey(list, table, key, modifiers, ref send);
-        }
-
-        if (count == 0 || (modifiers & KeyModifiers.Ctrl) != 0 && _controls[list] is TreeState)
-        {
-            return count == 0;
-        }
-
-        target = Math.Clamp(target, 0, count - 1);
-        if (_controls[list] is TreeState treeState)
-        {
-            send = treeState.Selected != target;
-            treeState.Selected = target;
-            treeState.Ask(TreeAction.Select, target);
-        }
-        else if (_controls[list] is TableState table)
-        {
-            if (table.CellSelection)
-            {
-                modifiers = KeyModifiers.None;
-                table.FocusColumn = table.FocusColumn >= 0 ? table.FocusColumn : table.FirstShownColumn;
-            }
-
-            bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
-            bool shift = (modifiers & KeyModifiers.Shift) != 0;
-            if (shift)
-            {
-                if (table.Anchor < 0)
-                {
-                    table.Anchor = Math.Max(0, current);
-                }
-
-                table.SelectRange(table.Anchor, target);
-            }
-            else if (!ctrl)
-            {
-                table.ClearSelection();
-                table.Select(target);
-                table.Anchor = target;
-            }
-
-            send = true;
-            table.FocusRow = target;
-            table.Ask(TableAction.Select, target);
-        }
-
-        FocusRow(list, target, quiet: false);
-        HoldHover(list);
-        return true;
+        return RowsAt(list)!.FireTyping(this, ControlOf(list), text);
     }
 
-    private bool TreeKey(int list, TreeState tree, int key, KeyModifiers modifiers, ref bool send)
+    private int TypingList()
     {
-        int current = IsListRow(_focused) ? _nodes[_focused].OptionIndex : tree.Selected;
-        bool valid = (uint)current < (uint)tree.Count;
-        TreeRow row = valid ? tree.Rows[current] : default;
-        switch (key)
-        {
-            case Keys.Right when valid:
-                if (row.HasChildren && !row.Expanded)
-                {
-                    tree.Ask(TreeAction.Expand, current);
-                    send = true;
-                }
-                else if (row.HasChildren && current + 1 < tree.Count && tree.Rows[current + 1].Depth > row.Depth)
-                {
-                    SelectTreeRow(list, tree, current + 1);
-                    send = true;
-                }
-
-                return true;
-            case Keys.Left when valid:
-                if (row.HasChildren && row.Expanded)
-                {
-                    tree.Ask(TreeAction.Collapse, current);
-                    send = true;
-                    return true;
-                }
-
-                for (int above = current - 1; above >= 0; above--)
-                {
-                    if (tree.Rows[above].Depth < row.Depth)
-                    {
-                        SelectTreeRow(list, tree, above);
-                        send = true;
-                        break;
-                    }
-                }
-
-                return true;
-            case Keys.Enter or Keys.KeypadEnter when valid:
-                tree.Ask(TreeAction.Activate, current);
-                send = true;
-                return true;
-            case Keys.Space when valid:
-                return true;
-        }
-
-        if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0
-            || key <= Keys.Space
-            || key >= 0x7F
-            || tree.Count == 0)
-        {
-            return false;
-        }
-        // Typing finds the next row whose label starts with what was typed (a pause of a second starts over).
-        char letter = char.ToLowerInvariant((char)key);
-        if (_now - tree.TypedAt > 1 || tree.TypedLength == tree.Typed.Length)
-        {
-            tree.TypedLength = 0;
-        }
-
-        tree.TypedAt = _now;
-        tree.Typed[tree.TypedLength++] = letter;
-        ReadOnlySpan<char> typed = tree.Typed.AsSpan(0, tree.TypedLength);
-        bool repeat = typed.Length > 1 && typed.IndexOfAnyExcept(typed[0]) < 0; // "aaa" cycles through the a's
-        int start = repeat || typed.Length == 1 ? current + 1 : Math.Max(0, current);
-        for (int offset = 0; offset < tree.Count; offset++)
-        {
-            int candidate = (start + offset) % tree.Count;
-            ReadOnlySpan<char> prefix = repeat ? typed[..1] : typed;
-            if (tree.Rows[candidate].Label.AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                if (candidate != current)
-                {
-                    SelectTreeRow(list, tree, candidate);
-                    send = true;
-                }
-
-                break;
-            }
-        }
-
-        return true;
-    }
-
-    private void SelectTreeRow(int list, TreeState tree, int row)
-    {
-        tree.Selected = row;
-        tree.Ask(TreeAction.Select, row);
-        FocusRow(list, row, quiet: false);
-    }
-
-    // The table with type-ahead the keyboard is on (the table or one of its rows focused), or -1.
-    private int TypeAheadList()
-    {
-        if (_focused < 0 || _focused >= _highWater || !_nodes[_focused].Alive)
-        {
-            return -1;
-        }
-
-        int list = IsListContainer(_focused) ? _focused
-            : IsListRow(_focused) ? _nodes[_focused].Parent
-            : -1;
-        bool takes = list >= 0
-            && !_nodes[list].Disabled
-            && _controls[list] is TableState { TypeAhead: not null, Selectable: true };
-        return takes ? list : -1;
-    }
-
-    /// <summary>
-    /// Text typed on a table with <see cref="TableState.TypeAhead"/>: selects the row whose name starts with what was
-    /// typed, focuses it and scrolls it into view, and shows the bubble. True if a table took it; the message, the
-    /// table's, when a row was chosen.
-    /// </summary>
-    public bool TableTyped(ReadOnlySpan<char> text, double now, out bool send, out TMsg message)
-    {
-        send = false;
-        message = default;
-        int list = TypeAheadList();
-        if (list < 0 || text.IsEmpty || _controls[list] is not TableState table)
-        {
-            return false;
-        }
-
-        // A space starts no name: it's the key that selects the focused row.
-        if (text.IsWhiteSpace() && !table.TypingAhead(now))
-        {
-            return false;
-        }
-
-        _now = now;
-        _renderRequested = true; // the bubble shows what was typed
-        int found = table.TypeAheadMatch(text, now);
-        if (found < 0)
-        {
-            return true;
-        }
-
-        message = _clicks[list];
-        send = true;
-        table.ClearSelection();
-        table.Select(found);
-        table.Anchor = found;
-        table.FocusRow = found;
-        table.Ask(TableAction.Select, found);
-        FocusRow(list, found, quiet: false, centred: true);
-        return true;
-    }
-
-    /// <summary>When the type-ahead bubble on the focused table goes, or +inf.</summary>
-    public double TypeAheadTimerDue
-    {
-        get
-        {
-            int list = TypeAheadList();
-            return list >= 0 && _controls[list] is TableState { TypedShown: true } table
-                ? table.TypedAt + TableState.TypeAheadSeconds
-                : double.PositiveInfinity;
-        }
-    }
-
-    /// <summary>Hides the type-ahead bubble a second after the last letter.</summary>
-    public void TypeAheadTimer(double now)
-    {
-        int list = TypeAheadList();
-        if (list >= 0 && _controls[list] is TableState { TypedShown: true } table && !table.TypingAhead(now))
-        {
-            table.TypedShown = false;
-            _renderRequested = true;
-        }
-    }
-
-    private bool TableKey(int list, TableState table, int key, KeyModifiers modifiers, ref bool send)
-    {
-        bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
-        int row = IsListRow(_focused) ? _nodes[_focused].OptionIndex : table.FocusRow;
-        switch (key)
-        {
-            case Keys.Left or Keys.Right when table.CellSelection && table.Columns.Length > 0 && table.Count > 0:
-                MoveCell(list, table, row, key == Keys.Left ? -1 : 1);
-                send = true;
-                return true;
-            case Keys.A when ctrl && table.CellSelection:
-                return true; // one cell is chosen at a time
-            case Keys.A when ctrl:
-                table.SelectAll();
-                table.Ask(TableAction.Select, row);
-                send = true;
-                return true;
-            case Keys.Space when (uint)row < (uint)table.Count && !table.TypingAhead(_now):
-                // One cell is chosen at a time, and its row with it: Space chooses it again rather than taking it off.
-                bool toggles = !table.CellSelection && (ctrl || table.SpaceToggles);
-                if (toggles)
-                {
-                    table.Select(row, !table.IsSelected(row));
-                }
-                else
-                {
-                    table.ClearSelection();
-                    table.Select(row);
-                }
-
-                table.Anchor = row;
-                table.Ask(TableAction.Select, row);
-                send = true;
-                return true;
-            case Keys.Enter or Keys.KeypadEnter when (uint)row < (uint)table.Count:
-                table.Ask(TableAction.Activate, row);
-                send = true;
-                return true;
-        }
-
-        return false;
-    }
-
-    // Left or Right in a table that selects cells: the cell beside, in the order the columns are shown, scrolled into
-    // view; its row is chosen if none was.
-    private void MoveCell(int list, TableState table, int row, int places)
-    {
-        row = Math.Clamp(row, 0, table.Count - 1);
-        table.FocusColumn = table.FocusColumn >= 0
-            ? table.ColumnBeside(table.FocusColumn, places)
-            : table.FirstShownColumn;
-        table.ClearSelection();
-        table.Select(row);
-        table.Anchor = row;
-        table.FocusRow = row;
-        table.Ask(TableAction.Select, row);
-        FocusRow(list, row, quiet: false);
-        int node = RowNode(list, row);
-        int cell = node >= 0 ? CellOf(node, table, table.FocusColumn) : -1;
-        if (cell >= 0)
-        {
-            RevealInScroller(cell);
-        }
+        int list = FocusedList();
+        return list >= 0 && !_nodes[list].Disabled && RowsAt(list)!.WantsTyping ? list : -1;
     }
 
     // Before a click's message: the control round it hears which part it was, and a sortable column's title sorts by

@@ -615,7 +615,7 @@ public sealed partial class ElementTree<TMsg>
             // A tree or table takes the focus on its current row; while that row is scrolled off and not realised,
             // the list holds the focus for it, as it does when a key moves there. Not scrolled: a ScrollToRow
             // beside this one decides what shows.
-            int row = RowNode(node, CurrentRow(node));
+            int row = RowNode(node, RowsAt(node)!.RowNow);
             node = row >= 0 ? row : node;
         }
         else if (node < 0 || !IsFocusable(node))
@@ -1063,33 +1063,11 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        // A tree's row with children opens and closes as Right and Left do on it.
-        if (_nodes[node].Part == ControlPart.TreeRow
-            && _controls[node] is TreeState tree
-            && (uint)_nodes[node].OptionIndex < (uint)tree.Count
-            && _nodes[node].Parent >= 0)
-        {
-            int row = _nodes[node].OptionIndex;
-            if (!tree.Rows[row].HasChildren)
-            {
-                return false;
-            }
-
-            if (tree.Rows[row].Expanded != expand)
-            {
-                tree.Ask(expand ? TreeAction.Expand : TreeAction.Collapse, row);
-                message = _clicks[_nodes[node].Parent];
-                deliver = true;
-            }
-
-            return true;
-        }
-
         bool expanded;
         if (_nodes[node].HasInput && _inputs[node].Expanded != 0)
         {
             int around = ControlAround(node);
-            if (around >= 0 && ControlAt(around)!.FireExpand(this, around, expand))
+            if (around >= 0 && ControlAt(around)!.FireExpand(this, around, PartOf(around, node), expand))
             {
                 return true;
             }
@@ -1122,15 +1100,14 @@ public sealed partial class ElementTree<TMsg>
         if (node < 0
             || _nodes[node].Disabled
             || !IsListRow(node)
-            || _controls[node] is not TableState { CellSelection: false, Selectable: true } table)
+            || !RowsAt(_nodes[node].Parent)!.AddsRows)
         {
             return false;
         }
 
-        if (table.IsSelected(_nodes[node].OptionIndex) != selected)
+        if (_nodes[node].Checked != selected)
         {
-            PressRow(node, chevron: false, KeyModifiers.Ctrl, clicks: 1, out message);
-            deliver = true;
+            deliver = PressRow(node, cell: -1, KeyModifiers.Ctrl, clicks: 1, out message);
         }
 
         return true;

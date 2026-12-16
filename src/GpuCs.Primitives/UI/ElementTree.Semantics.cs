@@ -114,10 +114,9 @@ public sealed partial class ElementTree<TMsg>
 
         if (node >= 0 && _nodes[node].Alive && _nodes[node].HasClick && !_nodes[node].Disabled)
         {
-            if (IsListRow(node))
+            // A list's row is selected, as a click selects it.
+            if (IsListRow(node) && PressRow(node, cell: -1, Platform.KeyModifiers.None, clicks: 1, out message))
             {
-                // Selects it, as a click does.
-                PressRow(node, chevron: false, Platform.KeyModifiers.None, clicks: 1, out message);
                 deliver = true;
                 return true;
             }
@@ -464,18 +463,6 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int level = node.Level;
-        if (node.Part == ControlPart.TreeRow
-            && _controls[index] is TreeState tree
-            && (uint)node.OptionIndex < (uint)tree.Count)
-        {
-            TreeRow row = tree.Rows[node.OptionIndex];
-            level = row.Depth + 1;
-            if (row.HasChildren)
-            {
-                state |= SemanticState.Expandable | (row.Expanded ? SemanticState.Expanded : 0);
-            }
-        }
-
         if (node.Modal && index == TopModal())
         {
             state |= SemanticState.Modal;

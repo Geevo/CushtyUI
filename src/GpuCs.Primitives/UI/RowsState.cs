@@ -1,0 +1,149 @@
+using GpuCs.Platform;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// A control that is a list of rows over the app's data, most of them not built: a file tree, a table. Give it to a
+/// virtual list (<c>Virtualize</c>, <c>RovingFocus(Roving.List)</c>), or to what the list is made right in, with
+/// <c>Control(state, message)</c>; and each row, made right in the list, has <c>ClickPart(row)</c>, a number from 0,
+/// and an <c>OnClick</c>. The list is then one Tab stop, at
+/// <see cref="CurrentRow"/>, and keeps the focus for a row that is scrolled out of sight until it comes back. A press
+/// on a row, not on a control in it, is <see cref="OnRowPress"/>. A key with the focus on a row comes to
+/// <c>OnUnusedKey</c>; one with the focus on a control in a row doesn't.
+/// </summary>
+public abstract class RowsState : ControlState
+{
+    private const double TypingPause = 1; // seconds after which a letter starts a new name
+
+    private readonly char[] _typed = new char[64];
+    private int _typedLength;
+    private double _typedAt = double.NegativeInfinity;
+
+    /// <summary>The row the keyboard is on, or -1 for none yet. The focus follows it when the app changes it.</summary>
+    protected abstract int CurrentRow { get; }
+
+    internal int RowNow => CurrentRow;
+
+    /// <summary>
+    /// Whether several rows can be selected, with Ctrl and a click adding one or taking it off: a screen reader then
+    /// does that too, by such a press.
+    /// </summary>
+    protected virtual bool SelectsMany => false;
+
+    internal bool AddsRows => SelectsMany;
+
+    /// <summary>
+    /// A row was pressed, or clicked by a screen reader. Return true for a press the list takes: the row has the
+    /// focus, without a ring, and its <c>OnClick</c> message is sent. False leaves it an ordinary press on the row.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <param name="cell">
+    /// Which of the elements in the row was pressed, or held what was, counted from 0; -1 for the row itself.
+    /// </param>
+    /// <param name="clicks">2 for the second press of a double click, 3 for the one after it.</param>
+    /// <param name="modifiers">The keys held.</param>
+    protected abstract bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers);
+
+    /// <summary>
+    /// Whether text typed with the focus on a row comes to <c>OnTyping</c>, as a name to find a row by. Plain keys
+    /// still come as keys first.
+    /// </summary>
+    protected virtual bool TakesTyping => false;
+
+    internal bool WantsTyping => TakesTyping;
+
+    /// <summary>What a row starts with, for <see cref="RowTyped"/> to find it by.</summary>
+    protected virtual string? TextOfRow(int row) => null;
+
+    /// <summary>
+    /// From a hook: moves the focus to a row and scrolls it into view, built or not, to the middle with
+    /// <paramref name="centred"/>; and <paramref name="cell"/> of it, counted from 0, if the row is built.
+    /// </summary>
+    protected void MoveToRow(int row, int cell = -1, bool centred = false) => Host?.MoveToRow(Node, row, cell, centred);
+
+    /// <summary>
+    /// Where a key goes in a list of <paramref name="count"/> rows, from the one it's on: a row up or down, a page, or
+    /// to either end. Null for a key that moves nowhere, -1 in a list of no rows.
+    /// </summary>
+    protected int? RowForKey(int key, int count)
+    {
+        int current = FocusedPart ?? CurrentRow;
+        int page = Math.Max(1, (Host?.RowsInView(Node) ?? 1) - 1);
+        int? row = key switch
+        {
+            Keys.Up => current < 0 ? count - 1 : current - 1,
+            Keys.Down => current + 1,
+            Keys.Home => 0,
+            Keys.End => count - 1,
+            Keys.PageUp => current - page,
+            Keys.PageDown => current < 0 ? page : current + page,
+            _ => null,
+        };
+        if (row is not { } target)
+        {
+            return null;
+        }
+
+        return count > 0 ? Math.Clamp(target, 0, count - 1) : -1;
+    }
+
+    /// <summary>What has been typed to find a row by, as of <see cref="RowTyped"/>.</summary>
+    protected ReadOnlySpan<char> TypedText => _typed.AsSpan(0, _typedLength);
+
+    /// <summary>Whether a letter typed now goes on with <see cref="TypedText"/> rather than starting anew.</summary>
+    protected bool StillTyping => _typedLength > 0 && Now - _typedAt <= TypingPause;
+
+    /// <summary>When <see cref="StillTyping"/> ends, or did.</summary>
+    protected double TypingEnds => _typedAt + TypingPause;
+
+    /// <summary>
+    /// From a hook: adds text to what was typed, or starts anew after a second without any, and finds the next of
+    /// <paramref name="count"/> rows whose <see cref="TextOfRow"/> starts with it, whatever its case, round from the
+    /// last to the first. The same letter again steps to the next row it starts. Null where none does.
+    /// </summary>
+    protected int? RowTyped(ReadOnlySpan<char> text, int count)
+    {
+        if (!StillTyping)
+        {
+            _typedLength = 0;
+        }
+
+        _typedAt = Now;
+        int room = Math.Min(text.Length, _typed.Length - _typedLength);
+        text[..room].CopyTo(_typed.AsSpan(_typedLength));
+        _typedLength += room;
+        ReadOnlySpan<char> prefix = TypedText;
+        if (prefix.IsEmpty)
+        {
+            return null;
+        }
+
+        bool repeats = prefix.Length > 1 && prefix.IndexOfAnyExcept(prefix[0]) < 0;
+        if (repeats)
+        {
+            prefix = prefix[..1];
+        }
+
+        // One letter steps past the row it's on; more go on with the name already found.
+        int current = FocusedPart ?? CurrentRow;
+        int from = prefix.Length == 1 ? current + 1 : Math.Max(0, current);
+        for (int step = 0; step < count; step++)
+        {
+            int row = (from + step) % count;
+            if (TextOfRow(row).AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return row;
+            }
+        }
+
+        return null;
+    }
+
+    internal bool FireRowPress(IControlHost host, int node, int row, int cell, int clicks, KeyModifiers modifiers)
+    {
+        Begin(host, node);
+        bool taken = OnRowPress(row, cell, clicks, modifiers);
+        End();
+        return taken;
+    }
+}

@@ -327,7 +327,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
         public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
         public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
-        public byte Level;                  // a heading's level, 1 to 6; 0 for none
+        public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
         public bool Masked;                 // a password's text: shown as dots, not copied
         public bool EscapeClears;           // a text field: Escape empties it before it leaves it
         public int LayoutVersion;           // a layout of the app's own: as it was when described
@@ -9191,7 +9191,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         if (_nodes[group].Roving == Roving.List)
         {
-            int current = RowNode(group, CurrentRow(group));
+            int current = RowsAt(group) is { } rows ? RowNode(group, rows.RowNow) : -1;
             if (current >= 0)
             {
                 return current;

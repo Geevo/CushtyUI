@@ -130,7 +130,7 @@ public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 /// <summary>Which part of a splitter, tree or table an element is.</summary>
 public enum ControlPart : byte
 {
-    None, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow, TableHeader,
+    None, Table, TableBody, Header, ColumnEdge, TableRow, TableHeader,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,
     // A link in read-only rich text: Control is the state it is in, OptionIndex where it starts.

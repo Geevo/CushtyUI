@@ -795,6 +795,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Level(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Level(int level)
+    {
+        _element.Level(level);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.HeadingLevel(byte)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HeadingLevel(byte level)

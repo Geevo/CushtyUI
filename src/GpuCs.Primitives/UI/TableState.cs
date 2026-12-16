@@ -1,3 +1,4 @@
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -82,7 +83,7 @@ public enum TableDensity : byte
 /// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
 /// sorts or filters, it decides what stays selected).
 /// </summary>
-public sealed class TableState
+public sealed class TableState : RowsState
 {
     private bool[] _selected = new bool[64];
 
@@ -232,65 +233,202 @@ public sealed class TableState
     /// </summary>
     public Func<int, string>? TypeAhead { get; set; }
 
-    /// <summary>How long after the last letter typed the next one starts a new name, and the bubble goes.</summary>
-    public const double TypeAheadSeconds = 1;
-
-    private readonly char[] _typed = new char[64];
-
     /// <summary>What has been typed on the table for type-ahead, while its bubble shows; empty otherwise.</summary>
-    public ReadOnlySpan<char> Typed => TypedShown ? _typed.AsSpan(0, TypedLength) : default;
-
-    internal int TypedLength;
-    internal double TypedAt = double.NegativeInfinity;
-    internal bool TypedShown;
+    public ReadOnlySpan<char> Typed => IsTypeAheadShown ? TypedText : default;
 
     /// <summary>Whether the type-ahead overlay bubble is currently visible.</summary>
-    public bool IsTypeAheadShown => TypedShown;
+    public bool IsTypeAheadShown { get; private set; }
 
-    // Whether a letter typed now carries on the name being typed.
-    internal bool TypingAhead(double now) => TypedLength > 0 && now - TypedAt <= TypeAheadSeconds;
+    protected override bool TakesTyping => TypeAhead != null && Selectable;
 
-    // Adds typed text to the prefix (a new one after a pause) and finds the row it names, or -1.
-    internal int TypeAheadMatch(ReadOnlySpan<char> text, double now)
+    protected override string? TextOfRow(int row) => TypeAhead?.Invoke(row);
+
+    protected override bool OnTyping(ReadOnlySpan<char> text)
     {
-        if (now - TypedAt > TypeAheadSeconds)
+        // A space starts no name: it's the key that selects the focused row.
+        if (text.IsWhiteSpace() && !StillTyping)
         {
-            TypedLength = 0;
+            return false;
         }
 
-        TypedAt = now;
-        int room = Math.Min(text.Length, _typed.Length - TypedLength);
-        text[..room].CopyTo(_typed.AsSpan(TypedLength));
-        TypedLength += room;
-        TypedShown = TypedLength > 0;
-        ReadOnlySpan<char> prefix = _typed.AsSpan(0, TypedLength);
-        if (TypeAhead is not { } name || Count == 0 || prefix.IsEmpty)
+        int? found = RowTyped(text, Count);
+        IsTypeAheadShown = !TypedText.IsEmpty;
+        Due = TypingEnds;
+        Redraw(); // the bubble shows what was typed
+        if (found is { } row)
         {
-            return -1;
+            SelectOnly(row);
+            FocusRow = row;
+            Ask(TableAction.Select, row);
+            Send();
+            MoveToRow(row, centred: true);
         }
 
-        int from = Math.Max(FocusRow, 0);
-        // "aaa" looks for the third name starting "a" from where the table was: one letter, a step on.
-        if (prefix.Length > 1 && prefix.IndexOfAnyExcept(prefix[0]) < 0)
+        return true;
+    }
+
+    // The bubble goes a second after the last letter.
+    protected override void OnTimer()
+    {
+        Due = double.PositiveInfinity;
+        if (IsTypeAheadShown)
         {
-            prefix = prefix[..1];
-            from++;
+            IsTypeAheadShown = false;
+            Redraw();
         }
-        else if (prefix.Length == 1 && FocusRow >= 0)
+    }
+
+    protected override int CurrentRow => FocusRow;
+
+    protected override bool SelectsMany => Selectable && !CellSelection;
+
+    // A press selects its row, Ctrl adds or takes it, Shift selects from the anchor to it, and a double click opens it.
+    protected override bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers)
+    {
+        if (!Selectable)
         {
-            from++; // a first letter steps past the row it's on, selected or not, as Explorer does
+            return false;
         }
 
-        for (int step = 0; step < Count; step++)
+        if (CellSelection)
         {
-            int row = (from + step) % Count;
-            if (name(row).AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            // One cell, so one row: Ctrl and Shift add none.
+            modifiers = KeyModifiers.None;
+            FocusColumn = (uint)cell < (uint)_order.Length ? _order[cell] : FocusColumn;
+        }
+
+        bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
+        bool shift = (modifiers & KeyModifiers.Shift) != 0;
+        bool second = clicks == 2; // its first click did the selecting; this one opens the row
+        if (shift && Anchor >= 0)
+        {
+            SelectRange(Anchor, row, add: ctrl);
+        }
+        else if (ctrl)
+        {
+            if (!second)
             {
-                return row;
+                Select(row, !IsSelected(row));
             }
+
+            Anchor = row;
+        }
+        else if (clicks >= 2 && IsSelected(row))
+        {
+            Anchor = row; // a double click keeps a range it lands in
+        }
+        else
+        {
+            SelectOnly(row);
         }
 
-        return -1;
+        FocusRow = row;
+        Ask(second ? TableAction.Activate : TableAction.Select, row);
+        return true;
+    }
+
+    protected override bool OnUnusedKey(int key, KeyModifiers modifiers)
+    {
+        if (!Selectable || (modifiers & KeyModifiers.Alt) != 0)
+        {
+            return false;
+        }
+
+        if (RowForKey(key, Count) is not { } target)
+        {
+            return RowKey(key, modifiers);
+        }
+
+        if (target < 0)
+        {
+            return true; // no rows
+        }
+
+        if (CellSelection)
+        {
+            modifiers = KeyModifiers.None;
+            FocusColumn = FocusColumn >= 0 ? FocusColumn : FirstShownColumn;
+        }
+
+        if ((modifiers & KeyModifiers.Shift) != 0)
+        {
+            if (Anchor < 0)
+            {
+                Anchor = Math.Max(0, FocusedPart ?? FocusRow);
+            }
+
+            SelectRange(Anchor, target);
+        }
+        else if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) == 0)
+        {
+            SelectOnly(target);
+        }
+
+        FocusRow = target;
+        Ask(TableAction.Select, target);
+        Send();
+        MoveToRow(target);
+        return true;
+    }
+
+    // A key that stays on the row: the cells beside, all of them, the row selected or opened.
+    private bool RowKey(int key, KeyModifiers modifiers)
+    {
+        bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
+        int row = FocusedPart ?? FocusRow;
+        switch (key)
+        {
+            case Keys.Left or Keys.Right when CellSelection && Columns.Length > 0 && Count > 0:
+                MoveCell(row, key == Keys.Left ? -1 : 1);
+                return true;
+            case Keys.A when ctrl && CellSelection:
+                return true; // one cell is chosen at a time
+            case Keys.A when ctrl:
+                SelectAll();
+                Ask(TableAction.Select, row);
+                Send();
+                return true;
+            case Keys.Space when (uint)row < (uint)Count && !StillTyping:
+                // One cell is chosen at a time, and its row with it: Space chooses it again rather than taking it off.
+                if (!CellSelection && (ctrl || SpaceToggles))
+                {
+                    Select(row, !IsSelected(row));
+                    Anchor = row;
+                }
+                else
+                {
+                    SelectOnly(row);
+                }
+
+                Ask(TableAction.Select, row);
+                Send();
+                return true;
+            case Keys.Enter or Keys.KeypadEnter when (uint)row < (uint)Count:
+                Ask(TableAction.Activate, row);
+                Send();
+                return true;
+        }
+
+        return false;
+    }
+
+    // The cell beside, in the order the columns are shown, scrolled into view; its row is chosen if none was.
+    private void MoveCell(int row, int places)
+    {
+        row = Math.Clamp(row, 0, Count - 1);
+        FocusColumn = FocusColumn >= 0 ? ColumnBeside(FocusColumn, places) : FirstShownColumn;
+        SelectOnly(row);
+        FocusRow = row;
+        Ask(TableAction.Select, row);
+        Send();
+        MoveToRow(row, cell: _order.AsSpan().IndexOf(FocusColumn));
+    }
+
+    private void SelectOnly(int row)
+    {
+        ClearSelection();
+        Select(row);
+        Anchor = row;
     }
 
     /// <summary>Each column's width in logical px, as the user left it.</summary>
@@ -421,7 +559,7 @@ public sealed class TableState
     public int FocusColumn { get; set; } = -1;
 
     // The column shown this many places from the given one's (in ColumnOrder), the last or first if past the end.
-    internal int ColumnBeside(int column, int places)
+    private int ColumnBeside(int column, int places)
     {
         if (_order.Length == 0)
         {
@@ -433,7 +571,7 @@ public sealed class TableState
     }
 
     // The column shown first, where a cell is first chosen; -1 in a table of no columns, which has no cells.
-    internal int FirstShownColumn => _order.Length > 0 ? _order[0] : -1;
+    private int FirstShownColumn => _order.Length > 0 ? _order[0] : -1;
 
     /// <summary>Where a Shift range starts.</summary>
     public int Anchor { get; set; } = -1;

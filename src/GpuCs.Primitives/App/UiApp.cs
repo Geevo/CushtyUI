@@ -1656,15 +1656,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 {
                     Dispatch(ui, typed);
                 }
-                // Or a table, choosing the row named by what's typed.
-                else if (platformEvent.Kind == PlatformEventKind.TextInput
-                    && tree.TableTyped(PlatformEvent.GetText(in platformEvent), ui.Now, out bool chose, out TMsg row))
+                // Or a list of rows, choosing the one named by what's typed.
+                else if (platformEvent.Kind == PlatformEventKind.TextInput)
                 {
-                    _invalid = true;
-                    if (chose)
-                    {
-                        Dispatch(ui, row);
-                    }
+                    tree.RowsTyped(PlatformEvent.GetText(in platformEvent), ui.Now);
                 }
 
                 break;
@@ -1787,19 +1782,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 break;
             case PlatformEventKind.KeyDown
                 when tree.UnusedKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
-                break;
-            case PlatformEventKind.KeyDown
-                when tree.ListKey(
-                    platformEvent.Key,
-                    platformEvent.Modifiers,
-                    ui.Now,
-                    out bool listed,
-                    out TMsg listKeyMessage):
-                if (listed)
-                {
-                    Dispatch(ui, listKeyMessage);
-                }
-
                 break;
             case PlatformEventKind.KeyDown
                 when tree.MenuKey(platformEvent.Key, (platformEvent.Modifiers & KeyModifiers.Shift) != 0, ui.Now):
@@ -2344,7 +2326,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         double due = Math.Min(Math.Min(_timerDue, _renderDue), Math.Min(InnerTimerDue, _tooltipDue));
         due = Math.Min(due, _touch.NextStep);
         due = Math.Min(due, _autoScrollAt);
-        due = Math.Min(due, Tree.TypeAheadTimerDue);
         return Math.Min(due, Math.Min(Tree.ControlTimerDue, Tree.SpellTimerDue));
     }
 
@@ -2412,11 +2393,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         if (ui.Now >= Tree.ControlTimerDue)
         {
             Tree.ControlTimer(ui.Now); // a control of the app's own: a toast timed out, a held stepper repeats
-        }
-
-        if (ui.Now >= Tree.TypeAheadTimerDue)
-        {
-            Tree.TypeAheadTimer(ui.Now); // the type-ahead bubble goes
         }
 
         if (ui.Now >= Tree.SpellTimerDue)

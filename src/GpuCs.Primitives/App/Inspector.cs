@@ -57,11 +57,9 @@ public sealed class Inspector : UiApp<InspectorMsg>
     public const int OpenDepth = 4;
 
     private readonly IInspected _target;
-    private readonly TreeState _tree = new() { OpenOnClick = false, Indent = 12 };
+    private readonly InspectorTree _tree = new();
     private readonly InspectorPanes _panes = new(380, 200, 240);
-    private TreeRow[] _rows = new TreeRow[256];
     private int[] _rowIds = new int[256];
-    private int _count;
     private readonly HashSet<int> _toggled = []; // opened past OpenDepth, or closed above it
     private int _selected = -1;
     private int _version = int.MinValue;
@@ -102,10 +100,10 @@ public sealed class Inspector : UiApp<InspectorMsg>
     public int Selected => _selected;
 
     /// <summary>The rows the tree shows now.</summary>
-    public int RowCount => _count;
+    public int RowCount => _tree.Count;
 
     /// <summary>The element ids of the rows, in order.</summary>
-    public ReadOnlySpan<int> RowIds => _rowIds.AsSpan(0, _count);
+    public ReadOnlySpan<int> RowIds => _rowIds.AsSpan(0, _tree.Count);
 
     /// <summary>What the details pane shows for the selected element, as name and value pairs.</summary>
     public IReadOnlyList<(string Name, string Value)> Details => _details;
@@ -250,7 +248,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
         IElementInspector elements = _target.Elements;
         _version = elements.InspectVersion;
         _stale = false;
-        _count = 0;
+        _tree.Count = 0;
         _matches = 0;
         int root = elements.InspectRoot;
         _elements = root >= 0 ? ElementInspection.Count(elements, root) : 0;
@@ -259,7 +257,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             Flatten(elements, root, null, null);
         }
 
-        _tree.Selected = Array.IndexOf(_rowIds, _selected, 0, _count);
+        _tree.Selected = Array.IndexOf(_rowIds, _selected, 0, _tree.Count);
         Describe(elements);
         if (_reveal && _tree.Selected >= 0)
         {
@@ -309,22 +307,17 @@ public sealed class Inspector : UiApp<InspectorMsg>
             folded = 0; // shown, not counted
         }
 
-        if (_count == _rows.Length)
+        if (_tree.Count == _tree.Rows.Length)
         {
-            Array.Resize(ref _rows, _count * 2);
-            Array.Resize(ref _rowIds, _count * 2);
+            Array.Resize(ref _tree.Rows, _tree.Count * 2);
+            Array.Resize(ref _rowIds, _tree.Count * 2);
         }
 
-        int row = _count++;
-        _rows[row] = new TreeRow(
-            RowLabel(in info),
-            info.Depth,
-            hasChildren,
-            open,
-            Id: id,
-            Detail: RowDetail(in info, aboveFile, aboveMember, folded));
+        int row = _tree.Count++;
+        string? detail = RowDetail(in info, aboveFile, aboveMember, folded);
+        _tree.Rows[row] = new InspectorRow(RowLabel(in info), detail, id, info.Depth, hasChildren, open);
         _rowIds[row] = id;
-        bool matches = filtering && Matches(in info, _rows[row].Detail);
+        bool matches = filtering && Matches(in info, _tree.Rows[row].Detail);
         if (matches)
         {
             _matches++;
@@ -349,13 +342,13 @@ public sealed class Inspector : UiApp<InspectorMsg>
         if (filtering && !childKept && !partsShown && !(matches && onlyParts))
         {
             // a match whose children don't: nothing to open, but a control's parts can still be
-            _rows[row] = _rows[row] with { HasChildren = false, Expanded = false };
+            _tree.Rows[row] = _tree.Rows[row] with { HasChildren = false, Open = false };
         }
 
         bool kept = !filtering || shown || matches || childKept;
         if (!kept)
         {
-            _count = row; // nothing here matches: its rows go
+            _tree.Count = row; // nothing here matches: its rows go
         }
 
         return kept;
@@ -686,9 +679,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
             {
                 using (Column().Id(1))
                 {
-                    TreeRenderer.Render(CurrentUi, _tree, _rows, _count, new InspectorMsg(InspectorAct.Tree))
-                        .Id("elements")
-                        .Label("Elements")
+                    _tree.Render(CurrentUi, new InspectorMsg(InspectorAct.Tree))
                         .OnPointerMove(_hover, new InspectorMsg(InspectorAct.Hover));
                 }
 
@@ -848,51 +839,47 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private void TreeChanged(UiContext ui)
     {
         int row = _tree.Target;
-        if (row < 0 || row >= _count)
+        if (row < 0 || row >= _tree.Count)
         {
             return;
         }
 
         int id = _rowIds[row];
-        switch (_tree.Action)
+        if (_tree.Opens is not { } open)
         {
-            case TreeAction.Expand or TreeAction.Collapse when !_showParts && OnlyParts(_target.Elements, id):
-                if (_tree.Action == TreeAction.Expand)
-                {
-                    _partsOpen.Add(id);
-                }
-                else
-                {
-                    _partsOpen.Remove(id);
-                    _pathParts.Remove(id);
-                }
-
-                Refresh();
-                break;
-            case TreeAction.Expand or TreeAction.Collapse:
-                if (_target.Elements.TryInspect(id, out ElementInfo info))
-                {
-                    bool open = _tree.Action == TreeAction.Expand;
-                    if (open == (info.Depth < OpenDepth))
-                    {
-                        _toggled.Remove(id);
-                    }
-                    else
-                    {
-                        _toggled.Add(id);
-                    }
-                }
-
-                Refresh();
-                break;
-            case TreeAction.Select or TreeAction.Activate:
-                _selected = id;
-                _status = null;
-                _target.Elements.Highlight(id);
-                Describe(_target.Elements);
-                ui.WakeWindows();
-                break;
+            _selected = id;
+            _status = null;
+            _target.Elements.Highlight(id);
+            Describe(_target.Elements);
+            ui.WakeWindows();
+            return;
         }
+
+        if (!_showParts && OnlyParts(_target.Elements, id))
+        {
+            if (open)
+            {
+                _partsOpen.Add(id);
+            }
+            else
+            {
+                _partsOpen.Remove(id);
+                _pathParts.Remove(id);
+            }
+        }
+        else if (_target.Elements.TryInspect(id, out ElementInfo info))
+        {
+            if (open == (info.Depth < OpenDepth))
+            {
+                _toggled.Remove(id);
+            }
+            else
+            {
+                _toggled.Add(id);
+            }
+        }
+
+        Refresh();
     }
 
     // Whether everything in id is a control's own part: it opens to them, not as its depth would have it.
@@ -913,9 +900,9 @@ public sealed class Inspector : UiApp<InspectorMsg>
     private void SelectFirstMatch(UiContext ui)
     {
         IElementInspector elements = _target.Elements;
-        for (int row = 0; row < _count; row++)
+        for (int row = 0; row < _tree.Count; row++)
         {
-            if (elements.TryInspect(_rowIds[row], out ElementInfo info) && Matches(in info, _rows[row].Detail))
+            if (elements.TryInspect(_rowIds[row], out ElementInfo info) && Matches(in info, _tree.Rows[row].Detail))
             {
                 Select(_rowIds[row]);
                 ui.WakeWindows();
@@ -937,8 +924,8 @@ public sealed class Inspector : UiApp<InspectorMsg>
         {
             const float ListPad = 4; // the tree's padding above its first row
             float y = _hover.Point.Y - ListPad + ScrollOffsetOf("elements").Y;
-            int row = (int)MathF.Floor(y / MathF.Max(1, _tree.RowHeight));
-            id = row >= 0 && row < _count ? _rowIds[row] : -1;
+            int row = (int)MathF.Floor(y / MathF.Max(1, InspectorTree.RowHeight));
+            id = row >= 0 && row < _tree.Count ? _rowIds[row] : -1;
         }
 
         if (id == _hovered)

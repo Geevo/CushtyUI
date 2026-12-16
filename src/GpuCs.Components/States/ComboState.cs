@@ -207,7 +207,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     }
 
     // A screen reader opens and closes the list, as Alt+Down and Alt+Up do.
-    protected override bool OnExpand(bool expand)
+    protected override bool OnExpand(int? part, bool expand)
     {
         if (IsOpen == expand)
         {
@@ -293,7 +293,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
         bool plain = IsPlain(modifiers);
         if ((modifiers & KeyModifiers.Alt) != 0 && key is Keys.Down or Keys.Up)
         {
-            return OnExpand(key == Keys.Down);
+            return OnExpand(null, key == Keys.Down);
         }
 
         if (plain && ListShows && MoveKey(key))

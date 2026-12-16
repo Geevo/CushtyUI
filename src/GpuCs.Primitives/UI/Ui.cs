@@ -151,7 +151,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
-    public byte Level;              // a heading's level, 1 to 6; 0 for none
+    public byte Level;              // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
     public int LayoutVersion;       // Layout(): the state's as it was described with (a change re-lays it out)
     public int Handlers;            // its clicks, drops and other messages: index + 1 in Ui.Handlers (0 = none)
@@ -3155,6 +3155,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         ArgumentNullException.ThrowIfNull(layout);
         In.Layout = layout;
         Desc.LayoutVersion = layout.Version;
+        return this;
+    }
+
+    /// <summary>
+    /// How deep the element is in what it belongs to, from 1, as a screen reader says it: a tree's row, a nested
+    /// reply. A heading's is its <see cref="HeadingLevel"/>.
+    /// </summary>
+    public Element<TMsg> Level(int level)
+    {
+        Desc.Level = (byte)Math.Clamp(level, 1, byte.MaxValue);
         return this;
     }
 

@@ -110,8 +110,7 @@ public sealed partial class ElementTree<TMsg>
         table.KeepForBox(); // what a Ctrl box adds to, before the press changes it
         if (row >= 0)
         {
-            PressRow(row, chevron: false, modifiers, clicks: 1, out message);
-            deliver = true;
+            deliver = PressRow(row, cell: -1, modifiers, clicks: 1, out message);
         }
         else
         {

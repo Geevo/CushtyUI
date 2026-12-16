@@ -344,11 +344,14 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         return -1;
     }
 
-    // Text typed or pasted into a field: the control round it may deal with it.
+    // Text typed or pasted into a field: the control round it may deal with it. A list of rows doesn't: a field in one
+    // of them is the row's own.
     private bool ControlTyping(int field, ReadOnlySpan<char> text)
     {
         int around = ControlAround(field);
-        return around >= 0 && ControlAt(around)!.FireTyping(this, around, text);
+        return around >= 0
+            && ControlAt(around) is not RowsState
+            && ControlAt(around)!.FireTyping(this, around, text);
     }
 
     // The text of a field was edited: the control round it hears.
@@ -589,7 +592,13 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         int from = popup >= 0 && !inPopup ? popup : _focused;
         for (int node = from; node >= 0; node = _nodes[node].Parent)
         {
-            if (ControlAt(node) is { } control && control.FireUnusedKey(this, node, key, modifiers))
+            ControlState? control = ControlAt(node);
+            if (control is RowsState && (FocusedList() is var list && (list < 0 || ControlOf(list) != node)))
+            {
+                control = null; // the focus is on something in a row
+            }
+
+            if (control != null && control.FireUnusedKey(this, node, key, modifiers))
             {
                 LastCommands = 0;
                 if (popup >= 0 && _focused != hadFocus)
