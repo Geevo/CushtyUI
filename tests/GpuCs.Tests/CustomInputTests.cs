@@ -228,6 +228,18 @@ public class CustomInputTests
         host.PointerUp(at.X + 40, at.Y);
         await Assert.That(app.Drags.Count).IsEqualTo(count);
 
+        // So does the window losing the focus, as to another app by Alt+Tab.
+        app.Drags.Clear();
+        host.PointerDown(at.X, at.Y);
+        host.PointerMove(at.X + 20, at.Y);
+        host.Settle();
+        host.SetWindowActive(false);
+        host.Settle();
+        await Assert.That(app.Drags[^1].Phase).IsEqualTo(DragPhase.Up);
+        await Assert.That(app.Drags[^1].Cancelled).IsTrue();
+        host.SetWindowActive(true);
+        host.PointerUp(at.X + 20, at.Y);
+
         // The wheel and a double click on the same element.
         host.Wheel(at.X, at.Y, 0, 40);
         await Assert.That(app.Wheel.Delta).IsEqualTo(new Vector2(0, 40));

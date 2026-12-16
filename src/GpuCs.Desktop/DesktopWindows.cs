@@ -247,7 +247,7 @@ internal sealed class DesktopWindows(
             window.SetParent(parent.Window, options.Modal);
         }
 
-        DesktopHost.ApplySize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
+        WindowEvents.Resize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         ui.SystemTheme = Sdl3Window.SystemTheme;
         Preferences?.ApplyTo(ui);

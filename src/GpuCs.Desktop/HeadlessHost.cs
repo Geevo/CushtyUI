@@ -495,7 +495,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             _renderer = RendererFactory.CreateOffscreen(options.Renderer, pixelWidth, pixelHeight);
         }
 
-        DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, options.Scale);
+        WindowEvents.Resize(Ui, pixelWidth, pixelHeight, options.Scale);
         Ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         Ui.SystemTheme = root != null ? root.Ui.SystemTheme : options.SystemTheme;
         Ui.TextScale = root != null ? root.Ui.TextScale : options.TextScale;
@@ -824,7 +824,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 _presentationPending = false;
             }
 
-            DesktopHost.Handle(_app, Ui, in platformEvent);
+            WindowEvents.Deliver(_app, Ui, in platformEvent);
         }
 
         AccessibilityBridge?.Pump();
@@ -852,7 +852,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         int pixelWidth = (int)MathF.Round(width * Ui.Scale);
         int pixelHeight = (int)MathF.Round(height * Ui.Scale);
-        DesktopHost.ApplySize(Ui, pixelWidth, pixelHeight, Ui.Scale);
+        WindowEvents.Resize(Ui, pixelWidth, pixelHeight, Ui.Scale);
         if (!WindowControls.IsMaximized)
         {
             WindowControls.RestoredBounds = WindowControls.RestoredBounds with

@@ -216,7 +216,7 @@ public static class DesktopHost
                     for (int i = 0; i < open.Count; i++)
                     {
                         open[i].HadEvents = true;
-                        Handle(open[i].App, open[i].Ui, in platformEvent);
+                        WindowEvents.Deliver(open[i].App, open[i].Ui, in platformEvent);
                     }
                 }
                 else if (target != null)
@@ -267,7 +267,7 @@ public static class DesktopHost
                     bool shown = sizeLoop && ShownAlready(in platformEvent, target.Render.PresentedPixelSize);
                     if (platformEvent.Kind != PlatformEventKind.WindowStateChanged && !shown)
                     {
-                        Handle(target.App, target.Ui, in platformEvent);
+                        WindowEvents.Deliver(target.App, target.Ui, in platformEvent);
                     }
 
                     if (stateChanged && platformEvent.Kind == PlatformEventKind.Activated)
@@ -282,7 +282,7 @@ public static class DesktopHost
                             Kind = PlatformEventKind.WindowStateChanged,
                             WindowId = platformEvent.WindowId,
                         };
-                        Handle(target.App, target.Ui, stateEvent);
+                        WindowEvents.Deliver(target.App, target.Ui, stateEvent);
                     }
                 }
 
@@ -314,7 +314,7 @@ public static class DesktopHost
                 DesktopWindow each = open[i];
                 while (!ui.QuitRequested && each.Ui.TryTakePostedEvent(out PlatformEvent posted))
                 {
-                    Handle(each.App, each.Ui, in posted);
+                    WindowEvents.Deliver(each.App, each.Ui, in posted);
                 }
             }
 
@@ -542,142 +542,9 @@ public static class DesktopHost
     private static readonly Action<DesktopWindow, PlatformEvent> PreferencesChangedHandler = (window, platformEvent) =>
     {
         window.HadEvents = true;
-        Handle(window.App, window.Ui, in platformEvent);
+        WindowEvents.Deliver(window.App, window.Ui, in platformEvent);
     };
 
-    internal static void Handle(AppBase app, UiContext ui, in PlatformEvent platformEvent)
-    {
-        if (platformEvent.Kind is not (PlatformEventKind.None or PlatformEventKind.DisplayChanged
-            or PlatformEventKind.Wake or PlatformEventKind.PresentationChanged))
-        {
-            ui.MarkActive();
-        }
-
-        switch (platformEvent.Kind)
-        {
-            case PlatformEventKind.None:
-            case PlatformEventKind.DisplayChanged:
-            case PlatformEventKind.Wake:
-                return;
-            case PlatformEventKind.Activated:
-            case PlatformEventKind.Deactivated:
-                // A frame of the window's own changes its shadow with focus, as the desktop's frames do.
-                ui.Send(CompositorCommand.WindowActive(platformEvent.Kind == PlatformEventKind.Activated, ui.Now));
-                // Back from another app, which may have installed a font: characters that had none may have one.
-                if (platformEvent.Kind == PlatformEventKind.Activated && ui.Shaper?.RefreshFonts() == true)
-                {
-                    app.OnEvent(ui, new PlatformEvent { Kind = PlatformEventKind.FontsChanged });
-                }
-
-                return;
-            case PlatformEventKind.Quit:
-                ui.Quit();
-                return;
-            case PlatformEventKind.CloseRequested:
-                if (ui.Blocked)
-                {
-                    // A dialog is open over it.
-                    ui.Window!.ModalChild?.Raise();
-                    return;
-                }
-
-                if (app.OnCloseRequested(ui))
-                {
-                    ui.CloseWindow();
-                }
-
-                return;
-            case PlatformEventKind.Resized:
-                {
-                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
-                    ApplySize(ui, platformEvent.Width, platformEvent.Height, platformEvent.Scale, platformEvent.Inset);
-                    ui.Send(CompositorCommand.WindowHidden(false, ui.Now)); // shown, restored or resized: visible
-                    app.OnResize(ui);
-                    if (GpuCs.Diagnostics.ResizeTrace.Enabled)
-                    {
-                        double took = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-                        GpuCs.Diagnostics.ResizeTrace.Log(
-                            "main",
-                            $"app resized to {platformEvent.Width}x{platformEvent.Height} in {took:F2} ms");
-                    }
-
-                    return;
-                }
-            case PlatformEventKind.Hidden:
-                ui.Send(CompositorCommand.WindowHidden(true, ui.Now)); // a spinner stops drawing frames
-                return;
-            case PlatformEventKind.Shown:
-                ui.Send(CompositorCommand.WindowHidden(false, ui.Now));
-                return;
-            case PlatformEventKind.Exposed:
-                ui.Send(CompositorCommand.WindowHidden(false, ui.Now));
-                // Re-sending the unchanged viewport marks the compositor dirty, so the render thread
-                // presents once; the renderer skips reconfiguring for an unchanged size.
-                int surfaceWidth = platformEvent.Width + (2 * platformEvent.Inset);
-                int surfaceHeight = platformEvent.Height + (2 * platformEvent.Inset);
-                ui.Send(CompositorCommand.Viewport(
-                    surfaceWidth,
-                    surfaceHeight,
-                    platformEvent.Scale,
-                    ui.Now,
-                    platformEvent.Inset));
-                if (GpuCs.Diagnostics.ResizeTrace.Enabled)
-                {
-                    GpuCs.Diagnostics.ResizeTrace.Log("main", "exposed: forcing a present");
-                }
-
-                return;
-            case PlatformEventKind.PresentationChanged:
-                app.OnEvent(ui, in platformEvent); // not user input: no latency stamp
-                return;
-            case PlatformEventKind.SystemThemeChanged:
-                ui.SystemTheme = platformEvent.SystemTheme;
-                app.OnEvent(ui, in platformEvent);
-                return;
-            case PlatformEventKind.WindowStateChanged:
-            case PlatformEventKind.SystemPreferencesChanged:
-                app.OnEvent(ui, in platformEvent); // not user input: no latency stamp
-                return;
-            default:
-                if (ui.Blocked && BlockedByModal(platformEvent.Kind))
-                {
-                    if (platformEvent.Kind == PlatformEventKind.PointerDown)
-                    {
-                        ui.Window!.ModalChild?.Raise();
-                    }
-
-                    return;
-                }
-
-                ui.BeginInput(platformEvent.Timestamp);
-                app.OnEvent(ui, in platformEvent);
-                ui.EndInput();
-                return;
-        }
-    }
-
-    /// <summary>
-    /// Input a window with a modal child open does not get (leaving, focus and size changes still arrive).
-    /// </summary>
-    internal static bool BlockedByModal(PlatformEventKind kind) => kind
-        is PlatformEventKind.PointerMove
-        or PlatformEventKind.PointerDown
-        or PlatformEventKind.PointerUp
-        or PlatformEventKind.Wheel
-        or PlatformEventKind.KeyDown
-        or PlatformEventKind.KeyUp
-        or PlatformEventKind.TextInput
-        or PlatformEventKind.TextEditing
-        or PlatformEventKind.DropBegin
-        or PlatformEventKind.DropPosition
-        or PlatformEventKind.DropFile
-        or PlatformEventKind.DropText
-        or PlatformEventKind.DropComplete;
-
-    /// <summary>
-    /// The window is <paramref name="pixelWidth"/> by <paramref name="pixelHeight"/>, its surface that and
-    /// <paramref name="inset"/> round it.
-    /// </summary>
     /// <summary>Whether a resize or expose is of the size the window's last frame already has.</summary>
     internal static bool ShownAlready(in PlatformEvent platformEvent, (int Width, int Height) presented)
     {
@@ -689,16 +556,6 @@ public static class DesktopHost
         int surfaceWidth = platformEvent.Width + (2 * platformEvent.Inset);
         int surfaceHeight = platformEvent.Height + (2 * platformEvent.Inset);
         return presented == (surfaceWidth, surfaceHeight);
-    }
-
-    internal static void ApplySize(UiContext ui, int pixelWidth, int pixelHeight, float scale, int inset = 0)
-    {
-        ui.Scale = scale;
-        ui.Width = pixelWidth / scale;
-        ui.Height = pixelHeight / scale;
-        int surfaceWidth = pixelWidth + (2 * inset);
-        int surfaceHeight = pixelHeight + (2 * inset);
-        ui.Send(CompositorCommand.Viewport(surfaceWidth, surfaceHeight, scale, ui.Now, inset));
     }
 
     private const double LoopWarmUpSeconds = 5;

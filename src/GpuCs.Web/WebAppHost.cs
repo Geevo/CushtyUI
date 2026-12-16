@@ -162,7 +162,7 @@ public sealed class WebAppHost : IDisposable
             _lastScrollVersion = _compositor.ScrollVersion;
             _snapshot.MarkCaughtUp();
             var presentationEvent = new PlatformEvent { Kind = PlatformEventKind.PresentationChanged };
-            _app.OnEvent(_ui, in presentationEvent);
+            WindowEvents.Deliver(_app, _ui, in presentationEvent);
             _app.OnEventsHandled(_ui);
             _ui.Commit();
             DrainCommands();
@@ -356,7 +356,7 @@ public sealed class WebAppHost : IDisposable
     public void OnSystemThemeChanged(bool darkMode)
     {
         SystemTheme theme = darkMode ? SystemTheme.Dark : SystemTheme.Light;
-        _ui.SystemTheme = theme;
+        _ui.SystemTheme = theme; // known before the app has started, too
         var ev = new PlatformEvent
         {
             Kind = PlatformEventKind.SystemThemeChanged,
@@ -400,7 +400,7 @@ public sealed class WebAppHost : IDisposable
         }
 
         _clock.Current = _bridge.NowSeconds();
-        _app.OnEvent(_ui, in platformEvent);
+        WindowEvents.Deliver(_app, _ui, in platformEvent);
         _app.OnEventsHandled(_ui);
         _ui.Commit();
         DrainCommands();
