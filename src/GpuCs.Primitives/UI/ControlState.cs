@@ -69,6 +69,13 @@ public abstract class ControlState
     protected virtual bool OnKey(int key, KeyModifiers modifiers) => false;
 
     /// <summary>
+    /// A key no one took, with the focus in the control or its popup open: not a text field, nor an <c>OnKey</c> or a
+    /// shortcut of the page's. It's where a control's keys belong when a page may want them for itself: the arrows on a
+    /// closed dropdown. Return true for one the control used.
+    /// </summary>
+    protected virtual bool OnUnusedKey(int key, KeyModifiers modifiers) => false;
+
+    /// <summary>
     /// Text was typed or pasted and is about to go into a text field in the control. Return true for text the control
     /// has dealt with, what's left of it put in the field or not: a comma that makes a chip of what's before it.
     /// </summary>
@@ -168,6 +175,11 @@ public abstract class ControlState
         host.Send(message);
     }
 
+    /// <summary>
+    /// From a hook: scrolls the element made with <c>ClickPart(part)</c> into view, the focus staying where it is.
+    /// </summary>
+    protected void RevealPart(int part) => _host?.RevealPart(_node, part);
+
     /// <summary>From a hook: scrolls the control's virtual list so that <paramref name="row"/> shows.</summary>
     protected void RevealRow(int row) => _host?.RevealRow(_node, row);
 
@@ -229,6 +241,14 @@ public abstract class ControlState
     {
         Begin(host, node);
         bool used = OnKey(key, modifiers);
+        End();
+        return used;
+    }
+
+    internal bool FireUnusedKey(IControlHost host, int node, int key, KeyModifiers modifiers)
+    {
+        Begin(host, node);
+        bool used = OnUnusedKey(key, modifiers);
         End();
         return used;
     }
@@ -364,6 +384,8 @@ internal interface IControlHost
     void FocusMainPart(int node);
 
     void FocusPart(int node, int part, bool afterRender);
+
+    void RevealPart(int node, int part);
 
     void RevealRow(int node, int row);
 

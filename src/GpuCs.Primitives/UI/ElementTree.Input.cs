@@ -1100,10 +1100,6 @@ public sealed partial class ElementTree<TMsg>
         {
             expanded = false;
         }
-        else if (_selects[node] is { } select && _nodes[node].SelectPart == SelectPart.Button)
-        {
-            expanded = select.IsOpen;
-        }
         else
         {
             return false;

@@ -242,7 +242,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Role Role;               // as described (None = worked out when the semantic tree is read)
         public bool Checked;
         public Roving Roving;
-        public SelectPart SelectPart;
         public int OptionIndex;
         public bool TabIndicator;       // a tab list's underline: placed under the selected tab by layout
         public bool Droplet;            // a tab list whose indicator covers the selected tab, as a segmented control's
@@ -460,7 +459,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private ImageSource?[] _tooltipImages = new ImageSource?[256];
     private float[] _tooltipImageSizes = new float[256];
-    private SelectState?[] _selects = new SelectState?[256];
     private object?[] _controls = new object?[256]; // a splitter's, tree's or table's state, on each of its parts
     private string?[] _labels = new string?[256];
     private SourceRef[] _sources = new SourceRef[256]; // the app's line that described each element (for the inspector)
@@ -1191,7 +1189,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _tooltips[index] = desc.Tooltip;
             _tooltipImages[index] = desc.TooltipImage;
             _tooltipImageSizes[index] = desc.TooltipImageSize;
-            _selects[index] = desc.Select;
             _controls[index] = desc.Control;
             node.Part = desc.Part;
             node.MainPart = desc.MainPart;
@@ -1211,7 +1208,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 MarkDirty(index);
             }
 
-            node.SelectPart = desc.SelectPart;
             if (!desc.TabIndicator)
             {
                 node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
@@ -1898,7 +1894,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _tooltipImages, size);
         Array.Resize(ref _tooltipImageSizes, size);
         Array.Resize(ref _inputs, size);
-        Array.Resize(ref _selects, size);
         Array.Resize(ref _controls, size);
         Array.Resize(ref _labels, size);
         Array.Resize(ref _sources, size);
@@ -1937,7 +1932,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltips[index] = null;
         _tooltipImages[index] = null;
         _inputs[index] = default;
-        _selects[index] = null;
         _controls[index] = null;
         _labels[index] = null;
         _sources[index] = default;
@@ -2318,7 +2312,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasInput = false;
         }
 
-        _selects[index] = null;
         _controls[index] = null;
         _images[index] = null;
         // what a removed element held goes with it, not when its slot is next taken
@@ -6146,7 +6139,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && !IsListContainer(node)
         && _nodes[node].Part == ControlPart.None
         && _nodes[node].MenuPart == MenuPart.None
-        && !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet)
+        && !(_nodes[node].HasInput && _inputs[node].NoPressFocus)
         && RovingGroupOf(node) is var group
         && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
 
@@ -6234,11 +6227,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (!_nodes[pressed].HasClick)
             {
                 return false;
-            }
-
-            if (_selects[pressed] != null)
-            {
-                return SelectClick(pressed, out message);
             }
 
             PrepareClick(pressed, byKey: false);
@@ -8399,11 +8387,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 _menuReturn[_menuDepth++] = switched ? title : _focused;
             }
 
-            if (_nodes[top].SelectPart == SelectPart.List)
-            {
-                SelectOpened(top);
-            }
-            else if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
+            if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
             {
                 ControlAt(control)!.FireOpened(this, control);
             }
@@ -9535,339 +9519,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return requested;
     }
 
-    // A click on a select's button toggles its list; on an option, picks it. Returns the select's message only
-    // when the value changed.
-    private bool SelectClick(int node, out TMsg message)
-    {
-        message = _clicks[node];
-        SelectState state = _selects[node]!;
-        switch (_nodes[node].SelectPart)
-        {
-            case SelectPart.Button:
-                state.IsOpen = !state.IsOpen;
-                state.OpenedByKey = false;
-                _renderRequested = true;
-                return false;
-            case SelectPart.Option:
-                return Pick(state, _nodes[node].OptionIndex);
-            default:
-                return false;
-        }
-    }
-
-    private bool Pick(SelectState state, int index)
-    {
-        state.IsOpen = false;
-        _renderRequested = true;
-        if (state.Selected == index)
-        {
-            return false;
-        }
-
-        state.Selected = index;
-        return true;
-    }
-
-    // The open select list on top, or -1.
-    private int OpenSelectList()
-    {
-        int top = TopDismissible();
-        return top >= 0 && _nodes[top].SelectPart == SelectPart.List && _selects[top] != null ? top : -1;
-    }
-
-    /// <summary>Escape: closes the open select list (focus goes back to its button). False if none is open.</summary>
-    public bool CloseSelect()
-    {
-        int list = OpenSelectList();
-        if (list < 0)
-        {
-            return false;
-        }
-
-        _selects[list]!.IsOpen = false;
-        _renderRequested = true;
-        FocusButtonFrom(list);
-        return true;
-    }
-
-    // A list closing with focus inside it (the keyboard was used in it) hands focus to its select's button, even
-    // when the pointer opened it and nothing had focus before.
-    private void FocusButtonFrom(int list)
-    {
-        if (_focused < 0 || !IsInside(_focused, list))
-        {
-            return;
-        }
-
-        for (int node = _nodes[list].Parent; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].SelectPart == SelectPart.Button)
-            {
-                SetFocus(node);
-                return;
-            }
-        }
-    }
-
     /// <summary>
-    /// A press on <paramref name="hitVisualId"/> while a select's list is open: outside the list (its button
-    /// included) it closes the list, and the press goes no further.
+    /// A press on <paramref name="hitVisualId"/> while a control's popup is open (a select's list): outside the popup,
+    /// the control included, it closes it, and the press goes no further.
     /// </summary>
-    public bool CloseSelectOutside(int hitVisualId)
+    public bool PressedOutsideControl(int hitVisualId)
     {
         PressOutsideControls(hitVisualId);
-        if (DismissControlOutside(hitVisualId))
-        {
-            return true;
-        }
-
-        int list = OpenSelectList();
-        if (list < 0)
-        {
-            return false;
-        }
-
-        for (int node = NodeOf(hitVisualId); node >= 0; node = _nodes[node].Parent)
-        {
-            if (node == list)
-            {
-                return false;
-            }
-        }
-
-        _selects[list]!.IsOpen = false;
-        _renderRequested = true;
-        return true;
-    }
-
-    // A list just opened: the selected option is brought into view, and focused when the keyboard opened it.
-    private void SelectOpened(int list)
-    {
-        SelectState state = _selects[list]!;
-        int option = FindOption(list, state.Selected);
-        if (option < 0 || !IsFocusable(option))
-        {
-            option = MenuFirst(list);
-        }
-
-        if (option < 0)
-        {
-            return;
-        }
-
-        if (state.OpenedByKey)
-        {
-            SetFocus(option);
-        }
-        else
-        {
-            RevealInScroller(option);
-        }
-    }
-
-    private int MenuFirst(int menu)
-    {
-        int end = NextOutside(menu);
-        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
-        {
-            if (IsFocusable(node))
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
-    private int FindOption(int list, int index)
-    {
-        int end = NextOutside(list);
-        for (int node = _nodes[list].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
-        {
-            if (_nodes[node].SelectPart == SelectPart.Option && _nodes[node].OptionIndex == index)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    /// Keys for selects. On a closed select's button: Space, Enter, Alt+Down or Alt+Up open its list; Up, Down,
-    /// Home and End change the value (<paramref name="picked"/> and the select's message). While a list is open:
-    /// Enter or Space picks the focused option, Alt+Up closes, and typing the start of a label moves to it; the
-    /// arrows, Home and End are the menu keys. Returns true when the key was used.
-    /// </summary>
-    public bool SelectKey(int key, KeyModifiers modifiers, double now, out bool picked, out TMsg message)
-    {
-        picked = false;
-        message = default;
-        _now = now;
-        bool alt = (modifiers & KeyModifiers.Alt) != 0;
-        bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
-        int list = OpenSelectList();
-        if (list >= 0)
-        {
-            LastCommands = 0;
-            SelectState selectState = _selects[list]!;
-            bool onOption = _focused >= 0
-                && IsInside(_focused, list)
-                && _nodes[_focused].SelectPart == SelectPart.Option;
-            if (key is Keys.Enter or Keys.Space && plain)
-            {
-                if (!onOption)
-                {
-                    return CloseSelect();
-                }
-
-                TMsg changed = _clicks[_focused];
-                picked = Pick(selectState, _nodes[_focused].OptionIndex);
-                message = changed;
-                FocusButtonFrom(list);
-                return true;
-            }
-
-            if (key == Keys.Up && alt)
-            {
-                return CloseSelect();
-            }
-            // Opened with the mouse, nothing in the list has focus yet: Up and Down move from the value, as they
-            // would had it been opened with the keyboard.
-            if (!onOption && plain && key is Keys.Down or Keys.Up)
-            {
-                int to = NextEnabled(selectState.Options, selectState.Selected, key == Keys.Down ? +1 : -1);
-                int node = FindOption(list, to >= 0 ? to : selectState.Selected);
-                if (node >= 0)
-                {
-                    SetFocus(node);
-                }
-
-                return true;
-            }
-
-            if (plain && key is > 0x20 and < 0x7F)
-            {
-                return TypeAhead(list, selectState, (char)key, now); // printable keys are ASCII codes
-            }
-
-            return false;
-        }
-
-        if (_focused < 0
-            || _selects[_focused] is not { } state
-            || _nodes[_focused].SelectPart != SelectPart.Button
-            || _nodes[_focused].Disabled)
-        {
-            return false;
-        }
-
-        LastCommands = 0;
-        if ((key is Keys.Enter or Keys.Space && plain) || (alt && key is Keys.Down or Keys.Up))
-        {
-            state.IsOpen = true;
-            state.OpenedByKey = true;
-            _renderRequested = true;
-            return true;
-        }
-
-        if (!plain)
-        {
-            return false;
-        }
-
-        SelectOption[] options = state.Options;
-        int target;
-        switch (key)
-        {
-            case Keys.Down:
-                target = NextEnabled(options, state.Selected, +1);
-                break;
-            case Keys.Up:
-                target = NextEnabled(options, state.Selected, -1);
-                break;
-            case Keys.Home:
-                target = NextEnabled(options, -1, +1);
-                break;
-            case Keys.End:
-                target = NextEnabled(options, options.Length, -1);
-                break;
-            default:
-                return false;
-        }
-
-        if (target < 0 || target == state.Selected)
-        {
-            return true;
-        }
-
-        state.Selected = target;
-        picked = true;
-        message = _clicks[_focused];
-        return true;
-    }
-
-    private static int NextEnabled(SelectOption[] options, int from, int step)
-    {
-        for (int i = from + step; i >= 0 && i < options.Length; i += step)
-        {
-            if (!options[i].Disabled)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    // Typing in an open list moves to the next option whose label starts with what was typed in the last second.
-    // The same letter again cycles through the options starting with it.
-    private bool TypeAhead(int list, SelectState state, char letter, double now)
-    {
-        if (now - state.TypedAt > 1 || state.TypedLength == state.Typed.Length)
-        {
-            state.TypedLength = 0;
-        }
-
-        state.TypedAt = now;
-        state.Typed[state.TypedLength++] = letter;
-        ReadOnlySpan<char> typed = state.Typed.AsSpan(0, state.TypedLength);
-        bool repeated = true;
-        for (int i = 1; i < typed.Length; i++)
-        {
-            repeated &= char.ToLowerInvariant(typed[i]) == char.ToLowerInvariant(typed[0]);
-        }
-
-        if (repeated)
-        {
-            typed = typed[..1];
-        }
-
-        SelectOption[] options = state.Options;
-        bool onOption = _focused >= 0
-            && IsInside(_focused, list)
-            && _nodes[_focused].SelectPart == SelectPart.Option;
-        int current = onOption ? _nodes[_focused].OptionIndex : state.Selected;
-        int start = repeated ? current + 1 : current;
-        for (int step = 0; step < options.Length; step++)
-        {
-            int option = (((start + step) % options.Length) + options.Length) % options.Length;
-            if (options[option].Disabled
-                || !options[option].Label.AsSpan().StartsWith(typed, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            int node = FindOption(list, option);
-            if (node >= 0)
-            {
-                SetFocus(node);
-            }
-
-            break;
-        }
-
-        return true;
+        return DismissControlOutside(hitVisualId);
     }
 
     // Roving groups (radio groups, tab lists) ----------------------------------------------------

@@ -231,6 +231,7 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder)
             .Control(state, changed)
             .OnClick()
+            .FocusOnPress(false)
             .ClickPart(DateState.FieldPart)
             .Value(state)
             .Expanded(state.IsOpen);
@@ -347,6 +348,7 @@ public static partial class UiComponents
             .HoverFill(theme.Hover)
             .PressedFill(theme.Pressed)
             .OnClick()
+            .FocusOnPress(false)
             .ClickPart(part);
         if (!enabled)
         {
@@ -389,6 +391,7 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder)
             .Control(state, changed)
             .OnClick()
+            .FocusOnPress(false)
             .ClickPart(ColorState.FieldPart)
             .Value(state)
             .Expanded(state.IsOpen);

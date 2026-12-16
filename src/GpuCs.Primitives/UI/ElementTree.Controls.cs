@@ -130,6 +130,14 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     void IControlHost<TMsg>.Send(TMsg message) => QueueMessage(message);
 
+    void IControlHost.RevealPart(int node, int part)
+    {
+        if (PartIn(node, part) is >= 0 and int found)
+        {
+            RevealInScroller(found);
+        }
+    }
+
     void IControlHost.RevealRow(int node, int row)
     {
         int list = VirtualListIn(node);
@@ -223,15 +231,25 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     private void FocusPartIn(int control, int part)
     {
+        if (PartIn(control, part) is >= 0 and int node)
+        {
+            SetFocus(node);
+        }
+    }
+
+    // The element of a control made with this ClickPart, if it can have the focus, or -1.
+    private int PartIn(int control, int part)
+    {
         int end = NextOutside(control);
         for (int node = control; node >= 0 && node != end; node = NextPreOrder(node))
         {
             if (_nodes[node].HasInput && _inputs[node].ClickPart == part && IsFocusable(node))
             {
-                SetFocus(node);
-                return;
+                return node;
             }
         }
+
+        return -1;
     }
 
     // The part of a control the focus is on or in. The control itself can be one, a field with a popup, only while it
@@ -345,6 +363,43 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         {
             LastCommands = 0;
             FocusNextWithin(popup, NextOutside(popup), (modifiers & KeyModifiers.Shift) != 0);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A key nothing took, for the controls round the focus, or round the open popup of one, the nearest first
+    /// (<see cref="ControlState.OnUnusedKey"/>). Returns true if one used it.
+    /// </summary>
+    public bool UnusedKey(int key, KeyModifiers modifiers, double now)
+    {
+        int popup = OpenControlPopup();
+        bool focused = _focused >= 0 && _nodes[_focused].Alive && !_nodes[_focused].Disabled;
+        bool inPopup = popup >= 0 && focused && IsInside(_focused, popup);
+        int from = popup >= 0 && !inPopup ? popup : _focused;
+        if (popup < 0 && !focused)
+        {
+            return false;
+        }
+
+        _now = now;
+        int hadFocus = _focused;
+        for (int node = ControlAround(from); node >= 0; node = ControlAround(_nodes[node].Parent))
+        {
+            if (!ControlAt(node)!.FireUnusedKey(this, node, key, modifiers))
+            {
+                continue;
+            }
+
+            LastCommands = 0;
+            if (popup >= 0 && _focused != hadFocus)
+            {
+                HoldHover(popup);
+                Navigated();
+            }
+
             return true;
         }
 

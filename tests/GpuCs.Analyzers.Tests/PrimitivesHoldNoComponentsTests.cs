@@ -18,11 +18,9 @@ public class PrimitivesHoldNoComponentsTests
         "RichText", "RichBlock", "RichLink", "ColumnTitles", "ActiveCell",
     ];
 
-    private static readonly string[] SelectPartsLeft = ["Button", "List", "Option"];
-
     private static readonly string[] MenuPartsLeft = ["Bar", "Title", "Menu", "Item", "Sub", "Heading"];
 
-    private static readonly string[] StatesLeft = ["SelectState", "TableState", "TreeState"];
+    private static readonly string[] StatesLeft = ["TableState", "TreeState"];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
     private static readonly string[] GeneralStates =
@@ -33,16 +31,10 @@ public class PrimitivesHoldNoComponentsTests
 
     [Test]
     [Arguments("ControlPart")]
-    [Arguments("SelectPart")]
     [Arguments("MenuPart")]
     public async Task NoComponentsPartIsAdded(string name)
     {
-        string[] left = name switch
-        {
-            "SelectPart" => SelectPartsLeft,
-            "MenuPart" => MenuPartsLeft,
-            _ => PartsLeft,
-        };
+        string[] left = name == "MenuPart" ? MenuPartsLeft : PartsLeft;
         var parts = Declared<EnumDeclarationSyntax>()
             .Where(declared => declared.Identifier.ValueText == name)
             .SelectMany(declared => declared.Members)

@@ -291,8 +291,63 @@ internal sealed class RoomApp : UiApp<ControlMsg>
     protected override void Update(UiContext ctx, ControlMsg msg) => Sent.Add(msg);
 }
 
+// Up and Down turn it, where the page hasn't bound them.
+internal sealed class DialState : ControlState
+{
+    public int Turned { get; private set; }
+
+    protected override bool OnUnusedKey(int key, KeyModifiers modifiers)
+    {
+        if (key is not (Keys.Up or Keys.Down))
+        {
+            return false;
+        }
+
+        Turned += key == Keys.Up ? 1 : -1;
+        return true;
+    }
+}
+
+internal sealed class DialApp : UiApp<ControlMsg>
+{
+    public readonly DialState Dial = new();
+    public int Downs;
+
+    protected override void Render()
+    {
+        using (Column(id: 1).Pad(20).OnKey(Keys.Down, new ControlMsg(1)))
+        {
+            Box(id: "dial", role: Role.Button, label: "Dial")
+                .Size(60, 60)
+                .Control(Dial, default)
+                .OnClick()
+                .FocusOnPress(false);
+        }
+    }
+
+    protected override void Update(UiContext ctx, ControlMsg msg) => Downs++;
+}
+
 public class OwnFieldTests
 {
+    [Test]
+    public async Task AControlHasTheKeysThePageLeaves()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DialApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Dial", Role.Button);
+        await Assert.That(host.Find("Dial", Role.Button).Is(SemanticState.Focused)).IsFalse();
+
+        host.Focus("Dial", Role.Button);
+        host.Key(Keys.Up);
+        host.Key(Keys.Down); // the page's
+        host.Settle();
+        await Assert.That(app.Dial.Turned).IsEqualTo(1);
+        await Assert.That(app.Downs).IsEqualTo(1);
+    }
+
     [Test]
     public async Task AControlFindsInAListOfItsOwnAsItIsTypedIn()
     {

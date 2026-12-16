@@ -86,9 +86,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public string? Tooltip;
     public ImageSource? TooltipImage;
     public float TooltipImageSize;
-    public SelectState? Select;     // a Select's button, list or option (SelectPart says which); Click holds its
-                                    // message
-    public SelectPart SelectPart;
     public int OptionIndex;
     public Role Role;               // explicit or set by a control builder; None = worked out by the tree
     public bool Checked;            // a checkbox or switch that is on, a radio or tab that is selected
@@ -3092,16 +3089,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Marks which part of a select dropdown this element plays.</summary>
-    public Element<TMsg> SelectRole(SelectPart part, SelectState state, int optionIndex = 0)
-    {
-        ref ElementDesc<TMsg> desc = ref Desc;
-        desc.SelectPart = part;
-        desc.Select = state;
-        desc.OptionIndex = optionIndex;
-        return this;
-    }
-
     /// <summary>
     /// An object a control puts on an element of its own to know it by while the window is described: read back from
     /// the element (<see cref="TagObject"/>) or, by what is made in it, from <see cref="Ui{TMsg}.Parent"/>.
@@ -4137,6 +4124,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         In.Focusable = focusable;
         In.Unfocusable = !focusable;
+        return this;
+    }
+
+    /// <summary>
+    /// Whether a press gives this element the focus, as it does a button. Off, a press leaves nothing with the focus,
+    /// and Tab still reaches it: a field whose popup has the keys once it's open.
+    /// </summary>
+    public Element<TMsg> FocusOnPress(bool takes = true)
+    {
+        In.NoPressFocus = !takes;
         return this;
     }
 

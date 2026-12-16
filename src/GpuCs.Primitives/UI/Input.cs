@@ -288,6 +288,7 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public TMsg ControlMessage;
     public int? ClickPart;           // what a click on it tells the control round it
     public bool ClickIsQuiet;        // a click is for the control only: no message
+    public bool NoPressFocus;        // a press leaves nothing with the focus
     public KeyChord FocusKey;        // moves the focus into it from anywhere in the window
     public bool FocusesLast;         // into the last of its children that takes it, not the first
 

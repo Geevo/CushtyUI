@@ -114,17 +114,6 @@ public sealed partial class ElementTree<TMsg>
 
         if (node >= 0 && _nodes[node].Alive && _nodes[node].HasClick && !_nodes[node].Disabled)
         {
-            if (_selects[node] is { } select)
-            {
-                deliver = SelectClick(node, out message);
-                if (select.IsOpen)
-                {
-                    select.OpenedByKey = true;
-                }
-
-                return true;
-            }
-
             if (IsListRow(node))
             {
                 // Selects it, as a click does.
@@ -664,15 +653,6 @@ public sealed partial class ElementTree<TMsg>
             else
             {
                 value = MathF.Round(node.Progress, 3).ToString("0.###", CultureInfo.InvariantCulture);
-            }
-        }
-        else if (_selects[index] is { } select && node.SelectPart == SelectPart.Button)
-        {
-            value = (uint)select.Selected < (uint)select.Options.Length ? select.Options[select.Selected].Label : "";
-            state |= SemanticState.Expandable;
-            if (select.IsOpen)
-            {
-                state |= SemanticState.Expanded;
             }
         }
         else if (node.SelB > node.SelA && _texts[index] is { } selected)

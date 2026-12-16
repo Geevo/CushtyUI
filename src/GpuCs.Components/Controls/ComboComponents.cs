@@ -58,8 +58,11 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder)
-            .OnClick(changed)
-            .SelectRole(SelectPart.Button, state);
+            .Control(state, changed)
+            .OnClick()
+            .ClickPart(SelectState.ButtonPart)
+            .Value(state)
+            .Expanded(state.IsOpen);
         using (ui.Open(button))
         {
             ui.Text((uint)selected < (uint)options.Length ? options[selected].Label : "", id: 1).Grow().Ellipsis();
@@ -68,13 +71,12 @@ public static partial class UiComponents
             {
                 using (ui.Popup(id: 3, role: Role.ListBox)
                     .Pad(0)
-                    .OnDismiss(default)
-                    .SelectRole(SelectPart.List, state))
+                    .ControlPopup())
                 using (ui.Column(id: 1).Pad(4).Gap(1).MaxHeight(280).Scroll().Scrollbars())
                 {
                     for (int i = 0; i < options.Length; i++)
                     {
-                        SelectRow(ui, state, options[i], i, i == selected, changed);
+                        SelectRow(ui, options[i], i, i == selected);
                     }
                 }
             }
@@ -85,11 +87,9 @@ public static partial class UiComponents
 
     private static void SelectRow<TMsg>(
         Ui<TMsg> ui,
-        SelectState state,
         in SelectOption option,
         int index,
-        bool selected,
-        TMsg changed) where TMsg : struct
+        bool selected) where TMsg : struct
     {
         Theme theme = ui.Theme;
         Element<TMsg> row = ui.Box(id: index + 1)
@@ -100,9 +100,9 @@ public static partial class UiComponents
             .Radius(MathF.Max(0, theme.Radius - 2))
             .Fill(selected ? theme.Pressed : ColorF.Transparent)
             .HoverFill(selected ? theme.Pressed : theme.Hover)
-            .OnClick(changed)
-            .Role(Role.Option, selected)
-            .SelectRole(SelectPart.Option, state, index);
+            .OnClick()
+            .ClickPart(index)
+            .Role(Role.Option, selected);
         if (option.Disabled)
         {
             row.Disabled();

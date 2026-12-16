@@ -124,9 +124,6 @@ public enum Role : byte
     Log,
 }
 
-/// <summary>Which part of a <c>Select</c> an element is.</summary>
-public enum SelectPart : byte { None, Button, List, Option }
-
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
 public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 

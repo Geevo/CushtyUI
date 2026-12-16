@@ -739,14 +739,6 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.SelectRole(SelectPart, SelectState, int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> SelectRole(SelectPart part, SelectState state, int optionIndex = 0)
-    {
-        _element.SelectRole(part, state, optionIndex);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Tag(object?)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Tag(object? tag)
@@ -1379,6 +1371,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Focusable(bool focusable = true)
     {
         _element.Focusable(focusable);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.FocusOnPress(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> FocusOnPress(bool takes = true)
+    {
+        _element.FocusOnPress(takes);
         return this;
     }
 

@@ -1286,7 +1286,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     int hit = PointerHit(tree, ui, platformEvent.X, platformEvent.Y);
                     // A press outside an open popup closes it; outside a context menu or in a submenu's parent it
                     // goes on to what it hit.
-                    if (tree.CloseSelectOutside(hit))
+                    if (tree.PressedOutsideControl(hit))
                     {
                         break;
                     }
@@ -1600,7 +1600,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             case PlatformEventKind.Wheel:
                 {
                     HideTooltip(ui);
-                    if (!tree.CloseSelectOutside(ui.HitTest(platformEvent.X, platformEvent.Y))
+                    if (!tree.PressedOutsideControl(ui.HitTest(platformEvent.X, platformEvent.Y))
                         && tree.TryDismissOutside(
                             ui.HitTest(platformEvent.X, platformEvent.Y), out TMsg dismiss, out _, wheel: true))
                     {
@@ -1758,8 +1758,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 break;
             case PlatformEventKind.KeyDown when Edit(tree, ui, in platformEvent):
                 break;
-            case PlatformEventKind.KeyDown when platformEvent.Key == Keys.Escape && tree.CloseSelect():
-                break;
             case PlatformEventKind.KeyDown
                 when platformEvent.Key == Keys.Escape && tree.TryDismissTop(out TMsg dismiss):
                 Dispatch(ui, dismiss);
@@ -1786,17 +1784,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     && tree.MoveFocusByKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
                 break;
             case PlatformEventKind.KeyDown
-                when tree.SelectKey(
-                    platformEvent.Key,
-                    platformEvent.Modifiers,
-                    ui.Now,
-                    out bool picked,
-                    out TMsg pickMessage):
-                if (picked)
-                {
-                    Dispatch(ui, pickMessage);
-                }
-
+                when tree.UnusedKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
                 break;
             case PlatformEventKind.KeyDown
                 when tree.ListKey(
