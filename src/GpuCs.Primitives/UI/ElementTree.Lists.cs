@@ -262,7 +262,7 @@ public sealed partial class ElementTree<TMsg>
                 break;
             }
 
-            if (_nodes[node].HasClick || _editors[node] != null || IsInputControl(node) || _nodes[node].Overlay)
+            if (_nodes[node].HasClick || _fields.At(node) != null || IsInputControl(node) || _nodes[node].Overlay)
             {
                 return false; // a control in a row
             }

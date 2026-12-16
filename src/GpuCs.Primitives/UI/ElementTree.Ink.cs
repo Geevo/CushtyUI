@@ -154,12 +154,12 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     private int NumberedCaretLine(int index, TextLayout layout)
     {
-        if (_nodes[index].NumberGutter <= 0 || _editors[index] == null || layout.LineCount == 0)
+        if (_nodes[index].NumberGutter <= 0 || _fields.At(index) == null || layout.LineCount == 0)
         {
             return -1;
         }
 
-        int line = Math.Min(layout.LineOf(DisplayCaret(index)), layout.LineCount - 1);
+        int line = Math.Min(layout.LineOf(_fields.DisplayCaret(index)), layout.LineCount - 1);
         while (line > 0 && !StartsLine(layout, line))
         {
             line--;
@@ -216,10 +216,10 @@ public sealed partial class ElementTree<TMsg>
         ref Node node = ref _nodes[index];
         bool numbers = node.NumberGutter > 0;
         bool inked = node.ColorRuns is { Count: > 0 } && node.InkCount > 0 && !node.ShowsPlaceholder;
-        TextEditor? editor = _editors[index];
+        TextEditor? editor = _fields.At(index);
         float dy = layout.PlaceOffsetY(box.W);
-        int muted = PackInk(_theme.MutedText);
-        int accent = PackInk(_theme.Accent);
+        int muted = Marks.Ink(_theme.MutedText);
+        int accent = Marks.Ink(_theme.Accent);
         if (numbers)
         {
             EnsureDigits(layout.Style.Font, layout.Style.Size);
@@ -317,13 +317,6 @@ public sealed partial class ElementTree<TMsg>
 
         StyledRun run = runs[low - 1];
         bool inside = at < run.Start + run.Length && run.Look >= 0 && run.Look < node.InkCount;
-        return inside ? PackInk(node.Inks![run.Look]) : -1;
-    }
-
-    private static int PackInk(ColorF color)
-    {
-        static int Channel(float value) => (int)((Math.Clamp(value, 0, 1) * 255) + 0.5f);
-
-        return (Channel(color.R) << 16) | (Channel(color.G) << 8) | Channel(color.B);
+        return inside ? Marks.Ink(node.Inks![run.Look]) : -1;
     }
 }

@@ -24,7 +24,7 @@ public class MatchesTests
         var sent = new Sent();
         (Documents documents, Nodes nodes, ScriptState script, int root, Marks marks) =
             DocumentsTests.Of("an ox\nox, ox", sent);
-        var matches = new Matches(nodes, new Sender(sent), marks, documents);
+        var matches = new Matches(nodes, marks, new Scrollers(nodes, new Sender(sent)), documents);
         matches.Take(root);
         script.Light("ox");
 
@@ -51,7 +51,7 @@ public class MatchesTests
         (Documents documents, Nodes nodes, ScriptState script, int root, Marks marks) =
             DocumentsTests.Of("ox\nox", sent);
         nodes[root].Layout.Scroll = ScrollMode.Vertical;
-        var matches = new Matches(nodes, new Sender(sent), marks, documents);
+        var matches = new Matches(nodes, marks, new Scrollers(nodes, new Sender(sent)), documents);
         matches.Take(root);
         script.Light("ox");
         script.Current = 1;
@@ -74,7 +74,7 @@ public class MatchesTests
         var sent = new Sent();
         (Documents documents, Nodes nodes, ScriptState script, int root, Marks marks) =
             DocumentsTests.Of("ox", sent);
-        var matches = new Matches(nodes, new Sender(sent), marks, documents);
+        var matches = new Matches(nodes, marks, new Scrollers(nodes, new Sender(sent)), documents);
         matches.Take(root);
         script.Light("ox");
         matches.Drop(root);

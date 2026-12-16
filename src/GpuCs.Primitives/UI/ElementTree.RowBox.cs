@@ -78,7 +78,7 @@ public sealed partial class ElementTree<TMsg>
 
             if (_nodes[node].HasClick
                 || _nodes[node].Draggable
-                || _editors[node] != null
+                || _fields.At(node) != null
                 || IsInputControl(node)
                 || _nodes[node].Overlay)
             {

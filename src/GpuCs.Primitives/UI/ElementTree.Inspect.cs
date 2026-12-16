@@ -760,7 +760,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         AddIf(into, node.HasCopy, "Ctrl+C", _copies[index], index);
         AddIf(into, node.HasLinkMessage, "Ctrl+K or Ctrl+click on a link", _linkMessages[index], index);
         AddIf(into, _scrollWatchers.Contains(index), "scrolled", _scrolled[index], index);
-        if (_editors[index] != null)
+        if (_fields.At(index) != null)
         {
             string edits = node.ReadOnly ? "selecting and copying its text (read-only)" : "typing edits its text";
             into.Add(new(edits, "", index));
@@ -881,7 +881,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             return "Paragraph";
         }
 
-        if (_editors[index] != null)
+        if (_fields.At(index) != null)
         {
             return "TextField";
         }

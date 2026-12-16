@@ -46,11 +46,11 @@ public sealed partial class ElementTree<TMsg>
     {
         Now = now;
         int hit = _nodes.OfVisual(hitVisualId);
-        int node = EditorAbove(hit);
+        int node = _fields.Above(hit);
         if (node >= 0)
         {
-            TextEditor editor = _editors[node]!;
-            int index = EditorIndexAt(node, x, y, snapshot);
+            TextEditor editor = _fields.At(node)!;
+            int index = _fields.IndexAt(node, x, y, snapshot);
             if (_focused == node
                 && editor.HasSelection
                 && index >= editor.SelectionStart
@@ -61,8 +61,7 @@ public sealed partial class ElementTree<TMsg>
 
             ClearTextSelection();
             SetFocus(node);
-            editor.MoveTo(index);
-            _stickyX = float.NaN;
+            _fields.MoveCaret(node, index);
             SyncEditor(node);
             _misspellings.Sync(_focused, typed: false, force: false);
             return true;

@@ -123,18 +123,12 @@ internal struct Node
     public bool BandStale;          // scrolled past them: sent again at the next layout
     public float BandTop, BandBottom;
     public TextLayout? TextLayout;  // its text as shaped and laid out, null for none
+    public Field? Field;            // the text field it is, null for none: Fields keeps it
     public MarkSet? Marks;          // what is marked on its text, null for nothing: Marks keeps it
-    public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
     public float WrapAt;            // a wrapping container: the line length it was last arranged to, if WrapKnown
     public bool WrapKnown;          // arranged once: a line of 0, a box narrower than its padding, is a length too
     public float WrapCross;         // and the depth of its lines measured at that length
-    public bool HasSentCaret;       // caret + decorations sent for the current focus
-    public Vector3 SentCaret;
-    public bool SentCaretHidden;    // sent with no caret drawn, as the field was read-only
-    public Vector3 SentInputAnchor; // where the IME's candidates go: the composition's start, else the caret
     public bool HasLinkMessage;      // a document given a link message
-    public int SentEditVersion, SentEditTextVersion;
-    public Vector4 SentEditBox;
     public bool Overlay;            // a popup: placed against its anchor after layout, ordered last, unclipped
     public bool InWindow;           // OverWindow(): its pin places it in the window
     public float WindowMargin;
@@ -246,7 +240,5 @@ internal struct Node
     public DocumentPart Part;           // a document (its state is in _controls) or a block of one
     public bool TellsClick;             // a click tells the IClickTarget in _controls
     public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
-    public bool Masked;                 // a password's text: shown as dots, not copied
-    public bool EscapeClears;           // a text field: Escape empties it before it leaves it
     public int LayoutVersion;           // a layout of the app's own: as it was when described
 }

@@ -180,7 +180,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // allocate one the first time it holds text, which a long-running list does for a long time.
     private TextLayout[] _spareTexts = new TextLayout[16];
     private int _spareTextCount;
-    private TextEditor?[] _editors = new TextEditor?[256];
     private TMsg[] _dismiss = new TMsg[256];
     private TMsg[] _contextMenus = new TMsg[256];
     private TMsg[] _middleClicks = new TMsg[256];
@@ -260,8 +259,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _sender = new Sender(sink);
         _marks = new Marks(_nodes, _sender);
-        _documents = new Documents(_nodes, _sender, _marks);
-        _matches = new Matches(_nodes, _sender, _marks, _documents);
+        _scrollers = new Scrollers(_nodes, _sender);
+        _fields = new Fields(_nodes, _sender, _marks, _scrollers);
+        _documents = new Documents(_nodes, _sender, _marks, _scrollers);
+        _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
         _sections = new Sections(_nodes, ScrollOffset);
         CreateNode(parent: -1, key: 0); // root = node 0
@@ -400,7 +401,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ApplyPendingEdge();
         ApplyOrphanFocus();
         CollectNoHit();
-        if (_focused >= 0 && _editors[_focused] != null)
+        if (_focused >= 0 && _fields.At(_focused) != null)
         {
             SyncEditor(_focused);
         }
@@ -912,7 +913,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         Array.Resize(ref _clicks, size);
         Array.Resize(ref _extras, size);
-        Array.Resize(ref _editors, size);
         Array.Resize(ref _linkMessages, size);
         Array.Resize(ref _dismiss, size);
         Array.Resize(ref _contextMenus, size);
@@ -952,7 +952,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentClip = -1;
         node.AnchorNode = -1;
         node.Parts = Features.All;
-        _editors[index] = null;
         _tooltips[index] = null;
         _tooltipImages[index] = null;
         DropInput(index);
@@ -1152,9 +1151,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             GiveUpHeld();
         }
 
-        if (_selecting >= 0 && _nodes[_selecting].Disabled)
+        if (_fields.Dragged >= 0 && _nodes[_fields.Dragged].Disabled)
         {
-            _selecting = -1;
+            _fields.Release();
         }
     }
 
@@ -1257,11 +1256,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        if (_selecting == index)
-        {
-            _selecting = -1;
-        }
-
         if (_parkedSelection == index)
         {
             _parkedSelection = -1;
@@ -1297,7 +1291,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _autoScroll = -1;
         }
 
-        _editors[index] = null;
         _tooltips[index] = null;
         _tooltipImages[index] = null;
         if (node.HasInput)
@@ -1328,6 +1321,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.ColorRuns = null;
         node.Inks = null;
         _marks.Forget(index);
+        _fields.Drop(index);
         _documents.Drop(index);
         _matches.Drop(index);
         _misspellings.Drop(index);
@@ -1703,7 +1697,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         ref LayoutStyle nodeLayout = ref node.Layout;
         var box = new Vector4(
-            node.Rect.X + nodeLayout.Padding.Left - node.SentRect.X - node.EditScrollX,
+            node.Rect.X + nodeLayout.Padding.Left - node.SentRect.X - (node.Field?.ScrollX ?? 0),
             node.Rect.Y + nodeLayout.Padding.Top - node.SentRect.Y,
             MathF.Max(0, node.Rect.Width - nodeLayout.Padding.Horizontal),
             MathF.Max(0, node.Rect.Height - nodeLayout.Padding.Vertical));
@@ -1735,7 +1729,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
         TextStyle style = layout.Style;
-        bool clip = _editors[index] != null;
+        bool clip = node.Field != null;
         (int firstLine, int endLine) = FieldBand(index, layout);
         int from = firstLine == 0 ? 0 : _lineEnds![firstLine - 1];
         int to = endLine == 0 ? 0 : _lineEnds![endLine - 1];
@@ -2075,7 +2069,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && layout.MaxHeightOfParent <= 0
             && !node.Overlay
             && !shrinksDown
-            && _editors[index] == null)
+            && node.Field == null)
         {
             contentH = 0;
         }
@@ -2199,7 +2193,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (node.HasText && !RewrapText(index))
         {
-            if (_editors[index] != null)
+            if (node.Field != null)
             {
                 SyncEditor(index);
             }
@@ -4165,7 +4159,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         // A multi-line field: its own text is what scrolls.
-        if (_editors[index] != null && _nodes[index].TextLayout is { } text)
+        if (_fields.At(index) != null && _nodes[index].TextLayout is { } text)
         {
             bottom = MathF.Max(bottom, node.Rect.Y + node.Layout.Padding.Top + text.Height);
             // Not wrapped, as wide as its longest line, and the caret after it.
@@ -5068,7 +5062,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // a text field (its own press places the caret), a menu and a toolbar inside an editor's reach keep their own ways.
     private bool FocusesOnPress(int node) =>
         IsFocusable(node)
-        && _editors[node] == null
+        && _fields.At(node) == null
         && !IsListRow(node)
         && !IsListContainer(node)
         && _nodes[node].Part == DocumentPart.None
@@ -5785,11 +5779,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Alpha multiplier of a field's placeholder text.</summary>
     public const float PlaceholderAlpha = 0.45f;
 
-    private int _selecting = -1;      // field whose selection a held pointer is extending
-    private float _stickyX = float.NaN; // Up/Down keep the caret's original x across short lines
+    private readonly Scrollers _scrollers;
+    private readonly Fields _fields;
+    private bool _holdReveal; // the next sync of a field's caret doesn't scroll to it
+    private char[] _clipboard = new char[256];
 
     /// <summary>The focused text field's editor, or null (start/stop platform text input on change).</summary>
-    public TextEditor? FocusedEditor => _focused >= 0 && _nodes[_focused].Alive ? _editors[_focused] : null;
+    public TextEditor? FocusedEditor => _focused >= 0 && _nodes[_focused].Alive ? _fields.At(_focused) : null;
 
     /// <summary>Visual id of the focused text field, or -1.</summary>
     public int FocusedEditorVisualId => FocusedEditor != null ? _focused + 1 : -1;
@@ -5812,32 +5808,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    // Display text = text[..caret] + preedit + text[caret..] (see Ui.TextField); indices map across it.
-    private static int ToDisplay(TextEditor editor, int index) =>
-        editor.Preedit.IsEmpty || index <= editor.Caret ? index : index + editor.Preedit.Length;
-
-    private static int FromDisplay(TextEditor editor, int index)
-    {
-        int preedit = editor.Preedit.Length;
-        if (preedit == 0 || index <= editor.Caret)
-        {
-            return index;
-        }
-
-        return index <= editor.Caret + preedit ? editor.Caret : index - preedit;
-    }
-
-    private int DisplayCaret(int node)
-    {
-        TextEditor editor = _editors[node]!;
-        if (_nodes[node].ShowsPlaceholder)
-        {
-            return 0;
-        }
-
-        return editor.Caret + (editor.Preedit.IsEmpty ? 0 : editor.PreeditCursor);
-    }
-
     /// <summary>
     /// Keeps a field's caret in view (horizontal scroll of a single-line field), sends its glyphs, and
     /// while focused its caret, selection highlight and composition underline. Sends nothing unless
@@ -5846,186 +5816,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void SyncEditor(int index)
     {
         ref Node node = ref _nodes[index];
-        TextEditor? editor = _editors[index];
-        TextLayout? layout = _nodes[index].TextLayout;
-        if (editor == null || layout == null || Shaper == null || !node.HasRect || !node.HasText)
+        bool laidOut = node.TextLayout != null && Shaper != null && node.HasRect && node.HasText;
+        if (node.Field == null || !laidOut)
         {
             SyncText(index);
             return;
         }
 
-        ref LayoutStyle style = ref node.Layout;
-        float contentW = MathF.Max(0, node.Rect.Width - style.Padding.Horizontal);
-        float contentH = MathF.Max(0, node.Rect.Height - style.Padding.Vertical);
-        float dy = layout.PlaceOffsetY(contentH);
-        int caret = DisplayCaret(index);
-        int line = layout.LineOf(caret);
-        float caretX = layout.CaretX(caret, line) + layout.AlignOffset(line, contentW);
-
-        float scroll = 0;
-        if (!editor.Multiline)
-        {
-            scroll = node.EditScrollX;
-            float caretW = 1 / PixelScale;
-            if (caretX - scroll > contentW - caretW)
-            {
-                scroll = caretX - contentW + caretW;
-            }
-
-            if (caretX < scroll)
-            {
-                scroll = caretX;
-            }
-
-            // trailing spaces count
-            scroll = Math.Clamp(scroll, 0, MathF.Max(0, MathF.Max(layout.Width, caretX) + caretW - contentW));
-            scroll = PixelSnap.Round(scroll * PixelScale) / PixelScale;
-        }
-
-        node.EditScrollX = scroll;
+        _fields.FollowCaret(index, PixelScale);
         SyncText(index);
         SyncScroll(index);
-
-        if (index != _focused)
+        if (index == _focused)
         {
-            return;
+            _fields.ShowCaret(index, reveal: !_holdReveal);
         }
-
-        float originX = node.Rect.X + style.Padding.Left - node.SentRect.X - scroll;
-        float originY = node.Rect.Y + style.Padding.Top - node.SentRect.Y + dy;
-        var box = new Vector4(originX, originY, contentW, contentH);
-        if (node.HasSentCaret
-            && node.SentEditVersion == editor.Version
-            && node.SentEditTextVersion == node.TextVersion
-            && node.SentEditBox == box
-            && node.SentCaretHidden == node.ReadOnly)
-        {
-            return;
-        }
-
-        float lineTop = 0, lineHeight = layout.LineHeight;
-        if (line < layout.LineCount)
-        {
-            lineTop = layout.Lines[line].Top;
-            lineHeight = layout.Lines[line].Height;
-        }
-
-        var caretRect = new Vector3(originX + caretX, originY + lineTop, lineHeight);
-        // Also restarts the blink. A read-only field draws none, as nothing typed goes there: its caret still moves
-        // with the keys, scrolling what's shown and ending a Shift selection, as in a browser's read-only field.
-        float drawnHeight = node.ReadOnly ? 0 : caretRect.Z;
-        Send(CompositorCommand.Caret(index + 1, caretRect.X, caretRect.Y, drawnHeight, Now));
-        Send(CompositorCommand.ClearDecorations(index + 1, Now));
-        if (!editor.Preedit.IsEmpty)
-        {
-            int start = editor.Caret;
-            int end = start + editor.Preedit.Length;
-            _marks.Decorate(index, layout, start, end, originX, originY, contentW, CommandKind.Underline);
-        }
-        else if (editor.HasSelection && !node.ShowsPlaceholder)
-        {
-            _marks.Decorate(
-                index,
-                layout,
-                editor.SelectionStart,
-                editor.SelectionEnd,
-                originX,
-                originY,
-                contentW,
-                CommandKind.Highlight);
-        }
-
-        // Keep the caret visible: in the field itself once its height is bounded, else in a scroll container round it.
-        if (editor.Multiline && !_holdReveal && (!node.HasSentCaret || node.SentCaret != caretRect))
-        {
-            for (int scroller = index; scroller >= 0; scroller = _nodes[scroller].Parent)
-            {
-                if (_nodes[scroller].Layout.Scroll == ScrollMode.None)
-                {
-                    continue;
-                }
-
-                RectF origin = _nodes[scroller].Rect;
-                float x = node.SentRect.X + caretRect.X - origin.X, y = node.SentRect.Y + caretRect.Y - origin.Y;
-                var shown = new RectF(x - 4, y - 4, 8, lineHeight + 8);
-                if (scroller == index)
-                {
-                    // In the field itself, with its padding round it: not under its line numbers or a bar, and its
-                    // first line shown is scrolled to the top.
-                    shown = new RectF(
-                        x - style.Padding.Left,
-                        y - style.Padding.Top,
-                        style.Padding.Horizontal,
-                        lineHeight + style.Padding.Vertical);
-                }
-
-                Send(CompositorCommand.Reveal(scroller + 1, shown, Now));
-                break;
-            }
-        }
-
-        node.HasSentCaret = true;
-        node.SentCaret = caretRect;
-        node.SentCaretHidden = node.ReadOnly;
-        node.SentInputAnchor = caretRect;
-        if (!editor.Preedit.IsEmpty)
-        {
-            node.SentInputAnchor = Marks.CaretPlace(layout, editor.Caret, originX, originY, contentW);
-        }
-
-        node.SentEditVersion = editor.Version;
-        node.SentEditTextVersion = node.TextVersion;
-        node.SentEditBox = box;
-    }
-
-    // Nearest text field at or above node, or -1.
-    private int EditorAbove(int node)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_editors[node] != null)
-            {
-                return _nodes[node].Disabled ? -1 : node;
-            }
-        }
-
-        return -1;
-    }
-
-    // Caret index (editor coordinates) under a window point, using the field's presented position.
-    private int EditorIndexAt(int index, float x, float y, PresentationSnapshot? snapshot)
-    {
-        ref Node node = ref _nodes[index];
-        TextEditor editor = _editors[index]!;
-        TextLayout? layout = _nodes[index].TextLayout;
-        if (layout == null || node.ShowsPlaceholder)
-        {
-            return 0;
-        }
-
-        RectF rect = snapshot != null && snapshot.TryGetBounds(index + 1, out RectF presented)
-            ? presented
-            : node.SentRect;
-        if (snapshot != null && snapshot.TryMapToLocal(index + 1, x, y, out Vector2 at))
-        {
-            (x, y) = (at.X, at.Y);
-        }
-
-        ref LayoutStyle style = ref node.Layout;
-        float dy = layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - style.Padding.Vertical));
-        float localX = x - rect.X - style.Padding.Left + node.EditScrollX;
-        float localY = y - rect.Y - style.Padding.Top - dy;
-        if (style.Scroll != ScrollMode.None
-            && snapshot != null
-            && snapshot.TryGetScrollOffset(index + 1, out Vector2 scrolled))
-        {
-            localX += scrolled.X;
-            localY += scrolled.Y;
-        }
-
-        int line = layout.LineAt(localY);
-        float contentWidth = MathF.Max(0, node.Rect.Width - style.Padding.Horizontal);
-        return FromDisplay(editor, layout.HitTestLine(line, localX - layout.AlignOffset(line, contentWidth)));
     }
 
     /// <summary>
@@ -6045,7 +5849,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         Now = now;
         LastCommands = 0;
-        int node = EditorAbove(_nodes.OfVisual(hitVisualId));
+        int node = _fields.Above(_nodes.OfVisual(hitVisualId));
         if (node < 0 && DocumentPointerDown(_nodes.OfVisual(hitVisualId), x, y, clicks, modifiers, snapshot))
         {
             return true;
@@ -6057,64 +5861,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         ClearTextSelection();
-        TextEditor editor = _editors[node]!;
         // A press is where the pointer is, in view: nothing scrolls to the caret, neither where focus finds it (the
         // end of a document just set) nor where the press puts it (after a line's break, on a line out of view).
         _holdReveal = true;
         SetFocus(node);
-        int index = EditorIndexAt(node, x, y, snapshot);
-        _selectingLines = false;
-        if (clicks >= 3 && editor.Multiline && !_nodes[node].Masked)
-        {
-            // The line, through its line break, as code editors do; dragging on takes whole lines.
-            (int start, int end) = LineAround(editor.Text, index);
-            editor.Select(start, end);
-            _lineAnchor = (start, end);
-            _selectingLines = true;
-            _selecting = node;
-        }
-        else if (clicks >= 3)
-        {
-            editor.SelectAll();
-        }
-        else if (clicks == 2)
-        {
-            if (_nodes[node].Masked)
-            {
-                editor.SelectAll(); // the dots are one word
-            }
-            else
-            {
-                editor.SelectWord(index);
-            }
-        }
-        else
-        {
-            editor.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
-            _selecting = node;
-        }
-
-        _stickyX = float.NaN;
+        _fields.Press(node, x, y, clicks, modifiers, snapshot);
         SyncEditor(node);
         _holdReveal = false;
         return true;
-    }
-
-    // A triple click's drag: it extends by whole lines from the line it began on, (start, end) of it.
-    private bool _selectingLines;
-    private (int Start, int End) _lineAnchor;
-
-    // The next sync of a field's caret doesn't scroll to it.
-    private bool _holdReveal;
-
-    // The line of text round an index: from just after the line break before it to just after the one ending it, or
-    // to the text's end on the last line.
-    private static (int Start, int End) LineAround(ReadOnlySpan<char> text, int index)
-    {
-        index = Math.Clamp(index, 0, text.Length);
-        int start = index == 0 ? 0 : text[..index].LastIndexOf('\n') + 1;
-        int end = text[index..].IndexOf('\n');
-        return (start, end < 0 ? text.Length : index + end + 1);
     }
 
     /// <summary>
@@ -6123,50 +5877,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool EditorPointerMove(float x, float y, PresentationSnapshot? snapshot, double now)
     {
         Now = now;
-        int node = _selecting;
+        int node = _fields.Dragged;
         if (node < 0 && _documents.Dragged >= 0)
         {
             return DocumentPointerMove(x, y, snapshot);
         }
 
-        if (node < 0)
+        if (node < 0 && !_selDragging)
         {
-            if (!_selDragging)
-            {
-                return false;
-            }
-
-            LastCommands = 0;
-            return SelectionPointerMove(x, y, snapshot);
-        }
-
-        if (!_nodes[node].Alive || _editors[node] == null)
-        {
-            _selecting = -1;
             return false;
         }
 
         LastCommands = 0;
-        TextEditor editor = _editors[node]!;
-        int index = EditorIndexAt(node, x, y, snapshot);
-        if (_selectingLines)
+        if (node < 0)
         {
-            // Whole lines: from the first line's start down to the pointer's line's end, or up to its start.
-            (int start, int end) = LineAround(editor.Text, index);
-            if (start >= _lineAnchor.Start)
-            {
-                editor.Select(_lineAnchor.Start, end);
-            }
-            else
-            {
-                editor.Select(_lineAnchor.End, start);
-            }
-        }
-        else
-        {
-            editor.MoveTo(index, extend: true);
+            return SelectionPointerMove(x, y, snapshot);
         }
 
+        _fields.Drag(x, y, snapshot);
         SyncEditor(node);
         return true;
     }
@@ -6180,12 +5908,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return true;
         }
 
-        if (_selecting < 0)
+        if (_fields.Dragged < 0)
         {
             return SelectionPointerUp();
         }
 
-        _selecting = -1;
+        _fields.Release();
         return true;
     }
 
@@ -6235,214 +5963,54 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         LastCommands = 0;
-        int node = _focused;
-        bool shift = (keyEvent.Modifiers & KeyModifiers.Shift) != 0;
-        bool ctrl = (keyEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
-        int textVersion = editor.TextVersion;
-        bool vertical = false;
-        switch (keyEvent.Key)
+        int field = _focused;
+        if (keyEvent.Key == 'v' && (keyEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0)
         {
-            case Keys.Left:
-            case Keys.Right:
-                {
-                    // In a right-to-left paragraph Left moves forward through the text (towards its end).
-                    bool forward = keyEvent.Key == Keys.Right;
-                    if (_nodes[node].TextLayout is { LineCount: > 0 } bidi
-                        && bidi.Lines[bidi.LineOf(DisplayCaret(node))].Rtl)
-                    {
-                        forward = !forward;
-                    }
-
-                    if (ctrl && _nodes[node].Masked)
-                    {
-                        // words would show through the dots
-                        editor.Move(forward ? CaretMove.End : CaretMove.Start, shift);
-                    }
-                    else
-                    {
-                        CaretMove move = (forward, ctrl) switch
-                        {
-                            (true, true) => CaretMove.WordRight,
-                            (true, false) => CaretMove.Right,
-                            (false, true) => CaretMove.WordLeft,
-                            (false, false) => CaretMove.Left,
-                        };
-                        editor.Move(move, shift);
-                    }
-
-                    break;
-                }
-            case Keys.Home:
-            case Keys.End:
-                {
-                    bool home = keyEvent.Key == Keys.Home;
-                    if (ctrl || !editor.Multiline || _nodes[node].TextLayout is not { } layout)
-                    {
-                        editor.Move(home ? CaretMove.Start : CaretMove.End, shift);
-                        break;
-                    }
-
-                    TextLine line = layout.Lines[layout.LineOf(DisplayCaret(node))];
-                    editor.MoveTo(FromDisplay(editor, home ? line.CharStart : line.CharEnd), shift);
-                    break;
-                }
-            case Keys.Up:
-            case Keys.Down:
-                {
-                    bool up = keyEvent.Key == Keys.Up;
-                    // A one-line field with its own OnKey sees Up and Down (a search field moving through its results);
-                    // one without takes the caret to the start or end.
-                    // So does one offering suggestions, its list moving instead of its caret.
-                    if ((!editor.Multiline || editor.Suggesting)
-                        && !shift
-                        && TakesKey(node, keyEvent.Key))
-                    {
-                        return EditResult.None;
-                    }
-
-                    if (!editor.Multiline || _nodes[node].TextLayout is not { } layout)
-                    {
-                        editor.Move(up ? CaretMove.Start : CaretMove.End, shift);
-                        break;
-                    }
-
-                    int caret = DisplayCaret(node), line = layout.LineOf(caret);
-                    float width = MathF.Max(0, _nodes[node].Rect.Width - _nodes[node].Layout.Padding.Horizontal);
-                    if (float.IsNaN(_stickyX))
-                    {
-                        _stickyX = layout.CaretX(caret, line) + layout.AlignOffset(line, width);
-                    }
-
-                    int target = line + (up ? -1 : 1);
-                    if (target < 0)
-                    {
-                        editor.Move(CaretMove.Start, shift);
-                    }
-                    else if (target >= layout.LineCount)
-                    {
-                        editor.Move(CaretMove.End, shift);
-                    }
-                    else
-                    {
-                        float lineX = _stickyX - layout.AlignOffset(target, width);
-                        editor.MoveTo(FromDisplay(editor, layout.HitTestLine(target, lineX)), shift);
-                    }
-
-                    vertical = true;
-                    break;
-                }
-            case Keys.Backspace:
-                editor.DeleteBackward(word: ctrl && !_nodes[node].Masked);
-                break;
-            case Keys.Delete:
-                editor.DeleteForward(word: ctrl && !_nodes[node].Masked);
-                break;
-            case Keys.Enter:
-            case Keys.KeypadEnter:
-                // The app's to handle: submit, or pick the suggestion.
-                if (!editor.Multiline || editor.EnterSends && !shift || editor.Suggesting)
-                {
-                    return EditResult.None;
-                }
-
-                editor.Insert("\n");
-                break;
-            case Keys.Escape:
-                // A field binding Escape runs its command; a search field with text clears it, as an edit the
-                // page's OnChange hears; any other leaves the field.
-                if (TakesKey(node, Keys.Escape))
-                {
-                    return EditResult.None;
-                }
-
-                if (editor.Text.Length > 0 && _nodes[node].EscapeClears)
-                {
-                    editor.SelectAll();
-                    editor.DeleteBackward(word: false);
-                    break;
-                }
-
-                if (InDismissible(node))
-                {
-                    return EditResult.None; // closes the dialog or popup it is in
-                }
-
-                SetFocus(-1);
-                return EditResult.Handled;
-            case Keys.Tab:
-            case Keys.PageUp:
-            case Keys.PageDown:
-                return EditResult.None;
-            case 'a' when ctrl:
-                editor.SelectAll();
-                break;
-            case 'c' when ctrl:
-                if (editor.HasSelection && !_nodes[node].Masked)
-                {
-                    host?.SetClipboardText(editor.SelectedText); // a password isn't copied
-                }
-
-                break;
-            case 'x' when ctrl:
-                if (editor.HasSelection && !_nodes[node].Masked)
-                {
-                    host?.SetClipboardText(editor.SelectedText);
-                    editor.DeleteBackward();
-                }
-
-                break;
-            case 'v' when ctrl:
-                if (host != null)
-                {
-                    int length = host.GetClipboardText(ref _clipboard);
-                    length = TextEditor.NormalizeNewlines(_clipboard.AsSpan(0, length));
-                    if (length > 0 && !ControlTyping(node, _clipboard.AsSpan(0, length)))
-                    {
-                        editor.Insert(_clipboard.AsSpan(0, length));
-                    }
-                }
-
-                break;
-            case 'z' when ctrl:
-                if (shift)
-                {
-                    editor.Redo();
-                }
-                else
-                {
-                    editor.Undo();
-                }
-
-                break;
-            case 'y' when ctrl:
-                editor.Redo();
-                break;
-            default:
-                // Other shortcuts belong to the app; plain keys type (their text comes separately).
-                if (ctrl || (keyEvent.Modifiers & KeyModifiers.Alt) != 0 || (keyEvent.Key & (1 << 30)) != 0)
-                {
-                    return EditResult.None;
-                }
-
-                return EditResult.Handled;
+            int length = host?.GetClipboardText(ref _clipboard) ?? 0;
+            return PutIn(field, _clipboard.AsSpan(0, length));
         }
 
-        if (!vertical)
+        // The app's command on a key that a field uses too: it may come first.
+        bool bound = keyEvent.Key is Keys.Up or Keys.Down or Keys.Escape && TakesKey(field, keyEvent.Key);
+        EditResult result = _fields.Key(field, in keyEvent, host, bound, out bool leaves);
+        if (leaves && !InDismissible(field))
         {
-            _stickyX = float.NaN;
+            SetFocus(-1);
+            return EditResult.Handled;
         }
 
-        if (editor.TextVersion != textVersion)
+        if (result == EditResult.TextChanged)
         {
-            ControlEdited(node);
+            ControlEdited(field);
+        }
+        else if (result == EditResult.Handled)
+        {
+            SyncEditor(field);
+        }
+
+        return result; // None for Escape in a dialog or a popup, which it closes
+    }
+
+    // Pastes text into a field, at its caret: the control round it may deal with it instead.
+    private EditResult PutIn(int field, Span<char> text)
+    {
+        TextEditor editor = _fields.At(field)!;
+        int version = editor.TextVersion;
+        text = text[..TextEditor.NormalizeNewlines(text)];
+        if (!text.IsEmpty && !ControlTyping(field, text))
+        {
+            _fields.Insert(field, text);
+        }
+
+        if (editor.TextVersion != version)
+        {
+            ControlEdited(field);
             return EditResult.TextChanged;
         }
 
-        SyncEditor(node);
+        SyncEditor(field);
         return EditResult.Handled;
     }
-
-    private char[] _clipboard = new char[256];
 
     /// <summary>
     /// <see cref="PlatformEventKind.TextInput"/> (committed text: typed over the selection) or
@@ -6476,12 +6044,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         Now = now;
         LastCommands = 0;
-        _stickyX = float.NaN;
+        int field = _focused;
         if (textEvent.Kind == PlatformEventKind.TextEditing)
         {
-            int version = editor.Version;
-            editor.SetPreedit(PlatformEvent.GetText(in textEvent), textEvent.EditCursor);
-            return editor.Version != version ? EditResult.TextChanged : EditResult.Handled;
+            return _fields.Compose(field, in textEvent);
         }
 
         if (textEvent.Kind != PlatformEventKind.TextInput)
@@ -6489,18 +6055,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return EditResult.None;
         }
 
-        if (!editor.Preedit.IsEmpty)
+        _fields.EndComposition(field);
+        ReadOnlySpan<char> text = PlatformEvent.GetText(in textEvent);
+        if (!ControlTyping(field, text))
         {
-            editor.SetPreedit(default, 0);
+            _fields.Insert(field, text);
+            ControlEdited(field);
         }
 
-        if (ControlTyping(_focused, PlatformEvent.GetText(in textEvent)))
-        {
-            return EditResult.TextChanged;
-        }
-
-        editor.Insert(PlatformEvent.GetText(in textEvent));
-        ControlEdited(_focused);
         return EditResult.TextChanged;
     }
 
@@ -6517,19 +6079,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return _documents.InputArea(_focused, snapshot, out area, out caretX);
         }
 
-        if (FocusedEditor == null || !_nodes[_focused].HasSentCaret)
-        {
-            return false;
-        }
-
-        ref Node node = ref _nodes[_focused];
-        RectF rect = snapshot != null && snapshot.TryGetBounds(_focused + 1, out RectF presented)
-            ? presented
-            : node.SentRect;
-        Vector3 anchor = node.SentInputAnchor;
-        area = new RectF(rect.X, rect.Y + anchor.Y, rect.Width, anchor.Z);
-        caretX = Math.Clamp(anchor.X, 0, rect.Width);
-        return true;
+        return FocusedEditor != null && _fields.InputArea(_focused, snapshot, out area, out caretX);
     }
 
     // Popups ---------------------------------------------------------------------------------------
@@ -6959,7 +6509,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        if (_focused >= 0 && _editors[_focused] is { Multiline: true, EnterSends: false })
+        if (_focused >= 0 && _fields.At(_focused) is { Multiline: true, EnterSends: false })
         {
             return false; // a new line, not the default
         }
@@ -6981,7 +6531,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int end = _nodes.NextOutside(dialog);
         for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
-            if (_editors[node] is { Multiline: false } && IsFocusable(node))
+            if (_fields.At(node) is { Multiline: false } && IsFocusable(node))
             {
                 return node;
             }
@@ -7567,7 +7117,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return _inputs[index].Cursor;
             }
 
-            if (_editors[index] != null || node.Part == DocumentPart.Document)
+            if (_fields.At(index) != null || node.Part == DocumentPart.Document)
             {
                 return PointerCursor.Text;
             }
@@ -7653,7 +7203,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool IsFocusable(int node) => _nodes[node].Alive && !_nodes[node].Disabled
         && !(_nodes[node].HasInput && _inputs[node].Unfocusable)
         && (_nodes[node].HasClick
-            || _editors[node] != null
+            || _fields.At(node) != null
             || _nodes[node].Part == DocumentPart.Document
             || TakesFocus(node)
             // an empty list is a stop of its own
@@ -8357,7 +7907,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _semanticChanges++;
         SyncInsideControls();
-        _stickyX = float.NaN;
         // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
         // caret goes. The selection goes once the focus lands anywhere else.
         bool toMenu = node >= 0 && InPopup(node);
@@ -8381,35 +7930,27 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             bool park = toMenu
-                && (_editors[old] is { HasSelection: true }
+                && (_fields.At(old) is { HasSelection: true }
                     || (_nodes[old].Part == DocumentPart.Document && _documents.At(old)!.HasSelection));
             if (park)
             {
                 _parkedSelection = old;
-                if (_nodes[old].Part == DocumentPart.Document)
-                {
-                    _documents.Parked(old);
-                }
-                else if (_nodes[old].HasSentCaret)
-                {
-                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, Now));
-                }
-
-                _nodes[old].HasSentCaret = false; // all of it is sent again if the focus comes back
             }
-            else
-            {
-                if (_nodes[old].Part == DocumentPart.Document)
-                {
-                    _documents.Blurred(old);
-                }
 
-                if (_nodes[old].HasSentCaret)
-                {
-                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, Now));
-                    Send(CompositorCommand.ClearDecorations(old + 1, Now));
-                    _nodes[old].HasSentCaret = false;
-                }
+            switch (park, _nodes[old].Part == DocumentPart.Document)
+            {
+                case (true, true):
+                    _documents.Parked(old);
+                    break;
+                case (true, false):
+                    _fields.Parked(old);
+                    break;
+                case (false, true):
+                    _documents.Blurred(old);
+                    break;
+                default:
+                    _fields.Blurred(old);
+                    break;
             }
 
             // Its selection stays, paler, while the focus is elsewhere.
@@ -8428,7 +7969,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncPaint(RingOwner(node), interaction: true);
         }
 
-        if (_editors[node] != null)
+        if (_fields.At(node) != null)
         {
             SyncEditor(node);
         }
@@ -8443,23 +7984,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Brings node into view inside the nearest scroll container.
     private void RevealInScroller(int node, bool centred = false)
     {
-        for (int scroller = _nodes[node].Parent; scroller >= 0; scroller = _nodes[scroller].Parent)
-        {
-            if (_nodes[scroller].Layout.Scroll == ScrollMode.None)
-            {
-                continue;
-            }
-
-            RectF rect = _nodes[node].Rect, origin = _nodes[scroller].Rect;
-            const float Margin = 8;
-            var contentRect = new RectF(
-                rect.X - origin.X - Margin,
-                rect.Y - origin.Y - Margin,
-                rect.Width + (2 * Margin),
-                rect.Height + (2 * Margin));
-            Send(CompositorCommand.Reveal(scroller + 1, contentRect, Now, centred));
-            break;
-        }
+        const float Margin = 8;
+        RectF rect = _nodes[node].Rect;
+        var area = new RectF(
+            rect.X - Margin,
+            rect.Y - Margin,
+            rect.Width + (2 * Margin),
+            rect.Height + (2 * Margin));
+        _scrollers.Show(_nodes[node].Parent, area, centred);
     }
 
     /// <summary>Enter/Space on the focused element: returns its click message.</summary>
@@ -8543,7 +8075,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 || node.HasMiddleClick
                 || node.Selectable
                 || node.Part != DocumentPart.None
-                || _editors[index] != null
+                || _fields.At(index) != null
                 || FramesText(index)
                 || IsFocusable(index))
             {

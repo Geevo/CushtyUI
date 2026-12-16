@@ -241,7 +241,7 @@ public sealed partial class ElementTree<TMsg>
         return node.Alive
             && node.HasText
             && !node.ShowsPlaceholder
-            && _editors[index] == null
+            && _fields.At(index) == null
             && node.Part != DocumentPart.Block
             && node.Role != Role.Decoration // drawn, not text: a list's number, as a browser's ::marker
             && _nodes[index].TextLayout != null;
@@ -254,7 +254,7 @@ public sealed partial class ElementTree<TMsg>
         int root = -1;
         for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_editors[node] != null || _nodes[node].Part == DocumentPart.Document)
+            if (_fields.At(node) != null || _nodes[node].Part == DocumentPart.Document)
             {
                 return root;
             }
@@ -1041,7 +1041,7 @@ public sealed partial class ElementTree<TMsg>
         int edited = EditorIn(node);
         if (edited >= 0)
         {
-            if (_editors[edited] is { } editor)
+            if (_fields.At(edited) is { } editor)
             {
                 editor.SelectAll();
                 SyncEditor(edited);
@@ -1062,7 +1062,7 @@ public sealed partial class ElementTree<TMsg>
     // The text field or document at node or the first inside it, or -1.
     private int EditorIn(int node)
     {
-        if (_editors[node] != null || _documents.At(node) != null)
+        if (_fields.At(node) != null || _documents.At(node) != null)
         {
             return node;
         }
@@ -1126,7 +1126,7 @@ public sealed partial class ElementTree<TMsg>
     {
         for (int node = root; node >= 0; node = _nodes[node].Parent)
         {
-            if (_editors[node] != null || _nodes[node].Part == DocumentPart.Document)
+            if (_fields.At(node) != null || _nodes[node].Part == DocumentPart.Document)
             {
                 return -1;
             }

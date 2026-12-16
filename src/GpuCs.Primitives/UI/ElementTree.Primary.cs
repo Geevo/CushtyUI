@@ -20,7 +20,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public int TakePrimarySelection(ref char[] buffer)
     {
-        if (_selecting >= 0 || _documents.Dragged >= 0 || _selDragging)
+        if (_fields.Dragged >= 0 || _documents.Dragged >= 0 || _selDragging)
         {
             return -1; // offered when the drag ends
         }
@@ -30,7 +30,7 @@ public sealed partial class ElementTree<TMsg>
         DocumentState? document = FocusedDocument;
         if (editor != null)
         {
-            if (editor.HasSelection && !_nodes[_focused].Masked)
+            if (editor.HasSelection && !_fields.IsMasked(_focused))
             {
                 selection = (1, _focused, editor.Anchor, editor.Caret, editor.TextVersion);
             }
@@ -89,7 +89,7 @@ public sealed partial class ElementTree<TMsg>
         double now)
     {
         int hit = _nodes.OfVisual(hitVisualId);
-        int field = EditorAbove(hit);
+        int field = _fields.Above(hit);
         int root = field < 0 ? _documents.Above(hit) : -1;
         if (host == null || (field < 0 && root < 0))
         {
@@ -105,29 +105,14 @@ public sealed partial class ElementTree<TMsg>
 
         Now = now;
         LastCommands = 0;
-        _stickyX = float.NaN;
         ClearTextSelection();
         if (field >= 0)
         {
-            TextEditor editor = _editors[field]!;
             SetFocus(field);
-            editor.MoveTo(EditorIndexAt(field, x, y, snapshot), extend: false);
-            length = TextEditor.NormalizeNewlines(_primary.AsSpan(0, length));
-            int textVersion = editor.TextVersion;
-            if (!ControlTyping(field, _primary.AsSpan(0, length)))
-            {
-                editor.Insert(_primary.AsSpan(0, length));
-            }
-
-            if (editor.TextVersion != textVersion)
-            {
-                ControlEdited(field);
-                _typed = true;
-                return EditResult.TextChanged;
-            }
-
-            SyncEditor(field);
-            return EditResult.Handled;
+            _fields.MoveCaret(field, _fields.IndexAt(field, x, y, snapshot));
+            EditResult pasted = PutIn(field, _primary.AsSpan(0, length));
+            _typed |= pasted == EditResult.TextChanged;
+            return pasted;
         }
 
         SetFocus(root);

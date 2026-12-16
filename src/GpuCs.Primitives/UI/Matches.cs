@@ -1,5 +1,4 @@
 using System.Numerics;
-using GpuCs.Compositing;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -9,7 +8,7 @@ namespace GpuCs.UI;
 /// scrolled into view. They show whether the document has the focus or not, so a find bar can keep it. What is found
 /// is the document's to say (<see cref="DocumentState"/>'s highlights): this shows it, and only where it changed.
 /// </summary>
-internal sealed class Matches(Nodes nodes, Sender sender, Marks marks, Documents documents)
+internal sealed class Matches(Nodes nodes, Marks marks, Scrollers scrollers, Documents documents)
 {
     // Kept clear round a match that is scrolled to.
     private const float Room = 48;
@@ -156,17 +155,6 @@ internal sealed class Matches(Nodes nodes, Sender sender, Marks marks, Documents
         Vector4 textBox = node.SentTextBox;
         float x = node.SentRect.X + textBox.X + layout.CaretX(at, line) + layout.AlignOffset(line, textBox.Z);
         float y = node.SentRect.Y + textBox.Y + layout.PlaceOffsetY(textBox.W) + top;
-        for (int scroller = root; scroller >= 0; scroller = nodes[scroller].Parent)
-        {
-            if (nodes[scroller].Layout.Scroll == ScrollMode.None)
-            {
-                continue;
-            }
-
-            RectF origin = nodes[scroller].Rect;
-            var around = new RectF(x - origin.X - Room, y - origin.Y - Room, 2 * Room, lineHeight + (2 * Room));
-            sender.Send(CompositorCommand.Reveal(scroller + 1, around, sender.Now));
-            return;
-        }
+        scrollers.Show(root, new RectF(x - Room, y - Room, 2 * Room, lineHeight + (2 * Room)));
     }
 }

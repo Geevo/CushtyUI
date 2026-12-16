@@ -155,7 +155,7 @@ public sealed partial class ElementTree<TMsg>
     public TextEditor? EditorOf(int visualId)
     {
         int node = _nodes.OfVisual(visualId);
-        return node >= 0 && _nodes[node].Alive && !_nodes[node].Disabled ? _editors[node] : null;
+        return node >= 0 && _nodes[node].Alive && !_nodes[node].Disabled ? _fields.At(node) : null;
     }
 
     /// <summary>The semantic tree as indented text (see <see cref="Semantics.Dump"/>).</summary>
@@ -190,7 +190,7 @@ public sealed partial class ElementTree<TMsg>
             return HasClickableDescendant(index) ? Role.Menu : Role.Popup;
         }
 
-        if (_editors[index] != null)
+        if (_fields.At(index) != null)
         {
             return Role.TextField;
         }
@@ -303,7 +303,7 @@ public sealed partial class ElementTree<TMsg>
             return -1;
         }
 
-        if (first.Role != Role.None || !first.HasText || first.HasClick || first.IsParagraph || _editors[child] != null)
+        if (first.Role != Role.None || !first.HasText || first.HasClick || first.IsParagraph || first.Field != null)
         {
             return -1;
         }
@@ -436,7 +436,7 @@ public sealed partial class ElementTree<TMsg>
         !_nodes[node].IsSpan
         && !_nodes[node].Inert
         && _nodes[node].Role != Role.Decoration
-        && (_nodes[node].HasClick || _editors[node] != null);
+        && (_nodes[node].HasClick || _fields.At(node) != null);
 
     private SemanticNode SemanticOf(
         int index,
@@ -551,7 +551,7 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.Draggable;
         }
 
-        if (node.HasText && _editors[index] == null && SelectableRoot(index) >= 0)
+        if (node.HasText && _fields.At(index) == null && SelectableRoot(index) >= 0)
         {
             state |= SemanticState.SelectableText;
         }
@@ -581,7 +581,7 @@ public sealed partial class ElementTree<TMsg>
         int caret = -1;
         int anchor = -1;
         List<TextAttributeRun>? runs = null;
-        if (node.HasInput && _inputs[index].HasValue && _editors[index] == null)
+        if (node.HasInput && _inputs[index].HasValue && _fields.At(index) == null)
         {
             ref InputDesc<TMsg> input = ref _inputs[index];
             if (input.LiveValue is { } live)
@@ -608,13 +608,13 @@ public sealed partial class ElementTree<TMsg>
                 state |= SemanticState.Placeholder;
             }
         }
-        else if (_editors[index] is { } editor)
+        else if (_fields.At(index) is { } editor)
         {
             // A password reads as dots.
-            value = node.Masked ? new string('\u2022', editor.Text.Length) : editor.Text.ToString();
+            value = _fields.IsMasked(index) ? new string('\u2022', editor.Text.Length) : editor.Text.ToString();
             caret = editor.Caret;
             anchor = editor.Anchor;
-            if (!node.Masked)
+            if (!_fields.IsMasked(index))
             {
                 runs = _misspellings.FoldInto(null, index, editor.Text.Length);
             }
@@ -711,7 +711,7 @@ public sealed partial class ElementTree<TMsg>
             AppendText(naming, name);
             label = name.ToString(); // by the words of the child made with NamesParent()
         }
-        else if (_editors[index] != null
+        else if (_fields.At(index) != null
             || node.Part == DocumentPart.Document
             || (!IsLeaf(role) && !(node.HasText && role is Role.Status or Role.Alert or Role.Heading)))
         {

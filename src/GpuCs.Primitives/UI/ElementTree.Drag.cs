@@ -35,7 +35,6 @@ public sealed partial class ElementTree<TMsg>
     private Vector2 _dragPointer;      // the pointer itself, which an axis drag's point may be held short of
     private bool _external;
     private int _dragTarget = -1;
-    private int _dropCaret = -1;       // the text field showing where a drop lands, with the window's caret
     private int _autoScroll = -1;      // vertical scroll container the drag was last over
     private int[] _noHit = new int[16];
     private int _noHitCount;
@@ -418,10 +417,10 @@ public sealed partial class ElementTree<TMsg>
             drag.TargetPoint = new Vector2(point.X - bounds.X, point.Y - bounds.Y);
             drag.TargetSize = new Vector2(bounds.Width, bounds.Height);
             drag.Slot = _external ? -1 : SlotIn(target, drag);
-            int field = EditorAbove(_nodes.OfVisual(hitVisualId));
+            int field = _fields.Above(_nodes.OfVisual(hitVisualId));
             bool fieldTakes = field >= 0 && (_nodes.IsInside(field, target) || _nodes.IsInside(target, field));
-            drag.TextIndex = fieldTakes ? EditorIndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
-            ShowDropCaret(fieldTakes ? field : -1, drag.TextIndex);
+            drag.TextIndex = fieldTakes ? _fields.IndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
+            _fields.ShowDrop(fieldTakes ? field : -1, drag.TextIndex, _focused);
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
             _ui.HasDragTarget = true;
         }
@@ -429,7 +428,7 @@ public sealed partial class ElementTree<TMsg>
         {
             drag.TargetPoint = drag.TargetSize = default;
             drag.Slot = drag.TextIndex = -1;
-            ShowDropCaret(-1, 0);
+            _fields.ShowDrop(-1, 0, _focused);
             _ui!.HasDragTarget = false;
         }
 
@@ -473,44 +472,6 @@ public sealed partial class ElementTree<TMsg>
 
     private ControlState? _dragControl; // the control whose part is being dragged
 
-    // While a drag is over a text field that takes its drop, the window's caret shows where in the text it would
-    // land, as a native editor's does; the focused field's own caret, and its selection, come back once it leaves.
-    // field -1: none.
-    private void ShowDropCaret(int field, int index)
-    {
-        if (_dropCaret >= 0 && _dropCaret != field)
-        {
-            int left = _dropCaret;
-            _dropCaret = -1;
-            if (_focused >= 0 && _editors[_focused] != null && _nodes[_focused].HasSentCaret)
-            {
-                // Its caret as last sent; its selection was never taken, and nothing scrolls back to it.
-                Vector3 caret = _nodes[_focused].SentCaret;
-                Send(CompositorCommand.Caret(_focused + 1, caret.X, caret.Y, caret.Z, Now));
-            }
-            else if (left < _nodes.HighWater && _nodes[left].Alive)
-            {
-                Send(CompositorCommand.Caret(left + 1, 0, 0, 0, Now));
-            }
-        }
-
-        if (field < 0 || _nodes[field].TextLayout is not { } layout || !_nodes[field].HasRect)
-        {
-            return;
-        }
-
-        ref Node node = ref _nodes[field];
-        ref LayoutStyle style = ref node.Layout;
-        float contentW = MathF.Max(0, node.Rect.Width - style.Padding.Horizontal);
-        float contentH = MathF.Max(0, node.Rect.Height - style.Padding.Vertical);
-        float originX = node.Rect.X + style.Padding.Left - node.SentRect.X - node.EditScrollX;
-        float originY = node.Rect.Y + style.Padding.Top - node.SentRect.Y + layout.PlaceOffsetY(contentH);
-        int at = node.ShowsPlaceholder ? 0 : ToDisplay(_editors[field]!, index);
-        Vector3 place = Marks.CaretPlace(layout, at, originX, originY, contentW);
-        Send(CompositorCommand.Caret(field + 1, place.X, place.Y, place.Z, Now));
-        _dropCaret = field;
-    }
-
     /// <summary>
     /// Ends the drag (dropped or cancelled) and clears <see cref="Ui{TMsg}.Drag"/>. True if one was running.
     /// </summary>
@@ -524,7 +485,7 @@ public sealed partial class ElementTree<TMsg>
 
         DragActive = _external = false;
         _dragTarget = -1;
-        ShowDropCaret(-1, 0);
+        _fields.ShowDrop(-1, 0, _focused);
         _dragControl?.SetDragged(null);
         _dragControl = null;
         _autoScroll = -1;

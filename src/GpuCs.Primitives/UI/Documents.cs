@@ -30,7 +30,7 @@ internal readonly record struct DocumentAnswer(EditResult Result, DocumentNews N
 /// composition's underline go on the caret block's paragraph; each block shows its own part of the selection. It is
 /// told which document has the focus, and says what came of a press or a key for the tree to act on.
 /// </summary>
-internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
+internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrollers scrollers)
 {
     private readonly Dictionary<int, Document> _documents = new(2);
     private int _generation;
@@ -46,6 +46,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
         public int[] Paragraphs = [];    // the paragraph of each block, -1 where there is none
         public int BlockCount;
         public int MappedAt = -1;        // the generation they were found in
+        public SentCaret Sent;
     }
 
     /// <summary>The document whose selection a held pointer is extending, or -1.</summary>
@@ -168,20 +169,15 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
         }
 
         RectF bounds = nodes[paragraphs[block]].Rect;
-        for (int scroller = root; scroller >= 0; scroller = nodes[scroller].Parent)
+        int scroller = scrollers.Above(root);
+        if (scroller < 0)
         {
-            if (nodes[scroller].Layout.Scroll == ScrollMode.None)
-            {
-                continue;
-            }
-
-            float y = bounds.Y - nodes[scroller].Rect.Y - nodes[scroller].Layout.Padding.Top;
-            y = Math.Max(0, y);
-            sender.Send(CompositorCommand.ScrollTo(scroller + 1, float.NaN, y, ScrollToMode.Animate, sender.Now));
-            return true;
+            return false;
         }
 
-        return false;
+        float y = MathF.Max(0, bounds.Y - nodes[scroller].Rect.Y - nodes[scroller].Layout.Padding.Top);
+        sender.Send(CompositorCommand.ScrollTo(scroller + 1, float.NaN, y, ScrollToMode.Animate, sender.Now));
+        return true;
     }
 
     /// <summary>
@@ -295,13 +291,13 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
         }
 
         var caretRect = new Vector3(box.X + caretX, box.Y + offsetY + lineTop, lineHeight);
-        ref Node node = ref nodes[root];
-        if (node.HasSentCaret
+        ref SentCaret sent = ref _documents[root].Sent;
+        if (sent.Shown
             && _caretParagraph == caretParagraph
-            && node.SentEditVersion == document.Version
-            && node.SentEditTextVersion == para.TextVersion
-            && node.SentCaret == caretRect
-            && node.SentEditBox == box)
+            && sent.Version == document.Version
+            && sent.TextVersion == para.TextVersion
+            && sent.Place == caretRect
+            && sent.Box == box)
         {
             return;
         }
@@ -323,36 +319,25 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
                 CommandKind.Underline);
         }
         // Keep the caret in view in the editor (it scrolls) or the scroller around it.
-        if (!node.HasSentCaret || node.SentCaret != caretRect || _caretParagraph != caretParagraph)
+        if (!sent.Shown || sent.Place != caretRect || _caretParagraph != caretParagraph)
         {
-            for (int scroller = root; scroller >= 0; scroller = nodes[scroller].Parent)
-            {
-                if (nodes[scroller].Layout.Scroll == ScrollMode.None)
-                {
-                    continue;
-                }
-
-                RectF origin = nodes[scroller].Rect;
-                float x = para.SentRect.X + caretRect.X - origin.X;
-                float y = para.SentRect.Y + caretRect.Y - origin.Y;
-                var shown = new RectF(x - 4, y - 4, 8, lineHeight + 8);
-                sender.Send(CompositorCommand.Reveal(scroller + 1, shown, sender.Now));
-                break;
-            }
+            float x = para.SentRect.X + caretRect.X;
+            float y = para.SentRect.Y + caretRect.Y;
+            scrollers.Show(root, new RectF(x - 4, y - 4, 8, lineHeight + 8));
         }
 
-        node.HasSentCaret = true;
-        node.SentCaret = caretRect;
-        node.SentInputAnchor = caretRect;
+        sent.Shown = true;
+        sent.Place = caretRect;
+        sent.InputAnchor = caretRect;
         if (!document.Preedit.IsEmpty)
         {
             int start = document.Caret - document.BlockStart(caretBlock);
-            node.SentInputAnchor = Marks.CaretPlace(layout, start, box.X, box.Y + offsetY, box.Z);
+            sent.InputAnchor = Marks.CaretPlace(layout, start, box.X, box.Y + offsetY, box.Z);
         }
 
-        node.SentEditVersion = document.Version;
-        node.SentEditTextVersion = para.TextVersion;
-        node.SentEditBox = box;
+        sent.Version = document.Version;
+        sent.TextVersion = para.TextVersion;
+        sent.Box = box;
         _caretParagraph = caretParagraph;
     }
 
@@ -366,7 +351,6 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
     public void Blurred(int root)
     {
         HideCaret(root, decorations: true);
-        nodes[root].HasSentCaret = false;
         Sync(root, focused: false);
     }
 
@@ -381,6 +365,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
             }
         }
 
+        _documents[root].Sent.Shown = false; // all of it is sent again if the focus comes back
         _caretParagraph = -1;
         _stickyX = float.NaN;
         if (Dragged == root)
@@ -397,7 +382,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
     {
         area = default;
         caretX = 0;
-        if (!nodes[root].HasSentCaret || _caretParagraph < 0 || !nodes[_caretParagraph].Alive)
+        if (!_documents[root].Sent.Shown || _caretParagraph < 0 || !nodes[_caretParagraph].Alive)
         {
             return false;
         }
@@ -406,9 +391,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
         RectF rect = snapshot != null && snapshot.TryGetBounds(_caretParagraph + 1, out RectF presented)
             ? presented
             : para.SentRect;
-        Vector3 anchor = nodes[root].SentInputAnchor;
-        area = new RectF(rect.X, rect.Y + anchor.Y, rect.Width, anchor.Z);
-        caretX = Math.Clamp(anchor.X, 0, rect.Width);
+        (area, caretX) = _documents[root].Sent.InputArea(rect);
         return true;
     }
 
@@ -879,7 +862,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
         }
 
         float page = MathF.Max(40, nodes[root].Rect.Height - 40);
-        Vector3 caret = nodes[root].HasSentCaret ? nodes[root].SentCaret : default;
+        Vector3 caret = _documents[root].Sent is { Shown: true } sent ? sent.Place : default;
         float x = nodes[paragraph].SentRect.X + caret.X;
         float y = nodes[paragraph].SentRect.Y + caret.Y + (caret.Z / 2) + (up ? -page : page);
         if (float.IsNaN(_stickyX))

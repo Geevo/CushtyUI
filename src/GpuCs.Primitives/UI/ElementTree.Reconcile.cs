@@ -673,14 +673,7 @@ public sealed partial class ElementTree<TMsg>
     {
         ref readonly FieldDesc field = ref _render.Fields[desc.Field];
         bool document = _render.Controls[desc.Control].Part == DocumentPart.Document;
-        node.Masked = field.Masked;
-        node.EscapeClears = field.EscapeClears;
-        _editors[index] = field.Editor;
-        if (field.Editor != null)
-        {
-            field.Editor.ReadOnly = readOnly;
-        }
-
+        _fields.Take(index, in field, readOnly);
         node.ShowsPlaceholder = field.ShowsPlaceholder;
         SetTextColors(ref node, index, ref desc);
         SetTextMarks(index, in field);

@@ -78,6 +78,14 @@ internal sealed class Marks(Nodes nodes, Sender sender)
     /// <summary>Goes up when a text's selection changes, which a screen reader is told.</summary>
     public int SelectionChanges { get; private set; }
 
+    /// <summary>A colour as a <see cref="MarkRange"/> and a glyph take it.</summary>
+    public static int Ink(ColorF color)
+    {
+        static int Channel(float value) => (int)((Math.Clamp(value, 0, 1) * 255) + 0.5f);
+
+        return (Channel(color.R) << 16) | (Channel(color.G) << 8) | Channel(color.B);
+    }
+
     /// <summary>One more range for the next <see cref="Set"/>.</summary>
     public void Add(in MarkRange range) => _given.Add(range);
 

@@ -23,7 +23,7 @@ public sealed partial class ElementTree<TMsg>
     private (int First, int End) FieldBand(int index, TextLayout layout)
     {
         ref Node node = ref _nodes[index];
-        bool banded = layout.GlyphCount > BandedGlyphs && _editors[index] is { Multiline: true };
+        bool banded = layout.GlyphCount > BandedGlyphs && _fields.At(index) is { Multiline: true };
         if (!banded)
         {
             node.Banded = false;
@@ -72,7 +72,7 @@ public sealed partial class ElementTree<TMsg>
         {
             int index = _bandedFields[i];
             ref Node node = ref _nodes[index];
-            if (!node.Alive || !node.Banded || _editors[index] == null)
+            if (!node.Alive || !node.Banded || _fields.At(index) == null)
             {
                 node.Banded = false;
                 _bandedFields.RemoveAt(i);

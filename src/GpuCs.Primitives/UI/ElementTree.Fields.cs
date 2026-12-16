@@ -116,7 +116,7 @@ public sealed partial class ElementTree<TMsg>
             return field;
         }
 
-        if (_editors[field] != null && _nodes[field].Parent >= 0 && _nodes[_nodes[field].Parent].RingsFocus)
+        if (_fields.At(field) != null && _nodes[field].Parent >= 0 && _nodes[_nodes[field].Parent].RingsFocus)
         {
             return _nodes[field].Parent;
         }
@@ -137,14 +137,14 @@ public sealed partial class ElementTree<TMsg>
 
     // The box directly round a text field that is its MainPart (a number's with steppers, a search with its icon), or
     // -1: it takes the field's name, focus, ring and keys.
-    private int FrameOf(int field) => _nodes[field].MainPart && _editors[field] != null ? _nodes[field].Parent : -1;
+    private int FrameOf(int field) => _nodes[field].MainPart && _fields.At(field) != null ? _nodes[field].Parent : -1;
 
     // Whether a node is such a box.
     private bool FramesText(int node)
     {
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_nodes[child].MainPart && _editors[child] != null)
+            if (_nodes[child].MainPart && _fields.At(child) != null)
             {
                 return true;
             }
@@ -177,7 +177,7 @@ public sealed partial class ElementTree<TMsg>
             if (node.HasClick
                 || node.Overlay
                 || IsInputControl(current)
-                || _editors[current] != null)
+                || _fields.At(current) != null)
             {
                 return false;
             }
