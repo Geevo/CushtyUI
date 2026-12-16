@@ -5,30 +5,31 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-// The rich-text editor: its blocks are paragraphs the app's description laid out, one per block,
-// so the caret, selection and pointer work across them. The caret and the composition's underline go on the caret
-// block's paragraph; each block shows its own part of the selection. Messages go out through the field queue.
+// A text of several paragraphs edited as one (DocumentState): its blocks are paragraphs the app's description laid
+// out, one per block, so the caret, selection and pointer work across them. The caret and the composition's underline
+// go on the caret block's paragraph; each block shows its own part of the selection. Messages go out through the field
+// queue.
 public sealed partial class ElementTree<TMsg>
 {
-    private long[] _richShapes = new long[256];   // a rich root: the ShapeVersion its blocks were described from
-    private TMsg[] _richLinks = new TMsg[256];    // and its link message
-    private int[] _richMap = new int[64];         // block -> paragraph node, for _richMapRoot
-    private int _richMapRoot = -1, _richMapCount;
-    private int _richGeneration, _richMapGeneration = -1;
-    private int _richSelecting = -1;              // rich root whose selection a held pointer is extending
-    private int _richCaretNode = -1;              // the paragraph holding the caret
+    private long[] _documentShapes = new long[256];   // a document: the ShapeVersion its blocks were described from
+    private TMsg[] _linkMessages = new TMsg[256];    // and its link message
+    private int[] _documentMap = new int[64];         // block -> paragraph node, for _documentMapRoot
+    private int _documentMapRoot = -1, _documentMapCount;
+    private int _documentGeneration, _documentMapGeneration = -1;
+    private int _documentSelecting = -1;              // document root whose selection a held pointer is extending
+    private int _documentCaretNode = -1;              // the paragraph holding the caret
 
-    /// <summary>The focused rich-text editor's state, or null.</summary>
-    public RichTextState? FocusedRich =>
+    /// <summary>The focused document's state, or null.</summary>
+    public DocumentState? FocusedDocument =>
         _focused >= 0
         && _nodes[_focused].Alive
         && !_nodes[_focused].Disabled
-        && _nodes[_focused].Part == ControlPart.RichText
-            ? _controls[_focused] as RichTextState
+        && _nodes[_focused].Part == DocumentPart.Document
+            ? _controls[_focused] as DocumentState
             : null;
 
-    /// <summary>A text field or rich-text editor has the focus: text input runs and plain keys type.</summary>
-    public bool TextFocused => FocusedEditor != null || FocusedRich != null || TextHandler() >= 0;
+    /// <summary>A text field or document has the focus: text input runs and plain keys type.</summary>
+    public bool TextFocused => FocusedEditor != null || FocusedDocument != null || TextHandler() >= 0;
 
     /// <summary>
     /// Text input should run: a field has the focus, or a list that finds its rows by typing, which takes letters but
@@ -62,7 +63,7 @@ public sealed partial class ElementTree<TMsg>
     public bool TryFocusedText(ReadOnlySpan<char> text, out TMsg message)
     {
         message = default;
-        if (FocusedEditor != null || FocusedRich != null || text.IsEmpty)
+        if (FocusedEditor != null || FocusedDocument != null || text.IsEmpty)
         {
             return false;
         }
@@ -78,18 +79,18 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    private RichTextState Rich(int root) => (RichTextState)_controls[root]!;
+    private DocumentState DocumentAt(int root) => (DocumentState)_controls[root]!;
 
-    private void ReconcileRich(int node, ref ElementDesc<TMsg> desc)
+    private void ReconcileDocument(int node, ref ElementDesc<TMsg> desc)
     {
-        _richShapes[node] = desc.RichShape;
+        _documentShapes[node] = desc.DocumentShape;
     }
 
-    private int RichRootAbove(int node)
+    private int DocumentAbove(int node)
     {
         for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_nodes[node].Part == ControlPart.RichText)
+            if (_nodes[node].Part == DocumentPart.Document)
             {
                 return _nodes[node].Disabled ? -1 : node;
             }
@@ -100,59 +101,59 @@ public sealed partial class ElementTree<TMsg>
 
     // Whether root's blocks on screen were described from the document as it is now (a key handled before the
     // re-render that follows an edit sees the old ones).
-    private bool RichCurrent(int root) =>
-        _controls[root] is RichTextState rich && _richShapes[root] == rich.ShapeVersion;
+    private bool DocumentIsCurrent(int root) =>
+        _controls[root] is DocumentState document && _documentShapes[root] == document.ShapeVersion;
 
     // The paragraph node of each block (-1 where there is none).
-    private void MapRich(int root)
+    private void MapDocument(int root)
     {
-        if (_richMapRoot == root && _richMapGeneration == _richGeneration)
+        if (_documentMapRoot == root && _documentMapGeneration == _documentGeneration)
         {
             return;
         }
 
-        RichTextState rich = Rich(root);
-        int count = rich.BlockCount;
-        if (_richMap.Length < count)
+        DocumentState document = DocumentAt(root);
+        int count = document.BlockCount;
+        if (_documentMap.Length < count)
         {
-            _richMap = new int[Math.Max(count, _richMap.Length * 2)];
+            _documentMap = new int[Math.Max(count, _documentMap.Length * 2)];
         }
 
-        _richMap.AsSpan(0, count).Fill(-1);
+        _documentMap.AsSpan(0, count).Fill(-1);
         for (int index = NextInSubtree(root, root); index >= 0; index = NextInSubtree(index, root))
         {
             ref Node node = ref _nodes[index];
-            if (node.Part == ControlPart.RichBlock && (uint)node.OptionIndex < (uint)count)
+            if (node.Part == DocumentPart.Block && (uint)node.OptionIndex < (uint)count)
             {
-                _richMap[node.OptionIndex] = index;
+                _documentMap[node.OptionIndex] = index;
             }
         }
 
-        _richMapRoot = root;
-        _richMapCount = count;
-        _richMapGeneration = _richGeneration;
+        _documentMapRoot = root;
+        _documentMapCount = count;
+        _documentMapGeneration = _documentGeneration;
     }
 
     /// <summary>
-    /// Scrolls the rich text editor with this key (or the scroller around it) so block <paramref name="block"/> sits at
+    /// Scrolls the document with this key (or the scroller around it) so block <paramref name="block"/> sits at
     /// the top, as far as the scroll goes: for an outline that jumps to a heading. False if there is no such block
     /// shown.
     /// </summary>
-    public bool ScrollRichToBlock(string key, int block, double now)
+    public bool ScrollToBlock(string key, int block, double now)
     {
         int root = NodeOfKey(ElementIds.Of(key));
-        if (root < 0 || _nodes[root].Part != ControlPart.RichText)
+        if (root < 0 || _nodes[root].Part != DocumentPart.Document)
         {
             return false;
         }
 
-        MapRich(root);
-        if ((uint)block >= (uint)_richMapCount || _richMap[block] < 0)
+        MapDocument(root);
+        if ((uint)block >= (uint)_documentMapCount || _documentMap[block] < 0)
         {
             return false;
         }
 
-        RectF bounds = _nodes[_richMap[block]].Rect;
+        RectF bounds = _nodes[_documentMap[block]].Rect;
         for (int scroller = root; scroller >= 0; scroller = _nodes[scroller].Parent)
         {
             if (_nodes[scroller].Layout.Scroll == ScrollMode.None)
@@ -168,86 +169,86 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    private int RichParagraph(int root, int block)
+    private int BlockParagraph(int root, int block)
     {
-        MapRich(root);
-        if ((uint)block >= (uint)_richMapCount)
+        MapDocument(root);
+        if ((uint)block >= (uint)_documentMapCount)
         {
             return -1;
         }
 
-        int paragraph = _richMap[block];
+        int paragraph = _documentMap[block];
         return paragraph >= 0 && _nodes[paragraph].HasSentText && _texts[paragraph] != null ? paragraph : -1;
     }
 
     // A document index in block b as an index in its paragraph's text (the composition sits at the caret).
-    private static int RichToDisplay(RichTextState rich, int block, int index)
+    private static int DocumentToDisplay(DocumentState document, int block, int index)
     {
-        int local = index - rich.BlockStart(block);
-        if (!rich.Preedit.IsEmpty && index > rich.Caret && rich.BlockOf(rich.Caret) == block)
+        int local = index - document.BlockStart(block);
+        if (!document.Preedit.IsEmpty && index > document.Caret && document.BlockOf(document.Caret) == block)
         {
-            local += rich.Preedit.Length;
+            local += document.Preedit.Length;
         }
 
         return local;
     }
 
-    private int RichFromDisplay(RichTextState rich, int block, int paragraph, int display)
+    private int DocumentFromDisplay(DocumentState document, int block, int paragraph, int display)
     {
-        int start = rich.BlockStart(block);
+        int start = document.BlockStart(block);
         if (_nodes[paragraph].ShowsPlaceholder)
         {
             return start;
         }
 
-        int pre = !rich.Preedit.IsEmpty && rich.BlockOf(rich.Caret) == block ? rich.Preedit.Length : 0;
-        int caret = rich.Caret - start;
+        int pre = !document.Preedit.IsEmpty && document.BlockOf(document.Caret) == block ? document.Preedit.Length : 0;
+        int caret = document.Caret - start;
         if (pre == 0 || display <= caret)
         {
-            return Math.Min(start + display, rich.BlockEnd(block));
+            return Math.Min(start + display, document.BlockEnd(block));
         }
 
-        return display <= caret + pre ? rich.Caret : Math.Min(start + display - pre, rich.BlockEnd(block));
+        return display <= caret + pre ? document.Caret : Math.Min(start + display - pre, document.BlockEnd(block));
     }
 
-    private int RichDisplayCaret(RichTextState rich, int block, int paragraph)
+    private int DocumentDisplayCaret(DocumentState document, int block, int paragraph)
     {
         if (_nodes[paragraph].ShowsPlaceholder)
         {
             return 0;
         }
 
-        int intoComposition = rich.Preedit.IsEmpty ? 0 : rich.PreeditCursor;
-        return rich.Caret - rich.BlockStart(block) + intoComposition;
+        int intoComposition = document.Preedit.IsEmpty ? 0 : document.PreeditCursor;
+        return document.Caret - document.BlockStart(block) + intoComposition;
     }
 
     /// <summary>
     /// Gives each block its part of the selection and, while focused, puts the caret (and the composition's underline)
     /// on the caret's block and keeps it in view. Sends nothing that hasn't changed.
     /// </summary>
-    private void SyncRich(int root)
+    private void SyncDocument(int root)
     {
-        if (Shaper == null || !_nodes[root].Alive || !RichCurrent(root))
+        if (Shaper == null || !_nodes[root].Alive || !DocumentIsCurrent(root))
         {
             return;
         }
 
-        RichTextState rich = Rich(root);
-        MapRich(root);
+        DocumentState document = DocumentAt(root);
+        MapDocument(root);
         bool focused = root == _focused;
-        int selectionStart = rich.SelectionStart;
-        int selectionEnd = rich.SelectionEnd;
-        bool selecting = focused && selectionEnd > selectionStart && rich.Preedit.IsEmpty;
-        for (int block = 0; block < _richMapCount; block++)
+        int selectionStart = document.SelectionStart;
+        int selectionEnd = document.SelectionEnd;
+        bool selecting = focused && selectionEnd > selectionStart && document.Preedit.IsEmpty;
+        for (int block = 0; block < _documentMapCount; block++)
         {
-            int paragraph = _richMap[block];
+            int paragraph = _documentMap[block];
             if (paragraph < 0)
             {
                 continue;
             }
 
-            int start = rich.BlockStart(block);
-            int end = rich.BlockEnd(block);
+            int start = document.BlockStart(block);
+            int end = document.BlockEnd(block);
             if (selecting && selectionStart <= end && selectionEnd > start)
             {
                 int from = Math.Max(selectionStart, start) - start;
@@ -273,8 +274,8 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        int caretBlock = rich.BlockOf(rich.Caret);
-        int caretParagraph = RichParagraph(root, caretBlock);
+        int caretBlock = document.BlockOf(document.Caret);
+        int caretParagraph = BlockParagraph(root, caretBlock);
         if (caretParagraph < 0)
         {
             return;
@@ -283,7 +284,7 @@ public sealed partial class ElementTree<TMsg>
         ref Node para = ref _nodes[caretParagraph];
         TextLayout layout = _texts[caretParagraph]!;
         Vector4 box = para.SentTextBox;
-        int caret = RichDisplayCaret(rich, caretBlock, caretParagraph);
+        int caret = DocumentDisplayCaret(document, caretBlock, caretParagraph);
         int line = layout.LineOf(caret);
         float caretX = layout.CaretX(caret, line) + layout.AlignOffset(line, box.Z);
         float offsetY = layout.PlaceOffsetY(box.W);
@@ -298,8 +299,8 @@ public sealed partial class ElementTree<TMsg>
         var caretRect = new Vector3(box.X + caretX, box.Y + offsetY + lineTop, lineHeight);
         ref Node node = ref _nodes[root];
         if (node.HasSentCaret
-            && _richCaretNode == caretParagraph
-            && node.SentEditVersion == rich.Version
+            && _documentCaretNode == caretParagraph
+            && node.SentEditVersion == document.Version
             && node.SentEditTextVersion == para.TextVersion
             && node.SentCaret == caretRect
             && node.SentEditBox == box)
@@ -310,21 +311,21 @@ public sealed partial class ElementTree<TMsg>
         // Also restarts the blink.
         Send(CompositorCommand.Caret(caretParagraph + 1, caretRect.X, caretRect.Y, caretRect.Z, _now));
         Send(CompositorCommand.ClearDecorations(caretParagraph + 1, _now));
-        if (!rich.Preedit.IsEmpty)
+        if (!document.Preedit.IsEmpty)
         {
-            int at = rich.Caret - rich.BlockStart(caretBlock);
+            int at = document.Caret - document.BlockStart(caretBlock);
             AddRanges(
                 caretParagraph,
                 layout,
                 at,
-                at + rich.Preedit.Length,
+                at + document.Preedit.Length,
                 box.X,
                 box.Y + offsetY,
                 box.Z,
                 CommandKind.Underline);
         }
         // Keep the caret in view in the editor (it scrolls) or the scroller around it.
-        if (!node.HasSentCaret || node.SentCaret != caretRect || _richCaretNode != caretParagraph)
+        if (!node.HasSentCaret || node.SentCaret != caretRect || _documentCaretNode != caretParagraph)
         {
             for (int scroller = root; scroller >= 0; scroller = _nodes[scroller].Parent)
             {
@@ -344,68 +345,68 @@ public sealed partial class ElementTree<TMsg>
         node.HasSentCaret = true;
         node.SentCaret = caretRect;
         node.SentInputAnchor = caretRect;
-        if (!rich.Preedit.IsEmpty)
+        if (!document.Preedit.IsEmpty)
         {
-            int start = rich.Caret - rich.BlockStart(caretBlock);
+            int start = document.Caret - document.BlockStart(caretBlock);
             node.SentInputAnchor = CaretPlace(layout, start, box.X, box.Y + offsetY, box.Z);
         }
 
-        node.SentEditVersion = rich.Version;
+        node.SentEditVersion = document.Version;
         node.SentEditTextVersion = para.TextVersion;
         node.SentEditBox = box;
-        _richCaretNode = caretParagraph;
+        _documentCaretNode = caretParagraph;
     }
 
     // Focus left the editor: its caret, underline and selection go.
     // Focus went into a menu: the caret goes, the selection stays (see SetFocus).
-    private void RichParked(int root)
+    private void DocumentParked(int root)
     {
-        if (_richCaretNode >= 0 && _nodes[_richCaretNode].Alive)
+        if (_documentCaretNode >= 0 && _nodes[_documentCaretNode].Alive)
         {
-            Send(CompositorCommand.Caret(_richCaretNode + 1, 0, 0, 0, _now));
+            Send(CompositorCommand.Caret(_documentCaretNode + 1, 0, 0, 0, _now));
         }
 
-        _richCaretNode = -1;
-        if (_richSelecting == root)
+        _documentCaretNode = -1;
+        if (_documentSelecting == root)
         {
-            _richSelecting = -1;
+            _documentSelecting = -1;
         }
     }
 
-    private void RichBlurred(int root)
+    private void DocumentBlurred(int root)
     {
-        if (_richCaretNode >= 0 && _nodes[_richCaretNode].Alive)
+        if (_documentCaretNode >= 0 && _nodes[_documentCaretNode].Alive)
         {
-            Send(CompositorCommand.Caret(_richCaretNode + 1, 0, 0, 0, _now));
-            Send(CompositorCommand.ClearDecorations(_richCaretNode + 1, _now));
+            Send(CompositorCommand.Caret(_documentCaretNode + 1, 0, 0, 0, _now));
+            Send(CompositorCommand.ClearDecorations(_documentCaretNode + 1, _now));
         }
 
-        _richCaretNode = -1;
+        _documentCaretNode = -1;
         _nodes[root].HasSentCaret = false;
-        if (_richSelecting == root)
+        if (_documentSelecting == root)
         {
-            _richSelecting = -1;
+            _documentSelecting = -1;
         }
-        // Not focused any more: SyncRich clears every block's selection.
+        // Not focused any more: SyncDocument clears every block's selection.
         int focused = _focused;
         _focused = -1;
-        SyncRich(root);
+        SyncDocument(root);
         _focused = focused;
     }
 
     // Where the IME's window goes: the composition's start, else the caret, its line across the editor.
-    private bool RichInputArea(PresentationSnapshot? snapshot, out RectF area, out float caretX)
+    private bool DocumentInputArea(PresentationSnapshot? snapshot, out RectF area, out float caretX)
     {
         area = default;
         caretX = 0;
         int root = _focused;
-        if (!_nodes[root].HasSentCaret || _richCaretNode < 0 || !_nodes[_richCaretNode].Alive)
+        if (!_nodes[root].HasSentCaret || _documentCaretNode < 0 || !_nodes[_documentCaretNode].Alive)
         {
             return false;
         }
 
-        ref Node para = ref _nodes[_richCaretNode];
-        RectF rect = snapshot != null && snapshot.TryGetBounds(_richCaretNode + 1, out RectF presented)
+        ref Node para = ref _nodes[_documentCaretNode];
+        RectF rect = snapshot != null && snapshot.TryGetBounds(_documentCaretNode + 1, out RectF presented)
             ? presented
             : para.SentRect;
         Vector3 anchor = _nodes[root].SentInputAnchor;
@@ -415,7 +416,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     // The presented offset of root's blocks from where they were laid out (scrolling, a moving window).
-    private Vector2 RichShift(int root, PresentationSnapshot? snapshot)
+    private Vector2 DocumentShift(int root, PresentationSnapshot? snapshot)
     {
         if (snapshot == null || !snapshot.TryGetBounds(root + 1, out RectF presented))
         {
@@ -433,23 +434,23 @@ public sealed partial class ElementTree<TMsg>
 
     // The document index nearest a window point: the block whose paragraph is nearest it up and down, then the
     // nearest place in that block's line.
-    private int RichIndexAt(int root, float x, float y, PresentationSnapshot? snapshot)
+    private int DocumentIndexAt(int root, float x, float y, PresentationSnapshot? snapshot)
     {
-        RichTextState rich = Rich(root);
-        if (!RichCurrent(root))
+        DocumentState document = DocumentAt(root);
+        if (!DocumentIsCurrent(root))
         {
-            return rich.Caret;
+            return document.Caret;
         }
 
-        MapRich(root);
-        Vector2 shift = RichShift(root, snapshot);
+        MapDocument(root);
+        Vector2 shift = DocumentShift(root, snapshot);
         x -= shift.X;
         y -= shift.Y;
         int best = -1;
         float bestDistance = float.MaxValue;
-        for (int block = 0; block < _richMapCount; block++)
+        for (int block = 0; block < _documentMapCount; block++)
         {
-            int paragraph = _richMap[block];
+            int paragraph = _documentMap[block];
             if (paragraph < 0 || !_nodes[paragraph].HasSentText)
             {
                 continue;
@@ -481,14 +482,14 @@ public sealed partial class ElementTree<TMsg>
 
         if (best < 0)
         {
-            return rich.Caret;
+            return document.Caret;
         }
 
-        return RichIndexInBlock(rich, best, _richMap[best], x, y);
+        return DocumentIndexInBlock(document, best, _documentMap[best], x, y);
     }
 
     // x and y in layout coordinates (unshifted).
-    private int RichIndexInBlock(RichTextState rich, int block, int paragraph, float x, float y)
+    private int DocumentIndexInBlock(DocumentState document, int block, int paragraph, float x, float y)
     {
         ref Node node = ref _nodes[paragraph];
         TextLayout layout = _texts[paragraph]!;
@@ -498,10 +499,10 @@ public sealed partial class ElementTree<TMsg>
         float localY = y - node.SentRect.Y - box.Y - dy;
         int line = layout.LineAt(localY);
         int display = layout.HitTestLine(line, localX - layout.AlignOffset(line, box.Z));
-        return RichFromDisplay(rich, block, paragraph, display);
+        return DocumentFromDisplay(document, block, paragraph, display);
     }
 
-    private bool RichPointerDown(
+    private bool DocumentPointerDown(
         int hit,
         float x,
         float y,
@@ -509,53 +510,40 @@ public sealed partial class ElementTree<TMsg>
         KeyModifiers modifiers,
         PresentationSnapshot? snapshot)
     {
-        int root = RichRootAbove(hit);
+        int root = DocumentAbove(hit);
         if (root < 0)
         {
             return false;
         }
 
         ClearTextSelection();
-        RichTextState rich = Rich(root);
-        int version = rich.Version;
+        DocumentState document = DocumentAt(root);
+        int version = document.Version;
         SetFocus(root);
-        int index = RichIndexAt(root, x, y, snapshot);
+        int index = DocumentIndexAt(root, x, y, snapshot);
         bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
         if (clicks >= 3)
         {
-            rich.SelectBlock(index);
+            document.SelectBlock(index);
         }
         else if (clicks == 2)
         {
-            rich.SelectWord(index);
+            document.SelectWord(index);
         }
         else
         {
-            rich.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
-            _richSelecting = root;
-            string? link = null;
-            if (ctrl)
+            document.MoveTo(index, extend: (modifiers & KeyModifiers.Shift) != 0);
+            bool follows = ctrl && _nodes[root].HasLinkMessage && document.FireFollow(index);
+            _documentSelecting = follows ? -1 : root;
+            if (follows)
             {
-                // The link at the index, or else one ending there in the same block.
-                link = rich.LinkAt(index);
-                if (link == null && index > 0 && rich.BlockOf(index - 1) == rich.BlockOf(index))
-                {
-                    link = rich.LinkAt(index - 1);
-                }
-            }
-
-            if (link != null && _nodes[root].HasRichLink)
-            {
-                rich.LinkAction = RichLinkAction.Open;
-                rich.LinkClicked = link;
-                QueueMessage(_richLinks[root]);
-                _richSelecting = -1;
+                QueueMessage(_linkMessages[root]);
             }
         }
 
         _stickyX = float.NaN;
-        SyncRich(root);
-        if (rich.Version != version)
+        SyncDocument(root);
+        if (document.Version != version)
         {
             QueueMessage(_clicks[root]);
         }
@@ -563,21 +551,21 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    private bool RichPointerMove(float x, float y, PresentationSnapshot? snapshot)
+    private bool DocumentPointerMove(float x, float y, PresentationSnapshot? snapshot)
     {
-        int root = _richSelecting;
-        if (!_nodes[root].Alive || _nodes[root].Part != ControlPart.RichText)
+        int root = _documentSelecting;
+        if (!_nodes[root].Alive || _nodes[root].Part != DocumentPart.Document)
         {
-            _richSelecting = -1;
+            _documentSelecting = -1;
             return false;
         }
 
         LastCommands = 0;
-        RichTextState rich = Rich(root);
-        int version = rich.Version;
-        rich.MoveTo(RichIndexAt(root, x, y, snapshot), extend: true);
-        SyncRich(root);
-        if (rich.Version != version)
+        DocumentState document = DocumentAt(root);
+        int version = document.Version;
+        document.MoveTo(DocumentIndexAt(root, x, y, snapshot), extend: true);
+        SyncDocument(root);
+        if (document.Version != version)
         {
             QueueMessage(_clicks[root]);
         }
@@ -585,68 +573,79 @@ public sealed partial class ElementTree<TMsg>
         return true;
     }
 
-    private EditResult RichText(in PlatformEvent input)
+    private EditResult DocumentText(in PlatformEvent input)
     {
-        RichTextState rich = FocusedRich!;
+        DocumentState document = FocusedDocument!;
         int root = _focused;
         _stickyX = float.NaN;
-        int version = rich.Version;
-        long shape = rich.ShapeVersion;
+        int version = document.Version;
+        long shape = document.ShapeVersion;
         if (input.Kind == PlatformEventKind.TextEditing)
         {
-            rich.SetPreedit(PlatformEvent.GetText(in input), input.EditCursor);
+            document.SetPreedit(PlatformEvent.GetText(in input), input.EditCursor);
         }
         else if (input.Kind == PlatformEventKind.TextInput)
         {
-            if (!rich.Preedit.IsEmpty)
+            if (!document.Preedit.IsEmpty)
             {
-                rich.SetPreedit(default, 0);
+                document.SetPreedit(default, 0);
             }
 
-            rich.Insert(PlatformEvent.GetText(in input));
+            document.Insert(PlatformEvent.GetText(in input));
         }
         else
         {
             return EditResult.None;
         }
 
-        if (rich.Version != version)
+        if (document.Version != version)
         {
             QueueMessage(_clicks[root]);
         }
 
-        if (rich.ShapeVersion != shape)
+        if (document.ShapeVersion != shape)
         {
             return EditResult.TextChanged;
         }
 
-        SyncRich(root);
+        SyncDocument(root);
         return EditResult.Handled;
     }
 
     private char[] _clipboardHtml = new char[256];
 
-    private EditResult RichKey(in PlatformEvent input, ITextInputHost? host)
+    private EditResult DocumentKey(in PlatformEvent input, ITextInputHost? host)
     {
         LastCommands = 0;
-        RichTextState rich = FocusedRich!;
+        DocumentState document = FocusedDocument!;
         int root = _focused;
         bool shift = (input.Modifiers & KeyModifiers.Shift) != 0;
         bool ctrl = (input.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
         bool alt = (input.Modifiers & KeyModifiers.Alt) != 0;
-        int version = rich.Version;
-        long shape = rich.ShapeVersion;
+        int version = document.Version;
+        long shape = document.ShapeVersion;
         bool vertical = false;
+        if (document.FireKey(input.Key, input.Modifiers, _nodes[root].HasLinkMessage))
+        {
+            if (document.TakeLinkSent())
+            {
+                QueueMessage(_linkMessages[root]);
+            }
+
+            return DocumentDone(root, document, version, shape, vertical);
+        }
+
         switch (input.Key)
         {
             case Keys.Left:
             case Keys.Right:
                 {
                     bool forward = input.Key == Keys.Right;
-                    int paragraph = RichCurrent(root) ? RichParagraph(root, rich.BlockOf(rich.Caret)) : -1;
+                    int block = document.BlockOf(document.Caret);
+                    int paragraph = DocumentIsCurrent(root) ? BlockParagraph(root, block) : -1;
                     if (paragraph >= 0
                         && _texts[paragraph] is { LineCount: > 0 } bidi
-                        && bidi.Lines[bidi.LineOf(RichDisplayCaret(rich, rich.BlockOf(rich.Caret), paragraph))].Rtl)
+                        && bidi.Lines[bidi.LineOf(DocumentDisplayCaret(document, block, paragraph))].Rtl)
                     {
                         forward = !forward;
                     }
@@ -658,48 +657,48 @@ public sealed partial class ElementTree<TMsg>
                         (false, true) => CaretMove.WordLeft,
                         (false, false) => CaretMove.Left,
                     };
-                    rich.Move(move, shift);
+                    document.Move(move, shift);
                     break;
                 }
             case Keys.Home:
             case Keys.End:
                 {
                     bool home = input.Key == Keys.Home;
-                    int block = rich.BlockOf(rich.Caret);
-                    int paragraph = ctrl || !RichCurrent(root) ? -1 : RichParagraph(root, block);
+                    int block = document.BlockOf(document.Caret);
+                    int paragraph = ctrl || !DocumentIsCurrent(root) ? -1 : BlockParagraph(root, block);
                     if (paragraph < 0)
                     {
                         if (ctrl)
                         {
-                            rich.Move(home ? CaretMove.Start : CaretMove.End, shift);
+                            document.Move(home ? CaretMove.Start : CaretMove.End, shift);
                         }
                         else
                         {
-                            rich.MoveTo(home ? rich.BlockStart(block) : rich.BlockEnd(block), shift);
+                            document.MoveTo(home ? document.BlockStart(block) : document.BlockEnd(block), shift);
                         }
 
                         break;
                     }
 
                     TextLayout layout = _texts[paragraph]!;
-                    TextLine line = layout.Lines[layout.LineOf(RichDisplayCaret(rich, block, paragraph))];
-                    int to = RichFromDisplay(rich, block, paragraph, home ? line.CharStart : line.CharEnd);
+                    TextLine line = layout.Lines[layout.LineOf(DocumentDisplayCaret(document, block, paragraph))];
+                    int to = DocumentFromDisplay(document, block, paragraph, home ? line.CharStart : line.CharEnd);
                     // A line ending in a line break: End stops before it.
                     if (!home
-                        && to > rich.BlockStart(block)
-                        && to <= rich.BlockEnd(block)
-                        && rich.RawText[to - 1] == RichTextState.LineBreak
-                        && to - 1 >= RichFromDisplay(rich, block, paragraph, line.CharStart))
+                        && to > document.BlockStart(block)
+                        && to <= document.BlockEnd(block)
+                        && document.Text[to - 1] == DocumentState.LineBreak
+                        && to - 1 >= DocumentFromDisplay(document, block, paragraph, line.CharStart))
                     {
                         to--;
                     }
 
-                    rich.MoveTo(to, shift);
+                    document.MoveTo(to, shift);
                     break;
                 }
             case Keys.Up:
             case Keys.Down:
-                RichVertical(root, rich, input.Key == Keys.Up, shift);
+                DocumentVertical(root, document, input.Key == Keys.Up, shift);
                 vertical = true;
                 break;
             case Keys.PageUp:
@@ -709,14 +708,14 @@ public sealed partial class ElementTree<TMsg>
                     return EditResult.None; // Ctrl+PageUp and PageDown are the app's (tabs)
                 }
 
-                RichPage(root, rich, input.Key == Keys.PageUp, shift);
+                DocumentPage(root, document, input.Key == Keys.PageUp, shift);
                 vertical = true;
                 break;
             case Keys.Backspace:
-                rich.DeleteBackward(word: ctrl);
+                document.DeleteBackward(word: ctrl);
                 break;
             case Keys.Delete:
-                rich.DeleteForward(word: ctrl);
+                document.DeleteForward(word: ctrl);
                 break;
             case Keys.Enter:
             case Keys.KeypadEnter:
@@ -725,15 +724,7 @@ public sealed partial class ElementTree<TMsg>
                     return EditResult.None; // Ctrl+Enter is the app's (send)
                 }
 
-                if (shift)
-                {
-                    rich.InsertLineBreak();
-                }
-                else
-                {
-                    rich.SplitBlock();
-                }
-
+                document.Insert("\n");
                 break;
             case Keys.Escape:
                 if (InDismissible(root))
@@ -744,53 +735,18 @@ public sealed partial class ElementTree<TMsg>
                 SetFocus(-1);
                 return EditResult.Handled;
             case Keys.Tab:
-                {
-                    if (ctrl || alt || !SelectionHasList(rich))
-                    {
-                        return EditResult.None; // moves the focus
-                    }
-
-                    if (shift)
-                    {
-                        rich.Outdent();
-                    }
-                    else
-                    {
-                        rich.Indent();
-                    }
-
-                    break;
-                }
+                return EditResult.None; // moves the focus
             case 'a' when ctrl:
-                rich.SelectAll();
+                document.SelectAll();
                 break;
-            case 'b' when ctrl && !shift:
-                rich.ToggleMark(RichMark.Bold);
-                break;
-            case 'i' when ctrl && !shift:
-                rich.ToggleMark(RichMark.Italic);
-                break;
-            case 'u' when ctrl && !shift:
-                rich.ToggleMark(RichMark.Underline);
-                break;
-            case 'k' when ctrl && !shift:
-                if (!_nodes[root].HasRichLink)
-                {
-                    return EditResult.None;
-                }
-
-                rich.LinkAction = RichLinkAction.Edit;
-                rich.LinkClicked = rich.LinkAt(rich.Caret) ?? (rich.Caret > 0 ? rich.LinkAt(rich.Caret - 1) : null);
-                QueueMessage(_richLinks[root]);
-                return EditResult.Handled;
             case 'c' when ctrl:
             case 'x' when ctrl:
-                if (rich.HasSelection && host != null)
+                if (document.HasSelection && host != null)
                 {
-                    host.SetClipboard(rich.SelectedText(), rich.SelectedHtml());
+                    host.SetClipboard(document.SelectedText(), document.SelectedHtml());
                     if (input.Key == 'x')
                     {
-                        rich.DeleteBackward();
+                        document.DeleteBackward();
                     }
                 }
 
@@ -799,34 +755,16 @@ public sealed partial class ElementTree<TMsg>
                 if (host != null)
                 {
                     int html = shift ? 0 : host.GetClipboardHtml(ref _clipboardHtml);
-                    if (html > 0)
-                    {
-                        rich.PasteHtml(new string(_clipboardHtml, 0, html));
-                    }
-                    else
+                    if (html == 0 || !document.FirePasteHtml(new string(_clipboardHtml, 0, html)))
                     {
                         int length = host.GetClipboardText(ref _clipboard);
                         if (length > 0)
                         {
-                            rich.Paste(_clipboard.AsSpan(0, length));
+                            document.Paste(_clipboard.AsSpan(0, length));
                         }
                     }
                 }
 
-                break;
-            case 'z' when ctrl:
-                if (shift)
-                {
-                    rich.Redo();
-                }
-                else
-                {
-                    rich.Undo();
-                }
-
-                break;
-            case 'y' when ctrl:
-                rich.Redo();
                 break;
             default:
                 if (ctrl || alt || (input.Key & (1 << 30)) != 0)
@@ -837,65 +775,56 @@ public sealed partial class ElementTree<TMsg>
                 return EditResult.Handled;
         }
 
+        return DocumentDone(root, document, version, shape, vertical);
+    }
+
+    // After a key: the app is told, and the caret follows unless a render is to come.
+    private EditResult DocumentDone(int root, DocumentState document, int version, long shape, bool vertical)
+    {
         if (!vertical)
         {
             _stickyX = float.NaN;
         }
 
-        if (rich.Version != version)
+        if (document.Version != version)
         {
             QueueMessage(_clicks[root]);
         }
 
-        if (rich.ShapeVersion != shape)
+        if (document.ShapeVersion != shape)
         {
             return EditResult.TextChanged;
         }
 
-        SyncRich(root);
+        SyncDocument(root);
         return EditResult.Handled;
     }
 
-    private static bool SelectionHasList(RichTextState rich)
-    {
-        int firstBlock = rich.BlockOf(rich.SelectionStart);
-        int lastBlock = rich.BlockOf(rich.SelectionEnd);
-        for (int block = firstBlock; block <= lastBlock; block++)
-        {
-            if (rich.Block(block).IsList)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // Up and Down: the line above or below at the same x (kept across short lines), into the next block.
-    private void RichVertical(int root, RichTextState rich, bool up, bool extend)
+    private void DocumentVertical(int root, DocumentState document, bool up, bool extend)
     {
-        int block = rich.BlockOf(rich.Caret);
-        int paragraph = RichCurrent(root) ? RichParagraph(root, block) : -1;
+        int block = document.BlockOf(document.Caret);
+        int paragraph = DocumentIsCurrent(root) ? BlockParagraph(root, block) : -1;
         if (paragraph < 0)
         {
             // The start of the block above or below, or the start or end of the text from the first or last.
             int to;
             if (up)
             {
-                to = block == 0 ? 0 : rich.BlockStart(block - 1);
+                to = block == 0 ? 0 : document.BlockStart(block - 1);
             }
             else
             {
-                to = block == rich.BlockCount - 1 ? rich.Length : rich.BlockStart(block + 1);
+                to = block == document.BlockCount - 1 ? document.Length : document.BlockStart(block + 1);
             }
 
-            rich.MoveTo(to, extend);
+            document.MoveTo(to, extend);
             return;
         }
 
         TextLayout layout = _texts[paragraph]!;
         Vector4 box = _nodes[paragraph].SentTextBox;
-        int caret = RichDisplayCaret(rich, block, paragraph);
+        int caret = DocumentDisplayCaret(document, block, paragraph);
         int line = layout.LineOf(caret);
         if (float.IsNaN(_stickyX))
         {
@@ -907,27 +836,28 @@ public sealed partial class ElementTree<TMsg>
         if (target >= 0 && target < layout.LineCount)
         {
             float targetX = _stickyX - _nodes[paragraph].SentRect.X - box.X - layout.AlignOffset(target, box.Z);
-            rich.MoveTo(RichFromDisplay(rich, block, paragraph, layout.HitTestLine(target, targetX)), extend);
+            int shown = layout.HitTestLine(target, targetX);
+            document.MoveTo(DocumentFromDisplay(document, block, paragraph, shown), extend);
             return;
         }
 
         int nextBlock = block + (up ? -1 : 1);
         if (nextBlock < 0)
         {
-            rich.MoveTo(0, extend);
+            document.MoveTo(0, extend);
             return;
         }
 
-        if (nextBlock >= rich.BlockCount)
+        if (nextBlock >= document.BlockCount)
         {
-            rich.MoveTo(rich.Length, extend);
+            document.MoveTo(document.Length, extend);
             return;
         }
 
-        int nextParagraph = RichParagraph(root, nextBlock);
+        int nextParagraph = BlockParagraph(root, nextBlock);
         if (nextParagraph < 0)
         {
-            rich.MoveTo(rich.BlockStart(nextBlock), extend);
+            document.MoveTo(document.BlockStart(nextBlock), extend);
             return;
         }
 
@@ -936,17 +866,17 @@ public sealed partial class ElementTree<TMsg>
         int nextLine = up ? next.LineCount - 1 : 0;
         float nextX = _stickyX - _nodes[nextParagraph].SentRect.X - nextBox.X - next.AlignOffset(nextLine, nextBox.Z);
         int display = next.HitTestLine(nextLine, nextX);
-        rich.MoveTo(RichFromDisplay(rich, nextBlock, nextParagraph, display), extend);
+        document.MoveTo(DocumentFromDisplay(document, nextBlock, nextParagraph, display), extend);
     }
 
     // Page Up and Down: a viewport's height up or down, at the same x.
-    private void RichPage(int root, RichTextState rich, bool up, bool extend)
+    private void DocumentPage(int root, DocumentState document, bool up, bool extend)
     {
-        int block = rich.BlockOf(rich.Caret);
-        int paragraph = RichCurrent(root) ? RichParagraph(root, block) : -1;
+        int block = document.BlockOf(document.Caret);
+        int paragraph = DocumentIsCurrent(root) ? BlockParagraph(root, block) : -1;
         if (paragraph < 0)
         {
-            rich.MoveTo(up ? 0 : rich.Length, extend);
+            document.MoveTo(up ? 0 : document.Length, extend);
             return;
         }
 
@@ -959,36 +889,36 @@ public sealed partial class ElementTree<TMsg>
             _stickyX = x;
         }
 
-        int index = RichIndexAt(root, _stickyX, y, null);
+        int index = DocumentIndexAt(root, _stickyX, y, null);
         // A page that moves nothing goes to the start or end of the text.
-        if (index == rich.Caret)
+        if (index == document.Caret)
         {
-            index = up ? 0 : rich.Length;
+            index = up ? 0 : document.Length;
         }
 
-        rich.MoveTo(index, extend);
+        document.MoveTo(index, extend);
     }
 
     // Accessibility ---------------------------------------------------------------------------------------
 
-    /// <summary>The state of a live rich-text editor, or null.</summary>
-    public RichTextState? RichOf(int visualId)
+    /// <summary>The state of a live document, or null.</summary>
+    public DocumentState? DocumentOf(int visualId)
     {
         int node = NodeOf(visualId);
-        bool isRich = node >= 0
+        bool isDocument = node >= 0
             && _nodes[node].Alive
             && !_nodes[node].Disabled
-            && _nodes[node].Part == ControlPart.RichText;
-        return isRich ? _controls[node] as RichTextState : null;
+            && _nodes[node].Part == DocumentPart.Document;
+        return isDocument ? _controls[node] as DocumentState : null;
     }
 
     /// <summary>
-    /// After an assistive technology changed a rich editor's text or selection: tell the app, move the caret.
+    /// After an assistive technology changed a document's text or selection: tell the app, move the caret.
     /// </summary>
-    public void RichEdited(int visualId, bool changed)
+    public void DocumentEdited(int visualId, bool changed)
     {
         int node = NodeOf(visualId);
-        if (node < 0 || _nodes[node].Part != ControlPart.RichText)
+        if (node < 0 || _nodes[node].Part != DocumentPart.Document)
         {
             return;
         }
@@ -1000,24 +930,25 @@ public sealed partial class ElementTree<TMsg>
 
         if (_focused == node)
         {
-            SyncRich(node);
+            SyncDocument(node);
         }
     }
 
     // What a screen reader reads: the text, a line break as a new line (one character, so offsets are the same).
-    private static string RichValue(RichTextState rich) => rich.Text.ToString().Replace(RichTextState.LineBreak, '\n');
+    private static string DocumentValue(DocumentState document) =>
+        document.Text.ToString().Replace(DocumentState.LineBreak, '\n');
 
     // The runs that have marks, in order.
-    private static List<TextAttributeRun> RichRuns(RichTextState rich)
+    private static List<TextAttributeRun> DocumentRuns(DocumentState document)
     {
         var runs = new List<TextAttributeRun>();
         int start = 0;
-        int length = rich.Length;
+        int length = document.Length;
         while (start < length)
         {
-            RichMark marks = rich.MarksAt(start);
+            RichMark marks = document.MarksAt(start);
             int end = start + 1;
-            while (end < length && rich.MarksAt(end) == marks)
+            while (end < length && document.MarksAt(end) == marks)
             {
                 end++;
             }
@@ -1035,32 +966,32 @@ public sealed partial class ElementTree<TMsg>
 
     // Each link as a link under the editor, named by its text and carrying its address; its visual is the span
     // that starts it.
-    private void DescribeRichLinks(
+    private void DescribeDocumentLinks(
         int root,
         int self,
         int depth,
         List<SemanticNode> list,
         System.Text.StringBuilder name)
     {
-        RichTextState rich = Rich(root);
-        MapRich(root);
-        for (int i = 0, length = rich.Length; i < length; i++)
+        DocumentState document = DocumentAt(root);
+        MapDocument(root);
+        for (int i = 0, length = document.Length; i < length; i++)
         {
-            if (RichTextState.LinkId(rich.AttrAt(i)) == 0)
+            if ((document.MarksAt(i) & RichMark.Link) == 0)
             {
                 continue;
             }
 
-            (int start, int end) = rich.LinkRange(i);
-            int span = RichSpanAt(root, rich, start);
+            (int start, int end) = document.LinkRange(i);
+            int span = DocumentSpanAt(root, document, start);
             if (span >= 0)
             {
                 list.Add(SemanticOf(span, self, depth, Role.Link, name, list) with
                 {
-                    Name = rich.Text[start..end].ToString().Replace(RichTextState.LineBreak, ' '),
+                    Name = document.Text[start..end].ToString().Replace(DocumentState.LineBreak, ' '),
                     LinkStart = start,
                     LinkEnd = end,
-                    Uri = rich.LinkAt(start),
+                    Uri = document.LinkAt(start),
                 });
             }
 
@@ -1068,15 +999,15 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    private int RichSpanAt(int root, RichTextState rich, int index)
+    private int DocumentSpanAt(int root, DocumentState document, int index)
     {
-        int block = rich.BlockOf(index);
-        if ((uint)block >= (uint)_richMapCount || _richMap[block] is var paragraph && paragraph < 0)
+        int block = document.BlockOf(index);
+        if ((uint)block >= (uint)_documentMapCount || _documentMap[block] is var paragraph && paragraph < 0)
         {
             return -1;
         }
 
-        int display = RichToDisplay(rich, block, index);
+        int display = DocumentToDisplay(document, block, index);
         for (int child = _nodes[paragraph].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             if (_nodes[child].IsSpan && display >= _nodes[child].SpanStart && display < _nodes[child].SpanEnd)
@@ -1088,36 +1019,34 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    /// <summary>A screen reader's "jump" on a link in a rich editor: as Ctrl+click on it.</summary>
-    private bool TryActivateRichLink(int node, out bool deliver, out TMsg message)
+    /// <summary>A screen reader's "jump" on a link in a document: as Ctrl+click on it.</summary>
+    private bool TryActivateDocumentLink(int node, out bool deliver, out TMsg message)
     {
         deliver = false;
         message = default;
-        int root = RichRootAbove(node);
+        int root = DocumentAbove(node);
         if (root < 0 || !_nodes[node].IsSpan)
         {
             return false;
         }
 
-        RichTextState rich = Rich(root);
-        MapRich(root);
-        for (int block = 0; block < _richMapCount; block++)
+        DocumentState document = DocumentAt(root);
+        MapDocument(root);
+        for (int block = 0; block < _documentMapCount; block++)
         {
-            if (_richMap[block] != _nodes[node].Parent)
+            if (_documentMap[block] != _nodes[node].Parent)
             {
                 continue;
             }
 
-            int index = RichFromDisplay(rich, block, _richMap[block], _nodes[node].SpanStart);
-            if (rich.LinkAt(index) is not { } link)
+            int index = DocumentFromDisplay(document, block, _documentMap[block], _nodes[node].SpanStart);
+            if (!document.FireFollow(index))
             {
                 return false;
             }
 
-            rich.LinkAction = RichLinkAction.Open;
-            rich.LinkClicked = link;
-            deliver = _nodes[root].HasRichLink;
-            message = _richLinks[root];
+            deliver = _nodes[root].HasLinkMessage;
+            message = _linkMessages[root];
             return true;
         }
 

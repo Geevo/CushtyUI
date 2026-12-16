@@ -183,7 +183,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
         public float ScrollY;           // presented scroll offset, from the snapshot
         public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
-        public bool Spellcheck;         // a text field or rich editor whose words are checked
+        public bool Spellcheck;         // a text field or document whose words are checked
         public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
         public ColorF[]? Inks;          // and their colours, InkCount of them
         public int InkCount;
@@ -201,10 +201,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int CurrentMatch;                      // the one the find is on, drawn twice; -1 for none
         public int MarkHash, SentMarkHash; // the marks and their colours, and those sent (0: none)
         public int MatchHash;           // the find highlights sent on this text's visual (0: none)
-        public int FindKey;             // a rich editor: the matches and blocks its highlights were last sent for
-        // a rich editor: the current match last scrolled into view (its find version and start)
+        public int FindKey;             // a document: the matches and blocks its highlights were last sent for
+        // a document: the current match last scrolled into view (its find version and start)
         public long FindShown;
-        public bool FindRoot;           // a rich editor listed in _findRoots
+        public bool FindRoot;           // a document listed in _findRoots
         public int FindPass;            // the find pass that last visited this root (drops a root listed twice)
         public int SpellKey;            // a spellchecked root: the state its marks were last brought up to
         public int SpellPass;           // the spelling pass that last visited this root (drops a root listed twice)
@@ -216,7 +216,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public Vector3 SentCaret;
         public bool SentCaretHidden;    // sent with no caret drawn, as the field was read-only
         public Vector3 SentInputAnchor; // where the IME's candidates go: the composition's start, else the caret
-        public bool HasRichLink;       // a rich-text editor given a link message
+        public bool HasLinkMessage;      // a document given a link message
         public int SentEditVersion, SentEditTextVersion;
         public Vector4 SentEditBox;
         public bool Overlay;            // a popup: placed against its anchor after layout, ordered last, unclipped
@@ -330,7 +330,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
         public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
         public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
-        public ControlPart Part;            // a rich text's part (its state is in _controls)
+        public DocumentPart Part;           // a document (its state is in _controls) or a block of one
+        public bool TellsClick;             // a click tells the IClickTarget in _controls
         public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
         public bool Masked;                 // a password's text: shown as dots, not copied
         public bool EscapeClears;           // a text field: Escape empties it before it leaves it
@@ -463,7 +464,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private ImageSource?[] _tooltipImages = new ImageSource?[256];
     private float[] _tooltipImageSizes = new float[256];
-    private object?[] _controls = new object?[256]; // what Tag put on each, or a rich text's state
+    private object?[] _controls = new object?[256]; // what Tag put on each, or a document's state
     private string?[] _labels = new string?[256];
     private SourceRef[] _sources = new SourceRef[256]; // the app's line that described each element (for the inspector)
     private ImageSource?[] _images = new ImageSource?[256];
@@ -669,10 +670,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncEditor(_focused);
         }
 
-        _richGeneration++;
-        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.RichText)
+        _documentGeneration++;
+        if (_focused >= 0 && _nodes[_focused].Part == DocumentPart.Document)
         {
-            SyncRich(_focused);
+            SyncDocument(_focused);
         }
 
         SyncSpelling(typed, force: true);
@@ -1213,14 +1214,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _tooltipImageSizes[index] = desc.TooltipImageSize;
             _controls[index] = desc.Control;
             node.Part = desc.Part;
+            node.TellsClick = desc.TellsClick;
             node.MainPart = desc.MainPart;
             node.RingsForParent = desc.RingsForParent;
             node.NamesParent = desc.NamesParent;
             node.NamedByParent = desc.NamedByParent;
             node.Level = desc.Level;
-            if (desc.Part == ControlPart.RichText)
+            if (desc.Part == DocumentPart.Document)
             {
-                ReconcileRich(index, ref desc);
+                ReconcileDocument(index, ref desc);
             }
 
             node.Masked = desc.Masked;
@@ -1473,7 +1475,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.ShowsPlaceholder = desc.ShowsPlaceholder;
             SetTextColors(index, ref desc);
             SetTextMarks(index, ref desc);
-            bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == ControlPart.RichText);
+            bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == DocumentPart.Document);
             if (spell != node.Spellcheck)
             {
                 // on: checked from now; off: its marks go
@@ -1481,7 +1483,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 AddSpellRoot(index);
             }
 
-            if (desc.Part == ControlPart.RichText && !node.FindRoot)
+            if (desc.Part == DocumentPart.Document && !node.FindRoot)
             {
                 node.FindRoot = true;
                 AddFindRoot(index);
@@ -1901,8 +1903,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _extras, size);
         Array.Resize(ref _texts, size);
         Array.Resize(ref _editors, size);
-        Array.Resize(ref _richShapes, size);
-        Array.Resize(ref _richLinks, size);
+        Array.Resize(ref _documentShapes, size);
+        Array.Resize(ref _linkMessages, size);
         Array.Resize(ref _dismiss, size);
         Array.Resize(ref _contextMenus, size);
         Array.Resize(ref _middleClicks, size);
@@ -2552,7 +2554,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         KeepHandler(_moves, index, given.Moved, given.HasMoved, ref node.HasMoved, isNew);
         KeepHandler(_selectAlls, index, given.SelectAll, given.HasSelectAll, ref node.HasSelectAll, isNew);
         KeepHandler(_copies, index, given.Copy, given.HasCopy, ref node.HasCopy, isNew);
-        KeepHandler(_richLinks, index, given.RichLink, given.HasRichLink, ref node.HasRichLink, isNew);
+        KeepHandler(_linkMessages, index, given.LinkMessage, given.HasLinkMessage, ref node.HasLinkMessage, isNew);
         KeepHandler(_scrolled, index, given.Scrolled, given.HasScrolled, ref node.HasScrolled, isNew);
         if (given.HasScrolled)
         {
@@ -6106,7 +6108,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && _editors[node] == null
         && !IsListRow(node)
         && !IsListContainer(node)
-        && _nodes[node].Part == ControlPart.None
+        && _nodes[node].Part == DocumentPart.None
         && !(_nodes[node].HasInput && _inputs[node].NoPressFocus)
         && RovingGroupOf(node) is var group
         && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
@@ -6841,9 +6843,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             SyncEditor(_focused);
         }
-        else if (FocusedRich != null)
+        else if (FocusedDocument != null)
         {
-            SyncRich(_focused);
+            SyncDocument(_focused);
         }
     }
 
@@ -7160,7 +7162,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _now = now;
         LastCommands = 0;
         int node = EditorAbove(NodeOf(hitVisualId));
-        if (node < 0 && RichPointerDown(NodeOf(hitVisualId), x, y, clicks, modifiers, snapshot))
+        if (node < 0 && DocumentPointerDown(NodeOf(hitVisualId), x, y, clicks, modifiers, snapshot))
         {
             return true;
         }
@@ -7238,9 +7240,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         _now = now;
         int node = _selecting;
-        if (node < 0 && _richSelecting >= 0)
+        if (node < 0 && _documentSelecting >= 0)
         {
-            return RichPointerMove(x, y, snapshot);
+            return DocumentPointerMove(x, y, snapshot);
         }
 
         if (node < 0)
@@ -7288,9 +7290,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Ends a selection drag. Returns true if one was in progress.</summary>
     public bool EditorPointerUp()
     {
-        if (_richSelecting >= 0)
+        if (_documentSelecting >= 0)
         {
-            _richSelecting = -1;
+            _documentSelecting = -1;
             return true;
         }
 
@@ -7326,15 +7328,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // A chord with Alt is no edit (a word goes by Ctrl, or Command on a Mac): it goes on to the field's own keys
         // and the window's shortcuts, Alt+Up to the app and not the caret. Ctrl+Alt is AltGr typing on Windows, which
         // comes as text.
-        if ((keyEvent.Modifiers & KeyModifiers.Alt) != 0 && (FocusedEditor != null || FocusedRich != null))
+        if ((keyEvent.Modifiers & KeyModifiers.Alt) != 0 && (FocusedEditor != null || FocusedDocument != null))
         {
             return EditResult.None;
         }
 
         TextEditor? editor = FocusedEditor;
-        if (editor == null && FocusedRich != null)
+        if (editor == null && FocusedDocument != null)
         {
-            return keyEvent.Kind == PlatformEventKind.KeyDown ? RichKey(in keyEvent, host) : EditResult.None;
+            return keyEvent.Kind == PlatformEventKind.KeyDown ? DocumentKey(in keyEvent, host) : EditResult.None;
         }
 
         if (editor == null)
@@ -7575,11 +7577,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private EditResult EditorTextCore(in PlatformEvent textEvent, double now)
     {
         TextEditor? editor = FocusedEditor;
-        if (editor == null && FocusedRich != null)
+        if (editor == null && FocusedDocument != null)
         {
             _now = now;
             LastCommands = 0;
-            return RichText(in textEvent);
+            return DocumentText(in textEvent);
         }
 
         if (editor == null)
@@ -7625,9 +7627,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         area = default;
         caretX = 0;
-        if (FocusedRich != null)
+        if (FocusedDocument != null)
         {
-            return RichInputArea(snapshot, out area, out caretX);
+            return DocumentInputArea(snapshot, out area, out caretX);
         }
 
         if (FocusedEditor == null || !_nodes[_focused].HasSentCaret)
@@ -8722,7 +8724,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return _inputs[index].Cursor;
             }
 
-            if (_editors[index] != null || node.Part == ControlPart.RichText)
+            if (_editors[index] != null || node.Part == DocumentPart.Document)
             {
                 return PointerCursor.Text;
             }
@@ -8809,7 +8811,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && !(_nodes[node].HasInput && _inputs[node].Unfocusable)
         && (_nodes[node].HasClick
             || _editors[node] != null
-            || _nodes[node].Part == ControlPart.RichText
+            || _nodes[node].Part == DocumentPart.Document
             || TakesFocus(node)
             // an empty list is a stop of its own
             || (IsListContainer(node) && RowNode(node, 0) < 0 && _nodes[node].FirstChild < 0));
@@ -9491,9 +9493,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        if (_nodes[parked].Part == ControlPart.RichText)
+        if (_nodes[parked].Part == DocumentPart.Document)
         {
-            RichBlurred(parked);
+            DocumentBlurred(parked);
         }
         else
         {
@@ -9555,13 +9557,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             bool park = toMenu
                 && (_editors[old] is { HasSelection: true }
-                    || (_nodes[old].Part == ControlPart.RichText && Rich(old).HasSelection));
+                    || (_nodes[old].Part == DocumentPart.Document && DocumentAt(old).HasSelection));
             if (park)
             {
                 _parkedSelection = old;
-                if (_nodes[old].Part == ControlPart.RichText)
+                if (_nodes[old].Part == DocumentPart.Document)
                 {
-                    RichParked(old);
+                    DocumentParked(old);
                 }
                 else if (_nodes[old].HasSentCaret)
                 {
@@ -9572,9 +9574,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             else
             {
-                if (_nodes[old].Part == ControlPart.RichText)
+                if (_nodes[old].Part == DocumentPart.Document)
                 {
-                    RichBlurred(old);
+                    DocumentBlurred(old);
                 }
 
                 if (_nodes[old].HasSentCaret)
@@ -9605,9 +9607,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             SyncEditor(node);
         }
-        else if (_nodes[node].Part == ControlPart.RichText)
+        else if (_nodes[node].Part == DocumentPart.Document)
         {
-            SyncRich(node);
+            SyncDocument(node);
         }
 
         RevealInScroller(node);
@@ -9671,9 +9673,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg Click(int node)
     {
         ClickSends = !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet);
-        if (_nodes[node].Part == ControlPart.RichLink && _controls[node] is RichTextState rich)
+        if (_nodes[node].TellsClick && _controls[node] is IClickTarget target)
         {
-            rich.LinkClickedAt(_nodes[node].OptionIndex);
+            target.Clicked(_nodes[node].OptionIndex);
         }
 
         WindowPart part = _nodes[node].WindowPart;
@@ -9715,7 +9717,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 || node.HasContextMenu
                 || node.HasMiddleClick
                 || node.Selectable
-                || node.Part != ControlPart.None
+                || node.Part != DocumentPart.None
                 || _editors[index] != null
                 || FramesText(index)
                 || IsFocusable(index))

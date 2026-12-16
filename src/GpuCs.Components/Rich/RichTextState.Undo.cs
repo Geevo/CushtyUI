@@ -153,7 +153,7 @@ public sealed partial class RichTextState
             return false;
         }
 
-        _preeditLength = 0;
+        SetPreedit(default, 0);
         int group = from[fromCount - 1].Group;
         int anchor = Anchor, caret = Caret;
         while (fromCount > 0 && from[fromCount - 1].Group == group)
@@ -195,8 +195,7 @@ public sealed partial class RichTextState
         _coalesce = Coalesce.None;
         _hasPending = false;
         _group++; // what comes next doesn't merge into a step put back
-        Version++;
-        TextVersion++;
+        TextChanged();
         return true;
     }
 }

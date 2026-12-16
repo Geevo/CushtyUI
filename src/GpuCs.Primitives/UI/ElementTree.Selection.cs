@@ -242,7 +242,7 @@ public sealed partial class ElementTree<TMsg>
             && node.HasText
             && !node.ShowsPlaceholder
             && _editors[index] == null
-            && node.Part != ControlPart.RichBlock
+            && node.Part != DocumentPart.Block
             && node.Role != Role.Decoration // drawn, not text: a list's number, as a browser's ::marker
             && _texts[index] != null;
     }
@@ -254,7 +254,7 @@ public sealed partial class ElementTree<TMsg>
         int root = -1;
         for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_editors[node] != null || _nodes[node].Part == ControlPart.RichText)
+            if (_editors[node] != null || _nodes[node].Part == DocumentPart.Document)
             {
                 return root;
             }
@@ -1190,7 +1190,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        // A text field or a rich-text editor, keyed itself or by the field around it: its own text.
+        // A text field or a document, keyed itself or by the field around it: its own text.
         int edited = EditorIn(node);
         if (edited >= 0)
         {
@@ -1201,7 +1201,7 @@ public sealed partial class ElementTree<TMsg>
             }
             else
             {
-                Rich(edited).SelectAll();
+                DocumentAt(edited).SelectAll();
                 _renderRequested = true;
             }
 
@@ -1212,10 +1212,10 @@ public sealed partial class ElementTree<TMsg>
         return root >= 0 && SelectAll(root);
     }
 
-    // The text field or rich-text editor at node or the first inside it, or -1.
+    // The text field or document at node or the first inside it, or -1.
     private int EditorIn(int node)
     {
-        if (_editors[node] != null || (_nodes[node].Part == ControlPart.RichText && _controls[node] is RichTextState))
+        if (_editors[node] != null || (_nodes[node].Part == DocumentPart.Document && _controls[node] is DocumentState))
         {
             return node;
         }
@@ -1279,7 +1279,7 @@ public sealed partial class ElementTree<TMsg>
     {
         for (int node = root; node >= 0; node = _nodes[node].Parent)
         {
-            if (_editors[node] != null || _nodes[node].Part == ControlPart.RichText)
+            if (_editors[node] != null || _nodes[node].Part == DocumentPart.Document)
             {
                 return -1;
             }

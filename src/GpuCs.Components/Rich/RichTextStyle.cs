@@ -88,20 +88,32 @@ public record struct RichTextStyle
     }
 }
 
-public sealed partial class Ui<TMsg>
+public static partial class UiComponents
 {
-    /// <summary>How far each list level is indented (logical px).</summary>
-    public const float RichIndent = 24;
-
-    /// <summary>A heading's text size against the body's: level 1, 2 and 3.</summary>
-    public static float RichHeadingScale(int level) => level switch
+    extension<TMsg>(Ui<TMsg>) where TMsg : struct
     {
-        1 => 1.6f,
-        2 => 1.3f,
-        3 => 1.12f,
-        4 => 1,
-        5 => 0.92f,
-        6 => 0.85f,
-        _ => 1,
-    };
+        /// <summary>How far each list level is indented (logical px).</summary>
+        public static float RichIndent => 24;
+
+        /// <summary>A code block's line height against its text size.</summary>
+        public static float CodeLineHeight => 1.375f;
+
+        /// <summary>A heading's text size against the body's: level 1, 2 and 3.</summary>
+        public static float RichHeadingScale(int level) => level switch
+        {
+            1 => 1.6f,
+            2 => 1.3f,
+            3 => 1.12f,
+            4 => 1,
+            5 => 0.92f,
+            6 => 0.85f,
+            _ => 1,
+        };
+    }
+
+    extension<TMsg>(ElementTree<TMsg> tree) where TMsg : struct
+    {
+        /// <inheritdoc cref="ElementTree{TMsg}.ScrollToBlock"/>
+        public bool ScrollRichToBlock(string key, int block, double now) => tree.ScrollToBlock(key, block, now);
+    }
 }

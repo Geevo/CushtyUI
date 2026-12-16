@@ -1,13 +1,7 @@
 using System.Globalization;
+using GpuCs.UI;
 
 namespace GpuCs.Text;
-
-/// <summary>
-/// Inline formatting of rich text. <see cref="Link"/> is set where a run has an address (see <see
-/// cref="RichTextState.LinkAt"/>).
-/// </summary>
-[Flags]
-public enum RichMark : byte { None = 0, Bold = 1, Italic = 2, Underline = 4, Strikethrough = 8, Code = 16, Link = 32 }
 
 /// <summary>What a block of rich text is.</summary>
 public enum RichBlockKind : byte
@@ -70,12 +64,8 @@ public enum RichLinkAction : byte { None, Edit, Open }
 /// buffers have grown; a link's address is stored once and shared by every character in it.
 /// </para>
 /// </summary>
-public sealed partial class RichTextState
+public sealed partial class RichTextState : DocumentState, IClickTarget
 {
-    /// <summary>Ends a block in <see cref="Text"/>.</summary>
-    public const char BlockSeparator = '\n';
-    /// <summary>A line break inside a block (Shift+Enter, &lt;br&gt;).</summary>
-    public const char LineBreak = '\u2028';
     /// <summary>The deepest list level.</summary>
     public const int MaxLevel = 8;
     /// <summary>Undo steps kept.</summary>
@@ -98,9 +88,6 @@ public sealed partial class RichTextState
     private int[] _blockEnd = new int[16]; // index of each block's '\n'
     private int _blockCount;
     private int _nextId = 1;
-
-    private char[] _preedit = new char[16];
-    private int _preeditLength;
 
     private uint _pending; // marks (and link) for what is typed next, set by a toggle with no selection
     private bool _hasPending;
@@ -141,20 +128,15 @@ public sealed partial class RichTextState
     // Reading ------------------------------------------------------------------------------------
 
     /// <summary>The document: blocks separated by '\n', line breaks inside them U+2028.</summary>
-    public ReadOnlySpan<char> Text => _text.AsSpan(0, _length - 1);
-    public int Length => _length - 1;
-    public bool IsEmpty => _length == 1;
-
-    /// <summary>Changes with anything: text, formatting, caret, selection, composition.</summary>
-    public int Version { get; private set; }
-    /// <summary>Changes with the text and its formatting only.</summary>
-    public int TextVersion { get; private set; }
-
-    public int BlockCount => _blockCount;
-    /// <summary>The index of block <paramref name="block"/>'s first character.</summary>
-    public int BlockStart(int block) => block == 0 ? 0 : _blockEnd[block - 1] + 1;
-    /// <summary>The index just after block <paramref name="block"/>'s last character (where its '\n' is).</summary>
-    public int BlockEnd(int block) => _blockEnd[block];
+    public override ReadOnlySpan<char> Text => _text.AsSpan(0, _length - 1);
+    /// <inheritdoc/>
+    public override int Length => _length - 1;
+    /// <inheritdoc/>
+    public override int BlockCount => _blockCount;
+    /// <inheritdoc/>
+    public override int BlockStart(int block) => block == 0 ? 0 : _blockEnd[block - 1] + 1;
+    /// <inheritdoc/>
+    public override int BlockEnd(int block) => _blockEnd[block];
     public RichBlock Block(int block) => new(KindOf(_attr[_blockEnd[block]]), LevelOf(_attr[_blockEnd[block]]));
     /// <summary>A number that stays with a block while it is edited (for keys).</summary>
     public int BlockId(int block) => IdOf(_attr[_blockEnd[block]]);
@@ -162,35 +144,15 @@ public sealed partial class RichTextState
     public ReadOnlySpan<char> BlockText(int block) =>
         _text.AsSpan(BlockStart(block), _blockEnd[block] - BlockStart(block));
 
-    /// <summary>The block holding <paramref name="index"/> (an index at a block's end is in that block).</summary>
-    public int BlockOf(int index)
-    {
-        int lo = 0, hi = _blockCount - 1;
-        while (lo < hi)
-        {
-            int mid = (lo + hi) >> 1;
-            if (_blockEnd[mid] < index)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid;
-            }
-        }
-
-        return lo;
-    }
-
     /// <summary>The block at the caret.</summary>
     public RichBlock BlockAt(int index) => Block(BlockOf(Math.Clamp(index, 0, Length)));
 
     /// <summary>The marks of the character at <paramref name="index"/>.</summary>
-    public RichMark MarksAt(int index) =>
+    public override RichMark MarksAt(int index) =>
         (uint)index < (uint)Length && _text[index] != BlockSeparator ? MarksOf(_attr[index]) : RichMark.None;
 
     /// <summary>The address of the link at <paramref name="index"/> (or just before it, at its end), or null.</summary>
-    public string? LinkAt(int index)
+    public override string? LinkAt(int index)
     {
         int id = LinkIdAt(index);
         return id == 0 ? null : _links[id - 1];
@@ -214,7 +176,7 @@ public sealed partial class RichTextState
     /// <summary>
     /// The run of characters around <paramref name="index"/> sharing its link, or (index, index) for none.
     /// </summary>
-    public (int Start, int End) LinkRange(int index)
+    public override (int Start, int End) LinkRange(int index)
     {
         int id = LinkIdAt(index);
         if (id == 0)
@@ -247,24 +209,10 @@ public sealed partial class RichTextState
     public string? LinkAddress(int id) => id == 0 ? null : _links[id - 1];
     public ReadOnlySpan<char> RawText => _text.AsSpan(0, _length);
 
-    // What the editor's blocks were drawn from: the text and the composition. Caret moves leave it.
-    private int _preeditStamp;
-    internal long ShapeVersion => ((long)TextVersion << 32) | (uint)_preeditStamp;
-
     // The marks typing at the caret takes (a composition is drawn with them).
     public RichMark TypingMarks => MarksOf(TypingAttr());
 
-    // Caret and selection --------------------------------------------------------------------------
-
-    public int Caret { get; private set; }
-    public int Anchor { get; private set; }
-    public bool HasSelection => Caret != Anchor;
-    public int SelectionStart => Math.Min(Caret, Anchor);
-    public int SelectionEnd => Math.Max(Caret, Anchor);
-
-    /// <summary>The IME's composition, shown at the caret.</summary>
-    public ReadOnlySpan<char> Preedit => _preedit.AsSpan(0, _preeditLength);
-    public int PreeditCursor { get; private set; }
+    // Links and images -----------------------------------------------------------------------------
 
     /// <summary>Set before the editor's link message: what asked for it.</summary>
     public RichLinkAction LinkAction { get; internal set; }
@@ -315,103 +263,13 @@ public sealed partial class RichTextState
         }
     }
 
-    public void MoveTo(int index, bool extend = false)
-    {
-        index = Math.Clamp(index, 0, Length);
-        if (Caret == index && (extend || Anchor == index))
-        {
-            return;
-        }
+    void IClickTarget.Clicked(int part) => LinkClickedAt(part);
 
-        Caret = index;
-        if (!extend)
-        {
-            Anchor = index;
-        }
-
-        Moved();
-    }
-
-    public void Select(int anchor, int caret)
-    {
-        anchor = Math.Clamp(anchor, 0, Length);
-        caret = Math.Clamp(caret, 0, Length);
-        if (Anchor == anchor && Caret == caret)
-        {
-            return;
-        }
-
-        Anchor = anchor;
-        Caret = caret;
-        Moved();
-    }
-
-    public void SelectAll() => Select(0, Length);
-
-    /// <summary>The word (or run of spaces or punctuation) at <paramref name="index"/>, within its block.</summary>
-    public void SelectWord(int index)
-    {
-        int block = BlockOf(Math.Clamp(index, 0, Length));
-        int start = BlockStart(block);
-        (int wordStart, int wordEnd) = TextEditor.WordAt(_text.AsSpan(start, _blockEnd[block] - start), index - start);
-        Select(start + wordStart, start + wordEnd);
-    }
-
-    /// <summary>The whole block at <paramref name="index"/> (a triple click).</summary>
-    public void SelectBlock(int index)
-    {
-        int block = BlockOf(Math.Clamp(index, 0, Length));
-        Select(BlockStart(block), _blockEnd[block]);
-    }
-
-    public void Move(CaretMove move, bool extend = false)
-    {
-        ReadOnlySpan<char> text = Text;
-        if (!extend && HasSelection && move is CaretMove.Left or CaretMove.Right)
-        {
-            MoveTo(move == CaretMove.Left ? SelectionStart : SelectionEnd);
-            return;
-        }
-
-        int to = move switch
-        {
-            CaretMove.Left => TextEditor.PreviousStop(text, Caret),
-            CaretMove.Right => TextEditor.NextStop(text, Caret),
-            CaretMove.WordLeft => TextEditor.WordStart(text, Caret),
-            CaretMove.WordRight => TextEditor.WordRight(text, Caret),
-            CaretMove.Start => 0,
-            _ => text.Length,
-        };
-        MoveTo(to, extend);
-    }
-
-    private void Moved()
+    /// <inheritdoc/>
+    protected override void OnMoved()
     {
         _hasPending = false;
         _coalesce = Coalesce.None;
-        Version++;
-    }
-
-    /// <summary>
-    /// Sets the IME's composition (shown at the caret, typed over the selection when committed). Empty ends it.
-    /// </summary>
-    public void SetPreedit(ReadOnlySpan<char> text, int cursor)
-    {
-        if (text.SequenceEqual(Preedit) && cursor == PreeditCursor)
-        {
-            return;
-        }
-
-        if (_preedit.Length < text.Length)
-        {
-            _preedit = new char[Math.Max(_preedit.Length * 2, text.Length)];
-        }
-
-        text.CopyTo(_preedit);
-        _preeditLength = text.Length;
-        PreeditCursor = Math.Clamp(cursor < 0 ? text.Length : cursor, 0, text.Length);
-        _preeditStamp++;
-        Version++;
     }
 
     // Marks --------------------------------------------------------------------------------------------
@@ -494,7 +352,7 @@ public sealed partial class RichTextState
             uint attr = TypingAttr();
             _pending = (attr & bits) != 0 ? attr & ~bits : attr | bits;
             _hasPending = true;
-            Version++;
+            Changed();
             return;
         }
 
@@ -519,7 +377,7 @@ public sealed partial class RichTextState
         {
             _pending = 0;
             _hasPending = true;
-            Version++;
+            Changed();
             return;
         }
 
@@ -754,7 +612,7 @@ public sealed partial class RichTextState
     /// Types <paramref name="text"/> over the selection with the marks at the caret. '\n' starts a new block like
     /// the caret's. Consecutive typing is undone a word at a time.
     /// </summary>
-    public void Insert(ReadOnlySpan<char> text)
+    public override void Insert(ReadOnlySpan<char> text)
     {
         if (text.IsEmpty)
         {
@@ -878,7 +736,7 @@ public sealed partial class RichTextState
     /// first goes out a level, then out of the list; a quote or code block becomes a paragraph; a paragraph joins
     /// the block before it.
     /// </summary>
-    public void DeleteBackward(bool word = false)
+    public override void DeleteBackward(bool word = false)
     {
         if (HasSelection)
         {
@@ -921,7 +779,7 @@ public sealed partial class RichTextState
     /// Delete: the selection, or the character (Ctrl: the word) after the caret; at a block's end the next block joins
     /// it.
     /// </summary>
-    public void DeleteForward(bool word = false)
+    public override void DeleteForward(bool word = false)
     {
         if (HasSelection)
         {
@@ -1006,10 +864,9 @@ public sealed partial class RichTextState
         _undoUsed = _redoUsed = 0;
         _coalesce = Coalesce.None;
         _hasPending = false;
-        _preeditLength = 0;
+        SetPreedit(default, 0);
         Caret = Anchor = 0;
-        Version++;
-        TextVersion++;
+        TextChanged();
     }
 
     private void InsertGrouped(ReadOnlySpan<char> text, int group)
@@ -1147,7 +1004,7 @@ public sealed partial class RichTextState
             MoveTo(caret);
         }
 
-        Version++;
+        Changed();
     }
 
     // Scratch: the text and attributes an edit puts in.
@@ -1244,8 +1101,7 @@ public sealed partial class RichTextState
         }
 
         _coalesce = kind;
-        Version++;
-        TextVersion++;
+        TextChanged();
     }
 
     // Writes chars and attrs over [pos, pos + remove) and keeps the block table.

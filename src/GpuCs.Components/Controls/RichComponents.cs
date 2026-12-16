@@ -393,14 +393,14 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Selectable();
-        using (ui.Open(root))
+        using (Container<TMsg> open = ui.Open(root))
         {
             IReadOnlyList<MarkdownPart> parts = document.Parts;
             VirtualWindow rows = new(0, parts.Count);
             if (parts.Count > DrawnWhole)
             {
                 // A long document is drawn near what its scroller shows, the parts above and below standing as space.
-                rows = ui.RowsNearView(root.Index, document.PartKeys);
+                rows = open.RowsNearView(document.PartKeys);
             }
 
             for (int i = rows.First; i < rows.End; i++)
@@ -505,7 +505,12 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder)
             .Radius(theme.Radius)
             .FallbackLabel(placeholder)
-            .RichEditor(state, changed, link, hasLink);
+            .Edits(state, changed);
+        if (hasLink)
+        {
+            root.OnLink(link);
+        }
+
         bool showPlaceholder = state.IsEmpty && state.Preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
         using (ui.Open(root))
         {
@@ -651,7 +656,7 @@ public static partial class UiComponents
 
             if (editable)
             {
-                para.Part(ControlPart.RichBlock, null, blockIndex);
+                para.ShowsBlock(blockIndex);
             }
 
             if (block.Kind == RichBlockKind.Code)
@@ -782,7 +787,7 @@ public static partial class UiComponents
 
                 if (linked)
                 {
-                    item.OnClick(links.Message).Role(Role.Link).Part(ControlPart.RichLink, state, runStart);
+                    item.OnClick(links.Message).Role(Role.Link).FocusOnPress(false).TellsClick(state, runStart);
                 }
 
                 runStart = runEnd;
@@ -924,7 +929,7 @@ public static partial class UiComponents
             span.TextColor(linkColor);
             if (links.Enabled && at >= 0)
             {
-                span.OnClick(links.Message).Part(ControlPart.RichLink, state, at);
+                span.OnClick(links.Message).FocusOnPress(false).TellsClick(state, at);
             }
         }
     }

@@ -107,7 +107,7 @@ public sealed partial class ElementTree<TMsg>
             && _nodes[node].Alive
             && _nodes[node].IsSpan
             && !_nodes[node].Disabled
-            && TryActivateRichLink(node, out deliver, out message))
+            && TryActivateDocumentLink(node, out deliver, out message))
         {
             return true;
         }
@@ -387,9 +387,9 @@ public sealed partial class ElementTree<TMsg>
                 }
             }
 
-            if (_nodes[node].Part == ControlPart.RichText && emit)
+            if (_nodes[node].Part == DocumentPart.Document && emit)
             {
-                DescribeRichLinks(node, self, depth, list, name);
+                DescribeDocumentLinks(node, self, depth, list, name);
             }
 
             DescribeNestedUnder(node, self, depth, inMenu, list, name);
@@ -595,13 +595,13 @@ public sealed partial class ElementTree<TMsg>
             step = input.ValueStep;
             numeric = input.Value;
         }
-        else if (node.Part == ControlPart.RichText && _controls[index] is RichTextState rich)
+        else if (node.Part == DocumentPart.Document && _controls[index] is DocumentState document)
         {
-            value = RichValue(rich);
-            caret = rich.Caret;
-            anchor = rich.Anchor;
-            runs = SpellRuns(index, RichRuns(rich), rich.Length);
-            if (rich.IsEmpty && _labels[index] != null)
+            value = DocumentValue(document);
+            caret = document.Caret;
+            anchor = document.Anchor;
+            runs = SpellRuns(index, DocumentRuns(document), document.Length);
+            if (document.IsEmpty && _labels[index] != null)
             {
                 state |= SemanticState.Placeholder;
             }
@@ -710,7 +710,7 @@ public sealed partial class ElementTree<TMsg>
             label = name.ToString(); // by the words of the child made with NamesParent()
         }
         else if (_editors[index] != null
-            || node.Part == ControlPart.RichText
+            || node.Part == DocumentPart.Document
             || (!IsLeaf(role) && !(node.HasText && role is Role.Status or Role.Alert or Role.Heading)))
         {
             label = ""; // containers are named by Label() or a title

@@ -10,7 +10,5 @@
     <InternalsVisibleTo Include="GpuCs.Graphics.SdlGpu" />
     <InternalsVisibleTo Include="GpuCs.Web" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
-    <!-- Markdown only: the rows of a long document near the view. -->
-    <InternalsVisibleTo Include="GpuCs.Components" />
   </ItemGroup>
 </Project>

@@ -601,6 +601,19 @@ public class RichEditorTests
         await Assert.That(LinkShows(host)).IsTrue();
     }
 
+    // The end of the paragraph was taken for another link, and a screen reader came to this one twice.
+    [Test]
+    public async Task ALinkAtTheEndOfAParagraphIsHeardOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LongDocApp();
+        app.Rich.SetHtml("<p>See <a href=\"https://example.org\">zebra</a></p><p>After it.</p>");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        int links = host.Semantics().Count(node => node.Role == Role.Link);
+        await Assert.That(links).IsEqualTo(1);
+    }
+
     private sealed class LongDocApp : ComponentApp<SubMsg>
     {
         public readonly RichTextState Rich;

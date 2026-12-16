@@ -41,8 +41,15 @@ public sealed partial class RichTextState
         PasteFrom(fragment, 0, fragment.Length);
     }
 
+    /// <inheritdoc/>
+    protected override bool OnPasteHtml(string html)
+    {
+        PasteHtml(html);
+        return true;
+    }
+
     /// <summary>Pastes plain text over the selection as one step ('\n' starts a block like the caret's).</summary>
-    public void Paste(ReadOnlySpan<char> text)
+    public override void Paste(ReadOnlySpan<char> text)
     {
         _coalesce = Coalesce.None;
         Insert(text);
@@ -113,7 +120,7 @@ public sealed partial class RichTextState
     public string ToHtml() => WriteHtml(0, Length);
 
     /// <summary>The selection as HTML, or "" when nothing is selected.</summary>
-    public string SelectedHtml() => HasSelection ? WriteHtml(SelectionStart, SelectionEnd) : "";
+    public override string SelectedHtml() => HasSelection ? WriteHtml(SelectionStart, SelectionEnd) : "";
 
     /// <summary>
     /// The document as plain text: blocks on their own lines, list items with "- " or "1. ", quotes with "> ".
@@ -121,13 +128,13 @@ public sealed partial class RichTextState
     public string ToPlainText() => WritePlain(0, Length);
 
     /// <summary>The selection as plain text (as <see cref="ToPlainText"/>).</summary>
-    public string SelectedText() => HasSelection ? WritePlain(SelectionStart, SelectionEnd) : "";
+    public override string SelectedText() => HasSelection ? WritePlain(SelectionStart, SelectionEnd) : "";
 
     /// <summary>
     /// The selection as plain text into <paramref name="buffer"/> (grown if needed), its length: as
     /// <see cref="SelectedText()"/>, with nothing allocated once the buffer and this editor's own are big enough.
     /// </summary>
-    public int SelectedText(ref char[] buffer)
+    public override int SelectedText(ref char[] buffer)
     {
         if (!HasSelection)
         {

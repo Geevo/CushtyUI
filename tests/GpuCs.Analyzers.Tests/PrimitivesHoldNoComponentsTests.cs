@@ -4,41 +4,35 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace GpuCs.Analyzers.Tests;
 
 // GpuCs.Primitives is what a component is built out of: a whole app can be made on it with no component, and
-// GpuCs.Components is built on its public calls as an app's own controls are. Some components' behaviour still lives
-// in the primitives, known to them by a ControlPart or by a state type of its own. These lists are what is left to
-// move: a name comes off as its component moves, and none is added. A component that needs something the primitives
-// haven't got needs a general call there, one an app's own control could use.
+// GpuCs.Components is built on its public calls as an app's own controls are. The element tree knew the
+// components' parts by name once and held their states: none is to come back. A component that needs something the
+// primitives haven't got needs a general call there, one an app's own control could use.
 public class PrimitivesHoldNoComponentsTests
 {
     private const string Primitives = "src/GpuCs.Primitives";
 
-    private static readonly string[] PartsLeft = ["RichText", "RichBlock", "RichLink"];
-
-    private static readonly string[] StatesLeft = [];
-
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
     private static readonly string[] GeneralStates =
     [
-        "ControlState", "DragState", "KeyState", "LayoutState", "PointerState", "StepState", "TextState",
-        "WheelState", "RowsState",
+        "ControlState", "DocumentState", "DragState", "KeyState", "LayoutState", "PointerState", "StepState",
+        "TextState", "WheelState", "RowsState",
     ];
 
     [Test]
-    public async Task NoComponentsPartIsAdded()
+    public async Task ThePrimitivesNameNoComponentsParts()
     {
         var parts = Declared<EnumDeclarationSyntax>()
-            .Where(declared => declared.Identifier.ValueText == "ControlPart")
-            .SelectMany(declared => declared.Members)
-            .Select(member => member.Identifier.ValueText)
-            .Where(part => part != "None")
+            .Select(declared => declared.Identifier.ValueText)
+            .Where(name => name.EndsWith("Part", StringComparison.Ordinal))
             .ToList();
 
-        await Assert.That(parts).IsEquivalentTo(PartsLeft)
-            .Because("ControlPart names components' parts: one that moved comes off the list here, and none is added");
+        // What an element is to a text of several paragraphs, whoever's it is.
+        await Assert.That(parts).IsEquivalentTo(["DocumentPart"])
+            .Because("a component numbers its own parts, with ClickPart()");
     }
 
     [Test]
-    public async Task NoComponentsStateIsAdded()
+    public async Task ThePrimitivesHoldNoComponentsState()
     {
         var states = Declared<ClassDeclarationSyntax>()
             .Where(declared => declared.Parent is BaseNamespaceDeclarationSyntax)
@@ -48,8 +42,8 @@ public class PrimitivesHoldNoComponentsTests
             .Distinct()
             .ToList();
 
-        await Assert.That(states).IsEquivalentTo(StatesLeft.Concat(GeneralStates))
-            .Because("a component's state belongs in GpuCs.Components, and one that moved comes off the list here");
+        await Assert.That(states).IsEquivalentTo(GeneralStates)
+            .Because("a component's state belongs in GpuCs.Components");
     }
 
     private static IEnumerable<T> Declared<T>()

@@ -707,19 +707,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Part(ControlPart)"/>
+    /// <inheritdoc cref="Element{TMsg}.TellsClick(IClickTarget, int)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Part(ControlPart part)
+    public Container<TMsg> TellsClick(IClickTarget target, int part = 0)
     {
-        _element.Part(part);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Part(ControlPart, object?, int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Part(ControlPart part, object? control, int optionIndex = 0)
-    {
-        _element.Part(part, control, optionIndex);
+        _element.TellsClick(target, part);
         return this;
     }
 
@@ -835,11 +827,27 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.RichEditor(RichTextState, TMsg, TMsg, bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.Edits(DocumentState, TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> RichEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink)
+    public Container<TMsg> Edits(DocumentState document, TMsg changed)
     {
-        _element.RichEditor(state, changed, link, hasLink);
+        _element.Edits(document, changed);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnLink(TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnLink(TMsg link)
+    {
+        _element.OnLink(link);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ShowsBlock(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ShowsBlock(int block)
+    {
+        _element.ShowsBlock(block);
         return this;
     }
 

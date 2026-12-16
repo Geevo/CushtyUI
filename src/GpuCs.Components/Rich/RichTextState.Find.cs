@@ -90,8 +90,21 @@ public sealed partial class RichTextState
     /// <summary>Selects the match before the selection, wrapping to the last. False if there is none.</summary>
     public bool FindPrevious() => SelectMatch(HasSelection ? SelectionStart : Caret, backward: true);
 
-    // Changes whenever the matches do, for the editor to redraw their highlights.
-    internal int FindVersion
+    /// <inheritdoc/>
+    protected override int HighlightCount => MatchCount;
+
+    /// <inheritdoc/>
+    protected override (int Start, int End) HighlightAt(int highlight)
+    {
+        int start = MatchStart(highlight);
+        return (start, start + _findLength);
+    }
+
+    /// <inheritdoc/>
+    protected override int StrongHighlight => CurrentMatch;
+
+    /// <inheritdoc/>
+    protected override int HighlightsVersion
     {
         get
         {
@@ -101,7 +114,7 @@ public sealed partial class RichTextState
     }
 
     // The first match starting at or after i (MatchCount if none).
-    internal int FirstMatchFrom(int index)
+    private int FirstMatchFrom(int index)
     {
         UpdateMatches();
         int lo = 0, hi = _matchCount;
@@ -120,8 +133,6 @@ public sealed partial class RichTextState
 
         return lo;
     }
-
-    internal int MatchLength => _findLength;
 
     // Forward: the first match at or after from, else the first. Backward: the last before from, else the last.
     private bool SelectMatch(int from, bool backward)

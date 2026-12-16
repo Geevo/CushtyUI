@@ -2716,9 +2716,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     bool ISemanticActions.SetText(int visualId, string text)
     {
-        if (ActsOn(visualId) is { } && Tree.RichOf(visualId) is { } rich)
+        if (ActsOn(visualId) is { } && Tree.DocumentOf(visualId) is { } document)
         {
-            return ((ISemanticActions)this).ReplaceText(visualId, 0, rich.Length, text);
+            return ((ISemanticActions)this).ReplaceText(visualId, 0, document.Length, text);
         }
 
         if (ActsOn(visualId) is not { } ui || Tree.EditorOf(visualId) is not { } editor)
@@ -2741,20 +2741,20 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return false;
         }
 
-        if (Tree.RichOf(visualId) is { } rich)
+        if (Tree.DocumentOf(visualId) is { } document)
         {
-            int version = rich.Version;
-            rich.Select(Math.Clamp(start, 0, rich.Length), Math.Clamp(end, 0, rich.Length));
+            int version = document.Version;
+            document.Select(Math.Clamp(start, 0, document.Length), Math.Clamp(end, 0, document.Length));
             if (text.Length > 0)
             {
-                rich.Insert(text);
+                document.Insert(text);
             }
-            else if (rich.HasSelection)
+            else if (document.HasSelection)
             {
-                rich.DeleteBackward();
+                document.DeleteBackward();
             }
 
-            Tree.RichEdited(visualId, rich.Version != version);
+            Tree.DocumentEdited(visualId, document.Version != version);
             _invalid = true;
             AfterAction(ui);
             return true;
@@ -2783,12 +2783,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     bool ISemanticActions.Select(int visualId, int anchor, int caret)
     {
-        if (ActsOn(visualId) is { } richUi && Tree.RichOf(visualId) is { } rich)
+        if (ActsOn(visualId) is { } documentUi && Tree.DocumentOf(visualId) is { } document)
         {
-            int version = rich.Version;
-            rich.Select(Math.Clamp(anchor, 0, rich.Length), Math.Clamp(caret, 0, rich.Length));
-            Tree.RichEdited(visualId, rich.Version != version);
-            AfterAction(richUi);
+            int version = document.Version;
+            document.Select(Math.Clamp(anchor, 0, document.Length), Math.Clamp(caret, 0, document.Length));
+            Tree.DocumentEdited(visualId, document.Version != version);
+            AfterAction(documentUi);
             return true;
         }
 

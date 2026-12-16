@@ -3,9 +3,9 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-// Find in a rich editor: each match is a MatchRect behind the text on its block's own visual, beside the selection's
-// rects; the one the selection is on is sent twice, so it shows stronger. They show whether the editor has the focus
-// or not, so a find bar can keep it. Sent again only when the matches, the blocks or the current match change.
+// A document's highlights, as what a search found: each is a MatchRect behind the text on its block's own visual,
+// beside the selection's rects; the strong one is sent twice. They show whether the document has the focus or not, so
+// a find bar can keep it. Sent again only when the matches, the blocks or the current match change.
 public sealed partial class ElementTree<TMsg>
 {
     private int[] _findRoots = new int[4];
@@ -22,7 +22,7 @@ public sealed partial class ElementTree<TMsg>
         _findRoots[_findRootCount++] = node;
     }
 
-    // After each render: every rich editor whose matches, blocks or current match changed sends its highlights again.
+    // After each render: every document whose matches, blocks or current match changed sends its highlights again.
     private void SyncFind()
     {
         if (_findRootCount == 0)
@@ -36,7 +36,7 @@ public sealed partial class ElementTree<TMsg>
         {
             int root = _findRoots[i];
             ref Node node = ref _nodes[root];
-            if (!node.Alive || node.Part != ControlPart.RichText || node.FindPass == _findPass)
+            if (!node.Alive || node.Part != DocumentPart.Document || node.FindPass == _findPass)
             {
                 if (node.FindPass != _findPass)
                 {
@@ -56,17 +56,21 @@ public sealed partial class ElementTree<TMsg>
 
     private void SyncFind(int root)
     {
-        if (_controls[root] is not RichTextState rich || !RichCurrent(root))
+        if (_controls[root] is not DocumentState document || !DocumentIsCurrent(root))
         {
             return;
         }
 
         ref Node node = ref _nodes[root];
         int key = 0;
-        if (rich.MatchCount > 0)
+        if (document.LitCount > 0)
         {
             int shape = HashCode.Combine(
-                rich.FindVersion, rich.ShapeVersion, rich.CurrentMatch, _richShapes[root], _richGeneration);
+                document.LitVersion,
+                document.ShapeVersion,
+                document.LitStrong,
+                _documentShapes[root],
+                _documentGeneration);
             key = shape | 1;
         }
 
@@ -76,39 +80,39 @@ public sealed partial class ElementTree<TMsg>
         }
 
         node.FindKey = key;
-        MapRich(root);
-        for (int block = 0; block < _richMapCount; block++)
+        MapDocument(root);
+        for (int block = 0; block < _documentMapCount; block++)
         {
-            int paragraph = _richMap[block];
+            int paragraph = _documentMap[block];
             if (paragraph >= 0 && MatchHashOf(paragraph) != _nodes[paragraph].MatchHash)
             {
                 SendSelectRects(paragraph);
             }
         }
 
-        RevealMatch(root, rich);
+        RevealMatch(root, document);
     }
 
     // Scrolls a new current match into view, with room around it, as find does in a browser: the find bar keeps the
     // focus, so the caret's own reveal doesn't run.
-    private void RevealMatch(int root, RichTextState rich)
+    private void RevealMatch(int root, DocumentState document)
     {
-        int match = rich.CurrentMatch;
+        int match = document.LitStrong;
         if (match < 0)
         {
             return;
         }
 
-        int start = rich.MatchStart(match);
-        long shown = ((long)rich.FindVersion << 32) | (uint)start;
+        int start = document.LitAt(match).Start;
+        long shown = ((long)document.LitVersion << 32) | (uint)start;
         if (_nodes[root].FindShown == shown)
         {
             return;
         }
 
         _nodes[root].FindShown = shown;
-        int block = rich.BlockOf(start);
-        int paragraph = RichParagraph(root, block);
+        int block = document.BlockOf(start);
+        int paragraph = BlockParagraph(root, block);
         if (paragraph < 0)
         {
             return;
@@ -116,7 +120,7 @@ public sealed partial class ElementTree<TMsg>
 
         ref Node para = ref _nodes[paragraph];
         TextLayout layout = _texts[paragraph]!;
-        int at = RichToDisplay(rich, block, start);
+        int at = DocumentToDisplay(document, block, start);
         int line = layout.LineOf(at);
         float top = 0;
         float lineHeight = layout.LineHeight;
@@ -145,29 +149,29 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// The matches shown on rich block node <paramref name="blockNode"/>: its editor's state, the block's range
+    /// The matches shown on block node <paramref name="blockNode"/>: its editor's state, the block's range
     /// [<paramref name="from"/>, <paramref name="to"/>), its first match, and a composition of <paramref name="pre"/>
     /// characters at <paramref name="caret"/>. False if it shows none.
     /// </summary>
     private bool MatchSource(
         int blockNode,
-        out RichTextState rich,
+        out DocumentState document,
         out int from,
         out int to,
         out int first,
         out int caret,
         out int pre)
     {
-        rich = null!;
+        document = null!;
         from = to = first = caret = pre = 0;
         ref Node node = ref _nodes[blockNode];
-        if (node.Part != ControlPart.RichBlock || node.ShowsPlaceholder)
+        if (node.Part != DocumentPart.Block || node.ShowsPlaceholder)
         {
             return false;
         }
 
-        int root = RichRootAbove(blockNode);
-        if (root < 0 || _controls[root] is not RichTextState st || st.MatchCount == 0 || !RichCurrent(root))
+        int root = DocumentAbove(blockNode);
+        if (root < 0 || _controls[root] is not DocumentState st || st.LitCount == 0 || !DocumentIsCurrent(root))
         {
             return false;
         }
@@ -178,11 +182,11 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        rich = st;
+        document = st;
         from = st.BlockStart(block);
         to = st.BlockEnd(block);
-        first = st.FirstMatchFrom(from);
-        if (first >= st.MatchCount || st.MatchStart(first) >= to)
+        first = st.FirstLitFrom(from);
+        if (first >= st.LitCount || st.LitAt(first).Start >= to)
         {
             return false;
         }
@@ -195,17 +199,17 @@ public sealed partial class ElementTree<TMsg>
     private int MatchHashOf(int blockNode)
     {
         if (!MatchSource(
-            blockNode, out RichTextState rich, out int from, out int to, out int first, out int caret, out int pre))
+            blockNode, out DocumentState document, out int from, out int to, out int first, out int caret, out int pre))
         {
             return 0;
         }
 
         int hash = 17;
-        int current = rich.CurrentMatch;
-        for (int match = first; match < rich.MatchCount && rich.MatchStart(match) < to; match++)
+        int current = document.LitStrong;
+        for (int match = first; match < document.LitCount && document.LitAt(match).Start < to; match++)
         {
-            int matchEnd = Math.Min(rich.MatchEnd(match), to);
-            hash = unchecked((hash * 31) + SpellDisplay(rich.MatchStart(match), from, caret, pre, start: true));
+            int matchEnd = Math.Min(document.LitAt(match).End, to);
+            hash = unchecked((hash * 31) + SpellDisplay(document.LitAt(match).Start, from, caret, pre, start: true));
             hash = unchecked((hash * 31) + SpellDisplay(matchEnd, from, caret, pre, start: false));
             if (match == current)
             {
@@ -222,7 +226,7 @@ public sealed partial class ElementTree<TMsg>
     private int MatchRects(int blockNode, TextLayout layout, bool send)
     {
         if (!MatchSource(
-            blockNode, out RichTextState rich, out int from, out int to, out int first, out int caret, out int pre))
+            blockNode, out DocumentState document, out int from, out int to, out int first, out int caret, out int pre))
         {
             if (send)
             {
@@ -234,16 +238,16 @@ public sealed partial class ElementTree<TMsg>
 
         ref Node node = ref _nodes[blockNode];
         int length = layout.Text.Length;
-        int current = rich.CurrentMatch;
+        int current = document.LitStrong;
         System.Numerics.Vector4 box = node.SentTextBox;
         float dy = layout.PlaceOffsetY(box.W);
         ReadOnlySpan<TextLine> lines = layout.Lines;
         ReadOnlySpan<LayoutGlyph> glyphs = layout.Glyphs;
         int rects = 0;
-        for (int match = first; match < rich.MatchCount && rich.MatchStart(match) < to; match++)
+        for (int match = first; match < document.LitCount && document.LitAt(match).Start < to; match++)
         {
-            int shownStart = SpellDisplay(rich.MatchStart(match), from, caret, pre, start: true);
-            int shownEnd = SpellDisplay(Math.Min(rich.MatchEnd(match), to), from, caret, pre, start: false);
+            int shownStart = SpellDisplay(document.LitAt(match).Start, from, caret, pre, start: true);
+            int shownEnd = SpellDisplay(Math.Min(document.LitAt(match).End, to), from, caret, pre, start: false);
             int matchStart = Math.Clamp(shownStart, 0, length);
             int matchEnd = Math.Clamp(shownEnd, matchStart, length);
             int times = match == current ? 2 : 1;

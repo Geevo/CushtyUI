@@ -127,14 +127,13 @@ public enum Role : byte
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
 public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 
-/// <summary>Which part of a rich text an element is.</summary>
-public enum ControlPart : byte
+// What an element is to a text of several paragraphs (Edits, ShowsBlock): the one that holds them, or one of them
+// (OptionIndex holds which).
+internal enum DocumentPart : byte
 {
     None,
-    // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
-    RichText, RichBlock,
-    // A link in read-only rich text: Control is the state it is in, OptionIndex where it starts.
-    RichLink,
+    Document,
+    Block,
 }
 
 [Flags]

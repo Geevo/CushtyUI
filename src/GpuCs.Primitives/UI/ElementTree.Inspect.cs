@@ -758,7 +758,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         AddIf(into, node.HasFileDrop, "files or text dropped from another app", _fileDrops[index], index);
         AddIf(into, node.HasSelectAll, "Ctrl+A", _selectAlls[index], index);
         AddIf(into, node.HasCopy, "Ctrl+C", _copies[index], index);
-        AddIf(into, node.HasRichLink, "Ctrl+K or Ctrl+click on a link", _richLinks[index], index);
+        AddIf(into, node.HasLinkMessage, "Ctrl+K or Ctrl+click on a link", _linkMessages[index], index);
         AddIf(into, _scrollWatchers.Contains(index), "scrolled", _scrolled[index], index);
         if (_editors[index] != null)
         {
@@ -851,7 +851,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
     private string KindOf(int index)
     {
         ref Node node = ref _nodes[index];
-        if (node.Part != ControlPart.None)
+        if (node.Part != DocumentPart.None)
         {
             return node.Part.ToString();
         }

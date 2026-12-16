@@ -4,7 +4,7 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-// Spellchecking: text fields and rich editors marked .Spellcheck() keep their misspelled words in
+// Spellchecking: text fields and documents marked .Spellcheck() keep their misspelled words in
 // SpellMarks on their editor state, brought up to date after each update and on a timer while a whole-text check
 // has words left or the caret left the word being typed. Each misspelling is a SpellRect on the text's own visual,
 // beside the selection's rects, so marks moving re-renders nothing.
@@ -89,9 +89,9 @@ public sealed partial class ElementTree<TMsg>
             return editor.SpellMarks;
         }
 
-        if (_controls[node] is RichTextState rich)
+        if (_controls[node] is DocumentState document)
         {
-            return rich.SpellMarks;
+            return document.SpellMarks;
         }
 
         return null;
@@ -106,15 +106,15 @@ public sealed partial class ElementTree<TMsg>
             return HashCode.Combine(editor.Version, editor.SpellMarks?.Version ?? -1, focused, Spelling?.Version ?? 0);
         }
 
-        if (_controls[node] is RichTextState rich)
+        if (_controls[node] is DocumentState document)
         {
             return HashCode.Combine(
-                rich.Version,
-                rich.ShapeVersion,
-                rich.SpellMarks?.Version ?? -1,
+                document.Version,
+                document.ShapeVersion,
+                document.SpellMarks?.Version ?? -1,
                 focused,
                 Spelling?.Version ?? 0,
-                _richShapes[node]);
+                _documentShapes[node]);
         }
 
         return 0;
@@ -171,25 +171,24 @@ public sealed partial class ElementTree<TMsg>
                     SendSelectRects(root);
                 }
             }
-            else if (_controls[root] is RichTextState rich)
+            else if (_controls[root] is DocumentState document)
             {
-                if (!RichCurrent(root))
+                if (!DocumentIsCurrent(root))
                 {
                     node.SpellKey = key;
                     continue; // its blocks are from before the edit
                 }
 
-                SpellMarks marks = rich.SpellMarks ??= new SpellMarks();
-                marks.Skip ??= rich.IsCode;
-                if (marks.Update(rich.Text, focused ? rich.Caret : -1, typed && focused, Spelling))
+                SpellMarks marks = document.KeepSpellMarks();
+                if (marks.Update(document.Text, focused ? document.Caret : -1, typed && focused, Spelling))
                 {
                     _semanticChanges++;
                 }
 
-                MapRich(root);
-                for (int block = 0; block < _richMapCount; block++)
+                MapDocument(root);
+                for (int block = 0; block < _documentMapCount; block++)
                 {
-                    int paragraph = _richMap[block];
+                    int paragraph = _documentMap[block];
                     if (paragraph >= 0 && SpellHashOf(paragraph) != _nodes[paragraph].SpellHash)
                     {
                         SendSelectRects(paragraph);
@@ -215,9 +214,9 @@ public sealed partial class ElementTree<TMsg>
         {
             editor.SpellMarks = null;
         }
-        else if (_controls[node] is RichTextState rich)
+        else if (_controls[node] is DocumentState document)
         {
-            rich.SpellMarks = null;
+            document.DropSpellMarks();
         }
         else
         {
@@ -229,12 +228,12 @@ public sealed partial class ElementTree<TMsg>
             SendSelectRects(node);
         }
 
-        if (_controls[node] is RichTextState && _nodes[node].Part == ControlPart.RichText)
+        if (_controls[node] is DocumentState && _nodes[node].Part == DocumentPart.Document)
         {
-            MapRich(node);
-            for (int block = 0; block < _richMapCount; block++)
+            MapDocument(node);
+            for (int block = 0; block < _documentMapCount; block++)
             {
-                int paragraph = _richMap[block];
+                int paragraph = _documentMap[block];
                 if (paragraph >= 0 && _nodes[paragraph].SpellHash != 0)
                 {
                     SendSelectRects(paragraph);
@@ -279,32 +278,32 @@ public sealed partial class ElementTree<TMsg>
             return true;
         }
 
-        if (node.Part != ControlPart.RichBlock)
+        if (node.Part != DocumentPart.Block)
         {
             return false;
         }
 
-        int root = RichRootAbove(index);
+        int root = DocumentAbove(index);
         if (root < 0
             || !_nodes[root].Spellcheck
-            || Rich(root).SpellMarks is not { Count: > 0 } richMarks
-            || !RichCurrent(root))
+            || DocumentAt(root).SpellMarks is not { Count: > 0 } documentMarks
+            || !DocumentIsCurrent(root))
         {
             return false;
         }
 
-        RichTextState rich = Rich(root);
+        DocumentState document = DocumentAt(root);
         int block = node.OptionIndex;
-        if ((uint)block >= (uint)rich.BlockCount)
+        if ((uint)block >= (uint)document.BlockCount)
         {
             return false;
         }
 
-        marks = richMarks;
-        from = origin = rich.BlockStart(block);
-        to = rich.BlockEnd(block);
-        caret = rich.Caret;
-        pre = rich.BlockOf(rich.Caret) == block ? rich.Preedit.Length : 0;
+        marks = documentMarks;
+        from = origin = document.BlockStart(block);
+        to = document.BlockEnd(block);
+        caret = document.Caret;
+        pre = document.BlockOf(document.Caret) == block ? document.Preedit.Length : 0;
         return true;
     }
 
@@ -463,7 +462,7 @@ public sealed partial class ElementTree<TMsg>
                 mark++;
             }
 
-            RichMark richMarks = run < count && runs![run].Start <= position ? runs[run].Marks : RichMark.None;
+            RichMark shown = run < count && runs![run].Start <= position ? runs[run].Marks : RichMark.None;
             bool wrong = mark < marks.Count && marks.StartOf(mark) <= position;
             int next = length;
             if (run < count)
@@ -476,9 +475,9 @@ public sealed partial class ElementTree<TMsg>
                 next = Math.Min(next, marks.StartOf(mark) > position ? marks.StartOf(mark) : marks.EndOf(mark));
             }
 
-            if (richMarks != RichMark.None || wrong)
+            if (shown != RichMark.None || wrong)
             {
-                result.Add(new TextAttributeRun(position, next, richMarks, wrong));
+                result.Add(new TextAttributeRun(position, next, shown, wrong));
             }
 
             position = next;
@@ -488,7 +487,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// A right-button press on a text field or rich editor, before its context menu opens: it takes the focus, and the
+    /// A right-button press on a text field or document, before its context menu opens: it takes the focus, and the
     /// caret goes to the press unless that is inside the selection, as desktops do, so the menu can offer the
     /// spelling of the word under the pointer. True if it was in one.
     /// </summary>
@@ -518,27 +517,27 @@ public sealed partial class ElementTree<TMsg>
             return true;
         }
 
-        int root = RichRootAbove(hit);
+        int root = DocumentAbove(hit);
         if (root < 0)
         {
             return false;
         }
 
-        RichTextState rich = Rich(root);
-        int at = RichIndexAt(root, x, y, snapshot);
-        if (_focused == root && rich.HasSelection && at >= rich.SelectionStart && at <= rich.SelectionEnd)
+        DocumentState document = DocumentAt(root);
+        int at = DocumentIndexAt(root, x, y, snapshot);
+        if (_focused == root && document.HasSelection && at >= document.SelectionStart && at <= document.SelectionEnd)
         {
             return true;
         }
 
         ClearTextSelection();
-        int version = rich.Version;
+        int version = document.Version;
         SetFocus(root);
-        rich.MoveTo(at);
+        document.MoveTo(at);
         _stickyX = float.NaN;
-        SyncRich(root);
+        SyncDocument(root);
         SyncSpelling(typed: false, force: false);
-        if (rich.Version != version)
+        if (document.Version != version)
         {
             QueueMessage(_clicks[root]);
         }

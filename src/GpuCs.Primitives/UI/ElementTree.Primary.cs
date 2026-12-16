@@ -6,10 +6,10 @@ namespace GpuCs.UI;
 
 // The primary selection, Linux's second clipboard: what was last selected, in any app, which a middle click pastes.
 // A selection made here is offered once it's finished (not on each step of a drag), and a middle press in a field or
-// a rich editor puts the caret there and pastes it.
+// a document puts the caret there and pastes it.
 public sealed partial class ElementTree<TMsg>
 {
-    // Which selection was last offered: its kind (1 a field, 2 a rich editor, 3 selectable text), where it is and how
+    // Which selection was last offered: its kind (1 a field, 2 a document, 3 selectable text), where it is and how
     // far it goes, or none.
     private (int Kind, int Node, int Anchor, int Caret, int Version) _primaryOffered;
     private char[] _primary = new char[256];
@@ -20,14 +20,14 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public int TakePrimarySelection(ref char[] buffer)
     {
-        if (_selecting >= 0 || _richSelecting >= 0 || _selDragging)
+        if (_selecting >= 0 || _documentSelecting >= 0 || _selDragging)
         {
             return -1; // offered when the drag ends
         }
 
         (int Kind, int Node, int Anchor, int Caret, int Version) selection = default;
         TextEditor? editor = FocusedEditor;
-        RichTextState? rich = FocusedRich;
+        DocumentState? document = FocusedDocument;
         if (editor != null)
         {
             if (editor.HasSelection && !_nodes[_focused].Masked)
@@ -35,11 +35,11 @@ public sealed partial class ElementTree<TMsg>
                 selection = (1, _focused, editor.Anchor, editor.Caret, editor.TextVersion);
             }
         }
-        else if (rich != null)
+        else if (document != null)
         {
-            if (rich.HasSelection)
+            if (document.HasSelection)
             {
-                selection = (2, _focused, rich.Anchor, rich.Caret, rich.Version);
+                selection = (2, _focused, document.Anchor, document.Caret, document.Version);
             }
         }
         else if (HasTextSelection)
@@ -67,7 +67,7 @@ public sealed partial class ElementTree<TMsg>
                     return text.Length;
                 }
             case 2:
-                return rich!.SelectedText(ref buffer);
+                return document!.SelectedText(ref buffer);
             case 3:
                 return GetSelectedText(ref buffer);
             default:
@@ -76,7 +76,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// A middle press at a window point: over a field or a rich editor that takes text, the caret goes there and the
+    /// A middle press at a window point: over a field or a document that takes text, the caret goes there and the
     /// primary selection is pasted at it, as Linux apps do. <see cref="EditResult.None"/> where nothing takes it, or
     /// the primary selection is empty.
     /// </summary>
@@ -90,7 +90,7 @@ public sealed partial class ElementTree<TMsg>
     {
         int hit = NodeOf(hitVisualId);
         int field = EditorAbove(hit);
-        int root = field < 0 ? RichRootAbove(hit) : -1;
+        int root = field < 0 ? DocumentAbove(hit) : -1;
         if (host == null || (field < 0 && root < 0))
         {
             return EditResult.None;
@@ -130,24 +130,24 @@ public sealed partial class ElementTree<TMsg>
             return EditResult.Handled;
         }
 
-        RichTextState rich = Rich(root);
-        int version = rich.Version;
-        long shape = rich.ShapeVersion;
+        DocumentState document = DocumentAt(root);
+        int version = document.Version;
+        long shape = document.ShapeVersion;
         SetFocus(root);
-        rich.MoveTo(RichIndexAt(root, x, y, snapshot), extend: false);
-        rich.Paste(_primary.AsSpan(0, length));
-        if (rich.Version != version)
+        document.MoveTo(DocumentIndexAt(root, x, y, snapshot), extend: false);
+        document.Paste(_primary.AsSpan(0, length));
+        if (document.Version != version)
         {
             QueueMessage(_clicks[root]);
         }
 
-        if (rich.ShapeVersion != shape)
+        if (document.ShapeVersion != shape)
         {
             _typed = true;
             return EditResult.TextChanged;
         }
 
-        SyncRich(root);
+        SyncDocument(root);
         return EditResult.Handled;
     }
 }

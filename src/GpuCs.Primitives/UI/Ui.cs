@@ -151,14 +151,14 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
     public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
-    public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
+    public DocumentPart Part;       // a text of several paragraphs (Control), or one of them (OptionIndex)
+    public bool TellsClick;         // a click tells Control, an IClickTarget, OptionIndex before its message
     public byte Level;              // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
     public object? Control;         // that control's state, or a Tag; Click holds its message
     public int LayoutVersion;       // Layout(): the state's as it was described with (a change re-lays it out)
     public int Handlers;            // its clicks, drops and other messages: index + 1 in Ui.Handlers (0 = none)
     public int Input;               // its input states and screen-reader values: index + 1 in Ui.Inputs (0 = none)
-    public long RichShape;          // a rich-text editor: what its blocks were described from
-                                    // (RichTextState.ShapeVersion)
+    public long DocumentShape;      // a document: what its blocks were described from (DocumentState.ShapeVersion)
 }
 
 /// <summary>
@@ -178,7 +178,7 @@ internal struct HandlerDesc<TMsg> where TMsg : struct
     public bool HasMoved;
     public bool HasFileDrop;
     public bool HasSelectAll, HasCopy;
-    public bool HasRichLink;
+    public bool HasLinkMessage;
     public TMsg Click;
     public TMsg Dismiss;            // OnDismiss(): a popup's Escape or press outside
     public TMsg Change;             // OnChange(): a text field's text edited by the user
@@ -190,7 +190,7 @@ internal struct HandlerDesc<TMsg> where TMsg : struct
     public TMsg Moved;              // Virtualize(rows, edges, moved): the row at the top of its view changed
     public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
     public TMsg SelectAll, Copy;    // OnSelectAll(), OnCopy(): Ctrl+A and Ctrl+C there go to the app
-    public TMsg RichLink;           // a rich-text editor's: Ctrl+K or Ctrl+click on a link
+    public TMsg LinkMessage;        // a document's OnLink: Ctrl+K or Ctrl+click on a link
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -1168,7 +1168,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             float? fixedHeight = parent.Layout.Height.Kind == SizeKind.Fixed ? parent.Layout.Height.Value : null;
             return new OpenContainer(
                 parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.TabLook, parent.AccentPill,
-                fixedHeight, parent.Part, parent.Control);
+                fixedHeight, parent.Control);
         }
     }
 
@@ -1262,9 +1262,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     public const string DialogTitleKey = "gpu-cs.dialog.title";
     public const string DialogTextKey = "gpu-cs.dialog.text";
-
-    /// <summary>A code block's line height against its text size.</summary>
-    public const float CodeLineHeight = 1.375f;
 
     /// <summary>Alpha multiplier used for placeholder text inside fields and rich editors.</summary>
     public const float PlaceholderAlpha = ElementTree<TMsg>.PlaceholderAlpha;
@@ -3026,23 +3023,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Marks which part of a composite control this element plays for input, layout and semantics.</summary>
-    public Element<TMsg> Part(ControlPart part)
-    {
-        Desc.Part = part;
-        return this;
-    }
-
     /// <summary>
-    /// Marks which part of a stateful composite control this element plays, attaching its <paramref name="control"/>
-    /// state and optional <paramref name="optionIndex"/>.
+    /// A click on this tells <paramref name="target"/> <paramref name="part"/> before its message is sent, for a
+    /// message that many elements share: which link of a text it was. It takes the place of a <see cref="Tag"/>.
     /// </summary>
-    public Element<TMsg> Part(ControlPart part, object? control, int optionIndex = 0)
+    public Element<TMsg> TellsClick(IClickTarget target, int part = 0)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Part = part;
-        desc.Control = control;
-        desc.OptionIndex = optionIndex;
+        desc.TellsClick = true;
+        desc.Control = target;
+        desc.OptionIndex = part;
         return this;
     }
 
@@ -3205,17 +3195,42 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Binds a rich-text editor container to its state, change message, and optional link message.</summary>
-    public Element<TMsg> RichEditor(RichTextState state, TMsg changed, TMsg link, bool hasLink)
+    /// <summary>
+    /// Edits <paramref name="document"/>, a text of several paragraphs: the column that holds them, each a paragraph
+    /// with <see cref="ShowsBlock"/>. <paramref name="changed"/> is sent as the text, the caret or the selection
+    /// changes.
+    /// </summary>
+    public Element<TMsg> Edits(DocumentState document, TMsg changed)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Part = ControlPart.RichText;
-        desc.Control = state;
-        desc.RichShape = state.ShapeVersion;
+        desc.Part = DocumentPart.Document;
+        desc.Control = document;
+        desc.DocumentShape = document.ShapeVersion;
+        Handlers.Click = changed;
+        return this;
+    }
+
+    /// <summary>
+    /// For the element that <see cref="Edits"/> a document with links: sent when one is followed (Ctrl+click, or a
+    /// screen reader's press), and when the document asks for it, as a key that edits a link does.
+    /// </summary>
+    public Element<TMsg> OnLink(TMsg link)
+    {
         ref HandlerDesc<TMsg> handlers = ref Handlers;
-        handlers.Click = changed;
-        handlers.RichLink = link;
-        handlers.HasRichLink = hasLink;
+        handlers.LinkMessage = link;
+        handlers.HasLinkMessage = true;
+        return this;
+    }
+
+    /// <summary>
+    /// This paragraph shows block <paramref name="block"/> of the document the element around it
+    /// <see cref="Edits"/>: its text, with the composition at the caret, or its <see cref="Placeholder"/>.
+    /// </summary>
+    public Element<TMsg> ShowsBlock(int block)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Part = DocumentPart.Block;
+        desc.OptionIndex = block;
         return this;
     }
 

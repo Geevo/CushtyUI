@@ -10,7 +10,6 @@ namespace GpuCs.UI;
 /// <param name="TabLook">How it looks, when it is a tab list.</param>
 /// <param name="AccentPill">Whether it is a segmented control whose pill is filled with the accent.</param>
 /// <param name="FixedHeight">Its fixed height in logical px, or null when auto/fractional.</param>
-/// <param name="Part">The control part of the open container, if any.</param>
 /// <param name="Tag">What <see cref="Element{TMsg}.Tag"/> put on it, if anything.</param>
 public readonly record struct OpenContainer(
     Roving Roving,
@@ -19,5 +18,4 @@ public readonly record struct OpenContainer(
     TabLook TabLook,
     bool AccentPill,
     float? FixedHeight = null,
-    ControlPart Part = ControlPart.None,
     object? Tag = null);
