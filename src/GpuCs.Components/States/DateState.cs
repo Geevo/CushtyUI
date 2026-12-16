@@ -1,25 +1,20 @@
 using System.Globalization;
+using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
 /// <summary>
-/// A field that opens a popup the element tree opens and closes itself (a date's calendar, a colour's picker).
+/// App-owned state of a <c>DateField</c>: keep one instance per field and pass it on every render. The field opens and
+/// closes the calendar itself, moves through it, and writes <see cref="Value"/> when a day is picked (or Up and Down
+/// move it on the closed field), then delivers the field's message.
 /// </summary>
-internal interface IFieldPopup
+public sealed class DateState : ControlState, IValueSource
 {
-    bool IsOpen { get; set; }
-    bool OpenedByKey { get; set; }
-    /// <summary>The popup is about to open: start it from the value.</summary>
-    void Opening();
-}
+    // The field's parts; a day's is its number.
+    internal const int FieldPart = -1;
+    internal const int PreviousPart = -2;
+    internal const int NextPart = -3;
 
-/// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.DateField"/>: keep one instance per field and pass it on every render.
-/// The tree opens and closes the calendar itself, moves through it, and writes <see cref="Value"/> when a day is
-/// picked (or Up and Down move it on the closed field), then delivers the field's message.
-/// </summary>
-public sealed class DateState : IFieldPopup
-{
     private DateOnly _value;
 
     /// <param name="value">The starting date.</param>
@@ -95,19 +90,10 @@ public sealed class DateState : IFieldPopup
     /// <summary>Closes the calendar.</summary>
     public void Close() => IsOpen = false;
 
-    bool IFieldPopup.IsOpen { get => IsOpen; set => IsOpen = value; }
-    bool IFieldPopup.OpenedByKey { get => OpenedByKey; set => OpenedByKey = value; }
-
-    void IFieldPopup.Opening()
-    {
-        Focus = _value;
-        Shown = FirstOfMonth(_value);
-    }
-
     // The month the calendar shows (its first day), and the day the keyboard is on.
     internal DateOnly Shown;
     internal DateOnly Focus;
-    internal bool OpenedByKey;
+    private bool _openedByKey;
     internal readonly string[] DayNames, DayFullNames;
 
     /// <summary>First day of the month currently shown in the calendar popup.</summary>
@@ -275,6 +261,226 @@ public sealed class DateState : IFieldPopup
     // Writes the field's text into dest.
     /// <summary>Formats <see cref="Value"/> into <paramref name="dest"/> using <see cref="Format"/>.</summary>
     public int FormatValue(Span<char> dest) => _value.TryFormat(dest, out int length, Format, Culture) ? length : 0;
+
+    double IValueSource.Value => double.NaN;
+
+    double IValueSource.Minimum => 0;
+
+    double IValueSource.Maximum => 0;
+
+    double IValueSource.Step => 0;
+
+    string IValueSource.ValueText
+    {
+        get
+        {
+            Span<char> text = stackalloc char[64];
+            return text[..FormatValue(text)].ToString();
+        }
+    }
+
+    // The closed field: Space, Enter and Alt+Down open it, Up and Down move a day. The calendar: the arrows, Home, End,
+    // Page Up and Page Down (Shift: a year) move the day, Enter and Space pick it, and Alt+Up closes it.
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        bool alt = (modifiers & KeyModifiers.Alt) != 0;
+        bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+        bool activate = plain && key is Keys.Enter or Keys.KeypadEnter or Keys.Space;
+        if (!IsOpen)
+        {
+            return FocusedPart == FieldPart && ClosedKey(key, alt, plain, activate);
+        }
+
+        switch (FocusedPart)
+        {
+            case null or FieldPart:
+                // Opened with the pointer, nothing in it has the focus: the keys that move go to the day.
+                if (plain && IsMove(key))
+                {
+                    FocusPart(Focus.DayNumber);
+                    return true;
+                }
+
+                return false;
+            case PreviousPart or NextPart:
+                if (activate)
+                {
+                    TurnMonth(FocusedPart == NextPart ? 1 : -1);
+                }
+
+                return activate;
+            case { } day:
+                if (alt && key == Keys.Up)
+                {
+                    FocusMainPart();
+                    OnDismiss();
+                    return true;
+                }
+
+                return plain && DayKey(key, DateOnly.FromDayNumber(day), (modifiers & KeyModifiers.Shift) != 0);
+        }
+    }
+
+    private static bool IsMove(int key) =>
+        key is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End;
+
+    private bool ClosedKey(int key, bool alt, bool plain, bool activate)
+    {
+        bool upOrDown = key is Keys.Up or Keys.Down;
+        if (activate || (alt && upOrDown))
+        {
+            Open(byKey: true);
+            return true;
+        }
+
+        if (!plain || !upOrDown)
+        {
+            return false;
+        }
+
+        DateOnly before = _value;
+        Value = AddDays(before, key == Keys.Up ? 1 : -1);
+        if (_value != before)
+        {
+            Redraw();
+            Send();
+        }
+
+        return true;
+    }
+
+    private bool DayKey(int key, DateOnly day, bool shift)
+    {
+        int week = ((int)day.DayOfWeek - (int)FirstDayOfWeek + 7) % 7;
+        DateOnly to;
+        switch (key)
+        {
+            case Keys.Enter or Keys.KeypadEnter or Keys.Space:
+                PickDay(day);
+                return true;
+            case Keys.Left:
+                to = AddDays(day, -1);
+                break;
+            case Keys.Right:
+                to = AddDays(day, 1);
+                break;
+            case Keys.Up:
+                to = AddDays(day, -7);
+                break;
+            case Keys.Down:
+                to = AddDays(day, 7);
+                break;
+            case Keys.Home:
+                to = AddDays(day, -week);
+                break;
+            case Keys.End:
+                to = AddDays(day, 6 - week);
+                break;
+            case Keys.PageUp:
+                to = shift ? AddYears(day, -1) : AddMonths(day, -1);
+                break;
+            case Keys.PageDown:
+                to = shift ? AddYears(day, 1) : AddMonths(day, 1);
+                break;
+            default:
+                return false;
+        }
+
+        DateOnly shown = Shown;
+        Focus = day;
+        if (MoveFocus(to))
+        {
+            FocusPart(Focus.DayNumber);
+            if (Shown != shown)
+            {
+                Redraw();
+            }
+        }
+
+        return true;
+    }
+
+    protected override void OnClick(int part)
+    {
+        switch (part)
+        {
+            case FieldPart when IsOpen:
+                OnDismiss();
+                break;
+            case FieldPart:
+                Open(ClickedByKey);
+                break;
+            case PreviousPart or NextPart:
+                TurnMonth(part == NextPart ? 1 : -1);
+                break;
+            default:
+                PickDay(DateOnly.FromDayNumber(part));
+                break;
+        }
+    }
+
+    protected override string? NameOf(int part) =>
+        part >= 0 ? DateOnly.FromDayNumber(part).ToString("dddd, d MMMM yyyy", Culture) : null;
+
+    protected override void OnOpened()
+    {
+        if (_openedByKey)
+        {
+            FocusPart(Focus.DayNumber);
+        }
+    }
+
+    protected override void OnDismiss()
+    {
+        IsOpen = false;
+        Redraw();
+    }
+
+    private void Open(bool byKey)
+    {
+        Focus = _value;
+        Shown = FirstOfMonth(_value);
+        IsOpen = true;
+        _openedByKey = byKey;
+        Redraw();
+    }
+
+    private void TurnMonth(int by)
+    {
+        DateOnly shown = FirstOfMonth(AddMonths(Shown, by));
+        if (shown == Shown)
+        {
+            return;
+        }
+
+        Shown = shown;
+        int day = Math.Min(DayOfMonth(Focus), DaysInMonth(shown));
+        Focus = Clamp(shown.AddDays(day - 1));
+        Redraw();
+    }
+
+    // The calendar closes, and the focus, if it was in it, goes back to the field.
+    private void PickDay(DateOnly day)
+    {
+        if (FocusedPart is not (null or FieldPart))
+        {
+            FocusMainPart();
+        }
+
+        if (Pick(day))
+        {
+            Send();
+        }
+
+        Redraw();
+    }
+
+    private static DateOnly AddDays(DateOnly day, int days)
+    {
+        long dayNumber = (long)day.DayNumber + days;
+        long clamped = Math.Clamp(dayNumber, DateOnly.MinValue.DayNumber, DateOnly.MaxValue.DayNumber);
+        return DateOnly.FromDayNumber((int)clamped);
+    }
 
     internal static readonly string[] Numbers = MakeNumbers();
 

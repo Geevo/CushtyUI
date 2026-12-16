@@ -1,14 +1,19 @@
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.ColorField"/>: keep one instance per field and pass it on every render.
+/// App-owned state of a <c>ColorField</c>: keep one instance per field and pass it on every render.
 /// The colour is kept as hue, saturation and brightness (so the hue stays put while the colour is grey) and alpha.
-/// The tree opens and closes the picker itself and delivers the field's message whenever the colour changes.
+/// The field opens and closes the picker itself and delivers the field's message whenever the colour changes.
 /// </summary>
-public sealed class ColorState : IFieldPopup, ICommitField
+public sealed class ColorState : ControlState, IValueSource
 {
+    internal const int FieldPart = 1;
+    internal const int SquarePart = 2;
+    internal const int HexPart = 3;
+
     /// <param name="color">The starting colour (sRGB, 0 to 1).</param>
     /// <param name="alpha">The picker has an alpha slider, and the hex text has two more digits.</param>
     public ColorState(ColorF color, bool alpha = false)
@@ -53,12 +58,13 @@ public sealed class ColorState : IFieldPopup, ICommitField
 
     /// <summary>Slider state controlling the alpha channel (0..1).</summary>
     public SliderState AlphaSliderState => AlphaSlider;
-    internal bool OpenedByKey;
-    private ColorF _hexFor;
+    private bool _openedByKey;
+    private bool _hexFocused;
 
-    bool IFieldPopup.IsOpen { get => IsOpen; set => IsOpen = value; }
-    bool IFieldPopup.OpenedByKey { get => OpenedByKey; set => OpenedByKey = value; }
-    void IFieldPopup.Opening() => ShowHex();
+    /// <summary>The saturation and brightness square: what is dragged in it, and its value.</summary>
+    internal ColorSquare Square => field ??= new ColorSquare(this);
+
+    private ColorF _hexFor;
 
     /// <summary>Sets the colour; true if it changed. A grey keeps the hue it had.</summary>
     public bool Set(ColorF color)
@@ -130,6 +136,174 @@ public sealed class ColorState : IFieldPopup, ICommitField
         return true;
     }
 
+    double IValueSource.Value => double.NaN;
+
+    double IValueSource.Minimum => 0;
+
+    double IValueSource.Maximum => 0;
+
+    double IValueSource.Step => 0;
+
+    string IValueSource.ValueText => Hex.Text.ToString();
+
+    // The closed field: Space, Enter, Alt+Down and Alt+Up open it. The picker: the arrows move in the square, and Enter
+    // reads the hex.
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+        if (!IsOpen)
+        {
+            bool opens = plain
+                ? key is Keys.Enter or Keys.KeypadEnter or Keys.Space
+                : (modifiers & KeyModifiers.Alt) != 0 && key is Keys.Up or Keys.Down;
+            if (opens && FocusedPart == FieldPart)
+            {
+                Open(byKey: true);
+                return true;
+            }
+
+            return false;
+        }
+
+        switch (FocusedPart)
+        {
+            case SquarePart:
+                return SquareKey(key, modifiers);
+            case HexPart when plain && key is Keys.Enter or Keys.KeypadEnter:
+                Tell(Commit());
+                return true;
+            case FieldPart:
+            case null when !Focused:
+                // Opened with the pointer, nothing in it has the focus: the keys that move go to the square.
+                if (plain && IsMove(key))
+                {
+                    FocusPart(SquarePart);
+                    return true;
+                }
+
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsMove(int key) =>
+        key is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End;
+
+    // Left and Right move the saturation, Up and Down the brightness, by 1% (Shift: 10%).
+    private bool SquareKey(int key, KeyModifiers modifiers)
+    {
+        float by = (modifiers & KeyModifiers.Shift) != 0 ? 0.1f : 0.01f;
+        float saturation = Saturation;
+        float brightness = Brightness;
+        switch (key)
+        {
+            case Keys.Right:
+                saturation += by;
+                break;
+            case Keys.Left:
+                saturation -= by;
+                break;
+            case Keys.Up:
+                brightness += by;
+                break;
+            case Keys.Down:
+                brightness -= by;
+                break;
+            case Keys.PageUp:
+                brightness += 0.1f;
+                break;
+            case Keys.PageDown:
+                brightness -= 0.1f;
+                break;
+            case Keys.Home:
+                saturation = 0;
+                break;
+            case Keys.End:
+                saturation = 1;
+                break;
+            default:
+                return false;
+        }
+
+        if (SetSv(saturation, brightness))
+        {
+            Send();
+        }
+
+        return true;
+    }
+
+    // The hex is read as the focus leaves it.
+    protected override void OnFocus()
+    {
+        bool left = _hexFocused && FocusedPart != HexPart;
+        _hexFocused = FocusedPart == HexPart;
+        if (left)
+        {
+            Tell(Commit());
+        }
+    }
+
+    protected override void OnClick(int part)
+    {
+        if (part != FieldPart)
+        {
+            return;
+        }
+
+        if (IsOpen)
+        {
+            OnDismiss();
+        }
+        else
+        {
+            Open(ClickedByKey);
+        }
+    }
+
+    protected override void OnOpened()
+    {
+        if (_openedByKey)
+        {
+            FocusPart(SquarePart);
+        }
+    }
+
+    protected override void OnDismiss()
+    {
+        IsOpen = false;
+        Redraw();
+    }
+
+    // The square's value is its saturation.
+    protected override bool OnSetValue(double value)
+    {
+        if (SetSv((float)value, Brightness))
+        {
+            Send();
+        }
+
+        return true;
+    }
+
+    private void Open(bool byKey)
+    {
+        ShowHex();
+        IsOpen = true;
+        _openedByKey = byKey;
+        Redraw();
+    }
+
+    private void Tell(bool changed)
+    {
+        Redraw();
+        if (changed)
+        {
+            Send();
+        }
+    }
+
     /// <summary>Reads the hex text: a colour sets it; anything else puts the hex of the colour back.</summary>
     public bool Commit()
     {
@@ -190,4 +364,22 @@ public sealed class ColorState : IFieldPopup, ICommitField
         };
         return new ColorF(red + minimum, green + minimum, blue + minimum, alpha);
     }
+}
+
+// The picker's square follows the pointer held on it: saturation across, brightness up.
+internal sealed class ColorSquare(ColorState color) : PointerDrag, IValueSource
+{
+    public double Value => color.Saturation;
+
+    public double Minimum => 0;
+
+    public double Maximum => 1;
+
+    public double Step => 0.01f;
+
+    protected override bool OnDrag() =>
+        Phase != DragPhase.Up
+        && Size.X > 0
+        && Size.Y > 0
+        && color.SetSv(Point.X / Size.X, 1 - (Point.Y / Size.Y));
 }

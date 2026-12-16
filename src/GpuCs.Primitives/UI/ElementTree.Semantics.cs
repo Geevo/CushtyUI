@@ -114,17 +114,6 @@ public sealed partial class ElementTree<TMsg>
 
         if (node >= 0 && _nodes[node].Alive && _nodes[node].HasClick && !_nodes[node].Disabled)
         {
-            if (IsFieldClick(node))
-            {
-                deliver = FieldClick(node, out message);
-                if (_controls[node] is IFieldPopup { IsOpen: true } popup)
-                {
-                    popup.OpenedByKey = true;
-                }
-
-                return true;
-            }
-
             if (IsComboClick(node))
             {
                 ComboPointerDown(node, out deliver, out message);
@@ -150,9 +139,9 @@ public sealed partial class ElementTree<TMsg>
                 return true;
             }
 
-            PrepareClick(node);
+            PrepareClick(node, byKey: true);
             message = Click(node);
-            deliver = true;
+            deliver = ClickSends;
             return true;
         }
 
@@ -162,9 +151,8 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// A screen reader's value for a colour square or a control that takes one
-    /// (<see cref="ControlState.OnSetValue"/>: a number field), as it was asked for (a number field keeps a
-    /// double's places); <paramref name="changed"/> and its message if the value moved.
+    /// A screen reader's value for a control that takes one (<see cref="ControlState.OnSetValue"/>), as it was asked
+    /// for (a number field keeps a double's places); <paramref name="changed"/> and its message if the value moved.
     /// </summary>
     public bool TrySetValue(int visualId, double value, out bool changed, out TMsg message)
     {
@@ -174,13 +162,6 @@ public sealed partial class ElementTree<TMsg>
         if (node < 0 || !_nodes[node].Alive || _nodes[node].Disabled)
         {
             return false;
-        }
-
-        if (_nodes[node].Part == ControlPart.ColorPad && _controls[node] is ColorState color)
-        {
-            changed = color.SetSv((float)value, color.Brightness); // the square's value is its saturation
-            message = _clicks[node];
-            return true;
         }
 
         return SetControlValue(node, value);
@@ -642,17 +623,12 @@ public sealed partial class ElementTree<TMsg>
                 input.ValueStep = live.Step;
             }
 
-            value = input.ValueText ?? Math.Round(input.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
+            value = input.ValueText ?? input.LiveValue?.ValueText
+                ?? Math.Round(input.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
             min = input.Min;
             max = input.Max;
             step = input.ValueStep;
             numeric = input.Value;
-        }
-        else if (node.Part == ControlPart.ColorPad && _controls[index] is ColorState pad)
-        {
-            value = MathF.Round(pad.Saturation, 3).ToString("0.###", CultureInfo.InvariantCulture);
-            max = 1;
-            step = 0.01f;
         }
         else if (node.Part == ControlPart.RichText && _controls[index] is RichTextState rich)
         {
@@ -684,30 +660,11 @@ public sealed partial class ElementTree<TMsg>
                 numeric = number.Value; // the text may be a draft, "-", not yet a number
             }
         }
-        else if (node.Part == ControlPart.DateField && _controls[index] is DateState date)
-        {
-            Span<char> text = stackalloc char[64];
-            value = text[..date.FormatValue(text)].ToString();
-            state |= SemanticState.Expandable;
-            if (date.IsOpen)
-            {
-                state |= SemanticState.Expanded;
-            }
-        }
         else if (node.Part is ControlPart.Combo or ControlPart.ChipField && _controls[index] is ComboState combo)
         {
             value = combo.Editor.Text.ToString();
             state |= SemanticState.Expandable;
             if (combo.IsOpen && combo.Count > 0)
-            {
-                state |= SemanticState.Expanded;
-            }
-        }
-        else if (node.Part == ControlPart.ColorField && _controls[index] is ColorState color)
-        {
-            value = color.Hex.Text.ToString();
-            state |= SemanticState.Expandable;
-            if (color.IsOpen)
             {
                 state |= SemanticState.Expanded;
             }
@@ -775,9 +732,9 @@ public sealed partial class ElementTree<TMsg>
         {
             label = own; // the box had a LabelledBy that found nothing
         }
-        else if (node.Part == ControlPart.CalDay && _controls[index] is DateState calendar)
+        else if (ControlNameOf(index) is { } partName)
         {
-            label = DateOnly.FromDayNumber(node.OptionIndex).ToString("dddd, d MMMM yyyy", calendar.Culture);
+            label = partName;
         }
         else if (role == Role.Menu && parent >= 0)
         {

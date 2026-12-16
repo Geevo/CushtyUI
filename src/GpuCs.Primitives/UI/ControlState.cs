@@ -16,6 +16,7 @@ public abstract class ControlState
     private int _running; // hooks running: one may move the focus, which runs another
     private int _node;
     private IControlHost? _host;
+    private int? _focusPart;
 
     /// <summary>When <see cref="OnTimer"/> runs, on the window's clock; infinity, as at first, for never.</summary>
     public double Due { get; protected set; } = double.PositiveInfinity;
@@ -28,6 +29,15 @@ public abstract class ControlState
 
     /// <summary>The focus is on the control's element or something in it.</summary>
     protected bool Focused { get; private set; }
+
+    /// <summary>
+    /// The part with the focus: the number given with <c>ClickPart</c> to the focused element, or to what it's in. Null
+    /// when the focus is elsewhere, or in none of the parts.
+    /// </summary>
+    protected int? FocusedPart { get; private set; }
+
+    /// <summary>From <see cref="OnClick"/>: a key or a screen reader clicked, not the pointer.</summary>
+    protected bool ClickedByKey { get; private set; }
 
     /// <summary>The part being pressed, from an <see cref="OnPress"/> that took it until its release.</summary>
     protected int? Held { get; private set; }
@@ -44,14 +54,17 @@ public abstract class ControlState
     {
     }
 
-    /// <summary><see cref="Focused"/> changed, as it does: a field reads what was typed when the focus goes.</summary>
+    /// <summary>
+    /// <see cref="Focused"/> or <see cref="FocusedPart"/> changed, as it does: a field reads what was typed when the
+    /// focus goes.
+    /// </summary>
     protected virtual void OnFocus()
     {
     }
 
     /// <summary>
-    /// A key was pressed with the focus in the control, before a text field or anything else in it sees it. Return
-    /// true for one the control used: it goes no further.
+    /// A key was pressed with the focus in the control or its popup (<c>ControlPopup</c>) open, before a text field or
+    /// anything else in it sees it. Return true for one the control used: it goes no further.
     /// </summary>
     protected virtual bool OnKey(int key, KeyModifiers modifiers) => false;
 
@@ -73,6 +86,27 @@ public abstract class ControlState
     /// takes it.
     /// </summary>
     protected virtual bool OnSetValue(double value) => false;
+
+    /// <summary>
+    /// What a screen reader calls the element made with <c>ClickPart(part)</c>, unless it has a <c>Label</c>: asked for
+    /// as one reads it, so a name worked out from values is made only then. Null for its own text.
+    /// </summary>
+    protected virtual string? NameOf(int part) => null;
+
+    internal string? ReadName(int part) => NameOf(part);
+
+    /// <summary>The control's popup (<c>ControlPopup</c>) has just opened: the focus may go into it.</summary>
+    protected virtual void OnOpened()
+    {
+    }
+
+    /// <summary>
+    /// Escape, or a press outside the control's open popup, the control itself included: it should close, by not
+    /// being described next time. The focus has already gone from it, back to the control after Escape.
+    /// </summary>
+    protected virtual void OnDismiss()
+    {
+    }
 
     /// <summary>The clock reached <see cref="Due"/>. It runs again while that stays in the past.</summary>
     protected virtual void OnTimer()
@@ -98,11 +132,18 @@ public abstract class ControlState
     /// </summary>
     protected void FocusMainPart() => _host?.FocusMainPart(_node);
 
-    internal void FireRendered(IControlHost host, int node, bool inside, bool focused)
+    /// <summary>
+    /// From a hook: moves the focus to the element made with <c>ClickPart(part)</c>, once the window is described again
+    /// if the hook asks for that too: a day in the month just turned to.
+    /// </summary>
+    protected void FocusPart(int part) => _focusPart = part;
+
+    internal void FireRendered(IControlHost host, int node, bool inside, bool focused, int? focusedPart)
     {
         Begin(host, node);
         Inside = inside;
         Focused = focused;
+        FocusedPart = focusedPart;
         OnRendered();
         End();
     }
@@ -120,15 +161,16 @@ public abstract class ControlState
         End();
     }
 
-    internal void FireFocus(IControlHost host, int node, bool focused)
+    internal void FireFocus(IControlHost host, int node, bool focused, int? focusedPart)
     {
-        if (focused == Focused)
+        if (focused == Focused && focusedPart == FocusedPart)
         {
             return;
         }
 
         Begin(host, node);
         Focused = focused;
+        FocusedPart = focusedPart;
         OnFocus();
         End();
     }
@@ -178,9 +220,24 @@ public abstract class ControlState
         End();
     }
 
-    internal void FireClick(IControlHost host, int node, int part)
+    internal void FireOpened(IControlHost host, int node)
     {
         Begin(host, node);
+        OnOpened();
+        End();
+    }
+
+    internal void FireDismiss(IControlHost host, int node)
+    {
+        Begin(host, node);
+        OnDismiss();
+        End();
+    }
+
+    internal void FireClick(IControlHost host, int node, int part, bool byKey)
+    {
+        Begin(host, node);
+        ClickedByKey = byKey;
         OnClick(part);
         End();
     }
@@ -207,7 +264,13 @@ public abstract class ControlState
         _sent = _redraw = false;
         IControlHost host = _host!;
         _host = null;
+        int? focusPart = _focusPart;
+        _focusPart = null;
         host.AfterHook(_node, send, redraw);
+        if (focusPart is { } part)
+        {
+            host.FocusPart(_node, part, afterRender: send || redraw);
+        }
     }
 }
 
@@ -219,4 +282,6 @@ internal interface IControlHost
     void AfterHook(int node, bool send, bool redraw);
 
     void FocusMainPart(int node);
+
+    void FocusPart(int node, int part, bool afterRender);
 }

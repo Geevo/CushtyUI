@@ -5,6 +5,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="GpuCs.Tests" />
     <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
   </ItemGroup>
 </Project>

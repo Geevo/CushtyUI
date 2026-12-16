@@ -1870,7 +1870,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 when (platformEvent.Key == Keys.Enter || platformEvent.Key == Keys.Space)
                     && !platformEvent.Repeat
                     && tree.TryActivateFocused(out TMsg activated, platformEvent.Key):
-                Dispatch(ui, activated);
+                if (tree.ClickSends)
+                {
+                    Dispatch(ui, activated);
+                }
+
                 break;
             case PlatformEventKind.KeyDown
                 when platformEvent.Key is Keys.Enter or Keys.KeypadEnter

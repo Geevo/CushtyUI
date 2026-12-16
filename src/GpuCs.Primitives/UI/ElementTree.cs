@@ -259,6 +259,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool Busy;               // what it holds is still loading
         public bool Scrim;              // a dialog's scrim: placed over the whole window
         public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
+        public bool ControlPopup;       // a popup the control round it opens and closes
+        public bool RovingStart;        // where Tab enters the group it's in
         public bool DismissOnScrim;     // a press outside the dialog sends its dismiss message
         public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
         public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
@@ -656,7 +658,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _revealNew.Clear();
         AskForMoreRows();
         TrackMenus();
-        ApplyPendingDay();
+        FocusPendingPart();
         ApplyPendingEdge();
         ApplyOrphanFocus();
         CollectNoHit();
@@ -1271,6 +1273,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Scrim = desc.Scrim;
             node.Modal = desc.Modal;
             node.DismissOnScrim = desc.DismissOnScrim;
+            node.ControlPopup = desc.ControlPopup;
+            node.RovingStart = desc.RovingStart;
             node.DialogTop = desc.DialogTop;
             node.Disabled = disabled;
             node.Inert = inert;
@@ -6142,6 +6146,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && !IsListContainer(node)
         && _nodes[node].Part == ControlPart.None
         && _nodes[node].MenuPart == MenuPart.None
+        && !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet)
         && RovingGroupOf(node) is var group
         && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
 
@@ -6223,19 +6228,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return false;
             }
 
-            if (IsFieldClick(pressed))
-            {
-                return FieldClick(pressed, out message);
-            }
-
             if (_selects[pressed] != null)
             {
                 return SelectClick(pressed, out message);
             }
 
-            PrepareClick(pressed);
+            PrepareClick(pressed, byKey: false);
             message = Click(pressed);
-            return true;
+            return ClickSends;
         }
 
         return false;
@@ -8395,9 +8395,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 SelectOpened(top);
             }
-            else if (_nodes[top].Part == ControlPart.FieldPopup)
+            else if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
             {
-                FieldOpened(top);
+                ControlAt(control)!.FireOpened(this, control);
             }
             else if (_nodes[top].Modal)
             {
@@ -8485,9 +8485,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool MenuKey(int key, bool shift, double now)
     {
         int menu = TopDismissible();
-        if (menu < 0 || _nodes[menu].Part == ControlPart.FieldPopup)
+        if (menu < 0 || _nodes[menu].ControlPopup)
         {
-            return false; // a calendar's or picker's keys are its own
+            return false; // its control's keys
         }
 
         int focused = _focused;
@@ -9081,25 +9081,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     }
 
     private bool IsHandle(int node) =>
-        _nodes[node].Part is ControlPart.ColumnEdge or ControlPart.ColorPad
-        && _controls[node] != null;
-
-    // A held column edge keeps its leading edge under the pointer; the colour square follows it.
-    private bool DragHandle(int node, float x, float y, bool press)
-    {
-        RectF rect = PresentedRect(node);
-        if (_controls[node] is ColorState color)
-        {
-            return rect.Width > 0
-                && rect.Height > 0
-                && color.SetSv((x - rect.X) / rect.Width, 1 - ((y - rect.Y) / rect.Height));
-        }
-
-        return DragColumnEdge(node, x, press);
-    }
+        _nodes[node].Part == ControlPart.ColumnEdge && _controls[node] != null;
 
     /// <summary>
-    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>), a column edge or the colour square:
+    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>) or a column edge:
     /// focuses it and holds it. Returns true if one took the press; <paramref name="changed"/> and its message if it
     /// moved.
     /// </summary>
@@ -9126,7 +9111,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         SetFocus(node);
         _sliding = node;
-        changed = DragHandle(node, x, y, press: true);
+        changed = DragColumnEdge(node, x, press: true);
         message = _clicks[node];
         return true;
     }
@@ -9170,7 +9155,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        changed = DragHandle(node, x, y, press: false);
+        changed = DragColumnEdge(node, x, press: false);
         message = _clicks[node];
         return true;
     }
@@ -9254,17 +9239,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     /// <summary>
     /// As <see cref="SliderKey(int, out bool, out TMsg)"/>, with modifiers: the focused element's step keys (a slider,
-    /// a splitter divider, anything with <c>OnStep</c>), and the colour square's arrows.
+    /// a splitter divider, anything with <c>OnStep</c>).
     /// </summary>
     public bool SliderKey(int key, KeyModifiers modifiers, out bool changed, out TMsg message)
     {
         changed = false;
         message = default;
-        if (_focused >= 0 && _nodes[_focused].Part == ControlPart.ColorPad && _controls[_focused] is ColorState pad)
-        {
-            return ColorPadKey(pad, key, modifiers, out changed, out message);
-        }
-
         if (_focused < 0 || !_nodes[_focused].HasInput || _inputs[_focused].Step == null)
         {
             return false;
@@ -9312,7 +9292,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && !(_nodes[node].HasInput && _inputs[node].Unfocusable)
         && (_nodes[node].HasClick
             || _editors[node] != null
-            || _nodes[node].Part is ControlPart.ColorPad or ControlPart.RichText
+            || _nodes[node].Part == ControlPart.RichText
             || TakesFocus(node)
             // an empty list is a stop of its own
             || (IsListContainer(node) && RowNode(node, 0) < 0 && _nodes[node].FirstChild < 0));
@@ -9630,7 +9610,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool CloseSelectOutside(int hitVisualId)
     {
         CloseComboOutside(hitVisualId);
-        if (CloseFieldOutside(hitVisualId))
+        if (DismissControlOutside(hitVisualId))
         {
             return true;
         }
@@ -9903,15 +9883,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Where Tab enters a group: its selected item, else its first.
     private int RovingEntry(int group)
     {
-        if (_nodes[group].Roving == Roving.Grid)
-        {
-            int day = CalendarFocusCell(group);
-            if (day >= 0)
-            {
-                return day;
-            }
-        }
-
         if (_nodes[group].Roving == Roving.List)
         {
             int current = RowNode(group, CurrentRow(group));
@@ -9921,7 +9892,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        int end = NextOutside(group), first = -1;
+        int end = NextOutside(group), first = -1, selected = -1;
         for (int node = _nodes[group].FirstChild; node >= 0 && node != end; node = NextPreOrder(node))
         {
             if (!IsFocusable(node))
@@ -9929,9 +9900,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
-            if (_nodes[node].Checked)
+            if (_nodes[node].RovingStart)
             {
                 return node;
+            }
+
+            if (_nodes[node].Checked && selected < 0)
+            {
+                selected = node;
             }
 
             if (first < 0)
@@ -9940,7 +9916,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        return first;
+        return selected >= 0 ? selected : first;
     }
 
     // The group's enabled items before and after `from` (wrapping round), and its first and last.
@@ -10487,7 +10463,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && !_nodes[_focused].Disabled
             && !(enter && _nodes[_focused].Role is Role.Checkbox or Role.RadioButton))
         {
-            PrepareClick(_focused);
+            PrepareClick(_focused, byKey: true);
             message = Click(_focused);
             return true;
         }
@@ -10500,9 +10476,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private WindowPart _windowAction;
 
+    /// <summary>
+    /// Whether the click just made sends its message: not one only its control hears (<c>OnClick()</c> with none).
+    /// </summary>
+    public bool ClickSends { get; private set; }
+
     // A click's message, noting a caption button's part for the host (TakeWindowAction).
     private TMsg Click(int node)
     {
+        ClickSends = !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet);
         if (_nodes[node].Part == ControlPart.RichLink && _controls[node] is RichTextState rich)
         {
             rich.LinkClickedAt(_nodes[node].OptionIndex);

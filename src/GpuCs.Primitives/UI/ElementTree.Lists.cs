@@ -662,9 +662,9 @@ public sealed partial class ElementTree<TMsg>
 
     // Before a click's message: the control round it hears which part it was, and a sortable column's title sorts by
     // it, or the other way if it is the sorted one.
-    private void PrepareClick(int node)
+    private void PrepareClick(int node, bool byKey)
     {
-        ClickControlPart(node);
+        ClickControlPart(node, byKey);
         if (_nodes[node].Part != ControlPart.Header || _controls[node] is not TableState table)
         {
             return;

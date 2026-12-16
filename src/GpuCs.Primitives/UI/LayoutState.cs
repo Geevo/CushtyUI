@@ -78,4 +78,7 @@ public interface IValueSource
 
     /// <summary>How far one step moves it.</summary>
     double Step { get; }
+
+    /// <summary>The value as words, read in place of the number: a date. Null for the number itself.</summary>
+    string? ValueText => null;
 }

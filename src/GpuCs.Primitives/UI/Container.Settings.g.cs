@@ -651,6 +651,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.RovingStart(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RovingStart(bool starts = true)
+    {
+        _element.RovingStart(starts);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.RovingFocus(Roving)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> RovingFocus(Roving kind)
@@ -1302,6 +1310,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.OnClick()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnClick()
+    {
+        _element.OnClick();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.OnChange(TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnChange(TMsg message)
@@ -1638,6 +1654,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> DialogTop(float top)
     {
         _element.DialogTop(top);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ControlPopup()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ControlPopup()
+    {
+        _element.ControlPopup();
         return this;
     }
 

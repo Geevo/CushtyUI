@@ -278,7 +278,12 @@ public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
         if ((key == Keys.Enter || key == Keys.Space) && !repeat
             && _tree.TryActivateFocused(out TMsg activated, key))
         {
-            Dispatch(activated);
+            if (_tree.ClickSends)
+            {
+                Dispatch(activated);
+            }
+
+            DrainTreeMessages();
             ScheduleFrame();
             return;
         }

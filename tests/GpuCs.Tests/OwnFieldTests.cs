@@ -96,8 +96,139 @@ internal sealed class LetterApp : UiApp<ControlMsg>
     }
 }
 
+// A shirt's size, picked from a popup the control opens, moves through and closes itself.
+internal sealed class ShirtState : ControlState, IValueSource
+{
+    public static readonly string[] Sizes = ["Small", "Medium", "Large"];
+    public const int Opener = -1;
+
+    public bool IsOpen { get; private set; }
+
+    public int Picked { get; private set; }
+
+    double IValueSource.Value => double.NaN;
+
+    double IValueSource.Minimum => 0;
+
+    double IValueSource.Maximum => 0;
+
+    double IValueSource.Step => 0;
+
+    string IValueSource.ValueText => Sizes[Picked];
+
+    protected override void OnClick(int part)
+    {
+        if (part == Opener)
+        {
+            IsOpen = true;
+            Redraw();
+            return;
+        }
+
+        if (FocusedPart == part)
+        {
+            FocusMainPart();
+        }
+
+        IsOpen = false;
+        Picked = part;
+        Send();
+    }
+
+    protected override void OnOpened() => FocusPart(Picked);
+
+    protected override void OnDismiss()
+    {
+        IsOpen = false;
+        Redraw();
+    }
+
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        if (!IsOpen || key != Keys.Down || FocusedPart is not { } at)
+        {
+            return false;
+        }
+
+        FocusPart(Math.Min(at + 1, Sizes.Length - 1));
+        return true;
+    }
+}
+
+internal sealed class ShirtApp : UiApp<ControlMsg>
+{
+    public readonly ShirtState Shirt = new();
+    public int Sent;
+
+    protected override void Render()
+    {
+        Root.Pad(20).Gap(10);
+        Element<ControlMsg> field = Box(id: "shirt", role: Role.ComboBox, label: "Shirt")
+            .Size(120, 30)
+            .Control(Shirt, new ControlMsg(1))
+            .OnClick()
+            .ClickPart(ShirtState.Opener)
+            .Value(Shirt)
+            .Expanded(Shirt.IsOpen);
+        using (Within(field))
+        {
+            if (Shirt.IsOpen)
+            {
+                using (Popup(id: 1, role: Role.ListBox, label: "Sizes").ControlPopup())
+                {
+                    for (int size = 0; size < ShirtState.Sizes.Length; size++)
+                    {
+                        Text(ShirtState.Sizes[size], id: size, role: Role.Option).Pad(6).OnClick().ClickPart(size);
+                    }
+                }
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, ControlMsg msg) => Sent++;
+}
+
 public class OwnFieldTests
 {
+    [Test]
+    public async Task AControlOpensMovesThroughAndClosesAPopupOfItsOwn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ShirtApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Shirt", Role.ComboBox).Value).IsEqualTo("Small");
+
+        // Opened: the focus goes to the size picked, and the keys are the control's.
+        host.Focus("Shirt", Role.ComboBox);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(host.Find("Small", Role.Option).Is(SemanticState.Focused)).IsTrue();
+        host.Key(Keys.Down);
+        await Assert.That(host.Find("Medium", Role.Option).Is(SemanticState.Focused)).IsTrue();
+
+        // Escape closes it with the focus back on the control; opening and closing it sent nothing.
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(app.Shirt.IsOpen).IsFalse();
+        await Assert.That(host.Find("Shirt", Role.ComboBox).Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(app.Sent).IsEqualTo(0);
+
+        // A press outside closes it too, and a click on a size picks it.
+        host.Click("Shirt", Role.ComboBox);
+        host.Settle();
+        host.Click(390, 290);
+        host.Settle();
+        await Assert.That(app.Shirt.IsOpen).IsFalse();
+        host.Click("Shirt", Role.ComboBox);
+        host.Settle();
+        host.Click("Large", Role.Option);
+        host.Settle();
+        await Assert.That(app.Shirt.IsOpen).IsFalse();
+        await Assert.That(app.Sent).IsEqualTo(1);
+        await Assert.That(host.Find("Shirt", Role.ComboBox).Value).IsEqualTo("Large");
+    }
+
     private static HeadlessHost Open(LetterApp app, FontLibrary fonts)
     {
         var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });

@@ -229,8 +229,11 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder)
-            .OnClick(changed)
-            .Part(ControlPart.DateField, state);
+            .Control(state, changed)
+            .OnClick()
+            .ClickPart(DateState.FieldPart)
+            .Value(state)
+            .Expanded(state.IsOpen);
         using (ui.Open(button))
         {
             Span<char> text = stackalloc char[64];
@@ -238,22 +241,21 @@ public static partial class UiComponents
             ui.Icon(CalendarIcon, id: 2).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {
-                Calendar(ui, state, changed);
+                Calendar(ui, state);
             }
         }
 
         return button;
     }
 
-    private static void Calendar<TMsg>(Ui<TMsg> ui, DateState state, TMsg changed) where TMsg : struct
+    private static void Calendar<TMsg>(Ui<TMsg> ui, DateState state) where TMsg : struct
     {
         Theme theme = ui.Theme;
         DateOnly shown = state.ShownMonth;
         using (ui.Popup(id: 3, role: Role.Dialog, label: "Calendar")
             .Pad(8)
-            .OnDismiss(default)
             .MatchAnchorWidth(false)
-            .Part(ControlPart.FieldPopup, state))
+            .ControlPopup())
         using (ui.Column(id: 1).Gap(6))
         {
             using (ui.Row(id: 1).AlignItems(Align.Center).Gap(4))
@@ -261,18 +263,17 @@ public static partial class UiComponents
                 bool hasPrev = shown > state.FirstOfMonth(state.Min);
                 DateOnly next = state.FirstOfMonth(state.AddMonths(shown, 1));
                 bool hasNext = next > shown && next <= state.Max;
-                MonthButton(ui, ControlPart.CalPrev, ChevronLeftIcon, state, changed, "Previous month", hasPrev).Id(1);
+                MonthButton(ui, DateState.PreviousPart, ChevronLeftIcon, "Previous month", hasPrev).Id(1);
                 Span<char> title = stackalloc char[64];
                 int length = shown.TryFormat(title, out int written, "MMMM yyyy", state.Culture) ? written : 0;
                 ui.Text(title[..length], id: 2).Grow().Bold().TextAlign(TextAlign.Center);
-                MonthButton(ui, ControlPart.CalNext, ChevronRightIcon, state, changed, "Next month", hasNext).Id(3);
+                MonthButton(ui, DateState.NextPart, ChevronRightIcon, "Next month", hasNext).Id(3);
             }
 
             using (ui.Grid(id: 2, role: Role.Table, label: "Days")
                 .Columns(7)
                 .Gap(2)
-                .RovingFocus(Roving.Grid)
-                .Part(ControlPart.CalGrid, state))
+                .RovingFocus(Roving.Grid))
             {
                 ReadOnlySpan<string> shortNames = state.ShortDayNames;
                 ReadOnlySpan<string> longNames = state.LongDayNames;
@@ -302,9 +303,10 @@ public static partial class UiComponents
                         .Fill(selected ? theme.AccentFill : ColorF.Transparent)
                         .HoverFill(selected ? theme.AccentFill : theme.Hover)
                         .PressedFill(selected ? theme.AccentFill : theme.Pressed)
-                        .OnClick(changed)
-                        .Role(Role.TableCell, selected)
-                        .Part(ControlPart.CalDay, state, day.DayNumber);
+                        .OnClick()
+                        .ClickPart(day.DayNumber)
+                        .RovingStart(day == state.Focus)
+                        .Role(Role.TableCell, selected);
                     if (day == today && !selected)
                     {
                         cell.Border(1, theme.Accent);
@@ -332,10 +334,8 @@ public static partial class UiComponents
 
     private static Element<TMsg> MonthButton<TMsg>(
         Ui<TMsg> ui,
-        ControlPart part,
+        int part,
         VectorPath icon,
-        DateState state,
-        TMsg changed,
         string label,
         bool enabled) where TMsg : struct
     {
@@ -346,8 +346,8 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .PressedFill(theme.Pressed)
-            .OnClick(changed)
-            .Part(part, state);
+            .OnClick()
+            .ClickPart(part);
         if (!enabled)
         {
             element.Disabled();
@@ -387,8 +387,11 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder)
-            .OnClick(changed)
-            .Part(ControlPart.ColorField, state);
+            .Control(state, changed)
+            .OnClick()
+            .ClickPart(ColorState.FieldPart)
+            .Value(state)
+            .Expanded(state.IsOpen);
         using (ui.Open(button))
         {
             Swatch(ui, color, 22).Id(1);
@@ -428,16 +431,17 @@ public static partial class UiComponents
         ColorF pure = ColorState.FromHsv(state.Hue, 1, 1);
         using (ui.Popup(id: 4, role: Role.Dialog, label: "Colour")
             .Pad(12)
-            .OnDismiss(default)
             .MatchAnchorWidth(false)
-            .Part(ControlPart.FieldPopup, state))
+            .ControlPopup())
         using (ui.Column(id: 1).Gap(12))
         {
             Element<TMsg> pad = ui.Box(id: 1, role: Role.Slider, label: "Saturation and brightness")
                 .Size(padWidth, padHeight)
                 .Radius(theme.Radius)
-                .Part(ControlPart.ColorPad, state)
-                .ClickMessage(changed);
+                .Focusable()
+                .ClickPart(ColorState.SquarePart)
+                .OnDrag(state.Square, changed)
+                .Value(state.Square);
             using (ui.Open(pad))
             {
                 using (ui.Column(id: 1).Absolute(0, 0).Size(padWidth, padHeight).Radius(theme.Radius).Fill(pure)
@@ -471,8 +475,7 @@ public static partial class UiComponents
                 Swatch(ui, color, 30).Id(1);
                 ui.TextField(state.Hex, id: 2, label: "Hex")
                     .Grow()
-                    .Part(ControlPart.FieldText, state)
-                    .ClickMessage(changed);
+                    .ClickPart(ColorState.HexPart);
             }
         }
     }
@@ -526,6 +529,15 @@ public static partial class UiComponents
                 .Shadow(0, 1, 3, ColorF.Black with { A = 0.45f });
             ui.Box(id: 4).Grow(1 - fraction).Height(1);
         }
+    }
+
+    extension<TMsg>(Ui<TMsg>) where TMsg : struct
+    {
+        /// <summary>Width of the colour picker's saturation and brightness square, in logical px.</summary>
+        public static float ColorPadWidth => 216;
+
+        /// <summary>Height of the colour picker's saturation and brightness square, in logical px.</summary>
+        public static float ColorPadHeight => 148;
     }
 
     /// <summary>

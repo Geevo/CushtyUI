@@ -1098,11 +1098,6 @@ public sealed partial class ElementTree<TMsg>
         {
             expanded = select.IsOpen;
         }
-        else if (_nodes[node].Part is ControlPart.DateField or ControlPart.ColorField
-            && _controls[node] is IFieldPopup popup)
-        {
-            expanded = popup.IsOpen;
-        }
         else if (_nodes[node].Part is ControlPart.Combo or ControlPart.ChipField
             && _controls[node] is ComboState combo
             && combo is not PaletteCombo)

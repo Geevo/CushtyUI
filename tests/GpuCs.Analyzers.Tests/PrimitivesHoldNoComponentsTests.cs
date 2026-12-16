@@ -15,9 +15,8 @@ public class PrimitivesHoldNoComponentsTests
     private static readonly string[] PartsLeft =
     [
         "Tree", "TreeRow", "TreeChevron", "Table", "TableBody", "Header", "ColumnEdge", "TableRow", "TableHeader",
-        "FieldText", "DateField", "ColorField", "FieldPopup", "CalGrid", "CalDay", "CalPrev", "CalNext", "ColorPad",
-        "Combo", "ComboList", "ComboOption", "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock", "RichLink",
-        "ColumnTitles", "ActiveCell",
+        "FieldText", "Combo", "ComboList", "ComboOption", "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock",
+        "RichLink", "ColumnTitles", "ActiveCell",
     ];
 
     private static readonly string[] SelectPartsLeft = ["Button", "List", "Option"];
@@ -26,8 +25,7 @@ public class PrimitivesHoldNoComponentsTests
 
     private static readonly string[] StatesLeft =
     [
-        "ChipState", "ColorState", "ComboState", "DateState", "PaletteState", "SelectState", "SliderState",
-        "TableState", "TreeState",
+        "ChipState", "ComboState", "PaletteState", "SelectState", "SliderState", "TableState", "TreeState",
     ];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.

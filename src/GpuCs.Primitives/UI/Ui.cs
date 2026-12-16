@@ -111,6 +111,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
+    public bool ControlPopup;       // ControlPopup(): the control round it opens and closes it
+    public bool RovingStart;        // RovingStart(): where Tab enters the group it's in
     public bool DismissOnScrim;     // DismissOnScrim(): a press on a dialog's scrim sends its OnDismiss
     public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide
                                     // span
@@ -3000,6 +3002,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Where Tab enters the group of items it's in (<see cref="RovingFocus"/>), in place of the selected item or the
+    /// first: the day the keyboard was on in a calendar.
+    /// </summary>
+    public Element<TMsg> RovingStart(bool starts = true)
+    {
+        Desc.RovingStart = starts;
+        return this;
+    }
+
     /// <summary>Configures roving-tabindex arrow-key navigation across this container's items.</summary>
     public Element<TMsg> RovingFocus(Roving kind)
     {
@@ -3985,6 +3997,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Can be clicked, and takes the focus as a button does, with no message: the control round it hears which
+    /// <see cref="ClickPart"/> it was and says whether to send its own.
+    /// </summary>
+    public Element<TMsg> OnClick()
+    {
+        Handlers.HasClick = true;
+        In.ClickIsQuiet = true;
+        return this;
+    }
+
     // The text field this element is the box of (its MainPart); for any other element, itself.
     private int FieldText
     {
@@ -4542,6 +4565,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> DialogTop(float top)
     {
         Desc.DialogTop = top;
+        return this;
+    }
+
+    /// <summary>
+    /// For a <see cref="Ui{TMsg}.Popup"/> that the control round it opens and closes (<see cref="Control"/>): Escape
+    /// and a press outside it run the control's <see cref="ControlState.OnDismiss"/>, its opening
+    /// <see cref="ControlState.OnOpened"/>, and the keys are the control's while it's open.
+    /// </summary>
+    public Element<TMsg> ControlPopup()
+    {
+        Desc.ControlPopup = true;
+        Handlers.HasDismiss = true;
         return this;
     }
 
