@@ -1077,9 +1077,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     // Controls -----------------------------------------------------------------------------------
 
-    /// <summary>Diameter of a slider's knob (logical px).</summary>
-    public const float SliderKnob = 16;
-
     /// <summary>
     /// Whether what is being described sits on glass: a control there shows its selection as a droplet.
     /// </summary>

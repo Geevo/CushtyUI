@@ -327,6 +327,12 @@ public static partial class UiComponents
         return segment;
     }
 
+    extension<TMsg>(Ui<TMsg>) where TMsg : struct
+    {
+        /// <summary>Diameter of a slider's knob (logical px).</summary>
+        public static float SliderKnob => SliderState.KnobSize;
+    }
+
     /// <summary>
     /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
     /// Dragging, clicking the track, or the arrow, Page and Home/End keys while focused set

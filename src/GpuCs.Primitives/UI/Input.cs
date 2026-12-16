@@ -3,7 +3,7 @@ using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
-// The input an app's own controls take: one state object per handler, kept by the app like SliderState, filled
+// The input an app's own controls take: one state object per handler, kept by the app from render to render, filled
 // in by the element tree just before the handler's message is delivered. Each has a virtual hook that runs first;
 // a control written as a subclass keeps its logic with its state, as the built-in slider and splitter do.
 

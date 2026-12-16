@@ -22,7 +22,7 @@ public class PrimitivesHoldNoComponentsTests
 
     private static readonly string[] MenuPartsLeft = ["Bar", "Title", "Menu", "Item", "Sub", "Heading"];
 
-    private static readonly string[] StatesLeft = ["SelectState", "SliderState", "TableState", "TreeState"];
+    private static readonly string[] StatesLeft = ["SelectState", "TableState", "TreeState"];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
     private static readonly string[] GeneralStates =
