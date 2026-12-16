@@ -1291,12 +1291,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public const string DialogTitleKey = "gpu-cs.dialog.title";
     public const string DialogTextKey = "gpu-cs.dialog.text";
 
-    /// <summary>Most suggestions a combo box's list shows before it scrolls.</summary>
-    public const int ComboVisibleRows = 8;
-
-    /// <summary>Most commands a palette shows before its list scrolls.</summary>
-    public const int PaletteVisibleRows = 10;
-
     /// <summary>A code block's line height against its text size.</summary>
     public const float CodeLineHeight = 1.375f;
 

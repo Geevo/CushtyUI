@@ -730,7 +730,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             // Space presses what has the focus, Enter all but a checkbox or radio button (Enter is the dialog's)
             string press = node.Role is Role.Checkbox or Role.RadioButton ? "click or Space" : "click, Space or Enter";
             string click = IsFocusable(index) ? press : "click";
-            into.Add(new(click, ActionName(_clicks[index]), index));
+            into.Add(new(click, ActionName(ClickRuns(index)), index));
             if (!node.Shortcut.IsNone)
             {
                 into.Add(new(node.Shortcut + " anywhere", ActionName(_clicks[index]), index));
@@ -829,6 +829,14 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
     };
 
     // A message as an inspector names it: a command by its method, anything else as it prints.
+    // A click's message: its own, or for one only its control hears, the control's, which it may send.
+    private TMsg ClickRuns(int index)
+    {
+        bool quiet = _nodes[index].HasInput && _inputs[index].ClickIsQuiet;
+        int around = quiet ? ControlAround(index) : -1;
+        return around >= 0 ? _inputs[around].ControlMessage : _clicks[index];
+    }
+
     private static string ActionName(TMsg message)
     {
         if (message is Command command)

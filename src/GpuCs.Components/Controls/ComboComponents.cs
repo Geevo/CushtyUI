@@ -21,6 +21,15 @@ public static partial class UiComponents
     private const string PaletteListKey = "gpu-cs.palette.list";
     private const int PaletteMarkedLength = 256;
 
+    extension<TMsg>(Ui<TMsg>) where TMsg : struct
+    {
+        /// <summary>Most suggestions a combo box's list shows before it scrolls.</summary>
+        public static int ComboVisibleRows => ComboState.VisibleRows;
+
+        /// <summary>Most commands a palette shows before its list scrolls.</summary>
+        public static int PaletteVisibleRows => 10;
+    }
+
     /// <summary>A dropdown button showing the selected option and a chevron, opening a list of options.</summary>
     private static Element<TMsg> SelectCore<TMsg>(
         Ui<TMsg> ui,
@@ -140,22 +149,24 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
+        state.BindSuggestions(suggestions);
         Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
-            .Part(ControlPart.Combo)
             .Role(Role.ComboBox)
+            .Control(state, changed)
+            .Value(state)
+            .Expanded(state.ListShows)
             .Tag(state);
         using (ui.Open(box))
         {
             FieldText(ui, state.Editor, placeholder)
                 .Id(1)
-                .Part(ControlPart.FieldText, state)
-                .ClickMessage(changed);
+                .MainPart();
             using (ui.Column(id: 2).Width(28).Center().Role(Role.Decoration))
             {
                 ui.Icon(ChevronDownIcon).Size(16, 16).TextColor(ui.Theme.MutedText);
             }
 
-            ComboList(ui, state, suggestions, changed, descriptions);
+            ComboList(ui, state, suggestions, descriptions);
         }
 
         return box;
@@ -169,7 +180,7 @@ public static partial class UiComponents
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
-        BuildChip(ui, label, remove, hasRemove: true, selected: false, null, callerFile, callerLine, callerMember);
+        BuildChip(ui, label, remove, hasRemove: true, selected: false, null, 0, callerFile, callerLine, callerMember);
 
     /// <summary>A chip: a label in a rounded pill without a remove button.</summary>
     private static Element<TMsg> ChipCore<TMsg>(
@@ -178,7 +189,8 @@ public static partial class UiComponents
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
-        BuildChip(ui, label, default, hasRemove: false, selected: false, null, callerFile, callerLine, callerMember);
+        BuildChip(
+            ui, label, default, hasRemove: false, selected: false, null, 0, callerFile, callerLine, callerMember);
 
     private static Element<TMsg> BuildChip<TMsg>(
         Ui<TMsg> ui,
@@ -186,7 +198,8 @@ public static partial class UiComponents
         TMsg remove,
         bool hasRemove,
         bool selected,
-        ComboState? state,
+        ChipState? field,
+        int index,
         string callerFile = "",
         int callerLine = 0,
         string callerMember = "") where TMsg : struct
@@ -205,8 +218,7 @@ public static partial class UiComponents
             .AlignItems(Align.Center)
             .Radius(12)
             .Fill(selected ? theme.Selection : theme.Track)
-            .Border(1, selected ? theme.Accent : ColorF.Transparent)
-            .Part(ControlPart.Chip, state);
+            .Border(1, selected ? theme.Accent : ColorF.Transparent);
         using (ui.Open(chip))
         {
             ui.Text(label, id: 1).FontSize(theme.FontSize - 1);
@@ -217,16 +229,19 @@ public static partial class UiComponents
                     .Center()
                     .Radius(10)
                     .HoverFill(theme.Hover)
-                    .PressedFill(theme.Pressed)
-                    .OnClick(remove)
-                    .Part(ControlPart.ChipRemove, state);
-                if (state is ChipState chips)
+                    .TabIndex(-1);
+                if (field != null)
                 {
-                    button.Label(chips.RemoveButtonLabel(label));
+                    // It goes on the press, before it could look pressed.
+                    button.OnClick()
+                        .ClickPart(ChipState.RemovePart(index))
+                        .Label(field.RemoveButtonLabel(label));
                 }
                 else
                 {
-                    button.Label(ui.Format($"Remove {label}"));
+                    button.PressedFill(theme.Pressed)
+                        .OnClick(remove)
+                        .Label(ui.Format($"Remove {label}"));
                 }
 
                 using (ui.Open(button))
@@ -252,30 +267,30 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
+        state.BindSuggestions(suggestions);
         Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
-            .Part(ControlPart.ChipField)
             .Pad(3)
             .Gap(4, 3)
             .AlignItems(Align.Center)
             .WrapItems()
             .Role(Role.ComboBox)
+            .Control(state, changed)
+            .Value(state)
+            .Expanded(state.ListShows)
             .Tag(state);
         using (ui.Open(box))
         {
             for (int i = 0; i < state.Chips.Count; i++)
             {
-                BuildChip(ui, state.Chips[i], changed, hasRemove: true, i == state.SelectedChip, state)
-                    .Id(i)
-                    .Part(ControlPart.Chip, state, i);
+                BuildChip(ui, state.Chips[i], default, hasRemove: true, i == state.SelectedChip, state, i).Id(i);
             }
 
             FieldText(ui, state.Editor, state.Chips.Count == 0 ? placeholder : null)
-                .Part(ControlPart.FieldText, state)
-                .ClickMessage(changed)
+                .MainPart()
                 .Id(ChipTextKey)
                 .PadX(5).PadY(2)
                 .MinWidth(60);
-            ComboList(ui, state, suggestions, changed);
+            ComboList(ui, state, suggestions);
         }
 
         return box;
@@ -285,19 +300,16 @@ public static partial class UiComponents
         Ui<TMsg> ui,
         ComboState state,
         IReadOnlyList<string> suggestions,
-        TMsg changed,
         IReadOnlyList<string>? descriptions = null) where TMsg : struct
     {
-        state.BindSuggestions(suggestions);
-        if (!state.IsOpen || suggestions.Count == 0)
+        if (!state.ListShows)
         {
             return;
         }
 
         int shown = Math.Min(suggestions.Count, Ui<TMsg>.ComboVisibleRows);
         using (ui.Popup(id: ComboListKey, role: Role.ListBox)
-            .Pad(0)
-            .Part(ControlPart.ComboList, state))
+            .Pad(0))
         {
             Container<TMsg> list = ui.Column(id: 1)
                 .FillWidth()
@@ -312,7 +324,7 @@ public static partial class UiComponents
                 foreach (int row in list.RowsOnScreen)
                 {
                     string? description = descriptions != null && row < descriptions.Count ? descriptions[row] : null;
-                    ComboRow(ui, state, suggestions[row], description, typed, row, changed);
+                    ComboRow(ui, state, suggestions[row], description, typed, row);
                 }
             }
         }
@@ -324,8 +336,7 @@ public static partial class UiComponents
         string suggestion,
         string? description,
         ReadOnlySpan<char> typed,
-        int index,
-        TMsg changed) where TMsg : struct
+        int index) where TMsg : struct
     {
         Theme theme = ui.Theme;
         bool active = index == state.Active;
@@ -338,9 +349,10 @@ public static partial class UiComponents
             .Radius(MathF.Max(0, theme.Radius - 2))
             .Fill(active ? theme.Selection : ColorF.Transparent)
             .HoverFill(active ? theme.Selection : theme.Hover)
-            .OnClick(changed)
-            .Role(Role.Option, active)
-            .Part(ControlPart.ComboOption, state, index);
+            .OnClick()
+            .ClickPart(index)
+            .TabIndex(-1)
+            .Role(Role.Option, active);
         if (!string.IsNullOrEmpty(description))
         {
             row.Description(description);
@@ -428,7 +440,8 @@ public static partial class UiComponents
             .Pad(6)
             .Gap(4)
             .OnDismiss(close)
-            .DismissOnScrim();
+            .DismissOnScrim()
+            .Control(combo, default);
         using (dialog)
         {
             using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: words.Search ?? "Search commands")
@@ -439,11 +452,12 @@ public static partial class UiComponents
                 .AlignItems(Align.Center)
                 .Radius(MathF.Max(0, ui.Theme.Radius - 2))
                 .Fill(style.FieldFill ?? ui.Theme.Field)
-                .Part(ControlPart.Combo, combo))
+                .Value(combo)
+                .Expanded(combo.ListShows))
             {
                 ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
                 Element<TMsg> field = FieldText(ui, state.Query, placeholder ?? "Type a command")
-                    .Part(ControlPart.FieldText, combo)
+                    .MainPart()
                     .Id(2);
                 if (fieldSized)
                 {
@@ -473,8 +487,7 @@ public static partial class UiComponents
         ComboState combo = state.ComboState;
         ReadOnlySpan<int> shownCommands = state.ShownCommands;
         using (ui.Column(id: PaletteListKey, role: Role.ListBox, label: words.Name ?? "Commands")
-            .FillWidth()
-            .Part(ControlPart.ComboList, combo))
+            .FillWidth())
         {
             if (shownCommands.IsEmpty)
             {
@@ -536,8 +549,9 @@ public static partial class UiComponents
             .Fill(active ? lit : ColorF.Transparent)
             .HoverFill(active ? lit : theme.Hover)
             .OnClick(command.Run)
-            .Role(Role.Option, active)
-            .Part(ControlPart.ComboOption, state.ComboState, index);
+            .ClickPart(index)
+            .TabIndex(-1)
+            .Role(Role.Option, active);
 
         // What a screen reader reads after the name: the group, or the detail where there's none (a session's age).
         if ((aside ?? command.Detail) is { } description)

@@ -114,14 +114,14 @@ public sealed partial class ElementTree<TMsg>
             editor.MoveTo(EditorIndexAt(field, x, y, snapshot), extend: false);
             length = TextEditor.NormalizeNewlines(_primary.AsSpan(0, length));
             int textVersion = editor.TextVersion;
-            if (!ChipText(_primary.AsSpan(0, length)))
+            if (!ControlTyping(field, _primary.AsSpan(0, length)))
             {
                 editor.Insert(_primary.AsSpan(0, length));
             }
 
             if (editor.TextVersion != textVersion)
             {
-                ComboEdited();
+                ControlEdited(field);
                 _typed = true;
                 return EditResult.TextChanged;
             }

@@ -69,8 +69,37 @@ public abstract class ControlState
     protected virtual bool OnKey(int key, KeyModifiers modifiers) => false;
 
     /// <summary>
+    /// Text was typed or pasted and is about to go into a text field in the control. Return true for text the control
+    /// has dealt with, what's left of it put in the field or not: a comma that makes a chip of what's before it.
+    /// </summary>
+    protected virtual bool OnTyping(ReadOnlySpan<char> text) => false;
+
+    /// <summary>
+    /// The text of a field in the control was edited: typed, pasted, undone or set by a screen reader. Not when the app
+    /// or the control sets it.
+    /// </summary>
+    protected virtual void OnEdited()
+    {
+    }
+
+    /// <summary>
+    /// With the focus in the control, a press landed outside it, and goes on to what it landed on: a list of
+    /// suggestions closes.
+    /// </summary>
+    protected virtual void OnPressOutside()
+    {
+    }
+
+    /// <summary>
+    /// A screen reader asked for the element in it that has <c>Expanded</c> to open or close. Return true if the
+    /// control did; otherwise it's clicked when that would change it.
+    /// </summary>
+    protected virtual bool OnExpand(bool expand) => false;
+
+    /// <summary>
     /// The element in it made with <c>ClickPart(part)</c> was pressed. Return true to take the press: the focus stays
-    /// where it is, unless this moves it, and <see cref="Held"/> is the part until <see cref="OnRelease"/>.
+    /// where it is, unless this moves it, no click comes of it, and <see cref="Held"/> is the part until
+    /// <see cref="OnRelease"/>.
     /// </summary>
     protected virtual bool OnPress(int part) => false;
 
@@ -123,6 +152,27 @@ public abstract class ControlState
 
     /// <summary>From a hook: sends the control's message.</summary>
     protected void Send() => _sent = true;
+
+    /// <summary>
+    /// From a hook: sends <paramref name="message"/>, one of the window's, in place of the control's own: a palette's
+    /// command.
+    /// </summary>
+    protected void Send<TMsg>(TMsg message) where TMsg : struct
+    {
+        if (_host is not IControlHost<TMsg> host)
+        {
+            throw new InvalidOperationException(
+                $"A {typeof(TMsg).Name} can be sent only from a hook, in a window whose messages it is one of.");
+        }
+
+        host.Send(message);
+    }
+
+    /// <summary>From a hook: scrolls the control's virtual list so that <paramref name="row"/> shows.</summary>
+    protected void RevealRow(int row) => _host?.RevealRow(_node, row);
+
+    /// <summary>From a hook: the control's virtual list is at its top at once, its rows found anew.</summary>
+    protected void ScrollToTop() => _host?.ScrollToTop(_node);
 
     /// <summary>From a hook: describes the window again without a message.</summary>
     protected void Redraw() => _redraw = true;
@@ -181,6 +231,36 @@ public abstract class ControlState
         bool used = OnKey(key, modifiers);
         End();
         return used;
+    }
+
+    internal bool FireTyping(IControlHost host, int node, ReadOnlySpan<char> text)
+    {
+        Begin(host, node);
+        bool used = OnTyping(text);
+        End();
+        return used;
+    }
+
+    internal void FireEdited(IControlHost host, int node)
+    {
+        Begin(host, node);
+        OnEdited();
+        End();
+    }
+
+    internal void FirePressOutside(IControlHost host, int node)
+    {
+        Begin(host, node);
+        OnPressOutside();
+        End();
+    }
+
+    internal bool FireExpand(IControlHost host, int node, bool expand)
+    {
+        Begin(host, node);
+        bool done = OnExpand(expand);
+        End();
+        return done;
     }
 
     internal bool FirePress(IControlHost host, int node, int part)
@@ -284,4 +364,13 @@ internal interface IControlHost
     void FocusMainPart(int node);
 
     void FocusPart(int node, int part, bool afterRender);
+
+    void RevealRow(int node, int row);
+
+    void ScrollToTop(int node);
+}
+
+internal interface IControlHost<TMsg> : IControlHost where TMsg : struct
+{
+    void Send(TMsg message);
 }

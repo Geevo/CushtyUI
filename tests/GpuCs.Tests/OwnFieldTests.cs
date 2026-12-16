@@ -188,8 +188,149 @@ internal sealed class ShirtApp : UiApp<ControlMsg>
     protected override void Update(UiContext ctx, ControlMsg msg) => Sent++;
 }
 
+// A field that finds one of many numbered rooms: its list follows the keys, and the text keeps the focus.
+internal sealed class RoomState : ControlState
+{
+    public const int Rooms = 200;
+
+    public readonly TextEditor Editor = new();
+
+    public bool IsOpen { get; private set; }
+
+    public int At { get; private set; }
+
+    public int Edits { get; private set; }
+
+    // A slash is never a part of a room: it opens the list instead.
+    protected override bool OnTyping(ReadOnlySpan<char> text)
+    {
+        if (text is not "/")
+        {
+            return false;
+        }
+
+        IsOpen = true;
+        Redraw();
+        return true;
+    }
+
+    protected override void OnEdited() => Edits++;
+
+    protected override void OnPressOutside()
+    {
+        IsOpen = false;
+        Redraw();
+    }
+
+    protected override bool OnExpand(bool expand)
+    {
+        IsOpen = expand;
+        Redraw();
+        return true;
+    }
+
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        switch (key)
+        {
+            case Keys.End:
+                At = Rooms - 1;
+                RevealRow(At);
+                Redraw();
+                return true;
+            case Keys.Home:
+                At = 0;
+                ScrollToTop();
+                Redraw();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    protected override bool OnPress(int part)
+    {
+        At = part;
+        Send(new ControlMsg(100 + part));
+        return true;
+    }
+}
+
+internal sealed class RoomApp : UiApp<ControlMsg>
+{
+    public readonly RoomState Room = new();
+    public readonly List<ControlMsg> Sent = [];
+
+    protected override void Render()
+    {
+        Root.Pad(20).Gap(10);
+        Element<ControlMsg> box = Box(id: "room", role: Role.ComboBox, label: "Room")
+            .Size(200, 30)
+            .Control(Room, new ControlMsg(1))
+            .Expanded(Room.IsOpen);
+        using (Within(box))
+        {
+            TextField(Room.Editor).MainPart();
+            if (Room.IsOpen)
+            {
+                using (Popup(id: 1, role: Role.ListBox, label: "Rooms"))
+                {
+                    Container<ControlMsg> list = Column(id: 1).Size(180, 100).Virtualize(RoomState.Rooms, 20);
+                    using (list)
+                    {
+                        foreach (int row in list.RowsOnScreen)
+                        {
+                            Text($"Room {row}", id: row, role: Role.Option).Height(20).OnClick().ClickPart(row);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    protected override void Update(UiContext ctx, ControlMsg msg) => Sent.Add(msg);
+}
+
 public class OwnFieldTests
 {
+    [Test]
+    public async Task AControlFindsInAListOfItsOwnAsItIsTypedIn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RoomApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+
+        // The slash is the control's, the letter the text's.
+        host.Focus("Room", Role.TextField);
+        host.Type("/");
+        host.Settle();
+        await Assert.That(app.Room.IsOpen).IsTrue();
+        await Assert.That(app.Room.Edits).IsEqualTo(0);
+        host.Type("7");
+        host.Settle();
+        await Assert.That(app.Room.Edits).IsEqualTo(1);
+        await Assert.That(app.Room.Editor.Text.ToString()).IsEqualTo("7");
+
+        // The keys scroll the list, whose rows are made as they show.
+        host.Key(Keys.End);
+        host.Settle();
+        await Assert.That(host.Find("Room 199", Role.Option).Name).IsEqualTo("Room 199");
+        host.Key(Keys.Home);
+        host.Settle();
+
+        // A press on one sends a message of its own, once, and the text keeps the focus.
+        host.Click("Room 2", Role.Option);
+        host.Settle();
+        await Assert.That(app.Sent.Count).IsEqualTo(1);
+        await Assert.That(app.Sent[0]).IsEqualTo(new ControlMsg(102));
+        await Assert.That(host.Find("Room", Role.TextField).Is(SemanticState.Focused)).IsTrue();
+
+        host.Click(390, 290);
+        host.Settle();
+        await Assert.That(app.Room.IsOpen).IsFalse();
+    }
+
     [Test]
     public async Task AControlOpensMovesThroughAndClosesAPopupOfItsOwn()
     {

@@ -107,22 +107,6 @@ public sealed partial class ElementTree<TMsg>
         _focusHolderCount = now;
     }
 
-    // Focus left a field that reads its text back (a combo box).
-    private void FieldBlurred(int old)
-    {
-        if (_nodes[old].Part != ControlPart.FieldText || _controls[old] is not ICommitField field)
-        {
-            return;
-        }
-
-        if (field.Commit())
-        {
-            QueueMessage(_clicks[old]);
-        }
-
-        _renderRequested = true;
-    }
-
     // Who draws the focus ring for f: a number or password field's box rings round its text and buttons, and so does
     // a box the app marked RingsFocus round its text field.
     private int RingOwner(int field)
@@ -148,13 +132,7 @@ public sealed partial class ElementTree<TMsg>
             return cell >= 0 ? cell : field;
         }
 
-        if (_nodes[field].Part != ControlPart.FieldText)
-        {
-            return field;
-        }
-
-        int box = _nodes[field].Parent;
-        return box >= 0 && _nodes[box].Part is ControlPart.Combo or ControlPart.ChipField ? box : field;
+        return field;
     }
 
     // The box directly round a text field that is its MainPart (a number's with steppers, a search with its icon), or
@@ -175,31 +153,14 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    // The field's text inside its box.
-    private int FieldTextIn(int box)
-    {
-        for (int child = _nodes[box].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if (_nodes[child].Alive && _nodes[child].Part == ControlPart.FieldText)
-            {
-                return child;
-            }
-        }
-
-        return -1;
-    }
-
     // Presses --------------------------------------------------------------------------------------
 
     /// <summary>
     /// A press that a control takes before anything else (<see cref="ControlState.OnPress"/>: a number's stepper, which
-    /// repeats while held), or a combo box's option. Returns true if one took it; <paramref name="send"/> and its
-    /// message if the value changed.
+    /// repeats while held, or a suggestion). Returns true if one took it.
     /// </summary>
-    public bool FieldPointerDown(int hitVisualId, double now, out bool send, out TMsg message)
+    public bool FieldPointerDown(int hitVisualId, double now)
     {
-        send = false;
-        message = default;
         for (int current = NodeOf(hitVisualId); current >= 0; current = _nodes[current].Parent)
         {
             ref Node node = ref _nodes[current];
@@ -211,16 +172,6 @@ public sealed partial class ElementTree<TMsg>
             if (PressControlPart(current, now))
             {
                 return true;
-            }
-
-            if (node.Part is ControlPart.ComboOption or ControlPart.ChipRemove)
-            {
-                _now = now;
-                LastCommands = 0;
-                if (ComboPointerDown(current, out send, out message))
-                {
-                    return true;
-                }
             }
 
             if (node.HasClick
@@ -242,37 +193,8 @@ public sealed partial class ElementTree<TMsg>
     // Keys ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Keys for controls (<see cref="ControlState.OnKey"/>) and combo boxes, before a text field sees them. Returns
-    /// true if the key was used; <paramref name="send"/> and the field's message if the value changed.
+    /// Keys for controls (<see cref="ControlState.OnKey"/>), before a text field sees them. Returns true if the key was
+    /// used.
     /// </summary>
-    public bool FieldKey(int key, KeyModifiers modifiers, double now, out bool send, out TMsg message)
-    {
-        send = false;
-        message = default;
-        if (ControlKey(key, modifiers, now))
-        {
-            return true;
-        }
-
-        if (_focused < 0 || !_nodes[_focused].Alive || _nodes[_focused].Disabled)
-        {
-            return false;
-        }
-
-        int focused = _focused;
-        if (FocusedCombo is { } combo)
-        {
-            _now = now;
-            if (ComboKey(focused, combo, key, modifiers, out send, out message))
-            {
-                LastCommands = 0;
-                return true;
-            }
-
-            send = false;
-            message = default;
-        }
-
-        return false;
-    }
+    public bool FieldKey(int key, KeyModifiers modifiers, double now) => ControlKey(key, modifiers, now);
 }

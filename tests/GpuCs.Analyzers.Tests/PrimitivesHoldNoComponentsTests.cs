@@ -15,18 +15,14 @@ public class PrimitivesHoldNoComponentsTests
     private static readonly string[] PartsLeft =
     [
         "Tree", "TreeRow", "TreeChevron", "Table", "TableBody", "Header", "ColumnEdge", "TableRow", "TableHeader",
-        "FieldText", "Combo", "ComboList", "ComboOption", "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock",
-        "RichLink", "ColumnTitles", "ActiveCell",
+        "RichText", "RichBlock", "RichLink", "ColumnTitles", "ActiveCell",
     ];
 
     private static readonly string[] SelectPartsLeft = ["Button", "List", "Option"];
 
     private static readonly string[] MenuPartsLeft = ["Bar", "Title", "Menu", "Item", "Sub", "Heading"];
 
-    private static readonly string[] StatesLeft =
-    [
-        "ChipState", "ComboState", "PaletteState", "SelectState", "SliderState", "TableState", "TreeState",
-    ];
+    private static readonly string[] StatesLeft = ["SelectState", "SliderState", "TableState", "TreeState"];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
     private static readonly string[] GeneralStates =

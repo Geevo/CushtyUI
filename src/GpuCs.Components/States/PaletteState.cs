@@ -5,7 +5,7 @@ using GpuCs.Text;
 namespace GpuCs.UI;
 
 /// <summary>
-/// One command in a <see cref="Ui{TMsg}.CommandPalette"/>: its name, what taking it sends, and how it's shown and
+/// One command in a <c>CommandPalette</c>: its name, what taking it sends, and how it's shown and
 /// found.
 /// </summary>
 /// <param name="Name">What it's called and found by, "Toggle word wrap".</param>
@@ -28,7 +28,7 @@ public readonly record struct PaletteCommand<TMsg>(
     string? Detail = null);
 
 /// <summary>
-/// A <see cref="Ui{TMsg}.CommandPalette"/>'s look where an app's differs from gpu-cs's: each left unset is the
+/// A <c>CommandPalette</c>'s look where an app's differs from gpu-cs's: each left unset is the
 /// default. A palette's keys follow <see cref="Theme.KeyCaps"/>.
 /// </summary>
 public readonly record struct PaletteStyle
@@ -59,7 +59,7 @@ public readonly record struct PaletteStyle
 }
 
 /// <summary>
-/// What a <see cref="Ui{TMsg}.CommandPalette"/> calls what it lists, where it lists something other than commands
+/// What a <c>CommandPalette</c> calls what it lists, where it lists something other than commands
 /// (files, a document's headings): each left unset is the default.
 /// </summary>
 /// <example><c>new PaletteWords { Name = "Files", Search = "Search files", NoMatches = "No files match" }</c></example>
@@ -79,7 +79,7 @@ public readonly record struct PaletteWords
 }
 
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.CommandPalette"/>: whether it's open, what's typed in it and the commands
+/// App-owned state of a <c>CommandPalette</c>: whether it's open, what's typed in it and the commands
 /// taken lately. Keep one per window. <see cref="Open"/> it from a command (a button, a shortcut such as Ctrl+Shift+P)
 /// and <see cref="Close"/> it from the palette's close message; taking a command closes it.
 /// </summary>
@@ -269,6 +269,7 @@ public sealed class PaletteState
             FilterCommands(commands);
         }
 
+        Combo.Runner = Combo.Runner as PaletteRunner<TMsg> ?? new PaletteRunner<TMsg>();
         Combo.IsOpen = true;
         Combo.Count = ShownCount;
         Combo.Active = Math.Clamp(Combo.Active, ShownCount == 0 ? -1 : 0, ShownCount - 1);
@@ -517,5 +518,90 @@ public sealed class PaletteState
 // The palette's text and list run on a combo box's keys; what it does on Enter, a click and Escape is its own.
 internal sealed class PaletteCombo(PaletteState palette) : ComboState
 {
-    public PaletteState Palette { get; } = palette;
+    // Sends the commands' messages, whose type only the render knows.
+    internal PaletteRunner? Runner;
+
+    // The best match, which Enter takes, and the list back at its top to show it: scrolled down the last matches, the
+    // one Enter takes was out of sight.
+    protected override void OnEdited()
+    {
+        Active = 0;
+        ScrollToTop();
+        Redraw();
+    }
+
+    // A palette's list is open while it is: the focus, a press outside and Escape are the dialog's.
+    protected override void OnFocus()
+    {
+    }
+
+    protected override void OnPressOutside()
+    {
+    }
+
+    protected override bool OnExpand(bool expand) => false;
+
+    private protected override void TakePart(int part)
+    {
+        Redraw();
+        Runner?.Take(this, part, send: true);
+    }
+
+    // A screen reader's click sends the command's message itself.
+    protected override void OnClick(int part)
+    {
+        Redraw();
+        Runner?.Take(this, part, send: false);
+    }
+
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        if (!IsPlain(modifiers))
+        {
+            return false;
+        }
+
+        if (key is Keys.Enter or Keys.KeypadEnter)
+        {
+            TakePart(Active); // with none matching, nothing
+            return true;
+        }
+
+        // One is always active, while there are any.
+        return Count > 0 && MoveKey(key, lowest: 0);
+    }
+
+    // The command at index of the matches: its message, and the palette closed and told of it.
+    internal void TakeCommand<TMsg>(int index, bool send) where TMsg : struct
+    {
+        if (palette.Commands is not IReadOnlyList<PaletteCommand<TMsg>> commands
+            || (uint)index >= (uint)palette.ShownCount)
+        {
+            return;
+        }
+
+        int at = palette.Shown[index];
+        if ((uint)at >= (uint)commands.Count)
+        {
+            return;
+        }
+
+        PaletteCommand<TMsg> command = commands[at];
+        if (send)
+        {
+            Send(command.Run);
+        }
+
+        palette.Taken(command.Name, command.Group);
+    }
+}
+
+internal abstract class PaletteRunner
+{
+    public abstract void Take(PaletteCombo palette, int index, bool send);
+}
+
+internal sealed class PaletteRunner<TMsg> : PaletteRunner where TMsg : struct
+{
+    public override void Take(PaletteCombo palette, int index, bool send) => palette.TakeCommand<TMsg>(index, send);
 }

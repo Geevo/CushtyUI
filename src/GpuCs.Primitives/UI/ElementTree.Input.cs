@@ -1088,6 +1088,12 @@ public sealed partial class ElementTree<TMsg>
         bool expanded;
         if (_nodes[node].HasInput && _inputs[node].Expanded != 0)
         {
+            int around = ControlAround(node);
+            if (around >= 0 && ControlAt(around)!.FireExpand(this, around, expand))
+            {
+                return true;
+            }
+
             expanded = _inputs[node].Expanded == 2;
         }
         else if (_nodes[node].MenuPart is MenuPart.Title or MenuPart.Sub)
@@ -1097,27 +1103,6 @@ public sealed partial class ElementTree<TMsg>
         else if (_selects[node] is { } select && _nodes[node].SelectPart == SelectPart.Button)
         {
             expanded = select.IsOpen;
-        }
-        else if (_nodes[node].Part is ControlPart.Combo or ControlPart.ChipField
-            && _controls[node] is ComboState combo
-            && combo is not PaletteCombo)
-        {
-            // Its list opens and closes as Alt+Down and Alt+Up do; a palette's is open while the palette is.
-            if (combo.IsOpen != expand)
-            {
-                if (expand)
-                {
-                    combo.IsOpen = true;
-                }
-                else
-                {
-                    combo.Close();
-                }
-
-                _renderRequested = true;
-            }
-
-            return true;
         }
         else
         {

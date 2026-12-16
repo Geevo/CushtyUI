@@ -1,16 +1,18 @@
+using GpuCs.Compositing;
 using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
 // The app's own controls (ControlState): their timers, the pointer or the focus coming into them, the clicks on their
 // parts, their keys. And the keys that move the focus into an area and back (FocusKey).
-public sealed partial class ElementTree<TMsg> : IControlHost
+public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 {
     private readonly List<int> _ownControls = []; // the elements with a ControlState, as of the last render
     private readonly List<int> _focusAreas = [];  // the elements with a FocusKey, as of the last render
     private int _focusCameFrom = -1;              // where the focus was before a FocusKey moved it
     private int _heldPart = -1;                   // the part a control's OnPress took, until it is released
     private int _heldControl = -1;
+    private int _takenPress = -1;                 // the part pressed, when OnPress took it: its release is no click
     private int? _partToFocus;                    // a part a control asked to focus after the next render
     private int _partsControl;
 
@@ -123,6 +125,84 @@ public sealed partial class ElementTree<TMsg> : IControlHost
         else
         {
             FocusPartIn(node, part);
+        }
+    }
+
+    void IControlHost<TMsg>.Send(TMsg message) => QueueMessage(message);
+
+    void IControlHost.RevealRow(int node, int row)
+    {
+        int list = VirtualListIn(node);
+        if (list >= 0 && row >= 0 && row < _nodes[list].VCount)
+        {
+            RevealRowOf(list, row, _now);
+        }
+    }
+
+    void IControlHost.ScrollToTop(int node)
+    {
+        int list = VirtualListIn(node);
+        if (list >= 0)
+        {
+            _nodes[list].ScrollY = 0;
+            Send(CompositorCommand.ScrollTo(list + 1, float.NaN, 0, ScrollToMode.Snap, _now));
+        }
+    }
+
+    private int VirtualListIn(int control)
+    {
+        int end = NextOutside(control);
+        for (int node = control; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (_nodes[node].Virtual)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
+
+    // Text typed or pasted into a field: the control round it may deal with it.
+    private bool ControlTyping(int field, ReadOnlySpan<char> text)
+    {
+        int around = ControlAround(field);
+        return around >= 0 && ControlAt(around)!.FireTyping(this, around, text);
+    }
+
+    // The text of a field was edited: the control round it hears.
+    private void ControlEdited(int field)
+    {
+        int around = ControlAround(field);
+        if (around >= 0)
+        {
+            ControlAt(around)!.FireEdited(this, around);
+        }
+    }
+
+    /// <summary>
+    /// A screen reader set the text of the field <paramref name="visualId"/> (see <see cref="EditorOf"/>): the control
+    /// round it hears of it, as of typing.
+    /// </summary>
+    public void EditorTextSet(int visualId)
+    {
+        int node = NodeOf(visualId);
+        if (node >= 0 && _nodes[node].Alive)
+        {
+            ControlEdited(node);
+        }
+    }
+
+    // A press that landed outside the controls the focus is in.
+    private void PressOutsideControls(int hitVisualId)
+    {
+        int hit = NodeOf(hitVisualId);
+        foreach (int node in _ownControls)
+        {
+            if (ControlAt(node) is { } control && FocusInside(node) && !IsInside(hit, node))
+            {
+                control.FirePressOutside(this, node);
+            }
         }
     }
 
@@ -289,6 +369,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost
 
         _heldPart = node;
         _heldControl = around;
+        _takenPress = node;
         _pressed = node;
         SyncPaint(node, interaction: true);
         return true;

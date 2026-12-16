@@ -6191,6 +6191,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         PointerLed = true;
+        _takenPress = -1;
         _pressed = target;
         _shortcutContext = NodeOf(hitVisualId);
         if (target >= 0)
@@ -6215,6 +6216,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _pressed = -1;
         SyncInteraction(pressed);
+        bool taken = _takenPress == pressed;
+        _takenPress = -1;
+        if (taken)
+        {
+            return false; // the control acted on the press
+        }
+
         int over = NodeOf(hitVisualId);
         for (int node = over; node >= 0; node = _nodes[node].Parent)
         {
@@ -7545,7 +7553,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 {
                     int length = host.GetClipboardText(ref _clipboard);
                     length = TextEditor.NormalizeNewlines(_clipboard.AsSpan(0, length));
-                    if (length > 0 && !ChipText(_clipboard.AsSpan(0, length)))
+                    if (length > 0 && !ControlTyping(node, _clipboard.AsSpan(0, length)))
                     {
                         editor.Insert(_clipboard.AsSpan(0, length));
                     }
@@ -7583,7 +7591,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (editor.TextVersion != textVersion)
         {
-            ComboEdited();
+            ControlEdited(node);
             return EditResult.TextChanged;
         }
 
@@ -7643,13 +7651,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             editor.SetPreedit(default, 0);
         }
 
-        if (ChipText(PlatformEvent.GetText(in textEvent)))
+        if (ControlTyping(_focused, PlatformEvent.GetText(in textEvent)))
         {
             return EditResult.TextChanged;
         }
 
         editor.Insert(PlatformEvent.GetText(in textEvent));
-        ComboEdited();
+        ControlEdited(_focused);
         return EditResult.TextChanged;
     }
 
@@ -9440,9 +9448,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 int tab = TabIndexOf(node);
                 if (tab < 0
                     || _nodes[node].MenuPart == MenuPart.Title
-                    || _nodes[node].Part is ControlPart.Header
-                        or ControlPart.ChipRemove
-                        or ControlPart.ComboOption)
+                    || _nodes[node].Part == ControlPart.Header)
                 {
                     // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after
                     // it.
@@ -9609,7 +9615,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool CloseSelectOutside(int hitVisualId)
     {
-        CloseComboOutside(hitVisualId);
+        PressOutsideControls(hitVisualId);
         if (DismissControlOutside(hitVisualId))
         {
             return true;
@@ -10366,7 +10372,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             SyncFocusedControls();
-            FieldBlurred(old);
             bool park = toMenu
                 && (_editors[old] is { HasSelection: true }
                     || (_nodes[old].Part == ControlPart.RichText && Rich(old).HasSelection));

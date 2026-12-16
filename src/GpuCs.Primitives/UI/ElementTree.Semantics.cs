@@ -114,12 +114,6 @@ public sealed partial class ElementTree<TMsg>
 
         if (node >= 0 && _nodes[node].Alive && _nodes[node].HasClick && !_nodes[node].Disabled)
         {
-            if (IsComboClick(node))
-            {
-                ComboPointerDown(node, out deliver, out message);
-                return true;
-            }
-
             if (_selects[node] is { } select)
             {
                 deliver = SelectClick(node, out message);
@@ -390,7 +384,7 @@ public sealed partial class ElementTree<TMsg>
 
         bool childMenu = role == Role.Menu || (inMenu && role != Role.Popup);
         // An editable combo box holds its text.
-        if (IsLeaf(role) && _nodes[node].Part is not (ControlPart.Combo or ControlPart.ChipField))
+        if (IsLeaf(role) && !FramesText(node))
         {
             // A leaf's descendants make up its name; only popups opened from it, controls of their own inside it (a
             // tab's close button) and a paragraph's links appear under it.
@@ -658,15 +652,6 @@ public sealed partial class ElementTree<TMsg>
                 max = number.Maximum;
                 step = number.Step;
                 numeric = number.Value; // the text may be a draft, "-", not yet a number
-            }
-        }
-        else if (node.Part is ControlPart.Combo or ControlPart.ChipField && _controls[index] is ComboState combo)
-        {
-            value = combo.Editor.Text.ToString();
-            state |= SemanticState.Expandable;
-            if (combo.IsOpen && combo.Count > 0)
-            {
-                state |= SemanticState.Expanded;
             }
         }
         else if (node.HasProgress)

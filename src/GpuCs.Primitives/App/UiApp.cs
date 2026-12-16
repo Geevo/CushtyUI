@@ -1380,14 +1380,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     }
 
                     tree.PointerMove(hit, ui.Now);
-                    // A stepper, a reveal button.
-                    if (tree.FieldPointerDown(hit, ui.Now, out bool stepped, out TMsg stepMessage))
+                    // A stepper, a suggestion.
+                    if (tree.FieldPointerDown(hit, ui.Now))
                     {
-                        if (stepped)
-                        {
-                            Dispatch(ui, stepMessage);
-                        }
-
                         break;
                     }
 
@@ -1759,17 +1754,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 ui.ShowWindowMenu(0, ui.FrameStyle.TitleBarHeight); // the system's frame opens it at its title bar
                 break;
             case PlatformEventKind.KeyDown
-                when tree.FieldKey(
-                    platformEvent.Key,
-                    platformEvent.Modifiers,
-                    ui.Now,
-                    out bool fieldSend,
-                    out TMsg fieldMessage):
-                if (fieldSend)
-                {
-                    Dispatch(ui, fieldMessage);
-                }
-
+                when tree.FieldKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
                 break;
             case PlatformEventKind.KeyDown when Edit(tree, ui, in platformEvent):
                 break;

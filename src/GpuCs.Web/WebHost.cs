@@ -256,13 +256,8 @@ public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
     public void OnKeyDown(int key, KeyModifiers modifiers, bool repeat)
     {
         double now = _bridge.NowSeconds();
-        if (_tree.FieldKey(key, modifiers, now, out bool fieldSend, out TMsg fieldMsg))
+        if (_tree.FieldKey(key, modifiers, now))
         {
-            if (fieldSend)
-            {
-                Dispatch(fieldMsg);
-            }
-
             DrainTreeMessages();
             ScheduleFrame();
             return;

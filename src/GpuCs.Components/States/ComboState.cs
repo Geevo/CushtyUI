@@ -1,3 +1,4 @@
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -27,15 +28,17 @@ public enum ComboEvent : byte
 }
 
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.ComboBox"/>: keep one instance per field and pass it on every render
+/// App-owned state of a <c>ComboBox</c>: keep one instance per field and pass it on every render
 /// with the suggestions for its text, which the app filters. Typing delivers the field's message with
 /// <see cref="Event"/> <see cref="ComboEvent.Edited"/> and opens the list; Down and Up move through it while the
 /// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list, and with it
 /// closed clears the text.
 /// </summary>
 /// <param name="mustMatch">The text must be one of the suggestions: other text is put back on Enter or leaving.</param>
-public class ComboState(bool mustMatch = false) : ICommitField
+public class ComboState(bool mustMatch = false) : ControlState, IValueSource
 {
+    /// <summary>Most suggestions the list shows before it scrolls.</summary>
+    internal const int VisibleRows = 8;
 
     /// <summary>The text being typed.</summary>
     public TextEditor Editor { get; } = new();
@@ -155,7 +158,208 @@ public class ComboState(bool mustMatch = false) : ICommitField
         return true;
     }
 
-    bool ICommitField.Commit() => Accept();
+    double IValueSource.Value => double.NaN;
+
+    double IValueSource.Minimum => 0;
+
+    double IValueSource.Maximum => 0;
+
+    double IValueSource.Step => 0;
+
+    string IValueSource.ValueText => Editor.Text.ToString();
+
+    /// <summary>The list shows.</summary>
+    internal bool ListShows => IsOpen && Count > 0;
+
+    // The text was edited: the list opens, and the app filters for the new text.
+    protected override void OnEdited()
+    {
+        IsOpen = true;
+        Active = -1;
+        Event = ComboEvent.Edited;
+        Redraw();
+        Send();
+    }
+
+    // Focus leaving accepts the text.
+    protected override void OnFocus()
+    {
+        if (Focused)
+        {
+            return;
+        }
+
+        if (Accept())
+        {
+            Send();
+        }
+
+        Redraw();
+    }
+
+    protected override void OnPressOutside()
+    {
+        if (IsOpen)
+        {
+            Close();
+            Redraw();
+        }
+    }
+
+    // A screen reader opens and closes the list, as Alt+Down and Alt+Up do.
+    protected override bool OnExpand(bool expand)
+    {
+        if (IsOpen == expand)
+        {
+            return true;
+        }
+
+        if (expand)
+        {
+            IsOpen = true;
+        }
+        else
+        {
+            Close();
+        }
+
+        Redraw();
+        return true;
+    }
+
+    // A press on a suggestion takes it, and the text keeps the focus; so does a screen reader's click.
+    protected override bool OnPress(int part)
+    {
+        TakePart(part);
+        return true;
+    }
+
+    protected override void OnClick(int part) => TakePart(part);
+
+    private protected virtual void TakePart(int part)
+    {
+        FocusMainPart();
+        Redraw();
+        if (Take(part))
+        {
+            Send();
+        }
+    }
+
+    // Moves the keyboard's suggestion and brings it into view, whether or not the list has made its row yet.
+    private protected void MoveActive(int active, int lowest = -1)
+    {
+        active = Math.Clamp(active, lowest, Count - 1);
+        Redraw();
+        if (active == Active)
+        {
+            return;
+        }
+
+        Active = active;
+        if (active >= 0)
+        {
+            RevealRow(active);
+        }
+    }
+
+    // Down, Up, Page Down and Page Up in the open list.
+    private protected bool MoveKey(int key, int lowest = -1)
+    {
+        switch (key)
+        {
+            case Keys.Down:
+                MoveActive(Active + 1, lowest);
+                return true;
+            case Keys.Up:
+                MoveActive(Active - 1, lowest);
+                return true;
+            case Keys.PageDown:
+                MoveActive(Math.Max(Active, 0) + VisibleRows, lowest);
+                return true;
+            case Keys.PageUp:
+                MoveActive(Math.Max(Active - VisibleRows, 0), lowest);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private protected static bool IsPlain(KeyModifiers modifiers) =>
+        (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift)) == 0;
+
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        bool plain = IsPlain(modifiers);
+        if ((modifiers & KeyModifiers.Alt) != 0 && key is Keys.Down or Keys.Up)
+        {
+            return OnExpand(key == Keys.Down);
+        }
+
+        if (plain && ListShows && MoveKey(key))
+        {
+            return true;
+        }
+
+        switch (key)
+        {
+            case Keys.Down when plain:
+                IsOpen = true;
+                MoveActive(0);
+                return true;
+            case Keys.Enter or Keys.KeypadEnter when plain:
+                return Enter();
+            case Keys.Escape when modifiers == KeyModifiers.None:
+                return Escape();
+            case Keys.Tab when IsOpen:
+                Close();
+                Redraw();
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    // Takes the suggestion the keys are on, or accepts the text. With nothing to accept, Enter goes on (a dialog's
+    // default button).
+    private bool Enter()
+    {
+        Redraw();
+        bool wasOpen = IsOpen;
+        bool onSuggestion = ListShows && Active >= 0;
+        bool changed = onSuggestion ? Take(Active) : Accept();
+        if (changed)
+        {
+            Send();
+        }
+
+        return changed || onSuggestion || wasOpen || KeepsEnter;
+    }
+
+    // Whether Enter stays in the field with text it didn't accept.
+    private protected virtual bool KeepsEnter => false;
+
+    // Closes the list, then empties the text, then leaves the field.
+    private bool Escape()
+    {
+        if (IsOpen)
+        {
+            Close();
+            Redraw();
+            return true;
+        }
+
+        if (Editor.Text.IsEmpty)
+        {
+            return false;
+        }
+
+        Editor.SetText("");
+        Event = ComboEvent.Edited;
+        Redraw();
+        Send();
+        return true;
+    }
 
     // Typed text accepted lately, so accepting the same text again (a chip removed and typed again) makes no new
     // string.
@@ -186,7 +390,7 @@ public class ComboState(bool mustMatch = false) : ICommitField
 }
 
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.ChipField"/>: the chips, and the text being typed for the next one with
+/// App-owned state of a <c>ChipField</c>: the chips, and the text being typed for the next one with
 /// its suggestions (as <see cref="ComboState"/>). Enter, a comma or taking a suggestion makes the text a chip;
 /// Backspace in an empty text selects the last chip and again removes it; Left and Right move between chips.
 /// </summary>
@@ -275,6 +479,142 @@ public sealed class ChipState : ComboState
         if (found < 0)
         {
             _selectedText = null;
+        }
+    }
+
+    // A chip's remove button is the part with its number below this: the suggestions are the parts from 0.
+    private const int FirstRemovePart = -1;
+
+    internal static int RemovePart(int chip) => FirstRemovePart - chip;
+
+    private protected override bool KeepsEnter => !Editor.Text.IsEmpty;
+
+    private protected override void TakePart(int part)
+    {
+        if (part > FirstRemovePart)
+        {
+            base.TakePart(part);
+            return;
+        }
+
+        FocusMainPart();
+        Redraw();
+        if (RemoveAt(FirstRemovePart - part))
+        {
+            Send();
+        }
+    }
+
+    protected override void OnEdited()
+    {
+        SelectedChip = -1;
+        base.OnEdited();
+    }
+
+    // Each comma makes a chip of the text before it.
+    protected override bool OnTyping(ReadOnlySpan<char> text)
+    {
+        if (text.IndexOf(',') < 0)
+        {
+            return false;
+        }
+
+        bool changed = false;
+        while (true)
+        {
+            int comma = text.IndexOf(',');
+            if (comma < 0)
+            {
+                break;
+            }
+
+            if (comma > 0)
+            {
+                Editor.Insert(text[..comma]);
+            }
+
+            changed |= Accept();
+            if (!Editor.Text.IsEmpty)
+            {
+                text = default; // it must match and doesn't: left in the text to correct
+                break;
+            }
+
+            text = text[(comma + 1)..].TrimStart();
+        }
+
+        if (changed)
+        {
+            Send();
+        }
+
+        if (!text.IsEmpty)
+        {
+            Editor.Insert(text);
+            OnEdited();
+        }
+
+        Redraw();
+        return true;
+    }
+
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        bool plain = IsPlain(modifiers);
+        if (SelectedChip >= 0 && ChipKey(key, plain))
+        {
+            return true;
+        }
+
+        bool atStart = key switch
+        {
+            Keys.Backspace => Editor.Text.IsEmpty,
+            Keys.Left => Editor.Caret == 0 && !Editor.HasSelection,
+            _ => false,
+        };
+        if (!plain || !atStart || Chips.Count == 0)
+        {
+            return base.OnKey(key, modifiers);
+        }
+
+        SelectedChip = Chips.Count - 1;
+        Close();
+        Redraw();
+        return true;
+    }
+
+    // Keys while a chip is selected: Backspace and Delete remove it, Left and Right move, anything else goes back to
+    // the text.
+    private bool ChipKey(int key, bool plain)
+    {
+        int chip = SelectedChip;
+        Redraw();
+        switch (key)
+        {
+            case Keys.Backspace or Keys.Delete when plain:
+                if (RemoveAt(chip))
+                {
+                    Send();
+                }
+
+                if (key == Keys.Backspace && chip > 0)
+                {
+                    SelectedChip = chip - 1; // Backspace walks back through them
+                }
+
+                return true;
+            case Keys.Left when plain:
+                SelectedChip = Math.Max(0, chip - 1);
+                return true;
+            case Keys.Right when plain:
+                SelectedChip = chip + 1 < Chips.Count ? chip + 1 : -1;
+                return true;
+            case Keys.Escape:
+                SelectedChip = -1;
+                return true;
+            default:
+                SelectedChip = -1;
+                return false;
         }
     }
 

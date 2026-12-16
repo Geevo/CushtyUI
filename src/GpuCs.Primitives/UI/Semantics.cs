@@ -134,10 +134,6 @@ public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 public enum ControlPart : byte
 {
     None, Tree, TreeRow, TreeChevron, Table, TableBody, Header, ColumnEdge, TableRow, TableHeader,
-    // The text inside a combo box.
-    FieldText,
-    // a combo box (its text and list), a chip field and a chip (its remove button).
-    Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,
     // A link in read-only rich text: Control is the state it is in, OptionIndex where it starts.
