@@ -1,0 +1,245 @@
+using GpuCs.Compositing;
+
+namespace GpuCs.UI;
+
+// Moving the focus (KeyboardFocus): what is repainted, shown, scrolled to and told as it leaves one element for
+// another. The order Tab goes in, the arrows' moves in a group and what a menu gives back are with the keys.
+public sealed partial class ElementTree<TMsg>
+{
+    private readonly KeyboardFocus _focus;
+
+    /// <summary>
+    /// Whether the last input was the pointer's, not a key's: focus that moves after a click, a <c>Focus</c> the app
+    /// asks for, a dialog focusing its first control as it opens or giving the focus back as it closes, shows no ring,
+    /// as a click's own focus does, until a key is used. The host sets it on each press and clears it on each key. It
+    /// starts set: a dialog that opens by itself as the app starts shows no ring until the first key.
+    /// </summary>
+    public bool PointerLed
+    {
+        get => _focus.PointerLed;
+        set => _focus.PointerLed = value;
+    }
+
+    private bool HearsFocus(int node) => _nodes[node].HasInput && _inputs[node].HasFocusChange;
+
+    private void SetFocus(int node)
+    {
+        int old = _focus.Node;
+        if (!_focus.MoveTo(node))
+        {
+            return;
+        }
+
+        // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
+        int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1;
+        int enteredGroup = RevealGroupAt(node);
+        if (leftGroup != enteredGroup)
+        {
+            SyncRevealsIn(leftGroup);
+            SyncRevealsIn(enteredGroup);
+        }
+
+        _semanticChanges++;
+        SyncInsideControls();
+        // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
+        // caret goes. The selection goes once the focus lands anywhere else.
+        bool toMenu = node >= 0 && InPopup(node);
+        int unparked = _focus.Unpark(node, toMenu);
+        if (unparked >= 0 && _nodes[unparked].Alive)
+        {
+            DropParkedSelection(unparked);
+        }
+
+        SyncFocusedControls();
+        if (old >= 0 && _nodes[old].Alive)
+        {
+            SyncRing(old);
+            LeaveText(old, toMenu);
+        }
+
+        if (node >= 0)
+        {
+            FieldFocusChanged(node);
+            SyncRing(node);
+            EnterText(node);
+            RevealInScroller(node);
+        }
+    }
+
+    // Focuses as a press does: no ring, and its row's ShowOnHover elements aren't held open.
+    private void QuietFocus(int node)
+    {
+        SetFocus(node);
+        if (_focus.Node != node)
+        {
+            return;
+        }
+
+        HideRing(byPress: true);
+        SyncRevealsIn(RevealGroupAt(node));
+    }
+
+    // A press focuses the nearest element that takes the focus, without the keyboard's ring.
+    private void FocusForPress(int node)
+    {
+        int focusable = HandlerAbove(node, InputKind.Focus);
+        SetFocus(focusable);
+        if (focusable >= 0 && _focus.Node == focusable)
+        {
+            HideRing();
+        }
+    }
+
+    private void HideRing(bool byPress = false)
+    {
+        _focus.Quieten(byPress);
+        SyncPaint(RingOwner(_focus.Node), interaction: true);
+    }
+
+    /// <summary>
+    /// A key moved the focus, or would have: the ring a press hid comes back, and what is focused next rings too, until
+    /// the next press. The host calls it for <c>Keys.IsNavigation</c>; Tab, F6 and a menu's or dialog's arrows call it
+    /// where they move the focus.
+    /// </summary>
+    public void Navigated()
+    {
+        PointerLed = false;
+        ShowRing();
+    }
+
+    private void ShowRing()
+    {
+        if (!_focus.IsQuiet || _focus.Node < 0)
+        {
+            return;
+        }
+
+        bool wasByPress = _focus.IsByPress;
+        _focus.Ring();
+        SyncPaint(RingOwner(_focus.Node), interaction: true);
+        if (wasByPress)
+        {
+            SyncRevealsIn(RevealGroupAt(_focus.Node));
+        }
+    }
+
+    // An element got or lost the focus: it's painted again, and so is what shows the ring for it.
+    private void SyncRing(int node)
+    {
+        SyncPaint(node, interaction: true);
+        int owner = RingOwner(node);
+        if (owner != node)
+        {
+            SyncPaint(owner, interaction: true);
+        }
+    }
+
+    private void SyncRevealsIn(int group)
+    {
+        if (group >= 0)
+        {
+            SyncReveals(group);
+        }
+    }
+
+    // The focus left a field or a document: its caret goes, and its selection too unless it went to a menu.
+    private void LeaveText(int text, bool toMenu)
+    {
+        bool isDocument = _nodes[text].Part == DocumentPart.Document;
+        bool park = toMenu
+            && (_fields.At(text) is { HasSelection: true } || (isDocument && _documents.At(text)!.HasSelection));
+        if (park)
+        {
+            _focus.Park(text);
+        }
+
+        switch (park, isDocument)
+        {
+            case (true, true):
+                _documents.Parked(text);
+                break;
+            case (true, false):
+                _fields.Parked(text);
+                break;
+            case (false, true):
+                _documents.Blurred(text);
+                break;
+            default:
+                _fields.Blurred(text);
+                break;
+        }
+
+        // Its selection stays, paler, while the focus is elsewhere.
+        FieldFocusChanged(text);
+    }
+
+    // A field or a document that got the focus shows its caret.
+    private void EnterText(int text)
+    {
+        if (_fields.At(text) != null)
+        {
+            SyncEditor(text);
+        }
+        else if (_nodes[text].Part == DocumentPart.Document)
+        {
+            _documents.Sync(text, focused: true);
+        }
+    }
+
+    // The focus left the menu for somewhere other than the text it came from: its selection goes.
+    private void DropParkedSelection(int text)
+    {
+        if (_nodes[text].Part == DocumentPart.Document)
+        {
+            _documents.Blurred(text);
+        }
+        else
+        {
+            Send(CompositorCommand.ClearDecorations(text + 1, Now));
+            FieldFocusChanged(text);
+        }
+    }
+
+    // After an update the focused element went in (a layout dropping it at a narrow width, a step of a form): the
+    // focus goes to the first thing that takes it in the nearest of what held it that has one.
+    private void FindFocusAHome()
+    {
+        foreach (long path in _focus.TakeLost(out bool quiet))
+        {
+            int around = _nodes.WithPath(path);
+            int home = around >= 0 ? FirstFocusableIn(around) : -1;
+            if (home < 0)
+            {
+                continue;
+            }
+
+            SetFocus(home);
+            if (quiet)
+            {
+                HideRing();
+            }
+
+            return;
+        }
+    }
+
+    // The first thing inside an element that takes the focus, or a group's entry for one in a group; not into a popup
+    // that's open. -1 for none.
+    private int FirstFocusableIn(int around)
+    {
+        int end = _nodes.NextOutside(around);
+        for (int node = _nodes[around].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
+        {
+            if (!IsFocusable(node) || OverlayAbove(node) != OverlayAbove(around))
+            {
+                continue;
+            }
+
+            int group = RovingGroupOf(node);
+            int entry = group >= 0 && _nodes.IsInside(group, around) ? RovingEntry(group) : -1;
+            return entry >= 0 ? entry : node;
+        }
+
+        return -1;
+    }
+}

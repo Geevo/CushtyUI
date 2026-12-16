@@ -126,6 +126,20 @@ internal sealed class Nodes
         return -1;
     }
 
+    /// <summary>The first element with this identity path, or -1.</summary>
+    public int WithPath(long path)
+    {
+        for (int node = 0; node < HighWater; node++)
+        {
+            if (_nodes[node].Alive && _nodes[node].Path == path)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>The element after one in the order of the page: its first child, or what comes after it.</summary>
     public int Next(int node) => _nodes[node].FirstChild is >= 0 and int child ? child : NextOutside(node);
 

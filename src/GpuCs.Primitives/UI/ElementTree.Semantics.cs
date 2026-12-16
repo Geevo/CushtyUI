@@ -448,7 +448,7 @@ public sealed partial class ElementTree<TMsg>
     {
         ref Node node = ref _nodes[index];
         var state = SemanticState.None;
-        if (_focused == index)
+        if (_focus.Node == index)
         {
             state |= SemanticState.Focused;
         }

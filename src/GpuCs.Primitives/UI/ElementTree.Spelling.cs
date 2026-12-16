@@ -23,18 +23,18 @@ public sealed partial class ElementTree<TMsg>
             }
 
             _misspellings.Checker = value;
-            _misspellings.Sync(_focused, typed: false, force: true);
+            _misspellings.Sync(_focus.Node, typed: false, force: true);
         }
     }
 
     /// <summary>When the spelling timer wants to run: now while there is checking left to do, else never.</summary>
-    public double SpellTimerDue => _misspellings.HasWork(_focused) ? 0 : double.PositiveInfinity;
+    public double SpellTimerDue => _misspellings.HasWork(_focus.Node) ? 0 : double.PositiveInfinity;
 
     /// <summary>Checks the next slice of words, and the word the caret has left; sends the changed squiggles.</summary>
     public void SpellTimer(double now)
     {
         Now = now;
-        _misspellings.Sync(_focused, typed: false, force: false);
+        _misspellings.Sync(_focus.Node, typed: false, force: false);
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ public sealed partial class ElementTree<TMsg>
         {
             TextEditor editor = _fields.At(node)!;
             int index = _fields.IndexAt(node, x, y, snapshot);
-            if (_focused == node
+            if (_focus.Node == node
                 && editor.HasSelection
                 && index >= editor.SelectionStart
                 && index <= editor.SelectionEnd)
@@ -63,7 +63,7 @@ public sealed partial class ElementTree<TMsg>
             SetFocus(node);
             _fields.MoveCaret(node, index);
             SyncEditor(node);
-            _misspellings.Sync(_focused, typed: false, force: false);
+            _misspellings.Sync(_focus.Node, typed: false, force: false);
             return true;
         }
 
@@ -75,7 +75,10 @@ public sealed partial class ElementTree<TMsg>
 
         DocumentState document = _documents.At(root)!;
         int at = _documents.IndexAt(root, x, y, snapshot);
-        if (_focused == root && document.HasSelection && at >= document.SelectionStart && at <= document.SelectionEnd)
+        if (_focus.Node == root
+            && document.HasSelection
+            && at >= document.SelectionStart
+            && at <= document.SelectionEnd)
         {
             return true;
         }
@@ -83,7 +86,7 @@ public sealed partial class ElementTree<TMsg>
         _pageSelection.Clear();
         SetFocus(root);
         DocumentNews news = _documents.MoveCaret(root, at);
-        _misspellings.Sync(_focused, typed: false, force: false);
+        _misspellings.Sync(_focus.Node, typed: false, force: false);
         Tell(root, news);
         return true;
     }

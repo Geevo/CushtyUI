@@ -30,16 +30,16 @@ public sealed partial class ElementTree<TMsg>
         DocumentState? document = FocusedDocument;
         if (editor != null)
         {
-            if (editor.HasSelection && !_fields.IsMasked(_focused))
+            if (editor.HasSelection && !_fields.IsMasked(_focus.Node))
             {
-                selection = (1, _focused, editor.Anchor, editor.Caret, editor.TextVersion);
+                selection = (1, _focus.Node, editor.Anchor, editor.Caret, editor.TextVersion);
             }
         }
         else if (document != null)
         {
             if (document.HasSelection)
             {
-                selection = (2, _focused, document.Anchor, document.Caret, document.Version);
+                selection = (2, _focus.Node, document.Anchor, document.Caret, document.Version);
             }
         }
         else if (HasTextSelection)

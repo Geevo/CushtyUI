@@ -15,11 +15,10 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>The focused document's state, or null.</summary>
     public DocumentState? FocusedDocument =>
-        _focused >= 0
-        && _nodes[_focused].Alive
-        && !_nodes[_focused].Disabled
-        && _nodes[_focused].Part == DocumentPart.Document
-            ? _documents.At(_focused)
+        _focus.IsLive
+        && !_nodes[_focus.Node].Disabled
+        && _nodes[_focus.Node].Part == DocumentPart.Document
+            ? _documents.At(_focus.Node)
             : null;
 
     /// <summary>A text field or document has the focus: text input runs and plain keys type.</summary>
@@ -34,7 +33,7 @@ public sealed partial class ElementTree<TMsg>
     // The focused element or the nearest around it with OnText, or -1.
     private int TextHandler()
     {
-        for (int node = _focused;
+        for (int node = _focus.Node;
             node >= 0 && node < _nodes.HighWater && _nodes[node].Alive;
             node = _nodes[node].Parent)
         {
@@ -130,7 +129,7 @@ public sealed partial class ElementTree<TMsg>
     {
         int root = _documents.Dragged;
         LastCommands = 0;
-        if (!_documents.Drag(x, y, snapshot, focused: root == _focused, out DocumentNews news))
+        if (!_documents.Drag(x, y, snapshot, focused: root == _focus.Node, out DocumentNews news))
         {
             return false;
         }
@@ -141,7 +140,7 @@ public sealed partial class ElementTree<TMsg>
 
     private EditResult DocumentText(in PlatformEvent input)
     {
-        int root = _focused;
+        int root = _focus.Node;
         DocumentAnswer answer = _documents.Type(root, in input);
         Tell(root, answer.News);
         return answer.Result;
@@ -150,7 +149,7 @@ public sealed partial class ElementTree<TMsg>
     private EditResult DocumentKey(in PlatformEvent input, ITextInputHost? host)
     {
         LastCommands = 0;
-        int root = _focused;
+        int root = _focus.Node;
         DocumentAnswer answer = _documents.Key(root, in input, host);
         if (answer.News == DocumentNews.Left)
         {
@@ -196,7 +195,7 @@ public sealed partial class ElementTree<TMsg>
             QueueMessage(_clicks[node]);
         }
 
-        if (_focused == node)
+        if (_focus.Node == node)
         {
             _documents.Sync(node, focused: true);
         }

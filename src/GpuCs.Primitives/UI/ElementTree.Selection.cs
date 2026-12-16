@@ -139,7 +139,7 @@ public sealed partial class ElementTree<TMsg>
         {
             QuietFocus(holder);
         }
-        else if (_focused >= 0)
+        else if (_focus.Node >= 0)
         {
             SetFocus(-1);
         }
@@ -393,7 +393,7 @@ public sealed partial class ElementTree<TMsg>
             return _pageSelection.Root;
         }
 
-        return _focused >= 0 && _nodes[_focused].Alive ? _pageSelection.RootOf(_focused) : -1;
+        return _focus.IsLive ? _pageSelection.RootOf(_focus.Node) : -1;
     }
 
     // The Selectable() element at or around root with an OnCopy (or OnSelectAll), short of a text field; -1 for none.

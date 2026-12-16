@@ -8,10 +8,6 @@ namespace GpuCs.UI;
 // list itself holds the focus (drawing no ring) and gives it back when the row returns.
 public sealed partial class ElementTree<TMsg>
 {
-    private bool _quietFocus; // focus a press put on a row: no ring until a key moves it
-    // Focus a press put on a control (QuietFocus): it doesn't hold its row's ShowOnHover elements open.
-    private bool _pressFocus;
-
     // Focus moved to a row by a press on it, not by a key.
     private bool _pressingRow;
 
@@ -42,17 +38,17 @@ public sealed partial class ElementTree<TMsg>
     // The list of rows the focus is on, on one of its rows and not a control in one, or -1.
     private int FocusedList()
     {
-        if (_focused < 0 || _focused >= _nodes.HighWater || !_nodes[_focused].Alive)
+        if (_focus.Node < 0 || _focus.Node >= _nodes.HighWater || !_nodes[_focus.Node].Alive)
         {
             return -1;
         }
 
-        if (IsListContainer(_focused))
+        if (IsListContainer(_focus.Node))
         {
-            return _focused;
+            return _focus.Node;
         }
 
-        return IsListRow(_focused) ? _nodes[_focused].Parent : -1;
+        return IsListRow(_focus.Node) ? _nodes[_focus.Node].Parent : -1;
     }
 
     private int RowOf(int node) => _inputs[node].ClickPart!.Value;
@@ -123,15 +119,15 @@ public sealed partial class ElementTree<TMsg>
     // row the app moved its list's current row from (a folder opened, its first row chosen) gives it to that row.
     private void RestoreListFocus()
     {
-        if (_focused >= 0 && IsListRow(_focused))
+        if (_focus.Node >= 0 && IsListRow(_focus.Node))
         {
-            int list = _nodes[_focused].Parent;
+            int list = _nodes[_focus.Node].Parent;
             int current = RowsAt(list)!.RowNow;
-            if (current >= 0 && current != RowOf(_focused))
+            if (current >= 0 && current != RowOf(_focus.Node))
             {
-                int was = _focused;
+                int was = _focus.Node;
                 int focusRow = RowNode(list, current);
-                _focused = focusRow >= 0 ? focusRow : list; // the list holds it until the row is realised
+                _focus.HandTo(focusRow >= 0 ? focusRow : list); // the list holds it until the row is realised
                 _semanticChanges++;
                 SyncPaint(was, interaction: false);
                 if (focusRow >= 0)
@@ -143,18 +139,18 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        if (_focused < 0 || !IsListContainer(_focused))
+        if (_focus.Node < 0 || !IsListContainer(_focus.Node))
         {
             return;
         }
 
-        int row = RowNode(_focused, RowsAt(_focused)!.RowNow);
+        int row = RowNode(_focus.Node, RowsAt(_focus.Node)!.RowNow);
         if (row < 0)
         {
             return;
         }
 
-        _focused = row;
+        _focus.HandTo(row);
         _semanticChanges++;
         SyncPaint(row, interaction: false);
     }
@@ -166,16 +162,16 @@ public sealed partial class ElementTree<TMsg>
     // took the ring meanwhile; once it has its cell, the ring is repainted onto it.
     private void RingChosenCell()
     {
-        int cell = _focused >= 0 && IsListRow(_focused) ? RingCellOf(_focused) : -1;
+        int cell = _focus.Node >= 0 && IsListRow(_focus.Node) ? RingCellOf(_focus.Node) : -1;
         if (cell == _ringedCell)
         {
             return;
         }
 
         _ringedCell = cell;
-        if (_focused >= 0)
+        if (_focus.Node >= 0)
         {
-            SyncPaint(_focused, interaction: false);
+            SyncPaint(_focus.Node, interaction: false);
         }
     }
 
@@ -187,12 +183,15 @@ public sealed partial class ElementTree<TMsg>
         int node = RowNode(list, row);
         if (node >= 0)
         {
-            bool was = _focused == node && _quietFocus;
+            bool wasHere = _focus.Node == node;
             SetFocus(node);
-            if (_focused == node && (quiet || was))
+            if (quiet)
             {
-                _quietFocus = quiet;
-                SyncPaint(node, interaction: true);
+                HideRing();
+            }
+            else if (wasHere)
+            {
+                ShowRing();
             }
 
             RevealInScroller(node, centred);

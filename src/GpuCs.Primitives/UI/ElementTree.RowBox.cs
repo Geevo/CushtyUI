@@ -267,11 +267,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         SetFocus(node);
-        if (_focused == node)
-        {
-            _quietFocus = true;
-            SyncPaint(node, interaction: true);
-        }
+        HideRing();
     }
 
     // A point in the window, in the body's rows: where it is in the body plus how far the rows have scrolled.
@@ -316,7 +312,7 @@ public sealed partial class ElementTree<TMsg>
         var box = new RectF(left - place.X, upper - place.Y, MathF.Max(0, right - left), MathF.Max(0, lower - upper));
 
         rows.FireBox(this, control, box, first, last, up: end.Y < _boxStart.Y, ends);
-        if (rows.RowNow >= 0 && (_focused < 0 || !IsListRow(_focused) || RowOf(_focused) != rows.RowNow))
+        if (rows.RowNow >= 0 && (_focus.Node < 0 || !IsListRow(_focus.Node) || RowOf(_focus.Node) != rows.RowNow))
         {
             FocusBoxRow(list, rows.RowNow);
         }

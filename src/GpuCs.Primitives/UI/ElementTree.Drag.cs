@@ -420,7 +420,7 @@ public sealed partial class ElementTree<TMsg>
             int field = _fields.Above(_nodes.OfVisual(hitVisualId));
             bool fieldTakes = field >= 0 && (_nodes.IsInside(field, target) || _nodes.IsInside(target, field));
             drag.TextIndex = fieldTakes ? _fields.IndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
-            _fields.ShowDrop(fieldTakes ? field : -1, drag.TextIndex, _focused);
+            _fields.ShowDrop(fieldTakes ? field : -1, drag.TextIndex, _focus.Node);
             _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
             _ui.HasDragTarget = true;
         }
@@ -428,7 +428,7 @@ public sealed partial class ElementTree<TMsg>
         {
             drag.TargetPoint = drag.TargetSize = default;
             drag.Slot = drag.TextIndex = -1;
-            _fields.ShowDrop(-1, 0, _focused);
+            _fields.ShowDrop(-1, 0, _focus.Node);
             _ui!.HasDragTarget = false;
         }
 
@@ -485,7 +485,7 @@ public sealed partial class ElementTree<TMsg>
 
         DragActive = _external = false;
         _dragTarget = -1;
-        _fields.ShowDrop(-1, 0, _focused);
+        _fields.ShowDrop(-1, 0, _focus.Node);
         _dragControl?.SetDragged(null);
         _dragControl = null;
         _autoScroll = -1;

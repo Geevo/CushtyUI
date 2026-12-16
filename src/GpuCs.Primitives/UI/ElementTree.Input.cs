@@ -435,18 +435,6 @@ public sealed partial class ElementTree<TMsg>
     public bool WantsHover(int hitVisualId) =>
         _moveOwner >= 0 || (hitVisualId > 0 && HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Move) >= 0);
 
-    // A press focuses the nearest element that takes the focus, without the keyboard's ring.
-    private void FocusForPress(int node)
-    {
-        int focusable = HandlerAbove(node, InputKind.Focus);
-        SetFocus(focusable);
-        if (focusable >= 0 && _focused == focusable)
-        {
-            _quietFocus = true;
-            SyncPaint(focusable, interaction: true);
-        }
-    }
-
     /// <summary>
     /// The element's rectangle in the window as last presented (laid out, if not yet drawn), by its key.
     /// </summary>
@@ -467,10 +455,10 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>
     /// Whether the focus is on the element with this key or anything inside it, as CSS's <c>:focus-within</c>.
     /// </summary>
-    public bool FocusIsIn(string key) => HoldsKeyed(_focused, ElementIds.Of(key));
+    public bool FocusIsIn(string key) => HoldsKeyed(_focus.Node, ElementIds.Of(key));
 
     /// <inheritdoc cref="FocusIsIn(string)"/>
-    public bool FocusIsIn(int key) => HoldsKeyed(_focused, ElementIds.Of(key));
+    public bool FocusIsIn(int key) => HoldsKeyed(_focus.Node, ElementIds.Of(key));
 
     // Whether node is an element with this key or below one.
     private bool HoldsKeyed(int node, long key)
@@ -809,7 +797,7 @@ public sealed partial class ElementTree<TMsg>
         int node, phase;
         if (cursor == -1)
         {
-            node = _focused;
+            node = _focus.Node;
             phase = 0;
         }
         else
@@ -904,8 +892,8 @@ public sealed partial class ElementTree<TMsg>
 
     // The focused element, or the box round the focused text of a field.
     private bool OfTheFocus(int node) =>
-        node == _focused
-        || (_focused >= 0 && node == FrameOf(_focused));
+        node == _focus.Node
+        || (_focus.Node >= 0 && node == FrameOf(_focus.Node));
 
     // A single-line field gives up Escape, Up and Down (and Enter) to its OnKey: one that sees every key, or one that
     // binds this one with any modifiers; a field in a box (a search field) to the box's too.
@@ -937,31 +925,6 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// A key moved the focus, or would have: the ring a press hid comes back, and what is focused next rings too, until
-    /// the next press. The host calls it for <c>Keys.IsNavigation</c>; Tab, F6 and a menu's or dialog's arrows call it
-    /// where they move the focus.
-    /// </summary>
-    public void Navigated()
-    {
-        PointerLed = false;
-        if (!_quietFocus || _focused < 0)
-        {
-            return;
-        }
-
-        _quietFocus = false;
-        SyncPaint(RingOwner(_focused), interaction: true);
-        if (_pressFocus)
-        {
-            _pressFocus = false;
-            if (RevealGroupAt(_focused) is >= 0 and int group)
-            {
-                SyncReveals(group);
-            }
-        }
     }
 
     // Arrows one step, Page keys ten, Home and End to the ends. Axis 0: Right and Up forward; 1: Left and Right only;

@@ -137,7 +137,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         {
             if (ControlAt(node) is { } control)
             {
-                control.FireRendered(this, node, InsideControl(node), FocusInside(node), FocusedPartIn(node));
+                control.FireRendered(this, node, InsideControl(node), _focus.IsIn(node), FocusedPartIn(node));
             }
         }
     }
@@ -161,14 +161,12 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         {
             if (ControlAt(node) is { } control)
             {
-                control.FireFocus(this, node, FocusInside(node), FocusedPartIn(node));
+                control.FireFocus(this, node, _focus.IsIn(node), FocusedPartIn(node));
             }
         }
     }
 
-    private bool InsideControl(int node) => (_hovered >= 0 && _nodes.IsInside(_hovered, node)) || FocusInside(node);
-
-    private bool FocusInside(int node) => _focused >= 0 && _nodes.IsInside(_focused, node);
+    private bool InsideControl(int node) => (_hovered >= 0 && _nodes.IsInside(_hovered, node)) || _focus.IsIn(node);
 
     void IControlHost.FocusMainPart(int node) => SetFocus(InnerPart(node));
 
@@ -265,10 +263,10 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private void FocusLetterIn(int control, char letter)
     {
         int end = _nodes.NextOutside(control), first = -1, next = -1;
-        bool passed = _focused < 0 || !_nodes.IsInside(_focused, control);
+        bool passed = !_focus.IsIn(control);
         for (int node = _nodes[control].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
-            if (node == _focused)
+            if (node == _focus.Node)
             {
                 passed = true;
                 continue;
@@ -383,7 +381,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         int hit = _nodes.OfVisual(hitVisualId);
         foreach (int node in _ownControls)
         {
-            if (ControlAt(node) is { } control && FocusInside(node) && !_nodes.IsInside(hit, node))
+            if (ControlAt(node) is { } control && _focus.IsIn(node) && !_nodes.IsInside(hit, node))
             {
                 control.FirePressOutside(this, node);
             }
@@ -480,18 +478,18 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // has the focus.
     private int? FocusedPartIn(int control)
     {
-        if (!FocusInside(control))
+        if (!_focus.IsIn(control))
         {
             return null;
         }
 
-        int node = _focused;
+        int node = _focus.Node;
         while (node != control && PartNumber(control, node) is null)
         {
             node = _nodes[node].Parent;
         }
 
-        bool counts = node != control || node == _focused;
+        bool counts = node != control || node == _focus.Node;
         return counts ? PartNumber(control, node) : null;
     }
 
@@ -518,7 +516,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private void DismissControlPopup(int popup, bool byKey)
     {
         int control = ControlAround(popup);
-        if (FocusInside(popup))
+        if (_focus.IsIn(popup))
         {
             SetFocus(byKey ? InnerPart(control) : -1);
         }
@@ -557,9 +555,9 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private bool ControlKey(int key, KeyModifiers modifiers, double now)
     {
         int popup = OpenControlPopup();
-        bool focused = _focused >= 0 && _nodes[_focused].Alive && !_nodes[_focused].Disabled;
-        bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focused, popup);
-        int from = popup >= 0 && !inPopup ? popup : _focused;
+        bool focused = _focus.IsLive && !_nodes[_focus.Node].Disabled;
+        bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focus.Node, popup);
+        int from = popup >= 0 && !inPopup ? popup : _focus.Node;
         if (popup < 0 && !focused)
         {
             return false;
@@ -601,16 +599,16 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     {
         int top = TopDismissible();
         int popup = top >= 0 && IsOfControl(top) ? top : -1;
-        bool focused = _focused >= 0 && _nodes[_focused].Alive && !_nodes[_focused].Disabled;
+        bool focused = _focus.IsLive && !_nodes[_focus.Node].Disabled;
         if (popup < 0 && !focused)
         {
             return false;
         }
 
         Now = now;
-        int hadFocus = _focused;
-        bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focused, popup);
-        int from = popup >= 0 && !inPopup ? popup : _focused;
+        int hadFocus = _focus.Node;
+        bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focus.Node, popup);
+        int from = popup >= 0 && !inPopup ? popup : _focus.Node;
         for (int node = from; node >= 0; node = _nodes[node].Parent)
         {
             ControlState? control = ControlAt(node);
@@ -622,7 +620,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
             if (control != null && control.FireUnusedKey(this, node, key, modifiers))
             {
                 LastCommands = 0;
-                if (popup >= 0 && _focused != hadFocus)
+                if (popup >= 0 && _focus.Node != hadFocus)
                 {
                     HoldHover(popup);
                     Navigated();
@@ -730,7 +728,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         int current = -1;
         for (int i = 0; i < _focusAreas.Count; i++)
         {
-            if (TakesKey(_focusAreas[i], chord, popup) && _focused >= 0 && _nodes.IsInside(_focused, _focusAreas[i]))
+            if (TakesKey(_focusAreas[i], chord, popup) && _focus.IsIn(_focusAreas[i]))
             {
                 current = i;
             }
@@ -746,7 +744,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
             if (current < 0)
             {
-                _focusCameFrom = _focused;
+                _focusCameFrom = _focus.Node;
             }
 
             MoveFocusTo(target, now);

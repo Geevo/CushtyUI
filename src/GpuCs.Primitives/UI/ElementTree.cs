@@ -171,7 +171,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _hovered = -1;
     private int _pointerHit = -1;       // the element under the pointer, hoverable or not
     private int _pressed = -1;
-    private int _focused = -1;
     private int _shortcutContext = -1; // where the last press landed: where shortcuts are looked for unfocused
     // the last hover or reveal change went from one element straight to another
     private bool _hoverHandover, _revealHandover;
@@ -263,6 +262,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _fields = new Fields(_nodes, _sender, _marks, _scrollers);
         _fieldDrawing = new FieldDrawing(_nodes, _sender, _fields, ShownOfText);
         _pageSelection = new PageSelection(_nodes, _marks);
+        _focus = new KeyboardFocus(_nodes, HearsFocus);
         _documents = new Documents(_nodes, _sender, _marks, _scrollers);
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
@@ -400,20 +400,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         TrackMenus();
         FocusPendingPart();
         ApplyPendingEdge();
-        ApplyOrphanFocus();
+        FindFocusAHome();
         CollectNoHit();
-        if (_focused >= 0 && _fields.At(_focused) != null)
+        if (_focus.Node >= 0 && _fields.At(_focus.Node) != null)
         {
-            SyncEditor(_focused);
+            SyncEditor(_focus.Node);
         }
 
         _documents.Updated();
-        if (_focused >= 0 && _nodes[_focused].Part == DocumentPart.Document)
+        if (_focus.Node >= 0 && _nodes[_focus.Node].Part == DocumentPart.Document)
         {
-            _documents.Sync(_focused, focused: true);
+            _documents.Sync(_focus.Node, focused: true);
         }
 
-        _misspellings.Sync(_focused, typed, force: true);
+        _misspellings.Sync(_focus.Node, typed, force: true);
         _matches.Sync();
         _pageSelection.Refresh();
         _semanticChanges++;
@@ -1127,7 +1127,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>After an update: a disabled element loses hover, press, focus and any drag in progress.</summary>
     private void DropDisabledInteraction()
     {
-        if (_focused >= 0 && _nodes[_focused].Disabled)
+        if (_focus.Node >= 0 && _nodes[_focus.Node].Disabled)
         {
             SetFocus(-1);
         }
@@ -1230,15 +1230,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _shortcutContext = node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1;
         }
 
-        if (_focused == index)
+        if (_focus.Node == index)
         {
             // the list holds it while the row is away
-            _focused = IsListRow(index) && node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1;
-            // A row of a virtual list scrolled out of its window isn't gone: focusing another would scroll back.
-            if (_focused < 0 && !(node.Parent >= 0 && _nodes[node.Parent].Virtual))
-            {
-                OrphanFocus(index);
-            }
+            bool rowLeft = IsListRow(index) && _nodes[node.Parent].Alive;
+            _focus.Leave(list: rowLeft ? node.Parent : -1);
         }
 
         for (int i = 0; i < _menuDepth; i++)
@@ -1254,11 +1250,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        if (_parkedSelection == index)
-        {
-            _parkedSelection = -1;
-        }
-
+        _focus.Forget(index);
         if (_held == index)
         {
             GiveUpHeld();
@@ -4637,11 +4629,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         BorderLine line = paint.BorderLine;
-        if (index == RingOwner(_focused) && !_quietFocus && !IsListContainer(index) && !node.NoFocusRing)
+        if (index == RingOwner(_focus.Node) && !_focus.IsQuiet && !IsListContainer(index) && !node.NoFocusRing)
         {
             // A field whose value is wrong keeps saying so while it has the focus, as it often does then: the ring is
             // the error's colour.
-            bool invalid = node.Invalid || _nodes[_focused].Invalid;
+            bool invalid = node.Invalid || _nodes[_focus.Node].Invalid;
             borderColor = invalid ? _theme.Error : _theme.FocusRing;
             borderWidth = MathF.Max(2, borderWidth);
             sides = default; // the ring goes all the way round, solid
@@ -5057,14 +5049,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     public bool PointerLeave(double now) => PointerMove(-1, now);
 
-    /// <summary>
-    /// Whether the last input was the pointer's, not a key's: focus that moves after a click, a <c>Focus</c> the app
-    /// asks for, a dialog focusing its first control as it opens or giving the focus back as it closes, shows no ring,
-    /// as a click's own focus does, until a key is used. The host sets it on each press and clears it on each key. It
-    /// starts set: a dialog that opens by itself as the app starts shows no ring until the first key.
-    /// </summary>
-    public bool PointerLed { get; set; } = true;
-
     // A pressed button, tab, option or the like takes the focus as it's pressed; a list's rows (their list holds it),
     // a text field (its own press places the caret), a menu and a toolbar inside an editor's reach keep their own ways.
     private bool FocusesOnPress(int node) =>
@@ -5077,23 +5061,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         && RovingGroupOf(node) is var group
         && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
 
-    private void QuietFocus(int node)
-    {
-        SetFocus(node);
-        if (_focused != node)
-        {
-            return;
-        }
-
-        _quietFocus = true;
-        _pressFocus = true;
-        SyncPaint(RingOwner(node), interaction: true);
-        if (RevealGroupAt(node) is >= 0 and int group)
-        {
-            SyncReveals(group);
-        }
-    }
-
     public bool PointerDown(int hitVisualId, double now)
     {
         Now = now;
@@ -5102,7 +5069,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _pressKeptFocus = false;
         if (KeepsFocusAbove(_nodes.OfVisual(hitVisualId)))
         {
-            _pressKeptFocus = _focused >= 0; // a toolbar: the editor keeps it
+            _pressKeptFocus = _focus.Node >= 0; // a toolbar: the editor keeps it
         }
         else if (HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Focus) >= 0)
         {
@@ -5112,7 +5079,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             QuietFocus(target); // as a browser does: Tab goes on from here, Escape from a dialog it opened comes back
         }
-        else if (_focused >= 0)
+        else if (_focus.Node >= 0)
         {
             SetFocus(-1); // pointer interaction hides the keyboard focus ring
         }
@@ -5705,7 +5672,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         Now = now;
         LastCommands = 0;
-        int scroller = ScrollerAbove(_focused);
+        int scroller = ScrollerAbove(_focus.Node);
         if (scroller < 0)
         {
             scroller = ScrollerAbove(_nodes.OfVisual(hitVisualId));
@@ -5793,10 +5760,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private char[] _clipboard = new char[256];
 
     /// <summary>The focused text field's editor, or null (start/stop platform text input on change).</summary>
-    public TextEditor? FocusedEditor => _focused >= 0 && _nodes[_focused].Alive ? _fields.At(_focused) : null;
+    public TextEditor? FocusedEditor => _focus.IsLive ? _fields.At(_focus.Node) : null;
 
     /// <summary>Visual id of the focused text field, or -1.</summary>
-    public int FocusedEditorVisualId => FocusedEditor != null ? _focused + 1 : -1;
+    public int FocusedEditorVisualId => FocusedEditor != null ? _focus.Node + 1 : -1;
 
     /// <summary>
     /// Re-sends the focused field's caret, selection and composition after the app changed its editor
@@ -5808,11 +5775,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         if (FocusedEditor != null)
         {
-            SyncEditor(_focused);
+            SyncEditor(_focus.Node);
         }
         else if (FocusedDocument != null)
         {
-            _documents.Sync(_focused, focused: true);
+            _documents.Sync(_focus.Node, focused: true);
         }
     }
 
@@ -5834,7 +5801,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _fields.FollowCaret(index, PixelScale);
         SyncText(index);
         SyncScroll(index);
-        if (index == _focused)
+        if (index == _focus.Node)
         {
             _fields.ShowCaret(index, reveal: !_holdReveal);
         }
@@ -5971,7 +5938,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         LastCommands = 0;
-        int field = _focused;
+        int field = _focus.Node;
         if (keyEvent.Key == 'v' && (keyEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0)
         {
             int length = host?.GetClipboardText(ref _clipboard) ?? 0;
@@ -6052,7 +6019,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         Now = now;
         LastCommands = 0;
-        int field = _focused;
+        int field = _focus.Node;
         if (textEvent.Kind == PlatformEventKind.TextEditing)
         {
             return _fields.Compose(field, in textEvent);
@@ -6084,10 +6051,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         caretX = 0;
         if (FocusedDocument != null)
         {
-            return _documents.InputArea(_focused, snapshot, out area, out caretX);
+            return _documents.InputArea(_focus.Node, snapshot, out area, out caretX);
         }
 
-        return FocusedEditor != null && _fields.InputArea(_focused, snapshot, out area, out caretX);
+        return FocusedEditor != null && _fields.InputArea(_focus.Node, snapshot, out area, out caretX);
     }
 
     // Popups ---------------------------------------------------------------------------------------
@@ -6517,7 +6484,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        if (_focused >= 0 && _fields.At(_focused) is { Multiline: true, EnterSends: false })
+        if (_focus.Node >= 0 && _fields.At(_focus.Node) is { Multiline: true, EnterSends: false })
         {
             return false; // a new line, not the default
         }
@@ -6619,18 +6586,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         message = default;
         point = default;
-        if (_focused < 0 || !_nodes[_focused].Alive)
+        if (!_focus.IsLive)
         {
             return false;
         }
 
-        if (!TryContextMenu(_focused + 1, out message))
+        if (!TryContextMenu(_focus.Node + 1, out message))
         {
             return false;
         }
         // On screen as a popup anchored to it would be: its layout rect moved with its clip ancestor's scrolling.
-        RectF rect = _nodes[_focused].Rect;
-        Vector2 shift = PresentedShift(_nodes[_focused].SentClip);
+        RectF rect = _nodes[_focus.Node].Rect;
+        Vector2 shift = PresentedShift(_nodes[_focus.Node].SentClip);
         point = new Vector2(rect.X + shift.X, rect.Bottom + shift.Y);
         return true;
     }
@@ -6654,7 +6621,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        int context = _focused >= 0 ? _focused : _shortcutContext;
+        int context = _focus.Node >= 0 ? _focus.Node : _shortcutContext;
         bool reachable = context >= 0 && _nodes[context].Alive && _nodes.IsInside(context, start);
         int scope = reachable ? context : start;
         int searched = -1;
@@ -6740,7 +6707,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int inherited = -1; // where focus goes back to when the popup that opens now closes, if not where it is
         if (closed)
         {
-            bool focusLost = _focused < 0 || (top >= 0 && !_nodes.IsInside(_focused, top));
+            bool focusLost = _focus.Node < 0 || (top >= 0 && !_nodes.IsInside(_focus.Node, top));
             bool canRestore = restore >= 0 && _nodes[restore].Alive;
             if (focusLost && canRestore && top >= 0 && !_nodes.IsInside(restore, top))
             {
@@ -6780,8 +6747,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             else
             {
-                _menuReturnQuiet[_menuDepth] = _quietFocus;
-                _menuReturn[_menuDepth++] = _focused;
+                _menuReturnQuiet[_menuDepth] = _focus.IsQuiet;
+                _menuReturn[_menuDepth++] = _focus.Node;
             }
 
             if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
@@ -6812,13 +6779,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 // Opened by a press in a toolbar: its first item takes the keys, without the ring; closing it gives the
                 // focus back to the editor.
                 _pressKeptFocus = false;
-                if (MenuEdge(top, last: false) && _focused >= 0)
+                if (MenuEdge(top, last: false) && _focus.Node >= 0)
                 {
-                    _quietFocus = true;
-                    SyncPaint(_focused, interaction: true);
+                    HideRing();
                 }
             }
-            else if (_focused >= 0 && !_pressFocus)
+            else if (_focus.Node >= 0 && !_focus.IsByPress)
             {
                 MenuEdge(top, last: false); // a press's quiet focus isn't a keyboard open
             }
@@ -6865,9 +6831,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false; // its control's keys
         }
 
-        int focused = _focused;
+        int focused = _focus.Node;
         bool handled = MenuKeyIn(menu, key, shift, now);
-        if (_focused != focused)
+        if (_focus.Node != focused)
         {
             HoldHover(menu);
         }
@@ -6884,7 +6850,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         Now = now;
         LastCommands = 0;
-        bool inside = _focused >= 0 && _nodes.IsInside(_focused, menu);
+        bool inside = _focus.IsIn(menu);
         switch (key)
         {
             case Keys.Home:
@@ -6905,7 +6871,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     bool passed = false;
                     for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
                     {
-                        if (node == _focused)
+                        if (node == _focus.Node)
                         {
                             passed = true;
                             continue;
@@ -7165,7 +7131,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         changed = false;
         message = default;
-        if (_focused < 0 || !_nodes[_focused].HasInput || _inputs[_focused].Step == null)
+        if (_focus.Node < 0 || !_nodes[_focus.Node].HasInput || _inputs[_focus.Node].Step == null)
         {
             return false;
         }
@@ -7175,12 +7141,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        if (StepOf(key, _inputs[_focused].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
+        if (StepOf(key, _inputs[_focus.Node].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
         {
             return false;
         }
 
-        int cursor = (_focused << 1) | 1; // straight to its steps, past its OnKey
+        int cursor = (_focus.Node << 1) | 1; // straight to its steps, past its OnKey
         return NextKeyHandler(key, modifiers, false, ref cursor, out changed, out message, out KeyState? _);
     }
 
@@ -7191,22 +7157,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryFocusedChange(out TMsg message)
     {
         message = default;
-        if (_focused < 0 || !_nodes[_focused].Alive || !_nodes[_focused].HasChange)
+        if (!_focus.IsLive || !_nodes[_focus.Node].HasChange)
         {
             return false;
         }
 
-        message = _changes[_focused];
+        message = _changes[_focus.Node];
         return true;
     }
 
-    public int FocusedVisualId => _focused < 0 ? -1 : _focused + 1;
+    public int FocusedVisualId => _focus.Node < 0 ? -1 : _focus.Node + 1;
 
     /// <summary>
     /// The focused element shows the focus ring: it was reached with a key, not given the focus by a press, as a
     /// browser's <c>:focus-visible</c>.
     /// </summary>
-    public bool FocusRingShown => _focused >= 0 && !_quietFocus && !_nodes[_focused].NoFocusRing;
+    public bool FocusRingShown => _focus.Node >= 0 && !_focus.IsQuiet && !_nodes[_focus.Node].NoFocusRing;
 
     private bool IsFocusable(int node) => _nodes[node].Alive && !_nodes[node].Disabled
         && !(_nodes[node].HasInput && _inputs[node].Unfocusable)
@@ -7304,17 +7270,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         Navigated(); // the ring shows where the focus stays too, a page's one control
         int currentGroup;
-        if (_focused < 0)
+        if (_focus.Node < 0)
         {
             currentGroup = -1;
         }
-        else if (IsListContainer(_focused))
+        else if (IsListContainer(_focus.Node))
         {
-            currentGroup = _focused;
+            currentGroup = _focus.Node;
         }
         else
         {
-            currentGroup = RovingGroupOf(_focused);
+            currentGroup = RovingGroupOf(_focus.Node);
         }
 
         if (_tabPosition.Length < _nodes.Capacity)
@@ -7343,7 +7309,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (tab < 0)
                 {
                     // Tab from what isn't a stop goes on after it.
-                    if (node == _focused)
+                    if (node == _focus.Node)
                     {
                         current = node;
                     }
@@ -7362,7 +7328,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     lastGroup = group;
                 }
 
-                if (node == _focused || (group >= 0 && group == currentGroup))
+                if (node == _focus.Node || (group >= 0 && group == currentGroup))
                 {
                     current = node;
                     continue;
@@ -7566,18 +7532,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         else
         {
-            if (_focused < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
+            if (_focus.Node < 0 || (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
             {
                 return false;
             }
 
-            group = RovingGroupOf(_focused);
+            group = RovingGroupOf(_focus.Node);
             if (group < 0 || _nodes[group].Roving is Roving.List or Roving.Grid)
             {
                 return false;
             }
 
-            from = _focused;
+            from = _focus.Node;
         }
 
         Roving kind = _nodes[group].Roving;
@@ -7654,7 +7620,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return true;
         }
 
-        if (!ctrlTab || RovingGroupOf(_focused < 0 ? 0 : _focused) == group)
+        if (!ctrlTab || RovingGroupOf(_focus.Node < 0 ? 0 : _focus.Node) == group)
         {
             SetFocus(target);
         }
@@ -7662,79 +7628,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         moved = true;
         message = _clicks[target];
         return true;
-    }
-
-    // The focused element went with its subtree (a layout dropping it at a narrow width, a step of a form): the
-    // identity paths of what held it, nearest first, so after the update focus goes to the nearest that's still
-    // there rather than nowhere, where Tab would start again from the top of the window.
-    private readonly long[] _orphanPaths = new long[16];
-    private int _orphanCount;
-    private bool _orphanQuiet; // the focus that went was placed by a press, so where it goes shows no ring either
-
-    private void OrphanFocus(int node)
-    {
-        _orphanCount = 0;
-        _orphanQuiet = _quietFocus;
-        for (int ancestor = _nodes[node].Parent;
-            ancestor >= 0 && _orphanCount < _orphanPaths.Length;
-            ancestor = _nodes[ancestor].Parent)
-        {
-            if (_nodes[ancestor].Alive)
-            {
-                _orphanPaths[_orphanCount++] = _nodes[ancestor].Path;
-            }
-        }
-    }
-
-    private void ApplyOrphanFocus()
-    {
-        int count = _orphanCount;
-        if (count == 0)
-        {
-            return;
-        }
-
-        _orphanCount = 0;
-        if (_focused >= 0)
-        {
-            return; // something placed it already: a dialog shutting gives it back to its opener
-        }
-
-        for (int i = 0; i < count; i++)
-        {
-            long path = _orphanPaths[i];
-            for (int match = 0; match < _nodes.HighWater; match++)
-            {
-                if (!_nodes[match].Alive || _nodes[match].Path != path)
-                {
-                    continue;
-                }
-
-                int end = _nodes.NextOutside(match);
-                for (int descendant = _nodes[match].FirstChild;
-                    descendant >= 0 && descendant != end;
-                    descendant = _nodes.Next(descendant))
-                {
-                    if (!IsFocusable(descendant) || OverlayAbove(descendant) != OverlayAbove(match))
-                    {
-                        continue; // not into a popup that's open
-                    }
-
-                    int group = RovingGroupOf(descendant);
-                    int entry = group >= 0 && _nodes.IsInside(group, match) ? RovingEntry(group) : -1;
-                    SetFocus(entry >= 0 ? entry : descendant);
-                    if (_orphanQuiet)
-                    {
-                        _quietFocus = true;
-                        SyncPaint(RingOwner(_focused), interaction: true);
-                    }
-
-                    return;
-                }
-
-                break;
-            }
-        }
     }
 
     private int OverlayAbove(int node)
@@ -7808,7 +7701,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // ancestors (a tab list next to its panel), else the window's first.
     private int NearestTabList()
     {
-        for (int ancestor = _focused; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        for (int ancestor = _focus.Node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
         {
             if (_nodes[ancestor].Roving == Roving.Tabs)
             {
@@ -7864,131 +7757,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return false;
     }
 
-    private int _parkedSelection = -1; // a text whose selection still shows while a menu has the focus
-
-    // The focus left the menu for somewhere other than the parked text: its selection goes.
-    private void UnparkSelection()
-    {
-        int parked = _parkedSelection;
-        _parkedSelection = -1;
-        if (!_nodes[parked].Alive)
-        {
-            return;
-        }
-
-        if (_nodes[parked].Part == DocumentPart.Document)
-        {
-            _documents.Blurred(parked);
-        }
-        else
-        {
-            Send(CompositorCommand.ClearDecorations(parked + 1, Now));
-            FieldFocusChanged(parked);
-        }
-    }
-
-    private void SetFocus(int node)
-    {
-        int old = _focused;
-        if (old == node)
-        {
-            return;
-        }
-
-        _focused = node;
-        _quietFocus = PointerLed; // after a press, focus the app or a dialog moves shows no ring until a key is used
-        _pressFocus = false;
-        // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
-        int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1, enteredGroup = RevealGroupAt(node);
-        if (leftGroup != enteredGroup)
-        {
-            if (leftGroup >= 0)
-            {
-                SyncReveals(leftGroup);
-            }
-
-            if (enteredGroup >= 0)
-            {
-                SyncReveals(enteredGroup);
-            }
-        }
-
-        _semanticChanges++;
-        SyncInsideControls();
-        // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
-        // caret goes. The selection goes once the focus lands anywhere else.
-        bool toMenu = node >= 0 && InPopup(node);
-        if (_parkedSelection >= 0 && !toMenu && _parkedSelection != node)
-        {
-            UnparkSelection();
-        }
-
-        if (_parkedSelection == node)
-        {
-            _parkedSelection = -1;
-        }
-
-        SyncFocusedControls();
-        if (old >= 0 && _nodes[old].Alive)
-        {
-            SyncPaint(old, interaction: true);
-            if (RingOwner(old) != old)
-            {
-                SyncPaint(RingOwner(old), interaction: true);
-            }
-
-            bool park = toMenu
-                && (_fields.At(old) is { HasSelection: true }
-                    || (_nodes[old].Part == DocumentPart.Document && _documents.At(old)!.HasSelection));
-            if (park)
-            {
-                _parkedSelection = old;
-            }
-
-            switch (park, _nodes[old].Part == DocumentPart.Document)
-            {
-                case (true, true):
-                    _documents.Parked(old);
-                    break;
-                case (true, false):
-                    _fields.Parked(old);
-                    break;
-                case (false, true):
-                    _documents.Blurred(old);
-                    break;
-                default:
-                    _fields.Blurred(old);
-                    break;
-            }
-
-            // Its selection stays, paler, while the focus is elsewhere.
-            FieldFocusChanged(old);
-        }
-
-        if (node < 0)
-        {
-            return;
-        }
-
-        FieldFocusChanged(node);
-        SyncPaint(node, interaction: true);
-        if (RingOwner(node) != node)
-        {
-            SyncPaint(RingOwner(node), interaction: true);
-        }
-
-        if (_fields.At(node) != null)
-        {
-            SyncEditor(node);
-        }
-        else if (_nodes[node].Part == DocumentPart.Document)
-        {
-            _documents.Sync(node, focused: true);
-        }
-
-        RevealInScroller(node);
-    }
-
     // Brings node into view inside the nearest scroll container.
     private void RevealInScroller(int node, bool centred = false)
     {
@@ -8010,14 +7778,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryActivateFocused(out TMsg message, int key = Keys.Space)
     {
         bool enter = key is Keys.Enter or Keys.KeypadEnter;
-        if (_focused >= 0
-            && _nodes[_focused].Alive
-            && _nodes[_focused].HasClick
-            && !_nodes[_focused].Disabled
-            && !(enter && _nodes[_focused].Role is Role.Checkbox or Role.RadioButton))
+        if (_focus.IsLive
+            && _nodes[_focus.Node].HasClick
+            && !_nodes[_focus.Node].Disabled
+            && !(enter && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton))
         {
-            ClickControlPart(_focused, byKey: true);
-            message = Click(_focused);
+            ClickControlPart(_focus.Node, byKey: true);
+            message = Click(_focus.Node);
             return true;
         }
 
@@ -8206,7 +7973,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         int group = FindUp(_nodes[node].Parent, pressable: false);
         return group >= 0
-            && (group == _revealGroup || (_focused >= 0 && !_pressFocus && _nodes.IsInside(_focused, group)));
+            && (group == _revealGroup || (!_focus.IsByPress && _focus.IsIn(group)));
     }
 
     // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No

@@ -21,7 +21,7 @@ public sealed partial class ElementTree<TMsg>
 
     // A field's selection shows while it hasn't the focus, nor has it parked under a menu, which shows it as it is.
     private bool MarkFieldSelection(int index) =>
-        _fields.MarkSelection(index, inactive: index != _focused && index != _parkedSelection);
+        _fields.MarkSelection(index, inactive: index != _focus.Node && index != _focus.Parked);
 
     // The focus came to or left field index: its selection is drawn by the caret's decorations, or kept as rectangles.
     private void FieldFocusChanged(int index)
