@@ -11,6 +11,7 @@ public sealed partial class ElementTree<TMsg>
 {
     private TMsg[] _linkMessages = new TMsg[256];    // a document's link message
     private readonly Documents _documents;
+    private readonly Matches _matches;
 
     /// <summary>The focused document's state, or null.</summary>
     public DocumentState? FocusedDocument =>

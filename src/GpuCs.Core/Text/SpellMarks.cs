@@ -468,6 +468,27 @@ internal sealed class SpellMarks
 
     private static bool IsApostrophe(char character) => character is '\'' or '’';
 
+    /// <summary>The first misspelled word ending after <paramref name="index"/>, or Count: they are in order.</summary>
+    public int FirstEndingAfter(int index)
+    {
+        int low = 0;
+        int high = _count;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (_ends[middle] > index)
+            {
+                high = middle;
+            }
+            else
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
+    }
+
     /// <summary>The misspelled word at or just before <paramref name="index"/>, as a mark index; -1 if none.</summary>
     public int MarkAt(int index)
     {

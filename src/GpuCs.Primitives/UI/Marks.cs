@@ -82,6 +82,17 @@ internal sealed class Marks(Nodes nodes, Sender sender)
     public void Add(in MarkRange range) => _given.Add(range);
 
     /// <summary>
+    /// One more range of a text that shows <paramref name="composing"/> characters an input method composes at its
+    /// <paramref name="caret"/>: one that starts there starts after them, and one that ends there ends before.
+    /// </summary>
+    public void Add(in MarkRange range, int caret, int composing)
+    {
+        int start = range.Start >= caret ? range.Start + composing : range.Start;
+        int end = range.End > caret ? range.End + composing : range.End;
+        Add(range with { Start = start, End = end });
+    }
+
+    /// <summary>
     /// The ranges added are all that <paramref name="source"/> marks on text <paramref name="index"/> now. True if they
     /// differ from those it had, which are sent with the text, or by <see cref="Send"/>.
     /// </summary>

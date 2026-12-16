@@ -94,7 +94,8 @@ public sealed partial class ElementTree<TMsg>
 
     /// <inheritdoc/>
     public long SemanticVersion =>
-        ((long)(_semanticChanges + _marks.SelectionChanges) << 32) | (uint)(FocusedEditor?.Version ?? 0);
+        ((long)(_semanticChanges + _marks.SelectionChanges + _misspellings.Changes) << 32)
+        | (uint)(FocusedEditor?.Version ?? 0);
 
     /// <summary>
     /// A screen reader's "click" on a live, enabled clickable element: returns false if it can't be clicked;
@@ -601,7 +602,7 @@ public sealed partial class ElementTree<TMsg>
             value = Documents.Value(document);
             caret = document.Caret;
             anchor = document.Anchor;
-            runs = SpellRuns(index, Documents.Runs(document), document.Length);
+            runs = _misspellings.FoldInto(Documents.Runs(document), index, document.Length);
             if (document.IsEmpty && _labels[index] != null)
             {
                 state |= SemanticState.Placeholder;
@@ -615,7 +616,7 @@ public sealed partial class ElementTree<TMsg>
             anchor = editor.Anchor;
             if (!node.Masked)
             {
-                runs = SpellRuns(index, null, editor.Text.Length);
+                runs = _misspellings.FoldInto(null, index, editor.Text.Length);
             }
 
             if (node.HasInput && _inputs[index].LiveValue is { } number)

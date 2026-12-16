@@ -261,6 +261,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _sender = new Sender(sink);
         _marks = new Marks(_nodes, _sender);
         _documents = new Documents(_nodes, _sender, _marks);
+        _matches = new Matches(_nodes, _sender, _marks, _documents);
+        _misspellings = new Misspellings(_nodes, _marks, _documents);
         _sections = new Sections(_nodes, ScrollOffset);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
@@ -409,8 +411,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _documents.Sync(_focused, focused: true);
         }
 
-        SyncSpelling(typed, force: true);
-        SyncFind();
+        _misspellings.Sync(_focused, typed, force: true);
+        _matches.Sync();
         ValidateSelection();
         _semanticChanges++;
         FinishReplacements();
@@ -1327,6 +1329,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.Inks = null;
         _marks.Forget(index);
         _documents.Drop(index);
+        _matches.Drop(index);
+        _misspellings.Drop(index);
         node.VHeaders = null;
         node.VRows = null;
         ReleaseText(index);

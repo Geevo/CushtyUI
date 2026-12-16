@@ -405,6 +405,7 @@ public sealed partial class ElementTree<TMsg>
         {
             // What a document marked on its block, or on those it had, isn't this one's.
             _documents.Drop(index);
+            _matches.Drop(index);
             _marks.Clear(index);
         }
 
@@ -440,11 +441,7 @@ public sealed partial class ElementTree<TMsg>
         if (control.Part == DocumentPart.Document)
         {
             _documents.Take(index, (DocumentState)control.State!, control.DocumentShape);
-            if (!node.FindRoot)
-            {
-                node.FindRoot = true;
-                AddFindRoot(index);
-            }
+            _matches.Take(index);
         }
     }
 
@@ -688,12 +685,7 @@ public sealed partial class ElementTree<TMsg>
         SetTextColors(ref node, index, ref desc);
         SetTextMarks(index, in field);
         bool spell = field.Spellcheck && !field.Masked && (field.Editor != null || document);
-        if (spell != node.Spellcheck)
-        {
-            // on: checked from now; off: its marks go
-            node.Spellcheck = spell;
-            AddSpellRoot(index);
-        }
+        _misspellings.Take(index, field.Editor, spell);
     }
 
     // Its text, or its spans, unless it keeps those it has. Returns whether it does: what it clips can change it.

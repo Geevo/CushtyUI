@@ -191,13 +191,14 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
     public static int ToDisplay(DocumentState document, int block, int index)
     {
         int local = index - document.BlockStart(block);
-        if (!document.Preedit.IsEmpty && index > document.Caret && document.BlockOf(document.Caret) == block)
-        {
-            local += document.Preedit.Length;
-        }
-
-        return local;
+        return index > document.Caret ? local + Composing(document, block) : local;
     }
+
+    /// <summary>
+    /// How many characters an input method composes in <paramref name="block"/>: its paragraph shows them at the caret.
+    /// </summary>
+    public static int Composing(DocumentState document, int block) =>
+        !document.Preedit.IsEmpty && document.BlockOf(document.Caret) == block ? document.Preedit.Length : 0;
 
     private int FromDisplay(DocumentState document, int block, int paragraph, int display)
     {
@@ -207,7 +208,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks)
             return start;
         }
 
-        int pre = !document.Preedit.IsEmpty && document.BlockOf(document.Caret) == block ? document.Preedit.Length : 0;
+        int pre = Composing(document, block);
         int caret = document.Caret - start;
         if (pre == 0 || display <= caret)
         {

@@ -10,10 +10,12 @@ namespace GpuCs.Tests;
 public class DocumentsTests
 {
     // A document of a block a line, each character 10 wide and each block 20 tall.
-    private static (Documents Documents, Nodes Nodes, ScriptState Script, int Root, Marks Marks) Of(string text)
+    internal static (Documents Documents, Nodes Nodes, ScriptState Script, int Root, Marks Marks) Of(
+        string text,
+        ICompositorSink? sink = null)
     {
         var shaper = new FakeShaper();
-        var sender = new Sender(new CompositorSink());
+        var sender = new Sender(sink ?? new CompositorSink());
         var nodes = new Nodes();
         var script = new ScriptState();
         script.Insert(text);

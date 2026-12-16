@@ -15,6 +15,7 @@ public partial class TreeLayersTests
         ["Nodes", "Sender", "MiddleScroll"],
         ["Marks", "Sections"],
         ["Documents"],
+        ["Matches", "Misspellings"],
     ];
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]

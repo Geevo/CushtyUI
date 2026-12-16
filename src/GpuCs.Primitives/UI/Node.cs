@@ -111,7 +111,6 @@ internal struct Node
     public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
     public float ScrollY;           // presented scroll offset, from the snapshot
     public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
-    public bool Spellcheck;         // a text field or document whose words are checked
     public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
     public ColorF[]? Inks;          // and their colours, InkCount of them
     public int InkCount;
@@ -125,13 +124,6 @@ internal struct Node
     public float BandTop, BandBottom;
     public TextLayout? TextLayout;  // its text as shaped and laid out, null for none
     public MarkSet? Marks;          // what is marked on its text, null for nothing: Marks keeps it
-    public int FindKey;             // a document: the matches and blocks its highlights were last sent for
-    // a document: the current match last scrolled into view (its find version and start)
-    public long FindShown;
-    public bool FindRoot;           // a document listed in _findRoots
-    public int FindPass;            // the find pass that last visited this root (drops a root listed twice)
-    public int SpellKey;            // a spellchecked root: the state its marks were last brought up to
-    public int SpellPass;           // the spelling pass that last visited this root (drops a root listed twice)
     public float EditScrollX;       // a single-line field's horizontal scroll, keeping the caret in view
     public float WrapAt;            // a wrapping container: the line length it was last arranged to, if WrapKnown
     public bool WrapKnown;          // arranged once: a line of 0, a box narrower than its padding, is a length too

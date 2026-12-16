@@ -19,6 +19,7 @@ internal sealed class ScriptState : DocumentState
     private int _litVersion;
 
     public string? Went;
+    public int Current = -1; // the match that is the current one
 
     public override ReadOnlySpan<char> Text => _text;
     public override int BlockCount => _ends.Count;
@@ -119,6 +120,7 @@ internal sealed class ScriptState : DocumentState
     protected override (int Start, int End) HighlightAt(int highlight) =>
         (_lit[highlight], _lit[highlight] + _name.Length);
 
+    protected override int StrongHighlight => Current;
     protected override int HighlightsVersion => _litVersion;
 }
 

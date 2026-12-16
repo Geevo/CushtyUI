@@ -36,6 +36,13 @@ public class MarksTests
         return (new Marks(nodes, new Sender(sent)) { Shaper = shaper }, nodes, index, sent);
     }
 
+    /// <summary>What one source marks on a text, as "3-5 Match, 8-10 Match".</summary>
+    internal static string Marked(Nodes nodes, int text, MarkSource source)
+    {
+        List<MarkRange> ranges = nodes[text].Marks?.BySource[(int)source] ?? [];
+        return string.Join(", ", ranges.Select(range => $"{range.Start}-{range.End} {range.Look}"));
+    }
+
     [Test]
     public async Task ARangeIsDrawnBehindItsLettersOnEachLine()
     {
@@ -115,5 +122,18 @@ public class MarksTests
 
         await Assert.That(ReferenceEquals(first, again)).IsTrue();
         await Assert.That(ReferenceEquals(first, nodes[text].Marks)).IsFalse();
+    }
+
+    [Test]
+    public async Task ARangeMakesRoomForWhatIsComposedAtTheCaret()
+    {
+        (Marks marks, Nodes nodes, int text, _) = AText("one__ two");
+
+        marks.Add(new MarkRange(0, 3, MarkLook.Match), caret: 3, composing: 2); // ends at the caret
+        marks.Add(new MarkRange(3, 7, MarkLook.Match), caret: 3, composing: 2); // starts there
+        marks.Set(text, MarkSource.Find);
+
+        string ranges = Marked(nodes, text, MarkSource.Find);
+        await Assert.That(ranges).IsEqualTo("0-3 Match, 5-9 Match");
     }
 }
