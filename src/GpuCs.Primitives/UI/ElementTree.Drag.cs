@@ -148,11 +148,11 @@ public sealed partial class ElementTree<TMsg>
         DragActive = true;
         _external = false;
         _dragTarget = -1;
-        if (_nodes[candidate].Part == ControlPart.Header && _controls[candidate] is TableState table)
+        int around = ControlAround(candidate);
+        if (around >= 0)
         {
-            // A table's title: the table shows its column landing where the title is dragged.
-            _movingTable = table;
-            table.MovingColumn = _nodes[candidate].OptionIndex;
+            _dragControl = ControlAt(around);
+            _dragControl!.SetDragged(PartNumber(around, candidate));
         }
 
         _autoScroll = -1;
@@ -462,21 +462,16 @@ public sealed partial class ElementTree<TMsg>
 
         message = _external ? _fileDrops[target] : _drops[target];
         DragInfo.Dropped = true;
-        if (_nodes[target].Part == ControlPart.ColumnTitles
-            && _controls[target] is TableState table
-            && table == _movingTable
-            && table.MovingColumn >= 0
-            && DragInfo.Slot >= 0)
+        int around = ControlAround(target);
+        if (around >= 0)
         {
-            int column = table.MovingColumn;
-            table.MoveColumn(column, DragInfo.Slot);
-            table.Ask(TableAction.MoveColumn, column);
+            ControlAt(around)!.FireDrop(this, around, PartOf(around, target), DragInfo.Slot);
         }
 
         return true;
     }
 
-    private TableState? _movingTable; // the table whose title is being dragged
+    private ControlState? _dragControl; // the control whose part is being dragged
 
     // While a drag is over a text field that takes its drop, the window's caret shows where in the text it would
     // land, as a native editor's does; the focused field's own caret, and its selection, come back once it leaves.
@@ -530,12 +525,8 @@ public sealed partial class ElementTree<TMsg>
         DragActive = _external = false;
         _dragTarget = -1;
         ShowDropCaret(-1, 0);
-        if (_movingTable != null)
-        {
-            _movingTable.MovingColumn = -1;
-            _movingTable = null;
-        }
-
+        _dragControl?.SetDragged(null);
+        _dragControl = null;
         _autoScroll = -1;
         if (_hovered >= 0)
         {

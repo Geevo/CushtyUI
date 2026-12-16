@@ -3,7 +3,7 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-/// <summary>A column of a <see cref="Ui{TMsg}.Table"/>.</summary>
+/// <summary>A column of a <c>Table</c>.</summary>
 /// <param name="Header">The column's title.</param>
 /// <param name="Width">Its starting width in logical px (the user can drag it wider or narrower).</param>
 /// <param name="MinWidth">The narrowest the user can make it.</param>
@@ -22,7 +22,7 @@ public readonly record struct TableColumn(
     float Share = 0,
     string? Tooltip = null);
 
-/// <summary>What the user asked a <see cref="Ui{TMsg}.Table"/> for: read it in the table's message.</summary>
+/// <summary>What the user asked a <c>Table</c> for: read it in the table's message.</summary>
 public enum TableAction : byte
 {
     None,
@@ -79,7 +79,7 @@ public enum TableDensity : byte
 }
 
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.Table"/>: keep one instance per table and pass it on every render. It holds
+/// App-owned state of a <c>Table</c>: keep one instance per table and pass it on every render. It holds
 /// the columns and their widths, the sort the header shows, and which rows are selected (by index: when the app
 /// sorts or filters, it decides what stays selected).
 /// </summary>
@@ -94,6 +94,7 @@ public sealed class TableState : RowsState
         Widths = new float[columns.Length];
         _headerTips = new string?[columns.Length];
         _headerTipsFor = new string?[columns.Length];
+        _edges = new EdgeDrag?[columns.Length];
         _order = new int[columns.Length];
         _shownOrder = new int[columns.Length];
         for (int i = 0; i < columns.Length; i++)
@@ -139,10 +140,10 @@ public sealed class TableState : RowsState
     }
 
     /// <summary>
-    /// Each row's height in logical px, <see cref="Ui{TMsg}.ListRowHeight"/> by default: 48 or so for a cell of two
+    /// Each row's height in logical px, 28 by default: 48 or so for a cell of two
     /// lines, a name over an email.
     /// </summary>
-    public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
+    public float RowHeight { get; set; } = StandardRowHeight;
 
     /// <summary>
     /// How close the rows sit: setting it sets <see cref="RowHeight"/> (24, 28 or 40 px), and the header's height
@@ -158,11 +159,12 @@ public sealed class TableState : RowsState
             {
                 TableDensity.Compact => CompactRowHeight,
                 TableDensity.Large => LargeRowHeight,
-                _ => Ui<int>.ListRowHeight,
+                _ => StandardRowHeight,
             };
         }
     }
 
+    internal const float StandardRowHeight = 28;
     private const float CompactRowHeight = 24, LargeRowHeight = 40;
     private TableDensity _density;
 
@@ -172,7 +174,7 @@ public sealed class TableState : RowsState
     {
         TableDensity.Compact => CompactRowHeight,
         TableDensity.Large => 36,
-        _ => Ui<int>.ListRowHeight,
+        _ => StandardRowHeight,
     };
 
     // Each side of a cell, and of a title, unless the cell is given its own padding.
@@ -214,21 +216,64 @@ public sealed class TableState : RowsState
     /// A selection box is held: each row it spans sends <see cref="TableAction.Select"/>, and letting it go sends one
     /// more with this false, so an app can wait for that to do what a row's focus starts (a preview).
     /// </summary>
-    public bool Boxing => BoxShown;
-
-    // The selection box while it is drawn: where, in the table's own place, and what was selected before it.
-    internal bool BoxShown;
-    internal RectF Box;
+    public bool Boxing => IsBoxing;
 
     /// <summary>Bounds of the active drag-selection box in the table's local coordinates.</summary>
     public RectF SelectionBoxBounds => Box;
+
+    // A table that chooses cells chooses one: no box.
+    protected override bool DrawsBox => Selectable && SelectionBox && !CellSelection;
+
+    private bool _boxAdds; // Ctrl was held: the box adds to the selection before it
+
+    protected override void OnBoxPress(bool onRow, KeyModifiers modifiers)
+    {
+        _boxAdds = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
+        KeepForBox();
+        if (!onRow && !_boxAdds && SelectedCount > 0)
+        {
+            ClearSelection();
+            Ask(TableAction.Select, -1);
+            Send();
+        }
+    }
+
+    protected override void OnBox(int first, int last, bool up)
+    {
+        if (!SelectBox(first, last, _boxAdds))
+        {
+            return;
+        }
+
+        bool spans = last >= first;
+        if (spans)
+        {
+            FocusRow = up ? first : last;
+            Anchor = up ? last : first;
+        }
+
+        Ask(TableAction.Select, spans ? FocusRow : -1);
+        Send();
+    }
+
+    // Its last change goes with it.
+    protected override void OnBoxEnd(bool cancelled)
+    {
+        if (!cancelled)
+        {
+            Ask(TableAction.Select, FocusRow);
+            Send();
+        }
+    }
+
+    // What was selected before the box.
     private bool[] _beforeBox = new bool[64];
 
     /// <summary>
     /// A row's name, for type-ahead: with it set, letters typed on the table select the first row from the current one
     /// whose name starts with them (typed within a second of each other, ignoring case), scroll it into view and show
     /// what was typed in a bubble at the table's corner; the same letter again steps to the next name it starts, as in
-    /// a file manager. The row is in the table's order, as <see cref="TableRow"/> gets it. Null (the default): no
+    /// a file manager. The row is in the table's order, as <c>TableRow</c> gets it. Null (the default): no
     /// type-ahead.
     /// </summary>
     public Func<int, string>? TypeAhead { get; set; }
@@ -498,11 +543,101 @@ public sealed class TableState : RowsState
     public ReadOnlySpan<int> ShownOrder => _shownOrder;
     private readonly int[] _shownOrder;
 
-    // The column whose title is being dragged, while it is.
-    internal int MovingColumn = -1;
-
     /// <summary>Index of the column currently being dragged, or -1.</summary>
-    public int MovingColumnIndex => MovingColumn;
+    public int MovingColumnIndex => DraggedPart is { } part ? ColumnOfTitle(part) : -1;
+
+    // The parts of the header count down from -1, below the rows: each column's title, its edge, and what holds the
+    // titles.
+    internal static int TitlePart(int column) => ~column;
+
+    private int ColumnOfTitle(int part) => part < 0 && ~part < Columns.Length ? ~part : -1;
+
+    internal int EdgePart(int column) => ~(Columns.Length + column);
+
+    internal int TitlesPart => ~(2 * Columns.Length);
+
+    // A sortable column's title sorts by it, or the other way if it is the sorted one.
+    protected override void OnClick(int part)
+    {
+        int column = ColumnOfTitle(part);
+        if (column < 0)
+        {
+            return;
+        }
+
+        SortDescending = SortColumn == column && !SortDescending;
+        SortColumn = column;
+        Ask(TableAction.Sort, column);
+    }
+
+    protected override void OnDrop(int? part, int slot)
+    {
+        int column = MovingColumnIndex;
+        if (part == TitlesPart && slot >= 0 && column >= 0)
+        {
+            MoveColumn(column, slot);
+            Ask(TableAction.MoveColumn, column);
+        }
+    }
+
+    private readonly EdgeDrag?[] _edges;
+    private float _pressedWidth; // the column's width as shown when its edge was pressed
+
+    // What drags a column's edge, made once for each.
+    internal PointerDrag DragOfEdge(int column) => _edges[column] ??= new EdgeDrag(this, column);
+
+    protected override bool OnPress(int part)
+    {
+        int column = ~part - Columns.Length;
+        if ((uint)column >= (uint)Columns.Length)
+        {
+            return false;
+        }
+
+        if (Clicks < 2)
+        {
+            _pressedWidth = BoundsOf(TitlePart(column)).Width;
+            return false; // its drag takes it
+        }
+
+        float wanted = EdgeDoubleClick == EdgeDoubleClick.Reset ? Columns[column].Width : FitWidth(column);
+        if (SetWidth(column, wanted))
+        {
+            Send();
+        }
+
+        return true;
+    }
+
+    // The widest a column's title or its cells in the rows built ask for.
+    private float FitWidth(int column)
+    {
+        const float MaxFitWidth = 1000;
+        float title = NaturalWidthOf(TitlePart(column));
+        float cells = WidestCell(_shownOrder.AsSpan().IndexOf(column));
+        return MathF.Ceiling(MathF.Min(MathF.Max(title, cells), MaxFitWidth));
+    }
+
+    private bool SetWidth(int column, float width)
+    {
+        width = MathF.Max(Columns[column].MinWidth, width);
+        if (width == Widths[column])
+        {
+            return false;
+        }
+
+        Widths[column] = width;
+        Ask(TableAction.Resize, column);
+        return true;
+    }
+
+    // From the width and the pointer at the press: a column whose left edge moves as it widens (one left of it grows to
+    // fill the table) would otherwise measure from a further edge each move and run away.
+    private sealed class EdgeDrag(TableState table, int column) : PointerDrag
+    {
+        protected override bool OnDrag() =>
+            Phase == DragPhase.Move && table.SetWidth(column, MathF.Round(table._pressedWidth + Travel.X));
+    }
 
     /// <summary>
     /// Computes <see cref="ShownOrder"/> for a drag of <paramref name="moving"/> to <paramref name="slot"/>.
@@ -577,13 +712,16 @@ public sealed class TableState : RowsState
     public int Anchor { get; set; } = -1;
 
     /// <summary>What the last message asks for.</summary>
-    public TableAction Action { get; internal set; }
+    public TableAction Action { get; private set; }
 
     /// <summary>The row (or, for a sort or resize, the column) the last message is about.</summary>
-    public int Target { get; internal set; }
+    public int Target { get; private set; }
 
     /// <summary>How many rows are selected.</summary>
     public int SelectedCount { get; private set; }
+
+    // The row being described, whose cells are laid out as it closes.
+    internal int RowMade;
 
     /// <summary>Rows in the table as last described.</summary>
     public int Count { get; private set; }
@@ -639,7 +777,7 @@ public sealed class TableState : RowsState
     }
 
     // Keeps what is selected, for a box drawn with Ctrl to add to.
-    internal void KeepForBox()
+    private void KeepForBox()
     {
         if (_beforeBox.Length < _selected.Length)
         {
@@ -651,7 +789,7 @@ public sealed class TableState : RowsState
 
     // The rows a box spans, first to last (none when last is under first), selected and only those, or added to what
     // was selected before it. True if that changed the selection.
-    internal bool SelectBox(int first, int last, bool adds)
+    private bool SelectBox(int first, int last, bool adds)
     {
         bool changed = false;
         int count = 0;
@@ -755,8 +893,8 @@ public sealed class TableState : RowsState
     // The count more rows were last asked for at: asked once for each.
     private int _askedAt = -1;
 
-    // Whether the rows on screen, up to lastShown, are near enough the last to ask for more; if so, asked now.
-    internal bool AsksForMore(int lastShown)
+    // Rows on screen near enough the last ask for more.
+    protected override void OnRowsShown(int end)
     {
         // Fewer rows than when last asked: emptied for other rows (a new search, another folder), asked afresh.
         if (Count < _askedAt)
@@ -764,18 +902,18 @@ public sealed class TableState : RowsState
             _askedAt = -1;
         }
 
-        if (!MoreToLoad || Loading || _askedAt == Count || lastShown < Count - LoadAhead)
+        if (!MoreToLoad || Loading || _askedAt == Count || end < Count - LoadAhead)
         {
-            return false;
+            return;
         }
 
         _askedAt = Count;
         Loading = true;
         Ask(TableAction.LoadMore, Count);
-        return true;
+        Send();
     }
 
-    internal void Ask(TableAction action, int target)
+    private void Ask(TableAction action, int target)
     {
         Action = action;
         Target = target;

@@ -127,18 +127,14 @@ public enum Role : byte
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
 public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
 
-/// <summary>Which part of a splitter, tree or table an element is.</summary>
+/// <summary>Which part of a rich text an element is.</summary>
 public enum ControlPart : byte
 {
-    None, Table, TableBody, Header, ColumnEdge, TableRow, TableHeader,
+    None,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,
     // A link in read-only rich text: Control is the state it is in, OptionIndex where it starts.
     RichLink,
-    // A table's row of titles, which a title dragged to move its column is dropped in.
-    ColumnTitles,
-    // The cell the keyboard is on in a table that selects cells: the focus ring goes round it, not its row.
-    ActiveCell,
 }
 
 [Flags]

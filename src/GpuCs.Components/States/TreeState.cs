@@ -67,10 +67,10 @@ public sealed class TreeState(int selected = -1) : RowsState
     public bool OpenOnClick { get; set; }
 
     /// <summary>
-    /// Each row's height in logical px, <see cref="Ui{TMsg}.ListRowHeight"/> by default; an editor's file tree, dense,
+    /// Each row's height in logical px, 28 by default; an editor's file tree, dense,
     /// has 22 or 24.
     /// </summary>
-    public float RowHeight { get; set; } = Ui<int>.ListRowHeight;
+    public float RowHeight { get; set; } = TableState.StandardRowHeight;
 
     /// <summary>How far each level is set in from the one above, in logical px: 16 by default; a deep tree (an
     /// element inspector's) keeps its names in view with less.</summary>

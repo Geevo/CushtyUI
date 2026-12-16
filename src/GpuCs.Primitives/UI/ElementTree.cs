@@ -157,6 +157,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public long Path;               // identity path, as the builder computes it
         public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
         public int VCount;
+        public int VDataCount;             // without the rows past the data, a loading row
         public float VRowHeight;
         public int[]? VHeaders;         // VirtualHeaders(): the tree's own copy, ascending
         public int VHeaderCount;
@@ -228,9 +229,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool SentUnclipped;
         public bool SentPassThrough;
         public bool NoHit;              // it or a box round it is HitTest(false): sent with its clip
-        // visual id of the scroller this one's children follow sideways (a table's header)
+        // visual id of the scroller this one's children follow sideways (FollowSideways)
         public int SentScrollFollow;
-        public ScrollFollowMode SentPin;   // a table's cell: held at the start or end, or scrolling under those
+        public bool PinnedCells;           // a row whose cells were last told which are pinned
+        public bool HasFollower;           // holds an element that goes sideways with a scroller beside it
+        public bool RingsForParent;
+        public ScrollFollowMode SentPin;   // a row's cell (PinCells): held at an end, or under those
         public Vector2 SentPinLimits;
         public bool Sticky;             // held at its scroller's top (Sticky()); drawn after the scroller's content
         public float StickyTop;         // how far below the top it's held
@@ -326,7 +330,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
         public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
         public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
-        public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
+        public ControlPart Part;            // a rich text's part (its state is in _controls)
         public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
         public bool Masked;                 // a password's text: shown as dots, not copied
         public bool EscapeClears;           // a text field: Escape empties it before it leaves it
@@ -459,7 +463,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private ImageSource?[] _tooltipImages = new ImageSource?[256];
     private float[] _tooltipImageSizes = new float[256];
-    private object?[] _controls = new object?[256]; // a splitter's, tree's or table's state, on each of its parts
+    private object?[] _controls = new object?[256]; // what Tag put on each, or a rich text's state
     private string?[] _labels = new string?[256];
     private SourceRef[] _sources = new SourceRef[256]; // the app's line that described each element (for the inspector)
     private ImageSource?[] _images = new ImageSource?[256];
@@ -654,7 +658,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _revealNew.Clear();
-        AskForMoreRows();
+        TellRowsShown();
         TrackMenus();
         FocusPendingPart();
         ApplyPendingEdge();
@@ -1141,6 +1145,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.IsNew || !SameBits(in node.Layout, in desc.Layout))
             {
                 node.Layout = desc.Layout;
+                if (node.Layout.FollowsSideways && node.Parent >= 0)
+                {
+                    _nodes[node.Parent].HasFollower = true;
+                }
+
                 MarkDirty(index);
             }
 
@@ -1205,6 +1214,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _controls[index] = desc.Control;
             node.Part = desc.Part;
             node.MainPart = desc.MainPart;
+            node.RingsForParent = desc.RingsForParent;
             node.NamesParent = desc.NamesParent;
             node.NamedByParent = desc.NamedByParent;
             node.Level = desc.Level;
@@ -1438,6 +1448,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
                 node.Virtual = true;
                 node.VCount = desc.VirtualCount;
+                node.VDataCount = desc.VirtualDataCount;
                 node.VRowHeight = desc.RowHeight;
                 node.VFirst = desc.VirtualFirst;
                 node.VEnd = desc.VirtualEnd;
@@ -2144,11 +2155,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncInteraction(pressed);
         }
 
-        if (_sliding >= 0 && _nodes[_sliding].Disabled)
-        {
-            _sliding = -1;
-        }
-
         if (_held >= 0 && _nodes[_held].Disabled)
         {
             GiveUpHeld();
@@ -2237,6 +2243,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.RevealGroup = false;
         node.HasSharers = false;
+        node.HasFollower = node.PinnedCells = false;
         if (_pressed == index)
         {
             _pressed = -1;
@@ -2279,11 +2286,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_parkedSelection == index)
         {
             _parkedSelection = -1;
-        }
-
-        if (_sliding == index)
-        {
-            _sliding = -1;
         }
 
         if (_held == index)
@@ -3461,9 +3463,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         int tab = _nodes[index].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
         SyncScroll(index);
-        if (_nodes[index].Part is ControlPart.TableRow or ControlPart.ColumnTitles)
+        if (_nodes[index].Layout.PinsCells || _nodes[index].PinnedCells)
         {
-            PinTableRow(index);
+            PinRow(index);
         }
 
         if (tab >= 0)
@@ -4479,25 +4481,20 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return new RectF(0, node.Layout.Padding.Top + RowTop(ref node, row), node.Rect.Width, RowSlot(ref node, row));
     }
 
-    /// <summary>
-    /// The rows to realise: the page holding the top of the viewport, the next page (the viewport can
-    /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
-    /// boundary, so steady scrolling re-renders once per page, not per frame.
-    /// </summary>
-    // A table whose rows on screen, as laid out now, come near its last asks the app for more (TableState.MoreToLoad).
-    private void AskForMoreRows()
+    // Each list of rows hears how far down its rows on screen go, as laid out now.
+    private void TellRowsShown()
     {
         foreach (KeyValuePair<long, int> entry in _virtualByPath)
         {
             int index = entry.Value;
             ref Node node = ref _nodes[index];
-            if (node.Part != ControlPart.TableBody || !node.HasRect || _controls[index] is not TableState table)
+            if (!node.HasRect || RowsAt(index) is not { } rows)
             {
                 continue;
             }
 
-            // As much of the body as the panes round it show: none, for a table as tall as its rows scrolled out of
-            // a page's sight, which asks for nothing until the page shows it.
+            // As much of the list as the panes round it show: none, for one as tall as its rows scrolled out of a
+            // page's sight, which hears nothing until the page shows it.
             float shownBottom = ShownBottom(index);
             float top = node.Rect.Y + node.Layout.Padding.Top;
             if (shownBottom <= node.Rect.Y)
@@ -4509,11 +4506,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             float inside = MathF.Min(node.Rect.Height - node.Layout.Padding.Vertical, shownBottom - top);
             float viewport = MathF.Max(stride, inside);
             float offset = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
-            int lastShown = (int)MathF.Ceiling((offset + viewport) / stride);
-            if (table.AsksForMore(lastShown))
-            {
-                QueueMessage(_clicks[index]);
-            }
+            rows.FireRowsShown(this, ControlOf(index), (int)MathF.Ceiling((offset + viewport) / stride));
         }
     }
 
@@ -4525,7 +4518,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ref Node node = ref _nodes[index];
 
         // What's shown, carried up to the window: through each pane's scroll, clip and move (Translate, Scale,
-        // Rotate), and the way from the table to where it's drawn with it, to bring what's shown back.
+        // Rotate), and the way from the element to where it's drawn with it, to bring what's shown back.
         RectF shown = node.Rect;
         Matrix3x2 toWindow = Matrix3x2.Identity;
         for (int at = index; at >= 0; at = _nodes[at].Parent)
@@ -4593,6 +4586,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return offset;
     }
 
+    /// <summary>
+    /// The rows to realise: the page holding the top of the viewport, the next page (the viewport can
+    /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
+    /// boundary, so steady scrolling re-renders once per page, not per frame.
+    /// </summary>
     private VirtualWindow DesiredWindow(int index, int count, float stride)
     {
         ref Node node = ref _nodes[index];
@@ -4748,8 +4746,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        // A table scrolled near its end within the rows it has (no new window, so no layout) asks for more here.
-        AskForMoreRows();
+        // A list scrolled within the rows it has (no new window, so no layout) hears which are shown here.
+        TellRowsShown();
         CheckFieldBands();
         foreach (int watcher in _scrollWatchers)
         {
@@ -5183,9 +5181,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void SyncScrollExtent(int index)
     {
         ref Node node = ref _nodes[index];
-        if (node.Part == ControlPart.TableBody)
+        if (node.Parent >= 0 && _nodes[node.Parent].HasFollower)
         {
-            FollowTableBody(index);
+            FollowSideways(index);
+        }
+
+        if (node.Virtual)
+        {
+            PinRows(index);
         }
 
         float right = node.Rect.X, bottom = node.Rect.Y;
@@ -5282,118 +5285,75 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Send(CompositorCommand.ScrollRange(index + 1, origin, document, _now));
     }
 
-    // A table's header moves sideways with its body, on the render thread, so the titles stay over their columns.
-    private void FollowTableBody(int body)
+    // What goes sideways with the scroller beside it does so on the render thread: a table's titles stay over their
+    // columns.
+    private void FollowSideways(int scroller)
     {
-        int table = _nodes[body].Parent;
-        if (table < 0)
+        int source = ScrollsSideways(scroller) ? scroller + 1 : 0;
+        for (int node = _nodes[_nodes[scroller].Parent].FirstChild; node >= 0; node = _nodes[node].NextSibling)
         {
-            return;
-        }
-
-        for (int header = _nodes[table].FirstChild; header >= 0; header = _nodes[header].NextSibling)
-        {
-            if (_nodes[header].Part != ControlPart.TableHeader)
+            // One that goes with another scroller beside this keeps to it.
+            if (!_nodes[node].Layout.FollowsSideways || (source == 0 && _nodes[node].SentScrollFollow != scroller + 1))
             {
                 continue;
             }
 
-            int source = _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
-            if (_nodes[header].SentScrollFollow == source)
+            if (_nodes[node].SentScrollFollow != source)
             {
-                break;
+                _nodes[node].SentScrollFollow = source;
+                Send(CompositorCommand.ScrollFollow(node + 1, source, _now));
             }
 
-            _nodes[header].SentScrollFollow = source;
-            Send(CompositorCommand.ScrollFollow(header + 1, source, _now));
-            break;
-        }
-
-        if (_controls[body] is TableState state)
-        {
-            PinTableColumns(table, body, state);
+            PinRows(node);
         }
     }
 
-    // A table's pinned columns stay put as its rows scroll sideways and the rest are clipped between them: the cells
-    // of each row and the titles each told which they are.
-    private void PinTableColumns(int table, int body, TableState state)
-    {
-        int start = state.PinsAtStart, end = state.PinsAtEnd;
-        int scroller = start + end > 0 && _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
-        for (int part = _nodes[table].FirstChild; part >= 0; part = _nodes[part].NextSibling)
-        {
-            if (_nodes[part].Part != ControlPart.TableHeader)
-            {
-                continue;
-            }
+    private bool ScrollsSideways(int node) => (_nodes[node].Layout.Scroll & ScrollMode.Horizontal) != 0;
 
-            for (int titles = _nodes[part].FirstChild; titles >= 0; titles = _nodes[titles].NextSibling)
-            {
-                if (_nodes[titles].Part == ControlPart.ColumnTitles)
-                {
-                    PinCells(titles, scroller, start, end, state.Widths.Length);
-                }
-            }
-        }
-
-        PinRows(body, scroller, start, end, state.Widths.Length, depth: 0);
-    }
-
-    // A table's row or its titles laid out on their own (a title dropped, a row scrolled in): their cells are told
-    // whether they're pinned, as the body tells them all when it is laid out.
-    private void PinTableRow(int row)
-    {
-        if (_controls[row] is not TableState state)
-        {
-            return;
-        }
-
-        int body = -1;
-        if (_nodes[row].Part == ControlPart.TableRow)
-        {
-            body = _nodes[row].Parent;
-            while (body >= 0 && _nodes[body].Part != ControlPart.TableBody)
-            {
-                body = _nodes[body].Parent;
-            }
-        }
-        else
-        {
-            int header = _nodes[row].Parent;
-            int table = header >= 0 ? _nodes[header].Parent : -1;
-            for (int part = table >= 0 ? _nodes[table].FirstChild : -1; part >= 0; part = _nodes[part].NextSibling)
-            {
-                if (_nodes[part].Part == ControlPart.TableBody)
-                {
-                    body = part;
-                }
-            }
-        }
-
-        if (body < 0)
-        {
-            return;
-        }
-
-        int start = state.PinsAtStart, end = state.PinsAtEnd;
-        int scroller = start + end > 0 && _nodes[body].Layout.Scroll == ScrollMode.Both ? body + 1 : 0;
-        PinCells(row, scroller, start, end, state.Widths.Length);
-    }
-
-    private void PinRows(int parent, int scroller, int start, int end, int columns, int depth)
+    private void PinRows(int parent)
     {
         for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_nodes[child].Part == ControlPart.TableRow)
+            if (_nodes[child].Layout.PinsCells || _nodes[child].PinnedCells)
             {
-                PinCells(child, scroller, start, end, columns);
-            }
-            else if (depth < 2)
-            {
-                PinRows(child, scroller, start, end, columns, depth + 1);
+                PinRow(child);
             }
         }
+    }
+
+    // The scroller a row's cells go sideways in: what it's in, or the one that moves what it's in; -1 for none.
+    private int SidewaysScroller(int row)
+    {
+        int parent = _nodes[row].Parent;
+        if (parent < 0 || !_nodes[parent].Layout.FollowsSideways)
+        {
+            return parent >= 0 && ScrollsSideways(parent) ? parent : -1;
+        }
+
+        int beside = _nodes[parent].Parent >= 0 ? _nodes[_nodes[parent].Parent].FirstChild : -1;
+        while (beside >= 0 && !ScrollsSideways(beside))
+        {
+            beside = _nodes[beside].NextSibling;
+        }
+
+        return beside;
+    }
+
+    // A row's pinned cells stay put as it scrolls sideways and the rest are clipped between them.
+    private void PinRow(int row)
+    {
+        LayoutStyle layout = _nodes[row].Layout;
+        int cells = 0;
+        for (int cell = _nodes[row].FirstChild; cell >= 0; cell = _nodes[cell].NextSibling)
+        {
+            cells += _nodes[cell].Layout.Absolute ? 0 : 1;
+        }
+
+        int start = Math.Min(layout.PinnedAtStart, cells);
+        int end = Math.Min(layout.PinnedAtEnd, cells - start);
+        int scroller = layout.PinsCells ? SidewaysScroller(row) + 1 : 0;
+        PinCells(row, scroller, start, end, cells);
+        _nodes[row].PinnedCells = layout.PinsCells;
     }
 
     // A row's cells, or the titles, in the order shown: the first start of them held at the start, the last end at
@@ -5660,14 +5620,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void SyncPaint(int index, bool interaction)
     {
-        // A table that selects cells rings the chosen cell for its row: the cell's paint goes with the row's focus.
-        if (_nodes[index].Part == ControlPart.TableRow && _controls[index] is TableState { CellSelection: true })
+        // A cell that shows its row's ring: its paint goes with the row's focus.
+        if (IsListRow(index) && RingCellOf(index) is >= 0 and int cell)
         {
-            int cell = ActiveCellOf(index);
-            if (cell >= 0)
-            {
-                SyncPaint(cell, interaction);
-            }
+            SyncPaint(cell, interaction);
         }
 
         ref Node node = ref _nodes[index];
@@ -6241,7 +6197,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return false;
             }
 
-            PrepareClick(pressed, byKey: false);
+            ClickControlPart(pressed, byKey: false);
             message = Click(pressed);
             return ClickSends;
         }
@@ -8685,42 +8641,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // Held handles --------------------------------------------------------------------------------
 
-    private int _sliding = -1; // a held column edge or colour square (sliders and dividers hold through OnDrag)
-
-    /// <summary>True while a slider's knob, a divider, a column edge or the colour square is held.</summary>
-    public bool DraggingSlider => _sliding >= 0 || _held >= 0;
-
-    // The column edge or colour square at or above node.
-    private int HandleAbove(int node)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].Disabled)
-            {
-                return -1;
-            }
-
-            if (IsHandle(node))
-            {
-                return node;
-            }
-
-            if (_nodes[node].HasInput && _inputs[node].Drag != null)
-            {
-                return -1; // an element's own drag comes first
-            }
-        }
-
-        return -1;
-    }
-
-    private bool IsHandle(int node) =>
-        _nodes[node].Part == ControlPart.ColumnEdge && _controls[node] != null;
+    /// <summary>True while a slider's knob, a divider or another element with <c>OnDrag</c> is held.</summary>
+    public bool DraggingSlider => _held >= 0;
 
     /// <summary>
-    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>) or a column edge:
-    /// focuses it and holds it. Returns true if one took the press; <paramref name="changed"/> and its message if it
-    /// moved.
+    /// Pointer pressed over a slider (or another element with <c>OnDrag</c>): focuses it and holds it. Returns true if
+    /// one took the press; <paramref name="changed"/> and its message if it moved.
     /// </summary>
     public bool SliderPointerDown(int hitVisualId, float x, double now, out bool changed, out TMsg message) =>
         SliderPointerDown(hitVisualId, x, float.NaN, now, out changed, out message);
@@ -8730,24 +8656,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool SliderPointerDown(int hitVisualId, float x, float y, double now, out bool changed, out TMsg message)
     {
-        int node = HandleAbove(NodeOf(hitVisualId));
-        if (node < 0)
+        if (float.IsNaN(y))
         {
-            if (float.IsNaN(y))
-            {
-                y = MiddleY(HandlerAbove(NodeOf(hitVisualId), InputKind.Drag));
-            }
-
-            return ElementPointerDown(hitVisualId, x, y, 1, KeyModifiers.None, now, out changed, out message);
+            y = MiddleY(HandlerAbove(NodeOf(hitVisualId), InputKind.Drag));
         }
 
-        _now = now;
-        LastCommands = 0;
-        SetFocus(node);
-        _sliding = node;
-        changed = DragColumnEdge(node, x, press: true);
-        message = _clicks[node];
-        return true;
+        return ElementPointerDown(hitVisualId, x, y, 1, KeyModifiers.None, now, out changed, out message);
     }
 
     private float MiddleY(int node)
@@ -8770,34 +8684,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>As <see cref="SliderPointerMove(float, out bool, out TMsg)"/>, with the pointer's y.</summary>
     public bool SliderPointerMove(float x, float y, out bool changed, out TMsg message)
     {
-        changed = false;
-        message = default;
-        int node = _sliding;
-        if (node < 0)
+        if (float.IsNaN(y))
         {
-            if (float.IsNaN(y))
-            {
-                y = MiddleY(_held);
-            }
-
-            return ElementPointerMove(x, y, out changed, out message);
+            y = MiddleY(_held);
         }
 
-        if (!_nodes[node].Alive || !IsHandle(node))
-        {
-            _sliding = -1;
-            return false;
-        }
-
-        changed = DragColumnEdge(node, x, press: false);
-        message = _clicks[node];
-        return true;
+        return ElementPointerMove(x, y, out changed, out message);
     }
 
     /// <summary>
-    /// The pointer's shape over <paramref name="hitVisualId"/>: an element's own <c>Cursor</c>, resize arrows over a
-    /// column edge, an I-beam over a text field, <paramref name="clickCursor"/> over anything else that acts on a
-    /// click; while something is held, its shape.
+    /// The pointer's shape over <paramref name="hitVisualId"/>: an element's own <c>Cursor</c>, an I-beam over a text
+    /// field, <paramref name="clickCursor"/> over anything else that acts on a click; while something is held, its
+    /// shape.
     /// </summary>
     public PointerCursor CursorAt(int hitVisualId, PointerCursor clickCursor = PointerCursor.Default)
     {
@@ -8805,10 +8703,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_held >= 0)
         {
             index = _held;
-        }
-        else if (_sliding >= 0)
-        {
-            index = _sliding;
         }
         else
         {
@@ -8826,11 +8720,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (node.HasInput && _inputs[index].HasCursor)
             {
                 return _inputs[index].Cursor;
-            }
-
-            if (node.Part == ControlPart.ColumnEdge)
-            {
-                return PointerCursor.ResizeHorizontal;
             }
 
             if (_editors[index] != null || node.Part == ControlPart.RichText)
@@ -8855,12 +8744,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Releases a held slider or handle. Returns true if one was held.</summary>
     public bool SliderPointerUp()
     {
-        if (_sliding >= 0)
-        {
-            _sliding = -1;
-            return true;
-        }
-
         return ElementPointerUp(float.NaN, float.NaN, cancelled: false, out _, out _);
     }
 
@@ -9072,11 +8955,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 int tab = TabIndexOf(node);
-                if (tab < 0
-                    || _nodes[node].Part == ControlPart.Header)
+                if (tab < 0)
                 {
-                    // Menu titles aren't tab stops (F10 reaches the bar), nor column titles. Tab from one goes on after
-                    // it.
+                    // Tab from what isn't a stop goes on after it.
                     if (node == _focused)
                     {
                         current = node;
@@ -9768,7 +9649,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && !_nodes[_focused].Disabled
             && !(enter && _nodes[_focused].Role is Role.Checkbox or Role.RadioButton))
         {
-            PrepareClick(_focused, byKey: true);
+            ClickControlPart(_focused, byKey: true);
             message = Click(_focused);
             return true;
         }

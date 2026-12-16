@@ -126,10 +126,10 @@ public sealed partial class ElementTree<TMsg>
             return frame;
         }
 
-        if (_nodes[field].Part == ControlPart.TableRow && _controls[field] is TableState { CellSelection: true })
+        // A row's cell that shows the ring for it.
+        if (IsListRow(field) && RingCellOf(field) is >= 0 and int cell)
         {
-            int cell = ActiveCellOf(field);
-            return cell >= 0 ? cell : field;
+            return cell;
         }
 
         return field;
@@ -159,7 +159,7 @@ public sealed partial class ElementTree<TMsg>
     /// A press that a control takes before anything else (<see cref="ControlState.OnPress"/>: a number's stepper, which
     /// repeats while held, or a suggestion). Returns true if one took it.
     /// </summary>
-    public bool FieldPointerDown(int hitVisualId, double now)
+    public bool FieldPointerDown(int hitVisualId, double now, int clicks = 1)
     {
         for (int current = NodeOf(hitVisualId); current >= 0; current = _nodes[current].Parent)
         {
@@ -169,7 +169,7 @@ public sealed partial class ElementTree<TMsg>
                 return false;
             }
 
-            if (PressControlPart(current, now))
+            if (PressControlPart(current, clicks, now))
             {
                 return true;
             }
@@ -177,8 +177,7 @@ public sealed partial class ElementTree<TMsg>
             if (node.HasClick
                 || node.Overlay
                 || IsInputControl(current)
-                || _editors[current] != null
-                || IsHandle(current))
+                || _editors[current] != null)
             {
                 return false;
             }

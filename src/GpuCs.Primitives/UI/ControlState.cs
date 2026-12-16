@@ -59,6 +59,17 @@ public abstract class ControlState
     /// <summary>The part being pressed, from an <see cref="OnPress"/> that took it until its release.</summary>
     protected int? Held { get; private set; }
 
+    /// <summary>From <see cref="OnPress"/>: 2 for the second press of a double click, and so on.</summary>
+    protected int Clicks { get; private set; } = 1;
+
+    /// <summary>
+    /// The part being dragged (<c>Draggable</c>), from when the pointer has moved off with it until it's let go; null
+    /// otherwise.
+    /// </summary>
+    protected int? DraggedPart { get; private set; }
+
+    internal void SetDragged(int? part) => DraggedPart = part;
+
     /// <summary>
     /// The window was rendered with the control in it: what the app changed meanwhile is known now.
     /// </summary>
@@ -140,6 +151,15 @@ public abstract class ControlState
     /// The press <see cref="OnPress"/> took is over: released, or its element gone or disabled meanwhile.
     /// </summary>
     protected virtual void OnRelease()
+    {
+    }
+
+    /// <summary>
+    /// What was being dragged was let go over an element in the control that takes it (<c>OnDrop</c>), which is or is
+    /// in <paramref name="part"/>, among that element's children at <paramref name="slot"/>, -1 for nowhere among
+    /// them: one of its own parts if <see cref="DraggedPart"/> is set. The element's own message comes after.
+    /// </summary>
+    protected virtual void OnDrop(int? part, int slot)
     {
     }
 
@@ -258,12 +278,20 @@ public abstract class ControlState
     /// <summary>Whether a part is open (<c>Expanded</c>), or null for one that doesn't open.</summary>
     protected bool? IsExpanded(int part) => Host?.IsExpanded(Node, part);
 
+    /// <summary>From a hook: where the element made with <c>ClickPart(part)</c> is in the window, as shown.</summary>
+    protected RectF BoundsOf(int part) => Host?.BoundsOf(Node, part) ?? default;
+
+    /// <summary>
+    /// From a hook: how wide the element made with <c>ClickPart(part)</c> would be to show all in it on one line.
+    /// </summary>
+    protected float NaturalWidthOf(int part) => Host?.NaturalWidthOf(Node, part) ?? 0;
+
     // As a new one, for another element.
     internal void Reset()
     {
         Due = double.PositiveInfinity;
         Inside = Focused = ClickedByKey = false;
-        FocusedPart = HoveredPart = Held = null;
+        FocusedPart = HoveredPart = Held = DraggedPart = null;
         _hovered = -1;
         OnReset();
     }
@@ -365,9 +393,10 @@ public abstract class ControlState
         return done;
     }
 
-    internal bool FirePress(IControlHost host, int node, int part)
+    internal bool FirePress(IControlHost host, int node, int part, int clicks)
     {
         Begin(host, node);
+        Clicks = clicks;
         Held = part;
         bool taken = OnPress(part);
         if (!taken)
@@ -377,6 +406,13 @@ public abstract class ControlState
 
         End();
         return taken;
+    }
+
+    internal void FireDrop(IControlHost host, int node, int? part, int slot)
+    {
+        Begin(host, node);
+        OnDrop(part, slot);
+        End();
     }
 
     internal void FireRelease(IControlHost host, int node)
@@ -488,6 +524,12 @@ internal interface IControlHost
     void MoveToRow(int node, int row, int cell, bool centred);
 
     int RowsInView(int node);
+
+    float WidestCell(int node, int place);
+
+    float NaturalWidthOf(int node, int part);
+
+    RectF BoundsOf(int node, int part);
 }
 
 internal interface IControlHost<TMsg> : IControlHost where TMsg : struct

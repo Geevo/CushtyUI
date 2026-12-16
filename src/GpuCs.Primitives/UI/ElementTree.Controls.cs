@@ -455,6 +455,27 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         return -1;
     }
 
+    // The element of a control made with this ClickPart, or -1.
+    private int AnyPartIn(int control, int part)
+    {
+        int end = NextOutside(control);
+        for (int node = control; node >= 0 && node != end; node = NextPreOrder(node))
+        {
+            if (PartNumber(control, node) == part)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
+
+    RectF IControlHost.BoundsOf(int node, int part) =>
+        AnyPartIn(node, part) is >= 0 and int found ? PresentedRect(found) : default;
+
+    float IControlHost.NaturalWidthOf(int node, int part) =>
+        AnyPartIn(node, part) is >= 0 and int found ? NaturalWidth(found) : 0;
+
     // The part of a control the focus is on or in. The control itself can be one, a field with a popup, only while it
     // has the focus.
     private int? FocusedPartIn(int control)
@@ -624,7 +645,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         ControlAt(popup) != null || (_nodes[popup].ControlPopup && ControlAround(popup) >= 0);
 
     // A press on a control's part, which the control may take.
-    private bool PressControlPart(int node, double now)
+    private bool PressControlPart(int node, int clicks, double now)
     {
         int around = _nodes[node].HasInput ? ControlAround(node) : -1;
         if (around < 0 || _inputs[node].ClickPart is not { } part)
@@ -634,7 +655,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
         _now = now;
         LastCommands = 0;
-        if (!ControlAt(around)!.FirePress(this, around, part))
+        if (!ControlAt(around)!.FirePress(this, around, part, clicks))
         {
             return false;
         }

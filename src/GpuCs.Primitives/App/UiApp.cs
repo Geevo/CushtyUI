@@ -468,11 +468,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         tree.DragEnd();
         tree.FieldPointerUp();
-        if (tree.TableBoxRelease(out bool boxed, out TMsg boxedMessage) && boxed)
-        {
-            Dispatch(ui, boxedMessage);
-        }
-
+        tree.RowBoxRelease();
         tree.ScrollbarPointerUp(ui.Now);
         tree.EditorPointerUp();
         if (tree.DraggingElement)
@@ -1211,15 +1207,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     break;
                 }
 
-                // A table's selection box, which scrolls its rows at their top or bottom edge.
-                if (tree.TableBoxMove(platformEvent.X, platformEvent.Y, out bool boxed, out TMsg boxedMessage))
+                // A box over a list's rows, which scrolls them at their top or bottom edge.
+                if (tree.RowBoxMove(platformEvent.X, platformEvent.Y))
                 {
-                    if (boxed)
-                    {
-                        Dispatch(ui, boxedMessage);
-                    }
-
-                    if (tree.TableBoxAtEdge && double.IsPositiveInfinity(_autoScrollAt))
+                    if (tree.RowBoxAtEdge && double.IsPositiveInfinity(_autoScrollAt))
                     {
                         _autoScrollAt = ui.Now;
                         _lastAutoScroll = ui.Now - (1.0 / 60);
@@ -1235,22 +1226,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     {
                         _slidePending = true;
                         _slideMessage = dragMessage;
-                        if (_pacedInputStamp == 0)
-                        {
-                            _pacedInputStamp = platformEvent.Timestamp;
-                        }
-                    }
-
-                    break;
-                }
-
-                // And a held slider, paced like the thumb.
-                if (tree.SliderPointerMove(platformEvent.X, platformEvent.Y, out bool slid, out TMsg slideMessage))
-                {
-                    if (slid)
-                    {
-                        _slidePending = true;
-                        _slideMessage = slideMessage;
                         if (_pacedInputStamp == 0)
                         {
                             _pacedInputStamp = platformEvent.Timestamp;
@@ -1381,7 +1356,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
                     tree.PointerMove(hit, ui.Now);
                     // A stepper, a suggestion.
-                    if (tree.FieldPointerDown(hit, ui.Now))
+                    if (tree.FieldPointerDown(hit, ui.Now, platformEvent.Clicks))
                     {
                         break;
                     }
@@ -1403,8 +1378,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                         Dispatch(ui, doubleClick);
                     }
 
-                    // A press on a table's row (not a control in it) or under its rows, which may draw a box.
-                    if (tree.TableBoxPress(
+                    // A press on a list's row (not a control in it) or under its rows, which may draw a box.
+                    if (tree.RowBoxPress(
                         hit,
                         platformEvent.X,
                         platformEvent.Y,
@@ -1440,33 +1415,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                         if (tree.HeldHasClick)
                         {
                             tree.PointerDown(hit, ui.Now); // it can be clicked too
-                        }
-
-                        break;
-                    }
-
-                    if (platformEvent.Clicks >= 2
-                        && tree.ColumnEdgeDoubleClick(hit, out bool reset, out TMsg resetMessage))
-                    {
-                        if (reset)
-                        {
-                            Dispatch(ui, resetMessage);
-                        }
-
-                        break;
-                    }
-
-                    if (tree.SliderPointerDown(
-                        hit,
-                        platformEvent.X,
-                        platformEvent.Y,
-                        ui.Now,
-                        out bool changed,
-                        out TMsg changedMessage))
-                    {
-                        if (changed)
-                        {
-                            Dispatch(ui, changedMessage);
                         }
 
                         break;
@@ -1509,13 +1457,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
                 tree.DragEnd(); // forgets a press on a Draggable that never moved
                 tree.FieldPointerUp(); // a held stepper stops
-                if (tree.TableBoxRelease(out bool boxReleased, out TMsg releaseMessage))
+                if (tree.RowBoxRelease())
                 {
-                    if (boxReleased)
-                    {
-                        Dispatch(ui, releaseMessage);
-                    }
-
                     tree.PointerMove(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
                     break;
                 }
@@ -1562,17 +1505,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     }
 
                     tree.PointerMove(ui.HitTest(platformEvent.X, platformEvent.Y), ui.Now);
-                    break;
-                }
-
-                if (tree.SliderPointerUp())
-                {
-                    if (_slidePending) // the last position is delivered now, not a frame later
-                    {
-                        _slidePending = false;
-                        Dispatch(ui, _slideMessage);
-                    }
-
                     break;
                 }
 
@@ -2380,7 +2312,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             TMsg wheelMessage = default;
             bool more = Tree.MiddleScrolling ? Tree.MiddleScrollStep(elapsed, ui.Now)
                 : Tree.DragActive ? Tree.DragAutoScroll(elapsed, ui.Now)
-                : Tree.TableBoxing ? Tree.TableBoxAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage)
+                : Tree.RowBoxing ? Tree.RowBoxAutoScroll(elapsed, ui.Now)
                 : Tree.SelectionAutoScroll(elapsed, ui.Now, out deliver, out wheelMessage);
             _autoScrolled = more;
             _autoScrollAt = more ? ui.Now + (1.0 / 60) : double.PositiveInfinity;

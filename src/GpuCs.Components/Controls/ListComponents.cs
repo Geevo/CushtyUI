@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
 using GpuCs.Platform;
@@ -241,7 +242,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Clip()
-            .Part(ControlPart.Table, state)
+            .Tag(state)
             .Control(state, changed)
             .OnClose(FinalizeTable);
         if (!state.FitRows)
@@ -257,13 +258,14 @@ public static partial class UiComponents
             .Height(state.HeaderHeight)
             .Fill(theme.Surface)
             .Clip()
-            .Part(ControlPart.TableHeader))
+            .FollowSideways())
         {
             Container<TMsg> titles = ui.Row(id: 1, role: Role.TableRow)
                 .FillWidth()
                 .FillHeight()
                 .PadX(4)
-                .Part(ControlPart.ColumnTitles, state);
+                .ClickPart(state.TitlesPart)
+                .PinCells(state.PinsAtStart, state.PinsAtEnd);
             if (sideways)
             {
                 titles.MinWidth(state.TotalWidth + 8);
@@ -310,7 +312,8 @@ public static partial class UiComponents
             .Pad(4)
             .Virtualize(rows, rowHeight, state.Count)
             .Scrollbars()
-            .Part(ControlPart.TableBody, state)
+            .Tag(state) // its rows are asked for before an id chained on it is known
+            .MainPart()
             .ClickMessage(changed)
             .ForwardKeyTo(table)
             .ForwardLabelTo(table)
@@ -406,11 +409,15 @@ public static partial class UiComponents
             .Gap(4)
             .AlignItems(Align.Center)
             .Clip(pinned)
-            .Part(ControlPart.Header, state, column);
+            .ClickPart(TableState.TitlePart(column));
 
         if (definition.Sortable)
         {
-            cell.HoverFill(theme.Hover).PressedFill(theme.Pressed).OnClick(changed);
+            cell.HoverFill(theme.Hover)
+                .PressedFill(theme.Pressed)
+                .OnClick(changed)
+                .TabIndex(-1)
+                .FocusOnPress(false);
         }
 
         if (state.MovableColumns)
@@ -450,8 +457,9 @@ public static partial class UiComponents
                 .Pin(Align.End, Align.Start, state.CellPadding, 0)
                 .Size(6, state.HeaderHeight)
                 .Tooltip(edgeTip)
-                .Part(ControlPart.ColumnEdge, state, column)
-                .ClickMessage(changed))
+                .Cursor(PointerCursor.ResizeHorizontal)
+                .ClickPart(state.EdgePart(column))
+                .OnDrag(state.DragOfEdge(column), changed))
             {
                 ui.Box(id: 1).Absolute(5, 6).Size(1, state.HeaderHeight - 12).Fill(theme.Border);
             }
@@ -496,7 +504,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (ui.Parent.Part != ControlPart.TableBody)
+        if (ui.Parent.Tag is not TableState)
         {
             throw new InvalidOperationException("TableRow() goes inside a Table()'s using.");
         }
@@ -523,8 +531,11 @@ public static partial class UiComponents
             .Fill(fill)
             .Role(Role.TableRow, selected)
             .PreserveSelectionFill(filled)
-            .Part(ControlPart.TableRow, state, row)
-            .ClickPart(row);
+            .PinCells(state.PinsAtStart, state.PinsAtEnd)
+            .ClickPart(row)
+            .Tag(state)
+            .OnClose(SizeCells);
+        state.RowMade = row;
         if (state.Selectable)
         {
             item.HoverFill(filled ? theme.Selection : theme.Hover).OnClick(ui.ParentClick);
@@ -536,5 +547,105 @@ public static partial class UiComponents
         }
 
         return item;
+    }
+
+    // Closing a table row: its cells take their columns' widths, and are put in the order the columns are shown.
+    private static void SizeCells<TMsg>(Ui<TMsg> ui, Element<TMsg> row) where TMsg : struct
+    {
+        var state = (TableState)row.TagObject!;
+        bool focusRow = state.CellSelection && state.Selectable && state.RowMade == state.FocusRow;
+        int columns = state.Widths.Length;
+        Element<TMsg>[] cells = ArrayPool<Element<TMsg>>.Shared.Rent(columns);
+        int column = 0;
+        Element<TMsg>? next = row.FirstChild;
+        while (next is { } cell && column < columns)
+        {
+            SizeCell(state, cell, column);
+            if (focusRow && column == state.FocusColumn)
+            {
+                cell.Fill(ui.Theme.Selection)
+                    .Radius(MathF.Max(0, ui.Theme.Radius - 2))
+                    .Selected(true)
+                    .RingsForParent();
+            }
+
+            cells[column++] = cell;
+            next = cell.NextSibling;
+        }
+
+        ReadOnlySpan<int> order = state.ShownOrder;
+        if (column == columns && !IsInOrder(order))
+        {
+            for (int place = 1; place < columns; place++)
+            {
+                cells[order[place]].MoveAfter(cells[order[place - 1]]);
+            }
+        }
+
+        ArrayPool<Element<TMsg>>.Shared.Return(cells, clearArray: true);
+    }
+
+    private const long CellKeyBase = 0x3A_7AB1_E000_0000;
+
+    private static void SizeCell<TMsg>(TableState state, Element<TMsg> cell, int column) where TMsg : struct
+    {
+        if (!cell.HasId)
+        {
+            cell.Id(CellKeyBase + column);
+        }
+
+        cell.SizeForTableColumn(state, column).Clip();
+        if (!cell.HasPadding)
+        {
+            cell.PadX(state.CellPadding);
+        }
+
+        if (cell.HasText)
+        {
+            cell.Ellipsis().TextAlign(state.Columns[column].Align);
+        }
+
+        if (!cell.HasRole)
+        {
+            cell.Role(Role.TableCell);
+        }
+    }
+
+    private static bool IsInOrder(ReadOnlySpan<int> order)
+    {
+        for (int place = 0; place < order.Length; place++)
+        {
+            if (order[place] != place)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    extension<TMsg>(Ui<TMsg>) where TMsg : struct
+    {
+        /// <summary>
+        /// Height of a tree or table row, and of a table's header, in logical px.
+        /// </summary>
+        public static float ListRowHeight => TableState.StandardRowHeight;
+    }
+
+    extension<TMsg>(Element<TMsg> element) where TMsg : struct
+    {
+        /// <summary>Applies the table column's width, grow weight and shrink-to-fit rule to this element.</summary>
+        public Element<TMsg> SizeForTableColumn(TableState state, int column)
+        {
+            TableColumn definition = state.Columns[column];
+            float width = state.Widths[column];
+            element.Width(width).Grow(definition.Share);
+            if (!state.ScrollSideways)
+            {
+                element.Shrink().MinWidth(MathF.Min(definition.MinWidth, width));
+            }
+
+            return element;
+        }
     }
 }

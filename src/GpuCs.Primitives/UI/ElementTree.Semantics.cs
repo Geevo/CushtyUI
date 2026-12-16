@@ -121,7 +121,7 @@ public sealed partial class ElementTree<TMsg>
                 return true;
             }
 
-            PrepareClick(node, byKey: true);
+            ClickControlPart(node, byKey: true);
             message = Click(node);
             deliver = ClickSends;
             return true;

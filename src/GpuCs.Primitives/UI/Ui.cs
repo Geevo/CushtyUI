@@ -106,6 +106,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
     public bool ControlPopup;       // ControlPopup(): the control round it opens and closes it
+    public bool RingsForParent;     // RingsForParent(): shows the focus ring of the row it's in
     public bool RovingStart;        // RovingStart(): where Tab enters the group it's in
     public bool DismissOnScrim;     // DismissOnScrim(): a press on a dialog's scrim sends its OnDismiss
     public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide
@@ -152,7 +153,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
     public byte Level;              // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
-    public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
+    public object? Control;         // that control's state, or a Tag; Click holds its message
     public int LayoutVersion;       // Layout(): the state's as it was described with (a change re-lays it out)
     public int Handlers;            // its clicks, drops and other messages: index + 1 in Ui.Handlers (0 = none)
     public int Input;               // its input states and screen-reader values: index + 1 in Ui.Inputs (0 = none)
@@ -2090,11 +2091,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             onClose(this, new Element<TMsg>(this, top));
         }
 
-        if (Items[top].Part == ControlPart.TableRow)
-        {
-            SizeCells(top);
-        }
-
         int labelTarget = Items[top].LabelTo - 1;
         if (labelTarget >= 0)
         {
@@ -2290,6 +2286,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Grow(float weight = 1)
     {
         Desc.Layout.Grow = weight;
+        Desc.Layout.GrowFromZero = false;
         return this;
     }
 
@@ -3303,6 +3300,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>What <see cref="Tag"/> put on this element, or null.</summary>
     public object? TagObject => Desc.Control;
 
+    /// <summary>Whether it has been given an <c>Id</c>.</summary>
+    public bool HasId => Desc.HasKey;
+
+    /// <summary>Whether it has been given a role, or is an element that has one.</summary>
+    public bool HasRole => Desc.Role != UI.Role.None;
+
+    /// <summary>Whether it is a text.</summary>
+    public bool HasText => Desc.HasText;
+
+    /// <summary>Whether it has padding on any side.</summary>
+    public bool HasPadding => Desc.Layout.Padding != default;
+
     /// <summary>The first element made in this one so far, or null.</summary>
     public Element<TMsg>? FirstChild => At(Desc.FirstChild);
 
@@ -3472,6 +3481,28 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Clip()
     {
         Desc.Layout.Clip = true;
+        return this;
+    }
+
+    /// <summary>
+    /// What's in this element goes sideways with the scroller beside it, in what they're both in, as a table's titles
+    /// with its rows.
+    /// </summary>
+    public Element<TMsg> FollowSideways(bool follow = true)
+    {
+        Desc.Layout.FollowsSideways = follow;
+        return this;
+    }
+
+    /// <summary>
+    /// The first <paramref name="start"/> of this row's children and the last <paramref name="end"/> stay put as the
+    /// list it's a row of scrolls sideways, or the scroller that moves what it's in (<see cref="FollowSideways"/>), and
+    /// the others go under them: a spreadsheet's frozen columns.
+    /// </summary>
+    public Element<TMsg> PinCells(int start, int end = 0)
+    {
+        Desc.Layout.PinnedAtStart = (byte)Math.Clamp(start, 0, byte.MaxValue);
+        Desc.Layout.PinnedAtEnd = (byte)Math.Clamp(end, 0, byte.MaxValue);
         return this;
     }
 
@@ -3765,6 +3796,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> RingsFocus(bool on = true)
     {
         Desc.RingsFocus = on;
+        return this;
+    }
+
+    /// <summary>
+    /// Shows the focus ring of the list's row it is in (<see cref="RowsState"/>) in the row's place, as the cell chosen
+    /// in a table does.
+    /// </summary>
+    public Element<TMsg> RingsForParent(bool on = true)
+    {
+        Desc.RingsForParent = on;
         return this;
     }
 

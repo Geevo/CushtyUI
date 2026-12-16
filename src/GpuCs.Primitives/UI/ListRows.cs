@@ -3,7 +3,7 @@ namespace GpuCs.UI;
 /// <summary>
 /// The rows of a <c>Virtualize(rows, edges)</c> list whose rows are not all one height: chat messages, a feed, a log
 /// with wrapped lines. Each row is laid out at its own height, measured when it is first realised and taken as
-/// <see cref="Estimate"/> until then. The app owns it, like a <see cref="TableState"/>, and says here when rows come
+/// <see cref="Estimate"/> until then. The app owns it, like a table's state, and says here when rows come
 /// and go (<see cref="Add"/>, <see cref="Insert"/>, <see cref="Remove"/>, <see cref="Reset"/>), so the measured
 /// heights stay with their rows.
 /// <para>

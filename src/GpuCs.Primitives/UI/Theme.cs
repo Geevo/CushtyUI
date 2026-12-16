@@ -84,7 +84,7 @@ public sealed record Theme
     public ColorF Hover { get; init; }
     public ColorF Pressed { get; init; }
 
-    /// <summary>Laid over every other row of a striped table (<see cref="TableState.Striped"/>).</summary>
+    /// <summary>Laid over every other row of a striped table.</summary>
     public ColorF Stripe { get; init; }
 
     /// <summary>

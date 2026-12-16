@@ -23,10 +23,9 @@ public sealed partial class ElementTree<TMsg>
 
     private int TabIndexOf(int node) => _nodes[node].HasInput ? _inputs[node].TabIndex : 0;
 
-    // The pointer holds something that follows it: an OnDrag element, a column edge or colour square, a drag and drop.
-    // An element the pointer moves as it goes (an OnDrag, a column edge, a colour square): what it changes follows
-    // the pointer, so it is placed at once. A drag and drop is not one: only its preview follows the pointer.
-    private bool PointerHolds => _held >= 0 || _sliding >= 0;
+    // An element the pointer moves as it goes (an OnDrag): what it changes follows the pointer, so it's placed at once.
+    // A drag and drop is not one: only its preview follows the pointer.
+    private bool PointerHolds => _held >= 0;
 
     /// <summary>True while an element with <c>OnDrag</c> holds the pointer.</summary>
     public bool DraggingElement => _held >= 0;
@@ -572,24 +571,6 @@ public sealed partial class ElementTree<TMsg>
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             if (_nodes[child].MainPart)
-            {
-                return child;
-            }
-        }
-
-        ControlPart inner = _nodes[node].Part switch
-        {
-            ControlPart.Table => ControlPart.TableBody,
-            _ => ControlPart.None,
-        };
-        if (inner == ControlPart.None)
-        {
-            return node;
-        }
-
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if (_nodes[child].Part == inner)
             {
                 return child;
             }

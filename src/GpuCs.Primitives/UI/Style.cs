@@ -203,6 +203,20 @@ public record struct LayoutStyle
     /// of it. Set by <c>Scrollbars(gutter: true)</c>.
     /// </summary>
     public bool ScrollbarGutter;
+    /// <summary>
+    /// Goes sideways with the scroller beside it, as a table's titles with its rows. Set by <c>FollowSideways()</c>.
+    /// </summary>
+    public bool FollowsSideways;
+    /// <summary>
+    /// How many of a row's children, the first ones, stay put as what the row is in scrolls sideways, the others going
+    /// under them. Set by <c>PinCells</c>.
+    /// </summary>
+    public byte PinnedAtStart;
+    /// <summary>How many of them, the last ones, stay put at the end.</summary>
+    public byte PinnedAtEnd;
+
+    internal readonly bool PinsCells => PinnedAtStart + PinnedAtEnd > 0;
+
     /// <summary>Scrolled to the bottom, a scroll container stays there as its content grows (a chat, a log).</summary>
     public bool StickToEnd;
     /// <summary>A grid: children are placed in cells of its column and row tracks instead of in a line.</summary>

@@ -52,6 +52,59 @@ public abstract class RowsState : ControlState
 
     internal bool WantsTyping => TakesTyping;
 
+    /// <summary>
+    /// Whether a press on a row, but not on a control in it, or under the rows, that moves on draws a box over the rows
+    /// to select those it spans, which scroll at their top and bottom edge: <see cref="OnBox"/>. A press with Shift, a
+    /// double click and a row that is dragged itself draw none.
+    /// </summary>
+    protected virtual bool DrawsBox => false;
+
+    internal bool BoxesRows => DrawsBox;
+
+    /// <summary>A box is being drawn over the rows.</summary>
+    protected bool IsBoxing { get; private set; }
+
+    /// <summary>The box being drawn, in the control's element, as much of it as is over the rows.</summary>
+    protected RectF Box { get; private set; }
+
+    /// <summary>
+    /// A press that may draw a box, before <see cref="OnRowPress"/> if it's on a row: the rows selected now are those
+    /// a box with Ctrl adds to.
+    /// </summary>
+    protected virtual void OnBoxPress(bool onRow, KeyModifiers modifiers)
+    {
+    }
+
+    /// <summary>
+    /// The pointer moved with a box, or its rows under it, which spans the rows from <paramref name="first"/> to
+    /// <paramref name="last"/>, none when the last is before the first; <paramref name="up"/> when the pointer is above
+    /// where it began. <see cref="Box"/> is where to draw it. The focus goes with <see cref="CurrentRow"/>.
+    /// </summary>
+    protected virtual void OnBox(int first, int last, bool up)
+    {
+    }
+
+    /// <summary>
+    /// The box was let go, or with <paramref name="cancelled"/> given up: the control turned off, a dialog opened.
+    /// </summary>
+    protected virtual void OnBoxEnd(bool cancelled)
+    {
+    }
+
+    /// <summary>
+    /// After a render and as the rows scroll: those on screen reach down to just before <paramref name="end"/>,
+    /// counting only what shows of a list itself partly out of sight. A list near its last row asks for more here.
+    /// </summary>
+    protected virtual void OnRowsShown(int end)
+    {
+    }
+
+    /// <summary>
+    /// From a hook: how wide the widest of the elements at a place in the rows built, counted from 0, would be to show
+    /// all that's in it on one line: a column fitted to what it shows.
+    /// </summary>
+    protected float WidestCell(int place) => Host?.WidestCell(Node, place) ?? 0;
+
     /// <summary>What a row starts with, for <see cref="RowTyped"/> to find it by.</summary>
     protected virtual string? TextOfRow(int row) => null;
 
@@ -137,6 +190,50 @@ public abstract class RowsState : ControlState
         }
 
         return null;
+    }
+
+    internal void FireBoxPress(IControlHost host, int node, bool onRow, KeyModifiers modifiers)
+    {
+        Begin(host, node);
+        OnBoxPress(onRow, modifiers);
+        End();
+    }
+
+    internal void FireBox(IControlHost host, int node, RectF box, int first, int last, bool up, bool ends)
+    {
+        Begin(host, node);
+        if (!IsBoxing || Box != box)
+        {
+            Box = box;
+            IsBoxing = true;
+            Redraw();
+        }
+
+        OnBox(first, last, up);
+        if (ends)
+        {
+            IsBoxing = false;
+            Redraw();
+            OnBoxEnd(cancelled: false);
+        }
+
+        End();
+    }
+
+    internal void FireBoxCancel(IControlHost host, int node)
+    {
+        Begin(host, node);
+        IsBoxing = false;
+        Redraw();
+        OnBoxEnd(cancelled: true);
+        End();
+    }
+
+    internal void FireRowsShown(IControlHost host, int node, int end)
+    {
+        Begin(host, node);
+        OnRowsShown(end);
+        End();
     }
 
     internal bool FireRowPress(IControlHost host, int node, int row, int cell, int clicks, KeyModifiers modifiers)

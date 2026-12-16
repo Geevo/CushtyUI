@@ -12,13 +12,9 @@ public class PrimitivesHoldNoComponentsTests
 {
     private const string Primitives = "src/GpuCs.Primitives";
 
-    private static readonly string[] PartsLeft =
-    [
-        "Table", "TableBody", "Header", "ColumnEdge", "TableRow", "TableHeader", "RichText", "RichBlock", "RichLink",
-        "ColumnTitles", "ActiveCell",
-    ];
+    private static readonly string[] PartsLeft = ["RichText", "RichBlock", "RichLink"];
 
-    private static readonly string[] StatesLeft = ["TableState"];
+    private static readonly string[] StatesLeft = [];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
     private static readonly string[] GeneralStates =

@@ -1004,6 +1004,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.FollowSideways(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> FollowSideways(bool follow = true)
+    {
+        _element.FollowSideways(follow);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PinCells(int, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PinCells(int start, int end = 0)
+    {
+        _element.PinCells(start, end);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Scroll(ScrollMode)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Scroll(ScrollMode mode = ScrollMode.Vertical)
@@ -1179,6 +1195,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> RingsFocus(bool on = true)
     {
         _element.RingsFocus(on);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.RingsForParent(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RingsForParent(bool on = true)
+    {
+        _element.RingsForParent(on);
         return this;
     }
 
@@ -1857,14 +1881,6 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Description(string description)
     {
         _element.Description(description);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.SizeForTableColumn(TableState, int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> SizeForTableColumn(TableState state, int column)
-    {
-        _element.SizeForTableColumn(state, column);
         return this;
     }
 

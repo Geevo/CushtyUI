@@ -15,7 +15,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 string[] sources =
 [
     "src/GpuCs.Primitives/UI/Ui.cs",
-    "src/GpuCs.Primitives/UI/Ui.Lists.cs",
     "src/GpuCs.Primitives/UI/Element.Shorthands.cs",
     "src/GpuCs.Primitives/UI/Element.Optional.g.cs",
 ];

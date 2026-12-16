@@ -76,12 +76,12 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    // The cell of a row that the keyboard is on, in a table that selects cells, or -1.
-    private int ActiveCellOf(int row)
+    // What in a row shows the focus ring for it, or -1.
+    private int RingCellOf(int row)
     {
         for (int child = _nodes[row].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_nodes[child].Alive && _nodes[child].Part == ControlPart.ActiveCell)
+            if (_nodes[child].Alive && _nodes[child].RingsForParent)
             {
                 return child;
             }
@@ -159,24 +159,21 @@ public sealed partial class ElementTree<TMsg>
         SyncPaint(row, interaction: false);
     }
 
-    // The cell the ring went round last, in a table that selects cells.
+    // The cell the ring went round last, in a list whose rows have one that shows it for them.
     private int _ringedCell = -1;
 
-    // After an update, in a table that selects cells: a key focuses a row before the render that chooses its cell, so
-    // the row took the ring meanwhile; once the row has its cell, the ring is repainted onto it.
+    // After an update: a key focuses a row before the render that says which of its cells shows the ring, so the row
+    // took the ring meanwhile; once it has its cell, the ring is repainted onto it.
     private void RingChosenCell()
     {
-        bool cells = _focused >= 0
-            && _nodes[_focused].Part == ControlPart.TableRow
-            && _controls[_focused] is TableState { CellSelection: true };
-        int cell = cells ? ActiveCellOf(_focused) : -1;
+        int cell = _focused >= 0 && IsListRow(_focused) ? RingCellOf(_focused) : -1;
         if (cell == _ringedCell)
         {
             return;
         }
 
         _ringedCell = cell;
-        if (cells)
+        if (_focused >= 0)
         {
             SyncPaint(_focused, interaction: false);
         }
@@ -321,118 +318,14 @@ public sealed partial class ElementTree<TMsg>
         return list >= 0 && !_nodes[list].Disabled && RowsAt(list)!.WantsTyping ? list : -1;
     }
 
-    // Before a click's message: the control round it hears which part it was, and a sortable column's title sorts by
-    // it, or the other way if it is the sorted one.
-    private void PrepareClick(int node, bool byKey)
-    {
-        ClickControlPart(node, byKey);
-        if (_nodes[node].Part != ControlPart.Header || _controls[node] is not TableState table)
-        {
-            return;
-        }
-
-        int column = _nodes[node].OptionIndex;
-        if (table.SortColumn == column)
-        {
-            table.SortDescending = !table.SortDescending;
-        }
-        else
-        {
-            table.SortColumn = column;
-            table.SortDescending = false;
-        }
-
-        table.Ask(TableAction.Sort, column);
-    }
-
-    /// <summary>
-    /// The second press of a double click on a table's column edge: the column fits what it shows, its title and its
-    /// cells in the rows on screen, or with <see cref="EdgeDoubleClick.Reset"/> takes back the width it was made with,
-    /// as <see cref="TableAction.Resize"/>. True if the press was on an edge;
-    /// <paramref name="changed"/> and its message if the width was another.
-    /// </summary>
-    public bool ColumnEdgeDoubleClick(int hitVisualId, out bool changed, out TMsg message)
-    {
-        changed = false;
-        message = default;
-        int node = HandleAbove(NodeOf(hitVisualId));
-        if (node < 0 || _nodes[node].Part != ControlPart.ColumnEdge || _controls[node] is not TableState table)
-        {
-            return false;
-        }
-
-        int column = _nodes[node].OptionIndex;
-        if ((uint)column >= (uint)table.Widths.Length)
-        {
-            return false;
-        }
-
-        float wanted = table.EdgeDoubleClick == EdgeDoubleClick.Reset
-            ? table.Columns[column].Width
-            : FitColumn(node, table, column);
-        float width = MathF.Max(table.Columns[column].MinWidth, wanted);
-        if (width != table.Widths[column])
-        {
-            table.Widths[column] = width;
-            table.Ask(TableAction.Resize, column);
-            message = _clicks[node];
-            changed = true;
-        }
-
-        return true;
-    }
-
-    // The widest a column's title or its cells in the rows built ask for, up to MaxFitWidth.
-    private float FitColumn(int edge, TableState table, int column)
-    {
-        const float MaxFitWidth = 1000;
-        int title = _nodes[edge].Parent;
-        float widest = NaturalWidth(title);
-        int place = table.ShownOrder.IndexOf(column);
-        int titles = _nodes[title].Parent;
-        int header = titles >= 0 ? _nodes[titles].Parent : -1;
-        int tableNode = header >= 0 ? _nodes[header].Parent : -1;
-        for (int part = tableNode >= 0 ? _nodes[tableNode].FirstChild : -1;
-             part >= 0;
-             part = _nodes[part].NextSibling)
-        {
-            if (_nodes[part].Part == ControlPart.TableBody)
-            {
-                widest = MathF.Max(widest, WidestCell(part, place, depth: 0));
-            }
-        }
-
-        return MathF.Ceiling(MathF.Min(widest, MaxFitWidth));
-    }
-
-    // The widest cell at this place in the rows under a table's body (a virtual list may hold them a level down).
-    private float WidestCell(int parent, int place, int depth)
+    // The widest element at this place in the rows built.
+    float IControlHost.WidestCell(int node, int place)
     {
         float widest = 0;
-        for (int child = _nodes[parent].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        int list = VirtualListIn(node);
+        for (int row = list >= 0 ? _nodes[list].FirstChild : -1; row >= 0; row = _nodes[row].NextSibling)
         {
-            if (!_nodes[child].Alive)
-            {
-                continue;
-            }
-
-            if (_nodes[child].Part != ControlPart.TableRow)
-            {
-                if (depth < 2)
-                {
-                    widest = MathF.Max(widest, WidestCell(child, place, depth + 1));
-                }
-
-                continue;
-            }
-
-            int cell = _nodes[child].FirstChild;
-            for (int skip = 0; skip < place && cell >= 0; skip++)
-            {
-                cell = _nodes[cell].NextSibling;
-            }
-
-            if (cell >= 0)
+            if (_nodes[row].Alive && IsListRow(row) && CellAt(row, place) is >= 0 and int cell)
             {
                 widest = MathF.Max(widest, NaturalWidth(cell));
             }
@@ -478,45 +371,4 @@ public sealed partial class ElementTree<TMsg>
 
         return content + node.Layout.Padding.Horizontal;
     }
-
-    // A held column edge: the column's right edge follows the pointer.
-    private bool DragColumnEdge(int node, float x, bool press)
-    {
-        if (_controls[node] is not TableState table)
-        {
-            return false;
-        }
-
-        int column = _nodes[node].OptionIndex;
-        if ((uint)column >= (uint)table.Widths.Length)
-        {
-            return false;
-        }
-
-        if (press)
-        {
-            // From the width and the pointer at the press: a column whose left edge moves as it widens (one left of
-            // it grows to fill the table) would otherwise measure from a further edge each move and run away.
-            int cell = _nodes[node].Parent;
-            RectF box = Snapshot != null && Snapshot.TryGetBounds(cell + 1, out RectF presented)
-                ? presented
-                : _nodes[cell].SentRect;
-            _edgePressX = x;
-            _edgePressWidth = box.Width;
-            return false;
-        }
-
-        float width = MathF.Round(MathF.Max(table.Columns[column].MinWidth, _edgePressWidth + x - _edgePressX));
-        if (width == table.Widths[column])
-        {
-            return false;
-        }
-
-        table.Widths[column] = width;
-        table.Ask(TableAction.Resize, column);
-        return true;
-    }
-
-    private float _edgePressX; // where the pointer pressed a column's edge
-    private float _edgePressWidth; // and the column's width then
 }
