@@ -25,6 +25,12 @@ public static partial class UiComponents
         VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(2, LineCap.Round, LineJoin.Round);
 
     private const string NoticeTextKey = "gpu-cs.notice.text";
+
+    // What a child of an accordion, a banner of the page's own words and a banner's close button are known by.
+    private static readonly object AccordionTag = new();
+    private static readonly object OwnWordsTag = new();
+    private static readonly object NoticeCloseTag = new();
+
     private const float ToastWidth = 360;    // less when the window is narrower
     private const float ToastShadowRoom = 10;
     private const float ToastMargin = 6;     // and the slots' room for their shadows: the cards end 16 px from an edge
@@ -57,7 +63,7 @@ public static partial class UiComponents
     {
         Theme theme = ui.Theme;
         OpenContainer parent = ui.Parent;
-        bool inAccordion = parent.Part == ControlPart.Accordion;
+        bool inAccordion = ReferenceEquals(parent.Tag, AccordionTag);
         // In an accordion, a rule between sections.
         if (inAccordion && parent.ChildCount > 0)
         {
@@ -67,8 +73,7 @@ public static partial class UiComponents
         Element<TMsg> outer = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
             .FillWidth()
-            .Animate(theme.Spring)
-            .Part(ControlPart.Expander);
+            .Animate(theme.Spring);
         ui.Open(outer); // closed with the body, when the app's using on it is disposed
 
         Element<TMsg> header = ui.Box(id: "gpu-cs.expander.header")
@@ -81,7 +86,7 @@ public static partial class UiComponents
             .PressedFill(theme.Pressed)
             .OnClick(toggle)
             .Role(Role.Button)
-            .Part(ControlPart.ExpanderHeader)
+            .MainPart()
             .Expanded(open);
         if (!inAccordion)
         {
@@ -108,7 +113,6 @@ public static partial class UiComponents
             .FillWidth()
             .Gap(8)
             .Pad(new Edges(inAccordion ? 36 : 32, 4, inAccordion ? 12 : 8, inAccordion ? 12 : 8))
-            .Part(ControlPart.ExpanderBody)
             .ForwardKeyTo(outer)
             .ClosesOuter(outer);
         return body;
@@ -133,7 +137,7 @@ public static partial class UiComponents
             .Clip()
             .Animate(theme.Spring)
             .Fill(theme.Surface)
-            .Part(ControlPart.Accordion);
+            .Tag(AccordionTag);
     }
 
     private static Element<TMsg> BannerCore<TMsg>(
@@ -212,8 +216,12 @@ public static partial class UiComponents
             .Fill(NoticeFill(ui, kind))
             .Border(1, color with { A = 0.45f })
             .Role(kind == NoticeKind.Error ? Role.Alert : Role.Status)
-            .Part(ControlPart.Banner);
-        if (!ownWords)
+            .OnClose(FinalizeBanner);
+        if (ownWords)
+        {
+            banner.Tag(OwnWordsTag);
+        }
+        else
         {
             banner.LabelledBy(NoticeTextKey);
         }
@@ -228,11 +236,41 @@ public static partial class UiComponents
 
             if (hasClose)
             {
-                CloseButton(ui, close).Id(NoticeCloseKey);
+                CloseButton(ui, close).Id(NoticeCloseKey).Tag(NoticeCloseTag);
             }
         }
 
         return banner;
+    }
+
+    // The close button goes after the actions the page added, and in a banner of the page's own words, the first thing
+    // the page put in it names the banner and takes the room the actions leave.
+    private static void FinalizeBanner<TMsg>(Ui<TMsg> ui, Element<TMsg> banner) where TMsg : struct
+    {
+        Element<TMsg>? close = null;
+        Element<TMsg>? last = null;
+        for (Element<TMsg>? child = banner.FirstChild; child != null; child = child.Value.NextSibling)
+        {
+            last = child;
+            if (ReferenceEquals(child.Value.TagObject, NoticeCloseTag))
+            {
+                close = child;
+            }
+        }
+
+        if (close is { } button && last is { } end)
+        {
+            button.MoveAfter(end);
+        }
+
+        Element<TMsg>? words = banner.FirstChild?.NextSibling; // after the icon
+        bool pagesWords = ReferenceEquals(banner.TagObject, OwnWordsTag)
+            && words != null
+            && !ReferenceEquals(words.Value.TagObject, NoticeCloseTag);
+        if (pagesWords)
+        {
+            words!.Value.GrowUnlessSized().NamesParent();
+        }
     }
 
     private static Element<TMsg> CloseButton<TMsg>(Ui<TMsg> ui, TMsg close) where TMsg : struct
@@ -244,8 +282,7 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .PressedFill(theme.Pressed)
-            .OnClick(close)
-            .Part(ControlPart.BannerClose);
+            .OnClick(close);
         using (ui.Open(button))
         {
             ui.Icon(CloseIcon).Size(16, 16).TextColor(theme.MutedText);
@@ -349,7 +386,6 @@ public static partial class UiComponents
 
                 CloseButton(ui, changed)
                     .Id(NoticeCloseKey)
-                    .Part(ControlPart.None)
                     .ClickPart(ToastState.ClosePart(toast.Id));
             }
         }

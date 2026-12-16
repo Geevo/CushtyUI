@@ -142,7 +142,7 @@ public static partial class UiComponents
         ArgumentNullException.ThrowIfNull(suggestions);
         Element<TMsg> box = FieldBox(ui, ControlPart.Combo, callerFile, callerLine, callerMember)
             .Role(Role.ComboBox)
-            .Control(state);
+            .Tag(state);
         using (ui.Open(box))
         {
             FieldText(ui, state.Editor, placeholder, false, state, changed).Id(1);
@@ -254,7 +254,7 @@ public static partial class UiComponents
             .AlignItems(Align.Center)
             .WrapItems()
             .Role(Role.ComboBox)
-            .Control(state);
+            .Tag(state);
         using (ui.Open(box))
         {
             for (int i = 0; i < state.Chips.Count; i++)
@@ -298,7 +298,7 @@ public static partial class UiComponents
                 .Pad(4)
                 .Virtualize(suggestions.Count, ComboRowHeight)
                 .Scrollbars()
-                .Control(state);
+                .Tag(state);
             using (list)
             {
                 ReadOnlySpan<char> typed = state.Editor.Text.Trim();
@@ -488,7 +488,7 @@ public static partial class UiComponents
                 .Height(shown * rowHeight)
                 .Virtualize(shownCommands.Length, rowHeight)
                 .Scrollbars(gutter: scrolls)
-                .Control(combo);
+                .Tag(combo);
             using (list)
             {
                 ReadOnlySpan<char> query = state.Query.Text.Trim();

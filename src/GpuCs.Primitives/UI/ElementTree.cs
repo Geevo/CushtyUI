@@ -297,6 +297,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public WindowPart WindowPart;   // WindowDrag() or a caption button
         public DragAxis DragAxis;
         public bool DropGap;
+        public bool MainPart;           // what it's in is focused and scrolled through it
+        public bool NamesParent;        // its words name what it's in
         public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
         public long Payload;
         public bool HasDrop;
@@ -1188,6 +1190,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _selects[index] = desc.Select;
             _controls[index] = desc.Control;
             node.Part = desc.Part;
+            node.MainPart = desc.MainPart;
+            node.NamesParent = desc.NamesParent;
             node.Level = desc.Level;
             if (desc.Part == ControlPart.RichText)
             {

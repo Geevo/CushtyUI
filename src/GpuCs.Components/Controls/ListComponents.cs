@@ -172,7 +172,7 @@ public static partial class UiComponents
 
     private static void FinalizeTableBody<TMsg>(Ui<TMsg> ui, Element<TMsg> body) where TMsg : struct
     {
-        if (body.ControlObject is TableState { Loading: true } state && body.IsVirtualPast(state.Count))
+        if (body.TagObject is TableState { Loading: true } state && body.IsVirtualPast(state.Count))
         {
             using (ui.Row(id: "gpu-cs.table.loading", role: Role.Status)
                 .FillWidth()
@@ -194,7 +194,7 @@ public static partial class UiComponents
 
     private static void FinalizeTable<TMsg>(Ui<TMsg> ui, Element<TMsg> table) where TMsg : struct
     {
-        if (table.ControlObject is not TableState state)
+        if (table.TagObject is not TableState state)
         {
             return;
         }

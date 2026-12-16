@@ -16,10 +16,9 @@ public class PrimitivesHoldNoComponentsTests
     [
         "Split", "Divider", "Tree", "TreeRow", "TreeChevron", "Table", "TableBody", "Header", "ColumnEdge", "TableRow",
         "TableHeader", "NumberField", "PasswordBox", "FieldText", "StepUp", "StepDown", "Reveal", "DateField",
-        "ColorField", "FieldPopup", "CalGrid", "CalDay", "CalPrev", "CalNext", "ColorPad", "Expander",
-        "ExpanderHeader", "ExpanderBody", "Accordion", "Banner", "BannerClose", "Combo", "ComboList", "ComboOption",
-        "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock", "RichLink", "Field", "ColumnTitles", "ActiveCell",
-        "SearchBox",
+        "ColorField", "FieldPopup", "CalGrid", "CalDay", "CalPrev", "CalNext", "ColorPad", "Combo", "ComboList",
+        "ComboOption", "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock", "RichLink", "Field", "ColumnTitles",
+        "ActiveCell", "SearchBox",
     ];
 
     private static readonly string[] SelectPartsLeft = ["Button", "List", "Option"];

@@ -91,8 +91,8 @@ public readonly partial struct Container<TMsg> : IDisposable where TMsg : struct
     /// </summary>
     public VirtualWindow RowsNearView(ReadOnlySpan<long> keys) => _element.Owner.RowsNearView(_element.Index, keys);
 
-    /// <inheritdoc cref="Element{TMsg}.ControlObject"/>
-    public object? ControlObject => _element.ControlObject;
+    /// <inheritdoc cref="Element{TMsg}.TagObject"/>
+    public object? TagObject => _element.TagObject;
 
     /// <inheritdoc cref="Element{TMsg}.IsVirtualPast(int)"/>
     public bool IsVirtualPast(int count) => _element.IsVirtualPast(count);

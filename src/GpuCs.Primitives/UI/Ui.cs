@@ -23,6 +23,9 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int LabelTo;         // 1 + the element that receives this element's accessible label on close
     public int CloseOuter;      // 1 + the outermost ancestor scope owned by this element and popped when it closes
     public Action<Ui<TMsg>, Element<TMsg>>? OnClose; // static finalizer invoked while this scope is still open
+    public Action<Ui<TMsg>, Element<TMsg>>? OnCloseToo; // a second one, the page's on a control with its own: first
+    public bool MainPart;       // MainPart(): stands for what it's in when that is focused or scrolled by its id
+    public bool NamesParent;    // NamesParent(): its words name what it's in
     public int TextTo;          // 1 + the label a text setting on this one goes to: an icon button's, a row of no text
     public int IconTo;          // 1 + the icon that takes its text colour too
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
@@ -1065,6 +1068,48 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return false;
     }
 
+    internal void MoveAfter(int moved, int sibling)
+    {
+        if (moved == sibling || Items[sibling].NextSibling == moved)
+        {
+            return;
+        }
+
+        ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+        int before = -1;
+        for (int child = parent.FirstChild; child >= 0 && child != moved; child = Items[child].NextSibling)
+        {
+            before = child;
+        }
+
+        if (before < 0 && parent.FirstChild != moved)
+        {
+            throw new InvalidOperationException("MoveAfter() orders the children of the element that is open.");
+        }
+
+        int after = Items[moved].NextSibling;
+        if (before >= 0)
+        {
+            Items[before].NextSibling = after;
+        }
+        else
+        {
+            parent.FirstChild = after;
+        }
+
+        if (after < 0)
+        {
+            parent.LastChild = before;
+        }
+
+        Items[moved].NextSibling = Items[sibling].NextSibling;
+        Items[sibling].NextSibling = moved;
+        if (parent.LastChild == sibling)
+        {
+            parent.LastChild = moved;
+        }
+    }
+
     /// <summary>
     /// What the innermost open container is, for a control that adapts to the one it is described in (a tab in a
     /// sidebar, the first segment adding the track's pill).
@@ -1082,7 +1127,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             float? fixedHeight = parent.Layout.Height.Kind == SizeKind.Fixed ? parent.Layout.Height.Value : null;
             return new OpenContainer(
                 parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.TabLook, parent.AccentPill,
-                fixedHeight, parent.Part);
+                fixedHeight, parent.Part, parent.Control);
         }
     }
 
@@ -2116,6 +2161,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         int top = _stack[_depth - 1];
+        if (Items[top].OnCloseToo is { } onCloseToo)
+        {
+            onCloseToo(this, new Element<TMsg>(this, top));
+        }
+
         if (Items[top].OnClose is { } onClose)
         {
             onClose(this, new Element<TMsg>(this, top));
@@ -2125,10 +2175,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         if (part == ControlPart.Split)
         {
             AddDivider(top); // while it is still open
-        }
-        else if (part == ControlPart.Banner)
-        {
-            CloseBanner(top);
         }
         else if (part == ControlPart.TableRow)
         {
@@ -3109,10 +3155,45 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Attaches a stateful control object to this element for tree-driven scrolling and focus.</summary>
-    public Element<TMsg> Control(object? control)
+    /// <summary>
+    /// An object a control puts on an element of its own to know it by while the window is described: read back from
+    /// the element (<see cref="TagObject"/>) or, by what is made in it, from <see cref="Ui{TMsg}.Parent"/>.
+    /// </summary>
+    public Element<TMsg> Tag(object? tag)
     {
-        Desc.Control = control;
+        Desc.Control = tag;
+        return this;
+    }
+
+    /// <summary>
+    /// This element stands for the control it is directly in: focusing or scrolling to the control by its id goes to
+    /// this, as an expander's header or the text in a field's box.
+    /// </summary>
+    public Element<TMsg> MainPart()
+    {
+        Desc.MainPart = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The words in this element name the one it is directly in to a screen reader, unless that has a name of its own.
+    /// </summary>
+    public Element<TMsg> NamesParent()
+    {
+        Desc.NamesParent = true;
+        return this;
+    }
+
+    /// <summary>Grows as <c>Grow()</c>, unless the element was given a width or a share of the room already.</summary>
+    public Element<TMsg> GrowUnlessSized()
+    {
+        ref LayoutStyle layout = ref Desc.Layout;
+        if (layout.Grow == 0 && layout.Width.Kind == SizeKind.Auto)
+        {
+            layout.Grow = 1;
+            layout.Shrink = true;
+        }
+
         return this;
     }
 
@@ -3262,17 +3343,46 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// Runs <paramref name="finalize"/> while this element's scope is still open, right before it closes. Pass a
-    /// static method group to avoid per-frame allocations.
+    /// Runs <paramref name="finalize"/> while this element's scope is still open, right before it closes: a control
+    /// adds to what the page put in it, or puts it in order (<see cref="FirstChild"/>, <see cref="MoveAfter"/>). Pass a
+    /// static method group to avoid per-frame allocations. A control's own and one of the page's both run, the page's
+    /// first.
     /// </summary>
     public Element<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)
     {
-        Desc.OnClose = finalize;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        if (desc.OnClose == null)
+        {
+            desc.OnClose = finalize;
+        }
+        else
+        {
+            desc.OnCloseToo = finalize;
+        }
+
         return this;
     }
 
-    /// <summary>The stateful control object attached to this element, if any.</summary>
-    public object? ControlObject => Desc.Control;
+    /// <summary>What <see cref="Tag"/> put on this element, or null.</summary>
+    public object? TagObject => Desc.Control;
+
+    /// <summary>The first element made in this one so far, or null.</summary>
+    public Element<TMsg>? FirstChild => At(Desc.FirstChild);
+
+    /// <summary>The element after this one in what they're in, or null.</summary>
+    public Element<TMsg>? NextSibling => At(Desc.NextSibling);
+
+    private Element<TMsg>? At(int index) => index >= 0 ? new Element<TMsg>(_ui, index) : null;
+
+    /// <summary>
+    /// Puts this element after <paramref name="sibling"/> in the element they're both in, which is open still: a close
+    /// button after the actions a page added. What it is known by stays as it was.
+    /// </summary>
+    public Element<TMsg> MoveAfter(Element<TMsg> sibling)
+    {
+        _ui.MoveAfter(Index, sibling.Index);
+        return this;
+    }
 
     /// <summary>
     /// Whether this element is virtualised and its visible window extends past <paramref name="count"/>.

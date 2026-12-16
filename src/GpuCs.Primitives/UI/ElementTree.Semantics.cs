@@ -270,16 +270,12 @@ public sealed partial class ElementTree<TMsg>
         return Role.Group;
     }
 
-    // The title that names a container with no Label: its first child, when that is a heading (Role.Heading), or for a
-    // card (a column with a fill or border) bold text on one line, as ui.Text("Ingredients").Bold() over a card's
-    // fields, starting with a letter (not a stat tile's value). -1 for none. So shot "Ingredients" group finds the
-    // card, and a screen reader hears its name.
-    // The first thing in a banner after its icon, not its close button: what the page wrote in it.
-    private int BannerWords(int index)
+    // The child whose words name this one (NamesParent), or -1.
+    private int NamingChild(int index)
     {
         for (int child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_nodes[child].Role != Role.Decoration && _nodes[child].Part != ControlPart.BannerClose)
+            if (_nodes[child].NamesParent)
             {
                 return child;
             }
@@ -314,6 +310,10 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
+    // The title that names a container with no Label: its first child, when that is a heading (Role.Heading), or for a
+    // card (a column with a fill or border) bold text on one line, as ui.Text("Ingredients").Bold() over a card's
+    // fields, starting with a letter (not a stat tile's value). -1 for none. So shot "Ingredients" group finds the
+    // card, and a screen reader hears its name.
     private int CardTitle(int index)
     {
         ref Node node = ref _nodes[index];
@@ -553,7 +553,7 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.ContextMenu;
         }
 
-        if (node.MenuPart is MenuPart.Title or MenuPart.Sub || node.Part == ControlPart.ExpanderHeader)
+        if (node.MenuPart is MenuPart.Title or MenuPart.Sub)
         {
             state |= SemanticState.Expandable;
         }
@@ -807,11 +807,11 @@ public sealed partial class ElementTree<TMsg>
             AppendText(dialogTitle, name);
             label = name.ToString(); // a dialog is named by its DialogTitle
         }
-        else if (node.Part == ControlPart.Banner && BannerWords(index) is >= 0 and var bannerWords)
+        else if (NamingChild(index) is >= 0 and var naming)
         {
             name.Clear();
-            AppendText(bannerWords, name);
-            label = name.ToString(); // a banner of the page's own words is named by them
+            AppendText(naming, name);
+            label = name.ToString(); // by the words of the child made with NamesParent()
         }
         else if (_editors[index] != null
             || node.Part == ControlPart.RichText

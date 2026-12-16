@@ -739,11 +739,35 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Control(object?)"/>
+    /// <inheritdoc cref="Element{TMsg}.Tag(object?)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Control(object? control)
+    public Container<TMsg> Tag(object? tag)
     {
-        _element.Control(control);
+        _element.Tag(tag);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.MainPart()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> MainPart()
+    {
+        _element.MainPart();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.NamesParent()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> NamesParent()
+    {
+        _element.NamesParent();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.GrowUnlessSized()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> GrowUnlessSized()
+    {
+        _element.GrowUnlessSized();
         return this;
     }
 
@@ -864,6 +888,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)
     {
         _element.OnClose(finalize);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.MoveAfter(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> MoveAfter(Element<TMsg> sibling)
+    {
+        _element.MoveAfter(sibling);
         return this;
     }
 

@@ -559,8 +559,9 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    // A key on a control that hands back its body to fill (Table, Expander) names the whole control, but what scrolls
-    // and takes the focus is a part inside it: a table's rows, an expander's header. Any other element is itself.
+    // A key on a control that hands back its body to fill (a table, an expander) names the whole control, but what
+    // scrolls and takes the focus is a part inside it: a table's rows, an expander's header. Any other element is
+    // itself.
     private int InnerPart(int node)
     {
         if (node < 0)
@@ -568,10 +569,17 @@ public sealed partial class ElementTree<TMsg>
             return node;
         }
 
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].MainPart)
+            {
+                return child;
+            }
+        }
+
         ControlPart inner = _nodes[node].Part switch
         {
             ControlPart.Table => ControlPart.TableBody,
-            ControlPart.Expander => ControlPart.ExpanderHeader,
             ControlPart.PasswordBox or ControlPart.NumberField or ControlPart.SearchBox => ControlPart.FieldText,
             _ => ControlPart.None,
         };
@@ -1048,7 +1056,7 @@ public sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// A screen reader's expand or collapse: a click on an element that says it is <c>Expanded</c> (or a built-in
-    /// expander or menu) when it is in the other state. Returns false if it can't be expanded or collapsed.
+    /// menu) when it is in the other state. Returns false if it can't be expanded or collapsed.
     /// </summary>
     public bool TryExpand(int visualId, bool expand, out bool deliver, out TMsg message)
     {
@@ -1087,8 +1095,7 @@ public sealed partial class ElementTree<TMsg>
         {
             expanded = _inputs[node].Expanded == 2;
         }
-        else if (_nodes[node].Part == ControlPart.ExpanderHeader
-            || _nodes[node].MenuPart is MenuPart.Title or MenuPart.Sub)
+        else if (_nodes[node].MenuPart is MenuPart.Title or MenuPart.Sub)
         {
             expanded = false;
         }
