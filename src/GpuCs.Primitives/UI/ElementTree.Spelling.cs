@@ -59,7 +59,7 @@ public sealed partial class ElementTree<TMsg>
                 return true;
             }
 
-            ClearTextSelection();
+            _pageSelection.Clear();
             SetFocus(node);
             _fields.MoveCaret(node, index);
             SyncEditor(node);
@@ -80,7 +80,7 @@ public sealed partial class ElementTree<TMsg>
             return true;
         }
 
-        ClearTextSelection();
+        _pageSelection.Clear();
         SetFocus(root);
         DocumentNews news = _documents.MoveCaret(root, at);
         _misspellings.Sync(_focused, typed: false, force: false);

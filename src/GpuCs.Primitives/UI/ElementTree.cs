@@ -262,6 +262,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _scrollers = new Scrollers(_nodes, _sender);
         _fields = new Fields(_nodes, _sender, _marks, _scrollers);
         _fieldDrawing = new FieldDrawing(_nodes, _sender, _fields, ShownOfText);
+        _pageSelection = new PageSelection(_nodes, _marks);
         _documents = new Documents(_nodes, _sender, _marks, _scrollers);
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
@@ -414,7 +415,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _misspellings.Sync(_focused, typed, force: true);
         _matches.Sync();
-        ValidateSelection();
+        _pageSelection.Refresh();
         _semanticChanges++;
         FinishReplacements();
         _morphFromCount = 0;
@@ -1159,10 +1160,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void RemoveSubtree(int index)
     {
-        if (_selRoot >= 0)
-        {
-            LeaveSelectionEnd(index);
-        }
+        _pageSelection.Leave(index);
 
         // A presented popup fades out under ghost ids in the compositor; the removals below then miss.
         if (_nodes[index].Overlay && _nodes[index].HasSentPaint && PopupTransitions)
@@ -5870,7 +5868,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return SelectionPointerDown(hitVisualId, x, y, clicks, modifiers, snapshot);
         }
 
-        ClearTextSelection();
+        _pageSelection.Clear();
         // A press is where the pointer is, in view: nothing scrolls to the caret, neither where focus finds it (the
         // end of a document just set) nor where the press puts it (after a line's break, on a line out of view).
         _holdReveal = true;
@@ -5893,7 +5891,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return DocumentPointerMove(x, y, snapshot);
         }
 
-        if (node < 0 && !_selDragging)
+        if (node < 0 && !_pageSelection.Dragging)
         {
             return false;
         }
@@ -5901,7 +5899,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LastCommands = 0;
         if (node < 0)
         {
-            return SelectionPointerMove(x, y, snapshot);
+            return _pageSelection.Drag(x, y, snapshot);
         }
 
         _fields.Drag(x, y, snapshot);
@@ -5920,7 +5918,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (_fields.Dragged < 0)
         {
-            return SelectionPointerUp();
+            return _pageSelection.Release(Snapshot);
         }
 
         _fields.Release();

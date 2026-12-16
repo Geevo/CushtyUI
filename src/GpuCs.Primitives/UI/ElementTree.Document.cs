@@ -120,7 +120,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        ClearTextSelection();
+        _pageSelection.Clear();
         SetFocus(root);
         Tell(root, _documents.Press(root, x, y, clicks, modifiers, snapshot));
         return true;

@@ -14,7 +14,7 @@ public partial class TreeLayersTests
     [
         ["Nodes", "Sender", "MiddleScroll"],
         ["Marks", "Sections", "Scrollers"],
-        ["Documents", "Fields"],
+        ["Documents", "Fields", "PageSelection"],
         ["Matches", "Misspellings", "FieldDrawing"],
     ];
 

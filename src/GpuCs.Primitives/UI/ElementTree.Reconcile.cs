@@ -116,7 +116,7 @@ public sealed partial class ElementTree<TMsg>
             RemoveGone(index, oldStart, oldEnd, rowsCame);
         }
 
-        _goneSide = EndSide.Unknown;
+        _pageSelection.GoneSide = EndSide.Unknown;
         _scratchTop = oldStart;
 
         if (orderChanged)

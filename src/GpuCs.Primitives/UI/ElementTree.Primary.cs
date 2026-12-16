@@ -20,7 +20,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public int TakePrimarySelection(ref char[] buffer)
     {
-        if (_fields.Dragged >= 0 || _documents.Dragged >= 0 || _selDragging)
+        if (_fields.Dragged >= 0 || _documents.Dragged >= 0 || _pageSelection.Dragging)
         {
             return -1; // offered when the drag ends
         }
@@ -44,7 +44,9 @@ public sealed partial class ElementTree<TMsg>
         }
         else if (HasTextSelection)
         {
-            selection = (3, _selAnchorNode, _selAnchor, _selFocusNode, _selFocus);
+            (int anchorNode, int anchor) = _pageSelection.Anchor;
+            (int focusNode, int focus) = _pageSelection.Focus;
+            selection = (3, anchorNode, anchor, focusNode, focus);
         }
 
         if (selection == _primaryOffered)
@@ -105,7 +107,7 @@ public sealed partial class ElementTree<TMsg>
 
         Now = now;
         LastCommands = 0;
-        ClearTextSelection();
+        _pageSelection.Clear();
         if (field >= 0)
         {
             SetFocus(field);

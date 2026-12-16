@@ -551,7 +551,7 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.Draggable;
         }
 
-        if (node.HasText && _fields.At(index) == null && SelectableRoot(index) >= 0)
+        if (node.HasText && _fields.At(index) == null && _pageSelection.RootOf(index) >= 0)
         {
             state |= SemanticState.SelectableText;
         }
@@ -645,10 +645,8 @@ public sealed partial class ElementTree<TMsg>
             ReadOnlySpan<char> text = selected.Text;
             int selectionFrom = TrimmedOffset(text, from);
             int selectionTo = TrimmedOffset(text, to);
-            bool focusFirst = index == _selFocusNode
-                && _selFocus <= from
-                && !(index == _selAnchorNode && _selAnchor < _selFocus);
-            (anchor, caret) = focusFirst ? (selectionTo, selectionFrom) : (selectionFrom, selectionTo);
+            bool backwards = _pageSelection.FocusIsFirstIn(index, from);
+            (anchor, caret) = backwards ? (selectionTo, selectionFrom) : (selectionFrom, selectionTo);
         }
 
         // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the

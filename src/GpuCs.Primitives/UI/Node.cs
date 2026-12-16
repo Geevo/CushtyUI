@@ -225,7 +225,6 @@ internal struct Node
     public TextDecoration Decoration;
     public bool Selectable;
     public bool HasSelectAll, HasCopy; // OnSelectAll(), OnCopy() on a Selectable() element
-    public uint SelStamp;
     public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
     public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
     public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
