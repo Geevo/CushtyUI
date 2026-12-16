@@ -4,6 +4,7 @@ using GpuCs.Compositing;
 using GpuCs.Diagnostics;
 using GpuCs.Motion;
 using GpuCs.Platform;
+using GpuCs.Platform.Sdl3;
 using GpuCs.Rendering;
 using GpuCs.Text;
 

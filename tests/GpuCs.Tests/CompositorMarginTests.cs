@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GpuCs.Desktop;
+using GpuCs.Platform.Sdl3;
 
 namespace GpuCs.Tests;
 

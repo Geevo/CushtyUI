@@ -1,4 +1,4 @@
-namespace GpuCs.Desktop;
+namespace GpuCs.Platform.Sdl3;
 
 /// <summary>
 /// Frame pacing on the render thread: starts each frame of an animation, drag or burst of typing just before the

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Platform.Sdl3;
 
 /// <summary>
 /// Frame pacing on Windows, from DWM's composition timing (<c>DwmGetCompositionTimingInfo</c>: the time of a vertical

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Platform.Sdl3;
 
 /// <summary>
 /// When frames reach the screen, from the compositor (Wayland's wp_presentation), and frame pacing built on it.

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Platform.Sdl3;
 
 /// <summary>
 /// How long before a refresh the compositor needs a frame for that refresh to show it, learnt from when frames were
