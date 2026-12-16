@@ -8,8 +8,9 @@ public sealed partial class ElementTree<TMsg>
 
     private void SyncWidthAsks(int index, ref ElementDesc<TMsg> desc)
     {
+        ref readonly WidthDesc width = ref _render.Widths[desc.Width];
         ref Node node = ref _nodes[index];
-        if (desc.WidthAskCount > 0)
+        if (width.AskCount > 0)
         {
             _askedByPath[node.Path] = index;
         }
@@ -18,9 +19,9 @@ public sealed partial class ElementTree<TMsg>
             _askedByPath.Remove(node.Path);
         }
 
-        node.WidthAsks = desc.WidthAsks;
-        node.WidthAskCount = desc.WidthAskCount;
-        node.WidthAnswered = desc.WidthAnswered;
+        node.WidthAsks = width.Asks;
+        node.WidthAskCount = width.AskCount;
+        node.WidthAnswered = width.Answered;
     }
 
     float IVirtualWindows.LaidOutWidth(long path) =>

@@ -29,22 +29,9 @@ public sealed partial class Ui<TMsg>
             Array.Resize(ref Tracks, tracks);
         }
 
-        int inputs = Capacity.Trimmed(Inputs.Length, InputCount, 16);
-        if (inputs < Inputs.Length)
+        foreach (PartStore part in AllParts)
         {
-            Array.Resize(ref Inputs, inputs);
-        }
-
-        int handlers = Capacity.Trimmed(Handlers.Length, HandlerCount, 16);
-        if (handlers < Handlers.Length)
-        {
-            Array.Resize(ref Handlers, handlers);
-        }
-
-        int extras = Capacity.Trimmed(Extras.Length, ExtrasCount, 16);
-        if (extras < Extras.Length)
-        {
-            Array.Resize(ref Extras, extras);
+            part.Trim();
         }
     }
 }

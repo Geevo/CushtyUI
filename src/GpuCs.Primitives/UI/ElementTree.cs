@@ -485,11 +485,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int _paragraphStart;    // the paragraph being reconciled: its text's start in the description's chars
     private char[] _chars = [];
     private Track[] _renderTracks = [];
-    private InputDesc<TMsg>[] _renderInputs = [];
-    private HandlerDesc<TMsg>[] _renderHandlers = [];
-    private PaintExtras[] _renderExtras = [];
+    private Ui<TMsg> _render = null!; // the last Update's description, for its elements' parts
     private PaintExtras[] _extras = new PaintExtras[256]; // what Node.Paint says the element has of them
-    private readonly HandlerDesc<TMsg>[] _noHandlers = new HandlerDesc<TMsg>[1];
     private KeyBinding<TMsg>[] _renderKeyBindings = [];
     // custom controls' handlers and values (Node.HasInput)
     private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256];
@@ -574,9 +571,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _sectionKeyBuffer = ui.SectionKeyArray;
         _renderTracks = ui.Tracks;
         _renderInks = ui.Inks;
-        _renderInputs = ui.Inputs;
-        _renderHandlers = ui.Handlers;
-        _renderExtras = ui.Extras;
+        _render = ui;
         _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
         _ownControls.Clear();
@@ -1085,8 +1080,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // Reconciliation -----------------------------------------------------------------------------
 
-    private static bool ClipsChildren(in ElementDesc<TMsg> desc) =>
-        desc.Overlay || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
+    private bool ClipsChildren(in ElementDesc<TMsg> desc) =>
+        _render.Overlays[desc.Overlay].Shown || desc.Layout.Clip || desc.Layout.Scroll != ScrollMode.None;
 
     private void Reconcile(
         ElementDesc<TMsg>[] items,
@@ -1102,6 +1097,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool parentReadOnly = false)
     {
         ref ElementDesc<TMsg> desc = ref items[item];
+        ref readonly ListDesc list = ref _render.Lists[desc.List];
+        ref readonly DragDesc drag = ref _render.Drags[desc.Drag];
+        ref readonly StickyDesc sticky = ref _render.Stickies[desc.Sticky];
+        ref readonly SemanticsDesc semantics = ref _render.Semantics[desc.Semantics];
+        ref readonly FocusDesc focus = ref _render.Focuses[desc.Focus];
+        ref readonly ControlDesc control = ref _render.Controls[desc.Control];
+        ref readonly TooltipDesc tooltip = ref _render.Tooltips[desc.Tooltip];
+        ref readonly SpanDesc span = ref _render.Spans[desc.Span];
+        ref readonly OverlayDesc overlay = ref _render.Overlays[desc.Overlay];
+        ref readonly MotionDesc motion = ref _render.Motions[desc.Motion];
+        ref readonly FieldDesc field = ref _render.Fields[desc.Field];
         bool inert = desc.Inert || parentInert;
         bool noHit = desc.NoHit || parentNoHit;
         // inert and read-only take no input, as disabled does, but aren't dimmed
@@ -1109,24 +1115,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool readOnly = !turnedOff && (desc.ReadOnly || parentReadOnly);
         // A read-only text field still takes the pointer and keys: it is selected, scrolled and copied from, and its
         // editor refuses the edits.
-        bool disabled = turnedOff || (readOnly && desc.Editor == null);
+        bool disabled = turnedOff || (readOnly && field.Editor == null);
         // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
-        bool snap = desc.Snap || desc.Follow;
-        bool own = desc.Animated || (parentOwn && !snap);
+        bool snap = motion.Snap || overlay.Follow;
+        bool own = motion.Animated || (parentOwn && !snap);
         bool animated = own || (parentAnimated && !snap);
-        SpringSpec spring = desc.Animated ? desc.Spring : parentSpring;
+        SpringSpec spring = motion.Animated ? motion.Spring : parentSpring;
         bool rowMotion = false;
         int countChange = 0;
         // A paragraph whose spans are the same StyledText and looks it had, in the same place in the tree,
         // keeps them as they are: a highlighted file is thousands of spans, each costing every render.
         bool keepsSpans = KeepsSpans(
             index, ref desc, animated, own, spring, disabled, inert, readOnly, noHit, clipAncestor);
-        if (desc.IsParagraph)
+        if (span.IsParagraph)
         {
             _nodes[index].Decoration = desc.Decoration;
         }
 
-        bool spansLeftOut = desc.SpansKept && desc.FirstChild < 0;
+        bool spansLeftOut = span.SpansKept && desc.FirstChild < 0;
         {
             ref Node node = ref _nodes[index];
             if (desc.Layout.ScrollbarGutter && !desc.GutterTaken)
@@ -1166,9 +1172,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     && node.Parent >= 0
                     && _nodes[node.Parent].HasSentRect
                     && !_nodes[node.Parent].Virtual
-                    && !desc.Overlay
+                    && !overlay.Shown
                     && desc.Paint.Morph == 0
-                    && desc.Transition.Kind == TransitionKind.Morph;
+                    && motion.Transition.Kind == TransitionKind.Morph;
             }
 
             if (desc.Handlers > 0 || node.HasHandlers || node.IsNew)
@@ -1179,14 +1185,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (desc.Input > 0)
             {
                 ControlState? had = _inputs[index].ControlKind != null ? _inputs[index].Control : null;
-                ControlKind? kind = _renderInputs[desc.Input - 1].ControlKind;
+                ControlKind? kind = _render.Inputs[desc.Input].ControlKind;
                 ControlState? kept = kind != null ? KeptControl(kind, had) : null;
                 if (had != null && had != kept)
                 {
                     _spareControls.Add(had);
                 }
 
-                _inputs[index] = _renderInputs[desc.Input - 1];
+                _inputs[index] = _render.Inputs[desc.Input];
                 if (kept != null)
                 {
                     _inputs[index].Control = kept;
@@ -1209,39 +1215,39 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.HasInput = false;
             }
 
-            _tooltips[index] = desc.Tooltip;
-            _tooltipImages[index] = desc.TooltipImage;
-            _tooltipImageSizes[index] = desc.TooltipImageSize;
-            _controls[index] = desc.Control;
-            node.Part = desc.Part;
-            node.TellsClick = desc.TellsClick;
-            node.MainPart = desc.MainPart;
-            node.RingsForParent = desc.RingsForParent;
-            node.NamesParent = desc.NamesParent;
-            node.NamedByParent = desc.NamedByParent;
-            node.Level = desc.Level;
-            if (desc.Part == DocumentPart.Document)
+            _tooltips[index] = tooltip.Text;
+            _tooltipImages[index] = tooltip.Image;
+            _tooltipImageSizes[index] = tooltip.ImageSize;
+            _controls[index] = control.State;
+            node.Part = control.Part;
+            node.TellsClick = control.TellsClick;
+            node.MainPart = control.MainPart;
+            node.RingsForParent = focus.RingsForParent;
+            node.NamesParent = semantics.NamesParent;
+            node.NamedByParent = semantics.NamedByParent;
+            node.Level = semantics.Level;
+            if (control.Part == DocumentPart.Document)
             {
                 ReconcileDocument(index, ref desc);
             }
 
-            node.Masked = desc.Masked;
-            node.EscapeClears = desc.EscapeClears;
-            if (node.LayoutVersion != desc.LayoutVersion)
+            node.Masked = field.Masked;
+            node.EscapeClears = field.EscapeClears;
+            if (node.LayoutVersion != control.LayoutVersion)
             {
-                node.LayoutVersion = desc.LayoutVersion;
+                node.LayoutVersion = control.LayoutVersion;
                 MarkDirty(index);
             }
 
-            if (!desc.TabIndicator)
+            if (!control.TabIndicator)
             {
-                node.OptionIndex = desc.OptionIndex; // an underline keeps the tab it was under
+                node.OptionIndex = control.OptionIndex; // an underline keeps the tab it was under
             }
 
-            if (desc.Label == null && desc.LabelLength > 0)
+            if (semantics.Label == null && semantics.LabelLength > 0)
             {
                 // A name formatted this render: a string only when it changed.
-                ReadOnlySpan<char> label = _chars.AsSpan(desc.LabelStart, desc.LabelLength);
+                ReadOnlySpan<char> label = _chars.AsSpan(semantics.LabelStart, semantics.LabelLength);
                 if (!label.SequenceEqual(_labels[index]))
                 {
                     _labels[index] = new string(label);
@@ -1249,118 +1255,117 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             else
             {
-                _labels[index] = desc.Label;
+                _labels[index] = semantics.Label;
             }
 
             _sources[index] = new SourceRef(desc.SourceFile, desc.SourceLine, desc.SourceMember);
             _a11y[index] = new A11y
             {
-                LabelledBy = desc.LabelledBy,
-                DescribedBy = desc.DescribedBy,
-                Description = desc.Description,
-                LabelIsFallback = desc.LabelIsFallback,
+                LabelledBy = semantics.LabelledBy,
+                DescribedBy = semantics.DescribedBy,
+                Description = semantics.Description,
+                LabelIsFallback = semantics.LabelIsFallback,
             };
-            node.Role = desc.Role;
+            node.Role = semantics.Role;
             // A tab list's underline follows its selected tab: a selection change re-lays out the list.
-            if (node.Checked != desc.Checked
+            if (node.Checked != control.Checked
                 && node.Parent >= 0
                 && _nodes[node.Parent].Roving is Roving.Tabs or Roving.Segments)
             {
                 MarkDirty(node.Parent);
             }
 
-            node.Checked = desc.Checked;
-            node.Roving = desc.Roving;
-            node.TabIndicator = desc.TabIndicator;
-            if (node.Droplet != desc.Droplet)
+            node.Checked = control.Checked;
+            node.Roving = control.Roving;
+            node.TabIndicator = control.TabIndicator;
+            if (node.Droplet != control.Droplet)
             {
                 MarkDirty(index);
             }
 
-            node.Droplet = desc.Droplet;
-            node.RingsFocus = desc.RingsFocus;
-            node.NoFocusRing = desc.NoFocusRing;
-            node.Transition = desc.Transition;
-            node.PressGoesOn = desc.PressGoesOn;
-            node.IsDefault = desc.IsDefault;
-            node.Invalid = desc.Invalid;
-            node.Busy = desc.Busy;
+            node.Droplet = control.Droplet;
+            node.RingsFocus = focus.RingsFocus;
+            node.NoFocusRing = focus.NoFocusRing;
+            node.Transition = motion.Transition;
+            node.PressGoesOn = focus.PressGoesOn;
+            node.IsDefault = focus.IsDefault;
+            node.Invalid = semantics.Invalid;
+            node.Busy = semantics.Busy;
             // An error that comes under a field already shown is scrolled to: it may be below the window's edge.
-            if (node.IsNew && desc.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect)
+            if (node.IsNew && focus.RevealOnAppear && node.Parent >= 0 && _nodes[node.Parent].HasSentRect)
             {
                 _revealNew.Add(index);
             }
 
-            node.Scrim = desc.Scrim;
-            node.Modal = desc.Modal;
-            node.DismissOnScrim = desc.DismissOnScrim;
-            node.ControlPopup = desc.ControlPopup;
-            node.RovingStart = desc.RovingStart;
-            node.DialogTop = desc.DialogTop;
+            node.Scrim = overlay.Scrim;
+            node.Modal = overlay.Modal;
+            node.DismissOnScrim = overlay.DismissOnScrim;
+            node.ControlPopup = overlay.ControlPopup;
+            node.RovingStart = control.RovingStart;
+            node.DialogTop = overlay.DialogTop;
             node.Disabled = disabled;
             node.Inert = inert;
             node.ReadOnly = readOnly;
-            if (node.Sticky != desc.Sticky)
+            if (node.Sticky != sticky.On)
             {
                 _orderDirty = true;
             }
 
-            node.Sticky = desc.Sticky;
-            node.StickyTop = desc.StickyTop;
-            if (desc.Sticky || node.SentStickTo != 0)
+            node.Sticky = sticky.On;
+            node.StickyTop = sticky.Top;
+            if (sticky.On || node.SentStickTo != 0)
             {
                 _stickies.Add(index);
             }
 
-            node.Shortcut = desc.Shortcut;
-            node.Draggable = desc.Draggable;
-            node.WindowPart = desc.WindowPart;
-            node.Payload = desc.Payload;
-            node.DragAxis = desc.DragAxis;
-            node.DropGap = desc.DropGap;
+            node.Shortcut = focus.Shortcut;
+            node.Draggable = drag.Draggable;
+            node.WindowPart = drag.WindowPart;
+            node.Payload = drag.Payload;
+            node.DragAxis = drag.DragAxis;
+            node.DropGap = drag.DropGap;
             SyncWidthAsks(index, ref desc);
             SyncImage(index, ref desc);
             SyncGridTracks(index, ref desc);
             bool pathToggled = SyncPath(index, ref desc); // an icon is drawn in the text colour
             pathToggled |= SyncPlot(index, ref desc); // and so is a plot
-            if (desc.Loop != node.SentLoop)
+            if (motion.Loop != node.SentLoop)
             {
-                node.SentLoop = desc.Loop;
+                node.SentLoop = motion.Loop;
                 Send(CompositorCommand.Loop(
-                    index + 1, (LoopKind)desc.Loop.X, desc.Loop.Y, _now, desc.Loop.Z, desc.Loop.W));
+                    index + 1, (LoopKind)motion.Loop.X, motion.Loop.Y, _now, motion.Loop.Z, motion.Loop.W));
             }
 
-            node.HasProgress = desc.HasProgress;
-            node.Progress = desc.Progress;
-            bool overlay = desc.Overlay;
-            bool placementChanged = node.InWindow != desc.InWindow
-                || node.WindowMargin != desc.WindowMargin
-                || node.Placement != desc.Placement
-                || node.MatchAnchorWidth != desc.MatchAnchorWidth
-                || node.HasPoint != desc.HasPoint
-                || node.Point != desc.Point
-                || node.Follow != desc.Follow
-                || node.HasPointer != desc.HasPointer
-                || node.Pointer != desc.Pointer;
-            if (overlay != node.Overlay || (overlay && placementChanged))
+            node.HasProgress = control.HasProgress;
+            node.Progress = control.Progress;
+            bool placementChanged = node.InWindow != overlay.InWindow
+                || node.WindowMargin != overlay.WindowMargin
+                || node.Placement != overlay.Placement
+                || node.MatchAnchorWidth != overlay.MatchAnchorWidth
+                || node.HasPoint != overlay.HasPoint
+                || node.Point != overlay.Point
+                || node.Follow != overlay.Follow
+                || node.HasPointer != overlay.HasPointer
+                || node.Pointer != overlay.Pointer;
+            if (overlay.Shown != node.Overlay || (overlay.Shown && placementChanged))
             {
-                node.Overlay = overlay;
-                node.InWindow = desc.InWindow;
-                node.WindowMargin = desc.WindowMargin;
-                node.Placement = desc.Placement;
-                node.MatchAnchorWidth = desc.MatchAnchorWidth;
-                node.HasPoint = desc.HasPoint;
-                node.Point = desc.Point;
-                node.Follow = desc.Follow;
-                node.HasPointer = desc.HasPointer;
-                node.Pointer = desc.Pointer;
+                node.Overlay = overlay.Shown;
+                node.InWindow = overlay.InWindow;
+                node.WindowMargin = overlay.WindowMargin;
+                node.Placement = overlay.Placement;
+                node.MatchAnchorWidth = overlay.MatchAnchorWidth;
+                node.HasPoint = overlay.HasPoint;
+                node.Point = overlay.Point;
+                node.Follow = overlay.Follow;
+                node.HasPointer = overlay.HasPointer;
+                node.Pointer = overlay.Pointer;
                 node.ArrangeDirty = true;
                 _orderDirty = true;
             }
 
-            if (overlay)
+            if (overlay.Shown)
             {
-                node.AnchorNode = desc.AnchorVisual > 0 ? NodeOf(desc.AnchorVisual) : -1;
+                node.AnchorNode = overlay.AnchorVisual > 0 ? NodeOf(overlay.AnchorVisual) : -1;
                 if (_overlayCount == _overlays.Length)
                 {
                     Array.Resize(ref _overlays, _overlayCount * 2);
@@ -1382,41 +1387,46 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // A loop moves its subtree too, and so does a transition, and so does a sticky element held where it's
             // held: what it holds (a search row's field) moves with it, not with the scroller.
             bool moves = !desc.Paint.Transform.IsIdentity
-                || desc.Loop.X != 0
-                || desc.Transition.Kind != TransitionKind.Morph
-                || desc.Sticky;
+                || motion.Loop.X != 0
+                || motion.Transition.Kind != TransitionKind.Morph
+                || sticky.On;
             if (moves)
             {
                 node.TransformGroup = true;
             }
             // A drag preview doesn't clip what it holds: a card scaled up as it lifts keeps its edges.
-            bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc) || desc.Follow;
+            bool passThrough = (node.AlphaGroup || node.TransformGroup) && !ClipsChildren(in desc) || overlay.Follow;
             if (node.SentClip != clipAncestor
-                || node.SentUnclipped != overlay
+                || node.SentUnclipped != overlay.Shown
                 || node.SentPassThrough != passThrough
                 || node.NoHit != noHit)
             {
                 node.SentClip = clipAncestor;
-                node.SentUnclipped = overlay;
+                node.SentUnclipped = overlay.Shown;
                 node.SentPassThrough = passThrough;
                 node.NoHit = noHit;
                 Send(CompositorCommand.Clip(
-                    index + 1, clipAncestor + 1, _now, unclipped: overlay, passThrough: passThrough, noHit: noHit));
+                    index + 1,
+                    clipAncestor + 1,
+                    _now,
+                    unclipped: overlay.Shown,
+                    passThrough: passThrough,
+                    noHit: noHit));
             }
 
             TakeSection(index, ref node, ref desc);
-            if (desc.Virtual)
+            if (list.Virtual)
             {
                 // An animated list whose row count changed (a node opened or closed): its rows, keyed by the app's
                 // ids, move to their new places; those that come are tucked under the row before them, those that go
                 // tuck away. A scroll changes no count, so rows realised by scrolling just appear.
-                countChange = desc.VirtualCount - node.VCount;
-                var rows = desc.Control as ListRows;
+                countChange = list.Count - node.VCount;
+                var rows = control.State as ListRows;
                 // Rows of their own heights don't slide by a stride; a new message can bring its own transition.
                 // By default (no Animate of its own) only when the window stayed where it was: a filter that drops a
                 // list scrolled deep to a few rows jumps to the new end at once.
                 rowMotion = node.Virtual
-                    && (own || (animated && desc.VirtualFirst == node.VFirst))
+                    && (own || (animated && list.First == node.VFirst))
                     && _animateLayout
                     && node.HasSentRect
                     && countChange != 0
@@ -1427,9 +1437,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 if (!node.Virtual
-                    || node.VCount != desc.VirtualCount
-                    || node.VRowHeight != desc.RowHeight
-                    || node.VFirst != desc.VirtualFirst
+                    || node.VCount != list.Count
+                    || node.VRowHeight != list.RowHeight
+                    || node.VFirst != list.First
                     || !ReferenceEquals(node.VRows, rows)
                     || (rows != null && (rows.Version != node.VRowsVersion || rows.WantRow >= 0)))
                 {
@@ -1449,11 +1459,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 }
 
                 node.Virtual = true;
-                node.VCount = desc.VirtualCount;
-                node.VDataCount = desc.VirtualDataCount;
-                node.VRowHeight = desc.RowHeight;
-                node.VFirst = desc.VirtualFirst;
-                node.VEnd = desc.VirtualEnd;
+                node.VCount = list.Count;
+                node.VDataCount = list.DataCount;
+                node.VRowHeight = list.RowHeight;
+                node.VFirst = list.First;
+                node.VEnd = list.End;
             }
             else if (node.Virtual)
             {
@@ -1465,17 +1475,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 MarkDirty(index);
             }
 
-            bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != desc.ShowsPlaceholder;
-            _editors[index] = desc.Editor;
-            if (desc.Editor != null)
+            bool textToggled = node.HasText != desc.HasText || node.ShowsPlaceholder != field.ShowsPlaceholder;
+            _editors[index] = field.Editor;
+            if (field.Editor != null)
             {
-                desc.Editor.ReadOnly = readOnly;
+                field.Editor.ReadOnly = readOnly;
             }
 
-            node.ShowsPlaceholder = desc.ShowsPlaceholder;
+            node.ShowsPlaceholder = field.ShowsPlaceholder;
             SetTextColors(index, ref desc);
             SetTextMarks(index, ref desc);
-            bool spell = desc.Spellcheck && !desc.Masked && (desc.Editor != null || desc.Part == DocumentPart.Document);
+            bool spell = field.Spellcheck
+                && !field.Masked
+                && (field.Editor != null || control.Part == DocumentPart.Document);
             if (spell != node.Spellcheck)
             {
                 // on: checked from now; off: its marks go
@@ -1483,7 +1495,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 AddSpellRoot(index);
             }
 
-            if (desc.Part == DocumentPart.Document && !node.FindRoot)
+            if (control.Part == DocumentPart.Document && !node.FindRoot)
             {
                 node.FindRoot = true;
                 AddFindRoot(index);
@@ -1496,12 +1508,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 // The page left out spans it was told were kept, but something they take from the paragraph changed
                 // (or it is new): what it has stays for this update, and the page renders again to give them.
                 _renderRequested = true;
-                _spansRefused.Add(desc.SpansVersion);
+                _spansRefused.Add(span.SpansVersion);
                 keepsSpans = !node.IsNew && node.IsParagraph && node.HasText && _texts[index] != null;
                 node.KeptSpansVersion = 0;
             }
 
-            if (desc.IsSpan)
+            if (span.IsSpan)
             {
                 ReconcileSpan(index, ref desc);
             }
@@ -1518,7 +1530,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 ClearText(index);
             }
 
-            if (!desc.IsSpan && node.IsSpan)
+            if (!span.IsSpan && node.IsSpan)
             {
                 ClearSpan(index);
             }
@@ -1570,7 +1582,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        _nodes[index].KeptSpansVersion = desc.IsParagraph && !spansLeftOut ? desc.SpansVersion : 0;
+        _nodes[index].KeptSpansVersion = span.IsParagraph && !spansLeftOut ? span.SpansVersion : 0;
         _nodes[index].KeptChildClip = childClip;
         if (_nodes[index].KeptSpansVersion != 0)
         {
@@ -1624,7 +1636,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // is (FinishReplacements). Role alone isn't the test: a password field shown and hidden changes role and
             // keeps its focus.
             int replaced = -1;
-            if (found && !_nodes[existing].IsNew && _nodes[existing].SentLoop.X != items[childItem].Loop.X)
+            ref readonly MotionDesc childMotion = ref _render.Motions[items[childItem].Motion];
+            if (found && !_nodes[existing].IsNew && _nodes[existing].SentLoop.X != childMotion.Loop.X)
             {
                 _byKey.Remove(new NodeKey(index, key));
                 found = false;
@@ -1634,7 +1647,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // So is one placed over the window where an element in the flow was, or the other way: a palette's scrim,
             // made on the line of the empty box the palette leaves while shut, took the box's node and, in a page
             // that springs, grew across the window out of the box's place rather than fading in over all of it.
-            if (found && !_nodes[existing].IsNew && _nodes[existing].Overlay != items[childItem].Overlay)
+            bool childOverlay = _render.Overlays[items[childItem].Overlay].Shown;
+            if (found && !_nodes[existing].IsNew && _nodes[existing].Overlay != childOverlay)
             {
                 _byKey.Remove(new NodeKey(index, key));
                 found = false;
@@ -1647,7 +1661,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (replaced >= 0)
                 {
                     _nodes[replaced].ReplacedBy = existing + 1;
-                    _nodes[replaced].ReplacerLoops = items[childItem].Loop.X != 0;
+                    _nodes[replaced].ReplacerLoops = childMotion.Loop.X != 0;
                 }
             }
 
@@ -1680,9 +1694,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             _nodes[existing].NextSibling = -1;
             prev = existing;
-            if (desc.Virtual)
+            if (list.Virtual)
             {
-                int row = desc.VirtualFirst + position;
+                int row = list.First + position;
                 if (rowMotion)
                 {
                     EnterRow(index, existing, row, ref carried, ref run);
@@ -1693,7 +1707,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             // A virtualised list's rows may be matched by slot, so a scroll would slide each one to another row's
             // place: they move by default only when rows came or went (rowMotion), which a scroll never does.
-            bool childAnimated = desc.Virtual ? own || rowMotion : animated;
+            bool childAnimated = list.Virtual ? own || rowMotion : animated;
             Reconcile(
                 items, childItem, existing, childAnimated, own, spring, childClip, turnedOff, inert, noHit, readOnly);
         }
@@ -1784,10 +1798,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool noHit,
         int clipAncestor)
     {
+        ref readonly SpanDesc span = ref _render.Spans[desc.Span];
         ref Node node = ref _nodes[index];
-        return desc.IsParagraph
-            && desc.SpansVersion != 0
-            && node.KeptSpansVersion == desc.SpansVersion
+        return span.IsParagraph
+            && span.SpansVersion != 0
+            && node.KeptSpansVersion == span.SpansVersion
             && !node.IsNew
             && node.IsParagraph
             && node.HasText
@@ -2016,11 +2031,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Copies a grid's tracks from the pass's arena when they changed (re-laying it out).</summary>
     private void SyncGridTracks(int index, ref ElementDesc<TMsg> desc)
     {
+        ref readonly GridDesc grid = ref _render.Grids[desc.Grid];
         ref Node node = ref _nodes[index];
-        int columns = desc.Layout.Grid ? desc.ColumnCount : 0;
-        int rows = desc.Layout.Grid ? desc.RowCount : 0;
-        ReadOnlySpan<Track> columnTracks = _renderTracks.AsSpan(desc.ColumnStart, columns);
-        ReadOnlySpan<Track> rowTracks = _renderTracks.AsSpan(desc.RowStart, rows);
+        int columns = desc.Layout.Grid ? grid.ColumnCount : 0;
+        int rows = desc.Layout.Grid ? grid.RowCount : 0;
+        ReadOnlySpan<Track> columnTracks = _renderTracks.AsSpan(grid.ColumnStart, columns);
+        ReadOnlySpan<Track> rowTracks = _renderTracks.AsSpan(grid.RowStart, rows);
         Track[]? held = _gridTracks[index];
         if (node.GridColumns == columns
             && node.GridRows == rows
@@ -2045,13 +2061,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void SyncImage(int index, ref ElementDesc<TMsg> desc)
     {
+        ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
         ref Node node = ref _nodes[index];
-        ImageSource? image = desc.Image;
+        ImageSource? image = picture.Image;
         _images[index] = image;
         int id = image?.Id ?? 0;
         ImageState state = image?.State ?? ImageState.Loading;
         bool changed = id != node.SentImageId || state != node.SentImageState;
-        if (!changed && (id == 0 || desc.Fit == node.SentFit))
+        if (!changed && (id == 0 || picture.Fit == node.SentFit))
         {
             return;
         }
@@ -2063,8 +2080,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.SentImageId = id;
         node.SentImageState = state;
-        node.SentFit = desc.Fit;
-        Send(CompositorCommand.Image(index + 1, id, desc.Fit, (int)state, _now));
+        node.SentFit = picture.Fit;
+        Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, _now));
     }
 
     /// <summary>Sends the icon's path when it changed; a new view box size lays out again.</summary>
@@ -2072,7 +2089,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool SyncPath(int index, ref ElementDesc<TMsg> desc)
     {
         ref Node node = ref _nodes[index];
-        VectorPath? path = desc.IconPath;
+        VectorPath? path = _render.Pictures[desc.Picture].IconPath;
         int id = path?.Id ?? 0;
         if (id == node.SentPathId)
         {
@@ -2097,16 +2114,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <returns>Whether it became or stopped being a plot.</returns>
     private bool SyncPlot(int index, ref ElementDesc<TMsg> desc)
     {
+        ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
         ref Node node = ref _nodes[index];
-        PlotSeries? series = desc.Plot;
+        PlotSeries? series = picture.Plot;
         int id = series?.Id ?? 0;
         if (id == 0 && node.SentPlotId == 0)
         {
             return false;
         }
 
-        if (id == node.SentPlotId && series!.Version == node.SentPlotVersion && desc.PlotWidth == node.SentPlotWidth
-            && desc.PlotArea == node.SentPlotArea)
+        if (id == node.SentPlotId && series!.Version == node.SentPlotVersion && picture.PlotWidth == node.SentPlotWidth
+            && picture.PlotArea == node.SentPlotArea)
         {
             return false;
         }
@@ -2120,11 +2138,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         node.SentPlotVersion = series.Version;
-        node.SentPlotWidth = desc.PlotWidth;
-        node.SentPlotArea = desc.PlotArea;
+        node.SentPlotWidth = picture.PlotWidth;
+        node.SentPlotArea = picture.PlotArea;
         ReadOnlySpan<float> values = series.Values;
         Send(CompositorCommand.Rects(index + 1, values.Length + 1, _now));
-        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, desc.PlotWidth, desc.PlotArea, 0, 0, _now));
+        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, 0, 0, _now));
         for (int i = 0; i < values.Length; i++)
         {
             Send(CompositorCommand.Rect(
@@ -2521,7 +2539,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // its paint's flags then say isn't there.
     private bool TakeExtras(int index, int slot)
     {
-        ref PaintExtras given = ref _renderExtras[slot - 1];
+        ref readonly PaintExtras given = ref _render.Extras[slot];
         if (SameBits(in _extras[index], in given))
         {
             return false;
@@ -2536,7 +2554,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // node that had it before left.
     private void TakeHandlers(int index, int slot)
     {
-        ref HandlerDesc<TMsg> given = ref slot > 0 ? ref _renderHandlers[slot - 1] : ref _noHandlers[0];
+        ref readonly HandlerDesc<TMsg> given = ref _render.Handlers[slot];
         ref Node node = ref _nodes[index];
         bool isNew = node.IsNew;
         node.HasHandlers = slot > 0;
@@ -2575,12 +2593,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void ReconcileText(int index, ElementDesc<TMsg>[] items, ref ElementDesc<TMsg> desc)
     {
+        ref readonly SpanDesc span = ref _render.Spans[desc.Span];
         ref Node node = ref _nodes[index];
-        if (desc.IsParagraph || node.IsParagraph)
+        if (span.IsParagraph || node.IsParagraph)
         {
-            node.IsParagraph = desc.IsParagraph;
+            node.IsParagraph = span.IsParagraph;
             _paragraphStart = desc.TextStart;
-            if (desc.IsParagraph)
+            if (span.IsParagraph)
             {
                 ReconcileParagraph(index, items, ref desc);
                 return;
@@ -2641,7 +2660,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             ref ElementDesc<TMsg> span = ref items[child];
-            (float size, float rise) = span.Script switch
+            (float size, float rise) = _render.Spans[span.Span].Script switch
             {
                 > 0 => (span.Text.Size * ScriptScale, span.Text.Size * SuperscriptRise),
                 < 0 => (span.Text.Size * ScriptScale, -span.Text.Size * SubscriptDrop),
@@ -4275,12 +4294,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Rows with headers (VirtualHeaders) ----------------------------------------------------------
 
     // Copies the description's header rows when they differ from the node's; true when they did.
-    private static bool TakeHeaders(ref Node node, in ElementDesc<TMsg> desc)
+    private bool TakeHeaders(ref Node node, in ElementDesc<TMsg> desc)
     {
-        int count = desc.HeaderRows is null ? 0 : desc.HeaderCount;
-        float height = count > 0 ? desc.HeaderHeight : 0;
+        ref readonly ListDesc list = ref _render.Lists[desc.List];
+        int count = list.HeaderRows is null ? 0 : list.HeaderCount;
+        float height = count > 0 ? list.HeaderHeight : 0;
         if (count == node.VHeaderCount && height == node.VHeaderHeight
-            && (count == 0 || desc.HeaderRows.AsSpan(0, count).SequenceEqual(node.VHeaders.AsSpan(0, count))))
+            && (count == 0 || list.HeaderRows.AsSpan(0, count).SequenceEqual(node.VHeaders.AsSpan(0, count))))
         {
             return false;
         }
@@ -4292,7 +4312,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 node.VHeaders = new int[Math.Max(count, 2 * (node.VHeaders?.Length ?? 0))];
             }
 
-            desc.HeaderRows.AsSpan(0, count).CopyTo(node.VHeaders);
+            list.HeaderRows.AsSpan(0, count).CopyTo(node.VHeaders);
         }
 
         node.VHeaderCount = count;

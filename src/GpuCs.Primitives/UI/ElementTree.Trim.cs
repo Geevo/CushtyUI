@@ -66,9 +66,6 @@ public sealed partial class ElementTree<TMsg>
         ui.Trim();
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;
-        _renderInputs = ui.Inputs;
-        _renderHandlers = ui.Handlers;
-        _renderExtras = ui.Extras;
         _renderKeyBindings = ui.KeyBindings;
         if (_callSiteKeys.Length > ui.Items.Length)
         {

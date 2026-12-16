@@ -13,11 +13,12 @@ public sealed partial class ElementTree<TMsg>
 {
     private void SetTextMarks(int index, ref ElementDesc<TMsg> desc)
     {
+        ref readonly FieldDesc field = ref _render.Fields[desc.Field];
         ref Node node = ref _nodes[index];
-        bool field = desc.Editor != null && !desc.Masked;
-        node.TextMarks = field ? desc.TextMarks : null;
-        node.TextMatches = field ? desc.TextMatches : null;
-        node.CurrentMatch = desc.CurrentMatch;
+        bool marked = field.Editor != null && !field.Masked;
+        node.TextMarks = marked ? field.TextMarks : null;
+        node.TextMatches = marked ? field.TextMatches : null;
+        node.CurrentMatch = field.CurrentMatch;
         UpdateMarkHash(index);
     }
 

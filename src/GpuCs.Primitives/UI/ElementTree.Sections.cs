@@ -187,7 +187,8 @@ public sealed partial class ElementTree<TMsg>
 
     private void TakeSection(int index, ref Node node, ref ElementDesc<TMsg> desc)
     {
-        if (!desc.Section)
+        ref readonly SectionDesc section = ref _render.Sections[desc.Section];
+        if (desc.Section == 0)
         {
             if (node.IsSection)
             {
@@ -203,21 +204,22 @@ public sealed partial class ElementTree<TMsg>
             _sections[index] = new Section();
         }
 
-        if (!_sectionsByPath.TryGetValue(desc.SectionPath, out int owner) || owner != index)
+        if (!_sectionsByPath.TryGetValue(section.Path, out int owner) || owner != index)
         {
             if (_sectionsByPath.TryGetValue(node.SectionPath, out int was) && was == index)
             {
                 _sectionsByPath.Remove(node.SectionPath);
             }
 
-            node.SectionPath = desc.SectionPath;
+            node.SectionPath = section.Path;
             _sectionsByPath[node.SectionPath] = index;
         }
 
-        _sections[index].TakeKeys(_sectionKeyBuffer.AsSpan(desc.SectionStart, desc.SectionCount), desc.Layout.Gap);
-        node.SectionFirst = desc.SectionFirst;
-        node.SectionEnd = desc.SectionEnd;
-        node.SectionAbove = desc.SectionAbove;
+        ReadOnlySpan<long> keys = _sectionKeyBuffer.AsSpan(section.Start, section.Count);
+        _sections[index].TakeKeys(keys, desc.Layout.Gap);
+        node.SectionFirst = section.First;
+        node.SectionEnd = section.End;
+        node.SectionAbove = section.Above;
     }
 
     private void DropSection(int index, ref Node node)

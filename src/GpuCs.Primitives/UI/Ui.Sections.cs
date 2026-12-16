@@ -23,29 +23,29 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> desc = ref Items[index];
         // Known by where it's asked from and its first row: an id chained on the container after this (as a control's
         // id: is) isn't on it yet, and a loop's sections differ in their rows.
-        desc.SectionPath = ElementPath.Mix(OpenPath(), keys.IsEmpty ? 0 : keys[0]);
+        ref SectionDesc section = ref Sections.Of(ref desc.Section);
+        section.Path = ElementPath.Mix(OpenPath(), keys.IsEmpty ? 0 : keys[0]);
         if (_sectionKeyCount + keys.Length > _sectionKeys.Length)
         {
             Array.Resize(ref _sectionKeys, Math.Max(_sectionKeyCount + keys.Length, _sectionKeys.Length * 2));
         }
 
         keys.CopyTo(_sectionKeys.AsSpan(_sectionKeyCount));
-        desc.Section = true;
-        desc.SectionStart = _sectionKeyCount;
-        desc.SectionCount = keys.Length;
+        section.Start = _sectionKeyCount;
+        section.Count = keys.Length;
         _sectionKeyCount += keys.Length;
         if (Windows == null)
         {
-            desc.SectionFirst = 0;
-            desc.SectionEnd = keys.Length;
+            section.First = 0;
+            section.End = keys.Length;
             return new VirtualWindow(0, keys.Length);
         }
 
-        VirtualWindow window = Windows.SectionRows(desc.SectionPath, keys, desc.Layout.Gap, Height, out float above,
+        VirtualWindow window = Windows.SectionRows(section.Path, keys, desc.Layout.Gap, Height, out float above,
             out float below);
-        desc.SectionFirst = window.First;
-        desc.SectionEnd = window.End;
-        desc.SectionAbove = above;
+        section.First = window.First;
+        section.End = window.End;
+        section.Above = above;
         Edges padding = desc.Layout.Padding;
         desc.Layout.Padding = padding with { Top = padding.Top + above, Bottom = padding.Bottom + below };
         return window;

@@ -30,10 +30,11 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>Takes a field's runs and their colours from its description, noting when they changed.</summary>
     private void SetTextColors(int index, ref ElementDesc<TMsg> desc)
     {
+        ref readonly FieldDesc field = ref _render.Fields[desc.Field];
         ref Node node = ref _nodes[index];
-        IReadOnlyList<StyledRun>? runs = desc.Editor != null && !desc.Masked ? desc.ColorRuns : null;
-        int colors = runs == null ? 0 : desc.InkCount;
-        if (runs == null && !desc.LineNumbers)
+        IReadOnlyList<StyledRun>? runs = field.Editor != null && !field.Masked ? field.ColorRuns : null;
+        int colors = runs == null ? 0 : field.InkCount;
+        if (runs == null && !field.LineNumbers)
         {
             // Nearly every element: nothing to keep room for or to compare.
             node.InkCount = 0;
@@ -52,7 +53,7 @@ public sealed partial class ElementTree<TMsg>
             node.Inks = new ColorF[Math.Max(colors, 4)];
         }
 
-        _renderInks.AsSpan(desc.InkStart, colors).CopyTo(node.Inks);
+        _renderInks.AsSpan(field.InkStart, colors).CopyTo(node.Inks);
         node.InkCount = colors;
         node.ColorRuns = runs;
         var hash = new HashCode();
@@ -69,7 +70,7 @@ public sealed partial class ElementTree<TMsg>
             hash.Add(runs![i]);
         }
 
-        if (desc.LineNumbers)
+        if (field.LineNumbers)
         {
             // the numbers' colours: a new theme sends them again
             hash.Add(_theme.MutedText);
@@ -91,19 +92,19 @@ public sealed partial class ElementTree<TMsg>
     private void TakeNumberGutter(int index, ref ElementDesc<TMsg> desc)
     {
         ref Node node = ref _nodes[index];
-        bool numbers = desc.LineNumbers && desc.Editor is { Multiline: true } && !desc.Masked;
-        if (!numbers)
+        ref readonly FieldDesc field = ref _render.Fields[desc.Field];
+        if (field is not { LineNumbers: true, Masked: false, Editor: { Multiline: true } editor })
         {
             node.NumberGutter = 0;
             return;
         }
 
-        if (desc.NumbersTaken)
+        if (field.NumbersTaken)
         {
             return;
         }
 
-        int lines = desc.Editor!.Text.Count('\n') + 1;
+        int lines = editor.Text.Count('\n') + 1;
         int digits = Math.Max(LeastDigits, DigitCount(lines));
         EnsureDigits(desc.Text.Font, desc.Text.Size);
         float widest = 0;
@@ -115,7 +116,7 @@ public sealed partial class ElementTree<TMsg>
         float gutter = MathF.Ceiling((digits * widest) + NumberGap);
         Edges padding = desc.Layout.Padding;
         desc.Layout.Padding = padding with { Left = padding.Left + gutter };
-        desc.NumbersTaken = true;
+        _render.Fields.Of(ref desc.Field).NumbersTaken = true;
         node.NumberGutter = gutter;
     }
 

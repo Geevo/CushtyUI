@@ -296,7 +296,7 @@ public class TextTreeTests
         var colors = new List<ColorF?>();
         for (int index = 0; index < ui.Count; index++)
         {
-            if (ui.Items[index].IsSpan)
+            if (ui.Spans[ui.Items[index].Span].IsSpan)
             {
                 ref ElementDesc<Msg> desc = ref ui.Items[index];
                 fonts.Add(desc.Text.Font);
@@ -342,11 +342,11 @@ public class TextTreeTests
             }
 
             string text = new(ui.Chars.AsSpan(desc.TextStart, desc.TextLength));
-            if (desc.IsParagraph)
+            if (ui.Spans[desc.Span].IsParagraph)
             {
                 paragraphs.Add(text);
             }
-            else if (desc.IsSpan)
+            else if (ui.Spans[desc.Span].IsSpan)
             {
                 spans.Add(text);
                 spanFiles.Add(desc.SourceFile);
@@ -378,7 +378,7 @@ public class TextTreeTests
         int span = 0;
         for (int index = 0; index < ui.Count; index++)
         {
-            if (ui.Items[index].IsSpan)
+            if (ui.Spans[ui.Items[index].Span].IsSpan)
             {
                 ref ElementDesc<Msg> desc = ref ui.Items[index];
                 texts[span] = new string(ui.Chars, desc.TextStart, desc.TextLength);

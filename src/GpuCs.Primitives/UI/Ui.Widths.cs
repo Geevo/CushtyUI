@@ -27,18 +27,19 @@ public sealed partial class Ui<TMsg>
         ref ElementDesc<TMsg> desc = ref Items[index];
         // Its key, or a parent's, may have been chained since it opened: its path as the tree will know it.
         desc.Path = OpenPath();
-        if (desc.WidthAskCount == 0)
+        ref WidthDesc asked = ref Widths.Of(ref desc.Width);
+        if (asked.AskCount == 0)
         {
             float laidOut = Windows?.LaidOutWidth(desc.Path) ?? float.NaN;
-            desc.WidthAnswered = float.IsNaN(laidOut) ? Width : laidOut;
+            asked.Answered = float.IsNaN(laidOut) ? Width : laidOut;
         }
 
-        if (desc.WidthAskCount < 4)
+        if (asked.AskCount < 4)
         {
-            desc.WidthAsks[desc.WidthAskCount++] = width;
+            asked.Asks[asked.AskCount++] = width;
         }
 
-        bool below = desc.WidthAnswered < width;
+        bool below = asked.Answered < width;
         ContainerQueries++;
         ContainerAnswers = ElementPath.Mix(ContainerAnswers, (desc.Path * 31) + (below ? 1 : 0));
         return below;

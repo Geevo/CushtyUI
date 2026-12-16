@@ -15,20 +15,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
 {
     public long Key;
     public bool HasKey;
-    public bool KeepsSelection; // a selected table row or list item: a fill the app gives it is for when it isn't
-    public bool HasHeldFill, HasHeldHoverFill; // the app's fills while KeepsSelection, given if it's turned off
-    public ColorF HeldFill, HeldHoverFill;
-    public int KeyTo;           // 1 + the element a Key() on this one names: a control's outer element, when it
-                                // hands back its body
-    public int LabelTo;         // 1 + the element that receives this element's accessible label on close
-    public int CloseOuter;      // 1 + the outermost ancestor scope owned by this element and popped when it closes
-    public Action<Ui<TMsg>, Element<TMsg>>? OnClose; // static finalizer invoked while this scope is still open
-    public Action<Ui<TMsg>, Element<TMsg>>? OnCloseToo; // a second one, the page's on a control with its own: first
-    public bool MainPart;       // MainPart(): stands for what it's in when that is focused or scrolled by its id
-    public bool NamesParent;    // NamesParent(): its words name what it's in
-    public bool NamedByParent;  // NamedByParent(): it has the name of what it's in
-    public int TextTo;          // 1 + the label a text setting on this one goes to: an icon button's, a row of no text
-    public int IconTo;          // 1 + the icon that takes its text colour too
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
     public int SourceLine;
     public string? SourceMember; // the app's method it was described in (CallerMemberName)
@@ -37,10 +23,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int NextSibling;
     public LayoutStyle Layout;
     public PaintStyle Paint;
-    public int Extras;              // the paint few elements have: index + 1 in Ui.Extras (0 = none)
-    public SpringSpec Spring;
-    public bool Animated;
-    public bool Snap;
     public bool HasText;
     public int TextStart;
     public int TextLength;
@@ -48,149 +30,34 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public int Position;            // index among siblings (identity of elements with no id)
     public int ChildCount;
     public long Path;               // identity path (set when a query asks, OpenPath)
-    public Vector4 WidthAsks;       // the widths Below asked about on this element this pass, up to four
-    public int WidthAskCount;
-    public float WidthAnswered;     // the width those answers were given from
-    public bool Virtual;
-    public int VirtualCount;
-    public int VirtualDataCount;
-    public float RowHeight;
-    public int[]? HeaderRows;       // VirtualHeaders(): rows with a header above them, ascending
-    public int HeaderCount;
-    public float HeaderHeight;
-    public int VirtualFirst;
-    public int VirtualEnd;
-    public bool Section;            // RowsNearView: its rows are keyed, described only near the view
-    public long SectionPath;        // what the tree knows it by
-    public int SectionStart, SectionCount; // its keys in Ui.SectionKeys
-    public int SectionFirst, SectionEnd; // the rows described
-    public float SectionAbove;      // the padding added for the rows above them
-    public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
-    public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
-    public bool Masked;             // a password's text: shown as dots, not copied
-    public bool EscapeClears;       // a text field: Escape empties it before it leaves it
-    public bool Spellcheck;         // a TextField or RichTextEditor whose words are checked
-    public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
-    public IReadOnlyList<TextMark>? TextMarks;  // TextMarks(): a field's stretches with a wavy line under them
-    public IReadOnlyList<TextMatch>? TextMatches; // TextMatches(): what a search found in a field, highlighted
-    public int CurrentMatch;                      // and which of them is the current one, -1 for none
-    public int InkStart, InkCount;  // and their colours, in the pass's ink arena
-    public bool LineNumbers;        // LineNumbers(): a multiline field numbers its lines in a gutter
-    public bool NumbersTaken;       // the gutter is in the padding: met again, it isn't added twice
-    public bool Overlay;            // a Popup: laid out against its anchor, painted above everything, unclipped
-    public bool InWindow;           // OverWindow(): an overlay its pin places in the window, not beside an anchor
-    public float WindowMargin;      // and how far from the window's edges
-    public PopupPlacement Placement;
-    public bool MatchAnchorWidth;
-    public int AnchorVisual;        // explicit anchor (visual id); 0 = the parent
-    public string? Tooltip;
-    public ImageSource? TooltipImage;
-    public float TooltipImageSize;
-    public int OptionIndex;
-    public Role Role;               // explicit or set by a control builder; None = worked out by the tree
-    public bool Checked;            // a checkbox or switch that is on, a radio or tab that is selected
-    public Roving Roving;           // a radio group or tab list: one Tab stop, arrows move within it
-    public bool TabIndicator;       // a tab list's underline, placed by layout under the selected tab
-    public bool Droplet;            // a tab list whose indicator is a droplet over the whole tab, not an underline
-    public TabLook TabLook;         // a tab list's look, which its tabs take
-    public bool AccentPill;         // a segmented control whose active pill uses AccentFill and OnAccent text
-    public bool RingsFocus;         // draws the focus ring of a text field directly inside it
-    public bool NoFocusRing;        // shows its focus some other way (a caret): no ring
-    public Transition Transition;   // how it replaces the element with the same morph key
-    public bool PressGoesOn;        // a press that closes a popup open over this one goes on to what it hit
-    public bool IsDefault;          // Default(): the button Enter presses in its dialog
-    public bool Invalid;            // Error(): a field whose value is wrong
-    public bool Busy;               // Busy(): what it holds is still loading
-    public bool RevealOnAppear;     // scrolled into view when it comes into a window already shown: a field's error
-    public bool Scrim;              // a dialog's scrim: an overlay over the whole window
-    public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
-    public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
-    public bool ControlPopup;       // ControlPopup(): the control round it opens and closes it
-    public bool RingsForParent;     // RingsForParent(): shows the focus ring of the row it's in
-    public bool RovingStart;        // RovingStart(): where Tab enters the group it's in
-    public bool DismissOnScrim;     // DismissOnScrim(): a press on a dialog's scrim sends its OnDismiss
-    public Vector4 Loop;            // looping motion run by the compositor: LoopKind, period (s), slide from, slide
-                                    // span
-    public bool HasProgress;        // a progress bar or spinner: Progress is 0..1, or -1 when indeterminate
-    public float Progress;
-    public string? Label;           // accessible name (Label(), or a text field's placeholder)
-    public int LabelStart, LabelLength; // Label(span): the name in this render's chars, when Label is null
-    public bool LabelIsFallback;    // Label is the placeholder: LabelledBy beats it
-    public long LabelledBy;         // key of the element whose words name this one (0 = none)
-    public long DescribedBy;        // key of the element whose words describe this one (0 = none)
-    public string? Description;
-    public ImageSource? Image;      // an Image: drawn in the element's box
-    public ImageFit Fit;
-    public VectorPath? IconPath; // an Icon: drawn in the text colour, fitted into the element's box
-    public PlotSeries? Plot; // a Plot: its line drawn in the text colour
-    public float PlotWidth, PlotArea;
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
     public bool ReadOnly;           // ReadOnly(): no input, not dimmed, read as read-only
     public bool NoHit;              // HitTest(false): the pointer goes through it and its subtree to what's under
-    public bool Sticky;             // Sticky(): held at its scroller's top while its parent shows
-    public float StickyTop;         // Sticky(top:): held this far below the top, under another held element
-    public KeyChord Shortcut;       // Shortcut(): sends Click when pressed anywhere in the window
-    public bool HasPoint;           // a Popup placed at Point (window logical px) instead of beside its anchor
-    public Vector2 Point;
-    public bool Follow;             // a DragPreview: at Point, kept in the window without flipping, never hit
-    public bool HasPointer;         // a tooltip: by Pointer, where the pointer rested (window logical px)
-    public Vector2 Pointer;
-    public bool Draggable;          // Draggable(): a drag source carrying Payload
-    public WindowPart WindowPart;   // WindowDrag() or a caption button: the host moves, maximizes or closes the window
-    public DragAxis DragAxis;       // Draggable(payload, axis): the drag moves only along this axis
-    public bool DropGap;            // DropGap(): the place a dragged item would land, left out of Drag.Slot
-    public long Payload;
-    public bool IsParagraph;        // Paragraph(): its text is its spans' text, shaped and broken as one
-    public long SpansVersion;       // Paragraph(StyledText, looks): the same text and looks as last render, which
-    public bool SpansKept;          // the paragraph keeps the spans of, so none were given
     public bool GutterTaken;        // Scrollbars(gutter: true) is in the padding: met again, it isn't added twice
-    public bool IsSpan;             // Span(): a styled run of the enclosing paragraph
     public TextDecoration Decoration;
-    public sbyte Script;            // Superscript() 1, Subscript() -1: a span lifted or lowered, and smaller
-    public int ColumnStart, ColumnCount; // a Grid's column tracks in the pass's track arena
-    public int RowStart, RowCount;       // and its row tracks
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
-    public DocumentPart Part;       // a text of several paragraphs (Control), or one of them (OptionIndex)
-    public bool TellsClick;         // a click tells Control, an IClickTarget, OptionIndex before its message
-    public byte Level;              // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
-    public object? Control;         // that control's state, or a Tag; Click holds its message
-    public int LayoutVersion;       // Layout(): the state's as it was described with (a change re-lays it out)
-    public int Handlers;            // its clicks, drops and other messages: index + 1 in Ui.Handlers (0 = none)
-    public int Input;               // its input states and screen-reader values: index + 1 in Ui.Inputs (0 = none)
-    public long DocumentShape;      // a document: what its blocks were described from (DocumentState.ShapeVersion)
-}
 
-/// <summary>
-/// The messages an element delivers. Most elements have none, and these are 520 bytes of commands, so they're kept out
-/// of <see cref="ElementDesc{TMsg}"/>, which is cleared and read for every element on every render.
-/// </summary>
-internal struct HandlerDesc<TMsg> where TMsg : struct
-{
-    public bool HasClick;           // OnClick(): not set for a control's own message, which Click holds too
-    public bool HasDismiss;
-    public bool HasChange;          // OnChange(): not set for a list's edges message, which Change holds too
-    public bool HasContextMenu;
-    public bool HasMiddleClick;
-    public bool HasScrolled;
-    public bool HasDrop;
-    public bool HasResize;
-    public bool HasMoved;
-    public bool HasFileDrop;
-    public bool HasSelectAll, HasCopy;
-    public bool HasLinkMessage;
-    public TMsg Click;
-    public TMsg Dismiss;            // OnDismiss(): a popup's Escape or press outside
-    public TMsg Change;             // OnChange(): a text field's text edited by the user
-    public TMsg ContextMenu;        // OnContextMenu(): right click, Menu key, Shift+F10
-    public TMsg MiddleClick;        // OnMiddleClick(): a press of the middle button
-    public TMsg Scrolled;           // OnScroll(): a scroller's offset changed, however it moved
-    public TMsg Drop;               // OnDrop(): an in-app drag released over it
-    public TMsg Resize;             // OnResize(): its laid-out size changed
-    public TMsg Moved;              // Virtualize(rows, edges, moved): the row at the top of its view changed
-    public TMsg FileDrop;           // OnFileDrop(): files or text dropped from another app
-    public TMsg SelectAll, Copy;    // OnSelectAll(), OnCopy(): Ctrl+A and Ctrl+C there go to the app
-    public TMsg LinkMessage;        // a document's OnLink: Ctrl+K or Ctrl+click on a link
+    // Its features, each the slot of its part in Ui's store of them (Ui.Parts.cs): 0 for one it hasn't.
+    public int Handlers;
+    public int Input;
+    public int Extras;
+    public int Scope;
+    public int Control;
+    public int Semantics;
+    public int Focus;
+    public int Overlay;
+    public int Tooltip;
+    public int Field;
+    public int Span;
+    public int List;
+    public int Section;
+    public int Picture;
+    public int Motion;
+    public int Drag;
+    public int Sticky;
+    public int Grid;
+    public int Width;
 }
 
 /// <summary>A keyboard shortcut bound with <see cref="Ui{TMsg}.Shortcut"/>, not tied to an element.</summary>
@@ -336,79 +203,31 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     internal int ShortcutCount;
     internal KeyBinding<TMsg>[] KeyBindings = new KeyBinding<TMsg>[16];
     internal int KeyBindingCount;
-    internal InputDesc<TMsg>[] Inputs = new InputDesc<TMsg>[16];
-    internal int InputCount;
-    internal HandlerDesc<TMsg>[] Handlers = new HandlerDesc<TMsg>[16];
-    internal int HandlerCount;
-    private int _reachedHandlers; // the most handler slots filled since they were last cleared
-
-    // The element's messages, a slot made on first use. Hold the reference no longer than the setting of them: another
-    // element's first may move the slots.
-    internal ref HandlerDesc<TMsg> HandlersOf(int index)
-    {
-        ref ElementDesc<TMsg> desc = ref Items[index];
-        if (desc.Handlers == 0)
-        {
-            if (HandlerCount == Handlers.Length)
-            {
-                Array.Resize(ref Handlers, HandlerCount * 2);
-            }
-
-            Handlers[HandlerCount] = default;
-            desc.Handlers = ++HandlerCount;
-        }
-
-        return ref Handlers[desc.Handlers - 1];
-    }
-
-    internal PaintExtras[] Extras = new PaintExtras[16];
-    internal int ExtrasCount;
-
     // A text field made in its open box (MainPart) takes what the box was given for it before there was a field: an
     // error, an OnChange. What the box is given later goes to the field as it is set.
     internal void TakeFromBox(int field)
     {
         int box = _stack[_depth - 1];
-        if (Items[box].Invalid)
+        if (Semantics[Items[box].Semantics].Invalid)
         {
-            Items[field].Invalid = true;
-            Items[field].Description = Items[box].Description;
+            Semantics.Of(ref Items[field].Semantics).Invalid = true;
+            Semantics.Of(ref Items[field].Semantics).Description = Semantics[Items[box].Semantics].Description;
         }
 
-        if (Items[box].Handlers > 0 && HandlersOf(box) is { HasChange: true, Change: var change })
+        if (Items[box].Handlers > 0 && Handlers.Of(ref Items[box].Handlers) is { HasChange: true, Change: var change })
         {
-            ref HandlerDesc<TMsg> handlers = ref HandlersOf(field);
+            ref HandlerDesc<TMsg> handlers = ref Handlers.Of(ref Items[field].Handlers);
             handlers.Change = change;
             handlers.HasChange = true;
         }
     }
 
-    // The element's rarer paint, a slot made on first use: held no longer than HandlersOf's.
-    internal ref PaintExtras ExtrasOf(int index)
-    {
-        ref ElementDesc<TMsg> desc = ref Items[index];
-        if (desc.Extras == 0)
-        {
-            if (ExtrasCount == Extras.Length)
-            {
-                Array.Resize(ref Extras, ExtrasCount * 2);
-            }
-
-            Extras[ExtrasCount] = default;
-            desc.Extras = ++ExtrasCount;
-        }
-
-        return ref Extras[desc.Extras - 1];
-    }
-
     // The message of the element's click, or of the control it is, without making it a slot.
     private TMsg ClickOf(int index)
     {
-        int slot = Items[index].Handlers;
-        return slot > 0 ? Handlers[slot - 1].Click : default;
+        return Handlers[Items[index].Handlers].Click;
     }
 
-    // The element's input slot, made on first use.
     // The next part of the nearest control open, for ClickPart().
     internal int NextPartNumber()
     {
@@ -420,7 +239,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 continue;
             }
 
-            ref InputDesc<TMsg> input = ref InputOf(around);
+            ref InputDesc<TMsg> input = ref Inputs.Of(ref Items[around].Input);
             if (input.Control != null || input.ControlKind != null)
             {
                 return input.PartsMade++;
@@ -428,23 +247,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         throw new InvalidOperationException("ClickPart() numbers the parts of a control: it goes in a Control.");
-    }
-
-    internal ref InputDesc<TMsg> InputOf(int index)
-    {
-        ref ElementDesc<TMsg> desc = ref Items[index];
-        if (desc.Input == 0)
-        {
-            if (InputCount == Inputs.Length)
-            {
-                Array.Resize(ref Inputs, InputCount * 2);
-            }
-
-            Inputs[InputCount] = default;
-            desc.Input = ++InputCount;
-        }
-
-        return ref Inputs[desc.Input - 1];
     }
 
     /// <summary>
@@ -507,8 +309,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = BoxCore();
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.DropGap = true;
-        desc.Role = Role.Decoration;
+        Drags.Of(ref desc.Drag).DropGap = true;
+        Semantics.Of(ref desc.Semantics).Role = Role.Decoration;
         Theme theme = Theme;
         return element.Size(Drag.SourceSize.X, Drag.SourceSize.Y).Radius(8)
             .Fill(theme.Accent.WithAlpha(theme.IsDark ? 0.09f : 0.07f)).Border(1.5f, theme.Accent.WithAlpha(0.35f));
@@ -526,12 +328,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = BoxCore();
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.Overlay = true;
-        desc.Follow = true;
-        desc.HasPoint = true;
-        desc.Point = Drag.Point - Drag.Grab;
+        ref OverlayDesc overlay = ref Overlays.Of(ref desc.Overlay);
+        overlay.Shown = true;
+        overlay.Follow = true;
+        overlay.HasPoint = true;
+        overlay.Point = Drag.Point - Drag.Grab;
         desc.Layout.Absolute = true;
-        desc.Role = Role.Decoration;
+        Semantics.Of(ref desc.Semantics).Role = Role.Decoration;
         return element;
     }
 
@@ -656,10 +459,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         HasFileDrag = false;
         WindowTitleText = null;
         ResetTimers();
-        InputCount = 0;
-        ExtrasCount = 0;
-        _reachedHandlers = Math.Max(_reachedHandlers, HandlerCount);
-        HandlerCount = 0;
+        foreach (PartStore part in AllParts)
+        {
+            part.Begin();
+        }
+
         _depth = 0;
         _pendingParagraph = -1;
         _pendingText = null;
@@ -693,14 +497,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         ReadableText(_stack[0], Theme.Background);
-        // Slots the last render filled past this one's hold commands, and what those were made on: cleared, so what's
-        // no longer shown can be collected.
-        if (_reachedHandlers > HandlerCount)
+        foreach (PartStore part in AllParts)
         {
-            Array.Clear(Handlers, HandlerCount, _reachedHandlers - HandlerCount);
+            part.Finish();
         }
-
-        _reachedHandlers = HandlerCount;
     }
 
     /// <summary>
@@ -716,7 +516,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private void ReadableText(int index, ColorF behind)
     {
         ref ElementDesc<TMsg> desc = ref Items[index];
-        if (desc.Disabled || desc.Paint.IsGlass || desc.Paint.Gradient != GradientKind.None || desc.Image != null)
+        if (desc.Disabled
+            || desc.Paint.IsGlass
+            || desc.Paint.Gradient != GradientKind.None
+            || Pictures[desc.Picture].Image != null)
         {
             return;
         }
@@ -728,7 +531,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
         if (desc.FirstChild < 0)
         {
-            if (desc.HasText && desc.Editor == null && desc.Paint.TextColor.A >= 0.99f && index != 0)
+            if (desc.HasText && Fields[desc.Field].Editor == null && desc.Paint.TextColor.A >= 0.99f && index != 0)
             {
                 desc.Paint.TextColor = desc.Paint.TextColor.ReadableOn(behind, desc.Text.Size >= 24 ? 3f : 4.5f);
             }
@@ -741,13 +544,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         {
             ref ElementDesc<TMsg> child = ref Items[childIndex];
             // A popup or a dialog is drawn above everything on its own fill: what it holds is on that, not unknown.
-            if (!(child.Layout.Absolute && painted) || child.Overlay)
+            if (!(child.Layout.Absolute && painted) || Overlays[child.Overlay].Shown)
             {
                 ReadableText(childIndex, behind);
             }
 
             // Only a sibling in the flow counts: decorations placed absolutely don't span what's over them.
-            bool fills = child.Paint.Fill.A > 0 || child.Paint.Gradient != GradientKind.None || child.Image != null;
+            bool fills = child.Paint.Fill.A > 0
+                || child.Paint.Gradient != GradientKind.None
+                || Pictures[child.Picture].Image != null;
             painted |= fills && !child.Layout.Absolute;
         }
     }
@@ -967,7 +772,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(source);
         Element<TMsg> element = BoxCore();
-        Items[element.Index].Image = source;
+        Pictures.Of(ref Items[element.Index].Picture).Image = source;
         return element;
     }
 
@@ -985,7 +790,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(path);
         Element<TMsg> element = BoxCore();
-        Items[element.Index].IconPath = path.ForTheme(Theme); // a themed icon in this theme's colours
+        // A themed icon in this theme's colours.
+        Pictures.Of(ref Items[element.Index].Picture).IconPath = path.ForTheme(Theme);
         Items[element.Index].Paint.TextColor = Theme.Text; // drawn in the text colour, which a box has none of
         return element;
     }
@@ -1005,10 +811,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ArgumentNullException.ThrowIfNull(series);
         Element<TMsg> element = BoxCore();
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.Plot = series;
-        desc.PlotWidth = lineWidth;
-        desc.PlotArea = area;
-        desc.Role = Role.Image;
+        ref PictureDesc picture = ref Pictures.Of(ref desc.Picture);
+        picture.Plot = series;
+        picture.PlotWidth = lineWidth;
+        picture.PlotArea = area;
+        Semantics.Of(ref desc.Semantics).Role = Role.Image;
         return element;
     }
 
@@ -1060,12 +867,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
         Element<TMsg> element = NewText(start);
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.Editor = editor;
-        desc.Masked = masked;
-        desc.ShowsPlaceholder = showPlaceholder;
-        desc.Role = Role.TextField;
-        desc.Label = placeholder; // the name until Label() or LabelledBy() gives a better one
-        desc.LabelIsFallback = true;
+        ref FieldDesc field = ref Fields.Of(ref desc.Field);
+        field.Editor = editor;
+        field.Masked = masked;
+        field.ShowsPlaceholder = showPlaceholder;
+        ref SemanticsDesc semantics = ref Semantics.Of(ref desc.Semantics);
+        semantics.Role = Role.TextField;
+        semantics.Label = placeholder; // the name until Label() or LabelledBy() gives a better one
+        semantics.LabelIsFallback = true;
         desc.Text.Wrap = editor.Multiline;
         desc.Text.Top = editor.Multiline;
         if (editor.Multiline)
@@ -1165,10 +974,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             }
 
             ref ElementDesc<TMsg> parent = ref Items[_stack[_depth - 1]];
+            ref readonly ControlDesc control = ref Controls[parent.Control];
             float? fixedHeight = parent.Layout.Height.Kind == SizeKind.Fixed ? parent.Layout.Height.Value : null;
             return new OpenContainer(
-                parent.Roving, parent.Layout.Direction, parent.ChildCount, parent.TabLook, parent.AccentPill,
-                fixedHeight, parent.Control);
+                control.Roving, parent.Layout.Direction, parent.ChildCount, control.TabLook, control.AccentPill,
+                fixedHeight, control.State);
         }
     }
 
@@ -1243,20 +1053,22 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         // The scrim comes first, a sibling, so the card is drawn and hit above it.
         Element<TMsg> scrim = BoxCore().Fill(Theme.Scrim).Role(Role.Decoration);
         ref ElementDesc<TMsg> scrimDesc = ref Items[scrim.Index];
-        scrimDesc.Overlay = true;
-        scrimDesc.Scrim = true;
+        ref OverlayDesc scrimOverlay = ref Overlays.Of(ref scrimDesc.Overlay);
+        scrimOverlay.Shown = true;
+        scrimOverlay.Scrim = true;
         scrimDesc.Layout.Absolute = true;
 
         Element<TMsg> card = ColumnCore().Gap(12).Pad(20).MinWidth(320).MaxWidth(480).Radius(12)
             .Fill(Theme.RaisedSurface).Border(1, Theme.Border)
             .Shadow(0, 12, 32, new ColorF(0, 0, 0, Theme.IsDark ? 0.5f : 0.22f));
         ref ElementDesc<TMsg> cardDesc = ref Items[card.Index];
-        cardDesc.Overlay = true;
-        cardDesc.Modal = true;
+        ref OverlayDesc overlay = ref Overlays.Of(ref cardDesc.Overlay);
+        overlay.Shown = true;
+        overlay.Modal = true;
         cardDesc.Layout.Absolute = true;
         cardDesc.Layout.Scroll = ScrollMode.Vertical; // in a window too short for it, its contents scroll
         cardDesc.Layout.Clip = true;
-        cardDesc.Role = Role.Dialog;
+        Semantics.Of(ref cardDesc.Semantics).Role = Role.Dialog;
         return card;
     }
 
@@ -1294,9 +1106,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = BoxCore();
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.Overlay = true;
-        desc.Placement = placement;
-        desc.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
+        ref OverlayDesc overlay = ref Overlays.Of(ref desc.Overlay);
+        overlay.Shown = true;
+        overlay.Placement = placement;
+        overlay.MatchAnchorWidth = placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
             or PopupPlacement.AboveEnd;
         desc.Layout.Absolute = true;
         desc.Layout.Clip = true;
@@ -1320,11 +1133,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Element<TMsg> element = PopupCore(PopupPlacement.Below).Id(TooltipKey).MaxWidth(320).PadX(8).PadY(5).Radius(6)
             .Fill(Theme.Tooltip).Border(0, default);
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
-        desc.AnchorVisual = anchorVisualId;
-        desc.MatchAnchorWidth = false;
-        desc.HasPointer = true;
-        desc.Pointer = pointer;
-        desc.Role = Role.Tooltip;
+        ref OverlayDesc overlay = ref Overlays.Of(ref desc.Overlay);
+        overlay.AnchorVisual = anchorVisualId;
+        overlay.MatchAnchorWidth = false;
+        overlay.HasPointer = true;
+        overlay.Pointer = pointer;
+        Semantics.Of(ref desc.Semantics).Role = Role.Tooltip;
         using (Open(element))
         {
             if (image != null)
@@ -1392,7 +1206,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         };
         Element<TMsg> element = PopupCore().Id(MiddleScrollKey).At(origin.X - (Size / 2), origin.Y - (Size / 2))
             .Size(Size, Size).Pad(4).Radius(Size / 2).Fill(Theme.RaisedSurface).Border(1, Theme.Border).HitTest(false);
-        Items[element.Index].Role = Role.Decoration;
+        Semantics.Of(ref Items[element.Index].Semantics).Role = Role.Decoration;
         using (Open(element))
         {
             IconCore(arrows).Size(Size - 10, Size - 10).TextColor(Theme.Text).Role(Role.Decoration).HitTest(false);
@@ -1505,7 +1319,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = NewText(CharCount);
-        Items[element.Index].IsParagraph = true;
+        Spans.Of(ref Items[element.Index].Span).IsParagraph = true;
         return element;
     }
 
@@ -1524,7 +1338,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ArgumentNullException.ThrowIfNull(text);
         Source(callerFile, callerLine, callerMember);
         Element<TMsg> element = NewText(CharCount);
-        Items[element.Index].IsParagraph = true;
+        Spans.Of(ref Items[element.Index].Span).IsParagraph = true;
         return element;
     }
 
@@ -1538,8 +1352,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         FlushStyledSpans();
         long version = StyledVersion(text, looks);
         bool kept = ReferenceEquals(Theme, KeptSpansTheme) && KeptSpanVersions.Contains(version);
-        Items[paragraph.Index].SpansVersion = version;
-        Items[paragraph.Index].SpansKept = kept;
+        Spans.Of(ref Items[paragraph.Index].Span).SpansVersion = version;
+        Spans.Of(ref Items[paragraph.Index].Span).SpansKept = kept;
         if (kept)
         {
             return paragraph;
@@ -1716,7 +1530,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private Element<TMsg> NewSpan(int start)
     {
         int parent = _stack[_depth - 1];
-        if (!Items[parent].IsParagraph)
+        if (!Spans[Items[parent].Span].IsParagraph)
         {
             throw new InvalidOperationException("Span() is only allowed directly inside a Paragraph().");
         }
@@ -1725,7 +1539,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
         ref ElementDesc<TMsg> parentDesc = ref Items[parent];
         desc.HasText = true;
-        desc.IsSpan = true;
+        Spans.Of(ref desc.Span).IsSpan = true;
         desc.TextStart = start;
         desc.TextLength = CharCount - start;
         desc.Text = parentDesc.Text;
@@ -1873,12 +1687,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         FlushStyledSpans();
         ref ElementDesc<TMsg> desc = ref Items[index];
+        ref readonly ControlDesc control = ref Controls[desc.Control];
         // A container opens as it's made; Open on it again after its settings were chained takes the key and the
         // virtual rows set since, as long as nothing was added to it yet.
         bool open = _depth > 1 && _stack[_depth - 1] == index;
         if (open && desc.ChildCount > 0)
         {
-            return desc.Virtual ? AppRows(ref desc, new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd)) : default;
+            ref readonly ListDesc known = ref Lists[desc.List];
+            return known.Virtual
+                ? AppRows(in known, new VirtualWindow(known.First, known.End))
+                : default;
         }
 
         if (!open)
@@ -1891,49 +1709,50 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             _stack[_depth++] = index;
         }
 
-        if (!desc.Virtual)
+        if (!Lists[desc.List].Virtual)
         {
             return default;
         }
 
-        float stride = desc.RowHeight + desc.Layout.Gap;
-        if (desc.Control is ListRows { Fresh: true } fresh && desc.Layout.StickToEnd)
+        ref ListDesc list = ref Lists.Of(ref desc.List);
+        float stride = list.RowHeight + desc.Layout.Gap;
+        if (control.State is ListRows { Fresh: true } fresh && desc.Layout.StickToEnd)
         {
             // Not laid out yet and starting at its end: the rows a window's height or two above the end.
             int from = fresh.RowAt(
                 Math.Max(
                     0, fresh.TopOf(fresh.Count) + (fresh.Count * desc.Layout.Gap) - (2 * Height)), desc.Layout.Gap);
-            desc.VirtualFirst = Math.Min(from, fresh.Count);
-            desc.VirtualEnd = fresh.Count;
-            return new VirtualWindow(desc.VirtualFirst, desc.VirtualEnd);
+            list.First = Math.Min(from, fresh.Count);
+            list.End = fresh.Count;
+            return new VirtualWindow(list.First, list.End);
         }
 
         VirtualWindow? found = null;
         if (Windows != null)
         {
             desc.Path = OpenPath();
-            found = desc.Control != null
-                ? Windows.WindowFor(desc.Control, desc.VirtualCount, stride, Height)
-                : Windows.WindowFor(desc.Path, desc.VirtualCount, stride, Height);
+            found = control.State != null
+                ? Windows.WindowFor(control.State, list.Count, stride, Height)
+                : Windows.WindowFor(desc.Path, list.Count, stride, Height);
         }
 
         VirtualWindow window = found
-            ?? new VirtualWindow(0, Math.Min(desc.VirtualCount, (int)MathF.Ceiling(Height / stride) * 2));
-        desc.VirtualFirst = window.First;
-        desc.VirtualEnd = window.End;
-        return AppRows(ref desc, window);
+            ?? new VirtualWindow(0, Math.Min(list.Count, (int)MathF.Ceiling(Height / stride) * 2));
+        list.First = window.First;
+        list.End = window.End;
+        return AppRows(in list, window);
     }
 
     // Caps the caller's virtual window to VirtualDataCount when a composite control reserves trailing virtual rows
     // (such as a loading row added on close).
-    private static VirtualWindow AppRows(ref ElementDesc<TMsg> desc, VirtualWindow window)
+    private static VirtualWindow AppRows(in ListDesc list, VirtualWindow window)
     {
-        if (desc.VirtualDataCount >= desc.VirtualCount)
+        if (list.DataCount >= list.Count)
         {
             return window;
         }
 
-        int end = Math.Min(window.End, desc.VirtualDataCount);
+        int end = Math.Min(window.End, list.DataCount);
         return new VirtualWindow(Math.Min(window.First, end), end, window.ScrollOffset, window.ViewportSize);
     }
 
@@ -2078,43 +1897,39 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         int top = _stack[_depth - 1];
-        if (Items[top].OnCloseToo is { } onCloseToo)
+        if (Scopes[Items[top].Scope].OnCloseToo is { } onCloseToo)
         {
             onCloseToo(this, new Element<TMsg>(this, top));
         }
 
-        if (Items[top].OnClose is { } onClose)
+        if (Scopes[Items[top].Scope].OnClose is { } onClose)
         {
             onClose(this, new Element<TMsg>(this, top));
         }
 
-        int labelTarget = Items[top].LabelTo - 1;
+        int labelTarget = Scopes[Items[top].Scope].LabelTo - 1;
         if (labelTarget >= 0)
         {
-            ref ElementDesc<TMsg> closed = ref Items[top];
-            ref ElementDesc<TMsg> outer = ref Items[labelTarget];
+            ref readonly SemanticsDesc closed = ref Semantics[Items[top].Semantics];
+            ref readonly SemanticsDesc outer = ref Semantics[Items[labelTarget].Semantics];
             if ((closed.Label != null || closed.LabelLength > 0) && outer.Label == null && outer.LabelLength == 0)
             {
-                outer.Label = closed.Label;
-                (outer.LabelStart, outer.LabelLength) = (closed.LabelStart, closed.LabelLength);
-                outer.LabelIsFallback = closed.LabelIsFallback;
-                closed.Label = null;
-                closed.LabelLength = 0;
+                GiveLabel(ref Items[top], ref Items[labelTarget]);
             }
         }
 
-        int closeOuter = Items[top].CloseOuter - 1;
+        int closeOuter = Scopes[Items[top].Scope].CloseOuter - 1;
         _depth--;
 
         ref ElementDesc<TMsg> desc = ref Items[top];
-        if (desc.IsParagraph)
+        if (Spans[desc.Span].IsParagraph)
         {
             // Its text is the spans' text, which they appended one after another: up to the last span's end, not the
             // arena's, which may hold the next element's text already (a styled paragraph's spans are made late).
             int end = desc.TextStart;
             for (int span = desc.FirstChild; span >= 0; span = Items[span].NextSibling)
             {
-                if (!Items[span].IsSpan)
+                if (!Spans[Items[span].Span].IsSpan)
                 {
                     throw new InvalidOperationException("A Paragraph() holds only Span()s.");
                 }
@@ -2126,6 +1941,19 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         return closeOuter;
+    }
+
+    private void GiveLabel(ref ElementDesc<TMsg> from, ref ElementDesc<TMsg> to)
+    {
+        Semantics.Of(ref to.Semantics); // made first: it may move the others
+        ref SemanticsDesc given = ref Semantics.Of(ref from.Semantics);
+        ref SemanticsDesc taker = ref Semantics.Of(ref to.Semantics);
+        taker.Label = given.Label;
+        taker.LabelStart = given.LabelStart;
+        taker.LabelLength = given.LabelLength;
+        taker.LabelIsFallback = given.LabelIsFallback;
+        given.Label = null;
+        given.LabelLength = 0;
     }
 }
 
@@ -2146,9 +1974,24 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     private ref ElementDesc<TMsg> Desc => ref _ui.Items[Index];
 
-    private ref HandlerDesc<TMsg> Handlers => ref _ui.HandlersOf(Index);
+    // The element's parts, to set: each is made by the first setting of it (Ui.Parts.cs).
+    private ref HandlerDesc<TMsg> HandlersPart => ref _ui.Handlers.Of(ref Desc.Handlers);
+    private ref InputDesc<TMsg> InputPart => ref _ui.Inputs.Of(ref Desc.Input);
+    private ref PaintExtras ExtrasPart => ref _ui.Extras.Of(ref Desc.Extras);
+    private ref ScopeDesc<TMsg> ScopePart => ref _ui.Scopes.Of(ref Desc.Scope);
+    private ref ControlDesc ControlPart => ref _ui.Controls.Of(ref Desc.Control);
+    private ref SemanticsDesc SemanticsPart => ref _ui.Semantics.Of(ref Desc.Semantics);
+    private ref FocusDesc FocusPart => ref _ui.Focuses.Of(ref Desc.Focus);
+    private ref OverlayDesc OverlayPart => ref _ui.Overlays.Of(ref Desc.Overlay);
+    private ref TooltipDesc TooltipPart => ref _ui.Tooltips.Of(ref Desc.Tooltip);
+    private ref FieldDesc FieldPart => ref _ui.Fields.Of(ref Desc.Field);
+    private ref SpanDesc SpanPart => ref _ui.Spans.Of(ref Desc.Span);
+    private ref PictureDesc PicturePart => ref _ui.Pictures.Of(ref Desc.Picture);
+    private ref MotionDesc MotionPart => ref _ui.Motions.Of(ref Desc.Motion);
+    private ref DragDesc DragPart => ref _ui.Drags.Of(ref Desc.Drag);
+    private ref StickyDesc StickyPart => ref _ui.Stickies.Of(ref Desc.Sticky);
+    private ref GridDesc GridPart => ref _ui.Grids.Of(ref Desc.Grid);
 
-    private ref PaintExtras Extras => ref _ui.ExtrasOf(Index);
     internal int Index { get; }
     internal Ui<TMsg> Owner => _ui;
 
@@ -2174,7 +2017,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     internal Element<TMsg> SetId(long key)
     {
-        int to = Desc.KeyTo;
+        int to = _ui.Scopes[Desc.Scope].KeyTo;
         ref ElementDesc<TMsg> desc = ref to != 0 ? ref _ui.Items[to - 1] : ref Desc;
         desc.Key = key;
         desc.HasKey = true;
@@ -2395,8 +2238,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Columns(params ReadOnlySpan<Track> tracks)
     {
         int start = _ui.AppendTracks(tracks);
-        Desc.ColumnStart = start;
-        Desc.ColumnCount = tracks.Length;
+        GridPart.ColumnStart = start;
+        GridPart.ColumnCount = tracks.Length;
         return this;
     }
 
@@ -2404,9 +2247,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Columns(int count)
     {
         count = Math.Max(1, count);
-        Desc.ColumnStart = _ui.TrackCount;
+        GridPart.ColumnStart = _ui.TrackCount;
         _ui.AppendTracks(count, Track.Fr(1));
-        Desc.ColumnCount = count;
+        GridPart.ColumnCount = count;
         return this;
     }
 
@@ -2414,8 +2257,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Rows(params ReadOnlySpan<Track> tracks)
     {
         int start = _ui.AppendTracks(tracks);
-        Desc.RowStart = start;
-        Desc.RowCount = tracks.Length;
+        GridPart.RowStart = start;
+        GridPart.RowCount = tracks.Length;
         return this;
     }
 
@@ -2520,10 +2363,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     public Element<TMsg> Fill(ColorF color)
     {
-        if (Desc.KeepsSelection)
+        if (_ui.Controls[Desc.Control].KeepsSelection)
         {
-            Desc.HeldFill = color;
-            Desc.HasHeldFill = true;
+            ControlPart.HeldFill = color;
+            ControlPart.HasHeldFill = true;
             return this;
         }
 
@@ -2646,7 +2489,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> PaintSpring(SpringSpec spring)
     {
         Desc.Paint.Feedback = FeedbackMotion.Spring;
-        Extras.FeedbackSpring = spring;
+        ExtrasPart.FeedbackSpring = spring;
         return this;
     }
 
@@ -2689,7 +2532,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Spin(float secondsPerTurn, bool turning = true)
     {
-        Desc.Loop = new Vector4((float)Compositing.LoopKind.Spin, MathF.Max(0.05f, secondsPerTurn), turning ? 0 : 1, 0);
+        float period = MathF.Max(0.05f, secondsPerTurn);
+        MotionPart.Loop = new Vector4((float)Compositing.LoopKind.Spin, period, turning ? 0 : 1, 0);
         return this;
     }
 
@@ -2700,7 +2544,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Bounce(float period, float height = 0.8f, float delay = 0)
     {
-        Desc.Loop = new Vector4((float)Compositing.LoopKind.Bounce, MathF.Max(0.05f, period), delay, height);
+        MotionPart.Loop = new Vector4((float)Compositing.LoopKind.Bounce, MathF.Max(0.05f, period), delay, height);
         return this;
     }
 
@@ -2722,10 +2566,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     public Element<TMsg> HoverFill(ColorF color)
     {
-        if (Desc.KeepsSelection)
+        if (_ui.Controls[Desc.Control].KeepsSelection)
         {
-            Desc.HeldHoverFill = color;
-            Desc.HasHeldHoverFill = true;
+            ControlPart.HeldHoverFill = color;
+            ControlPart.HasHeldHoverFill = true;
             return this;
         }
 
@@ -2748,15 +2592,15 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> HoverTextColor(ColorF color)
     {
-        Extras.HoverTextColor = color;
+        ExtrasPart.HoverTextColor = color;
         Desc.Paint.HasHoverTextColor = true;
         // An icon button's label and icon change with the button, the pointer over either being over it.
-        foreach (int part in (ReadOnlySpan<int>)[Desc.TextTo, Desc.IconTo])
+        foreach (int part in (ReadOnlySpan<int>)[_ui.Scopes[Desc.Scope].TextTo, _ui.Scopes[Desc.Scope].IconTo])
         {
             if (part != 0)
             {
                 ref PaintStyle paint = ref _ui.Items[part - 1].Paint;
-                _ui.ExtrasOf(part - 1).HoverTextColor = color;
+                _ui.Extras.Of(ref _ui.Items[part - 1].Extras).HoverTextColor = color;
                 paint.HasHoverTextColor = true;
                 paint.SharesHover = true;
             }
@@ -2768,14 +2612,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>The text's colour while the element is pressed, in place of <see cref="HoverTextColor"/>.</summary>
     public Element<TMsg> PressedTextColor(ColorF color)
     {
-        Extras.PressedTextColor = color;
+        ExtrasPart.PressedTextColor = color;
         Desc.Paint.HasPressedTextColor = true;
-        foreach (int part in (ReadOnlySpan<int>)[Desc.TextTo, Desc.IconTo])
+        foreach (int part in (ReadOnlySpan<int>)[_ui.Scopes[Desc.Scope].TextTo, _ui.Scopes[Desc.Scope].IconTo])
         {
             if (part != 0)
             {
                 ref PaintStyle paint = ref _ui.Items[part - 1].Paint;
-                _ui.ExtrasOf(part - 1).PressedTextColor = color;
+                _ui.Extras.Of(ref _ui.Items[part - 1].Extras).PressedTextColor = color;
                 paint.HasPressedTextColor = true;
                 paint.SharesHover = true;
             }
@@ -2793,8 +2637,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>The border while the pointer is over the element, its width and colour.</summary>
     public Element<TMsg> HoverBorder(float width, ColorF color)
     {
-        Extras.HoverBorderColor = color;
-        Extras.HoverBorderWidth = width;
+        ExtrasPart.HoverBorderColor = color;
+        ExtrasPart.HoverBorderWidth = width;
         Desc.Paint.HasHoverBorder = true;
         Desc.Paint.HasHoverBorderSides = false;
         return this;
@@ -2807,7 +2651,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> DragOverFill(ColorF color)
     {
-        Extras.DragOverFill = color;
+        ExtrasPart.DragOverFill = color;
         Desc.Paint.HasDragOverFill = true;
         return this;
     }
@@ -2821,7 +2665,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> DragOverBorder(Outline outline)
     {
         DragOverBorder(Widest(outline.Widths), outline.Color);
-        Extras.DragOverBorderSides = SidesOf(outline.Widths);
+        ExtrasPart.DragOverBorderSides = SidesOf(outline.Widths);
         Desc.Paint.HasDragOverBorderSides = true;
         return this;
     }
@@ -2833,7 +2677,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> HoverBorder(Outline outline)
     {
         HoverBorder(Widest(outline.Widths), outline.Color);
-        Extras.HoverBorderSides = SidesOf(outline.Widths);
+        ExtrasPart.HoverBorderSides = SidesOf(outline.Widths);
         Desc.Paint.HasHoverBorderSides = true;
         return this;
     }
@@ -2841,8 +2685,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>The border while a drag is over this drop target, its width and colour.</summary>
     public Element<TMsg> DragOverBorder(float width, ColorF color)
     {
-        Extras.DragOverBorderColor = color;
-        Extras.DragOverBorderWidth = width;
+        ExtrasPart.DragOverBorderColor = color;
+        ExtrasPart.DragOverBorderWidth = width;
         Desc.Paint.HasDragOverBorder = true;
         Desc.Paint.HasDragOverBorderSides = false;
         return this;
@@ -2924,7 +2768,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Accent(bool accent = true)
     {
-        Desc.AccentPill = accent;
+        ControlPart.AccentPill = accent;
         return this;
     }
 
@@ -2942,7 +2786,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Transition(in Transition transition)
     {
-        Desc.Transition = transition;
+        MotionPart.Transition = transition;
         return this;
     }
 
@@ -2958,8 +2802,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         {
             Desc.Paint.Fill = style.Tint;
             Desc.Paint.IsGlass = true;
-            Extras.Glass = style;
-            Extras.GlassText = _ui.Theme.Text;
+            ExtrasPart.Glass = style;
+            ExtrasPart.GlassText = _ui.Theme.Text;
         }
 
         if (Desc.Paint.Shadow.IsNone)
@@ -2976,14 +2820,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> RovingStart(bool starts = true)
     {
-        Desc.RovingStart = starts;
+        ControlPart.RovingStart = starts;
         return this;
     }
 
     /// <summary>Configures roving-tabindex arrow-key navigation across this container's items.</summary>
     public Element<TMsg> RovingFocus(Roving kind)
     {
-        Desc.Roving = kind;
+        ControlPart.Roving = kind;
         return this;
     }
 
@@ -2994,7 +2838,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> SelectionIndicator(bool indicator = true)
     {
-        Desc.TabIndicator = indicator;
+        ControlPart.TabIndicator = indicator;
         return this;
     }
 
@@ -3004,22 +2848,22 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TabList(TabLook look)
     {
-        Desc.TabLook = look;
-        Desc.Droplet = look == GpuCs.UI.TabLook.Droplet;
+        ControlPart.TabLook = look;
+        ControlPart.Droplet = look == GpuCs.UI.TabLook.Droplet;
         return this;
     }
 
     /// <summary>Controls whether a popup matches its anchor's width.</summary>
     public Element<TMsg> MatchAnchorWidth(bool match = true)
     {
-        Desc.MatchAnchorWidth = match;
+        OverlayPart.MatchAnchorWidth = match;
         return this;
     }
 
     /// <summary>Marks a custom-frame caption button's window action (minimize, maximize, close, menu).</summary>
     public Element<TMsg> WindowCaption(WindowPart part)
     {
-        Desc.WindowPart = part;
+        DragPart.WindowPart = part;
         return this;
     }
 
@@ -3030,9 +2874,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> TellsClick(IClickTarget target, int part = 0)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.TellsClick = true;
-        desc.Control = target;
-        desc.OptionIndex = part;
+        ref ControlDesc control = ref _ui.Controls.Of(ref desc.Control);
+        control.TellsClick = true;
+        control.State = target;
+        control.OptionIndex = part;
         return this;
     }
 
@@ -3042,22 +2887,24 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Tag(object? tag)
     {
-        Desc.Control = tag;
+        ControlPart.State = tag;
         return this;
     }
 
     /// <summary>Whether it has a name of its own: <c>Label</c>, not a field's placeholder.</summary>
-    public bool HasLabel => (Desc.Label != null || Desc.LabelLength != 0) && !Desc.LabelIsFallback;
+    public bool HasLabel =>
+        _ui.Semantics[Desc.Semantics] is { LabelIsFallback: false } semantics
+        && (semantics.Label != null || semantics.LabelLength != 0);
 
     /// <summary>Whether it has been given a <c>Description</c>.</summary>
-    public bool HasDescription => Desc.Description != null;
+    public bool HasDescription => _ui.Semantics[Desc.Semantics].Description != null;
 
     /// <summary>
     /// Scrolled into view when it first appears in a window already shown: a message about a field, put under it.
     /// </summary>
     public Element<TMsg> RevealOnAppear()
     {
-        Desc.RevealOnAppear = true;
+        FocusPart.RevealOnAppear = true;
         return this;
     }
 
@@ -3067,7 +2914,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> EscapeClears()
     {
-        Desc.EscapeClears = true;
+        FieldPart.EscapeClears = true;
         return this;
     }
 
@@ -3079,8 +2926,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> MainPart()
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.MainPart = true;
-        if (desc.Editor != null)
+        _ui.Controls.Of(ref desc.Control).MainPart = true;
+        if (_ui.Fields[desc.Field].Editor != null)
         {
             _ui.TakeFromBox(Index);
         }
@@ -3093,7 +2940,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> NamesParent()
     {
-        Desc.NamesParent = true;
+        SemanticsPart.NamesParent = true;
         return this;
     }
 
@@ -3103,7 +2950,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> NamedByParent()
     {
-        Desc.NamedByParent = true;
+        SemanticsPart.NamedByParent = true;
         return this;
     }
 
@@ -3124,8 +2971,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Masked(bool masked = true)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Masked = masked;
-        if (masked && !desc.ShowsPlaceholder && desc.TextLength > 0)
+        ref FieldDesc field = ref _ui.Fields.Of(ref desc.Field);
+        field.Masked = masked;
+        if (masked && !field.ShowsPlaceholder && desc.TextLength > 0)
         {
             _ui.Chars.AsSpan(desc.TextStart, desc.TextLength).Fill('\u2022');
         }
@@ -3140,8 +2988,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Layout(LayoutState layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        In.Layout = layout;
-        Desc.LayoutVersion = layout.Version;
+        InputPart.Layout = layout;
+        ControlPart.LayoutVersion = layout.Version;
         return this;
     }
 
@@ -3151,7 +2999,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Level(int level)
     {
-        Desc.Level = (byte)Math.Clamp(level, 1, byte.MaxValue);
+        SemanticsPart.Level = (byte)Math.Clamp(level, 1, byte.MaxValue);
         return this;
     }
 
@@ -3161,10 +3009,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> HeadingLevel(byte level)
     {
-        Desc.Level = level;
-        if (Desc.Role == UI.Role.None)
+        SemanticsPart.Level = level;
+        if (_ui.Semantics[Desc.Semantics].Role == UI.Role.None)
         {
-            Desc.Role = UI.Role.Heading;
+            SemanticsPart.Role = UI.Role.Heading;
         }
 
         return this;
@@ -3180,7 +3028,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>Marks a text element or paragraph as showing placeholder text.</summary>
     public Element<TMsg> Placeholder(bool showsPlaceholder = true)
     {
-        Desc.ShowsPlaceholder = showsPlaceholder;
+        FieldPart.ShowsPlaceholder = showsPlaceholder;
         return this;
     }
 
@@ -3190,8 +3038,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> FallbackLabel(string? label)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Label = label;
-        desc.LabelIsFallback = true;
+        ref SemanticsDesc semantics = ref _ui.Semantics.Of(ref desc.Semantics);
+        semantics.Label = label;
+        semantics.LabelIsFallback = true;
         return this;
     }
 
@@ -3203,10 +3052,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Edits(DocumentState document, TMsg changed)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Part = DocumentPart.Document;
-        desc.Control = document;
-        desc.DocumentShape = document.ShapeVersion;
-        Handlers.Click = changed;
+        ref ControlDesc control = ref _ui.Controls.Of(ref desc.Control);
+        control.Part = DocumentPart.Document;
+        control.State = document;
+        control.DocumentShape = document.ShapeVersion;
+        HandlersPart.Click = changed;
         return this;
     }
 
@@ -3216,7 +3066,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnLink(TMsg link)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.LinkMessage = link;
         handlers.HasLinkMessage = true;
         return this;
@@ -3229,8 +3079,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> ShowsBlock(int block)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Part = DocumentPart.Block;
-        desc.OptionIndex = block;
+        ref ControlDesc control = ref _ui.Controls.Of(ref desc.Control);
+        control.Part = DocumentPart.Block;
+        control.OptionIndex = block;
         return this;
     }
 
@@ -3244,7 +3095,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>Marks this element as an overlay layered above normal document flow.</summary>
     public Element<TMsg> Overlay(bool overlay = true)
     {
-        Desc.Overlay = overlay;
+        OverlayPart.Shown = overlay;
         return this;
     }
 
@@ -3256,9 +3107,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OverWindow(float margin = 0)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Overlay = true;
-        desc.InWindow = true;
-        desc.WindowMargin = margin;
+        ref OverlayDesc overlay = ref _ui.Overlays.Of(ref desc.Overlay);
+        overlay.Shown = true;
+        overlay.InWindow = true;
+        overlay.WindowMargin = margin;
         return this;
     }
 
@@ -3267,7 +3119,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ForwardKeyTo(Element<TMsg> outer)
     {
-        Desc.KeyTo = outer.Index + 1;
+        ScopePart.KeyTo = outer.Index + 1;
         return this;
     }
 
@@ -3277,7 +3129,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ForwardLabelTo(Element<TMsg> outer)
     {
-        Desc.LabelTo = outer.Index + 1;
+        ScopePart.LabelTo = outer.Index + 1;
         return this;
     }
 
@@ -3287,7 +3139,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ClosesOuter(Element<TMsg> outer)
     {
-        Desc.CloseOuter = outer.Index + 1;
+        ScopePart.CloseOuter = outer.Index + 1;
         return this;
     }
 
@@ -3299,27 +3151,27 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)
     {
-        ref ElementDesc<TMsg> desc = ref Desc;
-        if (desc.OnClose == null)
+        ref ScopeDesc<TMsg> scope = ref ScopePart;
+        if (scope.OnClose == null)
         {
-            desc.OnClose = finalize;
+            scope.OnClose = finalize;
         }
         else
         {
-            desc.OnCloseToo = finalize;
+            scope.OnCloseToo = finalize;
         }
 
         return this;
     }
 
     /// <summary>What <see cref="Tag"/> put on this element, or null.</summary>
-    public object? TagObject => Desc.Control;
+    public object? TagObject => _ui.Controls[Desc.Control].State;
 
     /// <summary>Whether it has been given an <c>Id</c>.</summary>
     public bool HasId => Desc.HasKey;
 
     /// <summary>Whether it has been given a role, or is an element that has one.</summary>
-    public bool HasRole => Desc.Role != UI.Role.None;
+    public bool HasRole => _ui.Semantics[Desc.Semantics].Role != UI.Role.None;
 
     /// <summary>Whether it is a text.</summary>
     public bool HasText => Desc.HasText;
@@ -3351,7 +3203,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public bool IsVirtualPast(int count)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        return desc.Virtual && desc.VirtualEnd > count;
+        ref readonly ListDesc list = ref _ui.Lists[desc.List];
+        return list.Virtual && list.End > count;
     }
 
     /// <summary>
@@ -3360,21 +3213,21 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ClickMessage(TMsg message)
     {
-        Handlers.Click = message;
+        HandlersPart.Click = message;
         return this;
     }
 
     /// <summary>Forwards icon styling (<c>TextColor</c>, size) from a composite control to its inner icon.</summary>
     public Element<TMsg> ForwardIconTo(Element<TMsg> icon)
     {
-        Desc.IconTo = icon.Index + 1;
+        ScopePart.IconTo = icon.Index + 1;
         return this;
     }
 
     /// <summary>Forwards text styling (<c>TextColor</c>, <c>FontSize</c>) from a control to its label.</summary>
     public Element<TMsg> ForwardTextTo(Element<TMsg> text)
     {
-        Desc.TextTo = text.Index + 1;
+        ScopePart.TextTo = text.Index + 1;
         return this;
     }
 
@@ -3384,17 +3237,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> PreserveSelectionFill(bool preserve = true)
     {
-        Desc.KeepsSelection = preserve;
-        if (!preserve && Desc.HasHeldFill)
+        ControlPart.KeepsSelection = preserve;
+        if (!preserve && _ui.Controls[Desc.Control].HasHeldFill)
         {
-            Desc.HasHeldFill = false;
-            Fill(Desc.HeldFill);
+            ControlPart.HasHeldFill = false;
+            Fill(_ui.Controls[Desc.Control].HeldFill);
         }
 
-        if (!preserve && Desc.HasHeldHoverFill)
+        if (!preserve && _ui.Controls[Desc.Control].HasHeldHoverFill)
         {
-            Desc.HasHeldHoverFill = false;
-            HoverFill(Desc.HeldHoverFill);
+            ControlPart.HasHeldHoverFill = false;
+            HoverFill(_ui.Controls[Desc.Control].HeldHoverFill);
         }
 
         return this;
@@ -3407,7 +3260,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Loop(Compositing.LoopKind kind, float period, float from = 0, float span = 0)
     {
-        Desc.Loop = new Vector4((float)kind, period, from, span);
+        MotionPart.Loop = new Vector4((float)kind, period, from, span);
         return this;
     }
 
@@ -3416,9 +3269,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ProgressValue(float value)
     {
-        Desc.Role = UI.Role.ProgressBar;
-        Desc.HasProgress = true;
-        Desc.Progress = value;
+        SemanticsPart.Role = UI.Role.ProgressBar;
+        ControlPart.HasProgress = true;
+        ControlPart.Progress = value;
         return this;
     }
 
@@ -3587,10 +3440,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         ref ElementDesc<TMsg> desc = ref Desc;
         int total = Math.Max(0, count);
-        desc.Virtual = true;
-        desc.VirtualCount = total;
-        desc.VirtualDataCount = Math.Clamp(dataCount, 0, total);
-        desc.RowHeight = MathF.Max(1, rowHeight);
+        ref ListDesc list = ref _ui.Lists.Of(ref desc.List);
+        list.Virtual = true;
+        list.Count = total;
+        list.DataCount = Math.Clamp(dataCount, 0, total);
+        list.RowHeight = MathF.Max(1, rowHeight);
         desc.Layout.Scroll = ScrollMode.Vertical;
         desc.Layout.Clip = true;
         desc.Layout.Direction = Axis.Column;
@@ -3619,8 +3473,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(rows);
         Virtualize(rows.Count, rows.Estimate);
-        Desc.Control = rows;
-        Handlers.Change = edges;
+        ControlPart.State = rows;
+        HandlersPart.Change = edges;
         return this;
     }
 
@@ -3632,7 +3486,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Virtualize(ListRows rows, TMsg edges, TMsg moved)
     {
         Virtualize(rows, edges);
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Moved = moved;
         handlers.HasMoved = true;
         return this;
@@ -3659,8 +3513,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Sticky(bool on = true, float top = 0)
     {
-        Desc.Sticky = on;
-        Desc.StickyTop = top;
+        StickyPart.On = on;
+        StickyPart.Top = top;
         return this;
     }
 
@@ -3674,9 +3528,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.HeaderRows = rows;
-        desc.HeaderCount = Math.Clamp(count, 0, rows.Length);
-        desc.HeaderHeight = MathF.Max(0, headerHeight);
+        ref ListDesc list = ref _ui.Lists.Of(ref desc.List);
+        list.HeaderRows = rows;
+        list.HeaderCount = Math.Clamp(count, 0, rows.Length);
+        list.HeaderHeight = MathF.Max(0, headerHeight);
         return this;
     }
 
@@ -3700,7 +3555,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         get
         {
-            int to = Desc.TextTo;
+            int to = _ui.Scopes[Desc.Scope].TextTo;
             return ref to != 0 ? ref _ui.Items[to - 1] : ref Desc;
         }
     }
@@ -3753,7 +3608,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Superscript()
     {
-        Desc.Script = 1;
+        SpanPart.Script = 1;
         return this;
     }
 
@@ -3763,7 +3618,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Subscript()
     {
-        Desc.Script = -1;
+        SpanPart.Script = -1;
         return this;
     }
 
@@ -3785,7 +3640,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnSelectAll(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.SelectAll = message;
         handlers.HasSelectAll = true;
         return this;
@@ -3798,7 +3653,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnCopy(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Copy = message;
         handlers.HasCopy = true;
         return this;
@@ -3810,7 +3665,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> RingsFocus(bool on = true)
     {
-        Desc.RingsFocus = on;
+        FocusPart.RingsFocus = on;
         return this;
     }
 
@@ -3820,7 +3675,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> RingsForParent(bool on = true)
     {
-        Desc.RingsForParent = on;
+        FocusPart.RingsForParent = on;
         return this;
     }
 
@@ -3831,26 +3686,27 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> FocusRing(bool shown = true)
     {
-        Desc.NoFocusRing = !shown;
+        FocusPart.NoFocusRing = !shown;
         return this;
     }
 
     public Element<TMsg> TextColor(ColorF color)
     {
         Desc.Paint.TextColor = color;
-        if (Desc.TextTo != 0)
+        if (_ui.Scopes[Desc.Scope].TextTo != 0)
         {
-            _ui.Items[Desc.TextTo - 1].Paint.TextColor = color;
+            _ui.Items[_ui.Scopes[Desc.Scope].TextTo - 1].Paint.TextColor = color;
         }
 
-        if (Desc.IconTo != 0)
+        if (_ui.Scopes[Desc.Scope].IconTo != 0)
         {
-            _ui.Items[Desc.IconTo - 1].Paint.TextColor = color;
+            _ui.Items[_ui.Scopes[Desc.Scope].IconTo - 1].Paint.TextColor = color;
         }
 
         // A checkbox, radio button or switch is a row of its mark and its label: the colour is the label's. Set as the
         // control is made, its label, when it has one, is the last of its four elements.
-        bool toggle = Desc.Role is GpuCs.UI.Role.Checkbox or GpuCs.UI.Role.RadioButton or GpuCs.UI.Role.Switch;
+        Role role = _ui.Semantics[Desc.Semantics].Role;
+        bool toggle = role is GpuCs.UI.Role.Checkbox or GpuCs.UI.Role.RadioButton or GpuCs.UI.Role.Switch;
         if (toggle && _ui.Count == Index + 4)
         {
             _ui.Items[Index + 3].Paint.TextColor = color;
@@ -3874,7 +3730,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Wrap(bool wrap = true)
     {
         ref ElementDesc<TMsg> desc = ref TextDesc;
-        if (desc.Editor is { Multiline: true })
+        if (_ui.Fields[desc.Field].Editor is { Multiline: true })
         {
             desc.Text.Wrap = wrap;
             desc.Layout.Scroll = wrap ? ScrollMode.Vertical : ScrollMode.Both;
@@ -3884,7 +3740,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
                 desc.Layout.MinWidthGiven = true;
             }
         }
-        else if (desc.HasText || desc.IsParagraph)
+        else if (desc.HasText || _ui.Spans[desc.Span].IsParagraph)
         {
             desc.Text.Wrap = wrap;
         }
@@ -3961,9 +3817,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Animate(in SpringSpec spring)
     {
-        Desc.Spring = spring;
-        Desc.Animated = true;
-        Desc.Snap = false;
+        MotionPart.Spring = spring;
+        MotionPart.Animated = true;
+        MotionPart.Snap = false;
         return this;
     }
 
@@ -3985,8 +3841,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Snap()
     {
-        Desc.Snap = true;
-        Desc.Animated = false;
+        MotionPart.Snap = true;
+        MotionPart.Animated = false;
         return this;
     }
 
@@ -3995,7 +3851,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnClick(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Click = message;
         handlers.HasClick = true;
         return this;
@@ -4007,8 +3863,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnClick()
     {
-        Handlers.HasClick = true;
-        In.ClickIsQuiet = true;
+        HandlersPart.HasClick = true;
+        InputPart.ClickIsQuiet = true;
         return this;
     }
 
@@ -4019,7 +3875,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         {
             for (int child = Desc.FirstChild; child >= 0; child = _ui.Items[child].NextSibling)
             {
-                if (_ui.Items[child] is { MainPart: true, Editor: not null })
+                ref readonly ElementDesc<TMsg> part = ref _ui.Items[child];
+                if (_ui.Controls[part.Control].MainPart && _ui.Fields[part.Field].Editor != null)
                 {
                     return child;
                 }
@@ -4035,7 +3892,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnChange(TMsg message)
     {
         // A box round its text (MainPart): the text is what is edited, so it takes the message.
-        ref HandlerDesc<TMsg> handlers = ref _ui.HandlersOf(FieldText);
+        ref HandlerDesc<TMsg> handlers = ref _ui.Handlers.Of(ref _ui.Items[FieldText].Handlers);
         handlers.Change = message;
         handlers.HasChange = true;
         return this;
@@ -4046,7 +3903,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnDismiss(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Dismiss = message;
         handlers.HasDismiss = true;
         return this;
@@ -4059,7 +3916,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Default(bool isDefault = true)
     {
-        Desc.IsDefault = isDefault;
+        FocusPart.IsDefault = isDefault;
         return this;
     }
 
@@ -4073,7 +3930,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Error(string? message)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Invalid = message != null;
+        ref SemanticsDesc semantics = ref _ui.Semantics.Of(ref desc.Semantics);
+        semantics.Invalid = message != null;
         if (message == null)
         {
             return this;
@@ -4083,15 +3941,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         desc.Paint.BorderWidth = MathF.Max(1, desc.Paint.BorderWidth);
         if (message.Length > 0)
         {
-            desc.Description = message;
+            semantics.Description = message;
         }
 
         // The box draws the border round its text, which is what a screen reader meets: the text says it.
         if (FieldText != Index)
         {
-            ref ElementDesc<TMsg> text = ref _ui.Items[FieldText];
+            string? description = semantics.Description;
+            ref SemanticsDesc text = ref _ui.Semantics.Of(ref _ui.Items[FieldText].Semantics);
             text.Invalid = true;
-            text.Description = desc.Description;
+            text.Description = description;
         }
 
         return this;
@@ -4104,7 +3963,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnContextMenu(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.ContextMenu = message;
         handlers.HasContextMenu = true;
         return this;
@@ -4117,7 +3976,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnMiddleClick(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.MiddleClick = message;
         handlers.HasMiddleClick = true;
         return this;
@@ -4130,15 +3989,13 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnScroll(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Scrolled = message;
         handlers.HasScrolled = true;
         return this;
     }
 
     // Custom controls: focus, keys, pointer, steps and what a screen reader reads ----------------------------
-
-    private ref InputDesc<TMsg> In => ref _ui.InputOf(Index);
 
     /// <summary>
     /// Makes the element a Tab stop that a press focuses, with the focus ring shown for the keyboard. <c>OnStep</c>
@@ -4148,8 +4005,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Focusable(bool focusable = true)
     {
-        In.Focusable = focusable;
-        In.Unfocusable = !focusable;
+        InputPart.Focusable = focusable;
+        InputPart.Unfocusable = !focusable;
         return this;
     }
 
@@ -4159,7 +4016,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> FocusOnPress(bool takes = true)
     {
-        In.NoPressFocus = !takes;
+        InputPart.NoPressFocus = !takes;
         return this;
     }
 
@@ -4170,7 +4027,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> KeepsFocus(bool keeps = true)
     {
-        In.KeepsFocus = keeps;
+        InputPart.KeepsFocus = keeps;
         return this;
     }
 
@@ -4182,7 +4039,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Spellcheck(bool on = true)
     {
-        Desc.Spellcheck = on;
+        FieldPart.Spellcheck = on;
         return this;
     }
 
@@ -4196,9 +4053,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> TextColors(IReadOnlyList<StyledRun>? runs, ReadOnlySpan<ColorF> colors)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.ColorRuns = runs;
-        desc.InkStart = _ui.InkCount;
-        desc.InkCount = colors.Length;
+        ref FieldDesc field = ref _ui.Fields.Of(ref desc.Field);
+        field.ColorRuns = runs;
+        field.InkStart = _ui.InkCount;
+        field.InkCount = colors.Length;
         _ui.AddInks(colors);
         return this;
     }
@@ -4211,7 +4069,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TextMarks(IReadOnlyList<TextMark>? marks)
     {
-        Desc.TextMarks = marks;
+        FieldPart.TextMarks = marks;
         return this;
     }
 
@@ -4223,8 +4081,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TextMatches(IReadOnlyList<TextMatch>? matches, int current = -1)
     {
-        Desc.TextMatches = matches;
-        Desc.CurrentMatch = current;
+        FieldPart.TextMatches = matches;
+        FieldPart.CurrentMatch = current;
         return this;
     }
 
@@ -4236,7 +4094,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     [SetsNothingForNone]
     public Element<TMsg> LineNumbers(bool on = true)
     {
-        Desc.LineNumbers = on;
+        FieldPart.LineNumbers = on;
         return this;
     }
 
@@ -4246,7 +4104,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TabIndex(int index)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.TabIndex = index;
         input.Focusable = true;
         return this;
@@ -4259,7 +4117,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TabGroup(int index = 0)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.TabGroup = true;
         input.TabIndex = index;
         return this;
@@ -4285,7 +4143,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg command)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         if (_ui.KeyBindingCount == _ui.KeyBindings.Length)
         {
             Array.Resize(ref _ui.KeyBindings, _ui.KeyBindingCount * 2);
@@ -4325,7 +4183,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnKey(KeyState key, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(key);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Key = key;
         input.KeyMessage = message;
         return this;
@@ -4341,7 +4199,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnText(TextState text, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(text);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Text = text;
         input.TextMessage = message;
         return this;
@@ -4355,7 +4213,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnDrag(PointerDrag drag, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(drag);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Drag = drag;
         input.DragMessage = message;
         return this;
@@ -4371,7 +4229,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnStep(StepState step, TMsg message, Axis? axis = null)
     {
         ArgumentNullException.ThrowIfNull(step);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Step = step;
         input.StepMessage = message;
         input.StepAxis = axis switch { Axis.Row => 1, Axis.Column => 2, _ => 0 };
@@ -4385,7 +4243,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnPointerMove(PointerState pointer, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(pointer);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Move = pointer;
         input.MoveMessage = message;
         return this;
@@ -4398,7 +4256,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> OnWheel(WheelState wheel, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(wheel);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Wheel = wheel;
         input.WheelMessage = message;
         return this;
@@ -4409,7 +4267,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnDoubleClick(TMsg message)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.HasDoubleClick = true;
         input.DoubleClick = message;
         return this;
@@ -4423,7 +4281,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnFocusChange(TMsg message)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.HasFocusChange = true;
         input.FocusChange = message;
         return this;
@@ -4437,7 +4295,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Control(ControlState state, TMsg message)
     {
         ArgumentNullException.ThrowIfNull(state);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.Control = state;
         input.ControlMessage = message;
         return this;
@@ -4449,7 +4307,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Control<T>() where T : ControlState, new()
     {
-        In.ControlKind = ControlKind<T>.Instance;
+        InputPart.ControlKind = ControlKind<T>.Instance;
         return this;
     }
 
@@ -4459,7 +4317,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ClickPart()
     {
-        In.ClickPart = _ui.NextPartNumber();
+        InputPart.ClickPart = _ui.NextPartNumber();
         return this;
     }
 
@@ -4470,7 +4328,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ClickPart(int part)
     {
-        In.ClickPart = part;
+        InputPart.ClickPart = part;
         return this;
     }
 
@@ -4482,7 +4340,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> FocusKey(KeyChord key, bool last = false)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.FocusKey = key;
         input.FocusesLast = last;
         return this;
@@ -4493,7 +4351,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Cursor(PointerCursor cursor)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.HasCursor = true;
         input.Cursor = cursor;
         return this;
@@ -4505,7 +4363,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Value(double value, double min, double max, double step = 0)
     {
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.HasValue = true;
         input.Value = value;
         input.Min = min;
@@ -4520,7 +4378,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Value(IValueSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        ref InputDesc<TMsg> input = ref In;
+        ref InputDesc<TMsg> input = ref InputPart;
         input.HasValue = true;
         input.LiveValue = source;
         return this;
@@ -4531,14 +4389,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ValueText(string? text)
     {
-        In.ValueText = text;
+        InputPart.ValueText = text;
         return this;
     }
 
     /// <summary>Read as checked, unchecked, or (null) mixed.</summary>
     public Element<TMsg> Checked(bool? isChecked)
     {
-        In.Checked = isChecked switch { true => 2, false => 1, null => 3 };
+        InputPart.Checked = isChecked switch { true => 2, false => 1, null => 3 };
         return this;
     }
 
@@ -4548,14 +4406,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Expanded(bool expanded)
     {
-        In.Expanded = expanded ? (byte)2 : (byte)1;
+        InputPart.Expanded = expanded ? (byte)2 : (byte)1;
         return this;
     }
 
     /// <summary>Read as selected or not (an option, a row, a star).</summary>
     public Element<TMsg> Selected(bool selected)
     {
-        In.Selected = selected ? (byte)2 : (byte)1;
+        InputPart.Selected = selected ? (byte)2 : (byte)1;
         return this;
     }
 
@@ -4568,14 +4426,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Shortcut(int key, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Desc.Shortcut = new KeyChord(key, modifiers);
+        FocusPart.Shortcut = new KeyChord(key, modifiers);
         return this;
     }
 
     /// <inheritdoc cref="Shortcut(int, KeyModifiers)"/>
     public Element<TMsg> Shortcut(KeyChord chord)
     {
-        Desc.Shortcut = chord;
+        FocusPart.Shortcut = chord;
         return this;
     }
 
@@ -4587,7 +4445,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> WindowDrag()
     {
-        Desc.WindowPart = WindowPart.TitleBar;
+        DragPart.WindowPart = WindowPart.TitleBar;
         return this;
     }
 
@@ -4598,7 +4456,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> DialogTop(float top)
     {
-        Desc.DialogTop = top;
+        OverlayPart.DialogTop = top;
         return this;
     }
 
@@ -4609,8 +4467,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> ControlPopup()
     {
-        Desc.ControlPopup = true;
-        Handlers.HasDismiss = true;
+        OverlayPart.ControlPopup = true;
+        HandlersPart.HasDismiss = true;
         return this;
     }
 
@@ -4621,7 +4479,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> PressGoesOn(bool on = true)
     {
-        Desc.PressGoesOn = on;
+        FocusPart.PressGoesOn = on;
         return this;
     }
 
@@ -4631,7 +4489,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> DismissOnScrim(bool on = true)
     {
-        Desc.DismissOnScrim = on;
+        OverlayPart.DismissOnScrim = on;
         return this;
     }
 
@@ -4642,7 +4500,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Scrim(ColorF fill, float blur = 0)
     {
-        if (Index == 0 || !_ui.Items[Index - 1].Scrim)
+        if (Index == 0 || !_ui.Overlays[_ui.Items[Index - 1].Overlay].Scrim)
         {
             throw new InvalidOperationException("Scrim() is for a dialog, whose scrim comes just before it.");
         }
@@ -4652,7 +4510,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         if (blur > 0 && !_ui.ReducedTransparency)
         {
             scrim.Paint.IsGlass = true;
-            ref PaintExtras extras = ref _ui.ExtrasOf(Index - 1);
+            ref PaintExtras extras = ref _ui.Extras.Of(ref _ui.Items[Index - 1].Extras);
             extras.Glass = new GlassStyle { Tint = fill, Blur = blur, Saturation = 1 };
             extras.GlassText = _ui.Theme.Text;
         }
@@ -4670,9 +4528,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Draggable(long payload, DragAxis axis = DragAxis.Both)
     {
-        Desc.Draggable = true;
-        Desc.Payload = payload;
-        Desc.DragAxis = axis;
+        DragPart.Draggable = true;
+        DragPart.Payload = payload;
+        DragPart.DragAxis = axis;
         return this;
     }
 
@@ -4683,7 +4541,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnDrop(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Drop = message;
         handlers.HasDrop = true;
         return this;
@@ -4697,7 +4555,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnResize(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.Resize = message;
         handlers.HasResize = true;
         return this;
@@ -4710,12 +4568,12 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> OnFileDrop(TMsg message)
     {
-        ref HandlerDesc<TMsg> handlers = ref Handlers;
+        ref HandlerDesc<TMsg> handlers = ref HandlersPart;
         handlers.FileDrop = message;
         handlers.HasFileDrop = true;
-        if (Index > 0 && Desc.Modal && _ui.Items[Index - 1].Scrim)
+        if (Index > 0 && _ui.Overlays[Desc.Overlay].Modal && _ui.Overlays[_ui.Items[Index - 1].Overlay].Scrim)
         {
-            ref HandlerDesc<TMsg> scrim = ref _ui.HandlersOf(Index - 1);
+            ref HandlerDesc<TMsg> scrim = ref _ui.Handlers.Of(ref _ui.Items[Index - 1].Handlers);
             scrim.FileDrop = message;
             scrim.HasFileDrop = true;
         }
@@ -4728,9 +4586,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> At(float x, float y)
     {
-        Desc.HasPoint = true;
-        Desc.Point = new Vector2(x, y);
-        Desc.MatchAnchorWidth = false;
+        OverlayPart.HasPoint = true;
+        OverlayPart.Point = new Vector2(x, y);
+        OverlayPart.MatchAnchorWidth = false;
         return this;
     }
 
@@ -4763,14 +4621,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     [SetsNothingForNone]
     public Element<TMsg> Busy(bool busy = true)
     {
-        Desc.Busy = busy;
+        SemanticsPart.Busy = busy;
         return this;
     }
 
     /// <summary>For an <see cref="Ui{TMsg}.Image"/>: how the image is fitted into the element's box.</summary>
     public Element<TMsg> Fit(ImageFit fit)
     {
-        Desc.Fit = fit;
+        PicturePart.Fit = fit;
         return this;
     }
 
@@ -4780,7 +4638,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Tooltip(string? text)
     {
-        Desc.Tooltip = text;
+        TooltipPart.Text = text;
         return this;
     }
 
@@ -4792,8 +4650,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TooltipImage(ImageSource? image, float size = 160)
     {
-        Desc.TooltipImage = image;
-        Desc.TooltipImageSize = size;
+        TooltipPart.Image = image;
+        TooltipPart.ImageSize = size;
         return this;
     }
 
@@ -4806,8 +4664,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Role(Role role, bool isChecked = false)
     {
-        Desc.Role = role;
-        Desc.Checked = isChecked;
+        SemanticsPart.Role = role;
+        ControlPart.Checked = isChecked;
         return this;
     }
 
@@ -4817,9 +4675,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Label(string label)
     {
-        Desc.Label = label;
-        Desc.LabelLength = 0;
-        Desc.LabelIsFallback = false;
+        SemanticsPart.Label = label;
+        SemanticsPart.LabelLength = 0;
+        SemanticsPart.LabelIsFallback = false;
         return this;
     }
 
@@ -4832,13 +4690,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         int start = _ui.CharCount;
         _ui.AppendChars(label);
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Label = null;
-        desc.LabelStart = start;
-        desc.LabelLength = label.Length;
-        desc.LabelIsFallback = false;
+        ref SemanticsDesc semantics = ref _ui.Semantics.Of(ref desc.Semantics);
+        semantics.Label = null;
+        semantics.LabelStart = start;
+        semantics.LabelLength = label.Length;
+        semantics.LabelIsFallback = false;
         if (label.IsEmpty)
         {
-            desc.Label = "";
+            semantics.Label = "";
         }
 
         return this;
@@ -4852,10 +4711,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
-        desc.LabelStart = label.Start;
-        desc.LabelLength = _ui.CharCount - label.Start;
-        desc.Label = desc.LabelLength == 0 ? "" : null;
-        desc.LabelIsFallback = false;
+        ref SemanticsDesc semantics = ref _ui.Semantics.Of(ref desc.Semantics);
+        semantics.LabelStart = label.Start;
+        semantics.LabelLength = _ui.CharCount - label.Start;
+        semantics.Label = semantics.LabelLength == 0 ? "" : null;
+        semantics.LabelIsFallback = false;
         return this;
     }
 
@@ -4866,14 +4726,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> LabelledBy(int id)
     {
-        Desc.LabelledBy = ElementIds.Of(id);
+        SemanticsPart.LabelledBy = ElementIds.Of(id);
         return this;
     }
 
     /// <inheritdoc cref="LabelledBy(int)"/>
     public Element<TMsg> LabelledBy(string id)
     {
-        Desc.LabelledBy = ElementIds.Of(id);
+        SemanticsPart.LabelledBy = ElementIds.Of(id);
         return this;
     }
 
@@ -4883,14 +4743,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> DescribedBy(int id)
     {
-        Desc.DescribedBy = ElementIds.Of(id);
+        SemanticsPart.DescribedBy = ElementIds.Of(id);
         return this;
     }
 
     /// <inheritdoc cref="DescribedBy(int)"/>
     public Element<TMsg> DescribedBy(string id)
     {
-        Desc.DescribedBy = ElementIds.Of(id);
+        SemanticsPart.DescribedBy = ElementIds.Of(id);
         return this;
     }
 
@@ -4900,7 +4760,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Description(string description)
     {
-        Desc.Description = description;
+        SemanticsPart.Description = description;
         return this;
     }
 }

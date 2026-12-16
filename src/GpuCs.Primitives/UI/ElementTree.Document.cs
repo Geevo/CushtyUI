@@ -83,7 +83,7 @@ public sealed partial class ElementTree<TMsg>
 
     private void ReconcileDocument(int node, ref ElementDesc<TMsg> desc)
     {
-        _documentShapes[node] = desc.DocumentShape;
+        _documentShapes[node] = _render.Controls[desc.Control].DocumentShape;
     }
 
     private int DocumentAbove(int node)
