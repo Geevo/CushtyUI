@@ -11,7 +11,7 @@
     <Project Path="src/GpuCs.Core/GpuCs.Core.csproj" />
     <Project Path="src/GpuCs.Primitives/GpuCs.Primitives.csproj" />
     <Project Path="src/GpuCs.Components/GpuCs.Components.csproj" />
-    <Project Path="src/GpuCs.Desktop/GpuCs.Desktop.csproj" />
+    <Project Path="src/GpuCs.Hosting/GpuCs.Hosting.csproj" />
     <Project Path="src/GpuCs.Graphics.D3D11/GpuCs.Graphics.D3D11.csproj" />
     <Project Path="src/GpuCs.Graphics.SdlGpu/GpuCs.Graphics.SdlGpu.csproj" />
     <Project Path="src/GpuCs.Graphics.Vulkan/GpuCs.Graphics.Vulkan.csproj" />

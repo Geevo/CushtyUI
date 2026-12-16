@@ -6,7 +6,7 @@ using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Uia;
 using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// The app's thread while it runs: waits for the windows' events, has the app handle every one that is waiting, then

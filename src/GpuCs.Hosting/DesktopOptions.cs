@@ -1,7 +1,7 @@
 using GpuCs.Rendering;
 using GpuCs.Text.FreeType;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 public sealed record DesktopOptions
 {

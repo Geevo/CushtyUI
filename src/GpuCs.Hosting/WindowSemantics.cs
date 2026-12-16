@@ -1,6 +1,6 @@
 using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// Every window's semantic tree as one, for accessibility: each window is a root (a frame named by its title). An

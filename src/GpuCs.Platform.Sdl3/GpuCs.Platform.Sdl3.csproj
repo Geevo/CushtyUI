@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <InternalsVisibleTo Include="GpuCs.Desktop" />
+    <InternalsVisibleTo Include="GpuCs.Hosting" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
   <ItemGroup>

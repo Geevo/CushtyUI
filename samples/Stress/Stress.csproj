@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
   </ItemGroup>
 </Project>

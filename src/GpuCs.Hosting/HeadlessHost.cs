@@ -10,7 +10,7 @@ using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 public sealed record HeadlessOptions
 {

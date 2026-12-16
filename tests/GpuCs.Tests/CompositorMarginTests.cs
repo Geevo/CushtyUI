@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform.Sdl3;
 
 namespace GpuCs.Tests;

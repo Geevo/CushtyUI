@@ -1,4 +1,4 @@
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using System.Globalization;
 using GpuCs.Text;
 using GpuCs.UI;

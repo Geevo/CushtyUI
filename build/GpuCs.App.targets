@@ -31,7 +31,7 @@
     <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
   </PropertyGroup>
   <!-- Hot reload in a debug build that isn't being published, so dotnet watch, or an IDE's hot reload, patches a page
-       and its windows render again (GpuCs.Desktop's HotReload). .NET 10's trimming targets turn off the runtime's
+       and its windows render again (GpuCs.Primitives' HotReload). .NET 10's trimming targets turn off the runtime's
        update support and the startup hook dotnet watch connects with in any app that sets PublishAot, dotnet run
        included, so an edit was never applied. A published build stays as the SDK makes it. GpuCsHotReload=false
        leaves them as the SDK sets them. -->
@@ -60,7 +60,7 @@
     <Using Include="GpuCs.UI" />
     <Using Include="GpuCs.Text" />
     <Using Include="GpuCs.Text.FreeType" />
-    <Using Include="GpuCs.Desktop" />
+    <Using Include="GpuCs.Hosting" />
     <Using Include="GpuCs.Imaging" />
     <Using Include="GpuCs.UI.Element&lt;GpuCs.UI.Command&gt;" Alias="Element" />
     <Using Include="GpuCs.UI.Container&lt;GpuCs.UI.Command&gt;" Alias="Container" />

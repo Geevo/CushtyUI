@@ -1,6 +1,6 @@
 using System.Numerics;
 using GpuCs.Compositing;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;

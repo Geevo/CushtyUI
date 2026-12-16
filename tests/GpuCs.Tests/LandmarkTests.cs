@@ -1,5 +1,5 @@
 using System.Text.Json;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform.Uia;
 using GpuCs.Text;
 using GpuCs.UI;

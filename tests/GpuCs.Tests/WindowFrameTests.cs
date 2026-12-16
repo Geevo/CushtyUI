@@ -1,5 +1,5 @@
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;

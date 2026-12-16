@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// How many device losses a window takes on the GPU before it goes to software for good:

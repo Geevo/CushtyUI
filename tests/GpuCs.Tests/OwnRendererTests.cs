@@ -1,7 +1,7 @@
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
 using GpuCs.Graphics.D3D11;
 using GpuCs.Graphics.Vulkan;
+using GpuCs.Hosting;
 using GpuCs.Rendering;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;

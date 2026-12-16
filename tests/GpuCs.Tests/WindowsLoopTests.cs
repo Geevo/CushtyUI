@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform;
 using GpuCs.Platform.Sdl3;
 using GpuCs.UI;

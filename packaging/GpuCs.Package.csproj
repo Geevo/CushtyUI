@@ -20,7 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\src\GpuCs.Components\GpuCs.Components.csproj" PrivateAssets="all" />
-    <ProjectReference Include="..\src\GpuCs.Desktop\GpuCs.Desktop.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" PrivateAssets="all"
                       ReferenceOutputAssembly="false" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>

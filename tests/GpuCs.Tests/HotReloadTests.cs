@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Reflection.Metadata;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 

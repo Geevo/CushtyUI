@@ -1,4 +1,4 @@
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Imaging;
 using GpuCs.Platform.Sdl3;
 

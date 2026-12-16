@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using GpuCs.Compositing;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;

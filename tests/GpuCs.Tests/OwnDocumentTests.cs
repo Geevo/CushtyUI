@@ -1,5 +1,5 @@
 using GpuCs.Compositing;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;

@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Text;
 using GpuCs.Compositing;
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;

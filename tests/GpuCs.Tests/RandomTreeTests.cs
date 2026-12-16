@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Scene;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;

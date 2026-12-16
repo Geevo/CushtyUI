@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 

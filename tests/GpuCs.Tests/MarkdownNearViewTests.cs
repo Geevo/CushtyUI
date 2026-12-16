@@ -1,5 +1,5 @@
 using System.Text;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Text;
 using GpuCs.UI;
 

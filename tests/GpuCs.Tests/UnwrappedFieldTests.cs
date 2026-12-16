@@ -1,6 +1,6 @@
 using System.Numerics;
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Text;
 using GpuCs.UI;
 

@@ -4,7 +4,7 @@ using GpuCs.Graphics.Vulkan;
 using GpuCs.Platform;
 using GpuCs.Rendering;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or

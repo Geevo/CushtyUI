@@ -8,7 +8,7 @@ using GpuCs.Platform.Sdl3;
 using GpuCs.Rendering;
 using GpuCs.Text;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// The presentation thread: owns the GPU device and surface, the compositor (presented values +

@@ -6,7 +6,7 @@ using GpuCs.Platform;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Text.FreeType;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>One open desktop window: its SDL window, command queue, snapshot, context and render thread.</summary>
 internal sealed class DesktopWindow

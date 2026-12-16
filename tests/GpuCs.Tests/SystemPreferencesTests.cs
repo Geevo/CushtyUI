@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform.AtSpi;
 using GpuCs.Text;
 using GpuCs.UI;

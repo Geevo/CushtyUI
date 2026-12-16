@@ -3,7 +3,7 @@ using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
 using GpuCs.Platform.Sdl3;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// The OS's reduced motion and text size, read off the app's thread and followed as they change: on Linux from the

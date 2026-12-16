@@ -1,5 +1,5 @@
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;

@@ -5,7 +5,7 @@ using GpuCs.Platform;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// Runs any app headless from a line-based script, so a person or an agent can drive it and look at it with

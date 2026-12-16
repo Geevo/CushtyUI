@@ -1,6 +1,6 @@
 using GpuCs.Compositing;
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 

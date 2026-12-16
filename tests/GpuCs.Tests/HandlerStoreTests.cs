@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;

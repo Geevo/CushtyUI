@@ -1,5 +1,5 @@
 using System.Globalization;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 

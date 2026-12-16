@@ -1,6 +1,6 @@
 using System.Text;
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;

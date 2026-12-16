@@ -125,7 +125,7 @@ public class TraceWriterTests
             Skip.Test("not run from the repository");
         }
 
-        string[] files = ["src/GpuCs.Desktop/RenderLoop.cs", "src/GpuCs.Core/Diagnostics/ResizeTrace.cs"];
+        string[] files = ["src/GpuCs.Hosting/RenderLoop.cs", "src/GpuCs.Core/Diagnostics/ResizeTrace.cs"];
         foreach (string file in files)
         {
             string source = File.ReadAllText(Path.Combine(root, file));

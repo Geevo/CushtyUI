@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 using GpuCs.Platform.AtSpi;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;

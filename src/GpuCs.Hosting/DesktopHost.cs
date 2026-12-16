@@ -8,7 +8,7 @@ using GpuCs.Platform;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Text.FreeType;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>Runs an app (an <see cref="AppBase"/>) in a window of the desktop.</summary>
 public static class DesktopHost

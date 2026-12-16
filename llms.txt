@@ -11,7 +11,7 @@ drive them, check a page for problems with file and line, and look at screenshot
 ## A new app
 
 A folder with three files. `GpuCs.App.targets` brings the analyzers, the native libraries, NativeAOT and the
-usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no file needs a `using` line.
+usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`), so no file needs a `using` line.
 
 ```xml
 <!-- Notes.csproj -->
@@ -25,7 +25,7 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Desktop`), so no
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../gpu-cs/src/GpuCs.Desktop/GpuCs.Desktop.csproj" />
+    <ProjectReference Include="../gpu-cs/src/GpuCs.Hosting/GpuCs.Hosting.csproj" />
     <ProjectReference Include="../gpu-cs/src/GpuCs.Components/GpuCs.Components.csproj" />
   </ItemGroup>
   <Import Project="../gpu-cs/build/GpuCs.App.targets" />

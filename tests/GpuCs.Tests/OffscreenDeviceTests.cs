@@ -1,5 +1,5 @@
-using GpuCs.Desktop;
 using GpuCs.Graphics.SdlGpu;
+using GpuCs.Hosting;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;

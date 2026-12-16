@@ -3,7 +3,7 @@ using System.Globalization;
 using GpuCs.Platform;
 using GpuCs.UI;
 
-namespace GpuCs.Desktop;
+namespace GpuCs.Hosting;
 
 /// <summary>
 /// Drives a real window with input at a real pace, to measure it: <c>MyApp --live "click \"Lists and data\";

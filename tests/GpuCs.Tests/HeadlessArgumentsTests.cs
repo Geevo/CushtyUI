@@ -1,4 +1,4 @@
-using GpuCs.Desktop;
+using GpuCs.Hosting;
 
 namespace GpuCs.Tests;
 

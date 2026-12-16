@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using GpuCs.Compositing;
-using GpuCs.Desktop;
 using GpuCs.Diagnostics;
+using GpuCs.Hosting;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Text;
