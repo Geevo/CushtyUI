@@ -1,18 +1,16 @@
 using GpuCs.UI;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using GpuCs.Compositing;
 using GpuCs.Diagnostics;
-using GpuCs.Graphics.SdlGpu;
+using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
-using GpuCs.Platform.AtSpi;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Text.FreeType;
 
 namespace GpuCs.Desktop;
 
-/// <summary>Runs a <see cref="AppBase"/> in an SDL3 window rendered with SDL_GPU.</summary>
+/// <summary>Runs an app (an <see cref="AppBase"/>) in a window of the desktop.</summary>
 public static class DesktopHost
 {
     /// <summary>
@@ -26,7 +24,7 @@ public static class DesktopHost
     {
         if (!OperatingSystem.IsWindows() || Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
         {
-            return RunLoop(app, options);
+            return RunApp(app, options);
         }
 
         int exit = 1;
@@ -37,7 +35,7 @@ public static class DesktopHost
             {
                 try
                 {
-                    exit = RunLoop(app, options);
+                    exit = RunApp(app, options);
                 }
                 catch (Exception error)
                 {
@@ -59,23 +57,14 @@ public static class DesktopHost
         return exit;
     }
 
-    private static int RunLoop(AppBase app, DesktopOptions? options)
+    private static int RunApp(AppBase app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
         RendererFactory.StartDevice(options.Renderer);
-        if (DevTools.IsEnabled)
+        if (RunHeadless(app, options) is { } headlessExit)
         {
-            if (HeadlessScript.Requested(out string script, out bool inline))
-            {
-                return HeadlessScript.Run(app, options, script, inline);
-            }
-        }
-        else if (Array.IndexOf(Environment.GetCommandLineArgs(), "--headless") > 0
-            || Environment.GetEnvironmentVariable("GPUCS_HEADLESS") is { Length: > 0 })
-        {
-            Console.Error.WriteLine("[gpu-cs] " + DevTools.NotInThisBuild);
-            return 2;
+            return headlessExit;
         }
 
         long launchStart = Stopwatch.GetTimestamp();
@@ -91,27 +80,90 @@ public static class DesktopHost
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
         LaunchTimeline.Mark("preferences");
 
-        using var fonts = FontLibrary.CreateDefault(options.Fonts);
-        if (fonts != null)
-        {
-            options.AddFonts?.Invoke(fonts);
-        }
-
+        using FontLibrary? fonts = LoadFonts(options);
         LaunchTimeline.Mark("fonts");
         using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
+        LaunchTimeline.Mark("shaper");
+        ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+        LaunchTimeline.Mark("images");
+        preferences.WaitForFirstRead();
+        LaunchTimeline.Mark("portal");
+        UseDesktopsButtonLayout(options, preferences);
+
+        using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
+        var mainHandle = new AppWindow(app, MainWindowOf(options), null, windows) { IsOpen = true };
+        DesktopWindow main = windows.Create(mainHandle, show: false);
+        LaunchTimeline.Mark("window");
+        Sdl3Window window = main.Window;
+        Volatile.Write(ref wakeOnPreferences, window);
+        ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
+
+        // Ctrl+C or a kill closes the app the way its window would: the loop ends, the summary prints, OnClosed runs.
+        void Stop(PosixSignalContext context)
+        {
+            context.Cancel = true;
+            Volatile.Write(ref main.Ui.SharedQuit.Value, true);
+            window.WakePlain();
+        }
+
+        using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
+        using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
+
+        using var loop = new DesktopLoop(app, options, windows, main, preferences);
+        PrintStart(main, loop.DisplayPending);
+        windows.ApplyPending(); // windows opened from OnStart
+        window.Show();
+        LaunchTimeline.Mark("shown");
+        LaunchTimeline.Close();
+        loop.Run();
+
+        windows.CloseAll(except: main);
+        RenderLoop render = main.Render;
+        bool joined = render.Stop(TimeSpan.FromSeconds(2));
+        LastSessionStats = render.Stats;
+        PrintSummary(render, processAge, joined, launchStart);
+        PrintSessionEnd(loop, fonts, windows.RenderError == render.Error ? null : windows.RenderError);
+        app.OnClosed(main.Ui);
+        return windows.RenderError == null && !loop.ScriptFailed ? 0 : 1;
+    }
+
+    // Runs the app's --headless script in place of its window, if it was started with one: the exit code, else null.
+    private static int? RunHeadless(AppBase app, DesktopOptions options)
+    {
+        if (DevTools.IsEnabled)
+        {
+            return HeadlessScript.Requested(out string script, out bool inline)
+                ? HeadlessScript.Run(app, options, script, inline)
+                : null;
+        }
+
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--headless") > 0
+            || Environment.GetEnvironmentVariable("GPUCS_HEADLESS") is { Length: > 0 })
+        {
+            Console.Error.WriteLine("[gpu-cs] " + DevTools.NotInThisBuild);
+            return 2;
+        }
+
+        return null;
+    }
+
+    private static FontLibrary? LoadFonts(DesktopOptions options)
+    {
+        FontLibrary? fonts = FontLibrary.CreateDefault(options.Fonts);
         if (fonts == null)
         {
             Console.Error.WriteLine("[gpu-cs] warning: no font found (set GPUCS_FONT); text will not render.");
+            return null;
         }
 
-        LaunchTimeline.Mark("shaper");
-        GpuCs.Imaging.ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
-        LaunchTimeline.Mark("images");
+        options.AddFonts?.Invoke(fonts);
+        return fonts;
+    }
 
-        preferences.WaitForFirstRead();
-        LaunchTimeline.Mark("portal");
-        // libadwaita's buttons go where the desktop's button layout says, which GNOME keeps in GSettings: the settings
-        // portal gave it with the other preferences, as GTK reads it in a sandbox, before the first frame is drawn.
+    // libadwaita's buttons go where the desktop's button layout says, which GNOME keeps in GSettings: the settings
+    // portal gave it with the other preferences, as GTK reads it in a sandbox, before the first frame is drawn.
+    private static void UseDesktopsButtonLayout(DesktopOptions options, SystemPreferences preferences)
+    {
         if (options.Frame == WindowFrame.Custom
             && FrameStyle.GtkButtonLayout == null
             && preferences.ButtonLayout is { } layout
@@ -119,39 +171,24 @@ public static class DesktopHost
         {
             FrameStyle.GtkButtonLayout = layout;
         }
+    }
 
-        using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
-        var mainOptions = new WindowOptions
-        {
-            Title = options.Title,
-            Width = options.Width,
-            Height = options.Height,
-            MinWidth = options.MinWidth,
-            MinHeight = options.MinHeight,
-            Frame = options.Frame,
-            Maximized = options.Maximized,
-            X = options.X,
-            Y = options.Y,
-        };
-        var mainHandle = new AppWindow(app, mainOptions, null, windows) { IsOpen = true };
-        DesktopWindow main = windows.Create(mainHandle, show: false);
-        LaunchTimeline.Mark("window");
-        UiContext ui = main.Ui;
+    private static WindowOptions MainWindowOf(DesktopOptions options) => new()
+    {
+        Title = options.Title,
+        Width = options.Width,
+        Height = options.Height,
+        MinWidth = options.MinWidth,
+        MinHeight = options.MinHeight,
+        Frame = options.Frame,
+        Maximized = options.Maximized,
+        X = options.X,
+        Y = options.Y,
+    };
+
+    private static void PrintStart(DesktopWindow main, bool displayPending)
+    {
         Sdl3Window window = main.Window;
-        Volatile.Write(ref wakeOnPreferences, window);
-        RenderLoop render = main.Render;
-        GpuCs.Imaging.ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
-        // Ctrl+C or a kill closes the app the way its window would: the loop ends, the summary prints, OnClosed runs.
-        void Stop(PosixSignalContext context)
-        {
-            context.Cancel = true;
-            Volatile.Write(ref ui.SharedQuit.Value, true);
-            window.WakePlain();
-        }
-
-        using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
-        using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
-
         // SDL packs its version as major * 1000000 + minor * 1000 + micro.
         int sdlVersion = Sdl3Window.SdlVersion;
         int major = sdlVersion / 1000000;
@@ -160,349 +197,21 @@ public static class DesktopHost
         (int pixelWidth, int pixelHeight) = window.PixelSize;
         Console.WriteLine(
             $"[gpu-cs] SDL {major}.{minor}.{micro} ({window.VideoDriver}, {main.Surface.Kind}) | "
-                + $"{render.RendererDescription}");
-        Console.WriteLine($"[gpu-cs] images: {GpuCs.Imaging.ImageSource.Decoder.Name}");
-        // On Wayland a window is on no display until the compositor shows it, and SDL answers with the primary
-        // one until then: the display is reported once the window is on it (a DisplayChanged event, or shortly
-        // after the first frame if it landed on the primary display and SDL had nothing to change).
-        bool displayPending = window.VideoDriver == "wayland";
-        uint displayShown = displayPending ? 0 : window.DisplayId;
+                + $"{main.Render.RendererDescription}");
+        Console.WriteLine($"[gpu-cs] images: {ImageSource.Decoder.Name}");
         string drawable = $"scale {window.Scale:F2}, drawable {pixelWidth}x{pixelHeight} px";
         Console.WriteLine(displayPending
             ? $"[gpu-cs] {drawable}"
             : $"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz, {drawable}");
+    }
 
-        // Accessibility connects in the background; requests are answered on this thread between batches.
-        WindowSemantics semantics = windows.Semantics;
-        using AtSpiBridge? a11y = app.SemanticTree != null
-            ? AtSpiBridge.Start(semantics, semantics, options.Title, window.WakePlain, frames: semantics)
-            : null;
-        // Windows: UI Automation, answered from each window's WM_GETOBJECT, which the window procedure hands to the
-        // bridge.
-        using GpuCs.Platform.Uia.UiaBridge? uia = OperatingSystem.IsWindows() && app.SemanticTree != null
-            ? GpuCs.Platform.Uia.UiaBridge.Start(semantics, semantics, windows.FrameOf, window.WakePlain)
-            : null;
-        if (uia != null)
-        {
-            Sdl3Window.GetObject = uia.TryHandleGetObject;
-        }
-
-        windows.ApplyPending(); // windows opened from OnStart
-        window.Show();
-        LaunchTimeline.Mark("shown");
-        LaunchTimeline.Close();
-
-        LiveScript? live = DevTools.IsEnabled ? LiveScript.FromCommandLine()?.Bind(app, render) : null;
-
-        // Whole-loop allocation check: frame and update counters miss whatever runs between them.
-        double loopBaselineAt = ui.Now + LoopWarmUpSeconds;
-        long mainBase = -1;
-        long processBase = 0;
-        List<DesktopWindow> open = windows.Open;
-        // One batch: every pending event of every window handled, then published once. The loop below runs it, and so
-        // does a size loop of Windows' own (see ModalPump), which holds the thread while a window's edge is dragged.
-        // poll false handles just the one event, leaving the queue, whose events may describe a size the window no
-        // longer has.
-        bool sizeLoop = false; // inside Windows' size loop's pump (ModalPump)
-        void Batch(bool got, PlatformEvent platformEvent, bool poll = true)
-        {
-            // Handle the whole batch of pending events (of every window) before publishing once.
-            while (got)
-            {
-                DesktopWindow? target = platformEvent.WindowId == 0 ? main : windows.Find(platformEvent.WindowId);
-                if (platformEvent.Kind == PlatformEventKind.SystemThemeChanged)
-                {
-                    // Not a window's event: every window hears it.
-                    for (int i = 0; i < open.Count; i++)
-                    {
-                        open[i].HadEvents = true;
-                        WindowEvents.Deliver(open[i].App, open[i].Ui, in platformEvent);
-                    }
-                }
-                else if (target != null)
-                {
-                    target.HadEvents = true;
-                    if (platformEvent.Kind == PlatformEventKind.PresentationChanged)
-                    {
-                        target.Render.AcknowledgePresentationChanged();
-                    }
-                    else if (platformEvent.Kind == PlatformEventKind.DisplayChanged && target == main)
-                    {
-                        PrintDisplay(window, ref displayPending, ref displayShown);
-                    }
-                    else if (platformEvent.Kind is PlatformEventKind.Activated or PlatformEventKind.Deactivated)
-                    {
-                        target.Handle.IsActive = platformEvent.Kind == PlatformEventKind.Activated;
-                        target.Handle.Origin = target.Window.Position;
-                    }
-
-                    bool stateChanged = platformEvent.Kind
-                        is PlatformEventKind.Activated
-                        or PlatformEventKind.Deactivated;
-                    WindowCapabilities capabilities = target.Window.Capabilities;
-                    if (capabilities != target.WasCapabilities)
-                    {
-                        stateChanged = true; // the compositor's wm_capabilities: the buttons follow
-                        target.WasCapabilities = capabilities;
-                    }
-
-                    if (platformEvent.Kind is PlatformEventKind.Resized
-                        or PlatformEventKind.Shown
-                        or PlatformEventKind.WindowStateChanged
-                        or PlatformEventKind.Activated
-                        or PlatformEventKind.Deactivated)
-                    {
-                        bool maximized = target.Window.IsMaximized;
-                        if (maximized != target.WasMaximized)
-                        {
-                            stateChanged = true;
-                        }
-
-                        target.WasMaximized = maximized;
-                    }
-
-                    // In Windows' size loop the frame of a size is shown before the window has it (ModalSizing), so the
-                    // window's own word of that size has nothing left to do: laying the page out again and drawing
-                    // another frame held the next size's frame back by 3 ms of each step.
-                    bool shown = sizeLoop && ShownAlready(in platformEvent, target.Render.PresentedPixelSize);
-                    if (platformEvent.Kind != PlatformEventKind.WindowStateChanged && !shown)
-                    {
-                        WindowEvents.Deliver(target.App, target.Ui, in platformEvent);
-                    }
-
-                    if (stateChanged && platformEvent.Kind == PlatformEventKind.Activated)
-                    {
-                        preferences.Refresh(); // Windows: no message says its settings changed
-                    }
-
-                    if (stateChanged)
-                    {
-                        var stateEvent = new PlatformEvent
-                        {
-                            Kind = PlatformEventKind.WindowStateChanged,
-                            WindowId = platformEvent.WindowId,
-                        };
-                        WindowEvents.Deliver(target.App, target.Ui, stateEvent);
-                    }
-                }
-
-                if (ui.QuitRequested)
-                {
-                    break;
-                }
-
-                got = poll && Sdl3Window.PollAny(out platformEvent);
-            }
-
-            windows.DeliverDialogs();
-            preferences.ApplyChanges(open, PreferencesChangedHandler);
-            for (int i = 0; i < open.Count; i++)
-            {
-                // A window on the CPU, from its start or after repeated device losses, has its motion off.
-                DesktopWindow each = open[i];
-                if (each.Render.IsSoftware != each.Ui.SoftwareRendering)
-                {
-                    each.Ui.SoftwareRendering = each.Render.IsSoftware;
-                    var changed = new PlatformEvent { Kind = PlatformEventKind.SystemPreferencesChanged };
-                    PreferencesChangedHandler(each, changed);
-                }
-            }
-
-            live?.Step(ui);
-            for (int i = 0; i < open.Count && !ui.QuitRequested; i++)
-            {
-                DesktopWindow each = open[i];
-                while (!ui.QuitRequested && each.Ui.TryTakePostedEvent(out PlatformEvent posted))
-                {
-                    WindowEvents.Deliver(each.App, each.Ui, in posted);
-                }
-            }
-
-            a11y?.Pump();
-            uia?.Pump();
-            for (int i = 0; i < open.Count; i++)
-            {
-                DesktopWindow each = open[i];
-                if (!ui.QuitRequested)
-                {
-                    each.App.OnEventsHandled(each.Ui);
-                }
-
-                if (each.Ui.Now >= each.App.NextTimer(each.Ui))
-                {
-                    each.App.OnTimer(each.Ui);
-                }
-
-                each.Ui.RestIfDue(each.App);
-
-                // The main window publishes every batch (as it always has); others only when they have something.
-                if (each == main || each.HadEvents || each.Ui.HasUncommitted)
-                {
-                    each.Ui.Commit();
-                }
-
-                // After the batch that had the size it came up with, so its first frame isn't of the size before.
-                if (each.Window.IsShown)
-                {
-                    each.Render.Shown();
-                }
-
-                each.HadEvents = false;
-            }
-
-            windows.ApplyPending();
-            a11y?.AfterCommit();
-            uia?.AfterCommit();
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled && got)
-            {
-                GpuCs.Diagnostics.ResizeTrace.Log("main", "committed");
-            }
-        }
-
-        // Windows resizes a window as soon as its size loop has been told, and until a frame of the new size arrives it
-        // shows the last one stretched to it, which looks like the whole window slightly resizing and lagging behind
-        // the edge (about 8 ms of every step, the same in every present mode). So the loop is told here first, with
-        // the size the window is about to have, and the frame at that size is presented before the window gets it.
-        void WaitForPresent(DesktopWindow target, int pixelWidth, int pixelHeight, uint moveId = 0)
-        {
-            if (pixelWidth <= 0 || pixelHeight <= 0)
-            {
-                return;
-            }
-
-            long start = Stopwatch.GetTimestamp();
-            long until = start + (Stopwatch.Frequency / 25); // 40 ms: never hold the window longer than that
-            var spin = new SpinWait();
-            while (target.Render.PresentedPixelSize != (pixelWidth, pixelHeight) && Stopwatch.GetTimestamp() < until)
-            {
-                if (moveId != 0 && target.Render.FrameWaitingForMove)
-                {
-                    // The frame of the new size is drawn: the window takes that size now, and the frame follows it.
-                    Sdl3Window.MoveToSizing(moveId);
-                    target.Render.Moved();
-                    if (GpuCs.Diagnostics.ResizeTrace.Enabled)
-                    {
-                        GpuCs.Diagnostics.ResizeTrace.Log("main", $"moved the window to {pixelWidth}x{pixelHeight}");
-                    }
-                }
-
-                spin.SpinOnce(sleep1Threshold: -1);
-            }
-
-            target.Render.EndHold();
-
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled)
-            {
-                double waited = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                GpuCs.Diagnostics.ResizeTrace.Log(
-                    "main",
-                    $"waited {waited:F1} ms for {pixelWidth}x{pixelHeight}, "
-                        + $"presented {target.Render.PresentedPixelSize}");
-            }
-        }
-
-        if (OperatingSystem.IsWindows())
-        {
-            Sdl3Window.ModalPump = id =>
-            {
-                if (ui.QuitRequested || !Sdl3Window.PollAny(out PlatformEvent pending))
-                {
-                    return;
-                }
-
-                sizeLoop = true;
-                Batch(true, pending);
-                sizeLoop = false;
-                DesktopWindow target = windows.Find(id) ?? main;
-                (int width, int height) = target.Window.PixelSize;
-                int inset = target.Window.Inset;
-                WaitForPresent(target, width + (2 * inset), height + (2 * inset));
-            };
-            // GPUCS_SIZING_AHEAD=0 lets the window lead (a diagnostic).
-            if (Environment.GetEnvironmentVariable("GPUCS_SIZING_AHEAD") != "0")
-            {
-                Sdl3Window.ModalSizing = (id, width, height) =>
-                {
-                    if (ui.QuitRequested || width <= 0 || height <= 0)
-                    {
-                        return;
-                    }
-
-                    DesktopWindow target = windows.Find(id) ?? main;
-                    if (target.Window.Inset != 0)
-                    {
-                        return; // a margin of ours (Wayland) has its own sizes; Windows has none
-                    }
-
-                    var resized = new PlatformEvent
-                    {
-                        Kind = PlatformEventKind.Resized,
-                        WindowId = id,
-                        Width = width,
-                        Height = height,
-                        Scale = target.Window.Scale,
-                    };
-                    target.Render.HoldForMove();
-                    Batch(true, resized, poll: false);
-                    WaitForPresent(target, width, height, id);
-                };
-            }
-        }
-
-        while (!ui.QuitRequested)
-        {
-            if (mainBase < 0 && ui.Now >= loopBaselineAt)
-            {
-                mainBase = GC.GetAllocatedBytesForCurrentThread();
-                processBase = GC.GetTotalAllocatedBytes(precise: true);
-            }
-
-            int timeout = windows.TimeoutMs();
-            if (live != null && live.TimeoutMs(ui.Now) is int liveMs and >= 0)
-            {
-                timeout = timeout < 0 ? liveMs : Math.Min(timeout, liveMs);
-            }
-
-            if (displayPending)
-            {
-                double shown = render.FirstPresentTime;
-                if (!double.IsNaN(shown) && ui.Now - shown >= DisplaySettleSeconds)
-                {
-                    PrintDisplay(window, ref displayPending, ref displayShown);
-                }
-                else
-                {
-                    timeout = timeout < 0 ? DisplayPollMs : Math.Min(timeout, DisplayPollMs);
-                }
-            }
-
-            bool got = Sdl3Window.WaitAny(out PlatformEvent platformEvent, timeout);
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled && got && platformEvent.Kind == PlatformEventKind.Resized)
-            {
-                GpuCs.Diagnostics.ResizeTrace.Log("main", "woke with a resize");
-            }
-
-            Batch(got, platformEvent);
-            if (windows.RenderError != null)
-            {
-                break;
-            }
-        }
-
-        Sdl3Window.GetObject = null;
-        Sdl3Window.ModalPump = null;
-        Sdl3Window.ModalSizing = null;
-        long mainLoop = mainBase < 0 ? -1 : GC.GetAllocatedBytesForCurrentThread() - mainBase;
-        long processAll = mainBase < 0 ? -1 : GC.GetTotalAllocatedBytes(precise: true) - processBase;
-        windows.CloseAll(except: main);
-        bool joined = render.Stop(TimeSpan.FromSeconds(2));
-        LastSessionStats = render.Stats;
-        PrintSummary(render, processAge, joined, launchStart);
-        if (mainBase >= 0)
+    private static void PrintSessionEnd(DesktopLoop loop, FontLibrary? fonts, Exception? otherWindowsError)
+    {
+        if (loop.Allocated is (long thread, long process))
         {
             Console.WriteLine(
-                $"  after {LoopWarmUpSeconds:F0} s warm-up   : main thread allocated {mainLoop} bytes, "
-                    + $"whole process {processAll} bytes");
+                $"  after {DesktopLoop.WarmUpSeconds:F0} s warm-up   : main thread allocated {thread} bytes, "
+                    + $"whole process {process} bytes");
         }
 
         if (fonts != null)
@@ -510,40 +219,11 @@ public static class DesktopHost
             Console.WriteLine($"  fonts                 : {string.Join(", ", fonts.Paths.Select(Path.GetFileName))}");
         }
 
-        if (windows.RenderError is { } error && error != render.Error)
+        if (otherWindowsError != null)
         {
-            Console.WriteLine($"  error in another window: {error.Message}");
+            Console.WriteLine($"  error in another window: {otherWindowsError.Message}");
         }
-
-        app.OnClosed(ui);
-        return windows.RenderError == null && live?.Failed != true ? 0 : 1;
     }
-
-    private const double DisplaySettleSeconds = 0.05;
-    private const int DisplayPollMs = 20;
-
-    /// <summary>
-    /// Prints the display line unless it was already printed for this display (the fallback can run before SDL's
-    /// event).
-    /// </summary>
-    private static void PrintDisplay(Sdl3Window window, ref bool pending, ref uint shown)
-    {
-        pending = false;
-        uint id = window.DisplayId;
-        if (id == shown)
-        {
-            return;
-        }
-
-        shown = id;
-        Console.WriteLine($"[gpu-cs] display {window.DisplayName}, {window.RefreshRate:F2} Hz");
-    }
-
-    private static readonly Action<DesktopWindow, PlatformEvent> PreferencesChangedHandler = (window, platformEvent) =>
-    {
-        window.HadEvents = true;
-        WindowEvents.Deliver(window.App, window.Ui, in platformEvent);
-    };
 
     /// <summary>Whether a resize or expose is of the size the window's last frame already has.</summary>
     internal static bool ShownAlready(in PlatformEvent platformEvent, (int Width, int Height) presented)
@@ -557,8 +237,6 @@ public static class DesktopHost
         int surfaceHeight = platformEvent.Height + (2 * platformEvent.Inset);
         return presented == (surfaceWidth, surfaceHeight);
     }
-
-    private const double LoopWarmUpSeconds = 5;
 
     /// <summary>The frame statistics of the last window session to end, its summary's numbers, for tests.</summary>
     internal static FrameStats? LastSessionStats { get; private set; }
