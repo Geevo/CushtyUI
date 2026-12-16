@@ -827,6 +827,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.OverWindow(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OverWindow(float margin = 0)
+    {
+        _element.OverWindow(margin);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.ForwardKeyTo(Element{TMsg})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ForwardKeyTo(Element<TMsg> outer)
@@ -1470,6 +1478,30 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> OnFocusChange(TMsg message)
     {
         _element.OnFocusChange(message);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Control(ControlState, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Control(ControlState state, TMsg message)
+    {
+        _element.Control(state, message);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ClickPart(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ClickPart(int part)
+    {
+        _element.ClickPart(part);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.FocusKey(KeyChord, bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> FocusKey(KeyChord key, bool last = false)
+    {
+        _element.FocusKey(key, last);
         return this;
     }
 

@@ -1797,10 +1797,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                     && tree.FocusMenuBar(ui.Now):
                 break;
             case PlatformEventKind.KeyDown
-                when platformEvent.Key == Keys.F6
-                    && platformEvent.Modifiers == KeyModifiers.None
-                    && !platformEvent.Repeat
-                    && tree.ToastKey(ui.Now):
+                when !platformEvent.Repeat
+                    && tree.MoveFocusByKey(platformEvent.Key, platformEvent.Modifiers, ui.Now):
                 break;
             case PlatformEventKind.KeyDown
                 when tree.SelectKey(
@@ -2426,7 +2424,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         due = Math.Min(due, _autoScrollAt);
         due = Math.Min(due, _menuHoverDue);
         due = Math.Min(due, Math.Min(Tree.FieldTimerDue, Tree.TypeAheadTimerDue));
-        return Math.Min(due, Math.Min(Tree.ToastTimerDue, Tree.SpellTimerDue));
+        return Math.Min(due, Math.Min(Tree.ControlTimerDue, Tree.SpellTimerDue));
     }
 
     /// <summary>
@@ -2518,9 +2516,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Dispatch(ui, stepMessage); // a held stepper repeats
         }
 
-        if (ui.Now >= Tree.ToastTimerDue)
+        if (ui.Now >= Tree.ControlTimerDue)
         {
-            Tree.ToastTimer(ui.Now); // a toast timed out or finished leaving
+            Tree.ControlTimer(ui.Now); // a control of the app's own: a toast timed out or finished leaving
         }
 
         if (ui.Now >= Tree.TypeAheadTimerDue)
@@ -3393,7 +3391,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             RebuildAgain(ui, animate);
             return;
         }
-        // The tree's own state changed with the update (a toast came in and is described again at rest).
+        // The tree's own state changed with the update (a control asked to be described again).
         if (Tree.TakeRenderRequest())
         {
             RebuildAgain(ui, animate);

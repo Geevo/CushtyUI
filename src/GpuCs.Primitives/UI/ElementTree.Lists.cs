@@ -660,10 +660,11 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    // A click on a sortable column title: sort by it, or the other way if it is the sorted one.
-    private void PrepareHeaderClick(int node)
+    // Before a click's message: the control round it hears which part it was, and a sortable column's title sorts by
+    // it, or the other way if it is the sorted one.
+    private void PrepareClick(int node)
     {
-        PrepareToastClick(node);
+        ClickControlPart(node);
         if (_nodes[node].Part != ControlPart.Header || _controls[node] is not TableState table)
         {
             return;

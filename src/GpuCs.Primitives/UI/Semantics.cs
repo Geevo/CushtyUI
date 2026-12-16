@@ -139,9 +139,9 @@ public enum ControlPart : byte
     // grid, a day, the month buttons, and the colour picker's saturation and brightness square.
     NumberField, PasswordBox, FieldText, StepUp, StepDown, Reveal, DateField, ColorField, FieldPopup,
     CalGrid, CalDay, CalPrev, CalNext, ColorPad,
-    // an expander (its header button and its body), a toast stack and a toast, a combo box (its text and
+    // an expander (its header button and its body), a combo box (its text and
     // list), a chip field and a chip (its remove button).
-    Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose, Toasts, Toast, ToastAction, ToastClose,
+    Expander, ExpanderHeader, ExpanderBody, Accordion, Banner, BannerClose,
     Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
     // a rich-text editor and the paragraph of one of its blocks (OptionIndex holds the block).
     RichText, RichBlock,

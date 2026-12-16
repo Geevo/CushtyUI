@@ -150,7 +150,7 @@ public sealed partial class ElementTree<TMsg>
                 return true;
             }
 
-            PrepareHeaderClick(node);
+            PrepareClick(node);
             message = Click(node);
             deliver = true;
             return true;

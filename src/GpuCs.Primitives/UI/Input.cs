@@ -282,6 +282,11 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public byte Checked;             // 0 not said, 1 false, 2 true, 3 mixed
     public byte Expanded;            // 0 not said, 1 collapsed, 2 expanded
     public byte Selected;            // 0 not said, 1 false, 2 true
+    public ControlState? Control;    // a control of the app's own
+    public TMsg ControlMessage;
+    public int? ClickPart;           // what a click on it tells the control round it
+    public KeyChord FocusKey;        // moves the focus into it from anywhere in the window
+    public bool FocusesLast;         // into the last of its children that takes it, not the first
 
     /// <summary>
     /// Tab reaches it, or a press focuses it. OnKey alone doesn't: a container can take its children's keys.

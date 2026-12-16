@@ -219,6 +219,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public int SentEditVersion, SentEditTextVersion;
         public Vector4 SentEditBox;
         public bool Overlay;            // a popup: placed against its anchor after layout, ordered last, unclipped
+        public bool InWindow;           // OverWindow(): its pin places it in the window
+        public float WindowMargin;
         public PopupPlacement Placement;
         public bool MatchAnchorWidth;
         public int AnchorNode;          // explicit anchor node (-1 = the parent)
@@ -568,7 +570,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _renderExtras = ui.Extras;
         _renderKeyBindings = ui.KeyBindings;
         _overlayCount = 0;
-        _toastStack = -1;
+        _ownControls.Clear();
+        _focusAreas.Clear();
         bool firstTheme = !_themeSent;
         bool themeChanged = firstTheme || !ReferenceEquals(ui.Theme, _theme);
         _themeChanged = themeChanged;
@@ -605,7 +608,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         CheckHeld();
         RestoreListFocus();
         RingChosenCell();
-        SyncToasts();
+        ControlsRendered();
         if (themeChanged)
         {
             RepaintAll();
@@ -1163,6 +1166,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 _inputs[index] = _renderInputs[desc.Input - 1];
                 node.HasInput = true;
+                if (_inputs[index].Control != null)
+                {
+                    _ownControls.Add(index);
+                }
+
+                if (!_inputs[index].FocusKey.IsNone)
+                {
+                    _focusAreas.Add(index);
+                }
             }
             else if (node.HasInput)
             {
@@ -1180,11 +1192,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (desc.Part == ControlPart.RichText)
             {
                 ReconcileRich(index, ref desc);
-            }
-
-            if (desc.Part == ControlPart.Toasts)
-            {
-                _toastStack = index;
             }
 
             node.Masked = desc.Masked;
@@ -1293,7 +1300,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasProgress = desc.HasProgress;
             node.Progress = desc.Progress;
             bool overlay = desc.Overlay;
-            bool placementChanged = node.Placement != desc.Placement
+            bool placementChanged = node.InWindow != desc.InWindow
+                || node.WindowMargin != desc.WindowMargin
+                || node.Placement != desc.Placement
                 || node.MatchAnchorWidth != desc.MatchAnchorWidth
                 || node.HasPoint != desc.HasPoint
                 || node.Point != desc.Point
@@ -1303,6 +1312,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (overlay != node.Overlay || (overlay && placementChanged))
             {
                 node.Overlay = overlay;
+                node.InWindow = desc.InWindow;
+                node.WindowMargin = desc.WindowMargin;
                 node.Placement = desc.Placement;
                 node.MatchAnchorWidth = desc.MatchAnchorWidth;
                 node.HasPoint = desc.HasPoint;
@@ -6154,7 +6165,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         SyncHoverAround(old);
         SyncHoverAround(target);
 
-        SyncToasts();
+        SyncInsideControls();
         return true;
     }
 
@@ -6268,7 +6279,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return SelectClick(pressed, out message);
             }
 
-            PrepareHeaderClick(pressed);
+            PrepareClick(pressed);
             message = Click(pressed);
             return true;
         }
@@ -7785,31 +7796,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return new RectF(rect.X - at.X, rect.Y - at.Y, rect.Width, rect.Height);
         }
 
-        if (node.Part == ControlPart.Toasts)
+        if (node.InWindow)
         {
-            // Toasts stack in the window's corner their pin names, the bottom right unless the page pins them
-            // elsewhere, moved by the pin's offset: Pin(Align.End, Align.Start, 0, 96) is the top right, under 96 px
-            // of title bar and toolbar. The newest is last in either corner, so a toast coming in moves no other.
+            // In the window's corner its pin names, moved by the pin's offset: Pin(Align.End, Align.Start, 0, 96) is
+            // the top right, under 96 px of title bar and toolbar.
+            float margin = node.WindowMargin;
             RectF win0 = _nodes[0].Rect;
             ref LayoutStyle layout = ref node.Layout;
-            float roomX = win0.Width - (2 * ToastMargin) - MathF.Abs(layout.Offset.X);
-            float roomY = win0.Height - (2 * ToastMargin) - MathF.Abs(layout.Offset.Y);
-            float toastWidth = MathF.Min(node.Measured.X, MathF.Max(0, roomX));
-            float toastHeight = MathF.Min(node.Measured.Y, MathF.Max(0, roomY));
+            float roomX = win0.Width - (2 * margin) - MathF.Abs(layout.Offset.X);
+            float roomY = win0.Height - (2 * margin) - MathF.Abs(layout.Offset.Y);
+            float pinnedWidth = MathF.Min(node.Measured.X, MathF.Max(0, roomX));
+            float pinnedHeight = MathF.Min(node.Measured.Y, MathF.Max(0, roomY));
             float left = layout.PinX switch
             {
-                Align.Start => win0.X + ToastMargin,
-                Align.Center => win0.X + ((win0.Width - toastWidth) / 2),
-                _ => win0.Right - ToastMargin - toastWidth,
+                Align.Start => win0.X + margin,
+                Align.Center => win0.X + ((win0.Width - pinnedWidth) / 2),
+                _ => win0.Right - margin - pinnedWidth,
             };
             float top = layout.PinY switch
             {
-                Align.Start => win0.Y + ToastMargin + ToastTopRoom,
-                Align.Center => win0.Y + ((win0.Height - toastHeight) / 2),
-                _ => win0.Bottom - ToastMargin - toastHeight,
+                Align.Start => win0.Y + margin,
+                Align.Center => win0.Y + ((win0.Height - pinnedHeight) / 2),
+                _ => win0.Bottom - margin - pinnedHeight,
             };
             Vector2 at = PresentedShift(node.SentClip);
-            return new RectF(left + layout.Offset.X - at.X, top + layout.Offset.Y - at.Y, toastWidth, toastHeight);
+            return new RectF(left + layout.Offset.X - at.X, top + layout.Offset.Y - at.Y, pinnedWidth, pinnedHeight);
         }
 
         RectF anchorRect;
@@ -10403,7 +10414,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _semanticChanges++;
-        SyncToasts();
+        SyncInsideControls();
         _stickyX = float.NaN;
         // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
         // caret goes. The selection goes once the focus lands anywhere else.
@@ -10523,7 +10534,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && !_nodes[_focused].Disabled
             && !(enter && _nodes[_focused].Role is Role.Checkbox or Role.RadioButton))
         {
-            PrepareHeaderClick(_focused);
+            PrepareClick(_focused);
             message = Click(_focused);
             return true;
         }

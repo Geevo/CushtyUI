@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
+using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
@@ -23,7 +24,11 @@ public static partial class UiComponents
     private static readonly VectorPath CloseIcon =
         VectorPath.Parse("M7 7l10 10M17 7l-10 10").WithStroke(2, LineCap.Round, LineJoin.Round);
 
+    private const string NoticeTextKey = "gpu-cs.notice.text";
+    private const float ToastWidth = 360;    // less when the window is narrower
     private const float ToastShadowRoom = 10;
+    private const float ToastMargin = 6;     // and the slots' room for their shadows: the cards end 16 px from an edge
+    private const float ToastTopRoom = 8;    // a slot's top is 2 px, not its shadows' 10, so a top stack's moves down 8
 
     private static VectorPath NoticeIcon(NoticeKind kind) => kind switch
     {
@@ -210,7 +215,7 @@ public static partial class UiComponents
             .Part(ControlPart.Banner);
         if (!ownWords)
         {
-            banner.LabelledBy(Ui<TMsg>.NoticeTextKey);
+            banner.LabelledBy(NoticeTextKey);
         }
 
         using (ui.Open(banner))
@@ -218,7 +223,7 @@ public static partial class UiComponents
             ui.Icon(NoticeIcon(kind), id: "gpu-cs.notice.icon").Size(20, 20).TextColor(color).Role(Role.Decoration);
             if (!ownWords)
             {
-                ui.Text(text, id: Ui<TMsg>.NoticeTextKey).Grow().Wrap();
+                ui.Text(text, id: NoticeTextKey).Grow().Wrap();
             }
 
             if (hasClose)
@@ -262,7 +267,8 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(state);
-        float width = MathF.Min(Ui<TMsg>.ToastWidth, MathF.Max(0, ui.Width - 32)) + (2 * ToastShadowRoom);
+        // The newest is last in any corner, so a toast coming in moves no other.
+        float width = MathF.Min(ToastWidth, MathF.Max(0, ui.Width - 32)) + (2 * ToastShadowRoom);
         Element<TMsg> stack = ui.Box(
                 role: Role.Group,
                 label: "Notifications",
@@ -272,10 +278,11 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .Width(width)
             .Animate(ui.Theme.Spring)
-            .Overlay()
+            .PadTop(state.Count > 0 ? ToastTopRoom : 0)
+            .OverWindow(ToastMargin)
             .Pin(Align.End, Align.End)
-            .Part(ControlPart.Toasts, state)
-            .ClickMessage(changed);
+            .FocusKey(new KeyChord(Keys.F6), last: true)
+            .Control(state, changed);
         using (ui.Open(stack))
         {
             for (int i = state.FirstVisibleIndex; i < state.Count; i++)
@@ -296,8 +303,7 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .FillWidth()
             .Pad(ToastShadowRoom).PadTop(2)
-            .Clip()
-            .Part(ControlPart.Toast, state, toast.Id);
+            .Clip();
         if (state.IsLeaving(index))
         {
             slot.Height(0).Opacity(0).Inert();
@@ -320,14 +326,14 @@ public static partial class UiComponents
                 .HoverFill(theme.RaisedSurface)
                 .Border(1, theme.Border)
                 .Shadow(0, 2, 8, new ColorF(0, 0, 0, theme.IsDark ? 0.4f : 0.14f))
-                .LabelledBy(Ui<TMsg>.NoticeTextKey);
+                .LabelledBy(NoticeTextKey);
             using (ui.Open(card))
             {
                 ui.Icon(NoticeIcon(toast.Kind), id: "gpu-cs.notice.icon")
                     .Size(20, 20)
                     .TextColor(color)
                     .Role(Role.Decoration);
-                ui.Text(toast.Text, id: Ui<TMsg>.NoticeTextKey).Grow().Wrap();
+                ui.Text(toast.Text, id: NoticeTextKey).Grow().Wrap();
                 if (toast.Action is { } action)
                 {
                     ui.Text(action, id: "gpu-cs.toast.action", role: Role.Button)
@@ -338,10 +344,13 @@ public static partial class UiComponents
                         .HoverFill(theme.Hover)
                         .PressedFill(theme.Pressed)
                         .OnClick(changed)
-                        .Part(ControlPart.ToastAction, state, toast.Id);
+                        .ClickPart(ToastState.ActionPart(toast.Id));
                 }
 
-                CloseButton(ui, changed).Id(NoticeCloseKey).Part(ControlPart.ToastClose, state, toast.Id);
+                CloseButton(ui, changed)
+                    .Id(NoticeCloseKey)
+                    .Part(ControlPart.None)
+                    .ClickPart(ToastState.ClosePart(toast.Id));
             }
         }
     }

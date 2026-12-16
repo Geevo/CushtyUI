@@ -21,17 +21,17 @@ public enum ToastEvent : byte
 public readonly record struct Toast(int Id, string Text, NoticeKind Kind, string? Action, double Timeout);
 
 /// <summary>
-/// App-owned toasts for <see cref="Ui{TMsg}.Toasts"/>: keep one instance per window and pass it on every render.
-/// <see cref="Show"/> adds a toast; the element tree runs their timers (paused while the pointer is over the stack or
+/// App-owned toasts for <c>Toasts</c>: keep one instance per window and pass it on every render.
+/// <see cref="Show"/> adds a toast; their timers run (paused while the pointer is over the stack or
 /// the focus is in it), and each one that closes, times out or has its action pressed sets <see cref="Event"/> and
 /// <see cref="Target"/> and delivers the stack's message. Showing, closing and timing out allocate nothing once the
 /// toast list has grown (the strings are the app's).
 /// </summary>
 /// <param name="maxVisible">How many toasts show at once: the newest; older ones wait (their time doesn't run, and
 /// one put out of view by a newer one keeps the time it had left).</param>
-public sealed class ToastState(int maxVisible = 3)
+public sealed class ToastState(int maxVisible = 3) : ControlState
 {
-    internal struct Entry
+    private struct Entry
     {
         public Toast Toast;
         public double Deadline;  // when it times out: NaN while not shown, +inf while paused or without a timeout
@@ -45,16 +45,16 @@ public sealed class ToastState(int maxVisible = 3)
     private int _nextId = 1;
 
     /// <summary>Seconds a leaving toast takes to shrink and fade before it is gone.</summary>
-    internal const double LeaveSeconds = 0.3;
+    private const double LeaveSeconds = 0.3;
 
     /// <summary>How many toasts show at once.</summary>
     public int MaxVisible { get; } = Math.Max(1, maxVisible);
 
     /// <summary>What happened last: an action, a close or a timeout, to the toast <see cref="Target"/>.</summary>
-    public ToastEvent Event { get; internal set; }
+    public ToastEvent Event { get; private set; }
 
     /// <summary>The id of the toast <see cref="Event"/> happened to.</summary>
-    public int Target { get; internal set; }
+    public int Target { get; private set; }
 
     /// <summary>
     /// Shows a toast below the others: <paramref name="text"/> in <paramref name="kind"/>'s colour, an action button
@@ -76,7 +76,6 @@ public sealed class ToastState(int maxVisible = 3)
             Deadline = double.NaN,
             Remaining = double.NaN,
         };
-        Version++;
         return id;
     }
 
@@ -92,8 +91,7 @@ public sealed class ToastState(int maxVisible = 3)
         }
 
         _entries[index].Leaving = true;
-        _entries[index].LeaveAt = double.NaN; // set by the tree, which keeps the time
-        Version++;
+        _entries[index].LeaveAt = double.NaN; // set once rendered, when the time is known
         return true;
     }
 
@@ -107,10 +105,7 @@ public sealed class ToastState(int maxVisible = 3)
     public Toast this[int index] =>
         (uint)index < (uint)Count ? _entries[index].Toast : throw new ArgumentOutOfRangeException(nameof(index));
 
-    internal int Version;
-    internal bool Paused;
-
-    internal ref Entry EntryAt(int index) => ref _entries[index];
+    private bool _paused;
 
     /// <summary>Index of the oldest toast currently shown (skipping overflowed ones).</summary>
     public int FirstVisibleIndex => FirstShown();
@@ -123,6 +118,46 @@ public sealed class ToastState(int maxVisible = 3)
 
     /// <summary>Whether the toast at <paramref name="index"/> has completed its entry frame.</summary>
     public bool HasEntered(int index) => _entries[index].Entered;
+
+    // What a click on a toast's action or close button tells the state.
+    internal static int ActionPart(int id) => id * 2;
+
+    internal static int ClosePart(int id) => (id * 2) + 1;
+
+    protected override void OnRendered() => SyncTimers();
+
+    protected override void OnInside() => SyncTimers();
+
+    protected override void OnTimer()
+    {
+        if (Expire(Now, out bool changed))
+        {
+            Send();
+        }
+
+        if (changed)
+        {
+            Redraw();
+        }
+
+        Due = NextDue();
+    }
+
+    protected override void OnClick(int part)
+    {
+        Pressed(part / 2, part == ActionPart(part / 2), Now);
+        Due = NextDue();
+    }
+
+    private void SyncTimers()
+    {
+        if (Sync(Now, Inside))
+        {
+            Redraw(); // one came in: described again at rest, and it springs there
+        }
+
+        Due = NextDue();
+    }
 
     private int IndexOf(int id)
     {
@@ -138,7 +173,7 @@ public sealed class ToastState(int maxVisible = 3)
     }
 
     // The first entry described: the newest MaxVisible that aren't leaving, and the leaving ones among or after them.
-    internal int FirstShown()
+    private int FirstShown()
     {
         int live = 0;
         for (int i = Count - 1; i >= 0; i--)
@@ -158,7 +193,7 @@ public sealed class ToastState(int maxVisible = 3)
     }
 
     /// <summary>The soonest a timer is due (a toast timing out or a leaving one to remove), or +inf.</summary>
-    internal double NextDue()
+    private double NextDue()
     {
         double due = double.PositiveInfinity;
         for (int i = 0; i < Count; i++)
@@ -176,13 +211,13 @@ public sealed class ToastState(int maxVisible = 3)
 
     // Starts the time of toasts that came into view, stamps leaving ones, and pauses or resumes all.
     // Returns true if one entered (it is described once more, at rest).
-    internal bool Sync(double now, bool paused)
+    private bool Sync(double now, bool paused)
     {
         bool entered = false;
         int first = FirstShown();
-        if (paused != Paused)
+        if (paused != _paused)
         {
-            Paused = paused;
+            _paused = paused;
             for (int i = 0; i < Count; i++)
             {
                 ref Entry entry = ref _entries[i];
@@ -268,7 +303,7 @@ public sealed class ToastState(int maxVisible = 3)
     // The first toast whose time ran out starts leaving and sets the event; leaving ones that are done are removed.
     // Others due at the same time stay due, for the next call: each timeout is its own message, as the app reads
     // one Event and Target a message. Returns true if one timed out and sets changed if the description changed.
-    internal bool Expire(double now, out bool changed)
+    private bool Expire(double now, out bool changed)
     {
         bool timedOut = false;
         changed = false;
@@ -301,16 +336,11 @@ public sealed class ToastState(int maxVisible = 3)
         }
 
         Count = kept;
-        if (changed)
-        {
-            Version++;
-        }
-
         return timedOut;
     }
 
     // A toast's action or close button was pressed: it leaves and the app hears which.
-    internal void Pressed(int id, bool action, double now)
+    private void Pressed(int id, bool action, double now)
     {
         int index = IndexOf(id);
         if (index < 0)
@@ -327,6 +357,5 @@ public sealed class ToastState(int maxVisible = 3)
 
         _entries[index].Leaving = true;
         _entries[index].LeaveAt = now + LeaveSeconds;
-        Version++;
     }
 }

@@ -73,6 +73,8 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool LineNumbers;        // LineNumbers(): a multiline field numbers its lines in a gutter
     public bool NumbersTaken;       // the gutter is in the padding: met again, it isn't added twice
     public bool Overlay;            // a Popup: laid out against its anchor, painted above everything, unclipped
+    public bool InWindow;           // OverWindow(): an overlay its pin places in the window, not beside an anchor
+    public float WindowMargin;      // and how far from the window's edges
     public PopupPlacement Placement;
     public bool MatchAnchorWidth;
     public int AnchorVisual;        // explicit anchor (visual id); 0 = the parent
@@ -3217,6 +3219,20 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// Lays the element over the whole window's content rather than beside what it's in, where its <c>Pin</c> says:
+    /// <c>.OverWindow(16).Pin(Align.End, Align.End)</c> is the bottom right corner, 16 px from both edges. It is kept
+    /// inside the window, and what's pressed beside it goes to what is under.
+    /// </summary>
+    public Element<TMsg> OverWindow(float margin = 0)
+    {
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.Overlay = true;
+        desc.InWindow = true;
+        desc.WindowMargin = margin;
+        return this;
+    }
+
+    /// <summary>
     /// Forwards <c>Id</c> calls on this element (a control's body) to its <paramref name="outer"/> element.
     /// </summary>
     public Element<TMsg> ForwardKeyTo(Element<TMsg> outer)
@@ -4279,6 +4295,45 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         ref InputDesc<TMsg> input = ref In;
         input.HasFocusChange = true;
         input.FocusChange = message;
+        return this;
+    }
+
+    /// <summary>
+    /// Makes the element a control of the app's own, with what it keeps in <paramref name="state"/>: the element tree
+    /// runs its hooks (a timer, the pointer or the focus coming in, a click on one of its parts), and
+    /// <paramref name="message"/> is delivered when one of them sends it.
+    /// </summary>
+    public Element<TMsg> Control(ControlState state, TMsg message)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ref InputDesc<TMsg> input = ref In;
+        input.Control = state;
+        input.ControlMessage = message;
+        return this;
+    }
+
+    /// <summary>
+    /// A click on this element tells the control round it which of its parts it was, as
+    /// <see cref="ControlState.OnClick"/>'s <paramref name="part"/>, before the <c>OnClick</c> message is delivered: a
+    /// list's remove buttons, all with one message and each its row's number.
+    /// </summary>
+    public Element<TMsg> ClickPart(int part)
+    {
+        In.ClickPart = part;
+        return this;
+    }
+
+    /// <summary>
+    /// <paramref name="key"/>, pressed anywhere in the window, moves the focus into this element, to the first thing
+    /// in it that takes it; with <paramref name="last"/>, to the first in the last of its children that has one (the
+    /// newest of a stack). Pressed again it moves on to the next element with the same key, then back where the focus
+    /// was: F6, which goes round a window's panes. Something focused that uses the key itself has it first.
+    /// </summary>
+    public Element<TMsg> FocusKey(KeyChord key, bool last = false)
+    {
+        ref InputDesc<TMsg> input = ref In;
+        input.FocusKey = key;
+        input.FocusesLast = last;
         return this;
     }
 

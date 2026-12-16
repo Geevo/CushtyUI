@@ -19,12 +19,6 @@ public enum NoticeKind : byte
 
 public sealed partial class Ui<TMsg>
 {
-    /// <summary>Element id used for a notice's text label.</summary>
-    public const string NoticeTextKey = "gpu-cs.notice.text";
-
-    /// <summary>Width of a toast (logical px), less when the window is narrower.</summary>
-    public const float ToastWidth = 360;
-
     /// <summary>The colour of a notice of <paramref name="kind"/> in the current theme.</summary>
     public ColorF NoticeColor(NoticeKind kind) => kind switch
     {
