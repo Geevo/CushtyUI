@@ -763,6 +763,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.NamedByParent()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> NamedByParent()
+    {
+        _element.NamedByParent();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.GrowUnlessSized()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> GrowUnlessSized()
@@ -779,11 +787,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.SplitPosition(float)"/>
+    /// <inheritdoc cref="Element{TMsg}.Layout(LayoutState)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> SplitPosition(float position)
+    public Container<TMsg> Layout(LayoutState layout)
     {
-        _element.SplitPosition(position);
+        _element.Layout(layout);
         return this;
     }
 
@@ -1550,6 +1558,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Value(double value, double min, double max, double step = 0)
     {
         _element.Value(value, min, max, step);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Value(IValueSource)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Value(IValueSource source)
+    {
+        _element.Value(source);
         return this;
     }
 

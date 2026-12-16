@@ -14,11 +14,11 @@ public class PrimitivesHoldNoComponentsTests
 
     private static readonly string[] PartsLeft =
     [
-        "Split", "Divider", "Tree", "TreeRow", "TreeChevron", "Table", "TableBody", "Header", "ColumnEdge", "TableRow",
-        "TableHeader", "NumberField", "PasswordBox", "FieldText", "StepUp", "StepDown", "Reveal", "DateField",
-        "ColorField", "FieldPopup", "CalGrid", "CalDay", "CalPrev", "CalNext", "ColorPad", "Combo", "ComboList",
-        "ComboOption", "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock", "RichLink", "Field", "ColumnTitles",
-        "ActiveCell", "SearchBox",
+        "Tree", "TreeRow", "TreeChevron", "Table", "TableBody", "Header", "ColumnEdge", "TableRow", "TableHeader",
+        "NumberField", "PasswordBox", "FieldText", "StepUp", "StepDown", "Reveal", "DateField", "ColorField",
+        "FieldPopup", "CalGrid", "CalDay", "CalPrev", "CalNext", "ColorPad", "Combo", "ComboList", "ComboOption",
+        "ChipField", "Chip", "ChipRemove", "RichText", "RichBlock", "RichLink", "Field", "ColumnTitles", "ActiveCell",
+        "SearchBox",
     ];
 
     private static readonly string[] SelectPartsLeft = ["Button", "List", "Option"];
@@ -28,12 +28,12 @@ public class PrimitivesHoldNoComponentsTests
     private static readonly string[] StatesLeft =
     [
         "ChipState", "ColorState", "ComboState", "DateState", "NumberState", "PaletteState", "SelectState",
-        "SliderState", "SplitState", "TableState", "TreeState",
+        "SliderState", "TableState", "TreeState",
     ];
 
     // The states of input any element can take, which a control of an app's own is written with, and of drag and drop.
     private static readonly string[] GeneralStates =
-        ["ControlState", "DragState", "KeyState", "PointerState", "StepState", "TextState", "WheelState"];
+        ["ControlState", "DragState", "KeyState", "LayoutState", "PointerState", "StepState", "TextState", "WheelState"];
 
     [Test]
     [Arguments("ControlPart")]

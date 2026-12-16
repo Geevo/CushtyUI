@@ -26,6 +26,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public Action<Ui<TMsg>, Element<TMsg>>? OnCloseToo; // a second one, the page's on a control with its own: first
     public bool MainPart;       // MainPart(): stands for what it's in when that is focused or scrolled by its id
     public bool NamesParent;    // NamesParent(): its words name what it's in
+    public bool NamedByParent;  // NamedByParent(): it has the name of what it's in
     public int TextTo;          // 1 + the label a text setting on this one goes to: an icon button's, a row of no text
     public int IconTo;          // 1 + the icon that takes its text colour too
     public string? SourceFile;  // the app's line that described it (CallerFilePath), null for a control's inner parts
@@ -156,7 +157,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public ControlPart Part;        // a splitter, tree or table part; OptionIndex holds its row or column
     public byte Level;              // a heading's level, 1 to 6; 0 for none
     public object? Control;         // that control's state (SplitState, TreeState, TableState); Click holds its message
-    public float SplitPosition;     // a Split: the position it was described with (a change re-lays it out)
+    public int LayoutVersion;       // Layout(): the state's as it was described with (a change re-lays it out)
     public int Handlers;            // its clicks, drops and other messages: index + 1 in Ui.Handlers (0 = none)
     public int Input;               // its input states and screen-reader values: index + 1 in Ui.Inputs (0 = none)
     public long RichShape;          // a rich-text editor: what its blocks were described from
@@ -582,8 +583,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     // Starts a new description pass (UiApp does this). The root is sized to the viewport.
-    // A split's divider is held: its panes change size under the pointer, as a window's edge dragged does.
+    // PlaceAtOnce(): panes change size under the pointer, as a window's edge dragged does.
     internal bool Resizing;
+
+    /// <summary>
+    /// What this render moves or resizes is there at once, with no springs: for a layout that follows the pointer, as
+    /// panes do while the divider between them is dragged.
+    /// </summary>
+    public void PlaceAtOnce() => Resizing = true;
 
     internal void Reset(float width, float height)
     {
@@ -1277,80 +1284,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     private static readonly VectorPath ChevronDownIcon =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);
-
-    /// <summary>
-    /// Thickness of a split's divider along the split, in logical px (a 1 px line in the middle).
-    /// </summary>
-    public const float DividerSize = 6;
-
-    // Closing a Split: its divider goes in after the first pane.
-    private void AddDivider(int split)
-    {
-        ref ElementDesc<TMsg> splitDesc = ref Items[split];
-        int first = splitDesc.FirstChild;
-        if (first < 0)
-        {
-            return;
-        }
-
-        bool row = splitDesc.Layout.Direction == Axis.Row;
-        var state = (SplitState)splitDesc.Control!;
-        state.Row = row;
-        Resizing |= state.DividerDrag.Phase != DragPhase.Up;
-        TMsg changed = ClickOf(split);
-        Element<TMsg> divider = BoxCore().Id("gpu-cs.split.divider").Direction(row ? Axis.Row : Axis.Column)
-            .Justify(Justify.Center).AlignItems(Align.Stretch).HoverFill(Theme.Hover).PressedFill(Theme.Pressed)
-            .OnDrag(state.DividerDrag, changed).OnStep(state.DividerSteps, changed, row ? Axis.Row : Axis.Column)
-            .Cursor(row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical).Role(Role.Separator);
-        if (row)
-        {
-            divider.Width(DividerSize);
-        }
-        else
-        {
-            divider.Height(DividerSize);
-        }
-
-        int index = divider.Index;
-        ref ElementDesc<TMsg> desc = ref Items[index];
-        desc.Part = ControlPart.Divider; // laid out by the split
-        desc.Control = state;
-        using (Open(divider))
-        {
-            Element<TMsg> line = BoxCore().Fill(Theme.Border).Role(Role.Decoration);
-            if (row)
-            {
-                line.Width(1);
-            }
-            else
-            {
-                line.Height(1);
-            }
-        }
-
-        // Move it from the end of the list to after the first pane (paths are by key, so order doesn't change
-        // identity). Taken again: adding elements since may have grown the arena.
-        splitDesc = ref Items[split];
-        if (splitDesc.FirstChild == index)
-        {
-            return;
-        }
-
-        int before = splitDesc.FirstChild;
-        while (Items[before].NextSibling != index)
-        {
-            before = Items[before].NextSibling;
-        }
-
-        Items[before].NextSibling = -1;
-        splitDesc.LastChild = before;
-        Items[index].NextSibling = Items[first].NextSibling;
-        Items[first].NextSibling = index;
-        if (splitDesc.LastChild == first)
-        {
-            splitDesc.LastChild = index;
-        }
-    }
 
     /// <summary>
     /// A popup anchored to the element it is described in (its parent): painted above everything,
@@ -2172,11 +2105,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         ControlPart part = Items[top].Part;
-        if (part == ControlPart.Split)
-        {
-            AddDivider(top); // while it is still open
-        }
-        else if (part == ControlPart.TableRow)
+        if (part == ControlPart.TableRow)
         {
             SizeCells(top);
         }
@@ -3184,6 +3113,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// A screen reader calls this element what it calls the one it is directly in, unless it has a name of its own: the
+    /// divider of a named split.
+    /// </summary>
+    public Element<TMsg> NamedByParent()
+    {
+        Desc.NamedByParent = true;
+        return this;
+    }
+
     /// <summary>Grows as <c>Grow()</c>, unless the element was given a width or a share of the room already.</summary>
     public Element<TMsg> GrowUnlessSized()
     {
@@ -3210,10 +3149,15 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>Sets the divider position for a split container.</summary>
-    public Element<TMsg> SplitPosition(float position)
+    /// <summary>
+    /// Lays out what the element holds with a layout of the app's own: <paramref name="layout"/> says where each child
+    /// goes. Keep one per element.
+    /// </summary>
+    public Element<TMsg> Layout(LayoutState layout)
     {
-        Desc.SplitPosition = position;
+        ArgumentNullException.ThrowIfNull(layout);
+        In.Layout = layout;
+        Desc.LayoutVersion = layout.Version;
         return this;
     }
 
@@ -4470,6 +4414,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         input.Min = min;
         input.Max = max;
         input.ValueStep = step > 0 ? step : (max - min) / 100;
+        return this;
+    }
+
+    /// <summary>
+    /// The value a screen reader reads, taken from <paramref name="source"/> when it asks.
+    /// </summary>
+    public Element<TMsg> Value(IValueSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ref InputDesc<TMsg> input = ref In;
+        input.HasValue = true;
+        input.LiveValue = source;
         return this;
     }
 

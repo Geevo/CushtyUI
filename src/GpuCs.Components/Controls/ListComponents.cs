@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -32,9 +33,64 @@ public static partial class UiComponents
             .FillWidth()
             .FillHeight()
             .AlignItems(Align.Stretch)
-            .Part(ControlPart.Split, state)
+            .Tag(state)
             .ClickMessage(changed)
-            .SplitPosition(state.Position);
+            .Layout(state.Layout)
+            .OnClose(AddDivider);
+    }
+
+    // Closing a split: its divider goes in after the first pane.
+    private static void AddDivider<TMsg>(Ui<TMsg> ui, Element<TMsg> split) where TMsg : struct
+    {
+        if (split.FirstChild is not { } first)
+        {
+            return;
+        }
+
+        Theme theme = ui.Theme;
+        var state = (SplitState)split.TagObject!;
+        bool row = ui.Parent.Direction == Axis.Row;
+        state.Row = row;
+        if (state.DividerDrag.Held)
+        {
+            ui.PlaceAtOnce();
+        }
+
+        TMsg changed = ui.ParentClick;
+        Element<TMsg> divider = ui.Box(id: "gpu-cs.split.divider", role: Role.Separator)
+            .Direction(row ? Axis.Row : Axis.Column)
+            .Justify(Justify.Center)
+            .AlignItems(Align.Stretch)
+            .HoverFill(theme.Hover)
+            .PressedFill(theme.Pressed)
+            .OnDrag(state.DividerDrag, changed)
+            .OnStep(state.DividerSteps, changed, row ? Axis.Row : Axis.Column)
+            .Cursor(row ? PointerCursor.ResizeHorizontal : PointerCursor.ResizeVertical)
+            .Value(state)
+            .NamedByParent();
+        Length thickness = SplitState.DividerThickness;
+        using (ui.Open(row ? divider.Width(thickness) : divider.Height(thickness)))
+        {
+            Element<TMsg> line = ui.Box(role: Role.Decoration).Fill(theme.Border);
+            if (row)
+            {
+                line.Width(1);
+            }
+            else
+            {
+                line.Height(1);
+            }
+        }
+
+        divider.MoveAfter(first);
+    }
+
+    extension<TMsg>(Ui<TMsg>) where TMsg : struct
+    {
+        /// <summary>
+        /// Thickness of a split's divider along the split, in logical px (a 1 px line in the middle).
+        /// </summary>
+        public static float DividerSize => SplitState.DividerThickness;
     }
 
     /// <summary>A virtualised tree over the app's visible rows.</summary>

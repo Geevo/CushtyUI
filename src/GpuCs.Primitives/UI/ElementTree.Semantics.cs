@@ -643,18 +643,17 @@ public sealed partial class ElementTree<TMsg>
         if (node.HasInput && _inputs[index].HasValue)
         {
             ref InputDesc<TMsg> input = ref _inputs[index];
+            if (input.LiveValue is { } live)
+            {
+                (input.Value, input.Min, input.Max) = (live.Value, live.Minimum, live.Maximum);
+                input.ValueStep = live.Step;
+            }
+
             value = input.ValueText ?? Math.Round(input.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
             min = input.Min;
             max = input.Max;
             step = input.ValueStep;
             numeric = input.Value;
-        }
-        else if (node.Part == ControlPart.Divider && _controls[index] is SplitState split)
-        {
-            value = split.Shown.ToString("0", CultureInfo.InvariantCulture);
-            min = split.Min;
-            max = split.Max;
-            step = 10;
         }
         else if (node.Part == ControlPart.ColorPad && _controls[index] is ColorState pad)
         {
@@ -791,7 +790,7 @@ public sealed partial class ElementTree<TMsg>
         {
             label = list[parent].Name; // a menu is named by what opened it
         }
-        else if (node.Part == ControlPart.Divider && parent >= 0)
+        else if (node.NamedByParent && parent >= 0)
         {
             label = list[parent].Name; // a divider, by its split
         }

@@ -282,6 +282,8 @@ internal struct InputDesc<TMsg> where TMsg : struct
     public byte Checked;             // 0 not said, 1 false, 2 true, 3 mixed
     public byte Expanded;            // 0 not said, 1 collapsed, 2 expanded
     public byte Selected;            // 0 not said, 1 false, 2 true
+    public LayoutState? Layout;      // places the element's children
+    public IValueSource? LiveValue;  // the value read when asked, in place of Value
     public ControlState? Control;    // a control of the app's own
     public TMsg ControlMessage;
     public int? ClickPart;           // what a click on it tells the control round it

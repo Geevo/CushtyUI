@@ -299,6 +299,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public bool DropGap;
         public bool MainPart;           // what it's in is focused and scrolled through it
         public bool NamesParent;        // its words name what it's in
+        public bool NamedByParent;      // it has the name of what it's in
         public bool HasInput;           // _inputs[n] holds handlers or screen-reader values
         public long Payload;
         public bool HasDrop;
@@ -327,7 +328,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
         public byte Level;                  // a heading's level, 1 to 6; 0 for none
         public bool Masked;                 // a password's text: shown as dots, not copied
-        public float SplitPosition;         // a Split: the position it was described with
+        public int LayoutVersion;           // a layout of the app's own: as it was when described
     }
 
     private readonly record struct NodeKey(int Parent, long Key);
@@ -1192,6 +1193,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.Part = desc.Part;
             node.MainPart = desc.MainPart;
             node.NamesParent = desc.NamesParent;
+            node.NamedByParent = desc.NamedByParent;
             node.Level = desc.Level;
             if (desc.Part == ControlPart.RichText)
             {
@@ -1199,9 +1201,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.Masked = desc.Masked;
-            if (node.SplitPosition != desc.SplitPosition)
+            if (node.LayoutVersion != desc.LayoutVersion)
             {
-                node.SplitPosition = desc.SplitPosition;
+                node.LayoutVersion = desc.LayoutVersion;
                 MarkDirty(index);
             }
 
@@ -3242,9 +3244,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        if (node.Part == ControlPart.Split && _controls[index] is SplitState split)
+        if (node.HasInput && _inputs[index].Layout is { } ownLayout)
         {
-            ArrangeSplit(index, inner, row, split);
+            ArrangeOwn(index, inner, layout.Direction, ownLayout);
             return;
         }
 
@@ -4042,89 +4044,35 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return (pos, size);
     }
 
-    // Splitters ------------------------------------------------------------------------------------
+    // A layout of the app's own ---------------------------------------------------------------------
 
-    /// <summary>
-    /// The first pane at the split's position (kept between the minimums), the divider, then the second pane.
-    /// </summary>
-    private void ArrangeSplit(int node, RectF inner, bool row, SplitState state)
+    private void ArrangeOwn(int node, RectF inner, Axis direction, LayoutState state)
     {
-        int first = -1, divider = -1, second = -1;
-        for (int childIndex = _nodes[node].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
+        state.Begin(new Vector2(inner.Width, inner.Height), direction);
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            ref Node child = ref _nodes[childIndex];
-            if (child.Overlay)
+            ref Node own = ref _nodes[child];
+            if (own.Layout.Absolute && !own.Overlay)
+            {
+                Arrange(child, AbsoluteRect(ref own, inner));
+            }
+            else if (!own.Overlay)
+            {
+                state.Add(own.Measured);
+            }
+        }
+
+        state.Run();
+        int place = 0;
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Overlay || _nodes[child].Layout.Absolute)
             {
                 continue;
             }
 
-            if (child.Layout.Absolute)
-            {
-                Arrange(childIndex, AbsoluteRect(ref child, inner));
-                continue;
-            }
-
-            if (child.Part == ControlPart.Divider)
-            {
-                divider = childIndex;
-            }
-            else if (first < 0)
-            {
-                first = childIndex;
-            }
-            else if (second < 0)
-            {
-                second = childIndex;
-            }
-            else
-            {
-                Arrange(childIndex, new RectF(inner.X, inner.Y, 0, 0)); // a third pane has no room
-            }
-        }
-
-        float avail = row ? inner.Width : inner.Height;
-        float size = divider >= 0 ? Ui<TMsg>.DividerSize : 0;
-        float pos = state.Place(avail - size);
-        if (second < 0 && divider < 0)
-        {
-            pos = avail;
-            state.Shown = pos;
-        }
-
-        float rest = MathF.Max(0, avail - pos - size);
-        if (row)
-        {
-            if (first >= 0)
-            {
-                Arrange(first, new RectF(inner.X, inner.Y, pos, inner.Height));
-            }
-
-            if (divider >= 0)
-            {
-                Arrange(divider, new RectF(inner.X + pos, inner.Y, size, inner.Height));
-            }
-
-            if (second >= 0)
-            {
-                Arrange(second, new RectF(inner.X + pos + size, inner.Y, rest, inner.Height));
-            }
-        }
-        else
-        {
-            if (first >= 0)
-            {
-                Arrange(first, new RectF(inner.X, inner.Y, inner.Width, pos));
-            }
-
-            if (divider >= 0)
-            {
-                Arrange(divider, new RectF(inner.X, inner.Y + pos, inner.Width, size));
-            }
-
-            if (second >= 0)
-            {
-                Arrange(second, new RectF(inner.X, inner.Y + pos + size, inner.Width, rest));
-            }
+            RectF rect = state.RectOf(place++);
+            Arrange(child, new RectF(inner.X + rect.X, inner.Y + rect.Y, rect.Width, rect.Height));
         }
     }
 

@@ -58,7 +58,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     private readonly IInspected _target;
     private readonly TreeState _tree = new() { OpenOnClick = false, Indent = 12 };
-    private readonly SplitState _split = new(380, 200, 240);
+    private readonly InspectorPanes _panes = new(380, 200, 240);
     private TreeRow[] _rows = new TreeRow[256];
     private int[] _rowIds = new int[256];
     private int _count;
@@ -682,7 +682,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
                 Text(count, id: 2).TextColor(theme.MutedText);
             }
 
-            using (Within(InspectorSplit(CurrentUi, _split, new InspectorMsg(InspectorAct.Split)).Id(2)))
+            using (Row(id: 2).FillWidth().FillHeight().AlignItems(Align.Stretch).Layout(_panes))
             {
                 using (Column().Id(1))
                 {
@@ -690,6 +690,24 @@ public sealed class Inspector : UiApp<InspectorMsg>
                         .Id("elements")
                         .Label("Elements")
                         .OnPointerMove(_hover, new InspectorMsg(InspectorAct.Hover));
+                }
+
+                if (_panes.Divider.Held)
+                {
+                    CurrentUi.PlaceAtOnce();
+                }
+
+                Element<InspectorMsg> divider = Box(id: 3, role: Role.Separator, label: "Elements and details")
+                    .Direction(Axis.Row)
+                    .AlignItems(Align.Stretch)
+                    .Justify(Justify.Center)
+                    .HoverFill(theme.Hover)
+                    .PressedFill(theme.Pressed)
+                    .Cursor(PointerCursor.ResizeHorizontal)
+                    .OnDrag(_panes.Divider, new InspectorMsg(InspectorAct.Split));
+                using (Within(divider))
+                {
+                    Box(role: Role.Decoration).Width(1).Fill(theme.Border);
                 }
 
                 using (Column().Id(2).Pad(12).Gap(6).Scroll(ScrollMode.Vertical).Scrollbars())
@@ -935,16 +953,6 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     public override void OnClosed(UiContext ui) => _target.InspectorClosed(this);
 
-    private static Element<InspectorMsg> InspectorSplit(Ui<InspectorMsg> ui, SplitState state, InspectorMsg changed) =>
-        ui.Box()
-            .Direction(Axis.Row)
-            .FillWidth()
-            .FillHeight()
-            .AlignItems(Align.Stretch)
-            .Part(ControlPart.Split, state)
-            .ClickMessage(changed)
-            .SplitPosition(state.Position);
-
     private static Element<InspectorMsg> InspectorButton(
         Ui<InspectorMsg> ui, string label, InspectorMsg click, bool primary, int id)
     {
@@ -965,5 +973,45 @@ public sealed class Inspector : UiApp<InspectorMsg>
         }
 
         return button;
+    }
+}
+
+// The inspector's tree, a divider that is dragged and the element's details: what it keeps of where the divider is.
+internal sealed class InspectorPanes(float position, float minFirst, float minSecond) : LayoutState
+{
+    private const float DividerWidth = 6;
+    private float _position = position;
+    private float _shown = position;
+    private float _most = position;
+
+    private float Least => minFirst;
+
+    public PointerDrag Divider => field ??= new Drag(this);
+
+    protected override void OnLayout()
+    {
+        float room = Room.X - DividerWidth;
+        _most = MathF.Max(minFirst, room - minSecond);
+        _shown = MathF.Round(Math.Clamp(_position, minFirst, _most));
+        Place(0, 0, 0, _shown, Room.Y);
+        Place(1, _shown, 0, DividerWidth, Room.Y);
+        Place(2, _shown + DividerWidth, 0, MathF.Max(0, room - _shown), Room.Y);
+    }
+
+    private sealed class Drag(InspectorPanes panes) : PointerDrag
+    {
+        private float _start;
+
+        protected override bool OnDrag()
+        {
+            if (Phase == DragPhase.Down)
+            {
+                _start = panes._shown;
+            }
+
+            panes._position = Math.Clamp(_start + Travel.X, panes.Least, panes._most);
+            panes.Changed();
+            return true;
+        }
     }
 }
