@@ -4,30 +4,6 @@ using System.Text;
 namespace GpuCs.Text;
 
 /// <summary>
-/// What a text field asks about spelling. <see cref="SpellChecker"/> reads Hunspell dictionaries; a platform's own
-/// checker (Windows, macOS) or a test's fake can stand in. Called on the app thread.
-/// </summary>
-public interface ISpellChecker
-{
-    /// <summary>
-    /// True if <paramref name="word"/> is spelled right (or there is nothing to check it against). Must not allocate.
-    /// </summary>
-    bool Check(ReadOnlySpan<char> word);
-
-    /// <summary>Up to <paramref name="max"/> words <paramref name="word"/> might have meant, best first.</summary>
-    string[] Suggest(ReadOnlySpan<char> word, int max = 5);
-
-    /// <summary>Characters besides letters that belong inside a word (an apostrophe, say).</summary>
-    ReadOnlySpan<char> WordChars { get; }
-
-    /// <summary>
-    /// Goes up whenever answers may have changed (a word learned or ignored, a dictionary loaded), so fields check
-    /// again.
-    /// </summary>
-    int Version { get; }
-}
-
-/// <summary>
 /// Checks spelling with the Hunspell dictionaries the desktop already has (<c>/usr/share/hunspell</c>,
 /// <c>/usr/share/myspell</c>) and any folder the app adds, so an app can ship its own on any OS. On Windows, which
 /// keeps no Hunspell files, a language with none is checked by Windows' own spelling service (the languages Settings ›

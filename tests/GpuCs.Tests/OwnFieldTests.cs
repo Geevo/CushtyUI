@@ -1,3 +1,4 @@
+using GpuCs.Compositing;
 using GpuCs.Desktop;
 using GpuCs.Platform;
 using GpuCs.Text;
@@ -328,6 +329,47 @@ internal sealed class DialApp : UiApp<ControlMsg>
     protected override void Update(UiContext ctx, ControlMsg msg) => Downs++;
 }
 
+// A checker of the app's own, with no dictionary: the words a house style leaves out.
+internal sealed class HouseStyle : ISpellChecker
+{
+    public string Banned = "synergy";
+    private Action? _changed;
+
+    public event Action? Changed
+    {
+        add => _changed += value;
+        remove => _changed -= value;
+    }
+
+    public bool IsHeard => _changed != null;
+    public int Version { get; private set; }
+    public ReadOnlySpan<char> WordChars => "-";
+    public bool Check(ReadOnlySpan<char> word) => !word.SequenceEqual(Banned);
+    public string[] Suggest(ReadOnlySpan<char> word, int max = 5) => ["teamwork"];
+
+    public void Ban(string word)
+    {
+        Banned = word;
+        Version++;
+        _changed?.Invoke();
+    }
+}
+
+internal sealed class MemoApp : UiApp<ControlMsg>
+{
+    public readonly TextEditor Memo = new(64);
+
+    protected override void Render()
+    {
+        Root.Pad(20);
+        TextField(Memo, id: "memo", label: "Memo").Width(300).Spellcheck();
+    }
+
+    protected override void Update(UiContext ctx, ControlMsg msg)
+    {
+    }
+}
+
 public class OwnFieldTests
 {
     [Test]
@@ -473,6 +515,30 @@ public class OwnFieldTests
         host.PointerUp(next.X + 5, next.Y + 5);
         host.Advance(1);
         await Assert.That(app.Sent).IsEqualTo(held);
+    }
+
+    [Test]
+    public async Task ACheckerOfTheAppsOwnMarksItsWordsAndSaysWhenTheyChange()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var style = new HouseStyle();
+        var app = new MemoApp { Spelling = style };
+        app.Memo.Insert("our synergy and leverage");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Memo.SpellingAt(5)?.Word).IsEqualTo("synergy");
+        await Assert.That(host.Compositor.CountRects(CommandKind.SpellRect)).IsEqualTo(1);
+
+        // The window hears a checker of any kind, and stops when it's given another.
+        await Assert.That(style.IsHeard).IsTrue();
+        style.Ban("leverage");
+        host.Settle();
+        await Assert.That(app.Memo.SpellingAt(5)).IsNull();
+        await Assert.That(app.Memo.SpellingAt(17)?.Word).IsEqualTo("leverage");
+        app.Spelling = null;
+        await Assert.That(style.IsHeard).IsFalse();
+        host.Settle();
+        await Assert.That(host.Compositor.CountRects(CommandKind.SpellRect)).IsEqualTo(0);
     }
 
     [Test]

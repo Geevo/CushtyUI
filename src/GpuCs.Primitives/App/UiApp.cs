@@ -255,7 +255,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private MotionMode _motion;
 
     /// <summary>
-    /// The spelling checker for fields marked <c>Spellcheck</c>, such as a <see cref="GpuCs.Text.SpellChecker"/>
+    /// The spelling checker for fields marked <c>Spellcheck</c>, such as GpuCs.Components' <c>SpellChecker</c>
     /// loading with <c>LoadAsync</c>: fields are checked once it has loaded, and again when a word is learned or
     /// ignored. Null checks nothing.
     /// </summary>
@@ -269,15 +269,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 return;
             }
 
-            if (_spelling is GpuCs.Text.SpellChecker old)
+            if (_spelling != null)
             {
-                old.Changed -= SpellingChanged;
+                _spelling.Changed -= SpellingChanged;
             }
 
             _spelling = value;
-            if (value is GpuCs.Text.SpellChecker checker)
+            if (value != null)
             {
-                checker.Changed += SpellingChanged;
+                value.Changed += SpellingChanged;
             }
 
             if (_tree != null)
