@@ -2423,7 +2423,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         due = Math.Min(due, _touch.NextStep);
         due = Math.Min(due, _autoScrollAt);
         due = Math.Min(due, _menuHoverDue);
-        due = Math.Min(due, Math.Min(Tree.FieldTimerDue, Tree.TypeAheadTimerDue));
+        due = Math.Min(due, Tree.TypeAheadTimerDue);
         return Math.Min(due, Math.Min(Tree.ControlTimerDue, Tree.SpellTimerDue));
     }
 
@@ -2511,14 +2511,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             }
         }
 
-        if (ui.Now >= Tree.FieldTimerDue && Tree.FieldTimer(ui.Now, out bool stepped, out TMsg stepMessage) && stepped)
-        {
-            Dispatch(ui, stepMessage); // a held stepper repeats
-        }
-
         if (ui.Now >= Tree.ControlTimerDue)
         {
-            Tree.ControlTimer(ui.Now); // a control of the app's own: a toast timed out or finished leaving
+            Tree.ControlTimer(ui.Now); // a control of the app's own: a toast timed out, a held stepper repeats
         }
 
         if (ui.Now >= Tree.TypeAheadTimerDue)

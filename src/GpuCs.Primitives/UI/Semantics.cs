@@ -137,7 +137,7 @@ public enum ControlPart : byte
     // Fields: the box around a number or password field, the text inside one (or a picker's hex field),
     // a number field's steppers, a password's reveal button, a date or colour field's button, its popup, the calendar's
     // grid, a day, the month buttons, and the colour picker's saturation and brightness square.
-    NumberField, PasswordBox, FieldText, StepUp, StepDown, Reveal, DateField, ColorField, FieldPopup,
+    FieldText, DateField, ColorField, FieldPopup,
     CalGrid, CalDay, CalPrev, CalNext, ColorPad,
     // a combo box (its text and list), a chip field and a chip (its remove button).
     Combo, ComboList, ComboOption, ChipField, Chip, ChipRemove,
@@ -146,13 +146,11 @@ public enum ControlPart : byte
     // A link in read-only rich text: Control is the state it is in, OptionIndex where it starts.
     RichLink,
     // A labelled field: its label, the app's control, and an error or hint under it.
-    Field,
     // A table's row of titles, which a title dragged to move its column is dropped in.
     ColumnTitles,
     // The cell the keyboard is on in a table that selects cells: the focus ring goes round it, not its row.
     ActiveCell,
     // The box round a search field's icon and text: it clears on Escape.
-    SearchBox,
 }
 
 /// <summary>Which part of a menu bar or menu an element is.</summary>

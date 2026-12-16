@@ -3,12 +3,16 @@ using GpuCs.Platform;
 namespace GpuCs.UI;
 
 // The app's own controls (ControlState): their timers, the pointer or the focus coming into them, the clicks on their
-// parts. And the keys that move the focus into an area and back (FocusKey).
-public sealed partial class ElementTree<TMsg>
+// parts, their keys. And the keys that move the focus into an area and back (FocusKey).
+public sealed partial class ElementTree<TMsg> : IControlHost
 {
     private readonly List<int> _ownControls = []; // the elements with a ControlState, as of the last render
     private readonly List<int> _focusAreas = [];  // the elements with a FocusKey, as of the last render
     private int _focusCameFrom = -1;              // where the focus was before a FocusKey moved it
+    private int _heldPart = -1;                   // the part a control's OnPress took, until it is released
+    private int _heldControl = -1;
+
+    double IControlHost.Now => _now;
 
     /// <summary>When the first control's timer is due, or +inf.</summary>
     public double ControlTimerDue
@@ -37,15 +41,25 @@ public sealed partial class ElementTree<TMsg>
         _now = now;
         foreach (int node in _ownControls)
         {
-            if (ControlAt(node) is { } control && control.Due <= now)
+            if (ControlAt(node) is not { } control || control.Due > now)
             {
-                control.FireTimer(now, out bool send, out bool redraw);
-                AfterHook(node, send, redraw);
+                continue;
+            }
+
+            if (node == _heldControl && !StillHeld())
+            {
+                ReleaseHeldPart();
+            }
+
+            if (control.Due <= now)
+            {
+                LastCommands = 0;
+                control.FireTimer(this, node);
             }
         }
     }
 
-    private void AfterHook(int node, bool send, bool redraw)
+    void IControlHost.AfterHook(int node, bool send, bool redraw)
     {
         if (send)
         {
@@ -62,8 +76,7 @@ public sealed partial class ElementTree<TMsg>
         {
             if (ControlAt(node) is { } control)
             {
-                control.FireRendered(_now, InsideControl(node), out bool send, out bool redraw);
-                AfterHook(node, send, redraw);
+                control.FireRendered(this, node, InsideControl(node), FocusInside(node));
             }
         }
     }
@@ -75,14 +88,113 @@ public sealed partial class ElementTree<TMsg>
         {
             if (ControlAt(node) is { } control)
             {
-                control.FireInside(_now, InsideControl(node), out bool send, out bool redraw);
-                AfterHook(node, send, redraw);
+                control.FireInside(this, node, InsideControl(node));
             }
         }
     }
 
-    private bool InsideControl(int node) =>
-        (_hovered >= 0 && IsInside(_hovered, node)) || (_focused >= 0 && IsInside(_focused, node));
+    // As the focus moves.
+    private void SyncFocusedControls()
+    {
+        foreach (int node in _ownControls)
+        {
+            if (ControlAt(node) is { } control)
+            {
+                control.FireFocus(this, node, FocusInside(node));
+            }
+        }
+    }
+
+    private bool InsideControl(int node) => (_hovered >= 0 && IsInside(_hovered, node)) || FocusInside(node);
+
+    private bool FocusInside(int node) => _focused >= 0 && IsInside(_focused, node);
+
+    void IControlHost.FocusMainPart(int node) => SetFocus(InnerPart(node));
+
+    // The nearest control round a node, itself included, or -1.
+    private int ControlAround(int node)
+    {
+        while (node >= 0 && ControlAt(node) is null)
+        {
+            node = _nodes[node].Parent;
+        }
+
+        return node;
+    }
+
+    // A key goes to the controls round the focus before what has it, the nearest first, until one uses it.
+    private bool ControlKey(int key, KeyModifiers modifiers, double now)
+    {
+        if (_focused < 0 || !_nodes[_focused].Alive || _nodes[_focused].Disabled)
+        {
+            return false;
+        }
+
+        for (int node = ControlAround(_focused); node >= 0; node = ControlAround(_nodes[node].Parent))
+        {
+            _now = now;
+            if (ControlAt(node)!.FireKey(this, node, key, modifiers))
+            {
+                LastCommands = 0;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A press on a control's part, which the control may take.
+    private bool PressControlPart(int node, double now)
+    {
+        int around = _nodes[node].HasInput ? ControlAround(node) : -1;
+        if (around < 0 || _inputs[node].ClickPart is not { } part)
+        {
+            return false;
+        }
+
+        _now = now;
+        LastCommands = 0;
+        if (!ControlAt(around)!.FirePress(this, around, part))
+        {
+            return false;
+        }
+
+        _heldPart = node;
+        _heldControl = around;
+        _pressed = node;
+        SyncPaint(node, interaction: true);
+        return true;
+    }
+
+    // The part is still there, pressed and usable, with no dialog opened over it.
+    private bool StillHeld()
+    {
+        int modal = TopModal();
+        return _nodes[_heldPart].Alive
+            && _pressed == _heldPart
+            && !_nodes[_heldPart].Disabled
+            && (modal < 0 || IsInside(_heldPart, modal));
+    }
+
+    private void ReleaseHeldPart()
+    {
+        int around = _heldControl;
+        _heldPart = -1;
+        _heldControl = -1;
+        if (around >= 0)
+        {
+            ControlAt(around)?.FireRelease(this, around);
+        }
+    }
+
+    private bool SetControlValue(int node, double value)
+    {
+        int around = ControlAround(node);
+        return around >= 0
+            && _nodes[node].HasInput
+            && _inputs[node].HasValue
+            && ControlAt(around)!.FireSetValue(this, around, value);
+    }
 
     // A click on a control's part: the control round it hears which, before the click's own message.
     private void ClickControlPart(int node)
@@ -92,14 +204,10 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        for (int around = node; around >= 0; around = _nodes[around].Parent)
+        int around = ControlAround(node);
+        if (around >= 0)
         {
-            if (ControlAt(around) is { } control)
-            {
-                control.FireClick(_now, part, out bool send, out bool redraw);
-                AfterHook(around, send, redraw);
-                return;
-            }
+            ControlAt(around)!.FireClick(this, around, part);
         }
     }
 

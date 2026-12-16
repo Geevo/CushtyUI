@@ -28,7 +28,7 @@ internal sealed class FieldsApp : ComponentApp<FieldsMsg>
     public bool Revealed;
     public bool Asking;
     public readonly int[] Counts = new int[8];
-    public double FieldTimerDue => Tree.FieldTimerDue;
+    public double FieldTimerDue => Tree.ControlTimerDue;
 
     // Globalization is invariant (no culture data ships): weeks there start on Sunday, so set Monday by hand.
     private static CultureInfo MondayFirst()

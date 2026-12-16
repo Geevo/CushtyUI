@@ -138,6 +138,11 @@ public sealed partial class ElementTree<TMsg>
             return _nodes[field].Parent;
         }
 
+        if (FrameOf(field) is >= 0 and int frame)
+        {
+            return frame;
+        }
+
         if (_nodes[field].Part == ControlPart.TableRow && _controls[field] is TableState { CellSelection: true })
         {
             int cell = ActiveCellOf(field);
@@ -150,17 +155,28 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int box = _nodes[field].Parent;
-        bool ringsRound = box >= 0
-            && (IsFieldBox(_nodes[box].Part) || _nodes[box].Part is ControlPart.Combo or ControlPart.ChipField);
-        return ringsRound ? box : field;
+        return box >= 0 && _nodes[box].Part is ControlPart.Combo or ControlPart.ChipField ? box : field;
     }
 
-    // A box round a field's text, which takes the field's name, focus, ring and keys: a number, password or search
-    // field's.
-    internal static bool IsFieldBox(ControlPart part) =>
-        part is ControlPart.NumberField or ControlPart.PasswordBox or ControlPart.SearchBox;
+    // The box directly round a text field that is its MainPart (a number's with steppers, a search with its icon), or
+    // -1: it takes the field's name, focus, ring and keys.
+    private int FrameOf(int field) => _nodes[field].MainPart && _editors[field] != null ? _nodes[field].Parent : -1;
 
-    // The field's text inside its box (a number field's, beside a stepper).
+    // Whether a node is such a box.
+    private bool FramesText(int node)
+    {
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].MainPart && _editors[child] != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The field's text inside its box.
     private int FieldTextIn(int box)
     {
         for (int child = _nodes[box].FirstChild; child >= 0; child = _nodes[child].NextSibling)
@@ -174,33 +190,14 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    private int BoxOf(int node, ControlPart part)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].Part == part)
-            {
-                return node;
-            }
-        }
+    // Presses --------------------------------------------------------------------------------------
 
-        return -1;
-    }
-
-    // Steppers ------------------------------------------------------------------------------------
-
-    /// <summary>A held stepper first repeats after this, then every <see cref="StepRepeat"/>.</summary>
-    public const double StepDelay = 0.4;
-    public const double StepRepeat = 0.06;
-
-    private int _stepping = -1;
-    private double _stepDue = double.PositiveInfinity;
     private bool _pendingDay;
 
     /// <summary>
-    /// A press that a field takes before anything else: a number field's stepper (it steps, focuses the field's text
-    /// and repeats while held) or a password field's reveal button (pressed, the focus stays in the field). Returns
-    /// true if a field took it; <paramref name="send"/> and its message if the value changed.
+    /// A press that a control takes before anything else (<see cref="ControlState.OnPress"/>: a number's stepper, which
+    /// repeats while held), or a combo box's option. Returns true if one took it; <paramref name="send"/> and its
+    /// message if the value changed.
     /// </summary>
     public bool FieldPointerDown(int hitVisualId, double now, out bool send, out TMsg message)
     {
@@ -214,30 +211,8 @@ public sealed partial class ElementTree<TMsg>
                 return false;
             }
 
-            if (node.Part is ControlPart.StepUp or ControlPart.StepDown && _controls[current] is NumberState number)
+            if (PressControlPart(current, now))
             {
-                _now = now;
-                LastCommands = 0;
-                int box = BoxOf(current, ControlPart.NumberField);
-                int text = box >= 0 ? FieldTextIn(box) : -1;
-                if (text >= 0)
-                {
-                    SetFocus(text);
-                }
-
-                _pressed = current;
-                SyncPaint(current, interaction: true);
-                send = Step(current, number, StepDelay);
-                message = _clicks[current];
-                return true;
-            }
-
-            if (node.Part == ControlPart.Reveal)
-            {
-                _now = now;
-                LastCommands = 0;
-                _pressed = current;
-                SyncPaint(current, interaction: true);
                 return true;
             }
 
@@ -264,65 +239,8 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    private bool Step(int stepper, NumberState number, double repeatDelay)
-    {
-        int direction = _nodes[stepper].Part == ControlPart.StepUp ? 1 : -1;
-        bool changed = number.StepBy(direction);
-        if (number.CanStep(direction))
-        {
-            _stepping = stepper;
-            _stepDue = _now + repeatDelay;
-        }
-        else
-        {
-            FieldPointerUp();
-        }
-
-        _renderRequested = true;
-        return changed;
-    }
-
-    /// <summary>When a held stepper next repeats (infinity when none is held).</summary>
-    public double FieldTimerDue => _stepping >= 0 ? _stepDue : double.PositiveInfinity;
-
-    /// <summary>
-    /// A held stepper's repeat, when due: <paramref name="send"/> and its message if the value changed.
-    /// </summary>
-    public bool FieldTimer(double now, out bool send, out TMsg message)
-    {
-        send = false;
-        message = default;
-        int stepping = _stepping;
-        if (stepping < 0 || now < _stepDue)
-        {
-            return false;
-        }
-
-        int modal = TopModal();
-        bool underModal = modal >= 0 && !IsInside(stepping, modal);
-        if (!_nodes[stepping].Alive
-            || _pressed != stepping
-            || _nodes[stepping].Disabled
-            || underModal
-            || _controls[stepping] is not NumberState number)
-        {
-            FieldPointerUp();
-            return false;
-        }
-
-        _now = now;
-        LastCommands = 0;
-        send = Step(stepping, number, StepRepeat);
-        message = _clicks[stepping];
-        return true;
-    }
-
-    /// <summary>The button was released: a held stepper stops repeating.</summary>
-    public void FieldPointerUp()
-    {
-        _stepping = -1;
-        _stepDue = double.PositiveInfinity;
-    }
+    /// <summary>The button was released: a control that took the press hears it.</summary>
+    public void FieldPointerUp() => ReleaseHeldPart();
 
     // Popups ---------------------------------------------------------------------------------------
 
@@ -532,8 +450,8 @@ public sealed partial class ElementTree<TMsg>
     // Keys ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Keys for fields, before a text field sees them. A number field: Up and Down step (Page Up and Page Down ten
-    /// steps), Enter reads the text. A date or colour field: Space, Enter and Alt+Down open it; Up and Down on a closed
+    /// Keys for controls (<see cref="ControlState.OnKey"/>) and fields, before a text field sees them. A date or colour
+    /// field: Space, Enter and Alt+Down open it; Up and Down on a closed
     /// date field move a day. In the calendar: the arrows, Home, End, Page Up and Page Down (Shift: a year) move the
     /// day, Enter and Space pick it. Escape closes the popup; Tab stays in it. Returns true if the key was used;
     /// <paramref name="send"/> and the field's message if the value changed.
@@ -542,6 +460,11 @@ public sealed partial class ElementTree<TMsg>
     {
         send = false;
         message = default!;
+        if (ControlKey(key, modifiers, now))
+        {
+            return true;
+        }
+
         bool alt = (modifiers & KeyModifiers.Alt) != 0;
         bool shift = (modifiers & KeyModifiers.Shift) != 0;
         bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
@@ -607,39 +530,6 @@ public sealed partial class ElementTree<TMsg>
         bool activate = plain && key is Keys.Enter or Keys.KeypadEnter or Keys.Space;
         switch (_nodes[focused].Part)
         {
-            case ControlPart.FieldText when _controls[focused] is NumberState number && plain:
-                {
-                    int steps = key switch
-                    {
-                        Keys.Up => 1,
-                        Keys.Down => -1,
-                        Keys.PageUp => 10,
-                        Keys.PageDown => -10,
-                        _ => 0,
-                    };
-                    if (steps != 0)
-                    {
-                        _now = now;
-                        LastCommands = 0;
-                        send = number.StepBy(steps);
-                        message = _clicks[focused];
-                        _renderRequested = true;
-                        return true;
-                    }
-
-                    if (key is Keys.Enter or Keys.KeypadEnter)
-                    {
-                        if (number.Commit())
-                        {
-                            QueueMessage(_clicks[focused]);
-                        }
-
-                        _renderRequested = true;
-                        return false; // Enter goes on: a dialog's default button
-                    }
-
-                    return false;
-                }
             case ControlPart.FieldText
                 when _controls[focused] is ColorState color && plain && key is Keys.Enter or Keys.KeypadEnter:
                 send = color.Commit();

@@ -140,12 +140,16 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
-        Element<TMsg> box = FieldBox(ui, ControlPart.Combo, callerFile, callerLine, callerMember)
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
+            .Part(ControlPart.Combo)
             .Role(Role.ComboBox)
             .Tag(state);
         using (ui.Open(box))
         {
-            FieldText(ui, state.Editor, placeholder, false, state, changed).Id(1);
+            FieldText(ui, state.Editor, placeholder)
+                .Id(1)
+                .Part(ControlPart.FieldText, state)
+                .ClickMessage(changed);
             using (ui.Column(id: 2).Width(28).Center().Role(Role.Decoration))
             {
                 ui.Icon(ChevronDownIcon).Size(16, 16).TextColor(ui.Theme.MutedText);
@@ -248,7 +252,8 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(suggestions);
-        Element<TMsg> box = FieldBox(ui, ControlPart.ChipField, callerFile, callerLine, callerMember)
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
+            .Part(ControlPart.ChipField)
             .Pad(3)
             .Gap(4, 3)
             .AlignItems(Align.Center)
@@ -264,7 +269,9 @@ public static partial class UiComponents
                     .Part(ControlPart.Chip, state, i);
             }
 
-            FieldText(ui, state.Editor, state.Chips.Count == 0 ? placeholder : null, false, state, changed)
+            FieldText(ui, state.Editor, state.Chips.Count == 0 ? placeholder : null)
+                .Part(ControlPart.FieldText, state)
+                .ClickMessage(changed)
                 .Id(ChipTextKey)
                 .PadX(5).PadY(2)
                 .MinWidth(60);
@@ -435,7 +442,8 @@ public static partial class UiComponents
                 .Part(ControlPart.Combo, combo))
             {
                 ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
-                Element<TMsg> field = FieldText(ui, state.Query, placeholder ?? "Type a command", false, combo, default)
+                Element<TMsg> field = FieldText(ui, state.Query, placeholder ?? "Type a command")
+                    .Part(ControlPart.FieldText, combo)
                     .Id(2);
                 if (fieldSized)
                 {

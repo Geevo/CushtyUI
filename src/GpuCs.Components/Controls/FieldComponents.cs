@@ -29,7 +29,6 @@ public static partial class UiComponents
     // Shared field-box and inner-text builders owned by the field components (and reused by combo/chips/palette).
     private static Element<TMsg> FieldBox<TMsg>(
         Ui<TMsg> ui,
-        ControlPart part,
         string callerFile = "",
         int callerLine = 0,
         string callerMember = "") where TMsg : struct
@@ -42,25 +41,20 @@ public static partial class UiComponents
             .Radius(theme.Radius)
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder)
-            .Clip()
-            .Part(part);
+            .Clip();
     }
 
     private static Element<TMsg> FieldText<TMsg>(
         Ui<TMsg> ui,
         TextEditor editor,
         string? placeholder,
-        bool masked,
-        object? control,
-        TMsg changed) where TMsg : struct =>
+        bool masked = false) where TMsg : struct =>
         ui.TextField(editor, placeholder)
             .Masked(masked)
             .Grow()
             .Fill(ColorF.Transparent)
             .Border(0, ColorF.Transparent)
-            .Radius(0)
-            .Part(ControlPart.FieldText, control)
-            .ClickMessage(changed);
+            .Radius(0);
 
     /// <summary>A number field with steppers at its end.</summary>
     private static Element<TMsg> NumberFieldCore<TMsg>(
@@ -73,16 +67,16 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(state);
         Theme theme = ui.Theme;
-        Element<TMsg> box = FieldBox(ui, ControlPart.NumberField, callerFile, callerLine, callerMember);
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember).Control(state, changed);
         using (ui.Open(box))
         {
-            FieldText(ui, state.Editor, null, false, state, changed).Id(1).Role(Role.SpinButton);
+            FieldText(ui, state.Editor, null).Id(1).Role(Role.SpinButton).MainPart().Value(state);
             ui.Box(id: 2).Width(1).Fill(theme.FieldBorder).Role(Role.Decoration);
             using (ui.Column(id: 3).Width(22).AlignItems(Align.Stretch))
             {
-                Stepper(ui, ControlPart.StepUp, StepUpIcon, state, changed, state.CanStep(1)).Id(1);
+                Stepper(ui, NumberState.Up, StepUpIcon, state).Id(1);
                 ui.Box(id: 2).Height(1).Fill(theme.FieldBorder).Role(Role.Decoration);
-                Stepper(ui, ControlPart.StepDown, StepDownIcon, state, changed, state.CanStep(-1)).Id(3);
+                Stepper(ui, NumberState.Down, StepDownIcon, state).Id(3);
             }
         }
 
@@ -91,12 +85,11 @@ public static partial class UiComponents
 
     private static Element<TMsg> Stepper<TMsg>(
         Ui<TMsg> ui,
-        ControlPart part,
+        int direction,
         VectorPath icon,
-        NumberState state,
-        TMsg changed,
-        bool enabled) where TMsg : struct
+        NumberState state) where TMsg : struct
     {
+        bool enabled = state.CanStep(direction);
         Theme theme = ui.Theme;
         ColorF? hover = enabled ? theme.Hover : null;
         ColorF? pressed = enabled ? theme.Pressed : null;
@@ -106,8 +99,7 @@ public static partial class UiComponents
             .HoverFill(hover)
             .PressedFill(pressed)
             .Disabled(!enabled)
-            .Part(part, state)
-            .ClickMessage(changed);
+            .ClickPart(direction);
         using (ui.Open(element))
         {
             ui.Icon(icon).Size(12, 12).TextColor(theme.MutedText);
@@ -130,14 +122,14 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(editor);
-        Element<TMsg> box = FieldBox(ui, ControlPart.SearchBox, callerFile, callerLine, callerMember)
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
             .PadLeft(10)
             .Gap(8)
             .AlignItems(Align.Center);
         using (ui.Open(box))
         {
             ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
-            FieldText(ui, editor, placeholder, masked: false, null, default).Id(2).PadLeft(0);
+            FieldText(ui, editor, placeholder).Id(2).PadLeft(0).MainPart().EscapeClears();
         }
 
         return box;
@@ -181,10 +173,10 @@ public static partial class UiComponents
         ArgumentNullException.ThrowIfNull(editor);
         editor.KeepsUndo = false;
         Theme theme = ui.Theme;
-        Element<TMsg> box = FieldBox(ui, ControlPart.PasswordBox, callerFile, callerLine, callerMember);
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember);
         using (ui.Open(box))
         {
-            Element<TMsg> text = FieldText(ui, editor, placeholder, masked: !revealed, null, default).Id(1);
+            Element<TMsg> text = FieldText(ui, editor, placeholder, masked: !revealed).Id(1).MainPart();
             if (!revealed)
             {
                 text.Role(Role.PasswordText);
@@ -201,7 +193,8 @@ public static partial class UiComponents
                     .HoverFill(theme.Hover)
                     .PressedFill(theme.Pressed)
                     .OnClick(toggle)
-                    .Part(ControlPart.Reveal);
+                    .TabIndex(-1)
+                    .KeepsFocus();
                 using (ui.Open(button))
                 {
                     ui.Icon(revealed ? EyeOffIcon : EyeIcon).Size(18, 18).TextColor(theme.MutedText);
@@ -556,9 +549,113 @@ public static partial class UiComponents
             .AlignItems(Align.Stretch);
         using (ui.Open(field))
         {
-            ui.Text(label, id: Ui<TMsg>.FieldLabelKey).FontSize(ui.Theme.FontSize - 1).Bold();
+            ui.Text(label, id: "gpu-cs.field.label").FontSize(ui.Theme.FontSize - 1).Bold();
         }
 
-        return field.FieldMeta(label, error, hint);
+        return DescribeField(field, label, error, hint, hasLabel: true);
+    }
+
+    extension<TMsg>(Element<TMsg> field) where TMsg : struct
+    {
+        /// <summary>
+        /// Makes a container a field, as <c>Field()</c> does but with no label shown: the first thing put in it takes
+        /// the label and the error, and the error or the hint goes under it.
+        /// </summary>
+        public Element<TMsg> FieldMeta(string label, string? error = null, string? hint = null) =>
+            DescribeField(field, label, error, hint, hasLabel: false);
+    }
+
+    extension<TMsg>(Container<TMsg> field) where TMsg : struct
+    {
+        /// <summary>
+        /// Makes a container a field, as <c>Field()</c> does but with no label shown: the first thing put in it takes
+        /// the label and the error, and the error or the hint goes under it.
+        /// </summary>
+        public Container<TMsg> FieldMeta(string label, string? error = null, string? hint = null)
+        {
+            DescribeField<TMsg>(field, label, error, hint, hasLabel: false);
+            return field;
+        }
+    }
+
+    // What a field says, kept from where it opens to where it closes, then used for the next.
+    private sealed class FieldWords
+    {
+        [ThreadStatic]
+        private static Stack<FieldWords>? s_spare;
+
+        public string Label = "";
+        public string? Error;
+        public string? Hint;
+        public bool HasLabel; // the label is the first thing in it, before the control
+
+        public static FieldWords Take()
+        {
+            s_spare ??= new Stack<FieldWords>();
+            return s_spare.TryPop(out FieldWords? words) ? words : new FieldWords();
+        }
+
+        public void Return()
+        {
+            Label = "";
+            Error = Hint = null;
+            s_spare!.Push(this);
+        }
+    }
+
+    private static Element<TMsg> DescribeField<TMsg>(
+        Element<TMsg> field, string label, string? error, string? hint, bool hasLabel) where TMsg : struct
+    {
+        var words = FieldWords.Take();
+        words.Label = label;
+        words.Error = error;
+        words.Hint = hint;
+        words.HasLabel = hasLabel;
+        return field.Tag(words).OnClose(CloseField);
+    }
+
+    // Closing a field: its control takes the label and the error, and the message or hint goes under it.
+    private static void CloseField<TMsg>(Ui<TMsg> ui, Element<TMsg> field) where TMsg : struct
+    {
+        var words = (FieldWords)field.TagObject!;
+        Element<TMsg>? first = field.FirstChild;
+        Element<TMsg>? control = words.HasLabel ? first?.NextSibling : first;
+        if (control is { } described)
+        {
+            if (!described.HasLabel)
+            {
+                described.Label(words.Label);
+            }
+
+            string? message = words.Error ?? words.Hint;
+            if (message != null && !described.HasDescription)
+            {
+                described.Description(message);
+            }
+
+            if (words.Error != null)
+            {
+                described.Error(""); // the description says what is wrong
+            }
+        }
+
+        Theme theme = ui.Theme;
+        if (words.Error != null)
+        {
+            ui.Text(words.Error, id: "gpu-cs.field.error")
+                .FontSize(theme.FontSize - 1)
+                .TextColor(theme.Readable(theme.Error))
+                .Wrap()
+                .RevealOnAppear();
+        }
+        else if (words.Hint != null)
+        {
+            ui.Text(words.Hint, id: "gpu-cs.field.hint")
+                .FontSize(theme.FontSize - 1)
+                .TextColor(theme.MutedText)
+                .Wrap();
+        }
+
+        words.Return();
     }
 }

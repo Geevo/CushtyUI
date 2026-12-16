@@ -747,6 +747,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.RevealOnAppear()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RevealOnAppear()
+    {
+        _element.RevealOnAppear();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.EscapeClears()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> EscapeClears()
+    {
+        _element.EscapeClears();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.MainPart()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MainPart()
@@ -792,14 +808,6 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Layout(LayoutState layout)
     {
         _element.Layout(layout);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.FieldMeta(string, string?, string?)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> FieldMeta(string label, string? error = null, string? hint = null)
-    {
-        _element.FieldMeta(label, error, hint);
         return this;
     }
 

@@ -1,23 +1,25 @@
 using System.Globalization;
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-/// <summary>A field the element tree reads back when editing ends (Enter, or focus leaving it).</summary>
-internal interface ICommitField
-{
-    /// <summary>Reads the text into the value and shows the value again; true if the value changed.</summary>
-    bool Commit();
-}
-
 /// <summary>
-/// App-owned state of a <see cref="Ui{TMsg}.NumberField"/>: keep one instance per field and pass it on every render.
-/// The text being typed is the field's own (<see cref="Editor"/>); the tree reads it into <see cref="Value"/> when
+/// App-owned state of a <c>NumberField</c>: keep one instance per field and pass it on every render. The text being
+/// typed is the field's own (<see cref="Editor"/>); the field reads it into <see cref="Value"/> when
 /// editing ends (Enter, or focus leaving the field), or when it steps, and delivers the field's message if the value
 /// changed.
 /// </summary>
-public sealed class NumberState : ICommitField
+public sealed class NumberState : ControlState, IValueSource
 {
+    // The steppers' parts: which way each steps.
+    internal const int Up = 1;
+    internal const int Down = -1;
+
+    // A held stepper first repeats after this, then every StepRepeat.
+    private const double StepDelay = 0.4;
+    private const double StepRepeat = 0.06;
+
     private readonly string _format;
 
     /// <param name="value">The starting value (clamped and rounded).</param>
@@ -91,6 +93,88 @@ public sealed class NumberState : ICommitField
     /// Reads the text: a number becomes the value (clamped and rounded); anything else puts the value back.
     /// </summary>
     public bool Commit() => TryRead(out double typed) ? Set(typed) : Set(Value);
+
+    double IValueSource.Minimum => Min;
+
+    double IValueSource.Maximum => Max;
+
+    // Up and Down step, Page Up and Page Down ten steps; Enter reads the text, then goes on, to a dialog's
+    // default button.
+    protected override bool OnKey(int key, KeyModifiers modifiers)
+    {
+        if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
+        {
+            return false;
+        }
+
+        int steps = key switch
+        {
+            Keys.Up => 1,
+            Keys.Down => -1,
+            Keys.PageUp => 10,
+            Keys.PageDown => -10,
+            _ => 0,
+        };
+        if (steps != 0)
+        {
+            Tell(StepBy(steps));
+            return true;
+        }
+
+        if (key is Keys.Enter or Keys.KeypadEnter)
+        {
+            Tell(Commit());
+        }
+
+        return false;
+    }
+
+    protected override void OnFocus()
+    {
+        if (!Focused)
+        {
+            Tell(Commit());
+        }
+    }
+
+    // A stepper steps as it is pressed, with the focus in the text, and repeats while it is held.
+    protected override bool OnPress(int part)
+    {
+        FocusMainPart();
+        StepHeld(part, StepDelay);
+        return true;
+    }
+
+    protected override void OnTimer()
+    {
+        if (Held is { } part)
+        {
+            StepHeld(part, StepRepeat);
+        }
+    }
+
+    protected override void OnRelease() => Due = double.PositiveInfinity;
+
+    protected override bool OnSetValue(double value)
+    {
+        Tell(Set(value));
+        return true;
+    }
+
+    private void StepHeld(int direction, double repeatDelay)
+    {
+        Tell(StepBy(direction));
+        Due = CanStep(direction) ? Now + repeatDelay : double.PositiveInfinity;
+    }
+
+    private void Tell(bool changed)
+    {
+        Redraw();
+        if (changed)
+        {
+            Send();
+        }
+    }
 
     private bool TryRead(out double value)
     {

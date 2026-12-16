@@ -328,6 +328,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public ControlPart Part;            // a splitter, tree or table part (its state is in _controls)
         public byte Level;                  // a heading's level, 1 to 6; 0 for none
         public bool Masked;                 // a password's text: shown as dots, not copied
+        public bool EscapeClears;           // a text field: Escape empties it before it leaves it
         public int LayoutVersion;           // a layout of the app's own: as it was when described
     }
 
@@ -1201,6 +1202,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             node.Masked = desc.Masked;
+            node.EscapeClears = desc.EscapeClears;
             if (node.LayoutVersion != desc.LayoutVersion)
             {
                 node.LayoutVersion = desc.LayoutVersion;
@@ -7502,8 +7504,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     return EditResult.None;
                 }
 
-                if (editor.Text.Length > 0 && _nodes[node].Parent is >= 0 and int box
-                    && _nodes[box].Part == ControlPart.SearchBox)
+                if (editor.Text.Length > 0 && _nodes[node].EscapeClears)
                 {
                     editor.SelectAll();
                     editor.DeleteBackward(word: false);
@@ -9460,7 +9461,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (tab < 0
                     || _nodes[node].MenuPart == MenuPart.Title
                     || _nodes[node].Part is ControlPart.Header
-                        or ControlPart.Reveal
                         or ControlPart.ChipRemove
                         or ControlPart.ComboOption)
                 {
@@ -10389,6 +10389,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 SyncPaint(RingOwner(old), interaction: true);
             }
 
+            SyncFocusedControls();
             FieldBlurred(old);
             bool park = toMenu
                 && (_editors[old] is { HasSelection: true }
@@ -10548,6 +10549,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 || node.Selectable
                 || node.Part != ControlPart.None
                 || _editors[index] != null
+                || FramesText(index)
                 || IsFocusable(index))
             {
                 return WindowPart.None;

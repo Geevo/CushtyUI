@@ -580,7 +580,6 @@ public sealed partial class ElementTree<TMsg>
         ControlPart inner = _nodes[node].Part switch
         {
             ControlPart.Table => ControlPart.TableBody,
-            ControlPart.PasswordBox or ControlPart.NumberField or ControlPart.SearchBox => ControlPart.FieldText,
             _ => ControlPart.None,
         };
         if (inner == ControlPart.None)
@@ -938,18 +937,14 @@ public sealed partial class ElementTree<TMsg>
     // The focused element, or the box round the focused text of a field.
     private bool OfTheFocus(int node) =>
         node == _focused
-        || (_focused >= 0
-            && node == _nodes[_focused].Parent
-            && _nodes[_focused].Part == ControlPart.FieldText
-            && IsFieldBox(_nodes[node].Part));
+        || (_focused >= 0 && node == FrameOf(_focused));
 
     // A single-line field gives up Escape, Up and Down (and Enter) to its OnKey: one that sees every key, or one that
     // binds this one with any modifiers; a field in a box (a search field) to the box's too.
     private bool TakesKey(int node, int keyCode)
     {
-        int box = _nodes[node].Parent;
-        bool inBox = _nodes[node].Part == ControlPart.FieldText && box >= 0 && IsFieldBox(_nodes[box].Part);
-        return BindsKey(node, keyCode) || (inBox && BindsKey(box, keyCode));
+        int box = FrameOf(node);
+        return BindsKey(node, keyCode) || (box >= 0 && BindsKey(box, keyCode));
     }
 
     private bool BindsKey(int node, int keyCode)

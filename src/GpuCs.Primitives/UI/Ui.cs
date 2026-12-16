@@ -68,6 +68,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public TextEditor? Editor;      // a TextField: the app's editor (text, caret, selection, composition)
     public bool ShowsPlaceholder;   // a TextField whose text is empty, showing its placeholder
     public bool Masked;             // a password's text: shown as dots, not copied
+    public bool EscapeClears;       // a text field: Escape empties it before it leaves it
     public bool Spellcheck;         // a TextField or RichTextEditor whose words are checked
     public IReadOnlyList<StyledRun>? ColorRuns; // TextColors(): a field's coloured stretches
     public IReadOnlyList<TextMark>? TextMarks;  // TextMarks(): a field's stretches with a wavy line under them
@@ -107,7 +108,6 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Invalid;            // Error(): a field whose value is wrong
     public bool Busy;               // Busy(): what it holds is still loading
     public bool RevealOnAppear;     // scrolled into view when it comes into a window already shown: a field's error
-    public string? FieldLabel, FieldError, FieldHint; // a Field(): what it puts round the app's control as it closes
     public bool Scrim;              // a dialog's scrim: an overlay over the whole window
     public bool Modal;              // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public float DialogTop;         // DialogTop(): a dialog this far from the window's top rather than in its middle
@@ -366,6 +366,25 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal PaintExtras[] Extras = new PaintExtras[16];
     internal int ExtrasCount;
+
+    // A text field made in its open box (MainPart) takes what the box was given for it before there was a field: an
+    // error, an OnChange. What the box is given later goes to the field as it is set.
+    internal void TakeFromBox(int field)
+    {
+        int box = _stack[_depth - 1];
+        if (Items[box].Invalid)
+        {
+            Items[field].Invalid = true;
+            Items[field].Description = Items[box].Description;
+        }
+
+        if (Items[box].Handlers > 0 && HandlersOf(box) is { HasChange: true, Change: var change })
+        {
+            ref HandlerDesc<TMsg> handlers = ref HandlersOf(field);
+            handlers.Change = change;
+            handlers.HasChange = true;
+        }
+    }
 
     // The element's rarer paint, a slot made on first use: held no longer than HandlersOf's.
     internal ref PaintExtras ExtrasOf(int index)
@@ -2109,10 +2128,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         {
             SizeCells(top);
         }
-        else if (part == ControlPart.Field)
-        {
-            CloseField(top);
-        }
         else if (Items[top].MenuPart == MenuPart.Menu)
         {
             AlignMenu(top);
@@ -3094,13 +3109,45 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>Whether it has a name of its own: <c>Label</c>, not a field's placeholder.</summary>
+    public bool HasLabel => (Desc.Label != null || Desc.LabelLength != 0) && !Desc.LabelIsFallback;
+
+    /// <summary>Whether it has been given a <c>Description</c>.</summary>
+    public bool HasDescription => Desc.Description != null;
+
+    /// <summary>
+    /// Scrolled into view when it first appears in a window already shown: a message about a field, put under it.
+    /// </summary>
+    public Element<TMsg> RevealOnAppear()
+    {
+        Desc.RevealOnAppear = true;
+        return this;
+    }
+
+    /// <summary>
+    /// For a <c>TextField</c>: Escape empties it, an edit its <c>OnChange</c> hears, and leaves it only when there is
+    /// nothing to clear. A key the page binds to Escape comes first.
+    /// </summary>
+    public Element<TMsg> EscapeClears()
+    {
+        Desc.EscapeClears = true;
+        return this;
+    }
+
     /// <summary>
     /// This element stands for the control it is directly in: focusing or scrolling to the control by its id goes to
-    /// this, as an expander's header or the text in a field's box.
+    /// this, as an expander's header. A <c>TextField</c> that does makes what it's in its box: the box has the focus
+    /// ring, its name is the field's, and its <c>OnChange</c>, <c>OnKey</c> and <c>Error</c> are the field's too.
     /// </summary>
     public Element<TMsg> MainPart()
     {
-        Desc.MainPart = true;
+        ref ElementDesc<TMsg> desc = ref Desc;
+        desc.MainPart = true;
+        if (desc.Editor != null)
+        {
+            _ui.TakeFromBox(Index);
+        }
+
         return this;
     }
 
@@ -3158,20 +3205,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         ArgumentNullException.ThrowIfNull(layout);
         In.Layout = layout;
         Desc.LayoutVersion = layout.Version;
-        return this;
-    }
-
-    /// <summary>
-    /// Marks a form field container: its control (the first child, or the one after a label keyed
-    /// <see cref="Ui{TMsg}.FieldLabelKey"/>) takes the label, the error and the hint.
-    /// </summary>
-    public Element<TMsg> FieldMeta(string label, string? error = null, string? hint = null)
-    {
-        ref ElementDesc<TMsg> desc = ref Desc;
-        desc.Part = ControlPart.Field;
-        desc.FieldLabel = label;
-        desc.FieldError = error;
-        desc.FieldHint = hint;
         return this;
     }
 
@@ -3952,21 +3985,29 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    // The text a password or search field's box is round, made right after the box (a search field's after its
-    // icon); for any other element, itself.
-    private int FieldText => Desc.Part switch
+    // The text field this element is the box of (its MainPart); for any other element, itself.
+    private int FieldText
     {
-        ControlPart.PasswordBox => Index + 1,
-        ControlPart.SearchBox => Index + 2,
-        _ => Index,
-    };
+        get
+        {
+            for (int child = Desc.FirstChild; child >= 0; child = _ui.Items[child].NextSibling)
+            {
+                if (_ui.Items[child] is { MainPart: true, Editor: not null })
+                {
+                    return child;
+                }
+            }
+
+            return Index;
+        }
+    }
 
     /// <summary>For a <c>TextField</c>: delivered after each edit the user makes to its text (typing, deleting,
     /// pasting, undo), not when the app sets the text. A search box reads the new text here to filter as it is
     /// typed.</summary>
     public Element<TMsg> OnChange(TMsg message)
     {
-        // A password or search field is a box round its text: the text is what is edited, so it takes the message.
+        // A box round its text (MainPart): the text is what is edited, so it takes the message.
         ref HandlerDesc<TMsg> handlers = ref _ui.HandlersOf(FieldText);
         handlers.Change = message;
         handlers.HasChange = true;
@@ -4018,8 +4059,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
             desc.Description = message;
         }
 
-        // A password or search field draws the border round its text, which is what a screen reader meets: the text
-        // says it.
+        // The box draws the border round its text, which is what a screen reader meets: the text says it.
         if (FieldText != Index)
         {
             ref ElementDesc<TMsg> text = ref _ui.Items[FieldText];

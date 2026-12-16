@@ -263,6 +263,7 @@ public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
                 Dispatch(fieldMsg);
             }
 
+            DrainTreeMessages();
             ScheduleFrame();
             return;
         }

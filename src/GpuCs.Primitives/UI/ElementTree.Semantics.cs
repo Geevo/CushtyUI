@@ -162,7 +162,8 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// A screen reader's value for a colour square or a number field, as it was asked for (a number field keeps a
+    /// A screen reader's value for a colour square or a control that takes one
+    /// (<see cref="ControlState.OnSetValue"/>: a number field), as it was asked for (a number field keeps a
     /// double's places); <paramref name="changed"/> and its message if the value moved.
     /// </summary>
     public bool TrySetValue(int visualId, double value, out bool changed, out TMsg message)
@@ -182,15 +183,7 @@ public sealed partial class ElementTree<TMsg>
             return true;
         }
 
-        if (_nodes[node].Part == ControlPart.FieldText && _controls[node] is NumberState number)
-        {
-            changed = number.Set(value);
-            message = _clicks[node];
-            _renderRequested = true;
-            return true;
-        }
-
-        return false;
+        return SetControlValue(node, value);
     }
 
     /// <summary>The editor of a live text field, or null.</summary>
@@ -404,7 +397,7 @@ public sealed partial class ElementTree<TMsg>
         }
         // A number, password or search field's box is not a group: its text field carries the box's name.
         bool emit = role != Role.Group
-            || (_labels[node] != null && !IsFieldBox(_nodes[node].Part))
+            || (_labels[node] != null && !FramesText(node))
             || CardTitle(node) >= 0;
         int self = parent;
         if (emit)
@@ -640,7 +633,7 @@ public sealed partial class ElementTree<TMsg>
         int caret = -1;
         int anchor = -1;
         List<TextAttributeRun>? runs = null;
-        if (node.HasInput && _inputs[index].HasValue)
+        if (node.HasInput && _inputs[index].HasValue && _editors[index] == null)
         {
             ref InputDesc<TMsg> input = ref _inputs[index];
             if (input.LiveValue is { } live)
@@ -683,10 +676,10 @@ public sealed partial class ElementTree<TMsg>
                 runs = SpellRuns(index, null, editor.Text.Length);
             }
 
-            if (_controls[index] is NumberState number && node.Part == ControlPart.FieldText)
+            if (node.HasInput && _inputs[index].LiveValue is { } number)
             {
-                min = number.Min;
-                max = number.Max;
+                min = number.Minimum;
+                max = number.Maximum;
                 step = number.Step;
                 numeric = number.Value; // the text may be a draft, "-", not yet a number
             }
