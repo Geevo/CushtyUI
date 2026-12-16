@@ -28,7 +28,7 @@ public class SliderTests
         await Assert.That(slider.Value).IsEqualTo(value);
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task ASliderFollowsThePointerAndKeysAndSnapsToItsStep()
     {
         var tree = new ElementTree<Msg>(new CompositorSink());

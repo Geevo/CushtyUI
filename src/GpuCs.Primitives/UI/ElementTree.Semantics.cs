@@ -93,7 +93,8 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <inheritdoc/>
-    public long SemanticVersion => ((long)_semanticChanges << 32) | (uint)(FocusedEditor?.Version ?? 0);
+    public long SemanticVersion =>
+        ((long)(_semanticChanges + _marks.SelectionChanges) << 32) | (uint)(FocusedEditor?.Version ?? 0);
 
     /// <summary>
     /// A screen reader's "click" on a live, enabled clickable element: returns false if it can't be clicked;
@@ -306,7 +307,7 @@ public sealed partial class ElementTree<TMsg>
             return -1;
         }
 
-        if (_texts[child] is not { } text || text.LineCount != 1)
+        if (_nodes[child].TextLayout is not { } text || text.LineCount != 1)
         {
             return -1;
         }
@@ -595,12 +596,12 @@ public sealed partial class ElementTree<TMsg>
             step = input.ValueStep;
             numeric = input.Value;
         }
-        else if (node.Part == DocumentPart.Document && _controls[index] is DocumentState document)
+        else if (node.Part == DocumentPart.Document && _documents.At(index) is { } document)
         {
-            value = DocumentValue(document);
+            value = Documents.Value(document);
             caret = document.Caret;
             anchor = document.Anchor;
-            runs = SpellRuns(index, DocumentRuns(document), document.Length);
+            runs = SpellRuns(index, Documents.Runs(document), document.Length);
             if (document.IsEmpty && _labels[index] != null)
             {
                 state |= SemanticState.Placeholder;
@@ -637,14 +638,14 @@ public sealed partial class ElementTree<TMsg>
                 value = MathF.Round(node.Progress, 3).ToString("0.###", CultureInfo.InvariantCulture);
             }
         }
-        else if (node.SelB > node.SelA && _texts[index] is { } selected)
+        else if (_marks.SelectionOf(index) is var (from, to) && to > from && node.TextLayout is { } selected)
         {
             // Selected text, in the trimmed text the name gives; the caret is where the selection's focus is.
             ReadOnlySpan<char> text = selected.Text;
-            int selectionFrom = TrimmedOffset(text, node.SelA);
-            int selectionTo = TrimmedOffset(text, node.SelB);
+            int selectionFrom = TrimmedOffset(text, from);
+            int selectionTo = TrimmedOffset(text, to);
             bool focusFirst = index == _selFocusNode
-                && _selFocus <= node.SelA
+                && _selFocus <= from
                 && !(index == _selAnchorNode && _selAnchor < _selFocus);
             (anchor, caret) = focusFirst ? (selectionTo, selectionFrom) : (selectionFrom, selectionTo);
         }
@@ -801,7 +802,7 @@ public sealed partial class ElementTree<TMsg>
     {
         ref Node node = ref _nodes[index];
         int parent = node.Parent;
-        if (parent < 0 || _texts[parent] is not { } layout)
+        if (parent < 0 || _nodes[parent].TextLayout is not { } layout)
         {
             return default;
         }
@@ -816,7 +817,7 @@ public sealed partial class ElementTree<TMsg>
     private int LinkOffset(int node, int offset)
     {
         int parent = _nodes[node].Parent;
-        return parent < 0 || _texts[parent] is not { } layout ? offset : TrimmedOffset(layout.Text, offset);
+        return parent < 0 || _nodes[parent].TextLayout is not { } layout ? offset : TrimmedOffset(layout.Text, offset);
     }
 
     private static int TrimmedOffset(ReadOnlySpan<char> text, int offset)
@@ -894,7 +895,7 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        if (_nodes[node].HasText && _texts[node] is { } layout && !_nodes[node].ShowsPlaceholder)
+        if (_nodes[node].HasText && _nodes[node].TextLayout is { } layout && !_nodes[node].ShowsPlaceholder)
         {
             ReadOnlySpan<char> text = layout.Text.Trim();
             if (!text.IsEmpty)

@@ -221,7 +221,7 @@ public class TerminalTests
         return count;
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AskingForTheSameThemesColoursAllocatesNothing()
     {
         Theme theme = Theme.Dark;

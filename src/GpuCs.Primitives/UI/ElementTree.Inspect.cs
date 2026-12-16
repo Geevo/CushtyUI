@@ -663,7 +663,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             flags |= ElementFlags.Hovered;
         }
 
-        TextLayout? layout = node.HasText ? _texts[id] : null;
+        TextLayout? layout = node.HasText ? _nodes[id].TextLayout : null;
         if (layout is { Style.Ellipsis: true })
         {
             flags |= ElementFlags.Ellipsis;
@@ -999,7 +999,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         {
             if (_highlightShown)
             {
-                Send(CompositorCommand.Remove(ElementInspection.HighlightVisualId, _now));
+                Send(CompositorCommand.Remove(ElementInspection.HighlightVisualId, Now));
             }
 
             _highlightShown = false;
@@ -1009,14 +1009,14 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         int visual = ElementInspection.HighlightVisualId;
         if (!_highlightShown)
         {
-            Send(CompositorCommand.Create(visual, _now));
-            Send(CompositorCommand.Order(visual, int.MaxValue, _now));
+            Send(CompositorCommand.Create(visual, Now));
+            Send(CompositorCommand.Order(visual, int.MaxValue, Now));
             var fill = new System.Numerics.Vector4(0.25f, 0.55f, 1f, 0.18f);
             var borderWidth = new System.Numerics.Vector4(1.5f, 0, 0, 0);
             var borderColor = new System.Numerics.Vector4(0.3f, 0.6f, 1f, 1f);
-            Send(CompositorCommand.Set(visual, VisualProperty.Fill, fill, _now));
-            Send(CompositorCommand.Set(visual, VisualProperty.BorderWidth, borderWidth, _now));
-            Send(CompositorCommand.Set(visual, VisualProperty.BorderColor, borderColor, _now));
+            Send(CompositorCommand.Set(visual, VisualProperty.Fill, fill, Now));
+            Send(CompositorCommand.Set(visual, VisualProperty.BorderWidth, borderWidth, Now));
+            Send(CompositorCommand.Set(visual, VisualProperty.BorderColor, borderColor, Now));
             _highlightShown = true;
             _highlightAt = default;
         }
@@ -1045,6 +1045,6 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
 
         _highlightAt = at;
         Send(CompositorCommand.Set(ElementInspection.HighlightVisualId, VisualProperty.Bounds,
-            new System.Numerics.Vector4(at.X, at.Y, at.Width, at.Height), _now));
+            new System.Numerics.Vector4(at.X, at.Y, at.Width, at.Height), Now));
     }
 }

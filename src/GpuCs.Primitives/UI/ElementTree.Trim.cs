@@ -17,7 +17,8 @@ public sealed partial class ElementTree<TMsg>
     /// After a rest (the host's, about 10 s with nothing to do): gives back what the tree and
     /// <paramref name="ui"/>'s buffers grew to for a page larger than the one shown now. The arrays kept by node
     /// shrink to the highest live node, the spare text layouts to the newest few, the description's buffers to what
-    /// the last render used. Nothing shown changes; an array shrinks only when it holds four times what it uses.
+    /// the last render used, and what was kept for more marks goes. Nothing shown changes; an array shrinks only when
+    /// it holds four times what it uses.
     /// </summary>
     public void Trim(Ui<TMsg> ui)
     {
@@ -32,6 +33,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         TrimSpareTexts();
+        _marks.Trim();
         ui.Trim();
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;

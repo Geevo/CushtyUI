@@ -32,7 +32,7 @@ public class TextReuseTests
         protected override void Update(UiContext ui, SubMsg message) { }
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task RowsScrollingInReuseLayoutsThatFitTheirText()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -57,6 +57,7 @@ public class TextReuseTests
         }
 
         Round();
+        using NoGc region = NoGc.Region();
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 5; i++)
         {
@@ -68,7 +69,7 @@ public class TextReuseTests
         await Allocations.AssertNone(bytes);
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task ACellThatOutgrowsItsLayoutTakesASpareThatFits()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -90,6 +91,7 @@ public class TextReuseTests
             Round();
         }
 
+        using NoGc region = NoGc.Region();
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 3; i++)
         {

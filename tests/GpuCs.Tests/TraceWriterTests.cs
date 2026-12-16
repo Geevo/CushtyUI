@@ -88,7 +88,7 @@ public class TraceWriterTests
         await Assert.That(writer.Flush(TimeSpan.FromSeconds(5))).IsTrue();
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task CopyingTheStatsLineInAllocatesNothing()
     {
         using var output = new MemoryStream();

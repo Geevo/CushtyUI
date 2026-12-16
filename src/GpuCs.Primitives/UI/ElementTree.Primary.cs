@@ -20,7 +20,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public int TakePrimarySelection(ref char[] buffer)
     {
-        if (_selecting >= 0 || _documentSelecting >= 0 || _selDragging)
+        if (_selecting >= 0 || _documents.Dragged >= 0 || _selDragging)
         {
             return -1; // offered when the drag ends
         }
@@ -90,7 +90,7 @@ public sealed partial class ElementTree<TMsg>
     {
         int hit = _nodes.OfVisual(hitVisualId);
         int field = EditorAbove(hit);
-        int root = field < 0 ? DocumentAbove(hit) : -1;
+        int root = field < 0 ? _documents.Above(hit) : -1;
         if (host == null || (field < 0 && root < 0))
         {
             return EditResult.None;
@@ -103,7 +103,7 @@ public sealed partial class ElementTree<TMsg>
             return EditResult.None;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         _stickyX = float.NaN;
         ClearTextSelection();
@@ -130,24 +130,10 @@ public sealed partial class ElementTree<TMsg>
             return EditResult.Handled;
         }
 
-        DocumentState document = DocumentAt(root);
-        int version = document.Version;
-        long shape = document.ShapeVersion;
         SetFocus(root);
-        document.MoveTo(DocumentIndexAt(root, x, y, snapshot), extend: false);
-        document.Paste(_primary.AsSpan(0, length));
-        if (document.Version != version)
-        {
-            QueueMessage(_clicks[root]);
-        }
-
-        if (document.ShapeVersion != shape)
-        {
-            _typed = true;
-            return EditResult.TextChanged;
-        }
-
-        SyncDocument(root);
-        return EditResult.Handled;
+        DocumentAnswer answer = _documents.PasteAt(root, x, y, snapshot, _primary.AsSpan(0, length));
+        Tell(root, answer.News);
+        _typed |= answer.Result == EditResult.TextChanged;
+        return answer.Result;
     }
 }

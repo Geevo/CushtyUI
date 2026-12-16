@@ -320,7 +320,7 @@ public class PaletteTests
         await Assert.That(host.Find("Open file", Role.Option).Description).IsEqualTo("File");
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AnOpenPaletteChecksCleanAndAllocatesNothingAsItIsTypedIn()
     {
         using FontLibrary fonts = Headless.BundledFonts();

@@ -60,7 +60,7 @@ public sealed partial class ElementTree<TMsg>
         int length = 0;
         for (int textNode = startNode; textNode >= 0; textNode = NextText(textNode, _selRoot))
         {
-            ReadOnlySpan<char> text = _texts[textNode]!.Text;
+            ReadOnlySpan<char> text = _nodes[textNode].TextLayout!.Text;
             int start = textNode == startNode ? Math.Clamp(startIndex, 0, text.Length) : 0;
             int end = textNode == endNode ? Math.Clamp(endIndex, 0, text.Length) : text.Length;
             int need = length + (textNode == startNode ? 0 : 1) + Math.Max(0, end - start);
@@ -104,7 +104,7 @@ public sealed partial class ElementTree<TMsg>
         var html = new System.Text.StringBuilder();
         for (int textNode = startNode; textNode >= 0; textNode = NextText(textNode, _selRoot))
         {
-            TextLayout layout = _texts[textNode]!;
+            TextLayout layout = _nodes[textNode].TextLayout!;
             ReadOnlySpan<char> text = layout.Text;
             int start = textNode == startNode ? Math.Clamp(startIndex, 0, text.Length) : 0;
             int end = textNode == endNode ? Math.Clamp(endIndex, 0, text.Length) : text.Length;
@@ -232,7 +232,7 @@ public sealed partial class ElementTree<TMsg>
     public (int Start, int End) SelectionOf(int visualId)
     {
         int node = _nodes.OfVisual(visualId);
-        return node < 0 ? default : (_nodes[node].SelA, _nodes[node].SelB);
+        return node < 0 ? default : _marks.SelectionOf(node);
     }
 
     private bool IsSelectableText(int index)
@@ -244,7 +244,7 @@ public sealed partial class ElementTree<TMsg>
             && _editors[index] == null
             && node.Part != DocumentPart.Block
             && node.Role != Role.Decoration // drawn, not text: a list's number, as a browser's ::marker
-            && _texts[index] != null;
+            && _nodes[index].TextLayout != null;
     }
 
     // The outermost Selectable() element at or above n, so a paragraph marked Selectable() in a Selectable() reader
@@ -274,43 +274,10 @@ public sealed partial class ElementTree<TMsg>
         return root;
     }
 
-    // Pre-order walk of root's subtree, leaving out popups.
-    private int NextInSubtree(int node, int root)
-    {
-        int child = _nodes[node].FirstChild;
-        while (child >= 0 && _nodes[child].Overlay)
-        {
-            child = _nodes[child].NextSibling;
-        }
-
-        if (child >= 0)
-        {
-            return child;
-        }
-
-        while (node != root && node >= 0)
-        {
-            int sibling = _nodes[node].NextSibling;
-            while (sibling >= 0 && _nodes[sibling].Overlay)
-            {
-                sibling = _nodes[sibling].NextSibling;
-            }
-
-            if (sibling >= 0)
-            {
-                return sibling;
-            }
-
-            node = _nodes[node].Parent;
-        }
-
-        return -1;
-    }
-
     // The text node after n (or the first, for n = -1) in root's subtree, or -1.
     private int NextText(int node, int root)
     {
-        for (node = node < 0 ? root : NextInSubtree(node, root); node >= 0; node = NextInSubtree(node, root))
+        for (node = node < 0 ? root : _nodes.NextInPage(node, root); node >= 0; node = _nodes.NextInPage(node, root))
         {
             if (IsSelectableText(node))
             {
@@ -391,7 +358,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        int lastLength = _texts[last]!.Text.Length;
+        int lastLength = _nodes[last].TextLayout!.Text.Length;
         if (_selAnchorNode >= 0 || _selFocusNode >= 0)
         {
             bool anchorHere = _selAnchorNode >= 0;
@@ -585,12 +552,12 @@ public sealed partial class ElementTree<TMsg>
 
         if (_selAnchorNode >= 0)
         {
-            _selAnchor = Math.Clamp(_selAnchor, 0, _texts[_selAnchorNode]!.Text.Length);
+            _selAnchor = Math.Clamp(_selAnchor, 0, _nodes[_selAnchorNode].TextLayout!.Text.Length);
         }
 
         if (_selFocusNode >= 0)
         {
-            _selFocus = Math.Clamp(_selFocus, 0, _texts[_selFocusNode]!.Text.Length);
+            _selFocus = Math.Clamp(_selFocus, 0, _nodes[_selFocusNode].TextLayout!.Text.Length);
         }
 
         SyncSelection();
@@ -609,13 +576,13 @@ public sealed partial class ElementTree<TMsg>
         {
             for (int textNode = startNode; textNode >= 0; textNode = NextText(textNode, _selRoot))
             {
-                int length = _texts[textNode]!.Text.Length;
+                int length = _nodes[textNode].TextLayout!.Text.Length;
                 int start = textNode == startNode ? Math.Clamp(startIndex, 0, length) : 0;
                 int end = textNode == endNode ? Math.Clamp(endIndex, 0, length) : length;
                 // A node the selection runs through but that has no characters selected still shows the line break.
                 if (end > start || textNode != endNode)
                 {
-                    SetNodeSelection(textNode, start, end, more: textNode != endNode);
+                    _marks.Select(textNode, start, end, runsOn: textNode != endNode);
                     _nodes[textNode].SelStamp = _selStamp;
                     if (count == _selNext.Length)
                     {
@@ -637,133 +604,13 @@ public sealed partial class ElementTree<TMsg>
             int node = _selShown[i];
             if (_nodes[node].Alive && _nodes[node].SelStamp != _selStamp)
             {
-                SetNodeSelection(node, 0, 0, more: false);
+                _marks.Select(node, 0, 0, runsOn: false);
             }
         }
 
         (_selShown, _selNext) = (_selNext, _selShown);
         _selShownCount = count;
     }
-
-    private void SetNodeSelection(int index, int from, int to, bool more)
-    {
-        ref Node node = ref _nodes[index];
-        bool had = node.SelB > node.SelA || node.SelMore;
-        if (node.SelA == from && node.SelB == to && node.SelMore == more)
-        {
-            return;
-        }
-
-        node.SelA = from;
-        node.SelB = to;
-        node.SelMore = more;
-        _semanticChanges++;
-        if (had || to > from || more)
-        {
-            SendSelectRects(index);
-        }
-    }
-
-    /// <summary>
-    /// A text node's selection highlight and squiggles: on each line, each stretch of selected glyphs (right-to-left
-    /// text can split a range), plus a sliver at the end of a line the selection runs past.
-    /// </summary>
-    private void SendSelectRects(int index)
-    {
-        ref Node node = ref _nodes[index];
-        TextLayout? layout = _texts[index];
-        if (!node.HasSentText || layout == null)
-        {
-            return;
-        }
-
-        int count = SelectRects(index, layout, send: false)
-            + SpellRects(index, layout, send: false)
-            + MatchRects(index, layout, send: false)
-            + MarkRects(index, layout, send: false);
-        Send(CompositorCommand.Rects(index + 1, count, _now));
-        SelectRects(index, layout, send: true);
-        SpellRects(index, layout, send: true);
-        MatchRects(index, layout, send: true);
-        MarkRects(index, layout, send: true);
-    }
-
-    private int SelectRects(int index, TextLayout layout, bool send)
-    {
-        ref Node node = ref _nodes[index];
-        int length = layout.Text.Length;
-        int from = Math.Clamp(node.SelA, 0, length);
-        int to = Math.Clamp(node.SelB, from, length);
-        if (to <= from && !node.SelMore)
-        {
-            return 0;
-        }
-
-        Vector4 box = node.SentTextBox;
-        float dy = layout.PlaceOffsetY(box.W);
-        ReadOnlySpan<TextLine> lines = layout.Lines;
-        ReadOnlySpan<LayoutGlyph> glyphs = layout.Glyphs;
-        int rects = 0;
-        for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
-        {
-            ref readonly TextLine line = ref lines[lineIndex];
-            bool last = lineIndex == lines.Length - 1;
-            // Past this line's end: into the next line, or (from the last) into the next text node.
-            bool runsPast = (to > line.CharEnd || (last && node.SelMore)) && from <= line.CharEnd;
-            if (!runsPast && (to <= line.CharStart || from >= line.CharEnd))
-            {
-                continue;
-            }
-
-            float align = layout.AlignOffset(lineIndex, box.Z);
-            float top = box.Y + dy + line.Top;
-            for (int i = line.Start; i < line.Start + line.Count;)
-            {
-                if (!Selected(glyphs[i].Cluster, from, to, in line))
-                {
-                    i++;
-                    continue;
-                }
-
-                float x0 = glyphs[i].X;
-                float x1 = x0 + glyphs[i].Advance;
-                for (i++; i < line.Start + line.Count && Selected(glyphs[i].Cluster, from, to, in line); i++)
-                {
-                    x0 = MathF.Min(x0, glyphs[i].X);
-                    x1 = MathF.Max(x1, glyphs[i].X + glyphs[i].Advance);
-                }
-
-                if (send)
-                {
-                    float left = box.X + align + x0;
-                    float width = x1 - x0;
-                    float height = line.Height;
-                    Send(CompositorCommand.Rect(index + 1, CommandKind.SelectRect, left, top, width, height, _now));
-                }
-
-                rects++;
-            }
-
-            if (runsPast)
-            {
-                float sliver = MathF.Max(4, line.Height * 0.25f);
-                float x = line.Rtl ? align - sliver : align + line.Width;
-                if (send)
-                {
-                    float left = box.X + x;
-                    float height = line.Height;
-                    Send(CompositorCommand.Rect(index + 1, CommandKind.SelectRect, left, top, sliver, height, _now));
-                }
-
-                rects++;
-            }
-        }
-
-        return rects;
-    }
-
-    private static bool Selected(int cluster, int from, int to, in TextLine line) =>
-        cluster >= from && cluster < to && cluster < line.CharEnd;
 
     // Where text node t is presented: its laid-out rect moved as root was (scrolling, motion), and by any
     // scroll container between them. Text that is the root itself (a selectable paragraph) has none between: the
@@ -842,7 +689,7 @@ public sealed partial class ElementTree<TMsg>
     // The grapheme boundary nearest a point relative to text node t's box.
     private int IndexIn(int textNode, float x, float y)
     {
-        TextLayout layout = _texts[textNode]!;
+        TextLayout layout = _nodes[textNode].TextLayout!;
         if (layout.LineCount == 0)
         {
             return 0;
@@ -938,7 +785,7 @@ public sealed partial class ElementTree<TMsg>
                 2 => SelectMode.Word,
                 _ => SelectMode.Character,
             };
-            ReadOnlySpan<char> text = _texts[textNode]!.Text;
+            ReadOnlySpan<char> text = _nodes[textNode].TextLayout!.Text;
             (int start, int end) = _selMode switch
             {
                 SelectMode.Word => TextEditor.WordAt(text, index),
@@ -981,7 +828,7 @@ public sealed partial class ElementTree<TMsg>
         else
         {
             // Extends by whole words (or paragraphs) from the one first clicked, keeping it selected.
-            ReadOnlySpan<char> text = _texts[textNode]!.Text;
+            ReadOnlySpan<char> text = _nodes[textNode].TextLayout!.Text;
             (int start, int end) = _selMode == SelectMode.Word ? TextEditor.WordAt(text, index) : (0, text.Length);
             bool backward = !Before(_selWordNode, _selWordStart, textNode, start);
             _selAnchorNode = _selWordNode;
@@ -1022,7 +869,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         SelectionPointerMove(_selPoint.X, _selPoint.Y, Snapshot);
         int down = SelectionScroller(ScrollMode.Vertical);
         int across = SelectionScroller(ScrollMode.Horizontal);
@@ -1201,7 +1048,7 @@ public sealed partial class ElementTree<TMsg>
             }
             else
             {
-                DocumentAt(edited).SelectAll();
+                _documents.At(edited)!.SelectAll();
                 _renderRequested = true;
             }
 
@@ -1215,7 +1062,7 @@ public sealed partial class ElementTree<TMsg>
     // The text field or document at node or the first inside it, or -1.
     private int EditorIn(int node)
     {
-        if (_editors[node] != null || (_nodes[node].Part == DocumentPart.Document && _controls[node] is DocumentState))
+        if (_editors[node] != null || _documents.At(node) != null)
         {
             return node;
         }
@@ -1243,7 +1090,7 @@ public sealed partial class ElementTree<TMsg>
 
         _selRoot = root;
         _selMode = SelectMode.Character;
-        (_selAnchorNode, _selAnchor, _selFocusNode, _selFocus) = (first, 0, last, _texts[last]!.Text.Length);
+        (_selAnchorNode, _selAnchor, _selFocusNode, _selFocus) = (first, 0, last, _nodes[last].TextLayout!.Text.Length);
         SyncSelection();
         return true;
     }
@@ -1350,7 +1197,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int at = _selFocus;
-        TextLayout layout = _texts[node]!;
+        TextLayout layout = _nodes[node].TextLayout!;
         ReadOnlySpan<char> text = layout.Text;
         bool vertical = false;
         switch (input.Key)
@@ -1383,7 +1230,7 @@ public sealed partial class ElementTree<TMsg>
                         }
                         else if (PreviousText(node, _selRoot) is var previous and >= 0)
                         {
-                            (node, at) = (previous, _texts[previous]!.Text.Length);
+                            (node, at) = (previous, _nodes[previous].TextLayout!.Text.Length);
                         }
                     }
 
@@ -1419,7 +1266,7 @@ public sealed partial class ElementTree<TMsg>
                         else
                         {
                             node = other;
-                            layout = _texts[node]!;
+                            layout = _nodes[node].TextLayout!;
                             target = up ? layout.LineCount - 1 : 0;
                         }
                     }

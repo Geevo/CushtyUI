@@ -143,6 +143,42 @@ internal sealed class Nodes
         return -1;
     }
 
+    /// <summary>
+    /// The element after <paramref name="node"/> in <paramref name="root"/>, passing over popups, which lie over the
+    /// page and aren't a part of it; -1 at the end.
+    /// </summary>
+    public int NextInPage(int node, int root)
+    {
+        int child = _nodes[node].FirstChild;
+        while (child >= 0 && _nodes[child].Overlay)
+        {
+            child = _nodes[child].NextSibling;
+        }
+
+        if (child >= 0)
+        {
+            return child;
+        }
+
+        while (node != root && node >= 0)
+        {
+            int sibling = _nodes[node].NextSibling;
+            while (sibling >= 0 && _nodes[sibling].Overlay)
+            {
+                sibling = _nodes[sibling].NextSibling;
+            }
+
+            if (sibling >= 0)
+            {
+                return sibling;
+            }
+
+            node = _nodes[node].Parent;
+        }
+
+        return -1;
+    }
+
     /// <summary>The last element in one, in the order of the page: itself if nothing is in it.</summary>
     public int LastInSubtree(int node)
     {

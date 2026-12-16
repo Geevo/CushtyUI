@@ -1,4 +1,3 @@
-using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Text;
 
@@ -6,8 +5,7 @@ namespace GpuCs.UI;
 
 // Spellchecking: text fields and documents marked .Spellcheck() keep their misspelled words in
 // SpellMarks on their editor state, brought up to date after each update and on a timer while a whole-text check
-// has words left or the caret left the word being typed. Each misspelling is a SpellRect on the text's own visual,
-// beside the selection's rects, so marks moving re-renders nothing.
+// has words left or the caret left the word being typed. Marks draws each misspelling, so they move with no render.
 public sealed partial class ElementTree<TMsg>
 {
     private int[] _spellRoots = new int[8];
@@ -78,7 +76,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>Checks the next slice of words, and the word the caret has left; sends the changed squiggles.</summary>
     public void SpellTimer(double now)
     {
-        _now = now;
+        Now = now;
         SyncSpelling(typed: false, force: false);
     }
 
@@ -89,7 +87,7 @@ public sealed partial class ElementTree<TMsg>
             return editor.SpellMarks;
         }
 
-        if (_controls[node] is DocumentState document)
+        if (_documents.At(node) is { } document)
         {
             return document.SpellMarks;
         }
@@ -106,7 +104,7 @@ public sealed partial class ElementTree<TMsg>
             return HashCode.Combine(editor.Version, editor.SpellMarks?.Version ?? -1, focused, Spelling?.Version ?? 0);
         }
 
-        if (_controls[node] is DocumentState document)
+        if (_documents.At(node) is { } document)
         {
             return HashCode.Combine(
                 document.Version,
@@ -114,7 +112,7 @@ public sealed partial class ElementTree<TMsg>
                 document.SpellMarks?.Version ?? -1,
                 focused,
                 Spelling?.Version ?? 0,
-                _documentShapes[node]);
+                _documents.ShapeOf(node));
         }
 
         return 0;
@@ -166,14 +164,16 @@ public sealed partial class ElementTree<TMsg>
                     _semanticChanges++;
                 }
 
-                if (SpellHashOf(root) != node.SpellHash)
+                if (!node.ShowsPlaceholder)
                 {
-                    SendSelectRects(root);
+                    AddMisspellings(marks, 0, editor.Text.Length, editor.Caret, editor.Preedit.Length);
                 }
+
+                ShowMisspellings(root);
             }
-            else if (_controls[root] is DocumentState document)
+            else if (_documents.At(root) is { } document)
             {
-                if (!DocumentIsCurrent(root))
+                if (!_documents.IsCurrent(root))
                 {
                     node.SpellKey = key;
                     continue; // its blocks are from before the edit
@@ -185,14 +185,23 @@ public sealed partial class ElementTree<TMsg>
                     _semanticChanges++;
                 }
 
-                MapDocument(root);
-                for (int block = 0; block < _documentMapCount; block++)
+                ReadOnlySpan<int> paragraphs = _documents.Paragraphs(root);
+                for (int block = 0; block < paragraphs.Length; block++)
                 {
-                    int paragraph = _documentMap[block];
-                    if (paragraph >= 0 && SpellHashOf(paragraph) != _nodes[paragraph].SpellHash)
+                    int paragraph = paragraphs[block];
+                    if (paragraph < 0)
                     {
-                        SendSelectRects(paragraph);
+                        continue;
                     }
+
+                    if (!_nodes[paragraph].ShowsPlaceholder)
+                    {
+                        int composing = document.BlockOf(document.Caret) == block ? document.Preedit.Length : 0;
+                        int from = document.BlockStart(block);
+                        AddMisspellings(marks, from, document.BlockEnd(block), document.Caret, composing);
+                    }
+
+                    ShowMisspellings(paragraph);
                 }
             }
 
@@ -210,129 +219,50 @@ public sealed partial class ElementTree<TMsg>
             _semanticChanges++;
         }
 
+        ShowMisspellings(node); // whatever it is now: a field may have become plain text
         if (_editors[node] is { } editor)
         {
             editor.SpellMarks = null;
         }
-        else if (_controls[node] is DocumentState document)
+        else if (_documents.At(node) is { } document)
         {
             document.DropSpellMarks();
-        }
-        else
-        {
-            return;
-        }
-
-        if (_nodes[node].SpellHash != 0)
-        {
-            SendSelectRects(node);
-        }
-
-        if (_controls[node] is DocumentState && _nodes[node].Part == DocumentPart.Document)
-        {
-            MapDocument(node);
-            for (int block = 0; block < _documentMapCount; block++)
+            foreach (int paragraph in _documents.Paragraphs(node))
             {
-                int paragraph = _documentMap[block];
-                if (paragraph >= 0 && _nodes[paragraph].SpellHash != 0)
+                if (paragraph >= 0)
                 {
-                    SendSelectRects(paragraph);
+                    ShowMisspellings(paragraph);
                 }
             }
         }
     }
 
-    /// <summary>
-    /// The misspellings shown on text node <paramref name="index"/>: its marks, the part of the text it shows
-    /// [<paramref name="from"/>, <paramref name="to"/>) with <paramref name="origin"/> at its display index 0, and a
-    /// composition of <paramref name="pre"/> characters at <paramref name="caret"/>. False if it shows none.
-    /// </summary>
-    private bool SpellSource(
-        int index,
-        out SpellMarks marks,
-        out int from,
-        out int to,
-        out int origin,
-        out int caret,
-        out int pre)
+    // A text's misspellings between from and to, where composing characters are being composed at caret.
+    private void AddMisspellings(SpellMarks marks, int from, int to, int caret, int composing)
     {
-        marks = null!;
-        from = to = origin = caret = pre = 0;
-        ref Node node = ref _nodes[index];
-        if (node.ShowsPlaceholder || Spelling == null)
-        {
-            return false;
-        }
-
-        if (_editors[index] is { } editor)
-        {
-            if (!node.Spellcheck || editor.SpellMarks is not { Count: > 0 } editorMarks)
-            {
-                return false;
-            }
-
-            marks = editorMarks;
-            to = editor.Text.Length;
-            caret = editor.Caret;
-            pre = editor.Preedit.Length;
-            return true;
-        }
-
-        if (node.Part != DocumentPart.Block)
-        {
-            return false;
-        }
-
-        int root = DocumentAbove(index);
-        if (root < 0
-            || !_nodes[root].Spellcheck
-            || DocumentAt(root).SpellMarks is not { Count: > 0 } documentMarks
-            || !DocumentIsCurrent(root))
-        {
-            return false;
-        }
-
-        DocumentState document = DocumentAt(root);
-        int block = node.OptionIndex;
-        if ((uint)block >= (uint)document.BlockCount)
-        {
-            return false;
-        }
-
-        marks = documentMarks;
-        from = origin = document.BlockStart(block);
-        to = document.BlockEnd(block);
-        caret = document.Caret;
-        pre = document.BlockOf(document.Caret) == block ? document.Preedit.Length : 0;
-        return true;
-    }
-
-    // Where the marks of node n are in its displayed text, folded into one number (0: none).
-    private int SpellHashOf(int node)
-    {
-        if (!SpellSource(
-            node, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre))
-        {
-            return 0;
-        }
-
-        int hash = 17;
-        bool any = false;
         for (int mark = 0; mark < marks.Count; mark++)
         {
-            int markStart = marks.StartOf(mark);
-            int markEnd = marks.EndOf(mark);
-            if (markEnd <= from || markStart >= to)
+            int start = marks.StartOf(mark);
+            int end = marks.EndOf(mark);
+            if (end <= from || start >= to)
             {
                 continue;
             }
 
-            any = true;
-            hash = unchecked((hash * 31) + SpellDisplay(markStart, origin, caret, pre, start: true));
-            hash = unchecked((hash * 31) + SpellDisplay(markEnd, origin, caret, pre, start: false));
+            _marks.Add(new MarkRange(
+                SpellDisplay(start, from, caret, composing, start: true),
+                SpellDisplay(end, from, caret, composing, start: false),
+                MarkLook.Squiggle));
         }
+    }
 
-        return any ? hash | 1 : 0;
+    // The misspellings added are all that text index has.
+    private void ShowMisspellings(int index)
+    {
+        if (_marks.Set(index, MarkSource.Spelling))
+        {
+            _marks.Send(index);
+        }
     }
 
     // An index of the text as an index of what is shown: the composition sits at the caret.
@@ -342,95 +272,6 @@ public sealed partial class ElementTree<TMsg>
         bool pastCaret = start ? index >= caret : index > caret;
         int shift = pre > 0 && pastCaret ? pre : 0;
         return index - origin + shift;
-    }
-
-    /// <summary>
-    /// Text node <paramref name="index"/>'s squiggles: on each line, each stretch of a misspelled word's glyphs, as
-    /// a wavy line under it. Counts them, or with <paramref name="send"/> sends them; records what was sent.
-    /// </summary>
-    private int SpellRects(int index, TextLayout layout, bool send)
-    {
-        if (!SpellSource(
-            index, out SpellMarks marks, out int from, out int to, out int origin, out int caret, out int pre))
-        {
-            if (send)
-            {
-                _nodes[index].SpellHash = 0;
-            }
-
-            return 0;
-        }
-
-        ref Node node = ref _nodes[index];
-        int length = layout.Text.Length;
-        Vector4 box = node.SentTextBox;
-        float dy = layout.PlaceOffsetY(box.W);
-        ReadOnlySpan<TextLine> lines = layout.Lines;
-        ReadOnlySpan<LayoutGlyph> glyphs = layout.Glyphs;
-        TextStyle style = layout.Style;
-        DecorationMetrics metrics = Shaper!.GetDecorationMetrics(style.Font, style.Size);
-        float below = MathF.Max(1, metrics.UnderlineOffset - (metrics.UnderlineThickness * 0.5f));
-        int rects = 0;
-        for (int mark = 0; mark < marks.Count; mark++)
-        {
-            int markStart = marks.StartOf(mark);
-            int markEnd = marks.EndOf(mark);
-            if (markEnd <= from || markStart >= to)
-            {
-                continue;
-            }
-
-            int displayStart = Math.Clamp(SpellDisplay(markStart, origin, caret, pre, start: true), 0, length);
-            int displayEnd = Math.Clamp(SpellDisplay(markEnd, origin, caret, pre, start: false), displayStart, length);
-            if (displayEnd <= displayStart)
-            {
-                continue;
-            }
-
-            for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
-            {
-                ref readonly TextLine line = ref lines[lineIndex];
-                if (displayEnd <= line.CharStart || displayStart >= line.CharEnd)
-                {
-                    continue;
-                }
-
-                float align = layout.AlignOffset(lineIndex, box.Z);
-                float y = box.Y + dy + line.Baseline + below;
-                for (int i = line.Start; i < line.Start + line.Count;)
-                {
-                    if (!Selected(glyphs[i].Cluster, displayStart, displayEnd, in line))
-                    {
-                        i++;
-                        continue;
-                    }
-
-                    float x0 = glyphs[i].X;
-                    float x1 = x0 + glyphs[i].Advance;
-                    int lineEnd = line.Start + line.Count;
-                    for (i++; i < lineEnd && Selected(glyphs[i].Cluster, displayStart, displayEnd, in line); i++)
-                    {
-                        x0 = MathF.Min(x0, glyphs[i].X);
-                        x1 = MathF.Max(x1, glyphs[i].X + glyphs[i].Advance);
-                    }
-
-                    if (send)
-                    {
-                        float left = box.X + align + x0;
-                        Send(CompositorCommand.Squiggle(index + 1, left, y, x1 - x0, _now));
-                    }
-
-                    rects++;
-                }
-            }
-        }
-
-        if (send)
-        {
-            node.SpellHash = rects > 0 ? SpellHashOf(index) : 0;
-        }
-
-        return rects;
     }
 
     /// <summary>
@@ -493,7 +334,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool EditorContextPress(int hitVisualId, float x, float y, PresentationSnapshot? snapshot, double now)
     {
-        _now = now;
+        Now = now;
         int hit = _nodes.OfVisual(hitVisualId);
         int node = EditorAbove(hit);
         if (node >= 0)
@@ -517,31 +358,24 @@ public sealed partial class ElementTree<TMsg>
             return true;
         }
 
-        int root = DocumentAbove(hit);
+        int root = _documents.Above(hit);
         if (root < 0)
         {
             return false;
         }
 
-        DocumentState document = DocumentAt(root);
-        int at = DocumentIndexAt(root, x, y, snapshot);
+        DocumentState document = _documents.At(root)!;
+        int at = _documents.IndexAt(root, x, y, snapshot);
         if (_focused == root && document.HasSelection && at >= document.SelectionStart && at <= document.SelectionEnd)
         {
             return true;
         }
 
         ClearTextSelection();
-        int version = document.Version;
         SetFocus(root);
-        document.MoveTo(at);
-        _stickyX = float.NaN;
-        SyncDocument(root);
+        DocumentNews news = _documents.MoveCaret(root, at);
         SyncSpelling(typed: false, force: false);
-        if (document.Version != version)
-        {
-            QueueMessage(_clicks[root]);
-        }
-
+        Tell(root, news);
         return true;
     }
 }

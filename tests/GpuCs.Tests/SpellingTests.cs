@@ -225,7 +225,7 @@ public class SpellingTests
 
     // Windows keeps its dictionaries in its spelling service, not as Hunspell files, so a chat app's composer underlined
     // nothing there. A language with no file is checked by the service, a check allocating nothing.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task OnWindowsALanguageWithNoDictionaryFileIsCheckedByTheSystem()
     {
         if (!OperatingSystem.IsWindows())

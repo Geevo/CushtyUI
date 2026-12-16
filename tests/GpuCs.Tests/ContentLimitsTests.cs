@@ -11,7 +11,7 @@ public class ContentLimitsTests
 {
     // 300 columns and 1,000 rows of "|": 6 KB of Markdown that made 300,000 cell states, each with undo buffers
     // of its own, and 660 MB; at 1,000 columns the process ran out of memory.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AWideTableOfEmptyRowsTakesLittleMemory()
     {
         const int Columns = 300;

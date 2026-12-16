@@ -56,4 +56,41 @@ public class FieldMarksTests
         host.Settle();
         await Assert.That(host.Compositor.GetTextRects(visual, CommandKind.SpellRect, squiggles)).IsEqualTo(0);
     }
+
+    // A field that becomes plain text with the same words takes its squiggles and its matches with it.
+    [Test]
+    public async Task AFieldThatBecomesPlainTextLeavesNoMarksOnIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var note = new TextEditor();
+        note.SetText("our synergy");
+        bool editing = true;
+        var app = new SceneApp(ui =>
+        {
+            if (editing)
+            {
+                ui.TextField(note, "Note").Id(1).Width(200).TextMatches([new TextMatch(0, 3)]).Spellcheck();
+            }
+            else
+            {
+                ui.Text("our synergy").Id(1);
+            }
+        })
+        {
+            Spelling = new HouseStyle(),
+        };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts });
+        host.Settle();
+        int before = Marked(host);
+
+        editing = false;
+        app.Rerender();
+        host.Settle();
+
+        await Assert.That(before).IsEqualTo(2);
+        await Assert.That(Marked(host)).IsEqualTo(0);
+    }
+
+    private static int Marked(HeadlessHost host) =>
+        host.Compositor.CountRects(CommandKind.SpellRect) + host.Compositor.CountRects(CommandKind.MatchRect);
 }

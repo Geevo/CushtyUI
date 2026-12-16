@@ -19,7 +19,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private int _hoverTold = -1;                  // what the pointer was over when the controls were last told
     private readonly List<ControlState> _spareControls = []; // made for elements that have gone, for the next ones
 
-    double IControlHost.Now => _now;
+    double IControlHost.Now => Now;
 
     // The state an element keeps from render to render without the app: the one it had, or another.
     private ControlState KeptControl(ControlKind kind, ControlState? had)
@@ -62,7 +62,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
             return;
         }
 
-        _now = now;
+        Now = now;
         _hoverTold = _hovered;
         foreach (int node in _ownControls)
         {
@@ -99,7 +99,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     public void ControlTimer(double now)
     {
         ControlsHover(now);
-        _now = now;
+        Now = now;
         foreach (int node in _ownControls)
         {
             if (ControlAt(node) is not { } control || control.Due > now)
@@ -316,7 +316,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         int list = VirtualListIn(node);
         if (list >= 0 && row >= 0 && row < _nodes[list].VCount)
         {
-            RevealRowOf(list, row, _now);
+            RevealRowOf(list, row, Now);
         }
     }
 
@@ -326,7 +326,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         if (list >= 0)
         {
             _nodes[list].ScrollY = 0;
-            Send(CompositorCommand.ScrollTo(list + 1, float.NaN, 0, ScrollToMode.Snap, _now));
+            Send(CompositorCommand.ScrollTo(list + 1, float.NaN, 0, ScrollToMode.Snap, Now));
         }
     }
 
@@ -565,7 +565,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         for (int node = ControlAround(from); node >= 0; node = ControlAround(_nodes[node].Parent))
         {
             if (ControlAt(node)!.FireKey(this, node, key, modifiers))
@@ -607,7 +607,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         int hadFocus = _focused;
         bool inPopup = popup >= 0 && focused && _nodes.IsInside(_focused, popup);
         int from = popup >= 0 && !inPopup ? popup : _focused;
@@ -653,7 +653,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         if (!ControlAt(around)!.FirePress(this, around, part, clicks))
         {
@@ -766,7 +766,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     private void MoveFocusTo(int node, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         SetFocus(node);
     }

@@ -65,7 +65,7 @@ public class ShapeCacheTests
 
     // A counter shows new text every frame: past its limits the cache starts over in the room it has, allocating
     // nothing, and what it gives back is still right.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task PastItsLimitsItStartsOverWithoutAllocating()
     {
         using FontLibrary fonts = Headless.BundledFonts();

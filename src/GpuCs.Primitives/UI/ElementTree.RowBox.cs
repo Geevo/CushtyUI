@@ -96,7 +96,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         rows.FireBoxPress(this, ControlOf(node), onRow: row >= 0, modifiers);
         if (row >= 0)
@@ -167,7 +167,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         SpanRows(ends: false);
         float step = BoxScrollStep() * dt * 60;
         if (step == 0)

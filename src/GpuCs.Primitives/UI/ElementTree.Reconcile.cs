@@ -401,6 +401,13 @@ public sealed partial class ElementTree<TMsg>
     {
         ref readonly ControlDesc control = ref _render.Controls[desc.Control];
         _controls[index] = control.State;
+        if (node.Part != control.Part)
+        {
+            // What a document marked on its block, or on those it had, isn't this one's.
+            _documents.Drop(index);
+            _marks.Clear(index);
+        }
+
         node.Part = control.Part;
         node.TellsClick = control.TellsClick;
         node.MainPart = control.MainPart;
@@ -432,7 +439,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (control.Part == DocumentPart.Document)
         {
-            ReconcileDocument(index, ref desc);
+            _documents.Take(index, (DocumentState)control.State!, control.DocumentShape);
             if (!node.FindRoot)
             {
                 node.FindRoot = true;
@@ -476,7 +483,7 @@ public sealed partial class ElementTree<TMsg>
         {
             node.SentLoop = motion.Loop;
             Send(CompositorCommand.Loop(
-                index + 1, (LoopKind)motion.Loop.X, motion.Loop.Y, _now, motion.Loop.Z, motion.Loop.W));
+                index + 1, (LoopKind)motion.Loop.X, motion.Loop.Y, Now, motion.Loop.Z, motion.Loop.W));
         }
     }
 
@@ -583,7 +590,7 @@ public sealed partial class ElementTree<TMsg>
             Send(CompositorCommand.Clip(
                 index + 1,
                 state.Clip + 1,
-                _now,
+                Now,
                 unclipped: node.Overlay,
                 passThrough: passThrough,
                 noHit: state.NoHit));
@@ -679,7 +686,7 @@ public sealed partial class ElementTree<TMsg>
 
         node.ShowsPlaceholder = field.ShowsPlaceholder;
         SetTextColors(ref node, index, ref desc);
-        SetTextMarks(ref node, index, ref desc);
+        SetTextMarks(index, in field);
         bool spell = field.Spellcheck && !field.Masked && (field.Editor != null || document);
         if (spell != node.Spellcheck)
         {
@@ -707,7 +714,7 @@ public sealed partial class ElementTree<TMsg>
             // (or it is new): what it has stays for this update, and the page renders again to give them.
             _renderRequested = true;
             _spansRefused.Add(span.SpansVersion);
-            keepsSpans = !node.IsNew && node.IsParagraph && node.HasText && _texts[index] != null;
+            keepsSpans = !node.IsNew && node.IsParagraph && node.HasText && _nodes[index].TextLayout != null;
             node.KeptSpansVersion = 0;
         }
 
@@ -789,7 +796,7 @@ public sealed partial class ElementTree<TMsg>
         if (node.SentLiquidBlend != node.Paint.LiquidBlend || node.SentLiquidGroup != liquidGroup)
         {
             Send(CompositorCommand.Set(index + 1, VisualProperty.Liquid,
-                new Vector4(node.Paint.LiquidBlend, BitConverter.Int32BitsToSingle(liquidGroup), 0, 0), _now));
+                new Vector4(node.Paint.LiquidBlend, BitConverter.Int32BitsToSingle(liquidGroup), 0, 0), Now));
             node.SentLiquidBlend = node.Paint.LiquidBlend;
             node.SentLiquidGroup = liquidGroup;
         }
@@ -931,7 +938,7 @@ public sealed partial class ElementTree<TMsg>
             && node.IsParagraph
             && node.HasText
             && !_themeChanged
-            && _texts[index] is { } layout
+            && _nodes[index].TextLayout is { } layout
             && layout.Style == desc.Text
             && node.Paint.TextColor == desc.Paint.TextColor
             && node.Decoration == desc.Decoration

@@ -74,7 +74,7 @@ public class ListRowsTests
 
     // Ten million rows keep a number only for the rows laid out, and their places to the pixel: a reader of a huge log
     // or a hex view of gigabytes doesn't hold two floats a row, or lose whole pixels past float's range.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task TenMillionRowsKeepTheirPlacesExactlyInLittleMemory()
     {
         const int Count = 10_000_000, Deep = 9_000_000;

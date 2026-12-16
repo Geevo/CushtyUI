@@ -80,7 +80,7 @@ public sealed partial class ElementTree<TMsg>
         Vector2 speed = MiddleScroll.Speed;
         if (speed != Vector2.Zero)
         {
-            _now = now;
+            Now = now;
             LastCommands = 0;
             Send(CompositorCommand.ScrollWithin(scroller + 1, speed.X * dt, speed.Y * dt, now));
         }

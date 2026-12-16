@@ -12,7 +12,7 @@ public class TextFormatTests
 {
     // A label made with ui.Format reads as the string would, and describing it again allocates nothing, where $"..."
     // alone makes a string each render.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task FormatGivesACallTakingASpanTextWithNothingAllocated()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -74,7 +74,7 @@ public class TextFormatTests
         }
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AControlTakesFormattedTextWithNothingAllocated()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -132,7 +132,7 @@ public class TextFormatTests
             Shells == 1 ? Format($"{Shells} shell") : Format($"{Shells} shells");
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AHelperReturnsWhatFormatMakes()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -162,7 +162,7 @@ public class TextFormatTests
 
     // An enum in a hole is written as its name, as ToString would, with nothing allocated: it was boxed to be
     // formatted, 24 B a hole a render.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AnEnumInAHoleIsItsNameWithNothingAllocated()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -195,7 +195,7 @@ public class TextFormatTests
 
     // Text with a culture of the app's own formats each hole for it, a date's day and month names and a number's
     // separators, with nothing allocated, where {date.ToString(format, culture)} in a hole makes a string each render.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task TextFormatsForACultureWithNothingAllocated()
     {
         using FontLibrary fonts = Headless.BundledFonts();

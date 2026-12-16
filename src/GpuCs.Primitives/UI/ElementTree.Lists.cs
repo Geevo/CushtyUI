@@ -203,7 +203,7 @@ public sealed partial class ElementTree<TMsg>
         const float Margin = 8;
         RectF slot = RowRect(list, row);
         var withMargin = new RectF(slot.X, slot.Y - Margin, slot.Width, slot.Height + (2 * Margin));
-        Send(CompositorCommand.Reveal(list + 1, withMargin, _now, centred));
+        Send(CompositorCommand.Reveal(list + 1, withMargin, Now, centred));
     }
 
     void IControlHost.MoveToRow(int node, int row, int cell, bool centred)
@@ -273,7 +273,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         return PressRow(node, PlaceInRow(node, cell), modifiers, clicks, out message);
     }
@@ -307,7 +307,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         return RowsAt(list)!.FireTyping(this, ControlOf(list), text);
     }
@@ -358,7 +358,7 @@ public sealed partial class ElementTree<TMsg>
             content += node.Layout.Gap * (flow - 1);
         }
 
-        if (node.HasText && _texts[index] is { } text)
+        if (node.HasText && _nodes[index].TextLayout is { } text)
         {
             content = MathF.Max(content, MathF.Ceiling(text.MaxContentWidth * PixelScale) / PixelScale);
         }

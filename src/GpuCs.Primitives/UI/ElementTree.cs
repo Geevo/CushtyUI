@@ -81,7 +81,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public MotionMode Motion { get; set; } = MotionMode.Full;
 
-    private readonly ICompositorSink _sink;
+    private readonly Sender _sender;
 
     /// <summary>
     /// Sibling elements seen with a key an earlier sibling already used, since the tree was created. They
@@ -164,7 +164,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private int[] _scratch = new int[256];
     private int _scratchTop;
     private uint _generation;
-    private double _now;
+    // The time of the update or input being handled.
+    private double Now { get => _sender.Now; set => _sender.Now = value; }
     private bool _animateLayout;
     private bool _orderDirty;
     private int _hovered = -1;
@@ -175,7 +176,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // the last hover or reveal change went from one element straight to another
     private bool _hoverHandover, _revealHandover;
     private int _revealGroup = -1;      // the element under the pointer that shows its ShowOnHover elements
-    private TextLayout?[] _texts = new TextLayout?[256];
     // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
     // allocate one the first time it holds text, which a long-running list does for a long time.
     private TextLayout[] _spareTexts = new TextLayout[16];
@@ -250,11 +250,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public PresentationSnapshot? Snapshot { get; set; }
 
     /// <summary>Shapes text elements; without one they measure as empty.</summary>
-    public ITextShaper? Shaper { get; set; }
+    public ITextShaper? Shaper
+    {
+        get => _marks.Shaper;
+        set => _marks.Shaper = value;
+    }
 
     public ElementTree(ICompositorSink sink)
     {
-        _sink = sink;
+        _sender = new Sender(sink);
+        _marks = new Marks(_nodes, _sender);
+        _documents = new Documents(_nodes, _sender, _marks);
         _sections = new Sections(_nodes, ScrollOffset);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
@@ -270,7 +276,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private Ui<TMsg>? _ui;
 
     /// <summary>Device pixels per logical pixel; bounds are snapped to this grid for crisp edges.</summary>
-    public float PixelScale { get; set; } = 1;
+    public float PixelScale
+    {
+        get => _marks.PixelScale;
+        set => _marks.PixelScale = value;
+    }
 
     public int NodeCount => _nodes.Count;
 
@@ -279,7 +289,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public int LastMeasured { get; private set; }
     public int LastArranged { get; private set; }
-    public int LastCommands { get; private set; }
+    public int LastCommands { get => _sender.Count; private set => _sender.Count = value; }
 
     public const int RootVisualId = 1;
 
@@ -299,7 +309,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public void Update(Ui<TMsg> ui, double now, bool animate = true)
     {
         ui.Finish();
-        _now = now;
+        Now = now;
         _animateLayout = animate && !ui.Resizing;
         LastCommands = LastMeasured = LastArranged = 0;
         _generation++;
@@ -393,10 +403,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncEditor(_focused);
         }
 
-        _documentGeneration++;
+        _documents.Updated();
         if (_focused >= 0 && _nodes[_focused].Part == DocumentPart.Document)
         {
-            SyncDocument(_focused);
+            _documents.Sync(_focused, focused: true);
         }
 
         SyncSpelling(typed, force: true);
@@ -481,11 +491,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             node.MorphFrom = found + 1;
             SpringSpec spec = node.OwnSpring ? node.Spring : MorphSpring;
-            Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, src.Fill.ToVector4(), _now));
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, _now));
-            Send(CompositorCommand.Set(index + 1, VisualProperty.CornerRadius, new Vector4(src.Radius, 0, 0, 0), _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, src.Fill.ToVector4(), Now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, Now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.CornerRadius, new Vector4(src.Radius, 0, 0, 0), Now));
             var radius = new Vector4(node.SentRadius, 0, 0, 0);
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.CornerRadius, radius, spec, _now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.CornerRadius, radius, spec, Now));
             if (node.HasSentTextColor)
             {
                 FadeIn(index, VisualProperty.TextColor, node.SentTextColor.ToVector4());
@@ -515,13 +525,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
             else if (_morphFrom[source].Matched)
             {
-                Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, default, _now));
-                Send(CompositorCommand.Set(index + 1, VisualProperty.BorderWidth, default, _now));
-                Send(CompositorCommand.Set(index + 1, VisualProperty.ShadowColor, default, _now));
-                Send(CompositorCommand.Set(index + 1, VisualProperty.GradientColor, default, _now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, default, Now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.BorderWidth, default, Now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.ShadowColor, default, Now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.GradientColor, default, Now));
                 if (_nodes[index].SentIsGlass)
                 {
-                    Send(CompositorCommand.Set(index + 1, VisualProperty.GlassLook, default, _now));
+                    Send(CompositorCommand.Set(index + 1, VisualProperty.GlassLook, default, Now));
                 }
 
                 RetireSubtree(index); // the removals below then miss
@@ -544,15 +554,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Vector4 from = TransitionPose(transition, rect, entering: true);
         if (from != IdentityPose)
         {
-            Send(CompositorCommand.Set(node + 1, VisualProperty.Transform, from, _now));
-            Send(CompositorCommand.Animate(node + 1, VisualProperty.Transform, new Vector4(0, 0, 1, 1), spec, _now));
+            Send(CompositorCommand.Set(node + 1, VisualProperty.Transform, from, Now));
+            Send(CompositorCommand.Animate(node + 1, VisualProperty.Transform, new Vector4(0, 0, 1, 1), spec, Now));
         }
 
         if (transition.Kind != TransitionKind.Push)
         {
-            Send(CompositorCommand.Set(node + 1, VisualProperty.Opacity, default, _now));
+            Send(CompositorCommand.Set(node + 1, VisualProperty.Opacity, default, Now));
             var opacity = new Vector4(_nodes[node].SentOpacity, 0, 0, 0);
-            Send(CompositorCommand.Animate(node + 1, VisualProperty.Opacity, opacity, spec, _now));
+            Send(CompositorCommand.Animate(node + 1, VisualProperty.Opacity, opacity, spec, Now));
         }
     }
 
@@ -564,14 +574,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             Vector4 to = TransitionPose(transition, rect, entering: false);
             if (to != IdentityPose)
             {
-                Send(CompositorCommand.Animate(node + 1, VisualProperty.Transform, to, spec, _now));
+                Send(CompositorCommand.Animate(node + 1, VisualProperty.Transform, to, spec, Now));
             }
         }
         // The old one fades quicker than the new one comes, so the two aren't half there together for long.
         SpringSpec fade = transition.Kind == TransitionKind.None
             ? default
             : new SpringSpec(spec.Duration * LeaveFade, 0);
-        Send(CompositorCommand.Retire(node + 1, _now, fade, fadeOut: transition.Kind != TransitionKind.Push));
+        Send(CompositorCommand.Retire(node + 1, Now, fade, fadeOut: transition.Kind != TransitionKind.Push));
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             RetireSubtree(child); // any it doesn't place
@@ -662,11 +672,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         {
             RectF rect = node.SentRect;
             var slid = new Vector4(rect.X, rect.Y + dy, rect.Width, rect.Height);
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, slid, spring, _now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, slid, spring, Now));
         }
 
         var fade = new SpringSpec(spring.Duration * RowLeaveFade, 0);
-        Send(CompositorCommand.Retire(index + 1, _now, fade, fadeOut: true));
+        Send(CompositorCommand.Retire(index + 1, Now, fade, fadeOut: true));
         for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             LeaveRow(child, dy, spring);
@@ -742,13 +752,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Vector4 closed = across
             ? new Vector4(rect.X, rect.Y, 0, rect.Height)
             : new Vector4(rect.X, rect.Y, rect.Width, 0);
-        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, closed, node.Spring, _now));
-        Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), _now));
+        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, closed, node.Spring, Now));
+        Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), Now));
     }
 
     private void FadeOutSubtree(int node, in SpringSpec fade)
     {
-        Send(CompositorCommand.Retire(node + 1, _now, fade, fadeOut: true));
+        Send(CompositorCommand.Retire(node + 1, Now, fade, fadeOut: true));
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             FadeOutSubtree(child, fade);
@@ -758,7 +768,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Each visual fades out under a ghost id (a retire takes along only what the visual clips, so each is sent).
     private void RetireSubtree(int node)
     {
-        Send(CompositorCommand.Retire(node + 1, _now));
+        Send(CompositorCommand.Retire(node + 1, Now));
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
             RetireSubtree(child);
@@ -769,8 +779,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void FadeIn(int node, VisualProperty property, Vector4 value)
     {
         Vector4 from = property == VisualProperty.Opacity ? default : value with { W = 0 };
-        Send(CompositorCommand.Set(node + 1, property, from, _now));
-        Send(CompositorCommand.Animate(node + 1, property, value, MorphFade, _now));
+        Send(CompositorCommand.Set(node + 1, property, from, Now));
+        Send(CompositorCommand.Animate(node + 1, property, value, MorphFade, Now));
     }
 
     // The window's background, selection and scrollbar colours come from the theme, sent on the first update and
@@ -780,17 +790,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _theme = theme;
         _themeSent = true;
         SpringSpec fade = _themeFade ? ThemeFade : default;
-        Send(CompositorCommand.Background(theme.Background, _now, fade));
-        Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, _now, fade));
-        Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, _now, fade));
-        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, _now, fade));
+        Send(CompositorCommand.Background(theme.Background, Now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.Selection, theme.Selection, Now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.Scrollbar, theme.Scrollbar, Now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarActive, theme.ScrollbarActive, Now, fade));
         ColorF barHover = theme.ScrollbarHover.A > 0 ? theme.ScrollbarHover : theme.Scrollbar;
-        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarHover, barHover, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.ScrollbarHover, barHover, Now, fade));
         ColorF spellError = theme.SpellError.A > 0 ? theme.SpellError : theme.Error;
-        Send(CompositorCommand.Chrome(ChromeColor.SpellError, spellError, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.SpellError, spellError, Now, fade));
         ColorF match = theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f };
-        Send(CompositorCommand.Chrome(ChromeColor.Match, match, _now, fade));
-        Send(CompositorCommand.Chrome(ChromeColor.WindowText, theme.Text, _now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.Match, match, Now, fade));
+        Send(CompositorCommand.Chrome(ChromeColor.WindowText, theme.Text, Now, fade));
     }
 
     // After a theme switch: the focus ring and disabled opacity are the tree's, not the description's, so every
@@ -860,9 +870,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     to.Y + (to.Height / 2) - (from.Y + (from.Height / 2)),
                     from.Width > 0 ? to.Width / from.Width : 1,
                     from.Height > 0 ? to.Height / from.Height : 1);
-                Send(CompositorCommand.Animate(old + 1, VisualProperty.Transform, pose, spec, _now));
+                Send(CompositorCommand.Animate(old + 1, VisualProperty.Transform, pose, spec, Now));
                 var fade = new SpringSpec(spec.Duration * LeaveFade, 0);
-                Send(CompositorCommand.Retire(old + 1, _now, fade, fadeOut: true));
+                Send(CompositorCommand.Retire(old + 1, Now, fade, fadeOut: true));
                 for (int child = _nodes[old].FirstChild; child >= 0; child = _nodes[child].NextSibling)
                 {
                     RetireSubtree(child);
@@ -875,8 +885,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                     {
                         var halfSize = new Vector4(0, 0, 0.5f, 0.5f);
                         int visual = replacement + 1;
-                        Send(CompositorCommand.Set(visual, VisualProperty.Transform, halfSize, _now));
-                        Send(CompositorCommand.Animate(visual, VisualProperty.Transform, IdentityPose, spec, _now));
+                        Send(CompositorCommand.Set(visual, VisualProperty.Transform, halfSize, Now));
+                        Send(CompositorCommand.Animate(visual, VisualProperty.Transform, IdentityPose, spec, Now));
                     }
                 }
             }
@@ -900,9 +910,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         Array.Resize(ref _clicks, size);
         Array.Resize(ref _extras, size);
-        Array.Resize(ref _texts, size);
         Array.Resize(ref _editors, size);
-        Array.Resize(ref _documentShapes, size);
         Array.Resize(ref _linkMessages, size);
         Array.Resize(ref _dismiss, size);
         Array.Resize(ref _contextMenus, size);
@@ -952,7 +960,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _a11y[index] = default;
         _images[index] = null;
         node.IsNew = node.MeasureDirty = node.ArrangeDirty = true;
-        Send(CompositorCommand.Create(index + 1, _now));
+        Send(CompositorCommand.Create(index + 1, Now));
         return index;
     }
 
@@ -1045,7 +1053,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentImageId = id;
         node.SentImageState = state;
         node.SentFit = picture.Fit;
-        Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, _now));
+        Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, Now));
     }
 
     /// <summary>Sends the icon's path when it changed; a new view box size lays out again.</summary>
@@ -1069,7 +1077,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.PathSize = size;
         node.SentPathId = id;
         node.IconPath = path;
-        Send(CompositorCommand.Path(index + 1, id, _now));
+        Send(CompositorCommand.Path(index + 1, id, Now));
         return toggled;
     }
 
@@ -1095,7 +1103,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentPlotId = id;
         if (series == null)
         {
-            Send(CompositorCommand.Rects(index + 1, 0, _now));
+            Send(CompositorCommand.Rects(index + 1, 0, Now));
             return toggled;
         }
 
@@ -1103,12 +1111,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentPlotWidth = picture.PlotWidth;
         node.SentPlotArea = picture.PlotArea;
         ReadOnlySpan<float> values = series.Values;
-        Send(CompositorCommand.Rects(index + 1, values.Length + 1, _now));
-        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, 0, 0, _now));
+        Send(CompositorCommand.Rects(index + 1, values.Length + 1, Now));
+        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, 0, 0, Now));
         for (int i = 0; i < values.Length; i++)
         {
             Send(CompositorCommand.Rect(
-                index + 1, CommandKind.PlotPoint, series.XOf(i), series.YOf(values[i]), 0, 0, _now));
+                index + 1, CommandKind.PlotPoint, series.XOf(i), series.YOf(values[i]), 0, 0, Now));
         }
 
         return toggled;
@@ -1158,7 +1166,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // A presented popup fades out under ghost ids in the compositor; the removals below then miss.
         if (_nodes[index].Overlay && _nodes[index].HasSentPaint && PopupTransitions)
         {
-            Send(CompositorCommand.Retire(index + 1, _now));
+            Send(CompositorCommand.Retire(index + 1, Now));
         }
 
         for (int child = _nodes[index].FirstChild; child >= 0;)
@@ -1299,7 +1307,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         LetGo(index, ref node);
         node.Overlay = false;
         ElementsMadeOrRemoved++;
-        Send(CompositorCommand.Remove(index + 1, _now));
+        Send(CompositorCommand.Remove(index + 1, Now));
     }
 
     // What a removed element held goes with it, not when its place is next taken.
@@ -1317,8 +1325,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.IconPath = null;
         node.ColorRuns = null;
         node.Inks = null;
-        node.TextMarks = null;
-        node.TextMatches = null;
+        _marks.Forget(index);
+        _documents.Drop(index);
         node.VHeaders = null;
         node.VRows = null;
         ReleaseText(index);
@@ -1326,7 +1334,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void ReleaseText(int node)
     {
-        if (_texts[node] is not { } spare)
+        if (_nodes[node].TextLayout is not { } spare)
         {
             return;
         }
@@ -1337,7 +1345,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _spareTexts[_spareTextCount++] = spare;
-        _texts[node] = null;
+        _nodes[node].TextLayout = null;
     }
 
     // Best fit among the newest spares: the smallest that holds the text, else the largest. Taking
@@ -1398,7 +1406,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         _spareTexts[_spareTextCount++] = layout;
-        _texts[node] = layout = spare;
+        _nodes[node].TextLayout = layout = spare;
         return true;
     }
 
@@ -1470,12 +1478,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.IsSpan = false;
         if (node.HasSentText)
         {
-            Send(CompositorCommand.Text(index + 1, 0, 0, 0, _now));
+            Send(CompositorCommand.Text(index + 1, 0, 0, 0, Now));
         }
 
         if (node.HasSentText)
         {
-            Send(CompositorCommand.Rects(index + 1, 0, _now));
+            Send(CompositorCommand.Rects(index + 1, 0, Now));
         }
 
         node.HasSentText = false;
@@ -1561,8 +1569,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        bool fresh = _texts[index] == null; // new, or text again after none: a spare knows nothing of this node
-        TextLayout layout = _texts[index] ??= SpareText(text.Length); // per node slot, reused when the slot is
+        // New, or text again after none: a spare knows nothing of this node.
+        bool fresh = _nodes[index].TextLayout == null;
+        TextLayout layout = _nodes[index].TextLayout ??= SpareText(text.Length);
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
         // that, the best guess is a fixed or maximum width.
         float wrap = 0;
@@ -1601,8 +1610,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        bool fresh = _texts[index] == null;
-        TextLayout layout = _texts[index] ??= SpareText(text.Length);
+        bool fresh = _nodes[index].TextLayout == null;
+        TextLayout layout = _nodes[index].TextLayout ??= SpareText(text.Length);
         int runs = 0;
         for (int child = desc.FirstChild; child >= 0; child = items[child].NextSibling)
         {
@@ -1668,19 +1677,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.HasText = false;
         ReleaseText(index);
         MarkDirty(index);
-        if (node.HasSentText && HasRects(in node))
-        {
-            Send(CompositorCommand.Rects(index + 1, 0, _now));
-        }
-
-        node.SpellHash = 0;
-        node.SentMarkHash = 0;
-        node.MatchHash = 0;
-        node.SelA = node.SelB = 0;
-        node.SelMore = false;
+        _marks.Clear(index);
         if (node.HasSentText)
         {
-            Send(CompositorCommand.Text(index + 1, 0, 0, 0, _now));
+            Send(CompositorCommand.Text(index + 1, 0, 0, 0, Now));
         }
 
         node.HasSentText = false;
@@ -1691,7 +1691,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private void SyncText(int index)
     {
         ref Node node = ref _nodes[index];
-        TextLayout? layout = _texts[index];
+        TextLayout? layout = _nodes[index].TextLayout;
         if (!node.HasText || layout == null || Shaper == null)
         {
             return;
@@ -1709,7 +1709,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && node.SentTextBox == box
             && node.SentInkHash == node.InkHash
             && node.SentCaretLine == caretLine
-            && node.SentMarkHash == node.MarkHash
+            && node.Marks is not { Stale: true }
             && !node.BandStale)
         {
             return;
@@ -1725,11 +1725,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.HasSentText = true;
             node.SentTextVersion = node.TextVersion;
             node.SentTextBox = box;
-            if (HasRects(in node))
-            {
-                SendSelectRects(index);
-            }
-
+            _marks.Send(index);
             return;
         }
 
@@ -1745,22 +1741,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         int numbers = node.NumberGutter > 0 ? NumberGlyphCount(layout, firstLine, endLine) : 0;
-        Send(CompositorCommand.Text(index + 1, to - from + numbers, style.Font.Value, style.Size, _now, clip: clip));
+        Send(CompositorCommand.Text(index + 1, to - from + numbers, style.Font.Value, style.Size, Now, clip: clip));
         SendFieldGlyphs(index, layout, count, box, caretLine, firstLine, endLine);
 
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
         node.SentTextBox = box;
-        if (HasRects(in node))
-        {
-            SendSelectRects(index);
-        }
+        _marks.Send(index);
     }
-
-    // Whether a text has rectangles sent on it or to send: a selection, squiggles, find highlights or marks.
-    private static bool HasRects(in Node node) =>
-        node.SelB > node.SelA || node.SelMore || node.SpellHash != 0 || node.MatchHash != 0
-        || node.MarkHash != 0 || node.SentMarkHash != 0;
 
     /// <summary>
     /// Sends a paragraph's glyphs to its spans, each with its own font and size, and each span's pieces of each
@@ -1827,11 +1815,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
 
             TextRun run = runIndex < runs ? layout.Runs[runIndex] : default;
-            Send(CompositorCommand.Text(child + 1, to - from, run.Font.Value, run.Size, _now));
+            Send(CompositorCommand.Text(child + 1, to - from, run.Font.Value, run.Size, Now));
             for (int j = from; j < to; j++)
             {
                 ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
-                Send(CompositorCommand.Glyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
+                Send(CompositorCommand.Glyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now));
             }
 
             SendSpanRects(child, runIndex, run, from, to, lines, box, dy);
@@ -1840,11 +1828,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         int own = runs == 0 ? 0 : _runCounts[runs - 1];
         int ownCount = count - own;
-        Send(CompositorCommand.Text(node + 1, ownCount, layout.Style.Font.Value, layout.Style.Size, _now));
+        Send(CompositorCommand.Text(node + 1, ownCount, layout.Style.Font.Value, layout.Style.Size, Now));
         for (int j = own; j < count; j++)
         {
             ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
-            Send(CompositorCommand.Glyph(node + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now));
+            Send(CompositorCommand.Glyph(node + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now));
         }
     }
 
@@ -1886,7 +1874,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             }
         }
 
-        Send(CompositorCommand.Rects(span + 1, pieces * perPiece, _now));
+        Send(CompositorCommand.Rects(span + 1, pieces * perPiece, Now));
         if (pieces == 0)
         {
             return;
@@ -1928,25 +1916,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 if (inline)
                 {
                     Send(CompositorCommand.Rect(
-                        span + 1, CommandKind.BoxRect, x, baseline - boxAbove, width, boxHeight, _now));
+                        span + 1, CommandKind.BoxRect, x, baseline - boxAbove, width, boxHeight, Now));
                 }
                 else
                 {
-                    Send(CompositorCommand.Rect(span + 1, CommandKind.BoxRect, x, top, width, line.Height, _now));
+                    Send(CompositorCommand.Rect(span + 1, CommandKind.BoxRect, x, top, width, line.Height, Now));
                 }
 
                 if ((deco & TextDecoration.Underline) != 0)
                 {
                     float underlineTop = baseline + metrics.UnderlineOffset - (metrics.UnderlineThickness * 0.5f);
                     Send(CompositorCommand.Rect(
-                        span + 1, CommandKind.LineRect, x, underlineTop, width, metrics.UnderlineThickness, _now));
+                        span + 1, CommandKind.LineRect, x, underlineTop, width, metrics.UnderlineThickness, Now));
                 }
 
                 if ((deco & TextDecoration.Strikethrough) != 0)
                 {
                     float strikeTop = baseline + metrics.StrikeOffset;
                     Send(CompositorCommand.Rect(
-                        span + 1, CommandKind.LineRect, x, strikeTop, width, metrics.StrikeThickness, _now));
+                        span + 1, CommandKind.LineRect, x, strikeTop, width, metrics.StrikeThickness, Now));
                 }
             }
         }
@@ -1980,7 +1968,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public TextLayout? GetTextLayout(int visualId)
     {
         int node = _nodes.OfVisual(visualId);
-        return node >= 0 && _nodes[node].HasText ? _texts[node] : null;
+        return node >= 0 && _nodes[node].HasText ? _nodes[node].TextLayout : null;
     }
 
     private void PushScratch(int value)
@@ -2049,7 +2037,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             contentH = SizeGridTracks(index, columns: false);
         }
 
-        if (node.HasText && _texts[index] is { } text && Shaper != null)
+        if (node.HasText && _nodes[index].TextLayout is { } text && Shaper != null)
         {
             // Round up so the arranged box never truncates the line it was measured for.
             // Wrapping text asks for its unwrapped width; Arrange re-breaks it at whatever it gets.
@@ -3179,7 +3167,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        Send(CompositorCommand.ScrollShift(index + 1, 0, delta, _now));
+        Send(CompositorCommand.ScrollShift(index + 1, 0, delta, Now));
         node.ScrollY += delta;
         Shifted(index);
         // The anchor stays as it was (the offset may be clamped short of it); the edges move with the offset.
@@ -3195,7 +3183,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        Send(CompositorCommand.ScrollTo(index + 1, float.NaN, y, ScrollToMode.Snap, _now));
+        Send(CompositorCommand.ScrollTo(index + 1, float.NaN, y, ScrollToMode.Snap, Now));
         node.ScrollY = y;
         Shifted(index);
     }
@@ -3369,7 +3357,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.VOrigin = origin;
         if (node.HasSentExtent)
         {
-            Send(CompositorCommand.ScrollShift(index + 1, 0, (float)shift, _now));
+            Send(CompositorCommand.ScrollShift(index + 1, 0, (float)shift, Now));
             node.ScrollY += (float)shift;
             Shifted(index);
         }
@@ -3824,12 +3812,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         || (row
             && _nodes[child].Layout.Width.Kind == SizeKind.Auto
             && _nodes[child].HasText
-            && _texts[child] is { Style.Ellipsis: true });
+            && _nodes[child].TextLayout is { Style.Ellipsis: true });
 
     private bool WrapsAlong(int child, bool row) =>
         row
         && _nodes[child].Layout.Width.Kind == SizeKind.Auto
-        && ((_nodes[child].HasText && _texts[child] is { Style.Wrap: true })
+        && ((_nodes[child].HasText && _nodes[child].TextLayout is { Style.Wrap: true })
             || _nodes[child].Layout is { Wrap: true, Direction: Axis.Row, Grid: false });
 
     // Wrapping containers -----------------------------------------------------------------------------
@@ -4114,7 +4102,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private bool RewrapText(int index)
     {
         ref Node node = ref _nodes[index];
-        TextLayout? layout = _texts[index];
+        TextLayout? layout = _nodes[index].TextLayout;
         if (layout == null || !layout.Style.Wrap || Shaper == null)
         {
             return false;
@@ -4172,7 +4160,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             bottom = MathF.Max(bottom, _nodes[child].Rect.Bottom + margin.Bottom);
         }
 
-        if (_editors[index] != null && _texts[index] is { } text) // a multi-line field: its own text is what scrolls
+        // A multi-line field: its own text is what scrolls.
+        if (_editors[index] != null && _nodes[index].TextLayout is { } text)
         {
             bottom = MathF.Max(bottom, node.Rect.Y + node.Layout.Padding.Top + text.Height);
             // Not wrapped, as wide as its longest line, and the caret after it.
@@ -4201,7 +4190,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // The content is clipped short of the strip kept for the bars, so a long line stops before them.
             node.SentGutter = node.Gutter;
             var strip = new Vector4(node.Gutter.X, node.Gutter.Y, 0, 0);
-            Send(CompositorCommand.Set(index + 1, VisualProperty.ScrollGutter, strip, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.ScrollGutter, strip, Now));
         }
 
         if (node.HasSentExtent && node.SentExtent == extent && node.SentScrollbar == bar && node.SentStick == stick)
@@ -4217,7 +4206,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentExtent = extent;
         node.SentScrollbar = bar;
         node.SentStick = stick;
-        Send(CompositorCommand.ScrollExtent(index + 1, extent.X, extent.Y, _now, bar, stick));
+        Send(CompositorCommand.ScrollExtent(index + 1, extent.X, extent.Y, Now, bar, stick));
         SyncScrollRange(index);
         // A scrolled box that keeps to its end (a chat's messages, a log) opens at its end, as a list of measured
         // rows does in HoldPlace; from then on the compositor follows the end while it's there.
@@ -4237,7 +4226,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentGutter = default;
         node.Gutter = default;
         node.ScrollY = 0;
-        Send(CompositorCommand.NoScroll(index + 1, _now));
+        Send(CompositorCommand.NoScroll(index + 1, Now));
     }
 
     // A list of measured rows longer than its band tells the compositor where the band starts in the document, and
@@ -4255,7 +4244,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.SentDocExtent = document;
         node.SentOrigin = origin;
-        Send(CompositorCommand.ScrollRange(index + 1, origin, document, _now));
+        Send(CompositorCommand.ScrollRange(index + 1, origin, document, Now));
     }
 
     // What goes sideways with the scroller beside it does so on the render thread: a table's titles stay over their
@@ -4274,7 +4263,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             if (_nodes[node].SentScrollFollow != source)
             {
                 _nodes[node].SentScrollFollow = source;
-                Send(CompositorCommand.ScrollFollow(node + 1, source, _now));
+                Send(CompositorCommand.ScrollFollow(node + 1, source, Now));
             }
 
             PinRows(node);
@@ -4387,7 +4376,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentScrollFollow = source;
             node.SentPin = mode;
             node.SentPinLimits = limits;
-            Send(CompositorCommand.ScrollFollow(cell + 1, source, _now, mode, limits.X, limits.Y));
+            Send(CompositorCommand.ScrollFollow(cell + 1, source, Now, mode, limits.X, limits.Y));
         }
     }
 
@@ -4461,8 +4450,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             node.MorphGeneration = _generation;
             var start = new Vector4(from.X, from.Y, from.Width, from.Height);
-            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, _now));
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
             if (enters && node.EnterFades)
             {
                 FadeIn(index, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
@@ -4482,8 +4471,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 ? node.MorphSource
                 : new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
             var start = new Vector4(from.X, from.Y, from.Width, from.Height);
-            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, _now));
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
             node.SentRect = rect;
             return;
         }
@@ -4495,11 +4484,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SpringSpec lead = new(node.Spring.Duration * StretchLead, node.Spring.Bounce);
             SpringSpec trail = new(node.Spring.Duration * StretchTrail, node.Spring.Bounce);
             Send(animate
-                ? CompositorCommand.Animate(index + 1, VisualProperty.BoundsTrail, bounds, trail, _now)
-                : CompositorCommand.Set(index + 1, VisualProperty.BoundsTrail, bounds, _now));
+                ? CompositorCommand.Animate(index + 1, VisualProperty.BoundsTrail, bounds, trail, Now)
+                : CompositorCommand.Set(index + 1, VisualProperty.BoundsTrail, bounds, Now));
             Send(animate
-                ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, lead, _now)
-                : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, _now));
+                ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, lead, Now)
+                : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, Now));
             node.SentRect = rect;
             node.HasSentRect = true;
             return;
@@ -4521,16 +4510,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             && (!animate || moved == _nodes[container].Jump);
         if (animate && !follows && carried != Vector2.Zero)
         {
-            Send(CompositorCommand.BoundsShift(index + 1, carried.X, carried.Y, _now));
+            Send(CompositorCommand.BoundsShift(index + 1, carried.X, carried.Y, Now));
         }
 
         Send(animate
-            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, _now)
-            : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, _now));
+            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, Now)
+            : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, Now));
         if (follows)
         {
             RectF led = _nodes[container].SentRect;
-            Send(CompositorCommand.BoundsFollow(index + 1, container + 1, rect.X - led.X, rect.Y - led.Y, _now));
+            Send(CompositorCommand.BoundsFollow(index + 1, container + 1, rect.X - led.X, rect.Y - led.Y, Now));
         }
 
         bool springs = follows || (animate && moved != carried);
@@ -4539,9 +4528,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.JumpGeneration = !springs && moved != Vector2.Zero ? _generation : 0;
         if (!node.HasSentRect && node.Appears && node.HasSentPaint)
         {
-            Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, Now));
             var opacity = new Vector4(node.SentOpacity, 0, 0, 0);
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Opacity, opacity, node.Spring, _now));
+            Send(CompositorCommand.Animate(index + 1, VisualProperty.Opacity, opacity, node.Spring, Now));
             if (Followed(index, node.Parent))
             {
                 // What follows it in its row or column springs on to make room: it grows into that room along the
@@ -4550,9 +4539,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 Vector4 closed = across
                     ? new Vector4(bounds.X, bounds.Y, 0, bounds.W)
                     : new Vector4(bounds.X, bounds.Y, bounds.Z, 0);
-                Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, closed, _now));
-                Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, _now));
-                Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), _now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, closed, Now));
+                Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, Now));
+                Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), Now));
             }
         }
 
@@ -4868,8 +4857,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void SendPaint(int node, VisualProperty property, Vector4 value, bool animate, in SpringSpec spec) =>
         Send(animate
-            ? CompositorCommand.Animate(node + 1, property, value, spec, _now)
-            : CompositorCommand.Set(node + 1, property, value, _now));
+            ? CompositorCommand.Animate(node + 1, property, value, spec, Now)
+            : CompositorCommand.Set(node + 1, property, value, Now));
 
     private void AssignOrder()
     {
@@ -4899,7 +4888,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (node.SentOrder != order)
         {
             node.SentOrder = order;
-            Send(CompositorCommand.Order(index + 1, order, _now));
+            Send(CompositorCommand.Order(index + 1, order, Now));
         }
 
         order++;
@@ -4966,7 +4955,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             node.SentStickTo = stickTo;
             node.SentStickLimits = limits;
             ScrollFollowMode mode = stickTo == 0 ? ScrollFollowMode.Children : ScrollFollowMode.Sticky;
-            Send(CompositorCommand.ScrollFollow(index + 1, stickTo, _now, mode, limits.X, limits.Y));
+            Send(CompositorCommand.ScrollFollow(index + 1, stickTo, Now, mode, limits.X, limits.Y));
         }
     }
 
@@ -4975,8 +4964,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private void Send(in CompositorCommand command)
     {
-        _sink.Send(command);
-        LastCommands++;
+        _sender.Send(command);
     }
 
     // Interaction --------------------------------------------------------------------------------
@@ -5013,7 +5001,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool PointerMove(int hitVisualId, double now, bool still = false)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         int hit = _nodes.OfVisual(hitVisualId);
         if (BehindModal(hit, TopModal()))
@@ -5103,7 +5091,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     public bool PointerDown(int hitVisualId, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         int target = FindUp(_nodes.OfVisual(hitVisualId), pressable: true);
         _pressKeptFocus = false;
@@ -5139,7 +5127,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Returns true and the element's message if the release completes a click.</summary>
     public bool PointerUp(int hitVisualId, double now, out TMsg message)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         message = default;
         int pressed = _pressed;
@@ -5197,7 +5185,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool Wheel(int hitVisualId, float dx, float dy, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         int start = _nodes.OfVisual(hitVisualId);
         bool latched = LatchedWheel(start, now, out int latch);
@@ -5344,7 +5332,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool ScrollbarPointerDown(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         if (!FindBar(hitVisualId, x, y, snapshot, out BarHit bar))
         {
@@ -5453,7 +5441,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        _now = now;
+        Now = now;
         float thickness = _theme?.ScrollbarHoverThickness ?? 0;
         if (_barHovered >= 0 && _barHovered < _nodes.Capacity)
         {
@@ -5627,7 +5615,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _dragPending = false;
         if (_nodes[node].Alive)
         {
-            Send(CompositorCommand.ScrollTo(node + 1, float.NaN, float.NaN, ScrollToMode.Snap, _now));
+            Send(CompositorCommand.ScrollTo(node + 1, float.NaN, float.NaN, ScrollToMode.Snap, Now));
         }
     }
 
@@ -5637,7 +5625,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Sends the recorded thumb-drag offset to the compositor.</summary>
     public void FlushScrollbarDrag(double now)
     {
-        _now = now;
+        Now = now;
         if (!_dragPending || _dragScroller < 0)
         {
             return;
@@ -5658,7 +5646,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public void HoldScroll(int hitVisualId, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
@@ -5677,7 +5665,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         FlushScrollbarDrag(now); // the last recorded position, if it was not sent yet
         int node = _dragScroller;
@@ -5710,7 +5698,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         int scroller = ScrollerAbove(_focused);
         if (scroller < 0)
@@ -5808,7 +5796,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public void SyncFocusedEditor(double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         if (FocusedEditor != null)
         {
@@ -5816,7 +5804,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         else if (FocusedDocument != null)
         {
-            SyncDocument(_focused);
+            _documents.Sync(_focused, focused: true);
         }
     }
 
@@ -5855,7 +5843,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ref Node node = ref _nodes[index];
         TextEditor? editor = _editors[index];
-        TextLayout? layout = _texts[index];
+        TextLayout? layout = _nodes[index].TextLayout;
         if (editor == null || layout == null || Shaper == null || !node.HasRect || !node.HasText)
         {
             SyncText(index);
@@ -5922,17 +5910,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // Also restarts the blink. A read-only field draws none, as nothing typed goes there: its caret still moves
         // with the keys, scrolling what's shown and ending a Shift selection, as in a browser's read-only field.
         float drawnHeight = node.ReadOnly ? 0 : caretRect.Z;
-        Send(CompositorCommand.Caret(index + 1, caretRect.X, caretRect.Y, drawnHeight, _now));
-        Send(CompositorCommand.ClearDecorations(index + 1, _now));
+        Send(CompositorCommand.Caret(index + 1, caretRect.X, caretRect.Y, drawnHeight, Now));
+        Send(CompositorCommand.ClearDecorations(index + 1, Now));
         if (!editor.Preedit.IsEmpty)
         {
             int start = editor.Caret;
             int end = start + editor.Preedit.Length;
-            AddRanges(index, layout, start, end, originX, originY, contentW, CommandKind.Underline);
+            _marks.Decorate(index, layout, start, end, originX, originY, contentW, CommandKind.Underline);
         }
         else if (editor.HasSelection && !node.ShowsPlaceholder)
         {
-            AddRanges(
+            _marks.Decorate(
                 index,
                 layout,
                 editor.SelectionStart,
@@ -5967,7 +5955,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                         lineHeight + style.Padding.Vertical);
                 }
 
-                Send(CompositorCommand.Reveal(scroller + 1, shown, _now));
+                Send(CompositorCommand.Reveal(scroller + 1, shown, Now));
                 break;
             }
         }
@@ -5978,91 +5966,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         node.SentInputAnchor = caretRect;
         if (!editor.Preedit.IsEmpty)
         {
-            node.SentInputAnchor = CaretPlace(layout, editor.Caret, originX, originY, contentW);
+            node.SentInputAnchor = Marks.CaretPlace(layout, editor.Caret, originX, originY, contentW);
         }
 
         node.SentEditVersion = editor.Version;
         node.SentEditTextVersion = node.TextVersion;
         node.SentEditBox = box;
-    }
-
-    // Where display index at sits, from origin: its x and its line's top and height.
-    private static Vector3 CaretPlace(TextLayout layout, int at, float originX, float originY, float width)
-    {
-        int line = layout.LineOf(at);
-        float x = layout.CaretX(at, line) + layout.AlignOffset(line, width);
-        float top = 0;
-        float height = layout.LineHeight;
-        if (line < layout.LineCount)
-        {
-            top = layout.Lines[line].Top;
-            height = layout.Lines[line].Height;
-        }
-
-        return new Vector3(originX + x, originY + top, height);
-    }
-
-    // One rect per visual line that [start, end) (display indices) covers.
-    private void AddRanges(
-        int node,
-        TextLayout layout,
-        int start,
-        int end,
-        float originX,
-        float originY,
-        float contentW,
-        CommandKind kind)
-    {
-        ReadOnlySpan<TextLine> lines = layout.Lines;
-        float pixel = 1 / PixelScale;
-        for (int i = 0; i < lines.Length; i++)
-        {
-            ref readonly TextLine line = ref lines[i];
-            float lineHeight = line.Height, top = line.Top;
-            if (end < line.CharStart || start > line.CharEnd || (start == end))
-            {
-                continue;
-            }
-
-            if (end == line.CharStart && i > 0)
-            {
-                continue; // ends at the start of this line: nothing on it
-            }
-
-            int pieceStart = Math.Max(start, line.CharStart), pieceEnd = Math.Min(end, line.CharEnd);
-            float align = layout.AlignOffset(i, contentW);
-            float x0 = layout.CaretX(pieceStart, i) + align, x1 = layout.CaretX(pieceEnd, i) + align;
-            if (x1 < x0)
-            {
-                (x0, x1) = (x1, x0); // right-to-left text runs the other way
-            }
-            // A selection running past the line's end (its newline or wrap) shows a sliver there.
-            if (kind == CommandKind.Highlight && end > line.CharEnd)
-            {
-                x1 += MathF.Max(4, lineHeight * 0.25f);
-            }
-
-            if (x1 <= x0)
-            {
-                continue;
-            }
-
-            RectF rect;
-            if (kind == CommandKind.Underline)
-            {
-                // Two pixels and 8% of the line's height (on whole pixels) above the line's foot.
-                float lift = PixelSnap.Round(lineHeight * 0.08f * PixelScale) / PixelScale;
-                float underlineTop = originY + top + lineHeight - (2 * pixel) - lift;
-                float thickness = MathF.Max(1, MathF.Round(PixelScale)) / PixelScale;
-                rect = new RectF(originX + x0, underlineTop, x1 - x0, thickness);
-            }
-            else
-            {
-                rect = new RectF(originX + x0, originY + top, x1 - x0, lineHeight);
-            }
-
-            Send(CompositorCommand.Decoration(node + 1, kind, rect, _now));
-        }
     }
 
     // Nearest text field at or above node, or -1.
@@ -6084,7 +5993,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ref Node node = ref _nodes[index];
         TextEditor editor = _editors[index]!;
-        TextLayout? layout = _texts[index];
+        TextLayout? layout = _nodes[index].TextLayout;
         if (layout == null || node.ShowsPlaceholder)
         {
             return 0;
@@ -6130,7 +6039,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         PresentationSnapshot? snapshot,
         double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         int node = EditorAbove(_nodes.OfVisual(hitVisualId));
         if (node < 0 && DocumentPointerDown(_nodes.OfVisual(hitVisualId), x, y, clicks, modifiers, snapshot))
@@ -6209,9 +6118,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool EditorPointerMove(float x, float y, PresentationSnapshot? snapshot, double now)
     {
-        _now = now;
+        Now = now;
         int node = _selecting;
-        if (node < 0 && _documentSelecting >= 0)
+        if (node < 0 && _documents.Dragged >= 0)
         {
             return DocumentPointerMove(x, y, snapshot);
         }
@@ -6261,9 +6170,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Ends a selection drag. Returns true if one was in progress.</summary>
     public bool EditorPointerUp()
     {
-        if (_documentSelecting >= 0)
+        if (_documents.Dragged >= 0)
         {
-            _documentSelecting = -1;
+            _documents.Release();
             return true;
         }
 
@@ -6295,7 +6204,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private EditResult EditorKeyCore(in PlatformEvent keyEvent, ITextInputHost? host, double now)
     {
-        _now = now;
+        Now = now;
         // A chord with Alt is no edit (a word goes by Ctrl, or Command on a Mac): it goes on to the field's own keys
         // and the window's shortcuts, Alt+Up to the app and not the caret. Ctrl+Alt is AltGr typing on Windows, which
         // comes as text.
@@ -6334,7 +6243,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 {
                     // In a right-to-left paragraph Left moves forward through the text (towards its end).
                     bool forward = keyEvent.Key == Keys.Right;
-                    if (_texts[node] is { LineCount: > 0 } bidi && bidi.Lines[bidi.LineOf(DisplayCaret(node))].Rtl)
+                    if (_nodes[node].TextLayout is { LineCount: > 0 } bidi
+                        && bidi.Lines[bidi.LineOf(DisplayCaret(node))].Rtl)
                     {
                         forward = !forward;
                     }
@@ -6362,7 +6272,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             case Keys.End:
                 {
                     bool home = keyEvent.Key == Keys.Home;
-                    if (ctrl || !editor.Multiline || _texts[node] is not { } layout)
+                    if (ctrl || !editor.Multiline || _nodes[node].TextLayout is not { } layout)
                     {
                         editor.Move(home ? CaretMove.Start : CaretMove.End, shift);
                         break;
@@ -6386,7 +6296,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                         return EditResult.None;
                     }
 
-                    if (!editor.Multiline || _texts[node] is not { } layout)
+                    if (!editor.Multiline || _nodes[node].TextLayout is not { } layout)
                     {
                         editor.Move(up ? CaretMove.Start : CaretMove.End, shift);
                         break;
@@ -6550,7 +6460,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         TextEditor? editor = FocusedEditor;
         if (editor == null && FocusedDocument != null)
         {
-            _now = now;
+            Now = now;
             LastCommands = 0;
             return DocumentText(in textEvent);
         }
@@ -6560,7 +6470,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return EditResult.None;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         _stickyX = float.NaN;
         if (textEvent.Kind == PlatformEventKind.TextEditing)
@@ -6600,7 +6510,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         caretX = 0;
         if (FocusedDocument != null)
         {
-            return DocumentInputArea(snapshot, out area, out caretX);
+            return _documents.InputArea(_focused, snapshot, out area, out caretX);
         }
 
         if (FocusedEditor == null || !_nodes[_focused].HasSentCaret)
@@ -7410,7 +7320,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private bool MenuKeyIn(int menu, int key, bool shift, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         bool inside = _focused >= 0 && _nodes.IsInside(_focused, menu);
         switch (key)
@@ -7488,7 +7398,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         int end = _nodes.NextOutside(node);
         for (int descendant = node; descendant >= 0 && descendant != end; descendant = _nodes.Next(descendant))
         {
-            if (!_nodes[descendant].HasText || _texts[descendant] is not { } layout)
+            if (!_nodes[descendant].HasText || _nodes[descendant].TextLayout is not { } layout)
             {
                 continue;
             }
@@ -7820,7 +7730,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// </summary>
     public bool FocusNext(bool backward, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         return FocusNextWithin(0, -1, backward);
     }
@@ -8148,7 +8058,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         RovingNeighbours(group, from, out int prev, out int next, out int first, out int last);
         // A list box stops at its ends rather than wrapping round, as a list does.
@@ -8291,7 +8201,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return;
         }
 
-        if (!_nodes[group].Alive || !_nodes[group].Virtual || _now > _edgeUntil)
+        if (!_nodes[group].Alive || !_nodes[group].Virtual || Now > _edgeUntil)
         {
             _edgeGroup = -1;
             return;
@@ -8372,7 +8282,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>Focuses the element with this visual id (-1 clears focus).</summary>
     public void Focus(int visualId, double now)
     {
-        _now = now;
+        Now = now;
         LastCommands = 0;
         int node = _nodes.OfVisual(visualId);
         SetFocus(node >= 0 && IsFocusable(node) ? node : -1);
@@ -8406,11 +8316,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (_nodes[parked].Part == DocumentPart.Document)
         {
-            DocumentBlurred(parked);
+            _documents.Blurred(parked);
         }
         else
         {
-            Send(CompositorCommand.ClearDecorations(parked + 1, _now));
+            Send(CompositorCommand.ClearDecorations(parked + 1, Now));
             FieldFocusChanged(parked);
         }
     }
@@ -8468,17 +8378,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
             bool park = toMenu
                 && (_editors[old] is { HasSelection: true }
-                    || (_nodes[old].Part == DocumentPart.Document && DocumentAt(old).HasSelection));
+                    || (_nodes[old].Part == DocumentPart.Document && _documents.At(old)!.HasSelection));
             if (park)
             {
                 _parkedSelection = old;
                 if (_nodes[old].Part == DocumentPart.Document)
                 {
-                    DocumentParked(old);
+                    _documents.Parked(old);
                 }
                 else if (_nodes[old].HasSentCaret)
                 {
-                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
+                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, Now));
                 }
 
                 _nodes[old].HasSentCaret = false; // all of it is sent again if the focus comes back
@@ -8487,13 +8397,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 if (_nodes[old].Part == DocumentPart.Document)
                 {
-                    DocumentBlurred(old);
+                    _documents.Blurred(old);
                 }
 
                 if (_nodes[old].HasSentCaret)
                 {
-                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, _now));
-                    Send(CompositorCommand.ClearDecorations(old + 1, _now));
+                    Send(CompositorCommand.Caret(old + 1, 0, 0, 0, Now));
+                    Send(CompositorCommand.ClearDecorations(old + 1, Now));
                     _nodes[old].HasSentCaret = false;
                 }
             }
@@ -8520,7 +8430,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         else if (_nodes[node].Part == DocumentPart.Document)
         {
-            SyncDocument(node);
+            _documents.Sync(node, focused: true);
         }
 
         RevealInScroller(node);
@@ -8543,7 +8453,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 rect.Y - origin.Y - Margin,
                 rect.Width + (2 * Margin),
                 rect.Height + (2 * Margin));
-            Send(CompositorCommand.Reveal(scroller + 1, contentRect, _now, centred));
+            Send(CompositorCommand.Reveal(scroller + 1, contentRect, Now, centred));
             break;
         }
     }

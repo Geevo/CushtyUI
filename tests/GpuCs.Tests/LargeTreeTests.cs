@@ -15,7 +15,7 @@ public class LargeTreeTests
 {
     private const int Elements = 10_000;
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task ATenThousandElementPageLaysOutOnlyWhatChanged()
     {
         using FontLibrary fonts = Headless.BundledFonts();

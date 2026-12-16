@@ -120,7 +120,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         LastCommands = 0;
         FocusForPress(node);
         _held = node;
@@ -591,7 +591,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         if (PointerLed)
         {
             QuietFocus(node);
@@ -615,7 +615,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         RectF rect = _nodes[node].Rect;
         for (int scroller = _nodes[node].Parent; scroller >= 0; scroller = _nodes[scroller].Parent)
         {
@@ -630,7 +630,7 @@ public sealed partial class ElementTree<TMsg>
                 rect.Y - origin.Y - margin,
                 rect.Width + (2 * margin),
                 rect.Height + (2 * margin));
-            Send(CompositorCommand.Reveal(scroller + 1, withMargin, _now));
+            Send(CompositorCommand.Reveal(scroller + 1, withMargin, Now));
         }
 
         return true;
@@ -645,7 +645,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         RevealInScroller(node);
         return true;
     }
@@ -707,7 +707,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         ref Node scroller = ref _nodes[node];
         if (!float.IsNaN(y) && scroller.VRows is { } rows && scroller.SentDocExtent > 0)
         {

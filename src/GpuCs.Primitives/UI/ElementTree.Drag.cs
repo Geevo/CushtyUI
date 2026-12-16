@@ -486,15 +486,15 @@ public sealed partial class ElementTree<TMsg>
             {
                 // Its caret as last sent; its selection was never taken, and nothing scrolls back to it.
                 Vector3 caret = _nodes[_focused].SentCaret;
-                Send(CompositorCommand.Caret(_focused + 1, caret.X, caret.Y, caret.Z, _now));
+                Send(CompositorCommand.Caret(_focused + 1, caret.X, caret.Y, caret.Z, Now));
             }
             else if (left < _nodes.HighWater && _nodes[left].Alive)
             {
-                Send(CompositorCommand.Caret(left + 1, 0, 0, 0, _now));
+                Send(CompositorCommand.Caret(left + 1, 0, 0, 0, Now));
             }
         }
 
-        if (field < 0 || _texts[field] is not { } layout || !_nodes[field].HasRect)
+        if (field < 0 || _nodes[field].TextLayout is not { } layout || !_nodes[field].HasRect)
         {
             return;
         }
@@ -506,8 +506,8 @@ public sealed partial class ElementTree<TMsg>
         float originX = node.Rect.X + style.Padding.Left - node.SentRect.X - node.EditScrollX;
         float originY = node.Rect.Y + style.Padding.Top - node.SentRect.Y + layout.PlaceOffsetY(contentH);
         int at = node.ShowsPlaceholder ? 0 : ToDisplay(_editors[field]!, index);
-        Vector3 place = CaretPlace(layout, at, originX, originY, contentW);
-        Send(CompositorCommand.Caret(field + 1, place.X, place.Y, place.Z, _now));
+        Vector3 place = Marks.CaretPlace(layout, at, originX, originY, contentW);
+        Send(CompositorCommand.Caret(field + 1, place.X, place.Y, place.Z, Now));
         _dropCaret = field;
     }
 
@@ -603,7 +603,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        _now = now;
+        Now = now;
         // Only this container moves: at its end the rest of a step doesn't go on to the page around it.
         Send(CompositorCommand.ScrollWithin(scroller + 1, 0, depth * AutoScrollSpeed * dt, now));
         return true;

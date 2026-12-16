@@ -49,7 +49,7 @@ public class WebSemanticsTests
     // The first frame sends every element with its role, name, value and state; after that each change sends only
     // what changed, and actions from the DOM (a click, a focus, typing, a value set) reach the app as the desktop
     // bridges' do. A frame where nothing changed sends nothing and, measured under NativeAOT, allocates nothing.
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task TheTreeIsMirroredAndOnlyChangesAreSent()
     {
         var bridge = new FakeWebBridge { MirrorsSemantics = true };

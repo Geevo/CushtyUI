@@ -123,12 +123,8 @@ internal struct Node
     public bool Banded;             // a long field sends the lines near what's shown, BandTop to BandBottom
     public bool BandStale;          // scrolled past them: sent again at the next layout
     public float BandTop, BandBottom;
-    public int SpellHash;           // the squiggles sent on this text's visual (0: none)
-    public IReadOnlyList<TextMark>? TextMarks; // a field's marks, drawn as squiggles in their kinds' colours
-    public IReadOnlyList<TextMatch>? TextMatches; // a field's find matches, highlighted behind its text
-    public int CurrentMatch;                      // the one the find is on, drawn twice; -1 for none
-    public int MarkHash, SentMarkHash; // the marks and their colours, and those sent (0: none)
-    public int MatchHash;           // the find highlights sent on this text's visual (0: none)
+    public TextLayout? TextLayout;  // its text as shaped and laid out, null for none
+    public MarkSet? Marks;          // what is marked on its text, null for nothing: Marks keeps it
     public int FindKey;             // a document: the matches and blocks its highlights were last sent for
     // a document: the current match last scrolled into view (its find version and start)
     public long FindShown;
@@ -251,8 +247,6 @@ internal struct Node
     public TextDecoration Decoration;
     public bool Selectable;
     public bool HasSelectAll, HasCopy; // OnSelectAll(), OnCopy() on a Selectable() element
-    public int SelA, SelB;          // the part of the text selection in this text node
-    public bool SelMore;            // the selection runs on past its end (a sliver shows the break)
     public uint SelStamp;
     public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
     public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed

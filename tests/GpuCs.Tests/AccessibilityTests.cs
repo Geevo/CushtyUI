@@ -192,7 +192,7 @@ public class AccessibilityTests
     /// the bridge costs the app thread nothing, on changes as on idle frames. (With one listening, a change costs
     /// about 2.4 KB to build and diff the view of this screen; idle frames stay at 0 B.)
     /// </summary>
-    [Test, NotInParallel("atspi")] // AtSpiCheck.py finds the app by process, so one app on the bus at a time
+    [Test, NotInParallel] // allocation counters
     public async Task ABridgeWithNoListenersAllocatesNothingPerFrame()
     {
         if (!OperatingSystem.IsLinux())

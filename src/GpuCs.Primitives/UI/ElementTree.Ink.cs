@@ -231,7 +231,7 @@ public sealed partial class ElementTree<TMsg>
         {
             ref LayoutGlyph glyph = ref _placed[i];
             int ink = inked ? InkAt(index, editor!, glyph.Cluster) : -1;
-            Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, _now, ink));
+            Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now, ink));
         }
 
         int pinned = 0;
@@ -254,7 +254,7 @@ public sealed partial class ElementTree<TMsg>
             // Held still across: the text scrolling under them is clipped halfway across the gap, so a caret at a
             // line's start still shows.
             var held = new Vector4(pinned, box.X - (NumberGap / 2), 0, 0);
-            Send(CompositorCommand.Set(index + 1, VisualProperty.PinnedGlyphs, held, _now));
+            Send(CompositorCommand.Set(index + 1, VisualProperty.PinnedGlyphs, held, Now));
             node.SentPinned = pinned;
         }
     }
@@ -269,7 +269,7 @@ public sealed partial class ElementTree<TMsg>
             int digit = number % 10;
             number /= 10;
             x -= _digitAdvances[digit];
-            Send(CompositorCommand.Glyph(index + 1, _digitGlyphs[digit], x, baseline, _now, ink));
+            Send(CompositorCommand.Glyph(index + 1, _digitGlyphs[digit], x, baseline, Now, ink));
         }
 
         return digits;
