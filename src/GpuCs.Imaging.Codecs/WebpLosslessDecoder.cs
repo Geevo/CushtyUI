@@ -1331,29 +1331,102 @@ internal ref struct WebpLosslessDecoder
         }
     }
 
-    // Each pixel's green is an index into the palette; with few colours several indices share a pixel.
     private static uint[] UndoPalette(Transform transform, uint[] pixels, int height)
     {
         int width = transform.Width;
-        int packedWidth = Subsampled(width, transform.Bits);
-        int bitsAnIndex = 8 >> transform.Bits;
-        int perPixel = 1 << transform.Bits;
-        uint mask = (1u << bitsAnIndex) - 1;
         uint[] expanded = ArrayPool<uint>.Shared.Rent(checked(width * height));
-        uint[] palette = transform.Data!;
-        int shift = transform.Bits;
+        ExpandIndices(transform, pixels, height, transform.Data.AsSpan(0, transform.DataLength), expanded);
+        return expanded;
+    }
+
+    // Each pixel's green is an index into the palette; with few colours several indices share a pixel, and a
+    // table of what each of the 256 values of green stands for gives them all at once.
+    private static void ExpandIndices(
+        Transform transform, uint[] pixels, int height, ReadOnlySpan<uint> palette, Span<uint> expanded)
+    {
+        int width = transform.Width;
+        int bits = transform.Bits;
+        int packedWidth = Subsampled(width, bits);
+        int bitsAnIndex = 8 >> bits;
+        int perPixel = 1 << bits;
+        uint mask = (1u << bitsAnIndex) - 1;
+        Span<uint> table = stackalloc uint[256 * 8];
+        bool tabled = bits > 0 && packedWidth * height > 256;
+        if (tabled)
+        {
+            for (int packed = 0; packed < 256; packed++)
+            {
+                for (int index = 0; index < perPixel; index++)
+                {
+                    table[(packed * perPixel) + index] = palette[(int)((packed >> (index * bitsAnIndex)) & mask)];
+                }
+            }
+        }
+
         for (int y = 0; y < height; y++)
         {
             ReadOnlySpan<uint> source = pixels.AsSpan(y * packedWidth, packedWidth);
-            Span<uint> destination = expanded.AsSpan(y * width, width);
-            for (int x = 0; x < destination.Length; x++)
+            Span<uint> destination = expanded.Slice(y * width, width);
+            int x = 0;
+            if (tabled)
             {
-                uint packed = (source[x >> shift] >> 8) & 0xFF;
+                int whole = width >> bits;
+                switch (bits)
+                {
+                    case 1:
+                        ExpandTwo(source[..whole], table, destination);
+                        break;
+
+                    case 2:
+                        ExpandFour(source[..whole], table, destination);
+                        break;
+
+                    default:
+                        ExpandEight(source[..whole], table, destination);
+                        break;
+                }
+
+                x = whole << bits;
+            }
+
+            for (; x < destination.Length; x++)
+            {
+                uint packed = (source[x >> bits] >> 8) & 0xFF;
                 uint index = (packed >> ((x & (perPixel - 1)) * bitsAnIndex)) & mask;
                 destination[x] = palette[(int)index];
             }
         }
+    }
 
-        return expanded;
+    private static void ExpandTwo(ReadOnlySpan<uint> source, ReadOnlySpan<uint> table, Span<uint> destination)
+    {
+        ReadOnlySpan<ulong> pairs = MemoryMarshal.Cast<uint, ulong>(table);
+        Span<ulong> to = MemoryMarshal.Cast<uint, ulong>(destination)[..source.Length];
+        for (int index = 0; index < to.Length; index++)
+        {
+            to[index] = pairs[(int)(source[index] >> 8) & 0xFF];
+        }
+    }
+
+    private static void ExpandFour(ReadOnlySpan<uint> source, ReadOnlySpan<uint> table, Span<uint> destination)
+    {
+        ReadOnlySpan<Vector128<uint>> fours = MemoryMarshal.Cast<uint, Vector128<uint>>(table);
+        Span<Vector128<uint>> to = MemoryMarshal.Cast<uint, Vector128<uint>>(destination)[..source.Length];
+        for (int index = 0; index < to.Length; index++)
+        {
+            to[index] = fours[(int)(source[index] >> 8) & 0xFF];
+        }
+    }
+
+    private static void ExpandEight(ReadOnlySpan<uint> source, ReadOnlySpan<uint> table, Span<uint> destination)
+    {
+        ReadOnlySpan<Vector128<uint>> fours = MemoryMarshal.Cast<uint, Vector128<uint>>(table);
+        Span<Vector128<uint>> to = MemoryMarshal.Cast<uint, Vector128<uint>>(destination)[..(source.Length * 2)];
+        for (int index = 0; index < source.Length; index++)
+        {
+            int packed = (int)(source[index] >> 8) & 0xFF;
+            to[2 * index] = fours[2 * packed];
+            to[(2 * index) + 1] = fours[(2 * packed) + 1];
+        }
     }
 }
