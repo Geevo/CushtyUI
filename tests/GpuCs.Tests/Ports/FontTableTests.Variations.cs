@@ -580,7 +580,13 @@ public partial class FontTableTests
         int refusedGlyphs = 0;
         var outline = new FontGlyphOutline();
         var oracleOutline = new OracleOutline();
-        foreach (Font font in VariableFonts.Value.Where(font => font.Name is "bahnschrift.ttf" or "SitkaVF.ttf"))
+        Font[] damagedFonts = [.. VariableFonts.Value.Where(font => font.Name is "bahnschrift.ttf" or "SitkaVF.ttf")];
+        if (damagedFonts.Length == 0)
+        {
+            Skip.Test("no Bahnschrift or Sitka to damage");
+        }
+
+        foreach (Font font in damagedFonts)
         {
             for (int copy = 0; copy < 300; copy++)
             {
