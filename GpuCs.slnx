@@ -15,6 +15,7 @@
     <Project Path="src/GpuCs.Platform/GpuCs.Platform.csproj" />
     <Project Path="src/GpuCs.Imaging.Codecs/GpuCs.Imaging.Codecs.csproj" />
     <Project Path="src/GpuCs.Text.Unicode/GpuCs.Text.Unicode.csproj" />
+    <Project Path="src/GpuCs.DesktopBus/GpuCs.DesktopBus.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GpuCs.Analyzers.Tests/GpuCs.Analyzers.Tests.csproj" />

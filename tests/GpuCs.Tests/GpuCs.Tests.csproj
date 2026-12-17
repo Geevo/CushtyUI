@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Imaging.Codecs\GpuCs.Imaging.Codecs.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Text.Unicode\GpuCs.Text.Unicode.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.DesktopBus\GpuCs.DesktopBus.csproj" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>

@@ -7,5 +7,5 @@ using System.Runtime.InteropServices;
 
 // Windows' own DLLs (user32, uiautomationcore and the rest) load from System32 only: not from the app's folder, the
 // current directory or PATH, where a planted copy of one not on Windows' known list would be taken first. On Linux it
-// only stops a library (libdbus, for AT-SPI) being looked for beside the assembly, and the system loader finds it.
+// only stops a library (libc, for AT-SPI's socket) being looked for beside the assembly; the system loader finds it.
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
