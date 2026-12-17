@@ -223,8 +223,8 @@ public class SpellingTests
         await Assert.That(First("ofice")).IsEqualTo("office");
     }
 
-    // Windows keeps its dictionaries in its spelling service, not as Hunspell files, so a chat app's composer underlined
-    // nothing there. A language with no file is checked by the service, a check allocating nothing.
+    // Windows keeps its dictionaries in its spelling service, not as Hunspell files, so a chat app's composer
+    // underlined nothing there. A language with no file is checked by the service, a check allocating nothing.
     [Test, NotInParallel] // allocation counters
     public async Task OnWindowsALanguageWithNoDictionaryFileIsCheckedByTheSystem()
     {

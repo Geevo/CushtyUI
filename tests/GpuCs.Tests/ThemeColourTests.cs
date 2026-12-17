@@ -2,8 +2,8 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// Porting a chat app, its faint text, code accent and diff fills had no place in a Theme, so each was a helper picking a
-// light or dark constant by IsDark, which Theme.Follow and a third theme couldn't carry; the Gallery picked its tints
+// Porting a chat app, its faint text, code accent and diff fills had no place in a Theme, so each was a helper picking
+// a light or dark constant by IsDark, which Theme.Follow and a third theme couldn't carry; the Gallery picked its tints
 // by hand the same way in 57 places. A theme carries an app's own colours, tints a colour by one rule and has a well.
 public class ThemeColourTests
 {

@@ -221,7 +221,7 @@ public class ListBoxTests
         await Assert.That(host.Find("Threads").Bounds.Bottom).IsEqualTo(host.Find("Thread 2").Bounds.Bottom);
     }
 
-    // A tab strip that gives a selected item its own fill: written after Fill, PreserveSelectionFill(false) lost it
+    // A tab strip gives a selected item its own fill: written after Fill, PreserveSelectionFill(false) lost it
     // and the row kept the selection colour with no warning. The fill set while the selection fill was kept applies
     // once it's turned off, in either order.
     [Test]

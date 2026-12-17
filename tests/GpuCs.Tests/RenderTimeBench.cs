@@ -4,9 +4,9 @@ using GpuCs.Text.FreeType;
 
 namespace GpuCs.Tests;
 
-// The syntax trial's measure: each Gallery page rendered again and again, the app's own Render timed. Run with
-// GPUCS_SYNTAX_BENCH set to the file to write; otherwise it does nothing.
-public class SyntaxTrialBench
+// What a page's Render costs: each Gallery page rendered again and again, the app's own Render timed. Run with
+// GPUCS_RENDER_BENCH set to the file to write; otherwise it does nothing.
+public class RenderTimeBench
 {
     private const int WarmUp = 300;
     private const int Measured = 2000;
@@ -14,7 +14,7 @@ public class SyntaxTrialBench
     [Test]
     public async Task RenderEachGalleryPage()
     {
-        string? output = Environment.GetEnvironmentVariable("GPUCS_SYNTAX_BENCH");
+        string? output = Environment.GetEnvironmentVariable("GPUCS_RENDER_BENCH");
         if (output == null)
         {
             return;

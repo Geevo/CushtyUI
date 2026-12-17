@@ -57,7 +57,8 @@ public class FontLibraryTests
     }
 
     // An app's code face, IBM Plex Mono with a Medium for its bold, was found only when renamed -Bold (found porting
-    // the app). The app names its monospace bold now; here a proportional face, so its advances tell which face was used.
+    // the app). The app names its monospace bold now; here a proportional face, so its advances tell which face was
+    // used.
     [Test]
     public async Task AnAppNamesItsMonospaceBold()
     {

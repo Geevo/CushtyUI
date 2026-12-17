@@ -784,8 +784,8 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Loaded)).IsEqualTo("badge.png logo.png");
     }
 
-    // A chat app draws its code blocks on a fill close to the page's, outlined, and wraps their long lines as a terminal
-    // does; a block was always unoutlined and scrolled sideways. CodeBorder outlines it and WrapCode wraps it.
+    // A chat app draws its code blocks on a fill close to the page's, outlined, and wraps their long lines as a
+    // terminal does; a block was always unoutlined and scrolled sideways. CodeBorder outlines it and WrapCode wraps it.
     [Test]
     public async Task ACodeBlockCanBeOutlinedAndWrapItsLines()
     {

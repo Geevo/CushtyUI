@@ -343,9 +343,9 @@ public class NoticesTests
         await Assert.That(Has(host, "Message sent.", Role.Notification)).IsFalse();
     }
 
-    // An editor showing its errors as toasts, and at the bottom right they covered its status bar: pinned to the top right
-    // under its title bar and toolbar, the stack grows down from there, the newest last, F6 reaching it and the oldest
-    // going out of view past three as at the bottom.
+    // An editor shows its errors as toasts, and at the bottom right they covered its status bar: pinned to the top
+    // right under its title bar and toolbar, the stack grows down from there, the newest last, F6 reaching it and the
+    // oldest going out of view past three as at the bottom.
     [Test]
     public async Task AToastStackPinnedToTheTopRightGrowsDownUnderItsInset()
     {

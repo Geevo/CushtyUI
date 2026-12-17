@@ -266,8 +266,8 @@ public class ContextMenuAndShortcutTests
         }
     }
 
-    // A middle click on a row (a chat app opens a session in the background so) runs its OnMiddleClick, not its OnClick,
-    // and a disabled row's doesn't run.
+    // A middle click on a row (a chat app opens a session in the background so) runs its OnMiddleClick, not its
+    // OnClick, and a disabled row's doesn't run.
     [Test]
     public async Task AMiddleClickRunsTheRowsOwnMessage()
     {
