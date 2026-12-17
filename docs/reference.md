@@ -1,0 +1,1432 @@
+# gpu-cs reference
+
+A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
+SDL3 handles windows and input. gpu-cs draws with D3D11 itself on Windows, and through SDL3's GPU API (`SDL_GPU`: Vulkan on Linux & Android, Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
+Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
+
+![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
+
+## The element API
+
+```csharp
+public sealed partial class Counter : ComponentApp
+{
+    private bool _on;
+
+    protected override void Render()
+    {
+        Root.Pad(24).Gap(12);
+        using (Row().Height(60).Pad(12).Fill(Colors.Surface).HoverFill(Colors.Hover).Radius(14))
+        {
+            Box().Decorative().Size(36).Fill(Colors.Accent).Radius(9);
+            Spacer();
+            Justify knob = _on ? Justify.End : Justify.Start;          // the knob springs: layout moved it
+            using (Row(label: "Dark panels")
+                .Width(56).Height(30).Pad(3).Justify(knob)
+                .Pill()
+                .OnClick(SwitchCommand))
+            {
+                Box().Decorative().Size(24).Fill(ColorF.White).Pill();
+            }
+        }
+    }
+
+    [Command]
+    private void Switch() => _on = !_on;
+}
+```
+
+`Render` describes the whole UI into a reused arena of structs. The retained tree reconciles it by id,
+re-lays out only dirty nodes, and sends only the properties that changed. Motion then runs on the render thread. A
+`HoverFill` shows while the pointer is anywhere in its element, over the switch inside the row too, as CSS's
+`:hover` does, and so do `HoverTextColor` and `HoverBorder`; `PressedFill` and `PressedTextColor` while it's held,
+and `DragOverFill` and `DragOverBorder` while a drag is over a drop target. Each is sent to the render thread when
+the state changes, so none re-runs `Render`.
+
+### How the API fits together
+
+- **Views, state, and commands (`ComponentApp` & `ComponentView`).** Every view follows one predictable shape: **State** (plain
+  C# fields and control state objects) → **`Render()`** (pure description of UI from state) → **`[Command]`**
+  methods (the only place state mutates). Both `ComponentApp` (window root) and `ComponentView` (reusable widgets,
+  panels, pages) inherit `UiApp` / `UiView` and expose both the core primitives and the built-in widgets (`Row`,
+  `Column`, `Text`, `Button`, `Card`, `Table`, `Colors`, `Below`, `Shortcut`, `Divider`, ...) directly as `protected`
+  methods with zero runtime overhead (`AggressiveInlining`) — no `ui.` prefix and no `Ui<Command>` parameter
+  threading. Apps building a custom design system on `GpuCs.Primitives` alone can inherit `UiApp` / `UiView` directly.
+  Compose child views with `Show(_sidebar)`, share look presets via extension
+  methods on `Element` (aliased to `Element<Command>` by `GpuCs.App.targets`, as `Container` is to
+  `Container<Command>`), and wire clicks with `[Command]`
+  methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
+  one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`, `SetClipboard(text)`,
+  `OpenWindow(...)`, `ShowFileDialog(...)`, and `Context` for the rest. A command is a struct holding the
+  view, a delegate made once and the value, so a click allocates nothing. The window renders again after every
+  command by itself; call `Invalidate()` only when state changes somewhere else (a method called from
+  outside). A timer is asked for in a render, as an element is described: `At(_next, StepCommand)` runs a command
+  when the clock reaches a time, `RenderAt(time)` renders then, `RenderNextFrame()` renders at the next frame.
+- **Nested bodies.** Use `using (Row().Gap(12)) { ... }` and `using (Column().Pad(12)) { ... }` to describe
+  children. Builders such as `Row`, `Column`, and `Card` open as they are made and return a `Container`, which the
+  `using` closes; `Box`, `Text` and `Button` add a leaf, an `Element`, which goes in no `using`: one round it
+  doesn't compile. A container takes every setting an element does and is one where an element is asked for.
+  GPUCS009 catches a container made with no `using` to close it.
+  What an element is goes in the call: its own content
+  (label/text, state, command) and its `id:`, `role:` and `label:`. How it's laid out, looks and acts chains
+  after it, layout first, then look, then input: `Row(id: id).Width(200).PadX(12).PadY(8).Fill(Colors.Surface)
+  .OnClick(OpenCommand)`. Padding is `.Pad(12)` on every side, then `.PadX()` (left and right), `.PadY()` (top and
+  bottom), `.PadTop()`, `.PadBottom()`, `.PadLeft()` and `.PadRight()`, each changing only its sides:
+  `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`. A column stretches its children across, except a button, which keeps
+  its own width at the column's start: `.FillWidth()` or `.SelfStretch()` widens it, and `.NaturalWidth()` keeps
+  any other element at its width.
+  Zero-cost shorthands keep chains crisp for a fixed value (`.ItemsCenter/Start/End()`,
+  `.SelfStart/Center/End/Stretch()`, `.ScrollY/X/Both()`, `.BorderTop/Bottom/Left/Right()`, `.Muted()`, `.Pill()`,
+  `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
+  `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);
+  a value worked out from state takes the long form
+  (`.AlignItems(align)`). A setting that may be absent stays in the chain: each setter takes
+  its value as nullable too and does nothing for null (`.TextColor(invalid ? Colors.Error : null)`,
+  `.OnClick(row.Open)` with a `Command?`), and each that takes nothing takes a bool too (`.Center(centred)`,
+  `.Scrollbars(overflows)`). A virtual list walks the rows on screen in its using,
+  `foreach (int row in list.RowsOnScreen)`.
+- **Controls that keep their own value need no command**: `Slider(_volume)`, `Select(_role, options)`,
+  `Split(_split)`, `NumberField(_count)`, `DateField(_from)`, `ColorField(_tint)` and the text fields
+  write into their state and the window renders again. Give one a command to run code of your own when it changes.
+  `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
+  `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
+  it holds, and with nothing to clear leaves it, unless the page binds Escape.
+- **People and sidebars.** `Avatar("Ada Lovelace", color, size: 36)` is a person's initials in a circle of their
+  colour, readable at 4.5:1 whatever the colour, `AvatarLook.Soft` a pale tint for lists; it is an image named for
+  the person, so beside the name written out make it `.Decorative()`. A sidebar is `Tabs(TabLook.Sidebar)` with a
+  `Tab` a page, `Tab("Inbox", selected, PickCommand(0), inboxIcon, count: unread)` its count at the end, and
+  `TabLook.Rail` the same narrowed to its icons, each named in `.Tooltip(name)`: one Tab stop, Up and Down moving.
+  An editor's open documents are `Tab(doc.Name, selected, SelectCommand(i), CloseCommand(i), unsaved: doc.Dirty)`,
+  a close button after the name (shown on the selected tab and under the pointer, named "Close" and the name), a dot
+  in its place while unsaved, and a middle click closing too; `.Draggable(id, DragAxis.Horizontal)` on each and
+  `.OnDrop(MoveCommand)` on the strip lets them be put in another order.
+- **Apps with messages of their own.** `UiApp<TMsg>` takes any struct as its message and an
+  `Update(ui, msg)` that applies it, `record struct Msg(Act Action, int Id = 0)` being the usual shape; `UiApp`
+  is `UiApp<Command>`, whose `Update` runs the command. Both draw the same; llms.txt and the examples here use commands.
+- **Work on other threads.** `Post(command)` is safe from any thread and wakes the window without allocating: a
+  server's stream read on a task of its own posts each event so, and isn't counted as the app's work, so a headless
+  `settle` doesn't wait on it (`wait "Reply" 5` waits for what it brings). `Started(ui)` runs once before the first
+  render as a command does, so the first load awaits there, not in the constructor (GPUCS014).
+  `Run(async () => await Fetch(), result => LoadedCommand, e => FailedCommand)` runs the work on the thread pool
+  and runs the command on the app thread.
+- **An `await` in a command carries on on the app thread**, and the window renders again after it:
+  `[Command] async void Refresh() { _loading = true; _files = await LoadAsync(); _loading = false; }`. So never
+  wait on a task on the app thread (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`): its await waits for the
+  thread the wait holds and the window hangs (GPUCS015); await it. Only change the page's state there; a field set from another thread is a race nothing reports. Two searches in
+  flight can answer in either order: a headless host given `ShuffleSeed` (or `GPUCS_HEADLESS_SHUFFLE=random`)
+  runs what's waiting in an order the seed picks and prints the seed, so a page that shows a stale answer is
+  caught; keep a count of what was asked and drop an answer that isn't the newest.
+- **Window settings live on the app**: `Theme`, `ReducedMotion` and `ReducedTransparency`. Set them before
+  the window opens (`new MyApp { Theme = Theme.Dark }`) or in a command; the theme follows the OS's light or dark
+  (`Theme.System`) unless set, and the window is filled with its `Background` without a `Fill`. `Colors` in `Render()` (on both `UiApp`
+  and `UiView`) is the resolved theme to read colours from (`Colors.Background`, `Colors.Surface`, `Colors.AccentFill`,
+  `Colors.SuccessFill`, `Colors.ErrorFill`, ...). A colour as a soft fill is `Colors.Tint(colour, alpha)`, the
+  alpha on light and 1.75 times it on dark, and a faint neutral one `Colors.Well`. An app's own colours ride on each
+  of its themes, `Theme.Follow(Theme.Light with { AppColors = MyColors.Light }, ...)`, read as
+  `Colors.App<MyColors>()`. Counters for benches and tests are in `app.RenderStats`.
+- **The system's reduced motion and text size apply by themselves**: on Linux from the settings portal
+  (`reduced-motion`, GNOME's `enable-animations` and `text-scaling-factor`, which KDE's portal answers too), on
+  Windows from Animation effects and Text size, read again as a window is activated. Every text's size is the
+  page's times the system's (`TextScale`, 0.5 to 3), and the system asking for less motion holds
+  `ReducedMotion` on whatever the app set. They're read off the app's thread and followed as they change; headless,
+  `textscale 1.5` and `motion reduced` play the system (`HeadlessOptions.TextScale`, `host.SetSystemPreferences`).
+- **Motion is on by default, one rule for every element.** What moves or changes size springs on the theme's
+  spring, colours fade, what comes in fades in and what goes fades out where it was, rows of a virtual list
+  included, and a theme change fades. What comes into a row or column with something after it grows into the
+  room made for it, uncovered as it grows, and what goes shrinks out of it, so an expanded section is never drawn
+  under what moves aside for it. An element inherits this from its parent: `.Snap()` places it and what
+  is inside it at once, and `.Animate(spring)` picks another spring or brings motion back inside a `Snap()`.
+  `Motion = MotionMode.Off` on the app leaves only `.Animate` parts moving, and `ReducedMotion` snaps
+  everything. Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
+  `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
+  scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and
+  buckets it opens room in spring.
+- **Glass is liquid.** `.Glass()` shows what is behind an element, blurred and bent at its rim, and `.Liquid()`
+  runs its children together like drops. A control on glass shows its selection as a droplet (a
+  `Segmented`'s, or `Tabs(TabLook.Droplet)`'s; `Tabs` has an underline by default) that thins as it stretches
+  to the next and lands with a wobble, and any slider's knob turns into a clear droplet while it is held.
+  With reduced transparency each is solid.
+- **Ids.** An element is known by the line that made it, and among elements from one line (a loop) by which
+  one it is, so a part shown or hidden above it doesn't move it and most elements need no id. Give one to
+  - a loop's rows that can be added, removed or moved, so each keeps its focus, typed text and motion
+    (`id: order.Id`; GPUCS004 and `check` ask for it);
+  - anything found by name: `id: "label"` with `LabelledBy("label")`, `Focus("email")`, `ScrollTo("list", y)`;
+  - one element made on two lines (an `if` and its `else`) that should stay one rather than be made again;
+  - what a helper makes when it's called more than once in one parent and an earlier call comes and goes.
+  Ids are per parent, so `id: 1` in two different rows doesn't clash.
+- **Visible text, accessible names, and ids.** A text button gets its accessible name from its text. Give an
+  icon-only button a `label:`. Add an `id:` when code needs to find an element or a dynamic row needs a stable
+  identity. A `Field` can supply both the visible label and the name of the input inside it.
+
+  ```csharp
+  Button("Save", SaveCommand);
+  Button(Icons.Close, DismissCommand, label: "Dismiss");
+
+  using (Field("Email address"))
+  {
+      TextField(_email, "name@example.com", id: "email");  // Focus("email") uses this id
+  }
+  ```
+
+- **Controls are label-first** so UI copy reads straight down the left edge:
+  `Checkbox("Wrap", _wrap, ToggleWrapCommand)`, `Switch("Dark", _on, SwitchCommand)`,
+  `Radio("Large", i == _size, PickSizeCommand(i))`, `Tab("Inbox", i == _tab, PickTabCommand(i))`,
+  `Button("Save", SaveCommand, ButtonKind.Primary)` (`Standard`, `Primary`, `Destructive`, `Link`, or `Ghost`).
+  (No-text `Checkbox`/`Switch`/`Radio` overloads also exist when named via `label:`.)
+  - On/off and pick-one controls take a `bool` you own: they run the command and it changes the bool.
+  - Controls that change continuously or keep more than a bool (`Slider`, `Select`, `TextField`) take a
+    state object you keep in a field (`SliderState`, `SelectState`, `TextEditor`). They write the new value
+    into it as the user drags or types, then run the command if there is one, which can just read it.
+- **Sharing a line.** `Grow()`, `Share()`, and `Shrink()` use the parent's main axis: width in a `Row` and height
+  in a `Column`. `FillWidth()` always asks for width, such as when a heading should span a column.
+
+  ```csharp
+  using (Row().Width(300).Gap(8))
+  {
+      Text("ID").Grow();
+      Text("Description").Grow();  // wider: each label starts at its own width and gets half the spare room
+  }
+
+  using (Row().Width(300).Gap(8))
+  {
+      Text("ID").Share();
+      Text("Description").Share();  // both are 146 px wide: the row splits 292 px by weight
+  }
+  ```
+
+  In a row, `.Width(200).Shrink().MinWidth(120)` starts at 200 px and can give up space down to 120 px when siblings
+  need room. In a column, use `.Height()` and `.MinHeight()` for the corresponding behavior. Growth and shares
+  need space along that axis. A column that sizes to its contents keeps each child's natural height. A
+  `Scroll()` box given no size takes the room it's given; with `Shrink()` it fits its content until its parent runs
+  out of room and scrolls past that, its content's size across a row too. A `ListBox` is one: it fits its rows,
+  and scrolls when given a height they don't fit.
+- **Text built each render.** `Text($"{n} items")` writes into the frame's own buffer and allocates
+  nothing, and so does a control taking one text: `MenuItem($"Add {word} to the dictionary", LearnCommand)`,
+  `DialogTitle($"Save {name}?")`, `Avatar($"{first} {last}", tone)`, and a name, `.Label($"More options for {name}")`
+  (as `label:` it's a string first: chain it). Elsewhere `Format($"...")` gives the same as a
+  span: a `? :` choosing between texts, a local, `Confirm`'s title and text, a helper's return
+  (`ReadOnlySpan<char> Activity() => Format($"{shells} shells")`), held until the next render. A `string` built with `$""` and passed
+  anywhere else allocates on every render. A hole is formatted into the text itself when its value is a number, a
+  date, an enum, a `bool` or text; a record, a tuple or a struct with no `ToString` of its own makes a string, and
+  GPUCS001 says so.
+- **Opacity fades the whole element.** `.Opacity(0.5f)` (and a disabled control's dimming) fades an element and
+  everything in it as one picture, as CSS's `opacity` does: a faded card's fill doesn't show through its text.
+  Where the parts don't overlap that is drawn part by part at no cost; where they do, the element is drawn into
+  a layer, about 6 µs of GPU a layer on an RTX 5080. A group holding glass fades part by part.
+- **Popups.** A popup you describe yourself (a menu, a custom dropdown) exists while you describe it: keep an
+  `_open` flag, describe the popup when it is set, and clear it in its `.OnDismiss()` command. `Select` and
+  tooltips manage their own popups.
+- **Positions.** `Absolute(x, y)` places an element in its parent, out of the flow. `HitTest(false)` lets the pointer through an element and what's in it to what's under, as CSS's
+  `pointer-events: none`: a shade, a badge or a glow drawn over a control, still drawn and read. `At(x, y)` places a popup at
+  a point in the window (a context menu at the pointer). `BoundsOf(id)` in a command reads where an element
+  was laid out, in the window.
+- **Your own controls** use what the built-ins use (the slider and the splitter are built this way):
+  - `.Focusable()` and `.TabIndex(n)` (positive first, negative skipped by Tab); `.Focusable(false)` keeps even a
+    box with `OnClick` out of the focus, no Tab stop and not focused by a press, as a click handler on a web nav; `.TabGroup()` on a container makes
+    the indices inside it count among themselves, the group taking its place in the page's order as one stop;
+  - `.OnKey(Keys.Enter, OpenCommand)`, `.OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`: one key and its
+    command while it or anything inside has the focus, innermost first; a key it doesn't bind goes on to the
+    elements around it, and a null command binds nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`).
+    `Keys.Enter` is the keypad's too. On a one-line field, a bound Escape, Up, Down or Enter is the page's, and an
+    unbound Escape leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
+    modifiers or the repeat itself, passed on when the command sets `Handled = false` (Tab never comes here);
+  - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as
+    `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs);
+  - `.OnDrag(PointerDrag, command)`: Down, Move (once a frame) and Up with the point, the travel and
+    `Cancelled` (Escape, the window losing the pointer, or the element going, disabled or under a modal), the
+    element holding the pointer meanwhile; `.OnPointerMove`, `.OnWheel`, `.OnDoubleClick`,
+    `.Cursor(PointerCursor.Grab)`;
+  - `.OnStep(StepState, command)`: arrows, Page keys, Home and End as steps, from screen readers too;
+  - `.Value`, `.ValueText`, `.Checked`, `.Expanded`, `.Selected` and `.Role` for screen readers
+    (`Role.Document` for a viewer's text or bytes, read as content rather than controls; the landmarks a screen
+    reader jumps between on a container, `Column(role: Role.Main)`, `Navigation`, `Region` and `Complementary`
+    named with `label:`, and `Article` for a message in a `Log`);
+  - `.Control(ControlState, command)`: a timer (`Due`, `OnTimer`), the pointer or the focus coming inside (`OnInside`)
+    and a click on one of its parts (`.ClickPart(2)` on a button in it, `OnClick(2)`), for a control that keeps its own
+    time, as the toasts do; and keys before its text has them (`OnKey`), the focus going (`OnFocus`), a part held down
+    (`OnPress`, `Held`, `OnRelease`) and a value set by a screen reader (`OnSetValue`), as the number field does;
+  - `.ControlPopup()` on a `Popup` the control opens and closes itself (`OnOpened`, `OnDismiss`), with the keys its own
+    meanwhile and `FocusPart(3)` to move through it, and `.OnClick()` for a click only the control hears: a date field;
+    for one that finds as it's typed in, as a combo box does, `OnTyping`, `OnEdited`, `OnPressOutside`, and
+    `RevealRow(row)` in its virtual list; and `OnUnusedKey` for the keys a page may want first, as a dropdown's
+    arrows;
+  - `.Control<T>()` for one with nothing an app would keep, its state the window's own, and `.ClickPart()` for parts
+    numbered as they come: a menu, which opens what the pointer rests on (`OnHover`, `HoveredPart`, `ClickOn(part)`)
+    and goes along its items (`PartAfter`, `FocusPart`, `FocusLetter`);
+  - `RowsState` for a list of rows over the app's data, most of them not built: one Tab stop, the arrows and pages
+    (`RowForKey`, `MoveToRow`), a press with the cell it was on (`OnRowPress`), typing to find a row (`RowTyped`), a box
+    drawn over them (`OnBox`) and how far down they're shown (`OnRowsShown`), to ask for more; with `.PinCells(1)` on a
+    row for columns that stay as it scrolls sideways, `.FollowSideways()` on what holds their titles, and `DraggedPart`,
+    `OnDrop` and `WidestCell` to move a column and fit it, as a table does;
+  - `DocumentState` for a text of several paragraphs edited as one, its text and how it's edited the app's:
+    `Column().Edits(script, ChangedCommand)`, with `Paragraph().ShowsBlock(line)` for each, has the caret, the
+    selection, the pointer and the keys every text has; `OnKey` is for its own, such as undo, `LinkAt` and `OnFollow`
+    for links, and `HighlightAt` for what a search found, as the rich text editor does;
+  - `.OverWindow(16).Pin(Align.End, Align.End)`: laid over the window in the corner its pin names, and
+    `.FocusKey(new KeyChord(Keys.F6))`: the key moves the focus in, and back;
+  - `.Layout(LayoutState)`: the control places its children itself, in `OnLayout`, as a split does;
+  - `.Tag(object)`, read by what's made inside from `CurrentUi.Parent.Tag`; `.OnClose(...)`, to add to or reorder
+    (`.MoveAfter`) what the page put in it; `.MainPart()` on the child its id focuses (a `TextField` takes the
+    box's name, keys, `OnChange` and `Error`, and the box its ring), `.NamesParent()` on the one whose words name it.
+
+  Each state class can be subclassed: override `OnDrag`, `OnKey` or `OnStep` to handle the event where it
+  happens and return false to run no command.
+
+Text, clipping and scrolling (from the Inbox sample):
+
+```csharp
+Text(Paragraph).Wrap().LineHeight(1.4f);           // wraps at whatever width layout gives it
+Text($"Clicked {_count} times");                   // interpolation formats into the arena: no string allocated
+using (Column().Grow().Gap(2).ScrollY())           // scrolling clips
+{
+    for (int i = 0; i < _subjects.Length; i++)
+    {
+        using (Row(id: i).Height(40).Gap(12).OnClick(SelectCommand(i)))
+        {
+            Text($"#{i + 1}").Width(56).TextAlign(TextAlign.End);
+            Text(_senders[i]).Width(84).Bold();
+            Text(_subjects[i]).Grow().Ellipsis();
+        }
+    }
+}
+```
+
+A label is re-shaped only when its characters or style change; a new arranged width only re-breaks its lines.
+Wheel and trackpad deltas become one `ScrollBy` command each. Nested scroll containers chain: the inner one
+scrolls to its end, then the outer one takes over. A run of wheel events less than 0.5 s apart stays on the
+scroller its first one moved while the pointer is in it, so a fling down a page goes past a list or an `OnWheel`
+element that comes under the pointer; after a rest, or over another scroller, it starts where the pointer is.
+The render thread springs the offset and culls
+off-screen rows, and the app is not re-run while it scrolls; hover still follows the row under a still
+pointer. Tab and Shift+Tab move focus through clickable elements and draw a focus
+ring; Enter or Space activates the focused element, and focus scrolls it into view. The ring is drawn once a key
+has moved the focus, as Windows' focus cues: Tab where it moves it, the arrows, Home, End and the page keys outside a
+text field, F6, F10, Alt and the Menu key (`Keys.IsNavigation`). A click, typing, a shortcut or an editor's own Tab
+hides it or leaves it hidden, and what the app or a dialog focuses then shows none until such a key. The focused element can keep Tab by binding it,
+`.OnKey(Keys.Tab, IndentCommand)` and `.OnKey(Keys.Tab, KeyModifiers.Shift, OutdentCommand)` on an editor: a
+keyboard trap, so give a key that unbinds it (`tabMoves ? null : IndentCommand`), as Ctrl+M does in VS Code.
+
+Large lists and text fields:
+
+```csharp
+private readonly TextEditor _search = new(32);         // app state: text, caret, selection, undo
+
+TextField(_search, "Search senders…");       // re-shaped only when its text changes
+using (Container list = Column().Grow().Scrollbars().Virtualize(_matchCount, 40))
+{
+    foreach (int r in list.RowsOnScreen)                 // only the visible rows plus overscan
+    {
+        Text(Sender(_matches[r]), id: r).Height(40);
+    }
+}
+```
+
+A long column that is one part of a page scrolling as a whole (a heading, 700 models, more settings below) describes
+only its rows near the view: `foreach (int model in models.RowsNearView(_modelKeys))` inside the column's `using`,
+one key a row so a row's height stays with it as rows come and go, the rows above and below standing as space as tall
+as they were laid out. A virtual list's narrow rows sit where its `ItemsCenter()` or `ItemsEnd()` puts them, as a
+column's do.
+
+The app re-renders a virtualised list only when scrolling moves it across a page of rows; the render
+thread scrolls, draws the scrollbars and blinks the caret. Moving the caret or changing the selection
+never re-runs the app. A command reads where a scroller is with `ScrollOffsetOf("id")` (a `Scroll()` box, a
+`Virtualize` list, a table by its own id) and puts it back with `ScrollTo("id", y)`, as a file manager's Back
+returns to the rows as they were scrolled. `ScrollRangeOf("id")` is how far it goes, and `.OnScroll(Msg)` on the
+scroller runs a message as it moves, however it moved (the wheel, its bar, keys, following new lines to its end), so
+a chat shows "jump to latest" once it has left its end and `ScrollTo("chat", float.MaxValue)` goes back. A child
+marked `.Sticky()` is held at its scroller's top as the content scrolls under it, until its parent's end pushes it
+on: a group's header, held with what's in it. `.Sticky(top: 40)` holds one 40 px down, under a search row held
+above it. A scrollbar is thin and stays so; a theme with
+`ScrollbarHoverThickness = 10` has it widen towards the content under the pointer, on a spring, and take a press as
+far in as it's drawn, and `ScrollbarHover` lights it there. A bar lies over the content; `Scrollbars(gutter: true)`
+(code, a document) keeps a strip for it, so the content is laid out and clipped short of the bar. A single-line field is as an `<input>`: it clips its text, and what it
+holds doesn't widen it past the room it is given (its least width is 0), so a long text scrolls in the field.
+
+Controls:
+
+```csharp
+private readonly SliderState _volume = new(0, 100, value: 40, step: 1);   // app state, like a TextEditor
+
+Checkbox("Wrap long lines", _wrap, ToggleWrapCommand);
+Switch("Dark panels", _dark, ToggleDarkCommand);
+Slider(_volume).Grow();                             // sets _volume.Value; no command needed
+Button("Save", SaveCommand, ButtonKind.Primary);    // Standard, Primary, Destructive, Link or Ghost
+using (RadioGroup(label: "Size"))
+{
+    for (int i = 0; i < Sizes.Length; i++)
+    {
+        Radio(Sizes[i], i == _size, PickSizeCommand(i), id: i);
+    }
+}
+Button(Icons.Back, "Orders", BackCommand);          // an icon before the text; Icons has the stock ones
+using (ListBox(label: "Orders"))                    // one Tab stop: Up, Down, Home, End move and select
+{
+    for (int i = 0; i < _orders.Count; i++)
+    {
+        using (ListItem(i == _selected, PickOrderCommand(i), id: _orders[i].Id))
+        {
+            Text(_orders[i].Customer);
+        }
+    }
+}
+using (Row().Tooltip("Font used by the editor").OnClick(OpenFontCommand))
+{
+    Text(Fonts[_font]);
+    if (_fontOpen)                                       // a popup is described only while it is open
+    {
+        using (Popup().OnDismiss(CloseFontCommand))
+        {
+            for (int i = 0; i < Fonts.Length; i++)
+            {
+                Text(Fonts[i], id: i).OnClick(PickFontCommand(i));
+            }
+        }
+    }
+}
+```
+
+A popup is anchored to the element it is described in. It is placed after layout, below it by default
+(`Popup(PopupPlacement.Left)` and so on for other sides), and kept in the window. `UiApp` adds the
+tooltip bubble itself, below its element with its left edge where the pointer rested, as a browser's title, so a
+wide row's isn't far off at the row's left edge; on an element taller than 48 px it goes just below the pointer. A
+picture goes in it with `.TooltipImage(_thumb)`, fitted in a 160 px square (`.TooltipImage(_thumb, 120)` for
+another), a `.Tooltip("cat.png")` beside it its caption: an image file's thumbnail in a file list, the image an
+`ImageSource` the app keeps. An app's own timers are asked for in its renders
+(`At`, `RenderAt`, `RenderNextFrame`); `NextTimer` is sealed so that tooltip timing can share it, and a timer's
+command runs as a click's does, an `await` in it coming back on the app's thread with the window rendering after it.
+
+Images and disabled controls:
+
+```csharp
+private readonly ImageSource _photo = ImageSource.Load("photo.jpg");       // decodes on a worker; keep it in a field
+private readonly ImageSource _logo = ImageSource.Load("logo@2x.png", density: 2);
+
+Image(_photo, label: "Harbour at dusk").Width(300).Radius(12);        // height follows the aspect ratio
+Image(_photo, label: "Thumbnail").Width(120).Height(80).Fit(ImageFit.Cover); // Contain (default), Cover, Fill, None
+Image(_logo).Decorative();                                                   // decorative: no name needed
+Button("Save", SaveCommand).Disabled(!_dirty);                               // no clicks, focus or AT actions; dimmed
+using (Column().Disabled(_busy)) { /* the whole group is off */ }
+Checkbox("Reviewed", task.Done, ToggleCommand(task.Id)).ReadOnly();              // no input, not dimmed; read-only
+```
+
+An image measures as an empty box until it has decoded, then the window lays out again by itself. A file
+that is missing or isn't an image draws nothing; `_photo.Error` says why and the dump shows `failed`.
+
+Context menus and shortcuts:
+
+```csharp
+Button("Save", SaveCommand).Shortcut(Keys.S, KeyModifiers.Ctrl);             // Ctrl+S sends the click
+Shortcut(Keys.N, KeyModifiers.Ctrl, NewCommand);                             // no element needed
+
+using (Row(id: i).OnClick(OpenCommand(i)).OnContextMenu(MenuCommand(i)))
+{
+    Text(_subjects[i]);
+    if (_menuFor == i)                                    // right click, Menu key or Shift+F10 ran Menu(i)
+    {
+        using (ContextMenu().OnDismiss(CloseMenuCommand))   // at the pointer or the focus
+        {
+            Text("Archive").OnClick(ArchiveCommand(i)).Shortcut(Keys.E);   // only while it is open
+            Text("Delete").OnClick(DeleteCommand(i)).Shortcut(Keys.Delete);
+        }
+    }
+}
+```
+
+A press outside a context menu closes it and goes on to what it's on, so a right click on another row opens
+that row's menu and a left click opens the row, each in one click; a press outside a menu beside its opener (a
+menu button's, a menu bar's) only closes it.
+
+A shortcut fires once per press, never from a disabled element, and a focused text field keeps its keys
+(only chords with Ctrl, Alt or Meta, or F-keys, get past it). The dump shows `shortcut=Ctrl+S` and the
+screen reader gets it as the action's key binding.
+
+Menu bars, dialogs and segmented controls:
+
+```csharp
+using (MenuBar())                                                     // F10 focuses it; arrows move along it
+{
+    using (MenuTitle("File", _menu == 0, ToggleMenuCommand(0)))
+    {
+        if (_menu == 0)
+        {
+            using (Menu().OnDismiss(CloseMenuCommand))
+            {
+                var save = new KeyChord(Keys.S, KeyModifiers.Ctrl);
+                MenuItem("Save", SaveCommand, save, _saveIcon);       // a VectorPath; "Ctrl+S" at the right
+                MenuCheck("Wrap", _wrap, ToggleWrapCommand);          // its label lines up with Save's
+                MenuSeparator();
+                using (SubMenu("Theme", _sub, ToggleSubCommand))      // opens on a rest
+                {
+                    if (_sub)
+                    {
+                        using (Menu(PopupPlacement.Right).OnDismiss(ToggleSubCommand))
+                        {
+                            MenuItem("Dark", ToggleDarkCommand);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+Shortcut(Keys.S, KeyModifiers.Ctrl, SaveCommand);                     // for when the menu is closed
+
+using (MenuButton(_agent, _picking, TogglePickerCommand))              // a label and a chevron; a picker
+{
+    if (_picking)
+    {
+        using (Menu(PopupPlacement.Above).OnDismiss(TogglePickerCommand))
+        {
+            MenuItem("Build", AgentCommand(0));
+        }
+    }
+}
+
+using (Segmented(label: "View"))                                      // one Tab stop; a pill slides to the pick
+{
+    for (int view = 0; view < Views.Length; view++)
+    {
+        Segment(Views[view], _view == view, PickViewCommand(view), id: view);
+    }
+}
+
+if (_asking)                                                          // modal: a scrim blocks the window behind
+{
+    Confirm("Discard changes?", "They will be lost.", "Discard", DiscardCommand, CancelCommand,
+        ButtonKind.Destructive);                                      // destructive: Cancel is the default
+}
+```
+
+`Dialog()` is the general form: a card over a scrim, with `OnDismiss` for Escape and `.Default()` on the
+button Enter presses. A screen reader hears it named by its `label:`, or else by the `DialogTitle(...)` inside it.
+Opening it focuses its first line field, or else the default button, and closing it gives
+the focus back, to what opened the menu when a menu's item opened it. Escape in a field inside a dialog closes the dialog. Outside a dialog, `.Default()` marks the
+button Enter presses in its window while no dialog or popup is open: the OK of a window used as a dialog.
+`MessageBox(title, text, ok)` is the one-button helper. A key moving the focus in a menu or a list clears
+the hover of what the pointer rests on until the pointer moves, so only what Enter takes is lit. Screen readers get a menu bar, menus, check menu
+items, a dialog or alert named by its title, and the default button.
+
+Splitters, trees and tables:
+
+```csharp
+readonly SplitState _split = new(position: 260, minFirst: 160, minSecond: 320);
+readonly TreeState _folders = new();
+readonly TableState _table = new(new TableColumn("Name", 280), new TableColumn("Size", 110, Align: TextAlign.End));
+
+using (Split(_split, SplitMovedCommand))                              // a divider between the two panes
+{
+    TreeView(_folders, _rows, _rowCount, TreeChangedCommand);         // _rows: the open folders, flattened
+    using (Container table = Table(_table, _files.Length, TableChangedCommand))
+    {
+        foreach (int r in table.RowsOnScreen)                         // only the rows near the viewport
+        {
+            using (TableRow(_table, r))
+            {
+                Text(_files[r].Name);                                 // one element per column
+                Text(_files[r].Size);
+            }
+        }
+    }
+}
+
+[Command]
+private void TreeChanged()                                            // what the user asked for
+{
+    if (_folders.Action is TreeAction.Expand or TreeAction.Collapse) { /* open it, flatten again */ }
+}
+
+[Command]
+private void TableChanged()
+{
+    if (_table.Action == TableAction.Sort) { /* sort by _table.SortColumn, SortDescending */ }
+}
+```
+
+The app keeps its data; the tree and table keep the selection, the column widths and the sort shown, and
+say in `Action` and `Target` what a command is about. The divider drags and takes the arrow keys. The tree
+is one Tab stop: arrows move, Right opens or steps in, Left closes or steps out, typing finds a row. The
+table selects with Ctrl and Shift as a file manager does (Ctrl+Shift+click adding the range to what is selected, a
+double click opening its row whatever is held), and with a box dragged from a row (anywhere but a
+control in it) or from under the rows, which scrolls them at their edge and adds to the selection with Ctrl
+(`TableState.SelectionBox`, on by default; a row the app drags itself keeps its drag, so drag files out from the
+name cell). `TableState.Boxing` is true while a box is held, and letting it go sends a `Select` with it false, so
+work a row's focus starts (a preview) can wait for the row the box ends on. An app that sets `TableState.FocusRow`
+(a folder opened, its first row chosen) moves the keyboard focus there with it. It sorts by a title's click and
+resizes by a title's edge, a double click on the edge fitting the column to its title and the cells of the rows built
+(`TableAction.Resize`), or with `TableState.EdgeDoubleClick = EdgeDoubleClick.Reset` putting back the width it
+was made with. With `TableState.MovableColumns` set, a title dragged sideways moves its column, the cells
+following it while it's held, and sends `TableAction.MoveColumn`; the app still describes each row's cells in the
+order of the columns, and `TableState.ColumnOrder` (and `MoveColumn(column, place)`) says where each is shown. With
+`ScrollSideways`, `TableState.PinnedAtStart` and `PinnedAtEnd` hold that many columns at each side as the rest
+scroll under them, as a spreadsheet's frozen columns. `TableState.Striped` lays `Theme.Stripe` over every other
+row, and `TableState.Density` (`Compact`, `Standard`, `Large`) sets the rows' height, 24, 28 or 40 px, with the
+header's height and the cells' padding following it. With `TableState.CellSelection` it chooses cells, as a
+spreadsheet does: a click picks the cell under it, Left and Right move across the columns in the order they're shown
+and Up and Down along the rows, and the chosen cell (`FocusRow`, `FocusColumn`) is filled and has the focus ring
+round it in place of its row; one row is selected, the cell's. For a list read a page at a time, set
+`TableState.MoreToLoad`: when the rows on screen come within `LoadAhead` (20) of the last, the table sends
+`TableAction.LoadMore` once for that count, with `Loading` set and a row with a spinner after the last; the app
+fetches the next rows, raises the count and sets `Loading` false, and `MoreToLoad` false when there are no more.
+A sortable title's tooltip says "Sort by Name", or its `TableColumn.Tooltip` (`""` for none). Space selects
+the focused row alone, or toggles it with Ctrl or with `TableState.SpaceToggles` set. With `TableState.TypeAhead` set, letters typed choose the row they name,
+looking from the row after the focused one, and a row out of view is scrolled to the middle. Screen readers get a separator with a value, a tree
+of items with levels, and a table of rows and cells with column headers.
+
+Toasts, banners, expanders, combo boxes and chips:
+
+```csharp
+readonly ToastState _toasts = new();
+readonly ComboState _country = new();                              // new(mustMatch: true): only a suggestion
+readonly ChipState _to = new();
+readonly List<string> _countries = [], _people = [];               // the app's suggestions for the typed text
+
+if (_offline)
+{
+    Banner(NoticeKind.Warning, "You're offline.", HideBannerCommand);
+}
+if (_syncFailed)
+{
+    using (BannerWithContent(NoticeKind.Error, "Sync failed.", HideBannerCommand))
+    {
+        Button("Retry", RetrySyncCommand);
+    }
+}
+using (Expander("Advanced", _advanced, ToggleAdvancedCommand))
+{
+    Checkbox("Use a proxy", _proxy, ToggleProxyCommand);
+}
+ComboBox(_country, _countries, CountryCommand, "Country", label: "Country").Width(260);
+ChipField(_to, _people, ToCommand, "Name or address", label: "To").Width(420);
+Toasts(_toasts, ToastCommand);                                        // last: a stack in the window's corner
+
+[Command]
+private void Country()
+{
+    if (_country.Event == ComboEvent.Edited) { /* filter _countries for _country.Editor.Text */ }
+}
+
+[Command]
+private void SendMail() => _undo = _toasts.Show("Message sent.", NoticeKind.Success, "Undo");
+
+[Command]
+private void ToastChanged()
+{
+    if (_toasts.Event == ToastEvent.Action && _toasts.Target == _undo) { /* put it back */ }
+}
+```
+
+Toasts time out, but not while hovered or focused; F6 reaches them, and errors stay. They stack in the bottom right
+corner, newest last, or where a chained `Pin` says: `Toasts(_toasts, ToastCommand).Pin(Align.End, Align.Start, 0,
+96)` stacks them down from the top right, under 96 px of title bar and toolbar. Banners and toasts are
+read as a status or a notification (an alert for errors) and announced without taking the focus. Use `Banner`
+for a standalone message and `BannerWithContent` in a `using` block for actions or custom content. To supply
+the banner's own words, omit `text:` and put a `Paragraph` first in the block. Its words name the banner and take
+the room the actions leave. An expander's
+body springs open and shut; `Accordion()` holds several. The combo box and chip field keep the focus in
+their text while Down, Up and Enter work the list (`descriptions:` puts what each suggestion is for beside it,
+4480m with "4480 MB (DVD)", as a datalist's labels do); chips wrap onto more lines as the box fills, and
+`.WrapItems()` does the same for any row, each line placed by its `Justify` as CSS's `flex-wrap` does.
+
+A command palette, as an editor's Ctrl+Shift+P: a search near the window's top and the commands it finds, best
+first, their matching letters bold, each with its group and shortcut.
+
+```csharp
+readonly PaletteState _palette = new();
+readonly PaletteCommand<Command>[] _commands;                      // made once: the palette keeps the list
+
+_commands = [new("Bold", ToggleBoldCommand, "Format", new KeyChord(Keys.B, KeyModifiers.Ctrl)),
+             new("Paper: Sepia", PaperCommand(1), "View", Keywords: "background")];
+
+Shortcut(Keys.P, KeyModifiers.Ctrl | KeyModifiers.Shift, OpenPaletteCommand);
+CommandPalette(_palette, _commands, ClosePaletteCommand, "Search commands");   // nothing while closed
+// Its look, each left out as it is: new PaletteStyle { Width = 680, RowHeight = 32, FieldRule = Colors.Border }.
+// Theme.KeyCaps draws shortcuts as a cap a key, here, in menus and in tooltips (which name an element's Shortcut).
+// Listing files or headings rather than commands, it says so (each left out says commands):
+// words: new PaletteWords { Name = "Files", Search = "Search files", NoMatches = "No files match" }.
+
+[Command]
+private void OpenPalette() => _palette.Open();
+
+[Command]
+private void ClosePalette() => _palette.Close();                  // Escape or a press outside
+```
+
+The text keeps the focus while Up and Down move through the list, and Enter or a click takes a command: the
+palette closes and sends its `Run`. A command is found by its name's letters in order, the whole query at a
+word's start first, then its `Keywords` and `Group` after every name. With nothing typed, the five taken lately
+come first, "recently used". `PaletteState.Score(text, query)` is the ranking, for a search of the app's own.
+
+A rich-text editor:
+
+```csharp
+readonly RichTextState _body = RichTextState.FromHtml(draft);      // app-owned, like a TextEditor
+
+RichTextEditor(_body, BodyCommand, LinkCommand, style, "Message", label: "Message").Grow();
+using (Row().KeepsFocus())                                         // presses here leave the caret in the body
+{
+    bool bold = _body.MarkState(RichMark.Bold) == RichMarkState.On;
+    Text("B").OnClick(BoldCommand).Checked(bold);
+}
+
+[Command]
+private void Bold() => _body.ToggleMark(RichMark.Bold);
+
+[Command]
+private void Link()
+{
+    if (_body.LinkAction == RichLinkAction.Edit) { /* Ctrl+K: ask for an address, then */ _body.SetLink(address); }
+}
+
+[Command]
+private void Send() => Send(_body.ToHtml(), _body.ToPlainText());
+```
+
+The document is paragraphs, headings at six levels, rules, bullet, numbered and task items with levels, quotes
+and code blocks, with bold, italic, underline, strikethrough, inline code and links. It is kept flat, so typing allocates nothing. Enter splits
+a block and leaves an empty list item; Shift+Enter breaks the line; Backspace joins, outdents or leaves the
+list; Tab and Shift+Tab indent only in a list. Copy puts HTML beside plain text on the clipboard, and paste
+takes HTML first (Ctrl+Shift+V takes plain text). Screen readers get the text's attributes and its links.
+`Markdown(document)` shows a `MarkdownDocument` read-only; `Markdown(document, LinkCommand)` makes each link
+a Tab stop that a click or Enter follows, its address in `document.LinkClicked` (`RichText(state, link)` and
+`MarkdownTable(table, link)` do the same). `Markdown(document, codeBlocks: DrawBlock)` offers each fenced code block
+to the page first: `bool DrawBlock(MarkdownPart part)` draws in its place with the usual calls (a diagram for a
+`mermaid` block, from whichever library or layout the app picks, or its own) and returns true, or returns false,
+having drawn nothing, to show it as code, as every block is without it. Keep the method in a field
+(`_drawBlock = DrawBlock`) so a render doesn't make a delegate. Headings read as headings with their level, lists as lists of items
+by depth and a quote as a block quote. `document.LoadImage = address => ...` gives the document its images (the
+image, or null for its text): a paragraph of only images, a logo or a row of badges, is drawn as them, each its own
+size up to the text's width, and one inside a link follows it; an image's text, amid text or not loaded, is a link to
+its address. Reference links and images,
+`[text][label]`, `[text][]`, `[label]` and `![text][label]`, take their address from a `[label]: address` line,
+which isn't drawn. HTML in the Markdown is read as a forge reads it:
+`<a href>` is a link, `<img src alt>` an image, `<b>`, `<i>`, `<code>`, `<kbd>` and `<br>` mark the text, a
+`<script>` or `<style>` goes with what it holds, `align` on a `<p>`, `<div>` or `<h1>` to `<h6>` that starts a
+paragraph aligns it (`<h1>` making it a heading), `width` and `height` on an `<img>` size it, any other tag goes leaving its text, and a `<` starting no tag
+(`a < b`) is text.
+
+A reply that streams in is parsed with the document before it, `MarkdownDocument.Parse(text, previous: reply,
+streaming: true)`: the blocks before the change are kept as they were, so a step costs what changed rather than the
+whole text, and what the end leaves half made (`**bold`, a code span, a link's address, a fence or a table's header)
+shows as if made; the finished text is parsed once more without `streaming`. The previous document is given up to the
+new one. A document of more than 48 blocks in a scroller draws those near what the scroller shows, the rest standing as
+space as tall as they were laid out; every block above the view has been laid out, so nothing being read moves as
+blocks below it are.
+
+A text field colours stretches of its text, a code editor's highlighting, and a multiline one numbers its lines in a
+gutter at its left, the caret's line in the accent colour. Each run names its colour by number, a token's kind, so a
+theme change needs no new runs; the field colours its own glyphs by the character each came from, so wrapped, scrolled
+and right-to-left text keeps its colours. It draws a wavy line under each of its marks too, what a compiler or a
+linter found, in its kind's colour from the theme. Read the runs and marks again when the text changes:
+
+```csharp
+TextField(_code, label: "Code")
+    .Font(FontId.Monospace)
+    .TextColors(_runs, kinds)     // _runs: StyledRun(start, length, look); kinds[look] its colour
+    .TextMarks(_marks)            // _marks: TextMark(start, length, NoticeKind.Error), Warning, Info...
+    .TextMatches(_found, _at)     // _found: TextMatch(start, length) a search found; _at the current one
+    .LineNumbers()
+    .Wrap(_wordWrap);             // false: long lines scroll across, the numbers staying at the left
+```
+
+The Gallery's Fields page fills `_runs` from `CodeTokenizer` and `kinds` from `CodeColors.For(Colors)`. `.ReadOnly()`
+on the field makes it a code viewer: it is still focused, selected, copied from (without its numbers) and scrolled,
+but typing, pasting, cutting, deleting, undo and a drop change nothing, and it draws no caret;
+`_code.SetText(...)` still sets it.
+A find box beside a field finds the matches itself and gives them to `TextMatches`, highlighted behind the text in the
+theme's `Match` colour, the current one twice as strong; selecting the current one (`_code.Select(start, end)`) shows
+it too, since a field's selection stays, paler, while the focus is in the find box, as an editor's does.
+
+A long document in a field stays quick: an edit shapes again only the paragraphs it touched, and a field of more than
+10,000 glyphs sends only the lines within a screen of what's shown, sending more as it's scrolled. A typed letter in a
+20,000-line (1 MB) field takes about 28 ms.
+
+Spellchecking:
+
+```csharp
+var checker = new SpellChecker();                                  // the session's language; or ("en_GB", "de_DE")
+checker.LearnedWordsFile = Path.Combine(configDir, "words");       // Add to dictionary writes here
+_ = checker.LoadAsync();                                           // off the app thread; squiggles follow
+Spelling = checker;                                                // on the app (UiApp)
+
+TextField(_subject).Spellcheck();
+RichTextEditor(_body, BodyCommand, LinkCommand).Spellcheck(_prefs.Spelling).OnContextMenu(ContextCommand);
+
+[Command]                                    // the right-click menu: a right press puts the caret on the word first
+private void Context() => _wrong = _body.SpellingAt(_body.Caret);       // the word, where it is, its suggestions
+
+[Command]
+private void Suggestion(int pick) => _body.ReplaceSpelling(_wrong!.Value, _wrong.Value.Suggestions[pick]); // one undo
+
+[Command]
+private void Learn() => _checker.Learn(_wrong!.Value.Word);           // every field drops the squiggle
+```
+
+`SpellChecker` reads the Hunspell dictionaries the desktop already has (`/usr/share/hunspell`), or ones an app
+ships, in C# with no native library. On Windows, which keeps none, a language with no dictionary file is checked by
+Windows' own spelling service, the languages Settings › Language has installed, with no allocation a word. It agrees with libhunspell on every word tried. Only the words an edit
+touches are checked again; the word being typed is left alone until the caret leaves it; words with digits,
+addresses, paths, code names and code are skipped. Misspelled words get a wavy line in the theme's `SpellError`
+colour and read as `invalid:spelling` to screen readers. `ISpellChecker` lets a platform's own checker stand in.
+
+Drag and drop:
+
+```csharp
+for (int i = 0; i < items.Count; i++)
+{
+    Command drop = DropOnCommand(i);
+    ColorF fill = IsDragOver(drop) ? Colors.Accent : Colors.Surface;  // highlight the row under the drag
+    Text(names[i], id: items[i]).Fill(fill).OnClick(OpenCommand(i))   // a press that doesn't move still clicks
+        .Draggable(items[i])                                          // the payload: the app's own id
+        .OnDrop(drop);
+}
+if (Drag.Active && !Drag.External)                                    // follows the pointer, never hit
+{
+    using (DragPreview().Width(Drag.SourceSize.X).Height(Drag.SourceSize.Y).Opacity(0.85f))
+    {
+        Text(names[(int)Drag.Payload]);
+    }
+}
+Box().Width(200).Height(100).OnFileDrop(AttachCommand);               // files or text from other apps
+OnFileDrag(enter: ShowHintCommand, leave: HideHintCommand);           // such a drag coming into the window and going
+Dialog(label: "Add files").OnFileDrop(AddCommand);                    // a dialog takes them on its scrim too
+
+[Command]                                                            // Drag still describes the drop
+private void DropOn(int row) => Move((int)Drag.Payload, Drag.InUpperHalf ? row : row + 1);
+
+[Command]
+private void Attach()
+{
+    foreach (string path in Drag.Files)
+    {
+        Attach(path);
+    }
+}
+
+[Command]                                                            // on a text field: where in its text it landed
+private void DropIntoNotes()
+{
+    _notes.MoveTo(Drag.TextIndex);
+    _notes.Insert(Drag.Text);
+}
+```
+
+Dragging near the top or bottom of a scroll view scrolls it. Escape or a release outside every target
+cancels, and disabled elements are neither sources nor targets. The dump shows `draggable` and `drop`.
+
+Files and text go out to other apps too, as a file manager drags files: while an `OnDrag` is held, its command
+hands the press to the system, which draws the drag until the release. The element's drag hears a release given up
+(`Cancelled`), the app hears nothing more of that press, and the ended command comes, on the app's thread, with
+what the target did:
+
+```csharp
+[Command]
+private void DragName(int row)
+{
+    if (_nameDrag.Phase == DragPhase.Move && _nameDrag.Travel >= 6)
+    {
+        DragOutData files = DragOutData.FromFiles(_paths[row]) with
+        {
+            Actions = DragOutActions.Copy | DragOutActions.Move,      // the target picks; Copy alone by default
+        };
+        DragOut(files, DraggedOutCommand);                             // false where the platform can't
+    }
+}
+
+[Command]
+private void DraggedOut()
+{
+    if (DragOutAnswer == DragOutResult.Moved)                         // Copied, Moved or Cancelled
+    {
+        Refresh();
+    }
+}
+```
+
+Files go as `text/uri-list` and, as `file://` addresses, as text too; `DragOutData.FromText` carries text alone.
+It works on Wayland and X11; Windows and macOS return false for now, and the system draws no picture of what's
+dragged. `CanDragOut`, in a render or a command, says whether a drag out can begin before any files are
+prepared for one. Headless, a drag out is recorded in `host.WindowControls.DragsOut`, and `End(result)`
+ends it; `host.WindowControls.CanDragOut = false` tries a system with none.
+
+Windows and file dialogs:
+
+```csharp
+[Command]                  // another window running its own app, on the same app thread
+private void OpenSettings() =>
+    OpenWindow(new SettingsApp(this), new WindowOptions { Title = "Settings", Width = 300, Height = 200 });
+
+[Command]                  // modal: this window takes no input until it closes
+private void AskDelete() =>
+    OpenWindow(new ConfirmApp(), new WindowOptions { Title = "Delete?", Modal = true });
+
+[Command]
+private void OpenFiles()
+{
+    var dialog = new FileDialog
+    {
+        Kind = FileDialogKind.Open,
+        AllowMany = true,
+        Filters = [new FileFilter("Images", "png;jpg")],
+    };
+    ShowFileDialog(dialog, OpenedCommand);
+}
+
+[Command]
+private void Opened()
+{
+    foreach (string path in FileDialogAnswer.Paths)  // empty if cancelled
+    {
+        Load(path);
+    }
+}
+
+[Command]
+internal void Applied() { }
+
+// in SettingsApp, talk to the main window's app
+[Command]
+private void Apply()
+{
+    main.Post(main.AppliedCommand);   // delivered after this batch
+    CloseWindow();
+}
+```
+
+A window's title can follow the page: `WindowTitle(folder.Name)` in a render renames it, in its title bar, the task
+switcher and for a screen reader, and a render that doesn't call it gives it back its `Title`. A mouse's side buttons
+come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's Back and Forward keys do, so
+`Shortcut(Keys.BrowserBack, KeyModifiers.None, BackCommand)` takes both, a focused text field too.
+
+Closing a window asks its app (`OnCloseRequested`) and closes its children; closing the main window quits.
+
+Shadows, gradients and icons:
+
+```csharp
+static readonly VectorPath Check = VectorPath.Parse("M4 12l5 5L20 6").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
+
+ColorF from = done ? Green : White;
+ColorF to = done ? Teal : Grey;
+var shadow = new BoxShadow(0, done ? 12 : 2, done ? 28 : 6, new ColorF(0, 0, 0, 0.3f));   // x, y, blur, colour (spread)
+using (Row(label: "Done").Pad(16).Radius(12).Shadow(shadow).Animate(SpringSpec.Smooth).OnClick(DoneCommand)
+    .LinearGradient(from, to, 135))                                  // CSS angle
+{
+    Icon(Check).Size(24).TextColor(done ? ColorF.White : Green);
+}
+Box().Size(90).Radius(45).RadialGradient(ColorF.White, Green);
+```
+
+`VectorPath.Parse` takes SVG path data in a 24-unit view box by default (or any `RectF`), with
+`FillRule.EvenOdd` if needed; `PathBuilder` builds one in code, and `VectorPath.Circle` and `VectorPath.Rect` are
+SVG's `<circle>` and `<rect>`. Icons are drawn in the text colour. An icon of several shapes in colours of its own, a
+file-kind icon or an SVG of filled shapes, is `VectorPath.Layered(24, new IconLayer(sheet, paper), new IconLayer(front,
+Gradient: new IconGradient(from, to, light, dark)))`, still one `Icon`; make it once, in a field.
+
+Rich and selectable text:
+
+```csharp
+using (Column().Gap(8).Selectable())                       // the text inside can be selected and copied
+{
+    using (Paragraph().Wrap())                             // spans shaped, ordered and broken as one text
+    {
+        Span("Read the ");
+        Span("release notes").TextColor(LinkBlue).OnClick(OpenNotesCommand).Underline();   // an inline link
+        Span(" before you ");
+        Span("upgrade").Bold().Italic();
+        Span($" to {_version}.").FontSize(12);
+    }
+    Text("A label below it, in the same selection");
+}
+```
+
+A span starts with the paragraph's font, size and colour and can change any of them, plus underline and
+strikethrough. `Span("[1]").Superscript()` and `Span("2").Subscript()` set it at three quarters of its size, a third
+of it up or a fifth down, as HTML's `sup` and `sub`, and the line makes room. `Text("Installation").HeadingLevel(2)`
+makes text a heading at a level, as `h2`, that a screen reader names and moves between. Each span is its own element: its colour animates, and with `OnClick` it is hovered, focused
+and hit only in its own pieces of each line. Selecting text (drag, double-click a word, triple-click a
+paragraph, Shift+click, Shift+arrows, Ctrl+A, Ctrl+C) never re-runs the app. One selection runs through the
+outermost `Selectable()`, so a paragraph that is `Selectable()` itself in a `Selectable()` reader still selects
+on into the next. A click on a link or a control
+still goes to it, and a press in the text focuses the `Focusable()` view around it, if any. A press on a button or
+anything else outside the text that takes a click, or anywhere in a menu, leaves the selection as it is, so a menu's
+Copy reads it; a press on anything else outside the text clears it. Text that is `Role.Decoration` (a list's number,
+a menu's shortcut) is drawn, not read, and isn't selected, as a browser's `::marker`.
+On Linux a finished selection, here or in a field or rich editor (not a password field), is
+offered as the primary selection, and a middle click in a field or rich editor pastes it at the click, as other
+Linux apps do. On Windows a middle click over anything that scrolls scrolls it with the pointer, as Windows apps do: a
+mark shows where it was pressed, and the farther the pointer goes from it the faster it scrolls that way, until a click,
+a key or the wheel (or, held while moved, until it's let go). `MiddleClickScrolls` on the app turns it on or off. A
+document that shows only the lines on screen takes Ctrl+A and Ctrl+C itself:
+`.Selectable().OnSelectAll(SelectAllCommand).OnCopy(CopyCommand)` sends those for the keys in its text, in place of
+selecting what's shown and copying it.
+
+A paragraph of thousands of spans, such as highlighted code, is given as data: a `StyledText` holds the text and
+its runs, each `StyledRun(start, length, look)` naming its look by number, and `Paragraph(text, looks)` draws
+each run with `looks[look]`, a `SpanLook` of colour, bold, italic, underline and strikethrough read from the theme
+each render. Make the `StyledText` when the text or its highlighting changes and give the same one each render:
+the paragraph keeps the spans it made from it, so a render costs nothing for them, and a new text, a look changed
+or a theme switch makes them again.
+
+Transforms and grid:
+
+```csharp
+using (Grid().Gap(12).Columns(Track.Px(160), Track.Auto, Track.Fr(1)).Rows(Track.Auto, Track.Fr(1)))
+{
+    Text("Wide header").Cell(0, 0, columnSpan: 3);                    // 0-based column and row, then spans
+    foreach (var card in _cards)                                      // the rest fill the next free cells
+    {
+        using (Column(id: card.Id)
+            .Pad(12)
+            .Fill(White).Radius(10).Animate(SpringSpec.Smooth)
+            .OnClick(ToggleCommand(card.Id))
+            .Rotate(card.Open ? 0 : -6).Scale(card.Open ? 1.1f : 1))  // drawn turned and grown; layout unchanged
+        {
+            Text(card.Title);
+        }
+    }
+}
+```
+
+`.Translate(x, y)`, `.Scale(s)`, `.Rotate(degrees)` and `.TransformOrigin(fx, fy)` work like CSS `transform`:
+the element keeps its place in the layout, and everything inside it is drawn, hit and selected through the
+transform. With `.Animate` they spring on the render thread. `Columns(3)` is three `Track.Fr(1)` columns; a
+child without `.Cell` takes the next free cell row by row, and `.CellSpan(columns, rows)` spans without a place.
+
+## The app's id and icon
+
+```csharp
+DesktopHost.Run(new Viewer(), new DesktopOptions
+{
+    Title = "Viewer",
+    AppId = "org.example.Viewer",                    // matches org.example.Viewer.desktop
+    Icon = File.ReadAllBytes("viewer.svg"),          // PNG, SVG or any image the decoder reads
+});
+```
+
+`AppId` is each window's app_id on Wayland and WM_CLASS on X11: the desktop matches it to the app's `.desktop`
+file for its name and icon in the task bar and groups its windows by it; without it, it's the executable's name.
+`Icon` is drawn in the title bar, the task bar and the window switcher of every window the app opens, an SVG at
+`IconSize` px square (128 by default), other images at their own size. On Wayland the icon needs a compositor
+with xdg-toplevel-icon (KWin has it); where there's none, the `.desktop` file's icon is shown.
+A custom frame shows it too: under Breeze, `WindowButtons(TitleBarSide.Start)` puts it where KWin puts its
+menu button (ButtonsOnLeft's `M`, first by default), and a click on it opens the window menu below it. libadwaita
+and Windows 11 title bars show no icon, and nor does a custom frame under them.
+
+## Where the window opens, and opening it where it was
+
+```csharp
+WindowBounds saved = settings.Bounds;                // what the app kept from last time
+DesktopHost.Run(new Viewer(), new DesktopOptions
+{
+    Width = saved.Width,
+    Height = saved.Height,
+    X = saved.X,                                     // null: where the system puts it
+    Y = saved.Y,
+    Maximized = settings.Maximized,
+});
+
+public override void OnClosed(UiContext ui)
+{
+    settings.Bounds = ui.RestoredBounds;             // the bounds it restores to, maximized or not
+    settings.Maximized = ui.IsMaximized;
+}
+```
+
+`Maximized` opens the window maximized, `Width` and `Height` then the size it goes back to when restored. `X` and
+`Y` place its top-left in screen coordinates; Wayland places every window itself, so there they're ignored and
+`RestoredBounds` gives no position. `RestoredBounds` is the window's own bounds, size in logical px, while it is
+neither maximized, minimized nor full screen, and the last of those it had otherwise. `WindowOptions` takes the
+same for another window, and `HeadlessOptions` for a headless one.
+
+## A title bar of the app's own
+
+`Frame = WindowFrame.Custom` in `DesktopOptions` (or `WindowOptions` for another window) opens the window with
+no frame from the system, and the page draws its title bar:
+
+```csharp
+using (TitleBar())                             // drags, double click maximises, right click opens the window menu
+{
+    WindowButtons(TitleBarSide.Start);         // the buttons the desktop puts on the left, if any
+    Text("Notes").Grow().PadX(12);
+    Button("Share", ShareCommand);             // anything clickable in the bar keeps its click
+    WindowButtons();                           // and on the right: minimise, maximise or restore, close
+}
+```
+
+Alt+Space opens the window menu. `ui.CustomFrame`, `ui.WindowMaximized` and `ui.WindowActive` say how the window
+stands; with the system's frame the bar is an ordinary row and `WindowButtons` draws nothing. A dialog open over
+the page leaves the window's own parts working, as a system frame does: what's marked `WindowDrag()` still moves
+and maximizes the window, and the caption buttons still minimize, maximize and close it (close asks
+`OnCloseRequested` first). Anything else in the bar, a button or a field of the app's, is behind the dialog with
+the rest of the page. On Wayland the
+window draws the frame the desktop's own windows have (`FrameStyle.Current`): under Plasma, KWin's Breeze
+decoration as the user's breezerc and kdeglobals set it (shadow size, strength and colour, outline, rounded
+corners, animation speed), elsewhere libadwaita's. Its shadow fades with focus as theirs does, its corners are
+theirs, and it resizes from as far outside the edge as they do and not from inside. The buttons are the
+desktop's too, where it puts them: Breeze's circles that light at once, in the order kwinrc's `ButtonsOnLeft`
+and `ButtonsOnRight` give, or libadwaita's round buttons that fade in over GTK's transition, laid out by GNOME's
+`button-layout` (read from the settings portal) or GTK's `gtk-decoration-layout`; close asks `OnCloseRequested`.
+Under libadwaita the bar fades to half while the window is inactive, as a header bar does. `GPUCS_FRAME_STYLE=breeze`,
+`adwaita` or `windows` picks one. A compositor that can't minimise or maximise a window (a tiling one) says so, and
+`WindowButtons` leaves those buttons out (`ui.WindowCapabilities`). On X11 it resizes from 6 px inside and has no
+shadow; macOS isn't done.
+
+On Windows the window is an ordinary overlapped window whose client area is all of it but the system's unseen sizing
+border, so DWM draws the shadow and
+Windows 11's rounded corners and 1 px border, and Windows snaps, animates and minimises it from the taskbar as any
+other. The bar is 30 px with Windows 11's flat 46 x 30 buttons flush in the corner (the bar, buttons, glyphs and
+colours measured against a system window), the pointer on the maximise button shows the snap layouts, and a drag of
+the bar moves the window as a real title bar does, so it snaps at an edge. It resizes as a system window does, from
+the border a few pixels outside its left, right and bottom edges and from the top 6 px inside.
+
+## Requirements
+
+| | Version / note |
+|---|---|
+| .NET SDK | 10.0.100 or later (the newest installed is used; 11.0.101 builds it clean) |
+| SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
+| SDL3_image | Optional (`libSDL3_image.so.0`, tested 3.4.8, Fedora `SDL3_image`) for PNG, JPEG, WebP, GIF, SVG, AVIF, ... Without it images must be 8-bit RGB/RGBA PNGs |
+| GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
+| FreeType, HarfBuzz | System shared libraries (`libfreetype.so.6`, `libharfbuzz.so.0`; Fedora `freetype`, `harfbuzz`) |
+| FriBiDi, libunibreak, libthai, ICU, fontconfig, cairo | Optional system libraries for bidi, UAX #14 line breaking, Thai word breaking, Lao/Khmer/Myanmar word breaking, font fallback and COLR colour emoji (`libfribidi.so.0`, `libunibreak.so.6`/`.5`, `libthai.so.0`, `libicuuc.so.NN`, `libfontconfig.so.1`, `libcairo.so.2`; Fedora `fribidi`, `libunibreak`, `libthai`, `libicu`, `fontconfig`, `cairo`). Without them text is left to right, breaks at spaces, uses only the listed fallback fonts, and draws COLR emoji in monochrome. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off; `GPUCS_ICU=0` turns ICU off |
+| A font | Noto Sans or DejaVu Sans in the usual system paths, Segoe UI on Windows, Arial on macOS. Override with `GPUCS_FONT` / `GPUCS_FONT_BOLD` / `GPUCS_FONT_ITALIC` / `GPUCS_FONT_BOLD_ITALIC`; a monospace face (Noto Sans Mono, Liberation Mono, DejaVu Sans Mono, Consolas, Menlo) with `GPUCS_FONT_MONO` |
+
+## Build, test, run
+
+```bash
+dotnet build
+dotnet run --project tests/GpuCs.Tests -c Release   # 780 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
+dotnet run --project tests/GpuCs.Analyzers.Tests -c Release   # the analyzers' rules, under JIT
+dotnet run --project samples/Gallery
+```
+
+Hot reload: under `dotnet watch`, or an IDE's hot reload, an edit to a page is patched into the running app and
+every open window renders again with it, keeping the page's state. It works in a debug build under JIT, which
+`build/GpuCs.App.targets` keeps it on for (an app with `PublishAot` had it off); a published build is never patched.
+A method holding a `stackalloc` can't be patched, and `dotnet watch` restarts the app for an edit to one: format
+text with `Text($"...")` or `Format($"...")` rather than into a stack buffer. A headless session takes a
+patch up before its next command and says so.
+
+```bash
+dotnet watch --project samples/Gallery
+```
+
+NativeAOT, everything linked into one file (17.2 MB for the Gallery):
+
+```bash
+dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery && artifacts/gallery/Gallery
+```
+
+On Linux the executable runs on glibc 2.34 and later (Ubuntu 22.04, Debian 12, RHEL 9, Fedora 35 and on), whatever
+glibc built it: the maths functions glibc has given new versions since are bound to their first ones
+(`build/glibc-floor.c`), and the build fails, naming them, if the executable asks for anything newer.
+`-p:GpuCsGlibcFloor=none` leaves the build machine's versions in.
+
+The 0-byte allocation checks only count under NativeAOT, so run the AOT test build before calling
+anything allocation-free:
+
+```bash
+dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true -o artifacts/tests-aot && artifacts/tests-aot/GpuCs.Tests
+```
+
+## The Gallery
+
+`samples/Gallery` is the one sample: a page for each area of the framework (Text, Buttons and choices, Fields,
+Rich editor, Lists and data, Layout, Menus, Dialogs, Drawing, Motion, Drag and drop, Custom controls) and
+showcase apps built from them (Board, Inbox, Files, Editor, Stocks, RMM, Chat, Mail, Settings, Glass, Springs),
+in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbox` opens on a page;
+`--shot <dir> [2x]` writes every page in light and dark. Each page's golden, which the tests compare against:
+
+| Page | Light | Dark |
+|---|---|---|
+| Home | [light](../tests/GpuCs.Tests/Goldens/page-home-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png) |
+| Text | [light](../tests/GpuCs.Tests/Goldens/page-text-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-text-dark@1x.png) |
+| Buttons and choices | [light](../tests/GpuCs.Tests/Goldens/page-buttons-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-buttons-dark@1x.png) |
+| Fields | [light](../tests/GpuCs.Tests/Goldens/page-fields-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-fields-dark@1x.png) |
+| Rich editor | [light](../tests/GpuCs.Tests/Goldens/page-rich-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-rich-dark@1x.png) |
+| Lists and data | [light](../tests/GpuCs.Tests/Goldens/page-lists-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-lists-dark@1x.png) |
+| Layout | [light](../tests/GpuCs.Tests/Goldens/page-layout-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-layout-dark@1x.png) |
+| Menus | [light](../tests/GpuCs.Tests/Goldens/page-menus-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-menus-dark@1x.png) |
+| Dialogs | [light](../tests/GpuCs.Tests/Goldens/page-dialogs-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-dialogs-dark@1x.png) |
+| Drawing | [light](../tests/GpuCs.Tests/Goldens/page-drawing-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-drawing-dark@1x.png) |
+| Motion | [light](../tests/GpuCs.Tests/Goldens/page-motion-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-motion-dark@1x.png) |
+| Drag and drop | [light](../tests/GpuCs.Tests/Goldens/page-drag-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-drag-dark@1x.png) |
+| Custom controls | [light](../tests/GpuCs.Tests/Goldens/page-custom-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-custom-dark@1x.png) |
+| Board | [light](../tests/GpuCs.Tests/Goldens/page-board-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-board-dark@1x.png) |
+| Inbox | [light](../tests/GpuCs.Tests/Goldens/page-inbox-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-inbox-dark@1x.png) |
+| Files | [light](../tests/GpuCs.Tests/Goldens/page-files-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-files-dark@1x.png) |
+| Editor | [light](../tests/GpuCs.Tests/Goldens/page-editor-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-editor-dark@1x.png) |
+| Stocks | [light](../tests/GpuCs.Tests/Goldens/page-stocks-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-stocks-dark@1x.png) |
+| RMM | [light](../tests/GpuCs.Tests/Goldens/page-rmm-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-rmm-dark@1x.png) |
+| Chat | [light](../tests/GpuCs.Tests/Goldens/page-chat-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-chat-dark@1x.png) |
+| Mail | [light](../tests/GpuCs.Tests/Goldens/page-mail-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-mail-dark@1x.png) |
+| Settings | [light](../tests/GpuCs.Tests/Goldens/page-settings-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-settings-dark@1x.png) |
+| Glass | [light](../tests/GpuCs.Tests/Goldens/page-glass-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-glass-dark@1x.png) |
+| Springs | [light](../tests/GpuCs.Tests/Goldens/page-springs-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-springs-dark@1x.png) |
+
+## Live: drive the real window
+
+`--live "<script>"` (or `GPUCS_LIVE=<file>`) runs a script against the real window at real speed, through the
+same input path as a person's mouse and keyboard, for frame times and allocations under real input. It finds
+elements as the headless script does, by name and an optional role, scrolling one into view first. `--live help`
+lists the commands. The benchmarks are scripts against the Gallery's pages:
+
+```bash
+Gallery --live 'click "Lists and data" tab; wait 1; wheel "People" 3; measure; wheel "People" 10; quit'
+Gallery --live 'click "Inbox" tab; wait 1; thumb "Inbox" list 3; measure; thumb "Inbox" list 10; quit'
+Gallery --live 'click "Fields" tab; wait 1; click "Notes"; type "the quick brown fox " 3; measure; type "the quick brown fox " 10; quit'
+Gallery --live 'click "Board" tab; wait 1; drag "Survey the pricing page" 480 0 3; measure; drag "Survey the pricing page" 480 0 10; quit'
+```
+
+`measure` starts the summary's counts over after a warm-up; `quit` prints the summary (frame times, present
+intervals, input to present, and on Wayland input to screen) and what the app's thread allocated since
+`measure`, keystrokes that allocated, for `thumb` frames presented with a gap in the list, and the slowest
+command and `Render` with their times, a `[Command]` by its page and method (`[live] slowest command:
+InboxPage.Archive, 12.4 ms`) and the render with the command it followed. A script that can't find its element
+exits 1.
+
+Diagnostics (any app): `GPUCS_TEST_DEVICE_LOSS=<s>` forces a GPU device loss every `s` seconds to
+exercise recovery; `GPUCS_TRACE_RESIZE=1` traces live resize; `GPUCS_GPU_TIMING=0` turns GPU timing off;
+`GPUCS_DEBUG_ACTIVE=1` lists the springs still moving each second; `GPUCS_LAT_TRACE=1` prints why an input took
+more than 9 ms to reach the screen. On Wayland, frames are paced to the compositor's presentation times
+(`wp_presentation`), and the summary reports input→screen and submit→screen times from them. On Windows they are
+paced to DWM's refresh and presented without waiting for a vertical blank (Mailbox), one frame a refresh: a frame of an
+animation is sampled about its own work plus 1.5 ms before the refresh that shows it, and DWM takes it at its next
+composition. Under FIFO a present first waited for a blank and DWM composed it at the one after, so a wheel step
+reached the screen in 16.4 ms at 240 Hz (PresentMon); now 8.1 ms, a key 4.7 ms against 7.7. The summary reports
+`sample->refresh`. `GPUCS_PACING=fifo` turns the pacing off on either (plain FIFO, still measured).
+
+## Headless: drive and look at an app with no window
+
+Any app run through `DesktopHost` can run headless from a script: no window or display, a manual clock,
+frames rendered offscreen. An agent or a person finds elements by role and name in a semantic tree dump,
+drives them, and saves screenshots:
+
+```bash
+dotnet run --project samples/Gallery -- --headless script.txt   # stops at the first error, exit code 1
+dotnet run --project samples/Gallery -- --headless              # commands from stdin, one at a time
+dotnet run --project samples/Gallery -- --headless -c "size 900 640; check; shot c.png"   # commands inline, ; between
+```
+
+```text
+dump                              # window / checkbox "Wrap long lines" checked focusable id=10 #4 [36,69 328x25] ...
+                                  # rows scrolled off fold to "… 24 more hidden: ..."; dump all prints every line
+click "Wrap long lines" checkbox   # scrolled into view first if it's out of sight
+click "Item 3" double             # a double click (OnDoubleClick); click 420 780 double at a point
+click 420 810 clicks 2            # one press the system counts as a second: a double click only on what was pressed
+expect "Wrap long lines" unchecked
+key tab
+scroll "build.log (0)" 300
+scroll "Conversation" bottom        # or top: as far as it goes
+click "Rename" #2                   # the second of two elements of that name, as the error listing them numbers them
+wait "Reply arrived" 5              # real time passes, what other threads post running, until it's there (wait 2: two seconds)
+menu "build.log (0)"                # right click: opens its context menu, if it has one
+key ctrl+s
+drag "Item 3" "Done"               # in an app with draggable rows: press, move in steps, release
+dropfile "Attachments" /tmp/a.txt   # files dropped from another app (droptext for text)
+dragfile "Drop to attach"           # hold such a drag over what it shows (leavedrag takes it away)
+dragout moved                       # the last drag out to another app: its files, ended as the target took it
+windows                             # window "Main" active / window "Settings" [300x200] ...
+window "Settings"                   # later commands go to that window; close closes it
+dialog /tmp/a.png /tmp/b.png        # answer the pending file dialog (dialog cancel; dialog alone lists them)
+size 900 640                        # lay the window out at another size
+theme light                         # as if the system switched to light
+tree "Settings" depth=2             # elements with bounds, flags and the app's line: Button "Save" [..]  #3 · Toolbar · Pages/Edit.cs:212
+find "Save"                         # one element, then "at Pages/Edit.cs:212 in Toolbar"
+actions "Invoice" listitem          # what it does: "click, Space or Enter → InboxPage.Open  Pages/Inbox.cs:320",
+                                    # then the keys of what it's in, "Escape inside → EditDialog.Close  Edit.cs:88"
+find "Notes" full                   # a value past 200 characters is cut, with its length, unless full (dump, actions too)
+check                               # what a person would trip on, each with file:line and a fix (see below)
+sweep shots=out                     # check at the smallest size, each side of each breakpoint and its own size, light and dark
+diff before.png after.png out=d.png # where two pictures differ, as a box in logical px (one picture: against now)
+alloc scroll "Inbox" 600            # what the app's frames allocated while the command ran (run it once before)
+gpu 600                             # redraw unchanged 600 times: GPU time a frame (p50, p95, p99, max) and the layers and passes drawn
+capture shot.png                    # or shot shot.png
+shot order.png "Order" group        # scrolled into view and cut to the element and 24 px round it (pad=N for more)
+click "Restart" nosettle            # don't wait for what the click starts (key and type take it too)...
+film morph.png 0.3 "Restarting" pad=60  # ...and render each frame of the next 0.3 s into one sheet, cut to an element and 60 px round it
+```
+
+Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
+They stay off until asked for: `--headless` asks, and Ctrl+Shift+I opens the inspector only with
+`GPUCS_DEVTOOLS=1` set, so a person using the app doesn't open it by accident. `-p:GpuCsDevTools=false`
+leaves them out of the build (about 450 KB of the Gallery), and `-p:GpuCsDevTools=true` makes a published
+build behave as `dotnet run` does.
+
+The inspector (Ctrl+Shift+I) is the same tree for a person.
+
+- **Pick, then point at the window:** what's under the pointer is shown, and a click keeps it. Hovering a row
+  outlines its element.
+- **Each row gives only what changes from the one above:** `Button "Save"  #1 · :30`. A control's own parts are
+  counted on its row (`+3 parts`), and **Parts** shows them.
+- **The filter** keeps what matches a name, kind, method or `File.cs:12`, with the rows that lead to it. Enter picks
+  the first match and Escape clears it.
+- **The details** give the path to the element, each step a link, then what a screen reader is told and what the
+  element does when used, as the script's `actions` says it.
+- **Open in editor** goes to the element's line: in the command `GPUCS_EDITOR` names, with `{file}` and `{line}` in
+  it (`rider --line {line} {file}`), else VS Code if `code` is on the path, else the file in the system's app for
+  it.
+
+`check` lists what it finds, one line a problem in the form a compiler reports, so an agent can go straight
+to the line. The rest of the script still runs (the `shot` after it, say) and the script exits 1 at the end:
+
+```text
+samples/Gallery/Pages/Rmm.cs:503: text-fit: Text "66% up to date" (in RmSummary) is 206 px wide in a 182 px box. Fix: let it wrap (Wrap()), ...
+```
+
+It looks for controls with no name a screen reader could say (`unnamed`), text wider or taller than its box
+(`text-fit`), content cut off by a box that clips and doesn't scroll (`cut-off`) or running past the window
+(`off-window`), controls under 24 × 24 with another close by (`small-target`), text a neighbour has pressed into
+a letter or two before an ellipsis or a word a line (`squeezed`) and text under 4.5:1 against what's behind it,
+3:1 from 24 px (`contrast`). It also finds what only eyes caught before: three or more siblings from one line
+(a loop) with no `Id()` (`unkeyed`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
+child with a fixed width narrower than its cell (`cell-fill`), text at the very edge of the card it sits on
+(`no-padding`), content running past a card that doesn't clip it (`spills`) and a control whose shortcut another one with the same chord answers first from everywhere but the control itself (`shortcut`), and a box that draws nothing and takes nothing lying over a control, which takes its clicks (`covered`; give it `hitTest: false`), and an element whose size or place isn't a number,
+`float.NaN` given for no size where `Length.Auto` is meant (`not-a-number`). `ColorF.ReadableOn(background)`, `Theme.AccentText` and `Theme.Readable(text,
+tint)` give a colour that passes. `check text-fit cut-off` checks only those; `check -contrast` leaves one
+out. Decorations, disabled text and content inside a scroller are left alone. A problem the same line causes
+many times (a list's rows) is reported once with how many. `sweep` runs `check` at the smallest size the
+window allows (`DesktopOptions.MinWidth`, `MinHeight`), just under and at each width the layout changes at, and
+at its own, in light and dark, or at the sizes and themes given (`sweep 800x600 1400x900 dark`), labels each
+problem `[800x600 dark]` and goes back to where it was. A layout that changes with the window says where with
+`Below(1200)`, `ByWidth(1200, narrow, wide)` or `ByWidth(900, small, 1300, medium, large)`, and `Ui`
+remembers each width asked (`Ui.Breakpoints`), so `sweep` finds them with nothing to keep in step: the tightest
+a wide layout gets, at the breakpoint itself, is where it most often breaks. A part of a page that lays out by the
+room it's given rather than the window's (a container query: a panel beside a sidebar, a card in a grid) asks its
+own container, open in its `using`: `bool stacked = panel.Below(600)`, or `panel.ByWidth(...)`. The answer is from
+the width it was last laid out at, the window's before its first layout, and where the layout that follows
+crosses the width the window is described again before it's shown, so its first frame is right. `sweep` finds the
+window widths where such an answer changes, by resizing the window, and checks each side of them too.
+
+Every command prints `ok` or `error: ...` (a lookup that finds nothing lists up to five names it likely meant; one
+that finds several lists them, and `tree "name"` prints each; with a dialog open, a name means the dialog's
+element). A request from the app that matched nothing, a `Focus`, `ScrollIntoView` or `ScrollToRow` whose id no
+element has, prints `note: ...` before the `ok` of the command that caused it. `help` lists
+them all. `GPUCS_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), and
+`GPUCS_HEADLESS_SCALE=1.5` sets the pixel density, and `GPUCS_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
+of awaiting commands shuffled, printing the seed. In tests, `HeadlessHost` does the same from C#
+(`host.Click("Save", Role.Button)`, `host.Dump()`, `host.Capture()`).
+
+## Analyzers: mistakes found as you type
+
+An app (an `Exe` or `WinExe`) built in this repository, or outside it importing `build/GpuCs.App.targets`, gets gpu-cs's Roslyn analyzers, so the
+compiler and the editor report these at the line:
+
+| Rule | Severity | Finds |
+|---|---|---|
+| GPUCS001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`; the message says which fix (`Text` in each branch, `Format`, a field) |
+| GPUCS002 | info | a literal colour (`new ColorF(...)`, `ColorF.FromRgb(0x...)`) passed to a fill, border or text colour, where a theme colour follows light and dark; shadows are left alone |
+| GPUCS003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
+| GPUCS004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
+| GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say |
+| GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value, generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
+| GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
+| GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
+| GPUCS010 | warning | an `if` whose only statement is one setter on an element kept in a local, `if (centred) { row.Center(); }` or `if (tint.HasValue) { row.Fill(tint.Value); }`, where the setter takes a bool or a nullable that does nothing for false or null (marked `[SetsNothingForNone]`): chain `.Center(centred)` or `.Fill(tint)` where the element is made |
+| GPUCS011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |
+| GPUCS012 | warning | a container kept in an `Element` local, `Element list = ListBox();` or `row = Row();`: it can't go in the `using` that closes it and has no `RowsOnScreen` or `Below`. Declare it `Container`. Passing a container where an element is asked for, or returning one after its `using`, is fine |
+| GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
+| GPUCS014 | warning | a page's constructor starting async work, `LoadSessions()` an `async void` or `_ = LoadAsync()`: nothing awaits it there and its awaits carry on on the thread pool, writing state the render reads; start it in `Started(ui)`, which runs as a command does |
+| GPUCS015 | warning | waiting on a task on the app thread, `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()` or `Task.WaitAll`, in a page or a class it calls: an await in the task carries on on the app thread, which the wait holds, so the window hangs; `await` it in an async command or `Run(...)` it. `Main`, a lambda, `Task.Run(...)`'s task and one awaited or checked `IsCompleted` first are left alone |
+| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL, FreeType and HarfBuzz with no right-to-left text unless SheenBidi is installed; `-p:GpuCsSystemLibraries=true` if that's meant |
+
+`<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a
+line in `.editorconfig` (`dotnet_diagnostic.GPUCS004.severity = none`) turns one off. They run in the
+compiler only, nothing ships with the app.
+
+## Accessibility
+
+On Linux, apps are on the AT-SPI accessibility bus whenever the desktop has accessibility on (Orca or
+another assistive tool asked for it). Roles, names, states, values and text come from the same
+semantic tree as the headless dump. Assistive tools act through the same handlers as pointer and
+keyboard input: focus, click and toggle, slider values, and text, caret and selection.
+
+On Windows the same tree is exposed through UI Automation (Narrator, NVDA, Inspect): each window answers
+`WM_GETOBJECT` with a provider, and each element is a fragment with the name, control type, bounds, state and the
+patterns its role has (Invoke, Toggle, Value, RangeValue, SelectionItem, ExpandCollapse); a table's rows join and
+leave its selection as Ctrl+click does, and anything the tree says expands answers ExpandCollapse; focus moves are
+raised as events. Nothing is built until a client asks. Not yet there: text patterns (caret and selection), grid and table
+patterns, and live-region announcements.
+
+A control is named by its own text, or by `.Label("...")`, or by a label elsewhere with
+`.LabelledBy(id)`. The lookup finds the nearest element with that id, so a repeated row can use the
+same id in each copy. `.DescribedBy(id)`, `.Description("...")` and tooltips give the description a
+screen reader reads after the name:
+
+```csharp
+Text("Volume", id: "label");
+Slider(volume).LabelledBy("label");
+```
+
+The dump marks a control with no name as `unnamed`, and the script command `names` fails if there are
+any.
+
+The bridge uses `libdbus-1` (on every desktop Linux). It does its slow work on a background thread and
+costs nothing per frame unless a screen reader is listening.
+
+| Variable | Effect |
+|---|---|
+| `GPUCS_ACCESSIBILITY=0` | turns the bridge off |
+| `GPUCS_ACCESSIBILITY=1` | connects even when accessibility is off, and logs problems |
+| `GPUCS_ACCESSIBILITY_TRACE=1` | logs every request and event |
+
+The test `AScreenReaderCanReadAndDriveTheAppOverAtSpi` drives an app over the real bus from Python
+(PyGObject `Atspi`, as Orca does). It is skipped where there is no bus or no Python. Windows (UI
+Automation) and macOS are not done yet.
+
+## The package
+
+`GpuCs`, not published yet, is the one package: the components, the primitives, the window host, every renderer, the
+analyzers and the native libraries. An app that wants the components inherits `ComponentApp`; one that makes everything
+itself inherits `UiApp`, and NativeAOT leaves out the components it doesn't use.
+
+```bash
+dotnet pack packaging -c Release   # in artifacts/packages
+```
+
+The package is laid out as the repository is, with `build/GpuCs.App.targets` the same file in both. It packs each
+system and processor `native/out` has and says which; an app built for another is warned (GPUCS100). `dotnet run` loads
+the shared libraries next to the app, and `dotnet publish` of a `PublishAot` app links the static ones into one
+executable without `GpuCsStaticNative` being set, which only an app on the package does. `PackageTests` packs it and
+runs an app of each kind.
+
+## Layout
+
+```
+src/GpuCs.Core             pure engine (zero dependencies): geometry, Motion (SpringSpec, Spring, SpringTrack,
+                           clocks), Scene, Compositing (commands, SPSC queue, Compositor, PresentationSnapshot),
+                           Text (ITextShaper/IGlyphRasterizer, TextLayout, GlyphCache), Diagnostics
+src/GpuCs.Primitives       UI primitives (Ui/Element fluent builder, ElementTree reconciliation, flex/grid layout,
+                           styles, semantics) and portable app runtime (AppBase, UiApp, UiView, UiContext)
+src/GpuCs.Components       built-in themed widgets (Button, Card, Table, TreeView, Tabs, Menus, Fields, RichText, ...)
+                           and ComponentApp / ComponentView bare-call shorthands, all on the primitives' public calls
+src/GpuCs.Hosting          what runs an app: DesktopHost in its windows, HeadlessHost in none, the loop and the render
+                           thread, and the platform's screen-reader bridges, which read the UI:
+  Platform/Uia             the accessibility tree over UI Automation (Windows)
+  Platform/AtSpi           the accessibility tree over AT-SPI (D-Bus), and the settings portal
+src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core only; no folder names another's:
+  Platform/Sdl3            hand-written SDL3 LibraryImport bindings, window, event translation, frame pacing
+  Graphics/D3D11           Direct3D 11 renderer, the default on Windows
+  Graphics/Vulkan          Vulkan renderer
+  Graphics/SdlGpu          SDL_GPU renderer: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
+  Text/FreeType            hand-written HarfBuzz + FreeType LibraryImport bindings, system font lookup
+src/GpuCs.Web              shared WebGPU + Canvas2D browser host (WebAppHost, gpucs-web.mjs), and the
+                           accessibility tree as hidden DOM elements over the canvas (WebSemantics)
+src/GpuCs.Web.BrowserWasm  .NET browser-wasm provider
+src/GpuCs.Web.NetWasm      NetWasm.Sdk provider
+src/GpuCs.Analyzers        Roslyn analyzers (GPUCS001 to 015) every app builds with
+packaging                  the NuGet package, GpuCs, made from the libraries above
+samples/Gallery            every control and showcase app, the benchmarks' target (--live)
+tests/GpuCs.Tests          TUnit tests (also run under NativeAOT)
+```
+
+An app is built on five: Core, Primitives, Components, Platform and Hosting, with the analyzers.
+`GpuCs.Core` has no dependencies; its text interfaces are implemented by `GpuCs.Text.FreeType` (in GpuCs.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `ComponentApp`, `UiApp`, `UiContext`, `GpuCs.UI.*`) exposes no SDL or OS types.
+
+See [docs/architecture.md](architecture.md) for design, measurements and known risks.
+
+## Licences of dependencies
+
+SDL3, SDL3_image: zlib. TUnit: MIT (tests only).
+FreeType: FreeType License or GPLv2 (dynamically linked system library). HarfBuzz: MIT ("Old MIT").
+FriBiDi: LGPL-2.1+. libunibreak: zlib. libthai: LGPL-2.1+. ICU: Unicode licence (MIT-style). fontconfig: MIT-style. cairo: LGPL-2.1 or MPL-1.1 (all dynamically linked system libraries).
+LLVM libc++/libc++abi/libunwind: Apache-2.0 WITH LLVM-exception (only when bundled).

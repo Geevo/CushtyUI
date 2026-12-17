@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 
 // A window that draws its own frame on Windows (WindowFrame.Custom) is an ordinary overlapped window to the system,
 // with the whole of it the app's: Windows then draws the shadow and rounds the corners, snaps it and animates it. These
-// make a real window and ask Windows (docs/windows-bringup.md has the measurements against a system window).
+// make a real window and ask Windows.
 [NotInParallel("windows")]
 public partial class WindowsFrameTests
 {

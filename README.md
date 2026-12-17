@@ -101,7 +101,7 @@ and FreeType and HarfBuzz for fonts, linked into the one executable.
 | Platform | Status |
 |---|---|
 | Windows | D3D11, the default |
-| Linux | Vulkan, Wayland and X11 |
+| Linux | Vulkan through SDL3's GPU API, or our own with `GPUCS_RENDERER=vulkan`; Wayland and X11 |
 | macOS | Metal through SDL3's GPU API; untested, as we have no Mac |
 
 Tested on NVIDIA and Intel GPUs, not yet AMD.
