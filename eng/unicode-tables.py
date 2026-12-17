@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Writes src/GpuCs.Text.Unicode's tables from the Unicode Character Database.
 
-    tests/corpus/fetch.sh && eng/unicode-tables.py [ucd-dir]
+    tests/corpus/fetch.sh && eng/unicode-tables.py [ucd-dir] [ms-use-dir]
+
+ms-use-dir holds the Universal Shaping Engine's additions to the Indic categories, HarfBuzz's src/ms-use
+(native/src/harfbuzz/src/ms-use once native/fetch.sh has run).
 
 The tables are checked in, so a build needs neither the data files nor this script. Run it again when
 tests/corpus/pins.sh moves to a new Unicode version; UnicodeTablesTests compares the tables with the files.
@@ -12,6 +15,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UCD = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "tests", "corpus", "data", "ucd")
+MS_USE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, "native", "src", "harfbuzz", "src", "ms-use")
 OUT = os.path.join(REPO, "src", "GpuCs.Text.Unicode")
 CODE_POINTS = 0x110000
 BLOCK = 256
@@ -476,8 +480,9 @@ def indic_matra_position(code_point, position, block):
     raise ValueError(f"no matra position {position} for {code_point:04X}")
 
 
-def explicit_values(path):
-    """The values a file of `range ; value` lines lists, by code point, the unlisted left out."""
+def explicit_values(path, field=1):
+    """The values a file of `range ; value` lines lists, by code point, the unlisted left out; the field gives
+    which column the value is in. A relative path is in the UCD."""
     values = {}
     with open(os.path.join(UCD, path), encoding="utf-8") as lines:
         for line in lines:
@@ -487,7 +492,7 @@ def explicit_values(path):
             fields = [field.strip() for field in line.split(";")]
             first, last = parse_range(fields[0])
             for code_point in range(first, last + 1):
-                values[code_point] = fields[1]
+                values[code_point] = fields[field]
     return values
 
 
@@ -533,6 +538,127 @@ def indic_categories():
     return categories, positions
 
 
+# The Universal Shaping Engine's categories, numbered as HarfBuzz's hb-ot-shaper-use-machine.hh numbers them.
+USE_CATEGORIES = {
+    "O": 0, "B": 1, "N": 4, "GB": 5, "CGJ": 6, "SUB": 11, "H": 12, "HN": 13, "ZWNJ": 14, "WJ": 16, "R": 18,
+    "VPre": 22, "VMPre": 23, "FAbv": 24, "FBlw": 25, "FPst": 26, "MAbv": 27, "MBlw": 28, "MPst": 29, "MPre": 30,
+    "CMAbv": 31, "CMBlw": 32, "VAbv": 33, "VBlw": 34, "VPst": 35, "VMAbv": 37, "VMBlw": 38, "VMPst": 39,
+    "SMAbv": 41, "SMBlw": 42, "CS": 43, "IS": 44, "FMAbv": 45, "FMBlw": 46, "FMPst": 47, "Sk": 48, "G": 49,
+    "J": 50, "SB": 51, "SE": 52, "HVM": 53, "HM": 54, "HR": 55, "RK": 56,
+}
+
+# Where each category with positions goes by the Indic_Positional_Category, as gen-use-table.py's use_positions.
+USE_POSITIONS = {
+    "F": {"Abv": ["Top"], "Blw": ["Bottom"], "Pst": ["Right"]},
+    "M": {"Abv": ["Top"], "Blw": ["Bottom", "Bottom_And_Left", "Bottom_And_Right"], "Pst": ["Right"],
+          "Pre": ["Left", "Top_And_Bottom_And_Left"]},
+    "CM": {"Abv": ["Top"], "Blw": ["Bottom", "Overstruck"]},
+    "V": {"Abv": ["Top", "Top_And_Bottom", "Top_And_Bottom_And_Right", "Top_And_Right"],
+          "Blw": ["Bottom", "Overstruck", "Bottom_And_Right"], "Pst": ["Right"],
+          "Pre": ["Left", "Top_And_Left", "Top_And_Left_And_Right", "Left_And_Right"]},
+    "VM": {"Abv": ["Top"], "Blw": ["Bottom", "Overstruck"], "Pst": ["Right"], "Pre": ["Left"]},
+    "SM": {"Abv": ["Top"], "Blw": ["Bottom"]},
+    "FM": {"Abv": ["Top"], "Blw": ["Bottom"], "Pst": ["Not_Applicable"]},
+}
+
+USE_DISABLED_SCRIPTS = {"Arabic", "Lao", "Samaritan", "Syriac", "Thai"}
+
+
+def use_category(code_point, syllabic, general, ignorable, joining):
+    """gen-use-table.py's map_to_use: the one category whose test a character passes, before its position."""
+    isc = syllabic
+    is_base = (isc in ("Number", "Consonant", "Consonant_Head_Letter", "Tone_Letter", "Vowel_Independent")
+               or (joining in ("jt_C", "jt_D", "jt_L", "jt_R") and isc != "Joiner")
+               or (general == "Lo" and isc in ("Avagraha", "Bindu", "Consonant_Final", "Consonant_Medial",
+                                               "Consonant_Subjoined", "Vowel", "Vowel_Dependent")))
+    is_base_other = isc == "Consonant_Placeholder" or code_point in (0x2015, 0x2022, 0x25FB, 0x25FC, 0x25FD, 0x25FE)
+    is_cgj = isc == "Joiner" or (bool(ignorable) and general in ("Mc", "Me", "Mn"))
+    is_sym_mod = isc == "Symbol_Modifier"
+    is_sakot = code_point == 0x1A60
+    is_word_joiner = ((bool(ignorable) and code_point not in (0x115F, 0x1160, 0x3164, 0xFFA0, 0x1BCA0, 0x1BCA1,
+                                                               0x1BCA2, 0x1BCA3)
+                       and isc == "Other" and not is_cgj) or general == "Cn")
+    tests = {
+        "B": is_base,
+        "N": isc == "Brahmi_Joining_Number",
+        "GB": is_base_other,
+        "CGJ": is_cgj,
+        "F": (isc == "Consonant_Final" and general != "Lo") or isc == "Consonant_Succeeding_Repha",
+        "FM": isc == "Syllable_Modifier",
+        "M": (isc == "Consonant_Medial" and general != "Lo") or isc == "Consonant_Initial_Postfixed",
+        "CM": isc in ("Nukta", "Gemination_Mark", "Consonant_Killer"),
+        "SUB": isc == "Consonant_Subjoined" and general != "Lo",
+        "CS": isc == "Consonant_With_Stacker",
+        "H": isc == "Virama" and code_point != 0x0DCA,
+        "HVM": code_point == 0x0DCA,
+        "HN": isc == "Number_Joiner",
+        "IS": isc == "Invisible_Stacker" and not is_sakot,
+        "G": isc == "Hieroglyph",
+        "HM": isc == "Hieroglyph_Modifier",
+        "HR": isc == "Hieroglyph_Mirror",
+        "J": isc == "Hieroglyph_Joiner",
+        "SB": isc in ("Hieroglyph_Mark_Begin", "Hieroglyph_Segment_Begin"),
+        "SE": isc in ("Hieroglyph_Mark_End", "Hieroglyph_Segment_End"),
+        "ZWNJ": isc == "Non_Joiner",
+        "O": ((general == "Po" or isc in ("Consonant_Dead", "Joiner", "Modifying_Letter", "Other"))
+              and not is_base and not is_base_other and not is_cgj and not is_sym_mod and not is_word_joiner),
+        "RK": isc == "Reordering_Killer",
+        "R": isc in ("Consonant_Preceding_Repha", "Consonant_Prefixed"),
+        "Sk": is_sakot,
+        "SM": is_sym_mod,
+        "V": isc == "Pure_Killer" or (general != "Lo" and isc in ("Vowel", "Vowel_Dependent")),
+        "VM": (isc in ("Tone_Mark", "Cantillation_Mark", "Register_Shifter", "Visarga")
+               or (general != "Lo" and isc == "Bindu")),
+        "WJ": is_word_joiner,
+    }
+    passed = [name for name, test in tests.items() if test]
+    assert len(passed) == 1, (hex(code_point), passed)
+    return passed[0]
+
+
+def use_categories():
+    """Each code point's Universal Shaping Engine category as gen-use-table.py works it out from the Indic
+    categories with Microsoft's additions, the joining types, Default_Ignorable_Code_Point and the general
+    category; O for a character none of those files lists and for the scripts with shapers of their own."""
+    syllabic = explicit_values("IndicSyllabicCategory.txt")
+    positional = explicit_values("IndicPositionalCategory.txt")
+    joining = {code_point: "jt_" + value for code_point, value in explicit_values("ArabicShaping.txt", 2).items()}
+    ignorable = property_set("DerivedCoreProperties.txt", "Default_Ignorable_Code_Point")
+    for code_point, value in explicit_values(os.path.join(MS_USE, "IndicSyllabicCategory-Additional.txt")).items():
+        syllabic[code_point] = "Syllable_Modifier" if value == "Consonant_Final_Modifier" else value
+    for code_point, value in explicit_values(os.path.join(MS_USE, "IndicPositionalCategory-Additional.txt")).items():
+        positional[code_point] = "Not_Applicable" if value == "NA" else value
+    general = {}
+    with open(os.path.join(UCD, "UnicodeData.txt"), encoding="utf-8") as lines:
+        for line in lines:
+            fields = line.split(";")
+            general[int(fields[0], 16)] = fields[2]
+    scripts = explicit_values("Scripts.txt")
+    categories = [USE_CATEGORIES["O"]] * CODE_POINTS
+    for code_point in set(syllabic) | set(positional) | set(joining) | ignorable:
+        if scripts.get(code_point, "Unknown") in USE_DISABLED_SCRIPTS:
+            continue
+        isc = syllabic.get(code_point, "Other")
+        if 0x1CE2 <= code_point <= 0x1CE8:
+            isc = "Cantillation_Mark"
+        if 0x0F18 <= code_point <= 0x0F19 or 0x0F3E <= code_point <= 0x0F3F:
+            isc = "Vowel_Dependent"
+        if code_point == 0x1CED:
+            isc = "Tone_Mark"
+        category = use_category(code_point, isc, general.get(code_point, "Cn"),
+                                code_point in ignorable, joining.get(code_point, "jt_X"))
+        position = positional.get(code_point, "Not_Applicable")
+        if code_point in (0x11302, 0x11303, 0x114C1):
+            position = "Top"
+        places = USE_POSITIONS.get(category)
+        if places:
+            matches = [place for place, members in places.items() if position in members]
+            assert len(matches) == 1, (hex(code_point), category, position)
+            category += matches[0]
+        categories[code_point] = USE_CATEGORIES[category]
+    return categories
+
+
 def shaping():
     """What a shaper asks of a character beyond its script and category, as HarfBuzz's gen-ucd-table.py takes it:
     the combining class, the mirrored character and the canonical one- and two-character decompositions, Hangul
@@ -566,6 +692,7 @@ def shaping():
 {table("IndicCategoryOf", "byte", "A code point's category for the Indic, Khmer and Myanmar shapers.",
        indic_category)}
 {table("IndicPositionOf", "byte", "A code point's position in a syllable for the Indic shaper.", indic_position)}
+{table("UseCategoryOf", "byte", "A code point's category for the Universal Shaping Engine.", use_categories())}
     /// <summary>The characters with a Bidi_Mirroring_Glyph, in code point order.</summary>
     internal static ReadOnlySpan<uint> Mirrored =>
     [

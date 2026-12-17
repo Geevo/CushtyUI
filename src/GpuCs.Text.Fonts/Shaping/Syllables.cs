@@ -52,6 +52,66 @@ internal static class Syllables
     }
 
     /// <summary>
+    /// Finds the syllables of the buffer for the USE: its machine skips the default ignorables that are CGJ and
+    /// a ZWNJ that a mark follows, which go into the syllable around them.
+    /// </summary>
+    public static void FindUse(in SyllableMachine.Tables machine, ShapingBuffer buffer, byte ignorable, byte zwnj)
+    {
+        int count = buffer.Length;
+        if (buffer.MachineCategories.Length < count)
+        {
+            buffer.MachineCategories = new byte[count];
+            buffer.MachineGlyphs = new int[count + 1];
+        }
+
+        GlyphInfo[] info = buffer.Info;
+        byte[] categories = buffer.MachineCategories;
+        int[] glyphs = buffer.MachineGlyphs;
+        int kept = 0;
+        for (int i = 0; i < count; i++)
+        {
+            byte category = info[i].ShaperCategory;
+            if (category == ignorable || (category == zwnj && IsMarkNext(info, i, count, ignorable)))
+            {
+                continue;
+            }
+
+            categories[kept] = category;
+            glyphs[kept] = i;
+            kept++;
+        }
+
+        glyphs[kept] = count;
+        SyllableMachine.Find(machine, buffer, categories.AsSpan(0, kept), glyphs.AsSpan(0, kept + 1));
+    }
+
+    // Whether the first glyph after this one that isn't an ignorable is a mark.
+    private static bool IsMarkNext(GlyphInfo[] info, int index, int count, byte ignorable)
+    {
+        for (int i = index + 1; i < count; i++)
+        {
+            if (info[i].ShaperCategory != ignorable)
+            {
+                return info[i].IsUnicodeMark;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>_hb_clear_substitution_flags: a pause that forgets which glyphs were substituted.</summary>
+    public static bool ClearSubstitutionFlags(ShapePlan plan, ShapingFont font, ShapingBuffer buffer)
+    {
+        GlyphInfo[] info = buffer.Info;
+        for (int i = 0; i < buffer.Length; i++)
+        {
+            info[i].GlyphProps &= unchecked((ushort)~GlyphProperties.Substituted);
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// hb_syllabic_insert_dotted_circles: a dotted circle at the start of each broken syllable, after its repha
     /// where the shaper has one; false where nothing was inserted.
     /// </summary>

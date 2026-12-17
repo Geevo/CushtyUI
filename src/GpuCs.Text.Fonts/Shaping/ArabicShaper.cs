@@ -121,7 +121,10 @@ internal sealed class ArabicShaper : ComplexShaper
         builder.EnableFeature(0x6D736574, FeatureFlags.ManualZwj);
     }
 
-    public override object? CreateData(ShapePlan plan, ShapingFont font)
+    public override object? CreateData(ShapePlan plan, ShapingFont font) => CreatePlan(plan);
+
+    /// <summary>data_create_arabic: the masks of the joining forms, for this shaper and the USE's.</summary>
+    public static ArabicPlan CreatePlan(ShapePlan plan)
     {
         var masks = new uint[FormCount + 1];
         bool doFallback = plan.Script == ArabicScript;
@@ -137,9 +140,14 @@ internal sealed class ArabicShaper : ComplexShaper
 
     public override void SetupMasks(ShapePlan plan, ShapingBuffer buffer, ShapingFont font)
     {
-        var arabic = (ArabicPlan)plan.ShaperData!;
+        SetupJoiningMasks((ArabicPlan)plan.ShaperData!, plan.Script, buffer);
+    }
+
+    /// <summary>setup_masks_arabic_plan: each glyph's joining form, as its mask.</summary>
+    public static void SetupJoiningMasks(ArabicPlan arabic, uint script, ShapingBuffer buffer)
+    {
         Join(buffer);
-        if (plan.Script == MongolianScript)
+        if (script == MongolianScript)
         {
             CopyActionToVariationSelectors(buffer);
         }
@@ -514,5 +522,6 @@ internal sealed class ArabicShaper : ComplexShaper
     }
 
     /// <summary>What the Arabic shaper keeps for a plan, arabic_shape_plan_t.</summary>
-    private sealed record ArabicPlan(uint[] Masks, bool DoFallback, bool HasStretch);
+    /// <summary>What the Arabic shaper keeps for a plan, arabic_shape_plan_t.</summary>
+    internal sealed record ArabicPlan(uint[] Masks, bool DoFallback, bool HasStretch);
 }

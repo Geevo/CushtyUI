@@ -23,7 +23,8 @@ public partial class ShapingTests
         "YuGothR.ttc", "simsun.ttc", "malgun.ttf", "seguiemj.ttf", "bahnschrift.ttf", "SegUIVar.ttf",
         "SitkaVF.ttf", "gadugi.ttf", "ebrima.ttf", "Nirmala.ttc", "LeelawUI.ttf", "mmrtext.ttf", "javatext.ttf",
         "himalaya.ttf", "ROGFonts-Regular_0.otf", "PAPYRUS.TTF", "GARA.TTF", "BKANT.TTF",
-        "DUBAI-REGULAR.TTF", "tahomabd.ttf", "LeelUIsl.ttf", "mmrtextb.ttf",
+        "DUBAI-REGULAR.TTF", "tahomabd.ttf", "LeelUIsl.ttf", "mmrtextb.ttf", "monbaiti.ttf", "phagspa.ttf",
+        "ntailu.ttf",
     ];
 
     // Text the default shaper takes: Latin with ligatures, kerning and stacked marks, Greek, Cyrillic, CJK, the
@@ -89,6 +90,20 @@ public partial class ShapingTests
         "ព្រះរាជាណាចក្រ សួស្តី អ្នក ខ្ញុំ ញ្ញ ក្សត្រ",
         "မြန်မာဘာသာ မင်္ဂလာပါ ကြေး ကျွန်ုပ် သင်္ချိုင်း ပြော ခြေ ့",
         "ဗမာစာ နိုင်ငံ ဗုဒ္ဓ ကြွ မှ ကော် ၁၂၃ ေ",
+    ];
+
+    // Text of the Universal Shaping Engine: Sinhala, Tibetan stacks, Javanese with its pasangan and pre-base
+    // vowels, Mongolian joining forms, Phags-pa, New Tai Lue, Buginese and Balinese, each with a broken cluster.
+    private static readonly string[] UseTexts =
+    [
+        "සිංහල භාෂාව ශ්‍රී ලංකා ක්‍ෂ කෙ කො කෞ ්",
+        "བོད་ཡིག་ བསྒྲུབས་ སྐྱེས་ ཧཱུྃ་ ཀྵ ྐ",
+        "ꦧꦱꦗꦮ ꦲꦤꦕꦫꦏ ꦏ꧀ꦭꦺ ꦱꦼꦏꦂ ꦤꦺꦴ ꦼ",
+        "ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ᠌ ᠨᠢᠭᠡ ᠬᠣᠶᠠᠷ",
+        "ꡏꡡꡃ ꡎꡦꡞ ꡗꡡꡋ",
+        "ᦑᦟᦹᧉ ᦺᦑ ᦵᦂᦲ",
+        "ᨅᨔ ᨕᨘᨁᨗ ᨙᨀ",
+        "ᬩᬲᬩᬮᬶ ᬓ᭄ᬭ ᬲ᭄ᬯᬲ᭄ᬢ᭄ᬬᬲ᭄ᬢᬸ",
     ];
 
     private sealed record Font(string Name, byte[] Data);
@@ -234,6 +249,18 @@ public partial class ShapingTests
     {
         int faces = CompareScriptTexts("Khmer and Myanmar", KhmerAndMyanmarTexts, [0x1780, 0x1000]);
         await Assert.That(faces).IsGreaterThan(1);
+    }
+
+    /// <summary>
+    /// Text of the scripts the Universal Shaping Engine shapes on every face with their letters, at each size:
+    /// clusters, repha and pre-base vowels, joining forms and dotted circles as HarfBuzz gives them.
+    /// </summary>
+    [Test]
+    public async Task UniversalShapingEngineScriptsShapeAsHarfBuzzDoes()
+    {
+        uint[] probes = [0x0D9A, 0x0F40, 0xA98F, 0x1820, 0xA840, 0x1980, 0x1A00, 0x1B13];
+        int faces = CompareScriptTexts("Universal Shaping Engine", UseTexts, probes);
+        await Assert.That(faces).IsGreaterThan(3);
     }
 
     // Each text on each face that has a glyph for one of the probe characters, at each size; returns the faces.

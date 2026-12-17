@@ -78,6 +78,7 @@ internal class ComplexShaper
             ShaperKind.Khmer => KhmerShaper.Instance,
             ShaperKind.Myanmar => MyanmarShaper.Instance,
             ShaperKind.MyanmarZawgyi => MyanmarZawgyiShaper.Instance,
+            ShaperKind.UniversalShapingEngine => UseShaper.Instance,
             _ => Default,
         };
     }

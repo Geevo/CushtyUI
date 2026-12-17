@@ -64,6 +64,15 @@ public static class UnicodeCharacter
     }
 
     /// <summary>
+    /// A code point's category for HarfBuzz's Universal Shaping Engine, numbered as its syllable machine numbers
+    /// them; 0, O, for a character it gives none.
+    /// </summary>
+    public static byte UseCategory(uint codePoint)
+    {
+        return UnicodeTables.UseCategoryOf(codePoint);
+    }
+
+    /// <summary>
     /// A code point's position in an Indic syllable as HarfBuzz numbers them, 14, the end, where it has none.
     /// </summary>
     public static byte IndicPosition(uint codePoint)
