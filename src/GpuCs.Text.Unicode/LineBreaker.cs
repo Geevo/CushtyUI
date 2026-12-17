@@ -294,6 +294,13 @@ public sealed class LineBreaker
         LineBreakClass afterNext = ClassAt(unit + 2);
         LineBreakClass previous = ClassAt(unit - 1);
 
+        // Two letters, the most common pair, get LB28's answer at once: no rule before it allows a break between
+        // them (LB8a, the only one that could say, prohibits too).
+        if (IsLetter(before) && IsLetter(after))
+        {
+            return Prohibited;
+        }
+
         // LB4 and LB5: hard breaks.
         if (before == LineBreakClass.MandatoryBreak)
         {
