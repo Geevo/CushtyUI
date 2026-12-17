@@ -14,6 +14,19 @@ internal sealed class Sender(ICompositorSink sink)
     /// <summary>How many commands have gone since it was last set to 0.</summary>
     public int Count { get; set; }
 
+    /// <summary>Device pixels per logical pixel: what's sent lies on that grid, for crisp edges.</summary>
+    public float PixelScale { get; set; } = 1;
+
+    /// <summary>A rectangle with each edge on the nearest device pixel.</summary>
+    public RectF Snap(RectF rect)
+    {
+        float left = PixelSnap.Round(rect.X * PixelScale) / PixelScale;
+        float top = PixelSnap.Round(rect.Y * PixelScale) / PixelScale;
+        float right = PixelSnap.Round(rect.Right * PixelScale) / PixelScale;
+        float bottom = PixelSnap.Round(rect.Bottom * PixelScale) / PixelScale;
+        return new RectF(left, top, right - left, bottom - top);
+    }
+
     public void Send(in CompositorCommand command)
     {
         sink.Send(command);

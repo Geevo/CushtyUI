@@ -623,7 +623,7 @@ public sealed partial class ElementTree<TMsg>
             // Past the band laid out: the row there goes to the top when the list is next laid out.
             double within = Math.Max(0, y - scroller.Layout.Padding.Top);
             int row = rows.RowAt(within, scroller.Layout.Gap);
-            rows.ShowAtTop(row, (float)(within - DocumentTop(ref scroller, row)));
+            rows.ShowAtTop(row, (float)(within - RowPlaces.DocumentTop(ref scroller, row)));
             y = float.NaN;
         }
 
@@ -643,7 +643,7 @@ public sealed partial class ElementTree<TMsg>
         if (scroller.Virtual && !float.IsNaN(y))
         {
             scroller.ScrollY = y; // the rows there are realised in the next render
-            Shifted(node);
+            _listPlace.Shifted(node);
         }
 
         _renderRequested = true;
@@ -673,7 +673,7 @@ public sealed partial class ElementTree<TMsg>
         if (node.VRows is { } rows && node.SentDocExtent > 0)
         {
             // A row out of the part of a long document laid out is put at the top; the next layout moves the part.
-            double top = DocumentTop(ref node, row) - node.VOrigin;
+            double top = RowPlaces.DocumentTop(ref node, row) - node.VOrigin;
             if (top < 0 || top + node.Rect.Height > node.SentExtent.Y)
             {
                 rows.ShowAtTop(row);
@@ -681,7 +681,7 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        RectF rect = RowRect(list, row);
+        RectF rect = RowPlaces.RectOf(ref _nodes[list], row);
         if (row == 0)
         {
             rect = new RectF(rect.X, 0, rect.Width, rect.Bottom);

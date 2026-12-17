@@ -633,7 +633,7 @@ public sealed partial class ElementTree<TMsg>
 
         node.VRows = rows;
         node.VRowsVersion = rows?.Version ?? 0;
-        if (TakeHeaders(ref node, in desc))
+        if (RowPlaces.TakeHeaders(ref node, _render.Lists[desc.List]))
         {
             MarkDirty(index);
         }
@@ -894,7 +894,8 @@ public sealed partial class ElementTree<TMsg>
                 float stride = _nodes[index].VRowHeight + _nodes[index].Layout.Gap;
                 float dy = rowsCame > 0
                     ? rowsCame * stride
-                    : RowTop(ref _nodes[index], goneRun) - stride - RowTop(ref _nodes[index], row);
+                    : RowPlaces.TopOf(ref _nodes[index], goneRun) - stride
+                        - RowPlaces.TopOf(ref _nodes[index], row);
                 LeaveRow(old, dy, _nodes[old].Spring);
                 RemoveSubtree(old);
                 continue;

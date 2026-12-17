@@ -12,12 +12,12 @@ public partial class TreeLayersTests
     // A class taken out of the tree is put here, at the lowest level it can be.
     private static readonly string[][] Levels =
     [
-        ["Nodes", "Sender", "MiddleScroll", "LayoutRules"],
+        ["Nodes", "Sender", "MiddleScroll", "LayoutRules", "RowPlaces"],
         ["Marks", "Sections", "Scrollers", "KeyboardFocus", "Pointer", "OnScreen", "Popups", "WheelScroll",
             "RovingGroups", "ChildRoom", "PinnedCells", "StickyElements"],
         ["Documents", "Fields", "PageSelection", "PopupBounds", "OpenMenus", "ScrollbarInput", "DragDrop",
-            "DragScroll", "TabOrder", "ControlParts", "FocusAreas", "Grids", "WrappedLines"],
-        ["Matches", "Misspellings", "FieldDrawing", "Controls"],
+            "DragScroll", "TabOrder", "ControlParts", "FocusAreas", "Grids", "WrappedLines", "ListPlace"],
+        ["Matches", "Misspellings", "FieldDrawing", "Controls", "ScrollExtents"],
     ];
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]

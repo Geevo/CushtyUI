@@ -200,7 +200,7 @@ public sealed partial class ElementTree<TMsg>
 
         SetFocus(list);
         const float Margin = 8;
-        RectF slot = RowRect(list, row);
+        RectF slot = RowPlaces.RectOf(ref _nodes[list], row);
         var withMargin = new RectF(slot.X, slot.Y - Margin, slot.Width, slot.Height + (2 * Margin));
         Send(CompositorCommand.Reveal(list + 1, withMargin, Now, centred));
     }

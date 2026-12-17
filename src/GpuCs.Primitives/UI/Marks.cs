@@ -72,9 +72,6 @@ internal sealed class Marks(Nodes nodes, Sender sender)
     private readonly Stack<MarkSet> _spare = new();
 
     public ITextShaper? Shaper { get; set; }
-
-    public float PixelScale { get; set; } = 1;
-
     /// <summary>Goes up when a text's selection changes, which a screen reader is told.</summary>
     public int SelectionChanges { get; private set; }
 
@@ -380,7 +377,7 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         CommandKind kind)
     {
         ReadOnlySpan<TextLine> lines = layout.Lines;
-        float pixel = 1 / PixelScale;
+        float pixel = 1 / sender.PixelScale;
         for (int i = 0; i < lines.Length; i++)
         {
             ref readonly TextLine line = ref lines[i];
@@ -417,9 +414,9 @@ internal sealed class Marks(Nodes nodes, Sender sender)
             if (kind == CommandKind.Underline)
             {
                 // Two pixels and 8% of the line's height (on whole pixels) above the line's foot.
-                float lift = PixelSnap.Round(lineHeight * 0.08f * PixelScale) / PixelScale;
+                float lift = PixelSnap.Round(lineHeight * 0.08f * sender.PixelScale) / sender.PixelScale;
                 float underlineTop = originY + top + lineHeight - (2 * pixel) - lift;
-                float thickness = MathF.Max(1, MathF.Round(PixelScale)) / PixelScale;
+                float thickness = MathF.Max(1, MathF.Round(sender.PixelScale)) / sender.PixelScale;
                 rect = new RectF(originX + x0, underlineTop, x1 - x0, thickness);
             }
             else
