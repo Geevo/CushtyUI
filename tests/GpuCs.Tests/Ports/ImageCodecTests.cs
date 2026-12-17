@@ -136,6 +136,7 @@ public class ImageCodecTests
     }
 
     [Test]
+    [NotInParallel]
     public async Task AnImagePastTheLimitIsRefusedBeforeItIsDecoded()
     {
         using var stream = new MemoryStream();

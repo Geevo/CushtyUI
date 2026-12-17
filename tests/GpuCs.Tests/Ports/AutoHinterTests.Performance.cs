@@ -15,6 +15,7 @@ public partial class AutoHinterTests
     private const int WarmUpRounds = 40;
 
     [Test]
+    [NotInParallel]
     public async Task HintingAWarmFontAllocatesNothing()
     {
         Oracle.Require();
@@ -48,6 +49,7 @@ public partial class AutoHinterTests
     /// of the adjustment database, 18 KB for this font, is made once for the face.
     /// </summary>
     [Test]
+    [NotInParallel]
     public async Task AnotherScriptAddsLittleMemory()
     {
         // Greek takes 22,344 B, most of it let go at once, and took 56,856 B with a map of its own.

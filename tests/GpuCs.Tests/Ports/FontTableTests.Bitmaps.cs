@@ -140,6 +140,7 @@ public partial class FontTableTests
     /// Warm bitmap glyph loads (CBDT PNG, sbix PNG + flip, EBDT mono/grey/compound) allocate 0 bytes.
     /// </summary>
     [Test]
+    [NotInParallel]
     public async Task WarmBitmapGlyphLoadsAllocateNothing()
     {
         (string Name, byte[] Data, int Strike, uint Glyph)[] cases =

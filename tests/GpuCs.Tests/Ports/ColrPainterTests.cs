@@ -178,6 +178,7 @@ public sealed class ColrPainterTests
     }
 
     [Test]
+    [NotInParallel]
     public async Task WarmColrPaintsAllocateNothing()
     {
         var painter = new FontColorPainter();
