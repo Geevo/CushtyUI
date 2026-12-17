@@ -257,7 +257,7 @@ internal sealed class DesktopLoop : IDisposable
         // In Windows' size loop the frame of a size is shown before the window has it (FollowSizeLoop), so the window's
         // own word of that size has nothing left to do: laying the page out again and drawing another frame held the
         // next size's frame back by 3 ms of each step.
-        bool shown = _inSizeLoop && DesktopHost.ShownAlready(in platformEvent, target.Render.PresentedPixelSize);
+        bool shown = _inSizeLoop && ShownAlready(in platformEvent, target.Render.PresentedPixelSize);
         if (platformEvent.Kind != PlatformEventKind.WindowStateChanged && !shown)
         {
             WindowEvents.Deliver(target.App, target.Ui, in platformEvent);
@@ -460,5 +460,18 @@ internal sealed class DesktopLoop : IDisposable
             ResizeTrace.Log(
                 "main", $"waited {waited:F1} ms for {size}, presented {target.Render.PresentedPixelSize}");
         }
+    }
+
+    /// <summary>Whether a resize or expose is of the size the window's last frame already has.</summary>
+    internal static bool ShownAlready(in PlatformEvent platformEvent, (int Width, int Height) presented)
+    {
+        if (platformEvent.Kind is not (PlatformEventKind.Resized or PlatformEventKind.Exposed))
+        {
+            return false;
+        }
+
+        int surfaceWidth = platformEvent.Width + (2 * platformEvent.Inset);
+        int surfaceHeight = platformEvent.Height + (2 * platformEvent.Inset);
+        return presented == (surfaceWidth, surfaceHeight);
     }
 }

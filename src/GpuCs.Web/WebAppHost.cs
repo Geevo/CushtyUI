@@ -13,7 +13,7 @@ namespace GpuCs.Web;
 /// <see cref="UiApp"/> (such as the full 24-page Gallery) unmodified on WebAssembly + WebGPU through any
 /// <see cref="IWebBridge"/> provider. Idle = 0 <c>rAF</c> ticks.
 /// </summary>
-public sealed class WebAppHost : IDisposable
+public sealed class WebAppHost : IWebHost
 {
     private sealed class WebClock : AnimationClock
     {

@@ -4689,37 +4689,31 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         quad.Kind = QuadPrimitive.KindShadow;
     }
 
-    private static Vector4 Straight(ref ExtraChannels tracks, int first, double time)
+    private static Vector4 Straight(ref ExtraChannels tracks, int first, double time) =>
+        Straight(
+            (float)tracks[first].Value(time),
+            (float)tracks[first + 1].Value(time),
+            (float)tracks[first + 2].Value(time),
+            (float)tracks[first + 3].Value(time));
+
+    private static Vector4 Straight(ref Channels tracks, int first, double time) =>
+        Straight(
+            (float)tracks[first].Value(time),
+            (float)tracks[first + 1].Value(time),
+            (float)tracks[first + 2].Value(time),
+            (float)tracks[first + 3].Value(time));
+
+    // A premultiplied colour as straight RGBA, clamped.
+    private static Vector4 Straight(float red, float green, float blue, float alpha)
     {
-        float alpha = Math.Clamp((float)tracks[first + 3].Value(time), 0, 1);
+        alpha = Math.Clamp(alpha, 0, 1);
         if (alpha <= 0)
         {
             return default;
         }
 
         float inverseAlpha = 1 / alpha;
-        return Clamp01(new Vector4(
-            (float)tracks[first].Value(time) * inverseAlpha,
-            (float)tracks[first + 1].Value(time) * inverseAlpha,
-            (float)tracks[first + 2].Value(time) * inverseAlpha,
-            alpha));
-    }
-
-    // A colour track group (r, g, b, a premultiplied) as straight RGBA, clamped.
-    private static Vector4 Straight(ref Channels tracks, int first, double time)
-    {
-        float alpha = Math.Clamp((float)tracks[first + 3].Value(time), 0, 1);
-        if (alpha <= 0)
-        {
-            return default;
-        }
-
-        float inverseAlpha = 1 / alpha;
-        return Clamp01(new Vector4(
-            (float)tracks[first].Value(time) * inverseAlpha,
-            (float)tracks[first + 1].Value(time) * inverseAlpha,
-            (float)tracks[first + 2].Value(time) * inverseAlpha,
-            alpha));
+        return Clamp01(new Vector4(red * inverseAlpha, green * inverseAlpha, blue * inverseAlpha, alpha));
     }
 
     /// <summary>

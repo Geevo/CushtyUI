@@ -50,14 +50,7 @@ public static partial class UiComponents
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
-            .Direction(Axis.Row)
-            .MinHeight(30)
-            .PadX(10).PadY(4)
-            .Gap(8)
-            .AlignItems(Align.Center)
-            .Radius(theme.Radius)
-            .Fill(theme.Field)
-            .Border(1, theme.FieldBorder)
+            .PickerButton(theme)
             .Control(state, changed)
             .OnClick()
             .ClickPart(SelectState.ButtonPart)

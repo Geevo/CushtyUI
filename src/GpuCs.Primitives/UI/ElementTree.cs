@@ -2312,7 +2312,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         ColorF textColor = node.ShowsPlaceholder
-            ? ownTextColor with { A = ownTextColor.A * PlaceholderAlpha }
+            ? ownTextColor with { A = ownTextColor.A * Ui<TMsg>.PlaceholderAlpha }
             : ownTextColor;
         bool drawsText = node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0;
         if (drawsText && (!node.HasSentTextColor || node.SentTextColor != textColor))
@@ -2401,9 +2401,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
 
     // Text fields ---------------------------------------------------------------------------------
-
-    /// <summary>Alpha multiplier of a field's placeholder text.</summary>
-    public const float PlaceholderAlpha = 0.45f;
 
     private readonly Fields _fields;
     private readonly FieldDrawing _fieldDrawing;

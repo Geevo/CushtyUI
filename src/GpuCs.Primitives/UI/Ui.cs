@@ -1079,7 +1079,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public const string DialogTextKey = "gpu-cs.dialog.text";
 
     /// <summary>Alpha multiplier used for placeholder text inside fields and rich editors.</summary>
-    public const float PlaceholderAlpha = ElementTree<TMsg>.PlaceholderAlpha;
+    public const float PlaceholderAlpha = 0.45f;
 
     private static readonly VectorPath ChevronDownIcon =
         VectorPath.Parse("M7 10l5 5 5-5").WithStroke(2, LineCap.Round, LineJoin.Round);

@@ -48,7 +48,7 @@ internal sealed unsafe class UnicodeWordBreaker : IWordBreaker
 
     private static int Script(char character)
     {
-        int script = HarfBuzzShaper.DictionaryScript(character);
+        int script = DictionaryScript(character);
         if (script != 0)
         {
             return script;
@@ -120,4 +120,24 @@ internal sealed unsafe class UnicodeWordBreaker : IWordBreaker
 
         return s_iterator;
     }
+
+    // Letters and marks of the other scripts written without spaces (UAX #14 class SA), by script; digits
+    // and punctuation end a run so ICU's boundaries next to them (which libunibreak already handles) are
+    // not taken as break opportunities. 0: not one of them.
+    internal static int DictionaryScript(char character) => character switch
+    {
+        >= '\u0E01' and <= '\u0E4E' => 1,                                       // Thai
+        >= '\u0E81' and <= '\u0ECE' => 2,                                       // Lao (letters, vowels, tones)
+        >= '\u0EDC' and <= '\u0EDF' => 2,
+        >= '\u1780' and <= '\u17D3' => 3,                                       // Khmer
+        '\u17D7' or '\u17DC' or '\u17DD' => 3,
+        >= '\u1000' and <= '\u103F' => 4,                                       // Myanmar
+        >= '\u1050' and <= '\u108F' => 4,
+        >= '\u109A' and <= '\u109D' => 4,
+        >= '\uA9E0' and <= '\uA9EF' => 4,
+        >= '\uA9FA' and <= '\uA9FE' => 4,
+        >= '\uAA60' and <= '\uAA76' => 4,
+        >= '\uAA7A' and <= '\uAA7F' => 4,
+        _ => 0,
+    };
 }

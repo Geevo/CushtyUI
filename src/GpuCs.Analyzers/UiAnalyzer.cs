@@ -216,6 +216,23 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         public bool IsUiCall(IMethodSymbol method) => IsUi(method.ContainingType) || IsElement(method.ContainingType);
     }
 
+    // The argument of a ui call that a value is, itself or one branch of a ? : or a ??. Null if it's none.
+    private static IArgumentOperation? UiArgument(Types types, IOperation value, out bool branch)
+    {
+        branch = false;
+        IOperation? at = value.Parent;
+        while (at is IConversionOperation or IConditionalOperation or ICoalesceOperation or IParenthesizedOperation)
+        {
+            branch |= at is IConditionalOperation or ICoalesceOperation;
+            at = at.Parent;
+        }
+
+        return at is IArgumentOperation { Parent: IInvocationOperation call } argument
+            && types.IsUiCall(call.TargetMethod)
+                ? argument
+                : null;
+    }
+
     // GPUCS001: $"..." that becomes a string, passed to the UI. Straight into ui.Text it binds to the handler, which
     // formats into the frame's buffer; in a ?: or ?? it is a string first.
     private static void InterpolatedString(OperationAnalysisContext context, Types types)
@@ -227,20 +244,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        IOperation? at = interpolated.Parent;
-        bool branch = false;
-        while (at is IConversionOperation or IConditionalOperation or ICoalesceOperation or IParenthesizedOperation)
-        {
-            if (at is IConditionalOperation or ICoalesceOperation)
-            {
-                branch = true;
-            }
-
-            at = at.Parent;
-        }
-
-        if (at is not IArgumentOperation { Parent: IInvocationOperation call } argument
-            || !types.IsUiCall(call.TargetMethod))
+        if (UiArgument(types, interpolated, out bool branch) is not { Parent: IInvocationOperation call } argument)
         {
             return;
         }
@@ -310,20 +314,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        IOperation? at = binary.Parent;
-        bool branch = false;
-        while (at is IConversionOperation or IConditionalOperation or ICoalesceOperation or IParenthesizedOperation)
-        {
-            if (at is IConditionalOperation or ICoalesceOperation)
-            {
-                branch = true;
-            }
-
-            at = at.Parent;
-        }
-
-        if (at is not IArgumentOperation { Parent: IInvocationOperation call } argument
-            || !types.IsUiCall(call.TargetMethod))
+        if (UiArgument(types, binary, out bool branch) is not { Parent: IInvocationOperation call } argument)
         {
             return;
         }

@@ -39,9 +39,9 @@ internal static class LaunchTimeline
     /// <summary>
     /// The steps in the order they finished, each as the milliseconds since the one before it: "fonts 41, device 96,
     /// ...", then the first window's first frame and first frame with text. <paramref name="start"/> is the
-    /// stopwatch time the first step is counted from, which is <paramref name="render"/>'s clock's start too.
+    /// stopwatch time the first step is counted from, and those two frames' times are in seconds from it.
     /// </summary>
-    public static string Describe(long start, RenderLoop render)
+    public static string Describe(long start, double firstFrame, double firstText)
     {
         int count = Math.Min(Volatile.Read(ref s_count), MaxSteps);
         var steps = new List<(long Time, string Name)>(count + 2);
@@ -50,8 +50,8 @@ internal static class LaunchTimeline
             steps.Add((Volatile.Read(ref Times[i]), Names[i]));
         }
 
-        AddPresent(steps, start, render.FirstPresentTime, "first frame");
-        AddPresent(steps, start, render.FirstTextPresentTime, "first text");
+        AddPresent(steps, start, firstFrame, "first frame");
+        AddPresent(steps, start, firstText, "first text");
 
         steps.Sort((first, second) => first.Time.CompareTo(second.Time));
         var text = new System.Text.StringBuilder();

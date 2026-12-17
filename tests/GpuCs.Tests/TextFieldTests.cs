@@ -334,7 +334,7 @@ public class TextFieldTests
         harness.Render();
         await Assert.That(harness.Shown).IsEqualTo("Search");
         await Assert.That(harness.Sink.LastTextColor.Value.W)
-            .IsEqualTo(Theme.Dark.Text.A * ElementTree<Msg>.PlaceholderAlpha).Within(0.001f);
+            .IsEqualTo(Theme.Dark.Text.A * Ui<Msg>.PlaceholderAlpha).Within(0.001f);
         harness.Click(4);
         await Assert.That(ed.Caret).IsEqualTo(0);
         await Assert.That(harness.Caret.X).IsEqualTo(PadX);

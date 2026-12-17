@@ -225,19 +225,6 @@ public static class DesktopHost
         }
     }
 
-    /// <summary>Whether a resize or expose is of the size the window's last frame already has.</summary>
-    internal static bool ShownAlready(in PlatformEvent platformEvent, (int Width, int Height) presented)
-    {
-        if (platformEvent.Kind is not (PlatformEventKind.Resized or PlatformEventKind.Exposed))
-        {
-            return false;
-        }
-
-        int surfaceWidth = platformEvent.Width + (2 * platformEvent.Inset);
-        int surfaceHeight = platformEvent.Height + (2 * platformEvent.Inset);
-        return presented == (surfaceWidth, surfaceHeight);
-    }
-
     /// <summary>The frame statistics of the last window session to end, its summary's numbers, for tests.</summary>
     internal static FrameStats? LastSessionStats { get; private set; }
 
@@ -249,7 +236,8 @@ public static class DesktopHost
         double processMs = (processAgeAtMain * 1000) + mainMs;
         Console.WriteLine(
             $"  time to first present : {processMs:F0} ms after process start ({mainMs:F0} ms after Main)");
-        Console.WriteLine($"  launch steps ms       : {LaunchTimeline.Describe(launchStart, render)}");
+        string steps = LaunchTimeline.Describe(launchStart, render.FirstPresentTime, render.FirstTextPresentTime);
+        Console.WriteLine($"  launch steps ms       : {steps}");
         if (!double.IsNaN(render.FirstTextPresentTime))
         {
             double textMs = (processAgeAtMain * 1000) + (render.FirstTextPresentTime * 1000);

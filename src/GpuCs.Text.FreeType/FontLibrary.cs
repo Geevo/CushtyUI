@@ -1292,26 +1292,6 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         DictionaryBreaks(text, breaks);
     }
 
-    // Letters and marks of the other scripts written without spaces (UAX #14 class SA), by script; digits
-    // and punctuation end a run so ICU's boundaries next to them (which libunibreak already handles) are
-    // not taken as break opportunities. 0: not one of them.
-    internal static int DictionaryScript(char character) => character switch
-    {
-        >= '\u0E01' and <= '\u0E4E' => 1,                                       // Thai
-        >= '\u0E81' and <= '\u0ECE' => 2,                                       // Lao (letters, vowels, tones)
-        >= '\u0EDC' and <= '\u0EDF' => 2,
-        >= '\u1780' and <= '\u17D3' => 3,                                       // Khmer
-        '\u17D7' or '\u17DC' or '\u17DD' => 3,
-        >= '\u1000' and <= '\u103F' => 4,                                       // Myanmar
-        >= '\u1050' and <= '\u108F' => 4,
-        >= '\u109A' and <= '\u109D' => 4,
-        >= '\uA9E0' and <= '\uA9EF' => 4,
-        >= '\uA9FA' and <= '\uA9FE' => 4,
-        >= '\uAA60' and <= '\uAA76' => 4,
-        >= '\uAA7A' and <= '\uAA7F' => 4,
-        _ => 0,
-    };
-
     // UAX #14 gives these scripts no breaks between letters; words come from ICU's dictionaries. Each run
     // of one script (all BMP, so UTF-16 index = codepoint index) is given to the iterator on its own.
     private void DictionaryBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
@@ -1323,7 +1303,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 
         for (int i = 0; i < text.Length;)
         {
-            int script = DictionaryScript(text[i]);
+            int script = UnicodeWordBreaker.DictionaryScript(text[i]);
             if (script == 0)
             {
                 i++;
@@ -1331,7 +1311,7 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             }
 
             int start = i;
-            while (i < text.Length && DictionaryScript(text[i]) == script)
+            while (i < text.Length && UnicodeWordBreaker.DictionaryScript(text[i]) == script)
             {
                 i++;
             }

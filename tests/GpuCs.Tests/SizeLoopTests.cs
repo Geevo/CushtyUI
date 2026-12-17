@@ -27,12 +27,12 @@ public class SizeLoopTests
         var pointer = new PlatformEvent { Kind = PlatformEventKind.PointerMove, Width = 1363, Height = 912 };
         var inset = new PlatformEvent { Kind = PlatformEventKind.Resized, Width = 1343, Height = 892, Inset = 10 };
 
-        await Assert.That(DesktopHost.ShownAlready(in resized, (1363, 912))).IsTrue();
-        await Assert.That(DesktopHost.ShownAlready(in exposed, (1363, 912))).IsTrue();
-        await Assert.That(DesktopHost.ShownAlready(in inset, (1363, 912))).IsTrue(); // the frame includes the margin
+        await Assert.That(DesktopLoop.ShownAlready(in resized, (1363, 912))).IsTrue();
+        await Assert.That(DesktopLoop.ShownAlready(in exposed, (1363, 912))).IsTrue();
+        await Assert.That(DesktopLoop.ShownAlready(in inset, (1363, 912))).IsTrue(); // the frame includes the margin
         // The frame on screen is of the size before: this one is the first the app hears of it.
-        await Assert.That(DesktopHost.ShownAlready(in resized, (1363, 900))).IsFalse();
-        await Assert.That(DesktopHost.ShownAlready(in exposed, (1363, 900))).IsFalse();
-        await Assert.That(DesktopHost.ShownAlready(in pointer, (1363, 912))).IsFalse();
+        await Assert.That(DesktopLoop.ShownAlready(in resized, (1363, 900))).IsFalse();
+        await Assert.That(DesktopLoop.ShownAlready(in exposed, (1363, 900))).IsFalse();
+        await Assert.That(DesktopLoop.ShownAlready(in pointer, (1363, 912))).IsFalse();
     }
 }

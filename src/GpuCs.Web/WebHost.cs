@@ -27,7 +27,7 @@ public interface IWebApp<TMsg> where TMsg : struct
 /// <see cref="WebGpuRenderer"/> through any <see cref="IWebBridge"/> provider. Idle frames schedule zero
 /// <c>rAF</c> callbacks.
 /// </summary>
-public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
+public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
 {
     private sealed class DirectSink(Compositor compositor) : ICompositorSink
     {
@@ -310,6 +310,21 @@ public sealed class WebHost<TMsg> : IDisposable where TMsg : struct
     }
 
     public void Dispose() => _renderer.Dispose();
+
+    // What an app of this kind, with no window or theme of its own, has no use for.
+    void IWebHost.OnPointerLeave() { }
+
+    void IWebHost.OnKeyUp(int key, KeyModifiers modifiers) { }
+
+    void IWebHost.OnTextEditing(string text, int caret) { }
+
+    void IWebHost.OnPaste(string text) { }
+
+    void IWebHost.OnWindowFocus(bool focused) { }
+
+    void IWebHost.OnSystemThemeChanged(bool darkMode) { }
+
+    void IWebHost.OnSemanticAction(int action, int visualId, double number, int start, int end, string? text) { }
 
     // The app's theme as drawn: one that follows the system is Dark here, the browser's preference not yet asked.
     private Theme ResolvedTheme => _app.Theme.Resolve(SystemTheme.Unknown);

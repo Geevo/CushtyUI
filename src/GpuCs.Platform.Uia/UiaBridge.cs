@@ -551,22 +551,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
             return default;
         }
 
-        return Screen(window, node.Bounds);
-    }
-
-    // A window-relative rectangle in logical px as a screen one in physical px.
-    private static unsafe UiaRect Screen(nint window, RectF bounds)
-    {
-        UiaWin.Point origin = default;
-        UiaWin.ClientToScreen(window, &origin);
-        double scale = UiaWin.GetDpiForWindow(window) / 96.0;
-        return new UiaRect
-        {
-            Left = origin.X + (bounds.X * scale),
-            Top = origin.Y + (bounds.Y * scale),
-            Width = bounds.Width * scale,
-            Height = bounds.Height * scale,
-        };
+        return UiaWin.OnScreen(window, node.Bounds);
     }
 
     public nint GetEmbeddedFragmentRoots() => 0;
@@ -768,7 +753,7 @@ internal sealed partial class UiaRootElement(UiaBridge bridge, int visualId)
                 continue;
             }
 
-            UiaRect rect = ScreenRect(window, node.Bounds);
+            UiaRect rect = UiaWin.OnScreen(window, node.Bounds);
             bool holdsPoint = x >= rect.Left && x < rect.Left + rect.Width
                 && y >= rect.Top && y < rect.Top + rect.Height;
             if (holdsPoint && (best < 0 || node.Depth >= snapshot.Nodes[best].Depth))
@@ -778,20 +763,6 @@ internal sealed partial class UiaRootElement(UiaBridge bridge, int visualId)
         }
 
         return best < 0 ? null : Bridge.Element(snapshot.Nodes[best].VisualId);
-    }
-
-    private static unsafe UiaRect ScreenRect(nint window, RectF bounds)
-    {
-        UiaWin.Point origin = default;
-        UiaWin.ClientToScreen(window, &origin);
-        double scale = UiaWin.GetDpiForWindow(window) / 96.0;
-        return new UiaRect
-        {
-            Left = origin.X + (bounds.X * scale),
-            Top = origin.Y + (bounds.Y * scale),
-            Width = bounds.Width * scale,
-            Height = bounds.Height * scale,
-        };
     }
 
     public IRawElementProviderFragment? GetFocus()
@@ -826,6 +797,21 @@ internal static unsafe partial class UiaWin
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool ClientToScreen(nint window, Point* point);
+
+    /// <summary>A rectangle in a window, in logical px, as one of the screen in physical px.</summary>
+    public static UiaRect OnScreen(nint window, RectF bounds)
+    {
+        Point origin = default;
+        ClientToScreen(window, &origin);
+        double scale = GetDpiForWindow(window) / 96.0;
+        return new UiaRect
+        {
+            Left = origin.X + (bounds.X * scale),
+            Top = origin.Y + (bounds.Y * scale),
+            Width = bounds.Width * scale,
+            Height = bounds.Height * scale,
+        };
+    }
 
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(nint window);

@@ -205,6 +205,19 @@ public static partial class UiComponents
         return box;
     }
 
+    // The look of a button that opens what its value is picked from: a select, a date, a colour.
+    private static Element<TMsg> PickerButton<TMsg>(this Element<TMsg> button, Theme theme, float padX = 10)
+        where TMsg : struct =>
+        button
+            .Direction(Axis.Row)
+            .MinHeight(30)
+            .PadX(padX).PadY(4)
+            .Gap(8)
+            .AlignItems(Align.Center)
+            .Radius(theme.Radius)
+            .Fill(theme.Field)
+            .Border(1, theme.FieldBorder);
+
     /// <summary>A date field showing the date and opening a calendar popup.</summary>
     private static Element<TMsg> DateFieldCore<TMsg>(
         Ui<TMsg> ui,
@@ -221,14 +234,7 @@ public static partial class UiComponents
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
-            .Direction(Axis.Row)
-            .MinHeight(30)
-            .PadX(10).PadY(4)
-            .Gap(8)
-            .AlignItems(Align.Center)
-            .Radius(theme.Radius)
-            .Fill(theme.Field)
-            .Border(1, theme.FieldBorder)
+            .PickerButton(theme)
             .Control(state, changed)
             .OnClick()
             .FocusOnPress(false)
@@ -381,14 +387,7 @@ public static partial class UiComponents
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
-            .Direction(Axis.Row)
-            .MinHeight(30)
-            .PadX(6).PadY(4)
-            .Gap(8)
-            .AlignItems(Align.Center)
-            .Radius(theme.Radius)
-            .Fill(theme.Field)
-            .Border(1, theme.FieldBorder)
+            .PickerButton(theme, padX: 6)
             .Control(state, changed)
             .OnClick()
             .FocusOnPress(false)
