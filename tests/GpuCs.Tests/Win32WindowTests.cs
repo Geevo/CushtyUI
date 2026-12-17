@@ -102,7 +102,8 @@ public partial class Win32WindowTests
         PlatformEvent down = events.Single(e => e.Kind == PlatformEventKind.PointerDown);
         PlatformEvent up = events.Single(e => e.Kind == PlatformEventKind.PointerUp);
         PlatformEvent wheel = events.Single(e => e.Kind == PlatformEventKind.Wheel);
-        await Assert.That((down.X, down.Y, down.Button, down.Clicks)).IsEqualTo((100f, 50f, PointerButton.Left, (byte)1));
+        await Assert.That((down.X, down.Y, down.Button, down.Clicks))
+            .IsEqualTo((100f, 50f, PointerButton.Left, (byte)1));
         await Assert.That((up.X, up.Y)).IsEqualTo((100f, 50f));
         await Assert.That((wheel.X, wheel.Y)).IsEqualTo((200f, 120f));
         await Assert.That(wheel.DeltaY).IsGreaterThan(0); // towards the user: the content moves up
