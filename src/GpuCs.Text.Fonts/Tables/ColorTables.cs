@@ -539,7 +539,9 @@ internal sealed class ColorGlyphTable
         return false;
     }
 
-    /// <summary>Evaluates a COLR v1 variation delta for <paramref name="varIndexBase"/> + <paramref name="offset"/>.</summary>
+    /// <summary>
+    /// Evaluates a COLR v1 variation delta for <paramref name="varIndexBase"/> + <paramref name="offset"/>.
+    /// </summary>
     public float GetVarDelta(ReadOnlySpan<byte> file, uint varIndexBase, uint offset, ReadOnlySpan<long> coords)
     {
         if (varIndexBase == NoVariationIndex || _varStoreOffset == 0 || coords.IsEmpty)

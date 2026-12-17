@@ -39,6 +39,7 @@ public readonly ref struct FontColorGlyph(
 public sealed class FontColorPainter
 {
     private const int MaxDepth = 64;
+    private const int MaxGraphEdgeCount = 2048;
     private const int MaxTransformDepth = 128;
     private const int MaxSurfaceDimension = 4096;
     private const int GradientLutSize = 256;
@@ -74,6 +75,7 @@ public sealed class FontColorPainter
     private int _surfaceYOrigin;
     private int _surfaceWidth;
     private int _surfaceHeight;
+    private int _edgesLeft;
 
     /// <summary>
     /// Paints <paramref name="glyph"/> of <paramref name="face"/> at <paramref name="pixelSize"/> with pen offset
@@ -211,6 +213,7 @@ public sealed class FontColorPainter
         _clipDepth = 0;
         _visitedPaintCount = 0;
         _visitedGlyphCount = 0;
+        _edgesLeft = MaxGraphEdgeCount;
 
         uint[] root = AcquireSurface();
         _surfaceStack[_surfaceDepth++] = root;
@@ -377,10 +380,12 @@ public sealed class FontColorPainter
         long offset,
         int depth)
     {
-        if (depth >= MaxDepth || offset < colr.TableOffset || offset >= colr.TableLimit)
+        if (depth >= MaxDepth || _edgesLeft <= 0 || offset < colr.TableOffset || offset >= colr.TableLimit)
         {
             return;
         }
+
+        _edgesLeft--;
 
         for (int i = 0; i < _visitedPaintCount; i++)
         {
@@ -704,12 +709,24 @@ public sealed class FontColorPainter
         }
 
         _visitedGlyphs[_visitedGlyphCount++] = gid;
+        bool hasClip = colr.TryGetClipBox(file, gid, coords, out float cx0, out float cy0, out float cx1,
+            out float cy1);
+        if (hasClip)
+        {
+            PushClipRectangle(cx0, cy0, cx1, cy1);
+        }
+
         try
         {
             PaintNode(face, file, colr, cpal, coords, paletteIndex, foregroundBgra, targetPaint, depth + 1);
         }
         finally
         {
+            if (hasClip)
+            {
+                PopClip();
+            }
+
             _visitedGlyphCount--;
         }
     }
