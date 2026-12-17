@@ -322,6 +322,8 @@ internal static class GlyphLoader
     }
 
     // One axis of a simple glyph's points: each a byte with its sign in the flags, the same as the last, or a word.
+    // The glyph's bytes are sliced to its end and read from an int position, kept in a register rather than through
+    // the cursor, so each read is checked against the slice once, by the test for the glyph's end before it.
     private static FontError ReadCoordinates(
         ReadOnlySpan<byte> file,
         ReadOnlySpan<byte> tags,
@@ -331,6 +333,8 @@ internal static class GlyphLoader
         ref long cursor,
         long limit)
     {
+        ReadOnlySpan<byte> glyph = file[..(int)limit];
+        int at = (int)cursor;
         long value = 0;
         for (int i = 0; i < values.Length; i++)
         {
@@ -338,12 +342,13 @@ internal static class GlyphLoader
             long delta = 0;
             if ((flags & shortFlag) != 0)
             {
-                if (cursor + 1 > limit)
+                if ((uint)at >= (uint)glyph.Length)
                 {
                     return FontError.InvalidOutline;
                 }
 
-                delta = file[(int)cursor++];
+                delta = glyph[at];
+                at++;
                 if ((flags & sameOrPositiveFlag) == 0)
                 {
                     delta = -delta;
@@ -351,19 +356,20 @@ internal static class GlyphLoader
             }
             else if ((flags & sameOrPositiveFlag) == 0)
             {
-                if (cursor + 2 > limit)
+                if ((uint)at + 1 >= (uint)glyph.Length)
                 {
                     return FontError.InvalidOutline;
                 }
 
-                delta = BigEndian.Int16(file, (int)cursor);
-                cursor += 2;
+                delta = (short)((glyph[at] << 8) | glyph[at + 1]);
+                at += 2;
             }
 
             value += delta;
             values[i] = value;
         }
 
+        cursor = at;
         return FontError.None;
     }
 
