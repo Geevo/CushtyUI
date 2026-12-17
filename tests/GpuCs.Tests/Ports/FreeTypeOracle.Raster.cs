@@ -97,6 +97,8 @@ internal static partial class Oracle
             public nint GenericFinalizer;
             public ushort XPpem;
             public ushort YPpem;
+            public CLong XScale;
+            public CLong YScale;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -161,6 +163,14 @@ internal static partial class Oracle
         /// <summary>What FT_Render_Glyph made: its error, where the bitmap lies and its coverage, row by row.</summary>
         public sealed record Rendering(int Error, int Left, int Top, int Width, int Rows, byte[] Pixels);
 
+        /// <summary>
+        /// The slot's metrics, linear advance and advance after a load, in 26.6 pixels and the linear advance in
+        /// 16.16.
+        /// </summary>
+        public readonly record struct SlotMetrics(
+            long Width, long Height, long BearingX, long BearingY, long HoriAdvance, long LinearHoriAdvance,
+            long AdvanceX);
+
         /// <summary>A glyph's outline as the slot holds it, copied out.</summary>
         public sealed record LoadedOutline(
             OutlinePoint[] Points, byte[] Tags, int[] ContourEnds, int Flags, int Ppem);
@@ -170,9 +180,9 @@ internal static partial class Oracle
             return Open(File.ReadAllBytes(path));
         }
 
-        public static Face? Open(byte[] font)
+        public static Face? Open(byte[] font, int index = 0)
         {
-            var face = new Face(font);
+            var face = new Face(font, index);
             if (face.Handle == 0)
             {
                 face.Dispose();
@@ -190,7 +200,7 @@ internal static partial class Oracle
             private readonly List<nint> _owned = [];
             private bool _outlineReplaced;
 
-            internal Face(byte[] font)
+            internal Face(byte[] font, int index)
             {
                 nint library;
                 if (InitFreeType(&library) != 0)
@@ -202,7 +212,7 @@ internal static partial class Oracle
                 _memory = (byte*)NativeMemory.Alloc((nuint)font.Length);
                 font.CopyTo(new Span<byte>(_memory, font.Length));
                 nint face;
-                if (NewMemoryFace(_library, _memory, new CLong(font.Length), new CLong(0), &face) != 0)
+                if (NewMemoryFace(_library, _memory, new CLong(font.Length), new CLong(index), &face) != 0)
                 {
                     return;
                 }
@@ -218,6 +228,31 @@ internal static partial class Oracle
 
             /// <summary>The size's x_ppem, which the bitmap's size limit follows.</summary>
             public int Ppem => Record->Size->XPpem;
+
+            /// <summary>The size's 16.16 scales from font units to 26.6 pixels, FT_Size_Metrics' x_scale.</summary>
+            public long XScale => Record->Size->XScale.Value;
+
+            /// <summary>The size's y_scale.</summary>
+            public long YScale => Record->Size->YScale.Value;
+
+            public int FaceCount => (int)Record->FaceCount.Value;
+
+            /// <summary>The slot's metrics as the last load left them.</summary>
+            public SlotMetrics Metrics
+            {
+                get
+                {
+                    SlotRec* slot = Record->Glyph;
+                    return new SlotMetrics(
+                        slot->MetricsWidth.Value,
+                        slot->MetricsHeight.Value,
+                        slot->HoriBearingX.Value,
+                        slot->HoriBearingY.Value,
+                        slot->HoriAdvance.Value,
+                        slot->LinearHoriAdvance.Value,
+                        slot->Advance.X.Value);
+                }
+            }
 
             public bool SetPixelSize(double pixels)
             {

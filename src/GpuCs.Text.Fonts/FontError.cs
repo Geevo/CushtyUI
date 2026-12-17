@@ -47,6 +47,12 @@ public enum FontError
     /// </summary>
     TooManyComponents,
 
-    /// <summary>Something the port doesn't read yet, such as a CFF outline.</summary>
+    /// <summary>Something the port doesn't read, such as a WOFF file or a TrueType glyph hinted.</summary>
     NotSupported,
+
+    /// <summary>A size a glyph can't be scaled to, none or a negative one (Invalid_Size_Handle).</summary>
+    InvalidSizeHandle,
+
+    /// <summary>A CFF glyph too big for the engine's numbers even unhinted (Glyph_Too_Big).</summary>
+    GlyphTooBig,
 }

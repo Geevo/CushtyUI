@@ -10,7 +10,7 @@ namespace GpuCs.Tests.Ports;
 public partial class FontTableTests
 {
     // The OTTO fonts damaged below: small ones of each system's, where they are installed, a CFF2 one among them.
-    private static List<(string Name, byte[] Data)> CffDamageSeeds()
+    internal static List<(string Name, byte[] Data)> CffDamageSeeds()
     {
         string[] installed =
         [
@@ -30,6 +30,16 @@ public partial class FontTableTests
         return seeds;
     }
 
+    // Every glyph hinted at 15 pixels an em, as FreeType's FT_Set_Pixel_Sizes scales a face of its units per em.
+    private static void HintAll(FontFace face, FontGlyphOutline outline)
+    {
+        long scale = FixedMath.DivFix(15 * 64, Math.Max(face.UnitsPerEm, 1));
+        for (uint glyph = 0; glyph <= face.GlyphCount; glyph++)
+        {
+            face.LoadHintedGlyph(glyph, scale, scale, outline);
+        }
+    }
+
     // The CFF2 fonts compared across their design space, where they are installed: the first face of each.
     private static readonly string[] Cff2VariableFonts =
     [
@@ -40,7 +50,7 @@ public partial class FontTableTests
 
     // Every OTTO font in the system's font folders: an OpenType file whose outlines are CFF or CFF2, or a
     // collection of them.
-    private static List<string> InstalledCffFonts()
+    internal static List<string> InstalledCffFonts()
     {
         string folder = OperatingSystem.IsWindows()
             ? Environment.GetFolderPath(Environment.SpecialFolder.Fonts)
@@ -192,7 +202,7 @@ public partial class FontTableTests
     /// A copy of <paramref name="file"/> with one to eight bytes of its CFF table changed, most often in its first
     /// few hundred bytes, where the header, the INDEXes' counts and the Top DICT are.
     /// </summary>
-    private static byte[] DamageCff(byte[] file, Random random)
+    internal static byte[] DamageCff(byte[] file, Random random)
     {
         byte[] damaged = (byte[])file.Clone();
         (int start, int length) = CffTable(file);
@@ -315,7 +325,7 @@ public partial class FontTableTests
 
     /// <summary>
     /// Any OTTO font with its CFF table damaged opens or is refused, and every glyph of a face that opens loads or
-    /// is refused, without an exception, a hang or memory without limit.
+    /// is refused, in font units and hinted at a size, without an exception, a hang or memory without limit.
     /// </summary>
     [Test]
     public async Task AnyCffTableOpensOrIsRefusedWithoutAnErrorOrALongWait()
@@ -346,6 +356,7 @@ public partial class FontTableTests
                 if (face != null)
                 {
                     ReadAll(face, outline);
+                    HintAll(face, outline);
                 }
             },
             seeds,
@@ -353,6 +364,9 @@ public partial class FontTableTests
 
         Console.WriteLine($"CFF tables fuzzed: {result.Inputs} inputs");
         result.AssertPassed();
-        await Assert.That(result.Inputs).IsGreaterThan(500);
+
+        // Each input loads every glyph twice, of fonts of a thousand glyphs: alone about 1,300 in the time, beside
+        // the rest of the class's tests as few as 130.
+        await Assert.That(result.Inputs).IsGreaterThan(100);
     }
 }

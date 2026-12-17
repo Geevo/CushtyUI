@@ -40,7 +40,8 @@ public class OutlineRasterizerTests
         return Path.Combine(AppContext.BaseDirectory, "Fonts", name);
     }
 
-    // A CFF font of the system's, the one outline format the bundled fonts don't have; none is a skip.
+    // A CFF font of the system's, the one outline format the bundled fonts don't have, or the first OTTO font
+    // installed; none is a skip.
     private static string? SystemCffFont()
     {
         string[] candidates =
@@ -50,7 +51,7 @@ public class OutlineRasterizerTests
             "/usr/share/fonts/urw-base35/NimbusRoman-Regular.otf",
             "/usr/share/fonts/stix-fonts/STIXTwoText-Regular.otf",
         ];
-        return candidates.FirstOrDefault(File.Exists);
+        return candidates.FirstOrDefault(File.Exists) ?? FontTableTests.InstalledCffFonts().FirstOrDefault();
     }
 
     private static Oracle.FreeType.Face OpenOrThrow(string path)

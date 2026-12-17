@@ -781,7 +781,7 @@ public partial class FontTableTests
     // Everything a face can be asked: its names, metrics, every glyph and its whole character map.
     /// <summary>
     /// The same of each CFF face, a CFF2 one set away from its default among them: once the outline and the
-    /// interpreter's arrays have grown, loading every glyph again allocates nothing.
+    /// interpreter's arrays have grown, loading every glyph again, in font units and hinted, allocates nothing.
     /// </summary>
     [Test]
     [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
@@ -805,6 +805,7 @@ public partial class FontTableTests
 
             var outline = new FontGlyphOutline();
             long warm = ReadAll(face, outline);
+            HintAll(face, outline);
 
             long sum;
             long allocated;
@@ -812,6 +813,7 @@ public partial class FontTableTests
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 sum = ReadAll(face, outline);
+                HintAll(face, outline);
                 allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             }
 

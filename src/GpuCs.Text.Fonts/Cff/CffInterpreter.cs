@@ -36,6 +36,9 @@ internal sealed class CffInterpreter(CffFont font)
     private const int UnhintedScale = 0x400;
     private const int PointShift = 10;
 
+    // CF2_MAX_SIZE: the engine's 16.16 numbers hold a glyph of at most 2000 pixels an em.
+    private const int MaximumSize = 2000 << 16;
+
     // FT_CURVE_TAG_ON and FT_CURVE_TAG_CUBIC.
     private const byte OnCurve = 1;
     private const byte CubicControl = 2;
@@ -163,8 +166,9 @@ internal sealed class CffInterpreter(CffFont font)
     }
 
     /// <summary>
-    /// cff_slot_load in font units (FT_LOAD_NO_SCALE): the glyph's outline, then its advance from hmtx, varied by
-    /// HVAR, or from the charstring, the font matrix applied, and the box round it.
+    /// cff_slot_load: the glyph's outline, then its advance from hmtx, varied by HVAR, or from the charstring, the
+    /// font matrix applied, and the box round it. In font units where the load has no scales (FT_LOAD_NO_SCALE);
+    /// else in 26.6 pixels, hinted by the engine where the load asks for it.
     /// </summary>
     public FontError Load(ReadOnlySpan<byte> file, uint glyph, in CffGlyphLoad load)
     {
@@ -192,8 +196,12 @@ internal sealed class CffInterpreter(CffFont font)
             return FontError.InvalidGlyphIndex;
         }
 
-        // A Font DICT's matrix, already multiplied by the Top DICT's, and its scale where its units differ.
-        long scale = 0x10000;
+        // The size's scales, and a Font DICT's matrix, already multiplied by the Top DICT's, and its scale where its
+        // units differ.
+        bool scaled = load.XScale != 0;
+        bool hinting = scaled && load.Hinting;
+        long xScale = scaled ? load.XScale : 0x10000;
+        long yScale = scaled ? load.YScale : 0x10000;
         bool forceScaling = false;
         CffFontDict matrix = _font.TopFont.FontDict;
         CffSubFont[] subFonts = _font.SubFonts;
@@ -205,7 +213,8 @@ internal sealed class CffInterpreter(CffFont font)
             matrix = subFonts[fd].FontDict;
             if (topUnits != subUnits)
             {
-                scale = FixedMath.MulDiv(scale, topUnits, subUnits);
+                xScale = FixedMath.MulDiv(xScale, topUnits, subUnits);
+                yScale = FixedMath.MulDiv(yScale, topUnits, subUnits);
                 forceScaling = true;
             }
         }
@@ -223,14 +232,27 @@ internal sealed class CffInterpreter(CffFont font)
         }
 
         _outline = outline;
-        error = ParseCharstrings(file, at, length, load.Normalized, out int glyphWidth);
+        var scales = new CffScales(xScale, yScale, hinting, scaled, load.UnitsPerEm);
+        error = ParseCharstrings(file, at, length, load.Normalized, scales, out int glyphWidth);
+
+        // The engine's 16.16 numbers can't hold a glyph past 2000 pixels an em: unhinted, the outline is scaled
+        // up after.
+        if (error == FontError.GlyphTooBig)
+        {
+            hinting = false;
+            forceScaling = true;
+            scales = scales with { Hinting = false };
+            error = ParseCharstrings(file, at, length, load.Normalized, scales, out glyphWidth);
+        }
+
         if (error != FontError.None)
         {
             outline.Clear();
             return error;
         }
 
-        SetMetrics(file, glyph, in load, glyphWidth, matrix, forceScaling ? scale : 0);
+        var metrics = new CffMetricsScale(xScale, yScale, scaled || forceScaling, hinting);
+        SetMetrics(file, glyph, in load, glyphWidth, matrix, metrics);
         return FontError.None;
     }
 
@@ -275,15 +297,39 @@ internal sealed class CffInterpreter(CffFont font)
         return count < 33900 ? 1131 : 32768;
     }
 
-    // cf2_decoder_parse_charstrings and cf2_getGlyphOutline, unhinted and unscaled: the outline, closed, and the
-    // charstring's width; any error in the run is FreeType's Invalid_File_Format.
+    // cf2_decoder_parse_charstrings, cf2_getScaleAndHintFlag and cf2_getGlyphOutline: the outline, closed, and the
+    // charstring's width. Hinted, the engine works in pixels, at the size's scale divided by 64 and rounded; else
+    // at 1/64 of a font unit, which cff_slot_load scales. Any error in the run is FreeType's Invalid_File_Format.
     private FontError ParseCharstrings(
-        ReadOnlySpan<byte> file, long at, long length, ReadOnlySpan<long> normalized, out int glyphWidth)
+        ReadOnlySpan<byte> file,
+        long at,
+        long length,
+        ReadOnlySpan<long> normalized,
+        in CffScales scales,
+        out int glyphWidth)
     {
         glyphWidth = 0;
-        Hinted = false;
-        ScaleX = UnhintedScale;
-        ScaleY = UnhintedScale;
+        Hinted = scales.Hinting;
+        if (Hinted)
+        {
+            ScaleX = unchecked((int)scales.X + 32) / 64;
+            ScaleY = unchecked((int)scales.Y + 32) / 64;
+        }
+        else
+        {
+            ScaleX = UnhintedScale;
+            ScaleY = UnhintedScale;
+        }
+
+        if (scales.Scaled)
+        {
+            FontError error = CheckTransform(ScaleX, ScaleY, scales.UnitsPerEm);
+            if (error != FontError.None)
+            {
+                return error;
+            }
+        }
+
         SetUp(file, normalized);
         var charstring = new CffBuffer { Start = at, Position = at, End = at + length };
         _outline.PointCount = 0;
@@ -299,6 +345,23 @@ internal sealed class CffInterpreter(CffFont font)
         CloseContour();
         glyphWidth = CffFixed.ToInt(width);
         return FontError.None;
+    }
+
+    // cf2_checkTransform: a scale the engine's 16.16 numbers can hold.
+    private static FontError CheckTransform(int scaleX, int scaleY, int unitsPerEm)
+    {
+        if (scaleX <= 0 || scaleY <= 0)
+        {
+            return FontError.InvalidSizeHandle;
+        }
+
+        if (unitsPerEm > 0x7FFF)
+        {
+            return FontError.GlyphTooBig;
+        }
+
+        int maximumScale = CffFixed.DivFix(MaximumSize, CffFixed.FromInt(unitsPerEm));
+        return scaleX > maximumScale || scaleY > maximumScale ? FontError.GlyphTooBig : FontError.None;
     }
 
     // cf2_font_setup: a CFF2 font's Private DICT read again at the face's coordinates where its blend wasn't built
@@ -1442,7 +1505,12 @@ internal sealed class CffInterpreter(CffFont font)
     // cff_slot_load's metrics: the advance from hmtx if hhea has metrics, else the charstring's width; the font
     // matrix and offset applied to the points and the advance, then a Font DICT's own scale; the box round it.
     private static void SetMetrics(
-        ReadOnlySpan<byte> file, uint glyph, in CffGlyphLoad load, int glyphWidth, CffFontDict matrix, long scale)
+        ReadOnlySpan<byte> file,
+        uint glyph,
+        in CffGlyphLoad load,
+        int glyphWidth,
+        CffFontDict matrix,
+        in CffMetricsScale scale)
     {
         FontGlyphOutline outline = load.Outline;
         long advance = glyphWidth;
@@ -1485,15 +1553,19 @@ internal sealed class CffInterpreter(CffFont font)
             advance += matrix.OffsetX;
         }
 
-        if (scale != 0)
+        if (scale.Scaled)
         {
-            for (int i = 0; i < x.Length; i++)
+            // The engine's hinted points are in 26.6 already.
+            if (!scale.Hinted)
             {
-                x[i] = FixedMath.MulFix(x[i], scale);
-                y[i] = FixedMath.MulFix(y[i], scale);
+                for (int i = 0; i < x.Length; i++)
+                {
+                    x[i] = FixedMath.MulFix(x[i], scale.X);
+                    y[i] = FixedMath.MulFix(y[i], scale.Y);
+                }
             }
 
-            advance = FixedMath.MulFix(advance, scale);
+            advance = FixedMath.MulFix(advance, scale.X);
         }
 
         CoordinateRange.Of(x, out long xMin, out long xMax);
@@ -1520,4 +1592,27 @@ internal readonly ref struct CffGlyphLoad
 
     /// <summary>The face's normalised coordinates where it has variations, none otherwise.</summary>
     public ReadOnlySpan<long> Normalized { get; init; }
+
+    /// <summary>The face's units per em, which bound the scale the engine takes.</summary>
+    public int UnitsPerEm { get; init; }
+
+    /// <summary>
+    /// FT_Size_Metrics' 16.16 scales from font units to 26.6 pixels, or 0 for a load in font units
+    /// (FT_LOAD_NO_SCALE).
+    /// </summary>
+    public long XScale { get; init; }
+
+    /// <summary>The vertical scale.</summary>
+    public long YScale { get; init; }
+
+    /// <summary>Whether a scaled load is hinted, by the engine's hint maps.</summary>
+    public bool Hinting { get; init; }
 }
+
+/// <summary>
+/// The glyph slot's scales and flags as cf2_getScaleAndHintFlag reads them: x_scale, y_scale, hint and scaled.
+/// </summary>
+internal readonly record struct CffScales(long X, long Y, bool Hinting, bool Scaled, int UnitsPerEm);
+
+/// <summary>How cff_slot_load scales the outline and advance it is given: at all, and its points or not.</summary>
+internal readonly record struct CffMetricsScale(long X, long Y, bool Scaled, bool Hinted);

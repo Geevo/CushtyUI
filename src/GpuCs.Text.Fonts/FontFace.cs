@@ -298,6 +298,52 @@ public sealed class FontFace
     }
 
     /// <summary>
+    /// Loads a CFF glyph hinted at a size, as FT_Load_Glyph with FT_LOAD_TARGET_LIGHT does, which hints a CFF face
+    /// with its driver's own hinter: the outline in 26.6 pixels, its box and advance fitted to whole pixels and its
+    /// linear advance in 16.16 pixels. The scales are FT_Size_Metrics' x_scale and y_scale, 16.16 from font units
+    /// to 26.6 pixels. A TrueType face's glyphs are hinted by the auto-hinter instead: NotSupported.
+    /// </summary>
+    internal FontError LoadHintedGlyph(uint glyph, long xScale, long yScale, FontGlyphOutline outline)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        if (_cff is null)
+        {
+            outline.Clear();
+            return FontError.NotSupported;
+        }
+
+        var cffLoad = new CffGlyphLoad
+        {
+            Outline = outline,
+            GlyphCount = (uint)GlyphCount,
+            Metrics = _metrics,
+            Variations = (FaceFlags & FontFaceFlags.Variation) != 0 ? _variations : null,
+            Normalized = _variations is null ? default : _variations.Normalized,
+            UnitsPerEm = UnitsPerEm,
+            XScale = xScale,
+            YScale = yScale,
+            Hinting = true,
+        };
+        FontError error = _cff.Interpreter.Load(_file.Span, glyph, in cffLoad);
+        if (error != FontError.None)
+        {
+            return error;
+        }
+
+        // The builder's outline always passes FT_Load_Glyph's FT_Outline_Check; then ft_glyphslot_grid_fit_metrics
+        // and the linear advance in 16.16 pixels.
+        long right = FixedMath.PixCeil(unchecked(outline.BearingX + outline.Width));
+        long bottom = FixedMath.PixFloor(unchecked(outline.BearingY - outline.Height));
+        outline.BearingX = FixedMath.PixFloor(outline.BearingX);
+        outline.BearingY = FixedMath.PixCeil(outline.BearingY);
+        outline.Width = unchecked(right - outline.BearingX);
+        outline.Height = unchecked(outline.BearingY - bottom);
+        outline.HorizontalAdvance = FixedMath.PixRound(outline.HorizontalAdvance);
+        outline.LinearHorizontalAdvance = FixedMath.MulDiv(outline.LinearHorizontalAdvance, xScale, 64);
+        return FontError.None;
+    }
+
+    /// <summary>
     /// Loads a glyph's outline in font units into <paramref name="outline"/>, which keeps its arrays from one
     /// glyph to the next, so a glyph loads without allocating once the outline has held one as big. On an error
     /// the outline is left empty.
