@@ -429,17 +429,40 @@ internal sealed class RenderLoop
         }
     }
 
+    // What the loop keeps from one frame to the next: when the last was presented, the input waiting to be shown (a
+    // Stopwatch timestamp, 0 with none) and what the live-stats line has counted since it was last written.
+    private long _lastPresent;
+    private long _pendingInput;
+    private long _reportStart;
+    private long _reportFrames;
+    private int _gen0AtReport;
+    private long _framesEver; // the allocation warm-up is once a run, not again after a reset
+
+    private const int WarmupFrames = 30;
+    private static readonly double TickMs = 1000.0 / Stopwatch.Frequency;
+
+    // The moments of one frame and what the thread had allocated at each, recorded once it is presented.
+    private struct FrameMarks
+    {
+        public long AllocBefore;
+        public long AllocAtBegin;
+        public long AllocAfterDrain;
+        public long AllocAfterTick;
+        public long AllocAfterBuild;
+        public long AllocAfterEnd;
+        public long AllocAfterSnapshot;
+        public int GrowthsBefore;
+        public long AcquireStart;
+        public long FrameStart;
+        public long FrameEnd;
+        public long InputBeforeLateDrain;
+        public bool WasAnimating;
+    }
+
     private void Loop(IRenderer renderer)
     {
-        long lastPresent = 0;
-        long pendingInput = 0;
-        long reportStart = Stopwatch.GetTimestamp();
-        long reportFrames = 0;
-        int gen0AtReport = GC.CollectionCount(0);
-        const int WarmupFrames = 30;
-        long framesEver = 0; // the warm-up is once a run, not again after a reset
-        double tickMs = 1000.0 / Stopwatch.Frequency;
-
+        _reportStart = Stopwatch.GetTimestamp();
+        _gen0AtReport = GC.CollectionCount(0);
         while (!_stop)
         {
             if (_resetStats)
@@ -447,10 +470,11 @@ internal sealed class RenderLoop
                 _resetStats = false;
                 Stats.Reset();
                 _pacer?.Reset();
-                lastPresent = 0;
+                _lastPresent = 0;
             }
+
             // 1. Apply pending commands (cheap; no app code runs here).
-            pendingInput = Drain(renderer, pendingInput);
+            _pendingInput = Drain(renderer, _pendingInput);
 
             // Not on a commit point (a batch bigger than the ring is streaming in, or more was committed
             // since the drain): don't present half a batch. The commit's signal wakes us immediately.
@@ -474,278 +498,331 @@ internal sealed class RenderLoop
             bool nothingToDraw = !_compositor.IsAnimating && !_compositor.IsLooping && !_compositor.NeedsRedraw;
             if ((nothingToDraw || _compositor.IsHidden) && !renderer.ResizePending)
             {
-                // A page rendering every frame passes through here between its frames, and they are still one run.
-                if (!_pageEveryFrame)
-                {
-                    lastPresent = 0;
-                }
-
-                _continuing = false;
-                _pacer?.Poll();
-                // Input whose commands changed nothing on screen (a wheel at the end of a list, a hover
-                // that stayed put) has no present to measure. Without this, its timestamp was charged to
-                // whatever frame came next, seconds later.
-                if (pendingInput != 0)
-                {
-                    Stats.InputsWithoutPresent++;
-                    pendingInput = 0;
-                }
-
-                if (reportFrames > 0)
-                {
-                    Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: true);
-                }
-                // Nothing to present: answer a pending wake request now rather than after a present. A page rendering
-                // every frame whose render changed nothing is answered a refresh after the last, as if there had been a
-                // frame: at once, it rendered again as soon as it had, 46,000 times a second.
-                double frameWakeIn = FrameWakeIn();
-                bool woken = _snapshot.TakeWakeRequest();
-                if (frameWakeIn <= 0 && _snapshot.TakeFrameWake(_queue.Taken))
-                {
-                    _lastFrameWake = Stopwatch.GetTimestamp();
-                    frameWakeIn = double.PositiveInfinity;
-                    woken = true;
-                }
-
-                if (woken)
-                {
-                    _snapshot.MarkCaughtUp();
-                    NotifyPresentation();
-                }
-
-                double idleNow = _clock.Now;
-                double deadline = Math.Min(_compositor.NextDeadline(idleNow), idleNow + frameWakeIn);
-                if (double.IsPositiveInfinity(deadline))
-                {
-                    _queue.WaitForWork();
-                }
-                else
-                {
-                    double milliseconds = Math.Ceiling((deadline - idleNow) * 1000);
-                    _queue.WaitForWork((int)Math.Clamp(milliseconds, 1, int.MaxValue));
-                }
-
-                Stats.IdleWakeups++;
+                Idle();
                 continue;
             }
 
-            long allocBefore = GC.GetAllocatedBytesForCurrentThread();
-            int growthsBefore = GrowthCount(renderer);
-
-            // 3. Acquire a drawable. Under FIFO this blocks until the display can take a frame,
-            //    which is what paces us to the refresh rate.
-            // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
-            //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
-            //     that ran two frames ahead of the display while anything animated or a drag streamed in.
-            _pacer?.Pace(_stopping, _beforeFrameStart);
-
-            bool wasAnimating = _compositor.IsAnimating;
-            long acquireStart = Stopwatch.GetTimestamp();
-            FrameStatus status = renderer.BeginFrame();
-            _pacer?.Acquired(Stopwatch.GetTimestamp());
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+            var marks = new FrameMarks
             {
-                double waited = Stopwatch.GetElapsedTime(acquireStart).TotalMilliseconds;
-                GpuCs.Diagnostics.ResizeTrace.Log(
-                    "render",
-                    $"acquire {status} in {waited:F2} ms "
-                        + $"(viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight})");
-            }
-
-            if (status == FrameStatus.DeviceLost)
+                AllocBefore = GC.GetAllocatedBytesForCurrentThread(),
+                GrowthsBefore = GrowthCount(renderer),
+            };
+            if (!Acquire(renderer, ref marks))
             {
-                Recover(renderer);
                 continue;
             }
 
-            if (status != FrameStatus.Presented)
-            {
-                if (_compositor.ViewportPixelWidth == 0 || _compositor.ViewportPixelHeight == 0)
-                {
-                    _queue.WaitForWork(); // minimised: wait for a resize
-                }
+            DrawAndPresent(renderer, ref marks);
+            Record(renderer, in marks);
+            AfterFrame(renderer, marks.FrameEnd);
+        }
+    }
 
-                continue;
+    // Nothing to draw: answer what was waiting on a frame, then sleep until the app commits or a timer is due.
+    private void Idle()
+    {
+        // A page rendering every frame passes through here between its frames, and they are still one run.
+        if (!_pageEveryFrame)
+        {
+            _lastPresent = 0;
+        }
+
+        _continuing = false;
+        _pacer?.Poll();
+        // Input whose commands changed nothing on screen (a wheel at the end of a list, a hover
+        // that stayed put) has no present to measure. Without this, its timestamp was charged to
+        // whatever frame came next, seconds later.
+        if (_pendingInput != 0)
+        {
+            Stats.InputsWithoutPresent++;
+            _pendingInput = 0;
+        }
+
+        if (_reportFrames > 0)
+        {
+            Report(idle: true);
+        }
+
+        // Nothing to present: answer a pending wake request now rather than after a present. A page rendering
+        // every frame whose render changed nothing is answered a refresh after the last, as if there had been a
+        // frame: at once, it rendered again as soon as it had, 46,000 times a second.
+        double frameWakeIn = FrameWakeIn();
+        bool woken = _snapshot.TakeWakeRequest();
+        if (frameWakeIn <= 0 && _snapshot.TakeFrameWake(_queue.Taken))
+        {
+            _lastFrameWake = Stopwatch.GetTimestamp();
+            frameWakeIn = double.PositiveInfinity;
+            woken = true;
+        }
+
+        if (woken)
+        {
+            _snapshot.MarkCaughtUp();
+            NotifyPresentation();
+        }
+
+        double idleNow = _clock.Now;
+        double deadline = Math.Min(_compositor.NextDeadline(idleNow), idleNow + frameWakeIn);
+        if (double.IsPositiveInfinity(deadline))
+        {
+            _queue.WaitForWork();
+        }
+        else
+        {
+            double milliseconds = Math.Ceiling((deadline - idleNow) * 1000);
+            _queue.WaitForWork((int)Math.Clamp(milliseconds, 1, int.MaxValue));
+        }
+
+        Stats.IdleWakeups++;
+    }
+
+    // 3. Acquire a drawable. Under FIFO this blocks until the display can take a frame,
+    //    which is what paces us to the refresh rate. False when there is none to draw into: the device was lost and
+    //    is made again, or the window is minimised or between sizes.
+    private bool Acquire(IRenderer renderer, ref FrameMarks marks)
+    {
+        // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
+        //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
+        //     that ran two frames ahead of the display while anything animated or a drag streamed in.
+        _pacer?.Pace(_stopping, _beforeFrameStart);
+
+        marks.WasAnimating = _compositor.IsAnimating;
+        marks.AcquireStart = Stopwatch.GetTimestamp();
+        FrameStatus status = renderer.BeginFrame();
+        _pacer?.Acquired(Stopwatch.GetTimestamp());
+        if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+        {
+            double waited = Stopwatch.GetElapsedTime(marks.AcquireStart).TotalMilliseconds;
+            GpuCs.Diagnostics.ResizeTrace.Log(
+                "render",
+                $"acquire {status} in {waited:F2} ms "
+                    + $"(viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight})");
+        }
+
+        if (status == FrameStatus.DeviceLost)
+        {
+            Recover(renderer);
+            return false;
+        }
+
+        if (status != FrameStatus.Presented)
+        {
+            if (_compositor.ViewportPixelWidth == 0 || _compositor.ViewportPixelHeight == 0)
+            {
+                _queue.WaitForWork(); // minimised: wait for a resize
             }
 
-            // 4. Commands that arrived while we waited for vsync still make this frame.
-            //    Committed batches only: this frame is already acquired and must not show half a batch.
-            long allocAtBegin = GC.GetAllocatedBytesForCurrentThread();
-            long beforeLateDrain = pendingInput;
-            //    On Windows not a resize: the drawable was acquired at the size before it, and a frame laid out for the
-            //    new size would be drawn into it cut off, and shown so if the window grows before the next. Not on
-            //    Wayland: held, the frame of the new size came a frame later, the frame of the old size before it took
-            //    SDL's ack of the new size's configure, and with none left to ack KWin moved the window by its centre
-            //    (a fast drag of the right edge left it at 3 positions, 145, 100 and 60 px; held only here, at one).
-            bool holdResize = OperatingSystem.IsWindows();
-            pendingInput = Drain(renderer, pendingInput, committedOnly: true, holdResize);
-            // What this frame shows is taken: a render that asked to be woken once it was is answered now, rather
-            // than after the present, so the next has the whole frame to be made in.
-            _pageEveryFrame = _snapshot.TakeFrameWake(_queue.Taken);
-            if (_pageEveryFrame)
+            return false;
+        }
+
+        return true;
+    }
+
+    // 4 and 5: take what came in during the wait, sample, draw and present the frame, and hand the app what it shows.
+    private void DrawAndPresent(IRenderer renderer, ref FrameMarks marks)
+    {
+        // 4. Commands that arrived while we waited for vsync still make this frame.
+        //    Committed batches only: this frame is already acquired and must not show half a batch.
+        marks.AllocAtBegin = GC.GetAllocatedBytesForCurrentThread();
+        marks.InputBeforeLateDrain = _pendingInput;
+        //    On Windows not a resize: the drawable was acquired at the size before it, and a frame laid out for the
+        //    new size would be drawn into it cut off, and shown so if the window grows before the next. Not on
+        //    Wayland: held, the frame of the new size came a frame later, the frame of the old size before it took
+        //    SDL's ack of the new size's configure, and with none left to ack KWin moved the window by its centre
+        //    (a fast drag of the right edge left it at 3 positions, 145, 100 and 60 px; held only here, at one).
+        bool holdResize = OperatingSystem.IsWindows();
+        _pendingInput = Drain(renderer, _pendingInput, committedOnly: true, holdResize);
+        // What this frame shows is taken: a render that asked to be woken once it was is answered now, rather
+        // than after the present, so the next has the whole frame to be made in.
+        _pageEveryFrame = _snapshot.TakeFrameWake(_queue.Taken);
+        if (_pageEveryFrame)
+        {
+            _lastFrameWake = Stopwatch.GetTimestamp();
+            _snapshot.MarkCaughtUp();
+            NotifyPresentation();
+        }
+
+        marks.AllocAfterDrain = GC.GetAllocatedBytesForCurrentThread();
+
+        // 5. Sample everything at one instant, after the wait, so motion is as fresh as possible.
+        marks.FrameStart = Stopwatch.GetTimestamp();
+        double now = _clock.FromStopwatchTimestamp(marks.FrameStart);
+        _compositor.Tick(now);
+        marks.AllocAfterTick = GC.GetAllocatedBytesForCurrentThread();
+        _compositor.BuildScene(_scene, now);
+        marks.AllocAfterBuild = GC.GetAllocatedBytesForCurrentThread();
+        _pacer?.BeforePresent(_pendingInput, _continuing);
+        // The surface's size, which a late resize doesn't move: a resize drained after the acquire is drawn into a
+        // surface of the size before it, and a window waiting for a frame of its new size must wait for the next.
+        int surfaceWidth = renderer.PixelWidth;
+        int surfaceHeight = renderer.PixelHeight;
+        BeforePresent?.Invoke(surfaceWidth, surfaceHeight);
+        // A frame of a new size is handed over just after DWM composes, so the window's resize, which follows it
+        // from the size loop, is taken up in the same composition: otherwise one often fell each side of a
+        // composition, and the frame was shown in the window of the size before.
+        // The wait is taken with the frame's work already submitted, so the present and the resize have the
+        // whole of the time to the next composition between them: 4 ms at 240 Hz.
+        bool resize = IsResize(Volatile.Read(ref _presentedSize), surfaceWidth, surfaceHeight);
+        renderer.EndFrame(
+            _scene,
+            _compositor.ClearColor,
+            _compositor.Scale,
+            _glyphs,
+            _compositor.Images,
+            resize ? _beforeResizePresent : null);
+        // Width in the high half, height in the low, so one write publishes both.
+        long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
+        Volatile.Write(ref _presentedSize, presentedSize);
+        AfterPresent?.Invoke();
+        _pacer?.AfterPresent(Stopwatch.GetTimestamp());
+        _continuing = _compositor.IsAnimating || _compositor.IsLooping;
+        marks.AllocAfterEnd = GC.GetAllocatedBytesForCurrentThread();
+        _compositor.WriteSnapshot(_snapshot, now);
+        if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+        {
+            GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");
+        }
+
+        marks.AllocAfterSnapshot = GC.GetAllocatedBytesForCurrentThread();
+        marks.FrameEnd = Stopwatch.GetTimestamp();
+        bool wake = !_snapshot.PaceAtFrameStart && _snapshot.TakeWakeRequest();
+        if (_compositor.ScrollVersion != _lastScrollVersion || wake)
+        {
+            _lastScrollVersion = _compositor.ScrollVersion;
+            NotifyPresentation();
+        }
+    }
+
+    // 6. Instrumentation (allocation-free): what the frame allocated, its times, and the input it showed.
+    private void Record(IRenderer renderer, in FrameMarks marks)
+    {
+        long allocated = marks.AllocAfterSnapshot - marks.AllocBefore;
+        bool grew = GrowthCount(renderer) != marks.GrowthsBefore;
+        Stats.FramesRendered++;
+        Stats.SceneQuadCapacity = _scene.Capacity;
+        if (++_framesEver > WarmupFrames)
+        {
+            Stats.FrameAllocatedBytes += allocated;
+            if (allocated > 0)
             {
-                _lastFrameWake = Stopwatch.GetTimestamp();
-                _snapshot.MarkCaughtUp();
-                NotifyPresentation();
+                Stats.AllocatingFrames++;
             }
 
-            long allocAfterDrain = GC.GetAllocatedBytesForCurrentThread();
-
-            // 5. Sample everything at one instant, after the wait, so motion is as fresh as possible.
-            long frameStart = Stopwatch.GetTimestamp();
-            double now = _clock.FromStopwatchTimestamp(frameStart);
-            _compositor.Tick(now);
-            long allocAfterTick = GC.GetAllocatedBytesForCurrentThread();
-            _compositor.BuildScene(_scene, now);
-            long allocAfterBuild = GC.GetAllocatedBytesForCurrentThread();
-            _pacer?.BeforePresent(pendingInput, _continuing);
-            // The surface's size, which a late resize doesn't move: a resize drained after the acquire is drawn into a
-            // surface of the size before it, and a window waiting for a frame of its new size must wait for the next.
-            int surfaceWidth = renderer.PixelWidth;
-            int surfaceHeight = renderer.PixelHeight;
-            BeforePresent?.Invoke(surfaceWidth, surfaceHeight);
-            // A frame of a new size is handed over just after DWM composes, so the window's resize, which follows it
-            // from the size loop, is taken up in the same composition: otherwise one often fell each side of a
-            // composition, and the frame was shown in the window of the size before.
-            // The wait is taken with the frame's work already submitted, so the present and the resize have the
-            // whole of the time to the next composition between them: 4 ms at 240 Hz.
-            bool resize = IsResize(Volatile.Read(ref _presentedSize), surfaceWidth, surfaceHeight);
-            renderer.EndFrame(
-                _scene,
-                _compositor.ClearColor,
-                _compositor.Scale,
-                _glyphs,
-                _compositor.Images,
-                resize ? _beforeResizePresent : null);
-            // Width in the high half, height in the low, so one write publishes both.
-            long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
-            Volatile.Write(ref _presentedSize, presentedSize);
-            AfterPresent?.Invoke();
-            _pacer?.AfterPresent(Stopwatch.GetTimestamp());
-            _continuing = _compositor.IsAnimating || _compositor.IsLooping;
-            long allocAfterEnd = GC.GetAllocatedBytesForCurrentThread();
-            _compositor.WriteSnapshot(_snapshot, now);
-            if (GpuCs.Diagnostics.ResizeTrace.Enabled)
+            if (allocated > 0 && grew)
             {
-                GpuCs.Diagnostics.ResizeTrace.Log("render", "presented");
+                Stats.GrowthFrames++;
+                Stats.GrowthBytes += allocated;
             }
 
-            long allocAfterSnapshot = GC.GetAllocatedBytesForCurrentThread();
-            long frameEnd = Stopwatch.GetTimestamp();
-            bool wake = !_snapshot.PaceAtFrameStart && _snapshot.TakeWakeRequest();
-            if (_compositor.ScrollVersion != _lastScrollVersion || wake)
+            if (allocated > 0 && TraceAllocations)
             {
-                _lastScrollVersion = _compositor.ScrollVersion;
-                NotifyPresentation();
+                TraceAllocation(in marks, allocated, grew);
+            }
+        }
+
+        long frameEnd = marks.FrameEnd;
+        Stats.CpuMs.Add((frameEnd - marks.FrameStart) * TickMs);
+        if (_lastPresent != 0)
+        {
+            Stats.IntervalMs.Add((frameEnd - _lastPresent) * TickMs);
+        }
+
+        _lastPresent = frameEnd;
+        if (_pendingInput != 0)
+        {
+            // GPUCS_LAT_TRACE=1: why an input took longer than half a refresh to present (allocates; diagnostics
+            // only).
+            if (LatencyTrace && (frameEnd - _pendingInput) * TickMs > 9)
+            {
+                TraceLatency(in marks);
             }
 
-            // 6. Instrumentation (allocation-free).
-            long allocated = allocAfterSnapshot - allocBefore;
-            bool grew = GrowthCount(renderer) != growthsBefore;
-            Stats.FramesRendered++;
-            Stats.SceneQuadCapacity = _scene.Capacity;
-            if (++framesEver > WarmupFrames)
+            Stats.InputLatencyMs.Add((frameEnd - _pendingInput) * TickMs);
+            _pendingInput = 0;
+        }
+
+        _previousPresent = frameEnd;
+    }
+
+    // GPUCS_TRACE_ALLOC=1: where in the frame it allocated (allocates; diagnostics only).
+    private void TraceAllocation(in FrameMarks marks, long allocated, bool grew)
+    {
+        string growth = grew ? " (capacity growth)" : "";
+        TraceWriter.Standard.WriteLine(
+            $"[alloc] frame {Stats.FramesRendered}: {allocated} B{growth} | "
+                + $"begin {marks.AllocAtBegin - marks.AllocBefore} "
+                + $"drain {marks.AllocAfterDrain - marks.AllocAtBegin} "
+                + $"tick {marks.AllocAfterTick - marks.AllocAfterDrain} "
+                + $"build {marks.AllocAfterBuild - marks.AllocAfterTick} "
+                + $"end {marks.AllocAfterEnd - marks.AllocAfterBuild} "
+                + $"snapshot {marks.AllocAfterSnapshot - marks.AllocAfterEnd} | "
+                + $"quads {_scene.QuadCount}/{_scene.Capacity} "
+                + $"viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight}");
+    }
+
+    private void TraceLatency(in FrameMarks marks)
+    {
+        long input = _pendingInput;
+        string drained = marks.InputBeforeLateDrain != input
+            ? "drained after the acquire"
+            : "drained before it";
+        TraceWriter.Standard.WriteLine(
+            $"[latency] {(marks.FrameEnd - input) * TickMs:F2} ms: "
+                + $"acquire began {(marks.AcquireStart - input) * TickMs:F2} ms after the input "
+                + $"and waited {(marks.FrameStart - marks.AcquireStart) * TickMs:F2} ms; "
+                + $"input {drained}; previous present {(_previousPresent - input) * TickMs:F2} ms; "
+                + $"animating {marks.WasAnimating}: {_compositor.DescribeActive(_clock.Now)}");
+    }
+
+    // After a present: the launch's first frames, a recovery's end, a loss forced for testing, an error the device
+    // reported, and the live-stats line once a second.
+    private void AfterFrame(IRenderer renderer, long frameEnd)
+    {
+        if (double.IsNaN(FirstPresentTime))
+        {
+            FirstPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
+        }
+
+        if (double.IsNaN(FirstTextPresentTime) && _compositor.LastGlyphCount > 0)
+        {
+            FirstTextPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
+        }
+
+        if (_recoveryStart != 0)
+        {
+            double milliseconds = Stopwatch.GetElapsedTime(_recoveryStart).TotalMilliseconds;
+            Stats.RecoveryMs.Add(milliseconds);
+            _recoveryStart = 0;
+            if (_options.LiveStats)
             {
-                Stats.FrameAllocatedBytes += allocated;
-                if (allocated > 0)
-                {
-                    Stats.AllocatingFrames++;
-                }
-
-                if (allocated > 0 && grew)
-                {
-                    Stats.GrowthFrames++;
-                    Stats.GrowthBytes += allocated;
-                }
-
-                if (allocated > 0 && TraceAllocations)
-                {
-                    string growth = grew ? " (capacity growth)" : "";
-                    TraceWriter.Standard.WriteLine(
-                        $"[alloc] frame {Stats.FramesRendered}: {allocated} B{growth} | "
-                            + $"begin {allocAtBegin - allocBefore} drain {allocAfterDrain - allocAtBegin} "
-                            + $"tick {allocAfterTick - allocAfterDrain} build {allocAfterBuild - allocAfterTick} "
-                            + $"end {allocAfterEnd - allocAfterBuild} snapshot {allocAfterSnapshot - allocAfterEnd} | "
-                            + $"quads {_scene.QuadCount}/{_scene.Capacity} "
-                            + $"viewport {_compositor.ViewportPixelWidth}x{_compositor.ViewportPixelHeight}");
-                }
+                TraceWriter.Standard.WriteLine(
+                    $"[gpu-cs] renderer recreated; first present {milliseconds:F1} ms after the loss was seen");
             }
+        }
 
-            Stats.CpuMs.Add((frameEnd - frameStart) * tickMs);
-            if (lastPresent != 0)
+        if (TestDeviceLossInterval > 0)
+        {
+            if (_lastForcedLoss == 0)
             {
-                Stats.IntervalMs.Add((frameEnd - lastPresent) * tickMs);
+                _lastForcedLoss = frameEnd;
             }
-
-            lastPresent = frameEnd;
-            if (pendingInput != 0)
+            else if ((frameEnd - _lastForcedLoss) * TickMs >= TestDeviceLossInterval * 1000)
             {
-                // GPUCS_LAT_TRACE=1: why an input took longer than half a refresh to present (allocates; diagnostics
-                // only).
-                if (LatencyTrace && (frameEnd - pendingInput) * tickMs > 9)
-                {
-                    string drained = beforeLateDrain != pendingInput
-                        ? "drained after the acquire"
-                        : "drained before it";
-                    TraceWriter.Standard.WriteLine(
-                        $"[latency] {(frameEnd - pendingInput) * tickMs:F2} ms: "
-                            + $"acquire began {(acquireStart - pendingInput) * tickMs:F2} ms after the input "
-                            + $"and waited {(frameStart - acquireStart) * tickMs:F2} ms; "
-                            + $"input {drained}; previous present {(_previousPresent - pendingInput) * tickMs:F2} ms; "
-                            + $"animating {wasAnimating}: {_compositor.DescribeActive(_clock.Now)}");
-                }
-
-                Stats.InputLatencyMs.Add((frameEnd - pendingInput) * tickMs);
-                pendingInput = 0;
+                _lastForcedLoss = frameEnd;
+                renderer.ForceDeviceLoss();
             }
+        }
 
-            _previousPresent = frameEnd;
-            if (double.IsNaN(FirstPresentTime))
-            {
-                FirstPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
-            }
+        if (renderer.DeviceError is { } deviceError)
+        {
+            Console.Error.WriteLine("[gpu-cs] GPU error: " + deviceError);
+            throw new InvalidOperationException(deviceError);
+        }
 
-            if (double.IsNaN(FirstTextPresentTime) && _compositor.LastGlyphCount > 0)
-            {
-                FirstTextPresentTime = _clock.FromStopwatchTimestamp(frameEnd);
-            }
-
-            if (_recoveryStart != 0)
-            {
-                double milliseconds = Stopwatch.GetElapsedTime(_recoveryStart).TotalMilliseconds;
-                Stats.RecoveryMs.Add(milliseconds);
-                _recoveryStart = 0;
-                if (_options.LiveStats)
-                {
-                    TraceWriter.Standard.WriteLine(
-                        $"[gpu-cs] renderer recreated; first present {milliseconds:F1} ms after the loss was seen");
-                }
-            }
-
-            if (TestDeviceLossInterval > 0)
-            {
-                if (_lastForcedLoss == 0)
-                {
-                    _lastForcedLoss = frameEnd;
-                }
-                else if ((frameEnd - _lastForcedLoss) * tickMs >= TestDeviceLossInterval * 1000)
-                {
-                    _lastForcedLoss = frameEnd;
-                    renderer.ForceDeviceLoss();
-                }
-            }
-
-            if (renderer.DeviceError is { } deviceError)
-            {
-                Console.Error.WriteLine("[gpu-cs] GPU error: " + deviceError);
-                throw new InvalidOperationException(deviceError);
-            }
-
-            reportFrames++;
-            if (Stopwatch.GetElapsedTime(reportStart).TotalSeconds >= 1)
-            {
-                Report(ref reportStart, ref reportFrames, ref gen0AtReport, idle: false);
-            }
+        _reportFrames++;
+        if (Stopwatch.GetElapsedTime(_reportStart).TotalSeconds >= 1)
+        {
+            Report(idle: false);
         }
     }
 
@@ -835,9 +912,9 @@ internal sealed class RenderLoop
 
     // The live-stats line is built in a reused buffer and written straight to stdout: it runs on the
     // render thread, outside the per-frame allocation window, and used to allocate about 1 KB a line.
-    private void Report(ref long start, ref long frames, ref int gen0, bool idle)
+    private void Report(bool idle)
     {
-        double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
+        double seconds = Stopwatch.GetElapsedTime(_reportStart).TotalSeconds;
         // Going idle after a short burst (a slider drag goes idle between moves, 180 times a second)
         // folds into the next line instead of printing one line per burst.
         if (idle && seconds < 1)
@@ -847,10 +924,10 @@ internal sealed class RenderLoop
 
         if (_options.LiveStats)
         {
-            int collections = GC.CollectionCount(0) - gen0;
+            int collections = GC.CollectionCount(0) - _gen0AtReport;
             StringBuilder text = _line.Clear();
-            text.Append("[frames] ").AppendNumber(frames, null, 4).Append(" in ").AppendNumber(seconds, "F2", 5)
-              .Append("s (").AppendNumber(frames / seconds, "F1", 6).Append(" fps) | cpu ");
+            text.Append("[frames] ").AppendNumber(_reportFrames, null, 4).Append(" in ").AppendNumber(seconds, "F2", 5)
+              .Append("s (").AppendNumber(_reportFrames / seconds, "F1", 6).Append(" fps) | cpu ");
             Stats.CpuMs.Compute().AppendTo(text);
             text.Append(" | interval ");
             Stats.IntervalMs.Compute().AppendTo(text);
@@ -883,9 +960,9 @@ internal sealed class RenderLoop
             }
         }
 
-        start = Stopwatch.GetTimestamp();
-        frames = 0;
+        _reportStart = Stopwatch.GetTimestamp();
+        _reportFrames = 0;
         _commandsSinceReport = 0;
-        gen0 = GC.CollectionCount(0);
+        _gen0AtReport = GC.CollectionCount(0);
     }
 }

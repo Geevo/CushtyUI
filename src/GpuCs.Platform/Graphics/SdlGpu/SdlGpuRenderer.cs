@@ -929,13 +929,37 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
         // Planned before the glass is staged, which the plan tells its backdrop layers.
         bool useSceneTarget = PlanFrame(scene, clear, scale);
-        ReadOnlySpan<GlassPrimitive> glasses = _plan.Glasses;
+        Upload(cmd, quads, transforms, liquids, _plan.Glasses);
 
-        // Stage all per-frame buffer + atlas uploads in a single TransferRing map and single CopyPass.
+        nint mainTarget = MainTarget(swapchain, useSceneTarget);
+        LastLayers = scene.Layers.Length;
+        EncodePasses(cmd, mainTarget, useSceneTarget, quads, clear, scale);
+        if (useSceneTarget)
+        {
+            CopyToSwapchain(cmd, swapchain);
+        }
+
+        Submit(cmd, beforePresent);
+    }
+
+    // Stages every buffer and atlas upload of the frame in one map of the transfer ring and copies them in one pass.
+    private void Upload(
+        nint cmd,
+        ReadOnlySpan<QuadPrimitive> quads,
+        ReadOnlySpan<TransformPrimitive> transforms,
+        ReadOnlySpan<LiquidShape> liquids,
+        ReadOnlySpan<GlassPrimitive> glasses)
+    {
         uint quadsBytes = (uint)(quads.Length * QuadPrimitive.SizeInBytes);
         uint transformsBytes = transforms.Length > 1 ? (uint)(transforms.Length * TransformPrimitive.SizeInBytes) : 0;
         uint liquidsBytes = (uint)(liquids.Length * LiquidShape.SizeInBytes);
         uint glassesBytes = (uint)(glasses.Length * GlassPrimitive.SizeInBytes);
+        bool nothing = quadsBytes == 0 && transformsBytes == 0 && liquidsBytes == 0 && glassesBytes == 0;
+        if (nothing && _pendingUploadCount == 0)
+        {
+            return;
+        }
+
         uint totalTransferBytes =
             TransferRing.AlignUp(quadsBytes, 16)
             + TransferRing.AlignUp(transformsBytes, 16)
@@ -943,118 +967,93 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
             + TransferRing.AlignUp(glassesBytes, 16)
             + PendingAtlasTransferBytes()
             + 512;
+        TransferRing transfer = _transfer!;
+        transfer.BeginFrame(totalTransferBytes);
+        uint quadsOffset = Stage(transfer, quads, quadsBytes);
+        uint transformsOffset = Stage(transfer, transforms, transformsBytes);
+        uint liquidsOffset = Stage(transfer, liquids, liquidsBytes);
+        uint glassesOffset = Stage(transfer, glasses, glassesBytes);
 
-        if (quadsBytes > 0 || transformsBytes > 0 || liquidsBytes > 0 || glassesBytes > 0 || _pendingUploadCount > 0)
+        uint* atlasOffsets = stackalloc uint[3];
+        uint* atlasPitches = stackalloc uint[3];
+        for (int i = 0; i < _pendingUploadCount; i++)
         {
-            TransferRing transfer = _transfer!;
-            transfer.BeginFrame(totalTransferBytes);
-
-            uint quadsOffset = 0;
-            if (quadsBytes > 0)
-            {
-                fixed (QuadPrimitive* data = quads)
-                {
-                    quadsOffset = transfer.StageBytes(data, quadsBytes);
-                }
-            }
-
-            uint transformsOffset = 0;
-            if (transformsBytes > 0)
-            {
-                fixed (TransformPrimitive* data = transforms)
-                {
-                    transformsOffset = transfer.StageBytes(data, transformsBytes);
-                }
-            }
-
-            uint liquidsOffset = 0;
-            if (liquidsBytes > 0)
-            {
-                fixed (LiquidShape* data = liquids)
-                {
-                    liquidsOffset = transfer.StageBytes(data, liquidsBytes);
-                }
-            }
-
-            uint glassesOffset = 0;
-            if (glassesBytes > 0)
-            {
-                fixed (GlassPrimitive* data = glasses)
-                {
-                    glassesOffset = transfer.StageBytes(data, glassesBytes);
-                }
-            }
-
-            uint* atlasOffsets = stackalloc uint[3];
-            uint* atlasPitches = stackalloc uint[3];
-            for (int i = 0; i < _pendingUploadCount; i++)
-            {
-                ref PendingAtlasUpload upload = ref _pendingUploads[i];
-                atlasOffsets[i] = transfer.StageTextureRect(
-                    upload.Page.Pixels, upload.Page.Size, upload.Page.BytesPerPixel,
-                    upload.X, upload.Y, upload.Width, upload.Height, out atlasPitches[i]);
-            }
-
-            transfer.EndFrame();
-
-            nint copyPass = SdlGpu.SDL_BeginGPUCopyPass(cmd);
-            nint transferHandle = transfer.BufferHandle;
-            if (quadsBytes > 0)
-            {
-                UploadBuffer(copyPass, transferHandle, quadsOffset, _quadBuffer, quadsBytes);
-            }
-
-            if (transformsBytes > 0)
-            {
-                UploadBuffer(copyPass, transferHandle, transformsOffset, _transformBuffer, transformsBytes);
-            }
-
-            if (liquidsBytes > 0)
-            {
-                UploadBuffer(copyPass, transferHandle, liquidsOffset, _liquidBuffer, liquidsBytes);
-            }
-
-            if (glassesBytes > 0)
-            {
-                UploadBuffer(copyPass, transferHandle, glassesOffset, _glassBuffer, glassesBytes);
-            }
-
-            for (int i = 0; i < _pendingUploadCount; i++)
-            {
-                RecordAtlasUpload(copyPass, transferHandle, in _pendingUploads[i], atlasOffsets[i], atlasPitches[i]);
-            }
-
-            SdlGpu.SDL_EndGPUCopyPass(copyPass);
-            _pendingUploadCount = 0;
+            ref PendingAtlasUpload upload = ref _pendingUploads[i];
+            atlasOffsets[i] = transfer.StageTextureRect(
+                upload.Page.Pixels, upload.Page.Size, upload.Page.BytesPerPixel,
+                upload.X, upload.Y, upload.Width, upload.Height, out atlasPitches[i]);
         }
 
-        // Main target for depth 0: offscreen _targetTexture, windowed _sceneTexture (when glass is present),
-        // or the swapchain texture directly (zero-copy fast path when there is no glass).
-        nint mainTarget;
+        transfer.EndFrame();
+
+        nint copyPass = SdlGpu.SDL_BeginGPUCopyPass(cmd);
+        nint transferHandle = transfer.BufferHandle;
+        UploadBuffer(copyPass, transferHandle, quadsOffset, _quadBuffer, quadsBytes);
+        UploadBuffer(copyPass, transferHandle, transformsOffset, _transformBuffer, transformsBytes);
+        UploadBuffer(copyPass, transferHandle, liquidsOffset, _liquidBuffer, liquidsBytes);
+        UploadBuffer(copyPass, transferHandle, glassesOffset, _glassBuffer, glassesBytes);
+        for (int i = 0; i < _pendingUploadCount; i++)
+        {
+            RecordAtlasUpload(copyPass, transferHandle, in _pendingUploads[i], atlasOffsets[i], atlasPitches[i]);
+        }
+
+        SdlGpu.SDL_EndGPUCopyPass(copyPass);
+        _pendingUploadCount = 0;
+    }
+
+    // Where in the transfer ring the items were put; nothing is staged for none.
+    private static uint Stage<T>(TransferRing transfer, ReadOnlySpan<T> items, uint bytes)
+        where T : unmanaged
+    {
+        if (bytes == 0)
+        {
+            return 0;
+        }
+
+        fixed (T* data = items)
+        {
+            return transfer.StageBytes(data, bytes);
+        }
+    }
+
+    // Main target for depth 0: offscreen _targetTexture, windowed _sceneTexture (when glass is present),
+    // or the swapchain texture directly (zero-copy fast path when there is no glass).
+    private nint MainTarget(nint swapchain, bool useSceneTarget)
+    {
         if (IsOffscreen)
         {
-            mainTarget = _targetTexture;
-        }
-        else if (useSceneTarget)
-        {
-            mainTarget = _sceneTexture;
-        }
-        else
-        {
-            mainTarget = swapchain;
+            return _targetTexture;
         }
 
-        int passes = _plan.PassCount;
-        LastLayers = scene.Layers.Length;
-
-        var clearColor = new SdlFColor
+        if (useSceneTarget)
         {
-            R = clear.R * clear.A,
-            G = clear.G * clear.A,
-            B = clear.B * clear.A,
-            A = clear.A,
-        };
-        var windowViewport = new SdlGpuViewport
+            return _sceneTexture;
+        }
+
+        return swapchain;
+    }
+
+    // What every pass of a frame draws with: its buffers, atlases and target, bound alike in each.
+    private ref struct PassInputs
+    {
+        public nint Command;
+        public nint MainTarget;
+        public bool UseSceneTarget;
+        public float Scale;
+        public ReadOnlySpan<QuadPrimitive> Quads;
+        public SdlFColor ClearColor;
+        public SdlGpuViewport* Viewport;
+        public nint* VertexBuffers;
+        public nint* FragmentBuffers;
+        public SdlGpuTextureSamplerBinding* Samplers;
+    }
+
+    // The frame plan's passes in order: each draws its run of quads into the main target or a layer, and a backdrop
+    // the glass after it reads is blurred once its pass is done.
+    private void EncodePasses(
+        nint cmd, nint mainTarget, bool useSceneTarget, ReadOnlySpan<QuadPrimitive> quads, ColorF clear, float scale)
+    {
+        var viewport = new SdlGpuViewport
         {
             X = 0,
             Y = 0,
@@ -1080,109 +1079,136 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         samplers[2] = new SdlGpuTextureSamplerBinding { Texture = _imageAtlasTexture, Sampler = _nearestSampler };
         samplers[3] = new SdlGpuTextureSamplerBinding { Texture = _backdropTexture, Sampler = _linearSampler };
 
+        var inputs = new PassInputs
+        {
+            Command = cmd,
+            MainTarget = mainTarget,
+            UseSceneTarget = useSceneTarget,
+            Scale = scale,
+            Quads = quads,
+            // Premultiplied, as everything drawn is.
+            ClearColor = new SdlFColor
+            {
+                R = clear.R * clear.A,
+                G = clear.G * clear.A,
+                B = clear.B * clear.A,
+                A = clear.A,
+            },
+            Viewport = &viewport,
+            VertexBuffers = vertexBuffers,
+            FragmentBuffers = fragmentBuffers,
+            Samplers = samplers,
+        };
+
+        int passes = _plan.PassCount;
         for (int passIndex = 0; passIndex < passes; passIndex++)
         {
             ref readonly FramePlan.Pass planned = ref _plan.PassAt(passIndex);
             bool last = passIndex == passes - 1;
-            if (!planned.Clear && planned.End <= planned.Start && !last && passIndex > 0)
+            // A pass with nothing to draw or clear is no render pass, but its backdrop is still made.
+            if (planned.Clear || planned.End > planned.Start || last || passIndex == 0)
             {
-                if (planned.Backdrop >= 0 && !_plan.SegmentAt(planned.Backdrop).Reused)
-                {
-                    EncodeBackdrop(cmd, mainTarget, planned.Backdrop);
-                }
-
-                continue;
+                EncodePass(in inputs, in planned);
             }
-
-            bool clearMain = planned.Target == 0 && planned.Clear;
-            var colorTarget = new SdlGpuColorTargetInfo
-            {
-                Texture = planned.Target == 0 ? mainTarget : _layerTextures[planned.Target],
-                MipLevel = 0,
-                LayerOrDepthPlane = 0,
-                ClearColor = clearColor,
-                LoadOp = clearMain ? SdlGpuLoadOp.Clear : SdlGpuLoadOp.Load,
-                StoreOp = SdlGpuStoreOp.Store,
-                Cycle = clearMain && useSceneTarget ? (byte)1 : (byte)0,
-            };
-
-            nint renderPass = SdlGpu.SDL_BeginGPURenderPass(cmd, &colorTarget, 1, null);
-            SdlGpu.SDL_SetGPUViewport(renderPass, &windowViewport);
-
-            if (planned.Target > 0)
-            {
-                _plan.LayerScissor(
-                    quads[planned.Area], out int sx, out int sy, out int scissorWidth, out int scissorHeight);
-                var scissor = new SdlRect { X = sx, Y = sy, Width = scissorWidth, Height = scissorHeight };
-                SdlGpu.SDL_SetGPUScissor(renderPass, &scissor);
-                if (planned.Clear && scissorWidth > 0 && scissorHeight > 0)
-                {
-                    SdlGpu.SDL_BindGPUGraphicsPipeline(renderPass, _clearPipeline);
-                    SdlGpu.SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
-                }
-            }
-
-            if (planned.End > planned.Start)
-            {
-                var globals = new Globals
-                {
-                    ViewportWidth = _width,
-                    ViewportHeight = _height,
-                    Scale = scale,
-                    FirstQuad = (uint)planned.Start,
-                    OriginX = Origin,
-                    OriginY = Origin,
-                };
-                SdlGpu.SDL_PushGPUVertexUniformData(cmd, 0, &globals, (uint)sizeof(Globals));
-                SdlGpu.SDL_PushGPUFragmentUniformData(cmd, 0, &globals, (uint)sizeof(Globals));
-
-                SdlGpu.SDL_BindGPUGraphicsPipeline(renderPass, _quadPipeline);
-                SdlGpu.SDL_BindGPUVertexStorageBuffers(renderPass, 0, vertexBuffers, 2);
-                samplers[4] = new SdlGpuTextureSamplerBinding
-                {
-                    Texture = LayerSource(planned.Target),
-                    Sampler = _nearestSampler,
-                };
-                SdlGpu.SDL_BindGPUFragmentSamplers(renderPass, 0, samplers, 5);
-                SdlGpu.SDL_BindGPUFragmentStorageBuffers(renderPass, 0, fragmentBuffers, 4);
-                SdlGpu.SDL_DrawGPUPrimitives(renderPass, 4, (uint)(planned.End - planned.Start), 0, 0);
-            }
-
-            SdlGpu.SDL_EndGPURenderPass(renderPass);
 
             if (planned.Backdrop >= 0 && !_plan.SegmentAt(planned.Backdrop).Reused)
             {
                 EncodeBackdrop(cmd, mainTarget, planned.Backdrop);
             }
         }
+    }
 
-        if (useSceneTarget)
+    private void EncodePass(in PassInputs inputs, in FramePlan.Pass planned)
+    {
+        bool clearMain = planned.Target == 0 && planned.Clear;
+        var colorTarget = new SdlGpuColorTargetInfo
         {
-            var blit = new SdlGpuBlitInfo
+            Texture = planned.Target == 0 ? inputs.MainTarget : _layerTextures[planned.Target],
+            MipLevel = 0,
+            LayerOrDepthPlane = 0,
+            ClearColor = inputs.ClearColor,
+            LoadOp = clearMain ? SdlGpuLoadOp.Clear : SdlGpuLoadOp.Load,
+            StoreOp = SdlGpuStoreOp.Store,
+            Cycle = clearMain && inputs.UseSceneTarget ? (byte)1 : (byte)0,
+        };
+
+        nint renderPass = SdlGpu.SDL_BeginGPURenderPass(inputs.Command, &colorTarget, 1, null);
+        SdlGpu.SDL_SetGPUViewport(renderPass, inputs.Viewport);
+
+        // A layer is drawn within its area only, cleared first when the plan says so.
+        if (planned.Target > 0)
+        {
+            _plan.LayerScissor(
+                inputs.Quads[planned.Area], out int sx, out int sy, out int scissorWidth, out int scissorHeight);
+            var scissor = new SdlRect { X = sx, Y = sy, Width = scissorWidth, Height = scissorHeight };
+            SdlGpu.SDL_SetGPUScissor(renderPass, &scissor);
+            if (planned.Clear && scissorWidth > 0 && scissorHeight > 0)
             {
-                Source = new SdlGpuBlitRegion
-                {
-                    Texture = _sceneTexture,
-                    X = 0,
-                    Y = 0,
-                    Width = _width,
-                    Height = _height,
-                },
-                Destination = new SdlGpuBlitRegion
-                {
-                    Texture = swapchain,
-                    X = 0,
-                    Y = 0,
-                    Width = _width,
-                    Height = _height,
-                },
-                LoadOp = SdlGpuLoadOp.DontCare,
-                FlipMode = SdlFlipMode.None,
-                Filter = SdlGpuFilter.Nearest,
-            };
-            SdlGpu.SDL_BlitGPUTexture(cmd, &blit);
+                SdlGpu.SDL_BindGPUGraphicsPipeline(renderPass, _clearPipeline);
+                SdlGpu.SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
+            }
         }
 
+        if (planned.End > planned.Start)
+        {
+            var globals = new Globals
+            {
+                ViewportWidth = _width,
+                ViewportHeight = _height,
+                Scale = inputs.Scale,
+                FirstQuad = (uint)planned.Start,
+                OriginX = Origin,
+                OriginY = Origin,
+            };
+            SdlGpu.SDL_PushGPUVertexUniformData(inputs.Command, 0, &globals, (uint)sizeof(Globals));
+            SdlGpu.SDL_PushGPUFragmentUniformData(inputs.Command, 0, &globals, (uint)sizeof(Globals));
+
+            SdlGpu.SDL_BindGPUGraphicsPipeline(renderPass, _quadPipeline);
+            SdlGpu.SDL_BindGPUVertexStorageBuffers(renderPass, 0, inputs.VertexBuffers, 2);
+            inputs.Samplers[4] = new SdlGpuTextureSamplerBinding
+            {
+                Texture = LayerSource(planned.Target),
+                Sampler = _nearestSampler,
+            };
+            SdlGpu.SDL_BindGPUFragmentSamplers(renderPass, 0, inputs.Samplers, 5);
+            SdlGpu.SDL_BindGPUFragmentStorageBuffers(renderPass, 0, inputs.FragmentBuffers, 4);
+            SdlGpu.SDL_DrawGPUPrimitives(renderPass, 4, (uint)(planned.End - planned.Start), 0, 0);
+        }
+
+        SdlGpu.SDL_EndGPURenderPass(renderPass);
+    }
+
+    // A frame drawn into a texture of its own, as glass blurred it, is copied to the window's.
+    private void CopyToSwapchain(nint cmd, nint swapchain)
+    {
+        var blit = new SdlGpuBlitInfo
+        {
+            Source = new SdlGpuBlitRegion
+            {
+                Texture = _sceneTexture,
+                X = 0,
+                Y = 0,
+                Width = _width,
+                Height = _height,
+            },
+            Destination = new SdlGpuBlitRegion
+            {
+                Texture = swapchain,
+                X = 0,
+                Y = 0,
+                Width = _width,
+                Height = _height,
+            },
+            LoadOp = SdlGpuLoadOp.DontCare,
+            FlipMode = SdlFlipMode.None,
+            Filter = SdlGpuFilter.Nearest,
+        };
+        SdlGpu.SDL_BlitGPUTexture(cmd, &blit);
+    }
+
+    // Offscreen, a frame is fenced so a read waits for it; on screen, it is presented.
+    private void Submit(nint cmd, Action? beforePresent)
+    {
         if (IsOffscreen)
         {
             nint fence = SdlGpu.SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
@@ -1206,6 +1232,11 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
     private static void UploadBuffer(nint copyPass, nint transferBuffer, uint offset, nint gpuBuffer, uint size)
     {
+        if (size == 0)
+        {
+            return;
+        }
+
         var source = new SdlGpuTransferBufferLocation { TransferBuffer = transferBuffer, Offset = offset };
         var dest = new SdlGpuBufferRegion { Buffer = gpuBuffer, Offset = 0, Size = size };
         SdlGpu.SDL_UploadToGPUBuffer(copyPass, &source, &dest, cycle: 1);
