@@ -124,14 +124,10 @@ internal ref struct WebpLosslessDecoder
         return version == 0;
     }
 
-    /// <summary>
-    /// Decodes a VP8L chunk into a rented <see cref="uint"/> array of ARGB pixels (caller must return it to
-    /// <see cref="ArrayPool{T}.Shared"/>).
-    /// </summary>
-    public static uint[] DecodeRented(
-        ReadOnlySpan<byte> data, long maxPixels, out int width, out int height, out bool hasAlpha)
+    /// <summary>Decodes a VP8L chunk into RGBA bytes, opaque when the header says alpha isn't used.</summary>
+    public static byte[] DecodeRgba(ReadOnlySpan<byte> data, long maxPixels, out int width, out int height)
     {
-        if (!TryReadHeader(data, out width, out height, out hasAlpha))
+        if (!TryReadHeader(data, out width, out height, out bool hasAlpha))
         {
             throw new InvalidDataException("Not a lossless WebP image.");
         }
@@ -140,7 +136,9 @@ internal ref struct WebpLosslessDecoder
         CodeArena arena = s_arena ??= new CodeArena();
         arena.Reset();
         var decoder = new WebpLosslessDecoder(data[HeaderLength..], arena);
-        return decoder.ReadImage(width, height, mainImage: true);
+        byte[] rgba = new byte[width * height * 4];
+        decoder.ReadImage(width, height, mainImage: true, rgba, opaque: !hasAlpha);
+        return rgba;
     }
 
     /// <summary>
@@ -237,6 +235,12 @@ internal ref struct WebpLosslessDecoder
     // An image stream: the main one has transforms and may give each block of pixels its own group of codes; a
     // transform's or a group map's image has neither. Returns a rented uint[] buffer.
     private uint[] ReadImage(int width, int height, bool mainImage)
+    {
+        return ReadImage(width, height, mainImage, default, opaque: false)!;
+    }
+
+    // With room for RGBA, the pixels go there as the last transform is undone, and nothing is returned.
+    private uint[]? ReadImage(int width, int height, bool mainImage, Span<byte> rgba, bool opaque)
     {
         Span<Transform> transforms = [default, default, default, default];
         int transformCount = 0;
@@ -350,7 +354,21 @@ internal ref struct WebpLosslessDecoder
                 codedWidth, height, codeStart, groupMap, groupMapLength, groupBits, groupMapWidth, cacheBits);
             for (int index = transformCount - 1; index >= 0; index--)
             {
+                if (index == 0 && !rgba.IsEmpty && transforms[0].Kind == PaletteTransform)
+                {
+                    ExpandPaletteToRgba(transforms[0], pixels, height, rgba, opaque);
+                    return null;
+                }
+
                 pixels = Undo(transforms[index], pixels, height);
+            }
+
+            if (!rgba.IsEmpty)
+            {
+                BmpDecoder.ReadBgra32(
+                    MemoryMarshal.AsBytes(pixels.AsSpan(0, width * height)), rgba, width, height, width * 4,
+                    topDown: true, forceOpaque: opaque, alphaIfUsed: false);
+                return null;
             }
 
             returned = true;
@@ -1329,6 +1347,22 @@ internal ref struct WebpLosslessDecoder
             blue = (blue + ((greenToBlue * green) >> 5) + ((redToBlue * (sbyte)red) >> 5)) & 0xFF;
             run[index] = (pixel & 0xFF00FF00) | ((uint)red << 16) | (uint)blue;
         }
+    }
+
+    // The palette's colours as RGBA, then the indices expanded straight into the image's bytes.
+    private static void ExpandPaletteToRgba(
+        Transform transform, uint[] pixels, int height, Span<byte> rgba, bool opaque)
+    {
+        Span<uint> palette = stackalloc uint[256];
+        ReadOnlySpan<uint> argb = transform.Data.AsSpan(0, transform.DataLength);
+        uint alpha = opaque ? 0xFF000000u : 0;
+        for (int index = 0; index < argb.Length; index++)
+        {
+            uint colour = argb[index];
+            palette[index] = (colour & 0xFF00FF00u) | ((colour >> 16) & 0xFF) | ((colour & 0xFF) << 16) | alpha;
+        }
+
+        ExpandIndices(transform, pixels, height, palette[..argb.Length], MemoryMarshal.Cast<byte, uint>(rgba));
     }
 
     private static uint[] UndoPalette(Transform transform, uint[] pixels, int height)

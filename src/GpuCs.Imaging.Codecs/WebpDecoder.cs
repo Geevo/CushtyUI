@@ -98,20 +98,8 @@ internal static class WebpDecoder
     {
         if (kind == LosslessChunk)
         {
-            uint[] pixels = WebpLosslessDecoder.DecodeRented(
-                image, maxPixels, out int width, out int height, out bool used);
-            try
-            {
-                byte[] rgba = new byte[width * height * 4];
-                ReadOnlySpan<byte> bgra = MemoryMarshal.AsBytes(pixels.AsSpan(0, width * height));
-                BmpDecoder.ReadBgra32(
-                    bgra, rgba, width, height, width * 4, topDown: true, forceOpaque: !used, alphaIfUsed: false);
-                return new DecodedImage(width, height, rgba);
-            }
-            finally
-            {
-                ArrayPool<uint>.Shared.Return(pixels);
-            }
+            byte[] rgba = WebpLosslessDecoder.DecodeRgba(image, maxPixels, out int width, out int height);
+            return new DecodedImage(width, height, rgba);
         }
 
         YuvImage planes = WebpLossyDecoder.Decode(image, maxPixels);
