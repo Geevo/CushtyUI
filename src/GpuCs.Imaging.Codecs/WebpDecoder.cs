@@ -429,7 +429,16 @@ internal static class WebpDecoder
             bottomRedOut[0] = (byte)(b0 >> 16);
         }
 
-        for (int x = 1; x <= lastPair; x++)
+        int vectored = 1;
+        if (Sse2.IsSupported)
+        {
+            UpsamplePairs(topBlue, bottomBlue, topBlueOut, bottomBlueOut, two, lastPair);
+            vectored = UpsamplePairs(topRed, bottomRed, topRedOut, bottomRedOut, two, lastPair);
+            topLeft = Pack(topBlue[vectored - 1], topRed[vectored - 1]);
+            left = Pack(bottomBlue[vectored - 1], bottomRed[vectored - 1]);
+        }
+
+        for (int x = vectored; x <= lastPair; x++)
         {
             uint top = Pack(topBlue[x], topRed[x]);
             uint current = Pack(bottomBlue[x], bottomRed[x]);
@@ -558,6 +567,51 @@ internal static class WebpDecoder
             destination[offset + 2] = Clip(scaled + ((cb * 33050) >> 8) - 17685);
             destination[offset + 3] = 255;
         }
+    }
+
+    // The chroma pairs from 1 on, eight at a time, as UpsampleRows works out each: returns the first not done.
+    private static int UpsamplePairs(
+        ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> topOut, Span<byte> bottomOut, bool two,
+        int lastPair)
+    {
+        Vector128<byte> zero = Vector128<byte>.Zero;
+        Vector128<ushort> eight = Vector128.Create((ushort)8);
+        int x = 1;
+        for (; x + 7 <= lastPair; x += 8)
+        {
+            Vector128<ushort> topLeft = Widen(top, x - 1, zero);
+            Vector128<ushort> above = Widen(top, x, zero);
+            Vector128<ushort> left = Widen(bottom, x - 1, zero);
+            Vector128<ushort> current = Widen(bottom, x, zero);
+            Vector128<ushort> sum = topLeft + above + left + current + eight;
+            Vector128<ushort> diagonal12 = Sse2.ShiftRightLogical(sum + ((above + left) << 1), 3);
+            Vector128<ushort> diagonal03 = Sse2.ShiftRightLogical(sum + ((topLeft + current) << 1), 3);
+            Vector128<ushort> topOdd = Sse2.ShiftRightLogical(diagonal12 + topLeft, 1);
+            Vector128<ushort> topEven = Sse2.ShiftRightLogical(diagonal03 + above, 1);
+            Interleave(topOdd, topEven, topOut[((2 * x) - 1)..]);
+            if (two)
+            {
+                Vector128<ushort> bottomOdd = Sse2.ShiftRightLogical(diagonal03 + left, 1);
+                Vector128<ushort> bottomEven = Sse2.ShiftRightLogical(diagonal12 + current, 1);
+                Interleave(bottomOdd, bottomEven, bottomOut[((2 * x) - 1)..]);
+            }
+        }
+
+        return x;
+    }
+
+    private static Vector128<ushort> Widen(ReadOnlySpan<byte> values, int at, Vector128<byte> zero)
+    {
+        Vector128<byte> eight = Vector128.CreateScalar(BinaryPrimitives.ReadUInt64LittleEndian(values[at..])).AsByte();
+        return Sse2.UnpackLow(eight, zero).AsUInt16();
+    }
+
+    // Sixteen bytes: an odd value, then an even one, eight times.
+    private static void Interleave(Vector128<ushort> odd, Vector128<ushort> even, Span<byte> into)
+    {
+        Vector128<byte> odds = Sse2.PackUnsignedSaturate(odd.AsInt16(), odd.AsInt16());
+        Vector128<byte> evens = Sse2.PackUnsignedSaturate(even.AsInt16(), even.AsInt16());
+        Sse2.UnpackLow(odds, evens).CopyTo(into);
     }
 
     private static uint Pack(byte blue, byte red)
