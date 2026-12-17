@@ -64,6 +64,39 @@ public class CodeTokenizerTests
         await Assert.That(runs).Contains((CodeToken.String, "\"a\""));
     }
 
+    [Test]
+    public async Task AOneLetterNameIsOneCharacter()
+    {
+        // It took the character after it, and at the end of the code ran past it, which threw as it was typed.
+        List<(CodeToken Kind, string Text)> runs = Runs("x=T;\na");
+        string texts = string.Join('|', runs.Select(run => run.Text));
+        await Assert.That(texts).IsEqualTo("x|=|T|;|\n|a");
+        await Assert.That(runs).Contains((CodeToken.Type, "T"));
+        await Assert.That(Runs("f(1)")).Contains((CodeToken.Function, "f"));
+        await Assert.That(Runs("a: 1", "yaml")).Contains((CodeToken.Property, "a"));
+    }
+
+    [Test]
+    [Arguments("ts")]
+    [Arguments("python")]
+    [Arguments("sql")]
+    [Arguments("json")]
+    [Arguments("yaml")]
+    [Arguments("toml")]
+    public async Task CodeCutOffAnywhereIsStillSplit(string language)
+    {
+        // As it is while someone types it: every beginning of it, with runs that take all of it and nothing past it.
+        const string Code =
+            "@a $ _ x=.5 /* b */ c / d -- e\n"
+            + "# f 'g\\' \"h\\\"\" `i\nj` k: 'l', m(1_0) // n\r\n\t{ é: T } /*";
+        for (int end = 0; end <= Code.Length; end++)
+        {
+            string code = Code[..end];
+            string runs = string.Concat(Runs(code, language).Select(run => run.Text));
+            await Assert.That(runs).IsEqualTo(code);
+        }
+    }
+
     // Each run of code in a language (TypeScript unless named) the tokenizer finds, with its kind.
     private static List<(CodeToken Kind, string Text)> Runs(string code, string language = "ts")
     {

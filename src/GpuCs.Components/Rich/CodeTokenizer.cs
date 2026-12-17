@@ -259,6 +259,6 @@ public static class CodeTokenizer
             length++;
         }
 
-        return Math.Max(length, 1);
+        return length;
     }
 }
