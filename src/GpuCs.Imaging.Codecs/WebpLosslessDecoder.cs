@@ -1266,69 +1266,68 @@ internal ref struct WebpLosslessDecoder
             int x = 0;
             while (x < width)
             {
-                int blockEnd = Math.Min(width, x + blockSize);
-                uint multipliers = data[blockRow + (x >> bits)];
-                if ((multipliers & 0x00FFFFFFu) == 0)
+                // Blocks side by side with the same multipliers are undone as one.
+                int block = x >> bits;
+                uint multipliers = data[blockRow + block];
+                block++;
+                while (block < blocksAcross && data[blockRow + block] == multipliers)
                 {
-                    x = blockEnd;
-                    continue;
+                    block++;
                 }
 
-                sbyte greenToRed = (sbyte)multipliers;
-                sbyte greenToBlue = (sbyte)(multipliers >> 8);
-                sbyte redToBlue = (sbyte)(multipliers >> 16);
-                if (Sse2.IsSupported && blockEnd - x >= 4)
+                int end = Math.Min(width, block * blockSize);
+                if ((multipliers & 0x00FFFFFFu) != 0)
                 {
-                    Vector128<short> kG2R = Vector128.Create((short)greenToRed);
-                    Vector128<short> kG2B = Vector128.Create((short)greenToBlue);
-                    Vector128<short> kR2B = Vector128.Create((short)redToBlue);
-                    Vector128<uint> maskLowByte = Vector128.Create(0x000000FFu);
-                    Vector128<uint> maskAlphaGreen = Vector128.Create(0xFF00FF00u);
-                    int limit = blockEnd - 3;
-                    for (; x < limit; x += 4)
-                    {
-                        Span<uint> four = px.Slice(row + x, Vector128<uint>.Count);
-                        Vector128<uint> cur = Vector128.Create<uint>(four);
-
-                        // Pack 4 green bytes (bits 8..15) into low 4 lanes of Vector128<short>, sign-extended.
-                        Vector128<int> g32 = Sse2.ShiftRightArithmetic(Sse2.ShiftLeftLogical(cur.AsInt32(), 16), 24);
-                        Vector128<short> g16 = Sse2.PackSignedSaturate(g32, g32);
-
-                        Vector128<int> rOrig32 = Sse2.And(Sse2.ShiftRightLogical(cur, 16), maskLowByte).AsInt32();
-                        Vector128<short> rOrig16 = Sse2.PackSignedSaturate(rOrig32, rOrig32);
-
-                        Vector128<short> deltaR = Sse2.ShiftRightArithmetic(Sse2.MultiplyLow(g16, kG2R), 5);
-                        Vector128<short> newR16 = Sse2.ShiftRightArithmetic(
-                            Sse2.ShiftLeftLogical(Sse2.Add(rOrig16, deltaR), 8), 8);
-
-                        Vector128<short> deltaB = Sse2.Add(
-                            Sse2.ShiftRightArithmetic(Sse2.MultiplyLow(g16, kG2B), 5),
-                            Sse2.ShiftRightArithmetic(Sse2.MultiplyLow(newR16, kR2B), 5));
-
-                        Vector128<int> bOrig32 = Sse2.And(cur, maskLowByte).AsInt32();
-                        Vector128<short> bOrig16 = Sse2.PackSignedSaturate(bOrig32, bOrig32);
-                        Vector128<short> newB16 = Sse2.Add(bOrig16, deltaB);
-
-                        Vector128<uint> rOut = Sse2.ShiftLeftLogical(
-                            Sse2.And(Sse2.UnpackLow(newR16, Vector128<short>.Zero).AsUInt32(), maskLowByte), 16);
-                        Vector128<uint> bOut = Sse2.And(
-                            Sse2.UnpackLow(newB16, Vector128<short>.Zero).AsUInt32(), maskLowByte);
-                        Vector128<uint> result = Sse2.Or(Sse2.And(cur, maskAlphaGreen), Sse2.Or(rOut, bOut));
-                        result.CopyTo(four);
-                    }
+                    UndoColourTransformRun(px.Slice(row + x, end - x), multipliers);
                 }
 
-                for (; x < blockEnd; x++)
-                {
-                    uint pixel = px[row + x];
-                    sbyte green = (sbyte)(pixel >> 8);
-                    int red = (int)(pixel >> 16) & 0xFF;
-                    int blue = (int)pixel & 0xFF;
-                    red = (red + ((greenToRed * green) >> 5)) & 0xFF;
-                    blue = (blue + ((greenToBlue * green) >> 5) + ((redToBlue * (sbyte)red) >> 5)) & 0xFF;
-                    px[row + x] = (pixel & 0xFF00FF00) | ((uint)red << 16) | (uint)blue;
-                }
+                x = end;
             }
+        }
+    }
+
+    private static void UndoColourTransformRun(Span<uint> run, uint multipliers)
+    {
+        sbyte greenToRed = (sbyte)multipliers;
+        sbyte greenToBlue = (sbyte)(multipliers >> 8);
+        sbyte redToBlue = (sbyte)(multipliers >> 16);
+        int index = 0;
+        if (Sse2.IsSupported)
+        {
+            // In 16-bit halves of each pixel, (green << 8) times (multiplier << 3) keeps the high 16 bits of the
+            // product: (green * multiplier) >> 5, signed. Green is in the high byte of both halves, the low one
+            // with blue's multiplier and the high one with red's; then the new red in the high byte of the low half.
+            var greenMultipliers = Vector128.Create(
+                ((uint)(ushort)(greenToRed * 8) << 16) | (ushort)(greenToBlue * 8)).AsInt16();
+            var redMultiplier = Vector128.Create((uint)(ushort)(redToBlue * 8)).AsInt16();
+            Vector128<uint> greenByte = Vector128.Create(0x0000FF00u);
+            Vector128<uint> redByte = Vector128.Create(0x00FF0000u);
+            Vector128<uint> redAndBlueBytes = Vector128.Create(0x00FF00FFu);
+            Vector128<uint> blueByte = Vector128.Create(0x000000FFu);
+            for (; index <= run.Length - Vector128<uint>.Count; index += Vector128<uint>.Count)
+            {
+                Span<uint> four = run.Slice(index, Vector128<uint>.Count);
+                var pixels = Vector128.Create<uint>(four);
+                Vector128<uint> green = pixels & greenByte;
+                Vector128<short> greens = (green | (green << 16)).AsInt16();
+                Vector128<uint> greenTerms = Sse2.MultiplyHigh(greens, greenMultipliers).AsUInt32();
+                pixels = (pixels.AsByte() + (greenTerms & redAndBlueBytes).AsByte()).AsUInt32();
+                Vector128<short> reds = ((pixels & redByte) >> 8).AsInt16();
+                Vector128<uint> redTerms = Sse2.MultiplyHigh(reds, redMultiplier).AsUInt32();
+                pixels = (pixels.AsByte() + (redTerms & blueByte).AsByte()).AsUInt32();
+                pixels.CopyTo(four);
+            }
+        }
+
+        for (; index < run.Length; index++)
+        {
+            uint pixel = run[index];
+            sbyte green = (sbyte)(pixel >> 8);
+            int red = (int)(pixel >> 16) & 0xFF;
+            int blue = (int)pixel & 0xFF;
+            red = (red + ((greenToRed * green) >> 5)) & 0xFF;
+            blue = (blue + ((greenToBlue * green) >> 5) + ((redToBlue * (sbyte)red) >> 5)) & 0xFF;
+            run[index] = (pixel & 0xFF00FF00) | ((uint)red << 16) | (uint)blue;
         }
     }
 
