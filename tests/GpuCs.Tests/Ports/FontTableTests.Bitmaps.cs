@@ -14,6 +14,9 @@ public partial class FontTableTests
         "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
         "/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",
         "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+        "/opt/android-studio/plugins/design-tools/resources/layoutlib/data/fonts/NotoColorEmojiFlags.ttf",
+        "/var/lib/flatpak/runtime/org.freedesktop.Platform/x86_64/26.08/active/files/share/fonts/"
+            + "noto-emoji/NotoColorEmoji.ttf",
     ];
 
     /// <summary>
