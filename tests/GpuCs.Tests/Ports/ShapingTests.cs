@@ -23,7 +23,7 @@ public partial class ShapingTests
         "YuGothR.ttc", "simsun.ttc", "malgun.ttf", "seguiemj.ttf", "bahnschrift.ttf", "SegUIVar.ttf",
         "SitkaVF.ttf", "gadugi.ttf", "ebrima.ttf", "Nirmala.ttc", "LeelawUI.ttf", "mmrtext.ttf", "javatext.ttf",
         "himalaya.ttf", "ROGFonts-Regular_0.otf", "PAPYRUS.TTF", "GARA.TTF", "BKANT.TTF",
-        "DUBAI-REGULAR.TTF", "tahomabd.ttf",
+        "DUBAI-REGULAR.TTF", "tahomabd.ttf", "LeelUIsl.ttf", "mmrtextb.ttf",
     ];
 
     // Text the default shaper takes: Latin with ligatures, kerning and stacked marks, Greek, Cyrillic, CJK, the
@@ -79,6 +79,16 @@ public partial class ShapingTests
         "తెలుగు భాష ర్క క్ష కొ కై ర్‍క",
         "ಕನ್ನಡ ಭಾಷೆ ರ್ಕ ಕ್ಷ ಕೊ ಕೈ ರ್‍ಕ ರ‍್ಕ",
         "മലയാളം ഭാഷ ൻ ൽ ർ ക്ഷ കൊ കൈ ന്റ ൎക",
+    ];
+
+    // Text of the Khmer and Myanmar shapers: Coeng Ro and other subscripts, split and pre-base vowels, the
+    // register shifters, kinzi, medial Ra, stacked consonants and a broken cluster in each.
+    private static readonly string[] KhmerAndMyanmarTexts =
+    [
+        "ភាសាខ្មែរ កម្ពុជា ស្ត្រី ក្រុម ង្ក្រ កើ កោះ កៀ ប៊ី ស៊ុំ ្ក",
+        "ព្រះរាជាណាចក្រ សួស្តី អ្នក ខ្ញុំ ញ្ញ ក្សត្រ",
+        "မြန်မာဘာသာ မင်္ဂလာပါ ကြေး ကျွန်ုပ် သင်္ချိုင်း ပြော ခြေ ့",
+        "ဗမာစာ နိုင်ငံ ဗုဒ္ဓ ကြွ မှ ကော် ၁၂၃ ေ",
     ];
 
     private sealed record Font(string Name, byte[] Data);
@@ -212,6 +222,17 @@ public partial class ShapingTests
     public async Task IndicScriptsShapeAsHarfBuzzDoes()
     {
         int faces = CompareScriptTexts("Indic", IndicTexts, [0x0915, 0x0995, 0x0B95, 0x0C15, 0x0D15]);
+        await Assert.That(faces).IsGreaterThan(1);
+    }
+
+    /// <summary>
+    /// Khmer and Myanmar text on every face with their letters, at each size: Coeng Ro, pre-base vowels, kinzi,
+    /// medial Ra and dotted circles as HarfBuzz gives them.
+    /// </summary>
+    [Test]
+    public async Task KhmerAndMyanmarShapeAsHarfBuzzDoes()
+    {
+        int faces = CompareScriptTexts("Khmer and Myanmar", KhmerAndMyanmarTexts, [0x1780, 0x1000]);
         await Assert.That(faces).IsGreaterThan(1);
     }
 
