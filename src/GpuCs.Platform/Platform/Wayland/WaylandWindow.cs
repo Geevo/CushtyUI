@@ -1,0 +1,676 @@
+using System.Diagnostics;
+
+namespace GpuCs.Platform.Wayland;
+
+/// <summary>
+/// A window on Wayland, made with libwayland directly: an <c>xdg_toplevel</c> surface the renderer draws into. A
+/// frame of the app's own (<see cref="WindowFrame.Custom"/>) has a transparent margin round it for its shadow, the
+/// window's geometry set inside it; the system's frame is the compositor's (xdg-decoration). Sizes are logical px,
+/// scaled by the compositor's preferred scale (fractional-scale-v1) through a viewport.
+/// <para>Each configure is acked by the render thread with the frame drawn for its size (<see cref="BeforePresent"/>),
+/// in the commit that carries the frame, the window's geometry and the viewport with it, so the compositor never
+/// shows a frame at a size it wasn't drawn for, and moves the window by the edge being dragged.</para>
+/// </summary>
+public sealed unsafe class WaylandWindow : IPlatformWindow
+{
+    private static uint s_nextId = 1;
+    private static readonly FrameStyle Style = FrameStyle.Current;
+
+    /// <summary>The app's identifier for the desktop (xdg_toplevel's app_id), set before the first window.</summary>
+    public static string? AppId { get; set; }
+
+    private readonly nint _surface, _xdgSurface, _toplevel, _decoration, _viewport, _fractionalScale;
+    private readonly bool _ownShadow, _resizable;
+    private int _width, _height; // the window, logical px, from the last configure
+    private float _margin; // the shadow's margin round it, logical px; 0 while maximized, tiled or full screen
+    private float _scale = 1;
+    private bool _maximized, _fullscreen, _maximizeAfterFirstFrame, _closed;
+    private nint _output;
+    private int _wakes; // WakePresentation | WakePlain, set from any thread
+    private const int WakePresentation = 1, WakePlainBit = 2;
+    private int _lastWidth = -1, _lastHeight = -1, _lastInset = -1;
+    private float _lastScale = -1;
+
+    // A configure as it comes: the toplevel's size and states, then the surface's serial that ends it.
+    private int _configureWidth, _configureHeight;
+    private bool _configureFloating, _configured;
+
+    // The configures not acked yet, each with the surface size (logical) it asks for, and what was sent last, all for
+    // the render thread, under _frameLock.
+    private readonly Lock _frameLock = new();
+    private readonly (uint Serial, int Width, int Height, int Margin)[] _serials = new (uint, int, int, int)[16];
+    private int _serialCount;
+    private uint _ackedSerial;
+    private int _sentWidth, _sentHeight, _sentMargin = -1;
+
+    public uint Id { get; }
+
+    public string VideoDriver => "wayland";
+
+    public WindowFrame Frame { get; }
+
+    public bool IsShown { get; private set; }
+
+    public bool DrawsOnlyOnceShown => true;
+
+    /// <summary>The file dialogs over this window (the desktop portal's, set by the host).</summary>
+    public IFileDialogHost FileDialogs { get; set; } = NoFileDialogs.Instance;
+
+    public WindowCapabilities Capabilities { get; private set; } = WindowCapabilities.All;
+
+    /// <summary>Opens a window, hidden until <see cref="Show"/>; needs <see cref="WaylandConnection.Connect"/>.
+    /// </summary>
+    public WaylandWindow(string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+    {
+        if (!WaylandConnection.Connect())
+        {
+            throw new InvalidOperationException("No Wayland compositor answered (WAYLAND_DISPLAY).");
+        }
+
+        Id = s_nextId++;
+        Frame = frame;
+        _resizable = resizable;
+        _width = Math.Max(1, placement.Width);
+        _height = Math.Max(1, placement.Height);
+        _maximizeAfterFirstFrame = maximized;
+        bool shadowOff = Environment.GetEnvironmentVariable("GPUCS_NO_SHADOW") == "1";
+        _ownShadow = frame == WindowFrame.Custom && !shadowOff;
+        _margin = _ownShadow ? Style.Margin : 0;
+
+        _surface = Wl.Create(WaylandConnection.Compositor, 0, WaylandProtocols.Surface, [default]);
+        WaylandConnection.Listen(_surface, WaylandObject.Surface, Id);
+        WaylandConnection.AddWindow(this, _surface);
+        _xdgSurface = Wl.Create(
+            WaylandConnection.WmBase, 2, WaylandProtocols.XdgSurface, [default, WlArgument.Of(_surface)]);
+        WaylandConnection.Listen(_xdgSurface, WaylandObject.XdgSurface, Id);
+        _toplevel = Wl.Create(_xdgSurface, 1, WaylandProtocols.XdgToplevel, [default]);
+        WaylandConnection.Listen(_toplevel, WaylandObject.XdgToplevel, Id);
+        SetTitle(title);
+        if (AppId is { Length: > 0 } appId)
+        {
+            Wl.RequestText(_toplevel, 3, appId);
+        }
+
+        if (WaylandConnection.DecorationManager != 0)
+        {
+            _decoration = Wl.Create(
+                WaylandConnection.DecorationManager, 1, WaylandProtocols.Decoration,
+                [default, WlArgument.Of(_toplevel)]);
+            const uint ClientSide = 1, ServerSide = 2;
+            Wl.Request(_decoration, 1, [WlArgument.Of(frame == WindowFrame.System ? ServerSide : ClientSide)]);
+        }
+
+        if (WaylandConnection.Viewporter != 0)
+        {
+            _viewport = Wl.Create(
+                WaylandConnection.Viewporter, 1, WaylandProtocols.Viewport, [default, WlArgument.Of(_surface)]);
+            if (WaylandConnection.FractionalScaleManager != 0)
+            {
+                _fractionalScale = Wl.Create(
+                    WaylandConnection.FractionalScaleManager, 1, WaylandProtocols.FractionalScale,
+                    [default, WlArgument.Of(_surface)]);
+                WaylandConnection.Listen(_fractionalScale, WaylandObject.FractionalScale, Id);
+            }
+        }
+
+        if (!resizable)
+        {
+            SetSizeLimits(_width, _height, _width, _height);
+        }
+
+    }
+
+    // Main thread ---------------------------------------------------------------------------------------------------
+
+    internal void OnEvent(WaylandObject kind, uint opcode, WlArgument* args)
+    {
+        switch (kind)
+        {
+            case WaylandObject.XdgToplevel:
+                OnToplevel(opcode, args);
+                break;
+            case WaylandObject.XdgSurface when opcode == 0:
+                OnSurfaceConfigure(args[0].Unsigned);
+                break;
+            case WaylandObject.Surface:
+                OnSurface(opcode, args);
+                break;
+            case WaylandObject.FractionalScale when opcode == 0:
+                SetScale(args[0].Unsigned / 120f);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void OnToplevel(uint opcode, WlArgument* args)
+    {
+        switch (opcode)
+        {
+            case 0: // configure(width, height, states)
+                (_configureWidth, _configureHeight) = (args[0].Int, args[1].Int);
+                var states = (WlArray*)args[2].Pointer;
+                var values = new ReadOnlySpan<uint>(states->Data, (int)(states->Size / sizeof(uint)));
+                const uint Maximized = 1, Fullscreen = 2, TiledLeft = 5, TiledBottom = 8;
+                bool maximized = values.Contains(Maximized), fullscreen = values.Contains(Fullscreen), tiled = false;
+                foreach (uint state in values)
+                {
+                    tiled |= state is >= TiledLeft and <= TiledBottom;
+                }
+
+                bool changed = maximized != _maximized || fullscreen != _fullscreen;
+                (_maximized, _fullscreen) = (maximized, fullscreen);
+                _configureFloating = !maximized && !fullscreen && !tiled;
+                if (changed && IsShown)
+                {
+                    WaylandConnection.Enqueue(new PlatformEvent
+                    {
+                        Kind = PlatformEventKind.WindowStateChanged,
+                        WindowId = Id,
+                    });
+                }
+
+                break;
+            case 1: // close
+                WaylandConnection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = Id });
+                break;
+            case 3: // wm_capabilities(array)
+                var capabilities = (WlArray*)args[0].Pointer;
+                Capabilities = ParseCapabilities(
+                    new ReadOnlySpan<uint>(capabilities->Data, (int)(capabilities->Size / sizeof(uint))));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static WindowCapabilities ParseCapabilities(ReadOnlySpan<uint> values)
+    {
+        WindowCapabilities capabilities = WindowCapabilities.None;
+        foreach (uint value in values)
+        {
+            capabilities |= value switch
+            {
+                1 => WindowCapabilities.WindowMenu,
+                2 => WindowCapabilities.Maximize,
+                3 => WindowCapabilities.Fullscreen,
+                4 => WindowCapabilities.Minimize,
+                _ => WindowCapabilities.None,
+            };
+        }
+
+        return capabilities;
+    }
+
+    private void OnSurfaceConfigure(uint serial)
+    {
+        _configured = true;
+        _margin = _ownShadow && _configureFloating ? Style.Margin : 0;
+        if (_configureWidth > 0 && _configureHeight > 0)
+        {
+            (_width, _height) = (_configureWidth, _configureHeight);
+        }
+
+        int margin = (int)_margin;
+        lock (_frameLock)
+        {
+            (int surfaceWidth, int surfaceHeight) = (_width + (2 * margin), _height + (2 * margin));
+            _serials[_serialCount++ % _serials.Length] = (serial, surfaceWidth, surfaceHeight, margin);
+        }
+
+        if (IsShown)
+        {
+            QueueSizeChange(force: false);
+        }
+    }
+
+    private void OnSurface(uint opcode, WlArgument* args)
+    {
+        switch (opcode)
+        {
+            case 0: // enter(output)
+                if (_output != args[0].Pointer)
+                {
+                    bool moved = _output != 0;
+                    _output = args[0].Pointer;
+                    if (_fractionalScale == 0 && Wl.wl_proxy_get_version(_surface) < 6)
+                    {
+                        SetScale(WaylandConnection.OutputOf(_output).Scale);
+                    }
+
+                    if (moved)
+                    {
+                        WaylandConnection.Enqueue(new PlatformEvent
+                        {
+                            Kind = PlatformEventKind.DisplayChanged,
+                            WindowId = Id,
+                        });
+                    }
+                }
+
+                break;
+            case 2 when _fractionalScale == 0: // preferred_buffer_scale(factor)
+                SetScale(args[0].Int);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void SetScale(float scale)
+    {
+        if (scale <= 0 || scale == _scale)
+        {
+            return;
+        }
+
+        _scale = scale;
+        if (_viewport == 0)
+        {
+            Wl.Request(_surface, 8, [WlArgument.Of((int)MathF.Round(scale))]); // set_buffer_scale
+        }
+
+        if (IsShown)
+        {
+            QueueSizeChange(force: false);
+        }
+    }
+
+    private void QueueSizeChange(bool force)
+    {
+        (int width, int height) = PixelSize;
+        int inset = Inset;
+        float scale = _scale;
+        var platformEvent = new PlatformEvent
+        {
+            WindowId = Id,
+            Width = width,
+            Height = height,
+            Scale = scale,
+            Inset = inset,
+            Timestamp = Stopwatch.GetTimestamp(),
+        };
+        bool unchanged = width == _lastWidth && height == _lastHeight && scale == _lastScale && inset == _lastInset;
+        if (unchanged && !force)
+        {
+            // A configure at the same size still wants a frame: the frame acks it.
+            platformEvent.Kind = PlatformEventKind.Exposed;
+            WaylandConnection.Enqueue(platformEvent);
+            return;
+        }
+
+        (_lastWidth, _lastHeight, _lastScale, _lastInset) = (width, height, scale, inset);
+        platformEvent.Kind = PlatformEventKind.Resized;
+        WaylandConnection.Enqueue(platformEvent);
+    }
+
+    internal void TakeWakes()
+    {
+        int wakes = Interlocked.Exchange(ref _wakes, 0);
+        if ((wakes & WakePresentation) != 0)
+        {
+            WaylandConnection.Enqueue(new PlatformEvent
+            {
+                Kind = PlatformEventKind.PresentationChanged,
+                WindowId = Id,
+            });
+        }
+
+        if ((wakes & WakePlainBit) != 0)
+        {
+            WaylandConnection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.Wake, WindowId = Id });
+        }
+    }
+
+    /// <summary>Physical px of transparent margin round the window on each side, where the app draws its shadow.
+    /// </summary>
+    public int Inset => (int)MathF.Round(_margin * _scale);
+
+    // The margin in logical px as the app's coordinates use it.
+    private float Offset => _margin == 0 ? 0 : Inset / _scale;
+
+    public float Scale => _scale;
+
+    /// <summary>The window's pixels, inside its margin.</summary>
+    public (int Width, int Height) PixelSize
+    {
+        get
+        {
+            int margin = (int)_margin;
+            int inset = Inset;
+            int surfaceWidth = (int)MathF.Round((_width + (2 * margin)) * _scale);
+            int surfaceHeight = (int)MathF.Round((_height + (2 * margin)) * _scale);
+            return (Math.Max(0, surfaceWidth - (2 * inset)), Math.Max(0, surfaceHeight - (2 * inset)));
+        }
+    }
+
+    /// <summary>Wayland doesn't tell a window where it is.</summary>
+    public (int X, int Y) Position => (0, 0);
+
+    public uint DisplayId => (uint)(_output & 0xFFFFFFF);
+
+    public string DisplayName => WaylandConnection.OutputOf(_output).Name;
+
+    public float RefreshRate => WaylandConnection.OutputOf(_output).RefreshRate;
+
+    public nint NativeHandle => _surface;
+
+    public NativeSurface GetNativeSurface() => new(NativeSurfaceKind.Wayland, WaylandConnection.Display, _surface);
+
+    /// <summary>A point on the surface (logical px, margin included) in the window's coordinates.</summary>
+    internal (float X, float Y) ToWindow(float surfaceX, float surfaceY) => (surfaceX - Offset, surfaceY - Offset);
+
+    internal (float X, float Y) ToSurface(float x, float y) => (x + Offset, y + Offset);
+
+    /// <summary>How far a wheel notch scrolls across and down, logical px.</summary>
+    internal (float Across, float Down) WheelSteps =>
+        (WheelStep.NotchPixels(WheelStep.DefaultLines, _width), WheelStep.NotchPixels(WheelStep.DefaultLines, _height));
+
+    private FrameEdge EdgeAt(float x, float y)
+    {
+        if (_margin == 0 || !_resizable)
+        {
+            return FrameEdge.None;
+        }
+
+        return Style.EdgeAt(x, y, _width, _height);
+    }
+
+    /// <summary>The pointer moved over the window: over the frame's edge it shows which way it resizes.</summary>
+    internal void PointerAt(float x, float y)
+    {
+        PointerCursor cursor = EdgeAt(x, y) switch
+        {
+            FrameEdge.Left or FrameEdge.Right => PointerCursor.ResizeHorizontal,
+            FrameEdge.Top or FrameEdge.Bottom => PointerCursor.ResizeVertical,
+            FrameEdge.TopLeft or FrameEdge.BottomRight => PointerCursor.ResizeDiagonalDown,
+            FrameEdge.TopRight or FrameEdge.BottomLeft => PointerCursor.ResizeDiagonalUp,
+            _ => PointerCursor.Default,
+        };
+        WaylandConnection.SetEdgeCursor(cursor);
+    }
+
+    /// <summary>A press at the frame's edge: the compositor resizes the window from it. False anywhere else.</summary>
+    internal bool BeginResizeAt(float x, float y)
+    {
+        uint edges = EdgeAt(x, y) switch
+        {
+            FrameEdge.Top => 1,
+            FrameEdge.Bottom => 2,
+            FrameEdge.Left => 4,
+            FrameEdge.TopLeft => 5,
+            FrameEdge.BottomLeft => 6,
+            FrameEdge.Right => 8,
+            FrameEdge.TopRight => 9,
+            FrameEdge.BottomRight => 10,
+            _ => 0,
+        };
+        if (edges == 0 || WaylandConnection.Seat == 0)
+        {
+            return false;
+        }
+
+        Wl.Request(_toplevel, 6,
+        [
+            WlArgument.Of(WaylandConnection.Seat), WlArgument.Of(WaylandConnection.PressSerial), WlArgument.Of(edges),
+        ]);
+        return true;
+    }
+
+    /// <summary>Maps the window: the first commit, then the compositor's first configure, which gives its size.
+    /// </summary>
+    public void Show()
+    {
+        if (IsShown)
+        {
+            return;
+        }
+
+        Wl.Request(_surface, 6); // commit, with no buffer: asks for the first configure
+        for (int round = 0; round < 50 && !_configured; round++)
+        {
+            Wl.wl_display_roundtrip(WaylandConnection.Display);
+        }
+
+        IsShown = true;
+        QueueSizeChange(force: true);
+    }
+
+    /// <summary>Wayland lets a window raise itself only with a token from the input that asked (xdg-activation).
+    /// </summary>
+    public void Raise()
+    {
+    }
+
+    public void SetParent(IPlatformWindow? parent, bool modal)
+    {
+        nint parentToplevel = parent is WaylandWindow window ? window._toplevel : 0;
+        Wl.Request(_toplevel, 1, [WlArgument.Of(parentToplevel)]);
+    }
+
+    public void SetMinimumSize(int width, int height)
+    {
+        if (_resizable)
+        {
+            SetSizeLimits(width, height, 0, 0);
+        }
+    }
+
+    private void SetSizeLimits(int minWidth, int minHeight, int maxWidth, int maxHeight)
+    {
+        Wl.Request(_toplevel, 8, [WlArgument.Of(minWidth), WlArgument.Of(minHeight)]); // set_min_size
+        Wl.Request(_toplevel, 7, [WlArgument.Of(maxWidth), WlArgument.Of(maxHeight)]); // set_max_size
+    }
+
+    /// <summary>Not yet: the icon is the desktop file's, found by the app id.</summary>
+    public bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba) => false;
+
+    public void SetTitle(string title) => Wl.RequestText(_toplevel, 2, title);
+
+    public void Wake()
+    {
+        Interlocked.Or(ref _wakes, WakePresentation);
+        WaylandConnection.WakeFromAnyThread();
+    }
+
+    public void WakePlain()
+    {
+        Interlocked.Or(ref _wakes, WakePlainBit);
+        WaylandConnection.WakeFromAnyThread();
+    }
+
+    // Render thread ---------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Called by the render thread just before it presents a frame of these pixels (the surface's): acks the configure
+    /// it was drawn for, and sets the geometry and the viewport to it, all carried by the frame's commit.
+    /// </summary>
+    public void BeforePresent(int pixelWidth, int pixelHeight)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        float scale = _scale;
+        int width = (int)MathF.Round(pixelWidth / scale);
+        int height = (int)MathF.Round(pixelHeight / scale);
+        lock (_frameLock)
+        {
+            int margin = _sentMargin < 0 ? (int)_margin : _sentMargin;
+            uint serial = 0;
+            for (int i = _serialCount - 1; i >= 0 && i >= _serialCount - _serials.Length; i--)
+            {
+                (uint configured, int configuredWidth, int configuredHeight, int configuredMargin) =
+                    _serials[i % _serials.Length];
+                if (configured <= _ackedSerial)
+                {
+                    break;
+                }
+
+                if (configuredWidth == width && configuredHeight == height)
+                {
+                    serial = configured;
+                    margin = configuredMargin;
+                    break;
+                }
+            }
+
+            if (serial != 0)
+            {
+                _ackedSerial = serial;
+                Wl.Request(_xdgSurface, 4, [WlArgument.Of(serial)]); // ack_configure
+            }
+
+            if (_viewport != 0)
+            {
+                Wl.Request(_viewport, 2, [WlArgument.Of(width), WlArgument.Of(height)]); // set_destination
+            }
+
+            if (width != _sentWidth || height != _sentHeight || margin != _sentMargin)
+            {
+                (_sentWidth, _sentHeight, _sentMargin) = (width, height, margin);
+                SendGeometry(width, height, margin);
+            }
+        }
+    }
+
+    // The window's geometry in its surface, and the input region: the window and a little past it, where a press
+    // takes the edge (Style.ResizeOutside), so the rest of the shadow lets presses through to what's under it.
+    private void SendGeometry(int surfaceWidth, int surfaceHeight, int margin)
+    {
+        int width = Math.Max(1, surfaceWidth - (2 * margin));
+        int height = Math.Max(1, surfaceHeight - (2 * margin));
+        Wl.Request(_xdgSurface, 3,
+        [
+            WlArgument.Of(margin), WlArgument.Of(margin), WlArgument.Of(width), WlArgument.Of(height),
+        ]);
+        nint region = 0;
+        if (margin > 0)
+        {
+            region = Wl.Create(WaylandConnection.Compositor, 1, WaylandProtocols.Region, [default]);
+            int reach = (int)Style.ResizeOutside;
+            Wl.Request(region, 1,
+            [
+                WlArgument.Of(margin - reach), WlArgument.Of(margin - reach),
+                WlArgument.Of(width + (2 * reach)), WlArgument.Of(height + (2 * reach)),
+            ]);
+        }
+
+        Wl.Request(_surface, 5, [WlArgument.Of(region)]); // set_input_region, null for all of it
+        if (region != 0)
+        {
+            Wl.Destroy(region);
+        }
+    }
+
+    /// <summary>After the first frame is on screen a window opened maximized is maximized.</summary>
+    public void AfterPresent()
+    {
+        if (_maximizeAfterFirstFrame)
+        {
+            _maximizeAfterFirstFrame = false;
+            Wl.Request(_toplevel, 9);
+            Wl.wl_display_flush(WaylandConnection.Display);
+        }
+    }
+
+    // Controls of a frame of the app's own ------------------------------------------------------------------------
+
+    public bool IsMaximized => _maximized;
+
+    public WindowBounds RestoredBounds => new(null, null, _width, _height);
+
+    public void Minimize() => Wl.Request(_toplevel, 13);
+
+    public void ToggleMaximize() => Wl.Request(_toplevel, _maximized ? 10u : 9u);
+
+    public bool BeginMove()
+    {
+        if (WaylandConnection.Seat == 0 || !WaylandConnection.LeftHeld)
+        {
+            return false;
+        }
+
+        Wl.Request(_toplevel, 5, [WlArgument.Of(WaylandConnection.Seat), WlArgument.Of(WaylandConnection.PressSerial)]);
+        return true;
+    }
+
+    public bool ShowWindowMenu(float x, float y)
+    {
+        if (WaylandConnection.Seat == 0 || (Capabilities & WindowCapabilities.WindowMenu) == 0)
+        {
+            return false;
+        }
+
+        (float surfaceX, float surfaceY) = ToSurface(x, y);
+        Wl.Request(_toplevel, 4,
+        [
+            WlArgument.Of(WaylandConnection.Seat), WlArgument.Of(WaylandConnection.InputSerial),
+            WlArgument.Of((int)surfaceX), WlArgument.Of((int)surfaceY),
+        ]);
+        return true;
+    }
+
+    // Text, the clipboard and the cursor --------------------------------------------------------------------------
+
+    public void StartTextInput() => WaylandConnection.SetTextInput(true);
+
+    public void StopTextInput() => WaylandConnection.SetTextInput(false);
+
+    public void SetTextInputArea(RectF area, float caretX) => WaylandConnection.SetTextInputArea(this, area);
+
+    public void SetClipboardText(ReadOnlySpan<char> text) => WaylandConnection.SetClipboard(text, []);
+
+    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+        WaylandConnection.SetClipboard(text, html);
+
+    public int GetClipboardText(ref char[] buffer) => WaylandConnection.GetClipboard(ref buffer, html: false);
+
+    public int GetClipboardHtml(ref char[] buffer) => WaylandConnection.GetClipboard(ref buffer, html: true);
+
+    public void SetCursor(PointerCursor cursor) => WaylandConnection.SetCursor(cursor);
+
+    public void Dispose()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        lock (_frameLock)
+        {
+            WaylandConnection.RemoveWindow(this, _surface);
+            Wl.Destroy(_fractionalScale);
+            Wl.Destroy(_viewport);
+            Wl.Destroy(_decoration);
+            Wl.Destroy(_toplevel);
+            Wl.Destroy(_xdgSurface);
+            Wl.Destroy(_surface);
+            Wl.wl_display_flush(WaylandConnection.Display);
+        }
+    }
+
+    /// <summary>Opens a window if a Wayland compositor is there to show it; null if not.</summary>
+    public static WaylandWindow? TryOpen(
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized) =>
+        WaylandConnection.Connect() ? new WaylandWindow(title, placement, resizable, frame, maximized) : null;
+
+    public static bool WaitAny(out PlatformEvent platformEvent, int timeoutMs) =>
+        WaylandConnection.WaitAny(out platformEvent, timeoutMs);
+
+    public static bool PollAny(out PlatformEvent platformEvent) => WaylandConnection.PollAny(out platformEvent);
+
+    /// <summary>Whether a compositor is there (connects on first use).</summary>
+    public static bool Available => WaylandConnection.Connect();
+}
+
+/// <summary>A window without file dialogs: each says so, as an error.</summary>
+internal sealed class NoFileDialogs : IFileDialogHost
+{
+    public static readonly NoFileDialogs Instance = new();
+
+    public void Show(FileDialog dialog, int id, Action<FileDialogResult> done) =>
+        done(new FileDialogResult(id, [], 0, "No file dialogs on this window system"));
+}

@@ -8,17 +8,33 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
-/// an error; the default, D3D11 on Windows, gives way to SDL_GPU where it can't start.
+/// an error; the default, D3D11 on Windows and Vulkan on Linux, gives way to the fallback where it can't start:
+/// SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's).
 /// </summary>
 internal static class RendererFactory
 {
-    // Set once D3D11 failed as the default, so the app's next window doesn't try it again.
+    // Set once the default failed, so the app's next window doesn't try it again.
     private static volatile bool s_defaultFailed;
 
     // SDL_GPU draws into SDL's windows only: with gpu-cs's own windows Vulkan stands in for it, and SDL_GPU is left
     // out of an executable published with them.
-    private static RendererBackend Fallback =>
-        DesktopPlatform.UsesWin32 ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+    private static RendererBackend Fallback => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+
+    private static bool OwnWindows => DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland;
+
+    // The renderer an app gets when it names none: its OS's own API, where it has one gpu-cs draws with.
+    private static RendererBackend Default
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return RendererBackend.D3D11;
+            }
+
+            return OperatingSystem.IsLinux() ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+        }
+    }
 
     private static RendererBackend Choose(RendererBackend requested, out bool isDefault)
     {
@@ -36,8 +52,8 @@ internal static class RendererFactory
                 case "sdl" or "sdlgpu":
                     return Fallback;
                 default:
-                    isDefault = OperatingSystem.IsWindows() && !s_defaultFailed;
-                    return isDefault ? RendererBackend.D3D11 : Fallback;
+                    isDefault = Default != Fallback && !s_defaultFailed;
+                    return isDefault ? Default : Fallback;
             }
         }
 
@@ -65,7 +81,7 @@ internal static class RendererFactory
             case RendererBackend.Vulkan:
                 VulkanRenderer.StartDevice();
                 break;
-            case RendererBackend.SdlGpu when !DesktopPlatform.UsesWin32:
+            case RendererBackend.SdlGpu when !OwnWindows:
                 SdlGpuRenderer.StartDevice();
                 break;
         }
@@ -94,7 +110,7 @@ internal static class RendererFactory
             return new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing);
         }
 
-        if (backend == RendererBackend.Vulkan || DesktopPlatform.UsesWin32)
+        if (backend == RendererBackend.Vulkan || OwnWindows)
         {
             return new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing);
         }
@@ -123,7 +139,7 @@ internal static class RendererFactory
             return D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight);
         }
 
-        if (backend == RendererBackend.Vulkan || DesktopPlatform.UsesWin32)
+        if (backend == RendererBackend.Vulkan || OwnWindows)
         {
             return VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight);
         }
@@ -136,6 +152,7 @@ internal static class RendererFactory
         s_defaultFailed = true;
         string reason = error.Message.Split('\n')[0];
         string instead = Fallback == RendererBackend.Vulkan ? "Vulkan" : "SDL_GPU";
-        Console.Error.WriteLine($"[gpu-cs] D3D11 can't start ({reason}); drawing with {instead} instead");
+        string tried = Default == RendererBackend.D3D11 ? "D3D11" : "Vulkan";
+        Console.Error.WriteLine($"[gpu-cs] {tried} can't start ({reason}); drawing with {instead} instead");
     }
 }

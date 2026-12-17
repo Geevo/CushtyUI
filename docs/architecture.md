@@ -73,8 +73,8 @@ hit test <--- snapshot of what is on screen -- publish the snapshot
 | Renderer | Where |
 |---|---|
 | D3D11, our own | The Windows default |
-| `SDL_GPU` | The Linux default (Vulkan), macOS (Metal), and the fallback where D3D11 can't start |
-| Vulkan, our own | Windows and Linux, chosen with `GPUCS_RENDERER=vulkan` |
+| Vulkan, our own | The Linux default; on Windows chosen with `GPUCS_RENDERER=vulkan` |
+| `SDL_GPU` | macOS (Metal), `GPUCS_RENDERER=sdl`, and the fallback in SDL's windows where the default can't start |
 
 - Shaders are compiled ahead of time and embedded; nothing is compiled at run time.
 - A lost GPU device is recreated and the window drawn again.

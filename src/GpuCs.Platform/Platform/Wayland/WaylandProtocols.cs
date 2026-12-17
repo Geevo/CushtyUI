@@ -1,0 +1,94 @@
+using System.Runtime.InteropServices;
+
+namespace GpuCs.Platform.Wayland;
+
+/// <summary>
+/// The interfaces the Wayland backend speaks: the core ones from libwayland, the rest (xdg-shell, xdg-decoration,
+/// viewporter, fractional-scale, cursor-shape, text-input-v3) written out from their protocols' XML.
+/// </summary>
+internal static unsafe class WaylandProtocols
+{
+    public static readonly WlInterface* Registry, Compositor, Surface, Seat, Pointer, Keyboard, Touch, Output;
+    public static readonly WlInterface* DataDeviceManager, DataDevice, DataSource, Region;
+    public static readonly WlInterface* WmBase, XdgSurface, XdgToplevel;
+    public static readonly WlInterface* DecorationManager, Decoration;
+    public static readonly WlInterface* Viewporter, Viewport;
+    public static readonly WlInterface* FractionalScaleManager, FractionalScale;
+    public static readonly WlInterface* CursorShapeManager, CursorShapeDevice;
+    public static readonly WlInterface* TextInputManager, TextInput;
+
+    static WaylandProtocols()
+    {
+        nint library = NativeLibrary.Load(Wl.Client);
+        Registry = Core(library, "wl_registry_interface");
+        Compositor = Core(library, "wl_compositor_interface");
+        Surface = Core(library, "wl_surface_interface");
+        Region = Core(library, "wl_region_interface");
+        Seat = Core(library, "wl_seat_interface");
+        Pointer = Core(library, "wl_pointer_interface");
+        Keyboard = Core(library, "wl_keyboard_interface");
+        Touch = Core(library, "wl_touch_interface");
+        Output = Core(library, "wl_output_interface");
+        DataDeviceManager = Core(library, "wl_data_device_manager_interface");
+        DataDevice = Core(library, "wl_data_device_interface");
+        DataSource = Core(library, "wl_data_source_interface");
+
+        WmBase = Wl.Interface("xdg_wm_base", 5,
+            ["destroy:", "create_positioner:n", "get_xdg_surface:no", "pong:u"], ["ping:u"]);
+        XdgSurface = Wl.Interface("xdg_surface", 5,
+            ["destroy:", "get_toplevel:n", "get_popup:n?oo", "set_window_geometry:iiii", "ack_configure:u"],
+            ["configure:u"]);
+        XdgToplevel = Wl.Interface("xdg_toplevel", 5,
+            [
+                "destroy:", "set_parent:?o", "set_title:s", "set_app_id:s", "show_window_menu:ouii", "move:ou",
+                "resize:ouu", "set_max_size:ii", "set_min_size:ii", "set_maximized:", "unset_maximized:",
+                "set_fullscreen:?o", "unset_fullscreen:", "set_minimized:",
+            ],
+            ["configure:iia", "close:", "configure_bounds:4ii", "wm_capabilities:5a"]);
+        DecorationManager = Wl.Interface("zxdg_decoration_manager_v1", 1,
+            ["destroy:", "get_toplevel_decoration:no"], []);
+        Decoration = Wl.Interface("zxdg_toplevel_decoration_v1", 1,
+            ["destroy:", "set_mode:u", "unset_mode:"], ["configure:u"]);
+        Viewporter = Wl.Interface("wp_viewporter", 1, ["destroy:", "get_viewport:no"], []);
+        Viewport = Wl.Interface("wp_viewport", 1, ["destroy:", "set_source:ffff", "set_destination:ii"], []);
+        FractionalScaleManager = Wl.Interface("wp_fractional_scale_manager_v1", 1,
+            ["destroy:", "get_fractional_scale:no"], []);
+        FractionalScale = Wl.Interface("wp_fractional_scale_v1", 1, ["destroy:"], ["preferred_scale:u"]);
+        CursorShapeManager = Wl.Interface("wp_cursor_shape_manager_v1", 1,
+            ["destroy:", "get_pointer:no", "get_tablet_tool_v2:no"], []);
+        CursorShapeDevice = Wl.Interface("wp_cursor_shape_device_v1", 1, ["destroy:", "set_shape:uu"], []);
+        TextInputManager = Wl.Interface("zwp_text_input_manager_v3", 1, ["destroy:", "get_text_input:no"], []);
+        TextInput = Wl.Interface("zwp_text_input_v3", 1,
+            [
+                "destroy:", "enable:", "disable:", "set_surrounding_text:sii", "set_text_change_cause:u",
+                "set_content_type:uu", "set_cursor_rectangle:iiii", "commit:",
+            ],
+            [
+                "enter:o", "leave:o", "preedit_string:?sii", "commit_string:?s", "delete_surrounding_text:uu",
+                "done:u",
+            ]);
+    }
+
+    private static WlInterface* Core(nint library, string name) => (WlInterface*)NativeLibrary.GetExport(library, name);
+}
+
+/// <summary>What an object is, given to libwayland with its dispatcher, so one dispatcher serves them all.</summary>
+internal enum WaylandObject
+{
+    Registry = 1,
+    WmBase,
+    XdgSurface,
+    XdgToplevel,
+    Surface,
+    FractionalScale,
+    Seat,
+    Pointer,
+    Keyboard,
+    Touch,
+    Output,
+    DataDevice,
+    DataOffer,
+    DataSource,
+    TextInput,
+    Ignored,
+}

@@ -206,6 +206,11 @@ internal sealed unsafe class Gpu
     /// </summary>
     public static Gpu Make(AdapterUse use)
     {
+        if (Environment.GetEnvironmentVariable("GPUCS_TEST_VULKAN_FAILS") == "device")
+        {
+            throw new InvalidOperationException("GPUCS_TEST_VULKAN_FAILS=device");
+        }
+
         nint instance = Instance;
         nint* devices = stackalloc nint[MostDevices];
         uint count = MostDevices;
