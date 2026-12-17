@@ -297,6 +297,7 @@ internal sealed class RenderLoop
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
             _software = renderer.IsSoftware;
+            _compositor.Software = _software;
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
@@ -407,6 +408,7 @@ internal sealed class RenderLoop
                 if (renderer.IsSoftware != _software)
                 {
                     _software = renderer.IsSoftware;
+                    _compositor.Software = _software;
                     PresentationChanged?.Invoke(); // the app's thread takes it up
                 }
 

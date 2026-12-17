@@ -198,7 +198,8 @@ public sealed partial class Compositor
         // Invisible containers (no fill, no border) exist for layout and hit testing only.
         // Glass under an opaque tint shows nothing through: drawn as a plain fill, it costs no backdrop.
         bool sized = width > 0 && height > 0;
-        bool glass = extra.Glass && sized && tracks[Alpha].Value(time) < 0.999;
+        // On a CPU adapter glass is its tint alone, as a fill.
+        bool glass = extra.Glass && sized && !_software && tracks[Alpha].Value(time) < 0.999;
         if (glass)
         {
             ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
@@ -636,7 +637,7 @@ public sealed partial class Compositor
         quad.Opacity = groupFrame.Opacity / GroupAlpha;
         quad.Clip = ToVector(clip);
         quad.Kind = QuadPrimitive.KindLiquid;
-        quad.Glass = group.Glass ? scene.AddGlass(group.GlassLook) : -1;
+        quad.Glass = group.Glass && !_software ? scene.AddGlass(group.GlassLook) : -1;
         quad.LiquidStart = start;
         quad.LiquidCount = count;
     }
@@ -894,6 +895,12 @@ public sealed partial class Compositor
         Vector4 radii = WindowRadii;
         Span<FrameShadow> shadows = stackalloc FrameShadow[4];
         int count = style.ShadowsAt(FrameActiveAt(time, out _), shadows);
+        if (_software && count > 1)
+        {
+            shadows[0] = Strongest(shadows[..count]);
+            count = 1;
+        }
+
         float corner = style.CornerAt(style.TopCorner, scale) + style.ShadowCornerExtra;
         // Split the window's shadow and outer outline into four perimeter strips around the opaque interior so the
         // GPU never rasterises the millions of hidden pixels behind the window background.
@@ -1001,6 +1008,21 @@ public sealed partial class Compositor
         quad.Opacity = 1;
         quad.Clip = new Vector4(0, 0, width, height);
         quad.Kind = QuadPrimitive.KindRect;
+    }
+
+    // The layer of the window's shadow that shows most: the one drawn alone on a CPU adapter.
+    private static FrameShadow Strongest(ReadOnlySpan<FrameShadow> shadows)
+    {
+        FrameShadow strongest = shadows[0];
+        foreach (FrameShadow shadow in shadows)
+        {
+            if (shadow.Alpha > strongest.Alpha)
+            {
+                strongest = shadow;
+            }
+        }
+
+        return strongest;
     }
 
     /// <summary>

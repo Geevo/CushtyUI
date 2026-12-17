@@ -281,4 +281,20 @@ public class FrameStyleTests
         await Assert.That(string.Join(",", start)).IsEqualTo("Menu");
         await Assert.That(string.Join(",", end)).IsEqualTo("Minimize,Maximize,Close");
     }
+
+    // On a CPU adapter each layer of the window's shadow is a band of pixels shaded round the whole window each
+    // frame: the strongest layer is drawn alone.
+    [Test]
+    public async Task OnACpuAdapterTheWindowCastsItsStrongestShadowAlone()
+    {
+        Compositor compositor = Framed(FrameStyle.Breeze([]), out SceneT scene);
+        compositor.Software = true;
+        compositor.Tick(0);
+        compositor.BuildScene(scene, 0);
+        QuadPrimitive[] quads = Pieces(scene, Middle);
+        QuadPrimitive[] shadows = [.. quads.Where(quad => quad.Kind == QuadPrimitive.KindShadow)];
+        await Assert.That(shadows.Length).IsEqualTo(1);
+        await Assert.That((shadows[0].BorderWidth, shadows[0].Background.W)).IsEqualTo((24f, 0.8f));
+    }
 }
+

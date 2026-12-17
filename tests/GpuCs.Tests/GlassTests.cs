@@ -343,4 +343,40 @@ public class GlassTests
         await Assert.That(next.Width).IsEqualTo(GlassScene.Width + 37);
         await Assert.That(next.Height).IsEqualTo(GlassScene.Height + 1);
     }
+
+    // On a CPU adapter (lavapipe, WARP) blurring what is behind glass costs a core each frame: the page's glass is
+    // the theme's solid surface there, as with reduced transparency.
+    [Test]
+    public async Task AWindowDrawnOnTheCpuHasSolidGlass()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Theme.Dark, 1, fonts, new GlassSceneState(), false, out SceneApp app);
+        await Assert.That(GlassDrawn(host)).IsGreaterThan(0);
+        host.Ui.SoftwareRendering = true;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Ui.ReducedTransparency).IsTrue();
+        await Assert.That(GlassDrawn(host)).IsEqualTo(0);
+    }
+
+    // Glass the page still describes, its own or a liquid group's, is drawn as its tint with no backdrop on a CPU
+    // adapter, by every renderer: the compositor gives them none.
+    [Test]
+    public async Task GlassOnACpuAdapterIsItsTintAlone()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Theme.Light, 1, fonts, new GlassSceneState { Look = 1 }, false, out _);
+        await Assert.That(GlassDrawn(host)).IsGreaterThan(0);
+        host.Compositor.Software = true;
+        await Assert.That(GlassDrawn(host)).IsEqualTo(0);
+    }
+
+    // The glass looks the frame's scene asks the renderer to draw, each a backdrop to blur.
+    private static int GlassDrawn(HeadlessHost host)
+    {
+        var scene = new GpuCs.Scene.Scene();
+        host.Compositor.Tick(0);
+        host.Compositor.BuildScene(scene, 0);
+        return scene.Glasses.Length;
+    }
 }
