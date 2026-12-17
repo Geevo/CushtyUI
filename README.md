@@ -1,6 +1,6 @@
 # gpu-cs
 
-A GPU-drawn UI framework for C# and .NET 10, built for NativeAOT: one small executable, little memory, and frames
+A GPU-drawn UI framework for C# and .NET, built for NativeAOT: one small executable, little memory, and frames
 that allocate nothing.
 
 ![The Gallery's home page](tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
@@ -108,7 +108,7 @@ Tested on NVIDIA and Intel GPUs, not yet AMD.
 
 ## Try it
 
-You need the .NET 10 SDK.
+You need the .NET 10 or 11 SDK. An app can target `net10.0` or `net11.0`.
 
 ```bash
 dotnet run --project samples/Gallery
