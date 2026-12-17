@@ -6,6 +6,11 @@ namespace GpuCs.Text.Unicode;
 /// A resolver keeps its buffers, so resolving allocates only when a paragraph is longer than any before it; it is
 /// not for two threads at once.
 /// </summary>
+/// <remarks>
+/// The rules after X9 go a run at a time, not a character at a time: kept characters side by side with one class
+/// and one level are one run, as a word is. A run starts at its first kept character and goes on to the next run's
+/// start, so the characters X9 removes between them take its level, the level of the character before them.
+/// </remarks>
 public sealed class BidiResolver
 {
     private const ulong IsolateInitiators =
@@ -20,6 +25,19 @@ public sealed class BidiResolver
         1UL << (int)BidiClass.LeftToRightIsolate | 1UL << (int)BidiClass.RightToLeftIsolate |
         1UL << (int)BidiClass.FirstStrongIsolate | 1UL << (int)BidiClass.PopDirectionalIsolate;
 
+    // Separators are a run each, as rule W4 looks for one alone between two numbers.
+    private const ulong Separators =
+        1UL << (int)BidiClass.EuropeanSeparator | 1UL << (int)BidiClass.CommonSeparator;
+
+    // Strong classes that no rule after X9 changes but W3, which makes an Arabic letter right to left.
+    private const ulong Strong =
+        1UL << (int)BidiClass.LeftToRight | 1UL << (int)BidiClass.RightToLeft | 1UL << (int)BidiClass.ArabicLetter;
+
+    // Neutrals that no rule changes before N1 (a bracket aside).
+    private const ulong PlainNeutrals =
+        1UL << (int)BidiClass.SegmentSeparator | 1UL << (int)BidiClass.WhiteSpace |
+        1UL << (int)BidiClass.OtherNeutral;
+
     /// <summary>The deepest embedding level (BD2).</summary>
     public const int MaxDepth = 125;
 
@@ -28,6 +46,9 @@ public sealed class BidiResolver
 
     // The most openers kept while pairing brackets (BD16).
     private const int BracketStackSize = 63;
+
+    private const int NoBracket = -1;
+    private const int NoIsolate = -1;
 
     private const uint CarriageReturn = 0x000D;
     private const uint LineFeed = 0x000A;
@@ -39,16 +60,32 @@ public sealed class BidiResolver
     private readonly uint[] _bracketClosers = new uint[BracketStackSize];
 
     private BidiClass[] _classes = [];
-    private BidiClass[] _resolved = [];
-    private int[] _matching = [];
-    private int[] _isolateStack = [];
-    private int[] _kept = [];
-    private int[] _keptPosition = [];
-    private int[] _sequence = [];
-    private int[] _pairCloses = [];
 
-    // The levels rules X1 to X8 gave, which the level runs are read from while I1 and I2 raise the levels given out.
-    private sbyte[] _explicitLevels = [];
+    // The runs in text order: where each starts (and after the last, the paragraph's end), its level from rules X1
+    // to X8 and its class, which rule W1 has already given a nonspacing mark.
+    private int[] _runStarts = [];
+    private sbyte[] _runLevels = [];
+    private BidiClass[] _runClasses = [];
+
+    // For a run that is a bracket (and any nonspacing marks after it), the bracket's place in UnicodeTables.Brackets;
+    // NoBracket for any other run.
+    private int[] _runBrackets = [];
+
+    // A run that takes no more characters: a separator, an isolate control, a bracket (which takes marks only).
+    private bool[] _runsClosed = [];
+
+    // BD9: an isolate initiator's run's matching PDI run, and that PDI run's initiator run, or NoIsolate.
+    private int[] _runIsolates = [];
+    private int[] _openIsolates = [];
+    private int _runCount;
+
+    // The isolating run sequence being resolved: its runs, and their classes as the rules change them.
+    private int[] _sequence = [];
+    private BidiClass[] _sequenceClasses = [];
+
+    // The positions in the sequence of its brackets, and for each that opens a pair, where its closer is, or -1.
+    private int[] _sequenceBrackets = [];
+    private int[] _pairCloses = [];
 
     private enum OverrideStatus : byte
     {
@@ -144,71 +181,72 @@ public sealed class BidiResolver
 
     private void Reserve(int length)
     {
-        if (_classes.Length >= length)
+        if (_runStarts.Length > length)
         {
             return;
         }
 
         int size = Math.Max(length, _classes.Length * 2);
         _classes = new BidiClass[size];
-        _resolved = new BidiClass[size];
-        _matching = new int[size];
-        _isolateStack = new int[size];
-        _kept = new int[size];
-        _keptPosition = new int[size];
+        _runStarts = new int[size + 1];
+        _runLevels = new sbyte[size];
+        _runClasses = new BidiClass[size];
+        _runBrackets = new int[size];
+        _runsClosed = new bool[size];
+        _runIsolates = new int[size];
+        _openIsolates = new int[size];
         _sequence = new int[size];
+        _sequenceClasses = new BidiClass[size];
+        _sequenceBrackets = new int[size];
         _pairCloses = new int[size];
-        _explicitLevels = new sbyte[size];
     }
 
     // _classes[..length] is the paragraph. text is its characters, or empty when only classes are known.
     private sbyte Resolve(int length, ReadOnlySpan<uint> text, BidiDirection direction, Span<sbyte> levels)
     {
         ReadOnlySpan<BidiClass> classes = _classes.AsSpan(0, length);
-        MatchIsolates(classes);
-
         sbyte baseLevel = direction switch
         {
             BidiDirection.LeftToRight => 0,
             BidiDirection.RightToLeft => 1,
-            _ => (sbyte)(FirstStrongIsRightToLeft(classes, 0, length) ? 1 : 0),
+            _ => (sbyte)(FirstStrongIsRightToLeft(classes, 0, withinIsolate: false) ? 1 : 0),
         };
 
-        int keptCount = ResolveExplicitLevels(classes, baseLevel, levels);
-        levels.CopyTo(_explicitLevels);
-        ResolveSequences(classes, text, keptCount, baseLevel, levels);
-        LevelRemoved(classes, baseLevel, levels);
+        BuildRuns(classes, text, baseLevel);
+        ResolveSequences(classes, baseLevel, levels);
         return baseLevel;
     }
 
-    // BD9: each isolate initiator's matching pop, and each pop's initiator, or -1.
-    private void MatchIsolates(ReadOnlySpan<BidiClass> classes)
+    // P2 and P3 from `from`: the first strong character's direction, passing over isolates (BD9). Within an
+    // isolate the search ends at the PDI that closes it.
+    private static bool FirstStrongIsRightToLeft(ReadOnlySpan<BidiClass> classes, int from, bool withinIsolate)
     {
-        int open = 0;
-        for (int index = 0; index < classes.Length; index++)
+        int depth = 0;
+        for (int index = from; index < classes.Length; index++)
         {
-            _matching[index] = -1;
             BidiClass bidiClass = classes[index];
             if (IsIsolateInitiator(bidiClass))
             {
-                _isolateStack[open++] = index;
+                depth++;
+                continue;
             }
-            else if (bidiClass == BidiClass.PopDirectionalIsolate && open > 0)
-            {
-                int initiator = _isolateStack[--open];
-                _matching[initiator] = index;
-                _matching[index] = initiator;
-            }
-        }
-    }
 
-    // P2 and P3 over [from, to): the first strong character's direction, passing over isolates.
-    private bool FirstStrongIsRightToLeft(ReadOnlySpan<BidiClass> classes, int from, int to)
-    {
-        int index = from;
-        while (index < to)
-        {
-            BidiClass bidiClass = classes[index];
+            if (bidiClass == BidiClass.PopDirectionalIsolate)
+            {
+                if (depth == 0 && withinIsolate)
+                {
+                    return false;
+                }
+
+                depth = Math.Max(depth - 1, 0);
+                continue;
+            }
+
+            if (depth > 0)
+            {
+                continue;
+            }
+
             if (bidiClass == BidiClass.LeftToRight)
             {
                 return false;
@@ -218,27 +256,13 @@ public sealed class BidiResolver
             {
                 return true;
             }
-
-            if (IsIsolateInitiator(bidiClass))
-            {
-                int pop = _matching[index];
-                if (pop < 0)
-                {
-                    return false;
-                }
-
-                index = pop;
-            }
-
-            index++;
         }
 
         return false;
     }
 
-    // X1 to X9: each kept character's level, and its class after any override. Returns how many were kept, their
-    // places in _kept.
-    private int ResolveExplicitLevels(ReadOnlySpan<BidiClass> classes, sbyte baseLevel, Span<sbyte> levels)
+    // X1 to X9, putting each kept character into the runs with its level and its class after any override.
+    private void BuildRuns(ReadOnlySpan<BidiClass> classes, ReadOnlySpan<uint> text, sbyte baseLevel)
     {
         int depth = 0;
         _stackLevels[0] = baseLevel;
@@ -247,13 +271,13 @@ public sealed class BidiResolver
         int overflowIsolates = 0;
         int overflowEmbeddings = 0;
         int validIsolates = 0;
-        int keptCount = 0;
+        int openIsolates = 0;
+        _runCount = 0;
 
         for (int index = 0; index < classes.Length; index++)
         {
             BidiClass bidiClass = classes[index];
             sbyte level = _stackLevels[depth];
-            bool kept = true;
             switch (bidiClass)
             {
                 case BidiClass.RightToLeftEmbedding:
@@ -280,7 +304,6 @@ public sealed class BidiResolver
                             overflowEmbeddings++;
                         }
 
-                        kept = false;
                         break;
                     }
 
@@ -288,14 +311,12 @@ public sealed class BidiResolver
                 case BidiClass.LeftToRightIsolate:
                 case BidiClass.FirstStrongIsolate:
                     {
-                        levels[index] = level;
-                        _resolved[index] = Overridden(bidiClass, _stackOverrides[depth]);
+                        StartRun(index, Overridden(bidiClass, _stackOverrides[depth]), level, NoBracket, closed: true);
+                        _openIsolates[openIsolates++] = _runCount - 1;
                         bool rightToLeft = bidiClass == BidiClass.RightToLeftIsolate;
                         if (bidiClass == BidiClass.FirstStrongIsolate)
                         {
-                            int pop = _matching[index];
-                            int end = pop >= 0 ? pop : classes.Length;
-                            rightToLeft = FirstStrongIsRightToLeft(classes, index + 1, end);
+                            rightToLeft = FirstStrongIsRightToLeft(classes, index + 1, withinIsolate: true);
                         }
 
                         int next = NextLevel(level, rightToLeft);
@@ -333,8 +354,15 @@ public sealed class BidiResolver
                             validIsolates--;
                         }
 
-                        levels[index] = _stackLevels[depth];
-                        _resolved[index] = Overridden(bidiClass, _stackOverrides[depth]);
+                        BidiClass overridden = Overridden(bidiClass, _stackOverrides[depth]);
+                        StartRun(index, overridden, _stackLevels[depth], NoBracket, closed: true);
+                        if (openIsolates > 0)
+                        {
+                            int initiator = _openIsolates[--openIsolates];
+                            _runIsolates[initiator] = _runCount - 1;
+                            _runIsolates[_runCount - 1] = initiator;
+                        }
+
                         break;
                     }
 
@@ -352,37 +380,125 @@ public sealed class BidiResolver
                             }
                         }
 
-                        kept = false;
                         break;
                     }
 
                 case BidiClass.ParagraphSeparator:
-                    levels[index] = baseLevel;
-                    _resolved[index] = bidiClass;
+                    Keep(index, bidiClass, baseLevel, NoBracket, baseLevel);
                     break;
 
                 case BidiClass.BoundaryNeutral:
-                    kept = false;
                     break;
 
                 default:
-                    levels[index] = level;
-                    _resolved[index] = Overridden(bidiClass, _stackOverrides[depth]);
-                    break;
-            }
-
-            if (kept)
-            {
-                _keptPosition[index] = keptCount;
-                _kept[keptCount++] = index;
-            }
-            else
-            {
-                _resolved[index] = BidiClass.BoundaryNeutral;
+                    {
+                        BidiClass overridden = Overridden(bidiClass, _stackOverrides[depth]);
+                        bool mayBeBracket = overridden == BidiClass.OtherNeutral && !text.IsEmpty;
+                        int bracket = mayBeBracket ? BracketIndex(text[index]) : NoBracket;
+                        Keep(index, overridden, level, bracket, baseLevel);
+                        index = LastOfLike(classes, index, mayBeBracket);
+                        break;
+                    }
             }
         }
 
-        return keptCount;
+        _runStarts[_runCount] = classes.Length;
+    }
+
+    // The characters after a kept one with its class join the run it went into, at its level and with its class,
+    // unless that run takes no more or each might be a bracket. Returns the last of them, or the kept one.
+    private int LastOfLike(ReadOnlySpan<BidiClass> classes, int index, bool mayBeBracket)
+    {
+        if (mayBeBracket || _runsClosed[_runCount - 1])
+        {
+            return index;
+        }
+
+        BidiClass bidiClass = classes[index];
+        while (index + 1 < classes.Length && classes[index + 1] == bidiClass)
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    // A kept character joins the last run when it is like it, or starts a run. Rule W1 gives a nonspacing mark the
+    // class of the character before it, or sos at the start of its isolating run sequence.
+    private void Keep(int index, BidiClass bidiClass, sbyte level, int bracket, sbyte baseLevel)
+    {
+        int last = _runCount - 1;
+        bool inLevelRun = last >= 0 && _runLevels[last] == level;
+        if (bidiClass == BidiClass.NonspacingMark)
+        {
+            KeepMark(index, level, inLevelRun, baseLevel);
+            return;
+        }
+
+        bool joins = inLevelRun && bracket == NoBracket && _runClasses[last] == bidiClass && !_runsClosed[last];
+        if (joins || JoinsOverNeutrals(bidiClass, level))
+        {
+            return;
+        }
+
+        bool separator = ClassSet.Has(Separators, (int)bidiClass);
+        StartRun(index, bidiClass, level, bracket, closed: separator || bracket != NoBracket);
+    }
+
+    // Rule N1 ahead of time: neutrals between two runs of one strong class take its direction, so the three runs
+    // are one. Rules W1 to W7 leave these classes as they are, and N0 changes only brackets, which are runs of
+    // their own. Returns whether the character joins the strong run before the neutrals.
+    private bool JoinsOverNeutrals(BidiClass bidiClass, sbyte level)
+    {
+        int neutrals = _runCount - 1;
+        int strong = neutrals - 1;
+        bool joins = strong >= 0 && ClassSet.Has(Strong, (int)bidiClass)
+            && _runClasses[strong] == bidiClass && !_runsClosed[strong] && _runLevels[strong] == level
+            && ClassSet.Has(PlainNeutrals, (int)_runClasses[neutrals]) && !_runsClosed[neutrals]
+            && _runLevels[neutrals] == level;
+        if (joins)
+        {
+            _runCount = neutrals;
+        }
+
+        return joins;
+    }
+
+    // W1 for a nonspacing mark.
+    private void KeepMark(int index, sbyte level, bool inLevelRun, sbyte baseLevel)
+    {
+        int last = _runCount - 1;
+        if (!inLevelRun)
+        {
+            // First in its level run, and so in its isolating run sequence: it takes sos.
+            int levelBefore = last >= 0 ? _runLevels[last] : baseLevel;
+            StartRun(index, DirectionOf(Math.Max(level, levelBefore)), level, NoBracket, closed: false);
+            return;
+        }
+
+        BidiClass before = _runClasses[last];
+        if (IsIsolateControl(before))
+        {
+            StartRun(index, BidiClass.OtherNeutral, level, NoBracket, closed: false);
+        }
+        else if (_runsClosed[last] && _runBrackets[last] == NoBracket)
+        {
+            // After a separator: a separator again, and alone.
+            StartRun(index, before, level, NoBracket, closed: true);
+        }
+
+        // Otherwise it joins the run before, a bracket's included, with that run's class.
+    }
+
+    private void StartRun(int index, BidiClass bidiClass, sbyte level, int bracket, bool closed)
+    {
+        int run = _runCount++;
+        _runStarts[run] = index;
+        _runLevels[run] = level;
+        _runClasses[run] = bidiClass;
+        _runBrackets[run] = bracket;
+        _runsClosed[run] = closed;
+        _runIsolates[run] = NoIsolate;
     }
 
     // The next odd level above, or the next even one.
@@ -401,69 +517,76 @@ public sealed class BidiResolver
         };
     }
 
-    // X10: each isolating run sequence (BD13) in turn, gathered into _sequence and resolved.
-    private void ResolveSequences(
-        ReadOnlySpan<BidiClass> classes, ReadOnlySpan<uint> text, int keptCount, sbyte baseLevel, Span<sbyte> levels)
+    // X10: each isolating run sequence (BD13) in turn, gathered into _sequence and resolved, then its levels given
+    // out to the characters of its runs.
+    private void ResolveSequences(ReadOnlySpan<BidiClass> classes, sbyte baseLevel, Span<sbyte> levels)
     {
-        for (int runStart = 0; runStart < keptCount; runStart = RunEnd(runStart, keptCount))
+        // Removed characters before the first kept one.
+        levels[.._runStarts[0]].Fill(baseLevel);
+
+        for (int levelRun = 0; levelRun < _runCount; levelRun = LevelRunEnd(levelRun))
         {
-            int first = _kept[runStart];
-            bool continuesAnIsolate = classes[first] == BidiClass.PopDirectionalIsolate && _matching[first] >= 0
-                && runStart > 0;
+            bool continuesAnIsolate = classes[_runStarts[levelRun]] == BidiClass.PopDirectionalIsolate
+                && _runIsolates[levelRun] != NoIsolate;
             if (continuesAnIsolate)
             {
-                // Gathered already, after the run its initiator ended.
+                // Gathered already, after the level run its initiator ended.
                 continue;
             }
 
             int count = 0;
-            int at = runStart;
-            int lastRunEnd;
+            int bracketCount = 0;
+            int at = levelRun;
+            int lastLevelRunEnd;
             while (true)
             {
-                lastRunEnd = RunEnd(at, keptCount);
-                for (int position = at; position < lastRunEnd; position++)
+                lastLevelRunEnd = LevelRunEnd(at);
+                for (int run = at; run < lastLevelRunEnd; run++)
                 {
-                    _sequence[count++] = _kept[position];
+                    if (_runBrackets[run] != NoBracket)
+                    {
+                        _sequenceBrackets[bracketCount++] = count;
+                    }
+
+                    _sequence[count] = run;
+                    _sequenceClasses[count] = _runClasses[run];
+                    count++;
                 }
 
-                int last = _kept[lastRunEnd - 1];
-                int pop = IsIsolateInitiator(classes[last]) ? _matching[last] : -1;
-                if (pop < 0 || _keptPosition[pop] < lastRunEnd)
+                int last = lastLevelRunEnd - 1;
+                bool endsInAnIsolate = IsIsolateInitiator(classes[_runStarts[last]]);
+                if (!endsInAnIsolate || _runIsolates[last] == NoIsolate)
                 {
                     break;
                 }
 
-                at = _keptPosition[pop];
+                at = _runIsolates[last];
             }
 
-            sbyte level = _explicitLevels[first];
-            int levelBefore = runStart > 0 ? _explicitLevels[_kept[runStart - 1]] : baseLevel;
-            int lastKept = _sequence[count - 1];
-            bool endsInAnIsolate = IsIsolateInitiator(classes[lastKept]);
-            bool characterAfter = lastRunEnd < keptCount && !endsInAnIsolate;
-            int levelAfter = characterAfter ? _explicitLevels[_kept[lastRunEnd]] : baseLevel;
+            sbyte level = _runLevels[levelRun];
+            int levelBefore = levelRun > 0 ? _runLevels[levelRun - 1] : baseLevel;
+            bool endsInAnInitiator = IsIsolateInitiator(classes[_runStarts[_sequence[count - 1]]]);
+            bool runAfter = lastLevelRunEnd < _runCount && !endsInAnInitiator;
+            int levelAfter = runAfter ? _runLevels[lastLevelRunEnd] : baseLevel;
             BidiClass startOfSequence = DirectionOf(Math.Max(level, levelBefore));
             BidiClass endOfSequence = DirectionOf(Math.Max(level, levelAfter));
 
             ReadOnlySpan<int> sequence = _sequence.AsSpan(0, count);
-            ResolveWeakTypes(sequence, startOfSequence);
-            if (!text.IsEmpty)
-            {
-                ResolveBrackets(sequence, classes, text, startOfSequence, DirectionOf(level));
-            }
-
-            ResolveNeutrals(sequence, startOfSequence, endOfSequence, DirectionOf(level));
-            ResolveImplicitLevels(sequence, levels);
+            Span<BidiClass> sequenceClasses = _sequenceClasses.AsSpan(0, count);
+            ResolveWeakTypes(sequenceClasses, startOfSequence);
+            ReadOnlySpan<int> brackets = _sequenceBrackets.AsSpan(0, bracketCount);
+            ResolveBrackets(sequence, brackets, sequenceClasses, startOfSequence, DirectionOf(level));
+            ResolveNeutrals(sequenceClasses, startOfSequence, endOfSequence, DirectionOf(level));
+            ResolveImplicitLevels(sequence, sequenceClasses, levels);
         }
     }
 
-    // Where the level run at a kept position ends: the first kept position past it.
-    private int RunEnd(int position, int keptCount)
+    // Where the level run at a run ends: the first run past it.
+    private int LevelRunEnd(int run)
     {
-        sbyte level = _explicitLevels[_kept[position]];
-        int end = position + 1;
-        while (end < keptCount && _explicitLevels[_kept[end]] == level)
+        sbyte level = _runLevels[run];
+        int end = run + 1;
+        while (end < _runCount && _runLevels[end] == level)
         {
             end++;
         }
@@ -476,46 +599,36 @@ public sealed class BidiResolver
         return (level & 1) != 0 ? BidiClass.RightToLeft : BidiClass.LeftToRight;
     }
 
-    // W1 to W7 over one sequence.
-    private void ResolveWeakTypes(ReadOnlySpan<int> sequence, BidiClass startOfSequence)
+    // W2 to W7 over one sequence's runs. W1 was done as the runs were made.
+    private static void ResolveWeakTypes(Span<BidiClass> classes, BidiClass startOfSequence)
     {
-        // W1, W2, W3 in one pass. W1 takes the class before as W1 left it; W2 looks back for a strong one.
-        BidiClass before = startOfSequence;
+        // W2 and W3: a European number after an Arabic letter is an Arabic number; Arabic letters are right to
+        // left.
         BidiClass lastStrong = startOfSequence;
-        foreach (int index in sequence)
+        for (int position = 0; position < classes.Length; position++)
         {
-            BidiClass bidiClass = _resolved[index];
-            if (bidiClass == BidiClass.NonspacingMark)
-            {
-                bool afterIsolateControl = IsIsolateControl(before);
-                bidiClass = afterIsolateControl ? BidiClass.OtherNeutral : before;
-            }
-
-            before = bidiClass;
-            if (bidiClass is BidiClass.LeftToRight or BidiClass.RightToLeft or BidiClass.ArabicLetter)
+            BidiClass bidiClass = classes[position];
+            if (bidiClass is BidiClass.LeftToRight or BidiClass.RightToLeft)
             {
                 lastStrong = bidiClass;
             }
-
-            if (bidiClass == BidiClass.EuropeanNumber && lastStrong == BidiClass.ArabicLetter)
-            {
-                bidiClass = BidiClass.ArabicNumber;
-            }
             else if (bidiClass == BidiClass.ArabicLetter)
             {
-                bidiClass = BidiClass.RightToLeft;
+                lastStrong = bidiClass;
+                classes[position] = BidiClass.RightToLeft;
             }
-
-            _resolved[index] = bidiClass;
+            else if (bidiClass == BidiClass.EuropeanNumber && lastStrong == BidiClass.ArabicLetter)
+            {
+                classes[position] = BidiClass.ArabicNumber;
+            }
         }
 
-        // W4: one separator between two numbers of a kind becomes that kind.
-        for (int position = 1; position < sequence.Length - 1; position++)
+        // W4: one separator between two numbers of a kind becomes that kind. A separator is a run alone.
+        for (int position = 1; position < classes.Length - 1; position++)
         {
-            BidiClass bidiClass = _resolved[sequence[position]];
-            BidiClass previous = _resolved[sequence[position - 1]];
-            BidiClass next = _resolved[sequence[position + 1]];
-            if (previous != next)
+            BidiClass bidiClass = classes[position];
+            BidiClass previous = classes[position - 1];
+            if (previous != classes[position + 1])
             {
                 continue;
             }
@@ -525,39 +638,35 @@ public sealed class BidiResolver
             bool betweenArabic = previous == BidiClass.ArabicNumber && bidiClass == BidiClass.CommonSeparator;
             if (betweenEuropean || betweenArabic)
             {
-                _resolved[sequence[position]] = previous;
+                classes[position] = previous;
             }
         }
 
         // W5: terminators next to a European number become European numbers. W6: what separators and terminators
         // are left become neutral.
         int scan = 0;
-        while (scan < sequence.Length)
+        while (scan < classes.Length)
         {
-            BidiClass bidiClass = _resolved[sequence[scan]];
+            BidiClass bidiClass = classes[scan];
             if (bidiClass == BidiClass.EuropeanTerminator)
             {
                 int end = scan;
-                while (end < sequence.Length && _resolved[sequence[end]] == BidiClass.EuropeanTerminator)
+                while (end < classes.Length && classes[end] == BidiClass.EuropeanTerminator)
                 {
                     end++;
                 }
 
-                bool numberBefore = scan > 0 && _resolved[sequence[scan - 1]] == BidiClass.EuropeanNumber;
-                bool numberAfter = end < sequence.Length && _resolved[sequence[end]] == BidiClass.EuropeanNumber;
+                bool numberBefore = scan > 0 && classes[scan - 1] == BidiClass.EuropeanNumber;
+                bool numberAfter = end < classes.Length && classes[end] == BidiClass.EuropeanNumber;
                 BidiClass becomes = numberBefore || numberAfter ? BidiClass.EuropeanNumber : BidiClass.OtherNeutral;
-                for (int position = scan; position < end; position++)
-                {
-                    _resolved[sequence[position]] = becomes;
-                }
-
+                classes[scan..end].Fill(becomes);
                 scan = end;
                 continue;
             }
 
-            if (bidiClass is BidiClass.EuropeanSeparator or BidiClass.CommonSeparator)
+            if (ClassSet.Has(Separators, (int)bidiClass))
             {
-                _resolved[sequence[scan]] = BidiClass.OtherNeutral;
+                classes[scan] = BidiClass.OtherNeutral;
             }
 
             scan++;
@@ -565,58 +674,49 @@ public sealed class BidiResolver
 
         // W7: a European number after a left-to-right letter is left to right.
         lastStrong = startOfSequence;
-        foreach (int index in sequence)
+        for (int position = 0; position < classes.Length; position++)
         {
-            BidiClass bidiClass = _resolved[index];
+            BidiClass bidiClass = classes[position];
             if (bidiClass is BidiClass.LeftToRight or BidiClass.RightToLeft)
             {
                 lastStrong = bidiClass;
             }
             else if (bidiClass == BidiClass.EuropeanNumber && lastStrong == BidiClass.LeftToRight)
             {
-                _resolved[index] = BidiClass.LeftToRight;
+                classes[position] = BidiClass.LeftToRight;
             }
         }
     }
 
-    // N0: bracket pairs (BD16) take the direction of what they hold, or of what came before them.
+    // N0: bracket pairs (BD16) take the direction of what they hold, or of what came before them. A bracket's run
+    // holds the nonspacing marks after it too, which change with it.
     private void ResolveBrackets(
-        ReadOnlySpan<int> sequence, ReadOnlySpan<BidiClass> classes, ReadOnlySpan<uint> text,
-        BidiClass startOfSequence, BidiClass embedding)
+        ReadOnlySpan<int> sequence, ReadOnlySpan<int> brackets, Span<BidiClass> classes, BidiClass startOfSequence,
+        BidiClass embedding)
     {
         int open = 0;
         bool anyPairs = false;
-        for (int position = 0; position < sequence.Length; position++)
+        for (int bracket = 0; bracket < brackets.Length; bracket++)
         {
-            _pairCloses[position] = -1;
-            int index = sequence[position];
-            if (_resolved[index] != BidiClass.OtherNeutral)
-            {
-                continue;
-            }
-
-            int bracket = BracketIndex(text[index]);
-            if (bracket < 0)
-            {
-                continue;
-            }
-
-            if (UnicodeTables.BracketOpens[bracket] != 0)
+            _pairCloses[bracket] = -1;
+            int position = brackets[bracket];
+            int character = _runBrackets[sequence[position]];
+            if (UnicodeTables.BracketOpens[character] != 0)
             {
                 if (open == BracketStackSize)
                 {
-                    // BD16: stop pairing in this sequence. Positions past here keep no pair.
-                    _pairCloses.AsSpan(position, sequence.Length - position).Fill(-1);
+                    // BD16: stop pairing in this sequence. Brackets past here keep no pair.
+                    _pairCloses.AsSpan(bracket, brackets.Length - bracket).Fill(-1);
                     break;
                 }
 
-                _bracketPositions[open] = position;
-                _bracketClosers[open] = Canonical(UnicodeTables.BracketPairs[bracket]);
+                _bracketPositions[open] = bracket;
+                _bracketClosers[open] = Canonical(UnicodeTables.BracketPairs[character]);
                 open++;
                 continue;
             }
 
-            uint closer = Canonical(text[index]);
+            uint closer = Canonical(UnicodeTables.Brackets[character]);
             for (int entry = open - 1; entry >= 0; entry--)
             {
                 if (_bracketClosers[entry] == closer)
@@ -636,32 +736,20 @@ public sealed class BidiResolver
 
         BidiClass opposite = embedding == BidiClass.LeftToRight ? BidiClass.RightToLeft : BidiClass.LeftToRight;
 
-        // The strong direction before the opener being looked at, kept up as the openers go by in order: an
-        // earlier pair's brackets are settled by then, and count.
-        BidiClass strongBefore = startOfSequence;
-        int strongScanned = 0;
-        for (int opener = 0; opener < sequence.Length; opener++)
+        for (int bracket = 0; bracket < brackets.Length; bracket++)
         {
-            int closerPosition = _pairCloses[opener];
+            int closerPosition = _pairCloses[bracket];
             if (closerPosition < 0)
             {
                 continue;
             }
 
-            for (; strongScanned < opener; strongScanned++)
-            {
-                BidiClass strong = StrongDirection(_resolved[sequence[strongScanned]]);
-                if (strong != BidiClass.OtherNeutral)
-                {
-                    strongBefore = strong;
-                }
-            }
-
+            int opener = brackets[bracket];
             bool holdsEmbedding = false;
             bool holdsOpposite = false;
             for (int position = opener + 1; position < closerPosition && !holdsEmbedding; position++)
             {
-                BidiClass strong = StrongDirection(_resolved[sequence[position]]);
+                BidiClass strong = StrongDirection(classes[position]);
                 holdsEmbedding = strong == embedding;
                 holdsOpposite |= strong == opposite;
             }
@@ -673,32 +761,31 @@ public sealed class BidiResolver
             }
             else if (holdsOpposite)
             {
-                becomes = strongBefore == opposite ? opposite : embedding;
+                becomes = StrongBefore(classes, opener, startOfSequence) == opposite ? opposite : embedding;
             }
             else
             {
                 continue;
             }
 
-            SetBracket(sequence, classes, opener, becomes);
-            SetBracket(sequence, classes, closerPosition, becomes);
+            classes[opener] = becomes;
+            classes[closerPosition] = becomes;
         }
     }
 
-    // A bracket's new direction, and the same for the nonspacing marks that follow it.
-    private void SetBracket(
-        ReadOnlySpan<int> sequence, ReadOnlySpan<BidiClass> classes, int position, BidiClass becomes)
+    // N0 c: the strong direction before a bracket. The pairs before it are settled by then, and count.
+    private static BidiClass StrongBefore(ReadOnlySpan<BidiClass> classes, int position, BidiClass startOfSequence)
     {
-        _resolved[sequence[position]] = becomes;
-        for (int mark = position + 1; mark < sequence.Length; mark++)
+        for (int before = position - 1; before >= 0; before--)
         {
-            if (classes[sequence[mark]] != BidiClass.NonspacingMark)
+            BidiClass strong = StrongDirection(classes[before]);
+            if (strong != BidiClass.OtherNeutral)
             {
-                break;
+                return strong;
             }
-
-            _resolved[sequence[mark]] = becomes;
         }
+
+        return startOfSequence;
     }
 
     // For N0 to N2 a number counts as right to left. OtherNeutral stands for "not strong".
@@ -714,7 +801,8 @@ public sealed class BidiResolver
 
     private static int BracketIndex(uint codePoint)
     {
-        return UnicodeTables.Brackets.BinarySearch(codePoint);
+        int index = UnicodeTables.Brackets.BinarySearch(codePoint);
+        return index >= 0 ? index : NoBracket;
     }
 
     // The angle brackets at U+2329 and U+232A are canonically the CJK ones, and pair with them.
@@ -729,14 +817,14 @@ public sealed class BidiResolver
     }
 
     // N1 and N2: a run of neutrals takes the direction both its sides have, or the embedding's.
-    private void ResolveNeutrals(
-        ReadOnlySpan<int> sequence, BidiClass startOfSequence, BidiClass endOfSequence, BidiClass embedding)
+    private static void ResolveNeutrals(
+        Span<BidiClass> classes, BidiClass startOfSequence, BidiClass endOfSequence, BidiClass embedding)
     {
         BidiClass before = startOfSequence;
         int scan = 0;
-        while (scan < sequence.Length)
+        while (scan < classes.Length)
         {
-            BidiClass bidiClass = _resolved[sequence[scan]];
+            BidiClass bidiClass = classes[scan];
             if (!IsNeutralOrIsolate(bidiClass))
             {
                 before = StrongDirection(bidiClass);
@@ -744,64 +832,48 @@ public sealed class BidiResolver
                 continue;
             }
 
-            int end = scan;
-            while (end < sequence.Length && IsNeutralOrIsolate(_resolved[sequence[end]]))
+            int end = scan + 1;
+            while (end < classes.Length && IsNeutralOrIsolate(classes[end]))
             {
                 end++;
             }
 
-            BidiClass after = end < sequence.Length ? StrongDirection(_resolved[sequence[end]]) : endOfSequence;
+            BidiClass after = end < classes.Length ? StrongDirection(classes[end]) : endOfSequence;
             BidiClass becomes = before == after ? before : embedding;
-            for (int position = scan; position < end; position++)
-            {
-                _resolved[sequence[position]] = becomes;
-            }
-
+            classes[scan..end].Fill(becomes);
             scan = end;
         }
     }
 
-    // I1 and I2.
-    private void ResolveImplicitLevels(ReadOnlySpan<int> sequence, Span<sbyte> levels)
+    // I1 and I2, given out to each run's characters and the removed ones after them.
+    private void ResolveImplicitLevels(ReadOnlySpan<int> sequence, ReadOnlySpan<BidiClass> classes, Span<sbyte> levels)
     {
-        foreach (int index in sequence)
+        for (int position = 0; position < sequence.Length; position++)
         {
-            BidiClass bidiClass = _resolved[index];
-            bool odd = (levels[index] & 1) != 0;
-            int raise;
-            if (odd)
-            {
-                raise = bidiClass == BidiClass.RightToLeft ? 0 : 1;
-            }
-            else
-            {
-                raise = bidiClass switch
-                {
-                    BidiClass.RightToLeft => 1,
-                    BidiClass.ArabicNumber or BidiClass.EuropeanNumber => 2,
-                    _ => 0,
-                };
-            }
-
-            levels[index] = (sbyte)(levels[index] + raise);
+            int run = sequence[position];
+            sbyte level = ImplicitLevel(_runLevels[run], classes[position]);
+            levels[_runStarts[run].._runStarts[run + 1]].Fill(level);
         }
     }
 
-    // A removed character has no level of its own: it takes the one before it, as SheenBidi gives it.
-    private static void LevelRemoved(ReadOnlySpan<BidiClass> classes, sbyte baseLevel, Span<sbyte> levels)
+    private static sbyte ImplicitLevel(sbyte level, BidiClass bidiClass)
     {
-        sbyte level = baseLevel;
-        for (int index = 0; index < classes.Length; index++)
+        int raise;
+        if ((level & 1) != 0)
         {
-            if (IsRemoved(classes[index]))
-            {
-                levels[index] = level;
-            }
-            else
-            {
-                level = levels[index];
-            }
+            raise = bidiClass == BidiClass.RightToLeft ? 0 : 1;
         }
+        else
+        {
+            raise = bidiClass switch
+            {
+                BidiClass.RightToLeft => 1,
+                BidiClass.ArabicNumber or BidiClass.EuropeanNumber => 2,
+                _ => 0,
+            };
+        }
+
+        return (sbyte)(level + raise);
     }
 
     /// <summary>Whether rule X9 removes a character of this class.</summary>
