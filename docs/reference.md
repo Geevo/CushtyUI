@@ -1361,8 +1361,8 @@ Slider(volume).LabelledBy("label");
 The dump marks a control with no name as `unnamed`, and the script command `names` fails if there are
 any.
 
-The bridge uses `libdbus-1` (on every desktop Linux). It does its slow work on a background thread and
-costs nothing per frame unless a screen reader is listening.
+The bridge speaks D-Bus itself, in C# (`GpuCs.DesktopBus`), so it needs no D-Bus library. It does its slow work
+on a background thread and costs nothing per frame unless a screen reader is listening.
 
 | Variable | Effect |
 |---|---|
