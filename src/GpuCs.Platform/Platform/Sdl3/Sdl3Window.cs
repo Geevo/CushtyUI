@@ -1755,46 +1755,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             case SdlEventType.WindowShown:
             case SdlEventType.WindowRestored:
             case SdlEventType.WindowExposed:
-                {
-                    if (!IsShown)
-                    {
-                        NoteShown();
-                    }
-
-                    UpdateFrame();
-                    (int width, int height) = PixelSize;
-                    float scale = Scale;
-                    int inset = Inset;
-                    bool unchanged = width == _lastPixelWidth && height == _lastPixelHeight
-                        && scale == _lastScale && inset == _lastInset;
-                    if (unchanged && sdlEvent.Type != SdlEventType.WindowShown)
-                    {
-                        // Exposed at an unchanged size still needs a frame: during an interactive resize SDL's
-                        // Wayland backend sends it once per new configure and only acks (and reports the new
-                        // size) at the next frame callback, which our present triggers. No present, no resize.
-                        platformEvent.Kind = sdlEvent.Type switch
-                        {
-                            SdlEventType.WindowExposed => PlatformEventKind.Exposed,
-                            SdlEventType.WindowRestored => PlatformEventKind.Shown,
-                            _ => PlatformEventKind.None,
-                        };
-                        platformEvent.Width = width;
-                        platformEvent.Height = height;
-                        platformEvent.Scale = scale;
-                        platformEvent.Inset = inset;
-                        break;
-                    }
-
-                    (_lastPixelWidth, _lastPixelHeight, _lastScale, _lastInset) = (width, height, scale, inset);
-                    _density = Sdl.SDL_GetWindowPixelDensity(Handle);
-                    ReassertPresented();
-                    platformEvent.Kind = PlatformEventKind.Resized;
-                    platformEvent.Width = width;
-                    platformEvent.Height = height;
-                    platformEvent.Scale = scale;
-                    platformEvent.Inset = inset;
-                    break;
-                }
+                TranslateSizeChange(sdlEvent.Type, ref platformEvent);
+                break;
             case SdlEventType.WindowDisplayChanged:
                 platformEvent.Kind = PlatformEventKind.DisplayChanged;
                 break;
@@ -1839,58 +1801,18 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 break;
             case SdlEventType.MouseButtonDown:
             case SdlEventType.MouseButtonUp:
-                platformEvent.Kind = sdlEvent.Type == SdlEventType.MouseButtonDown
-                    ? PlatformEventKind.PointerDown
-                    : PlatformEventKind.PointerUp;
-                platformEvent.Button = sdlEvent.Button.Button switch
-                {
-                    1 => PointerButton.Left,
-                    2 => PointerButton.Middle,
-                    3 => PointerButton.Right,
-                    4 => PointerButton.Back,
-                    5 => PointerButton.Forward,
-                    _ => PointerButton.None
-                };
-                platformEvent.X = (sdlEvent.Button.X * toLogical) - offset;
-                platformEvent.Y = (sdlEvent.Button.Y * toLogical) - offset;
-                platformEvent.Clicks = sdlEvent.Button.Clicks;
-                // Ctrl+click picks a row, Shift+click a range
-                platformEvent.Modifiers = TranslateMods(Sdl.SDL_GetModState());
+                TranslateButton(in sdlEvent, ref platformEvent, toLogical, offset);
                 break;
             case SdlEventType.TextInput:
                 {
                     int length = Decode(sdlEvent.TextInput.Text);
                     platformEvent.Kind = PlatformEventKind.TextInput;
-                    int written = platformEvent.SetText(_text.AsSpan(0, length));
-                    // The rest follows as further TextInput events, before SDL's next event.
-                    _pendingKind = PlatformEventKind.TextInput;
-                    _pendingOffset = written;
-                    _pendingLength = length - written;
-                    _pendingTimestamp = platformEvent.Timestamp;
+                    HoldRest(ref platformEvent, length);
                     break;
                 }
             case SdlEventType.TextEditing:
-                {
-                    int length = Decode(sdlEvent.Edit.Text);
-                    platformEvent.Kind = PlatformEventKind.TextEditing;
-                    // A composition longer than MaxText shows truncated.
-                    platformEvent.SetText(_text.AsSpan(0, length));
-                    // SDL counts the cursor in code points; we index UTF-16.
-                    int cursor = -1;
-                    if (sdlEvent.Edit.Start >= 0)
-                    {
-                        cursor = 0;
-                        int textLength = platformEvent.TextLength;
-                        for (int codepoint = 0; codepoint < sdlEvent.Edit.Start && cursor < textLength; codepoint++)
-                        {
-                            bool pair = char.IsHighSurrogate(_text[cursor]) && cursor + 1 < textLength;
-                            cursor += pair ? 2 : 1;
-                        }
-                    }
-
-                    platformEvent.EditCursor = cursor;
-                    break;
-                }
+                TranslateEditing(in sdlEvent, ref platformEvent);
+                break;
             case SdlEventType.KeyDown:
             case SdlEventType.KeyUp:
                 platformEvent.Kind = sdlEvent.Type == SdlEventType.KeyDown
@@ -1901,20 +1823,8 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 platformEvent.Modifiers = TranslateMods(sdlEvent.Key.Mod);
                 break;
             case SdlEventType.MouseWheel:
-                {
-                    // A notch is the OS's lines (WheelStep); trackpads deliver fractional notches.
-                    float flip = sdlEvent.Wheel.Direction == 1 ? -1 : 1;
-                    (int pixelWidth, int pixelHeight) = PixelSize;
-                    float across = WheelStep.NotchPixels(s_wheelChars, pixelWidth / Scale);
-                    float down = WheelStep.NotchPixels(s_wheelLines, pixelHeight / Scale);
-                    platformEvent.Kind = PlatformEventKind.Wheel;
-                    platformEvent.X = (sdlEvent.Wheel.MouseX * toLogical) - offset;
-                    platformEvent.Y = (sdlEvent.Wheel.MouseY * toLogical) - offset;
-                    platformEvent.DeltaX = sdlEvent.Wheel.X * flip * across;
-                    platformEvent.DeltaY = -sdlEvent.Wheel.Y * flip * down;
-                    platformEvent.Modifiers = TranslateMods(Sdl.SDL_GetModState());
-                    break;
-                }
+                TranslateWheel(in sdlEvent, ref platformEvent, toLogical, offset);
+                break;
             case SdlEventType.DropBegin:
                 platformEvent.Kind = PlatformEventKind.DropBegin;
                 break;
@@ -1939,11 +1849,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                         : PlatformEventKind.DropText;
                     platformEvent.X = (sdlEvent.Drop.X * toLogical) - offset;
                     platformEvent.Y = (sdlEvent.Drop.Y * toLogical) - offset;
-                    int written = platformEvent.SetText(_text.AsSpan(0, length));
-                    _pendingKind = platformEvent.Kind;
-                    _pendingOffset = written;
-                    _pendingLength = length - written;
-                    _pendingTimestamp = platformEvent.Timestamp;
+                    HoldRest(ref platformEvent, length);
                     platformEvent.Continued = _pendingLength > 0;
                     break;
                 }
@@ -1953,6 +1859,115 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
 
         return platformEvent;
+    }
+
+    // The window was resized, shown, restored or exposed, or its scale changed: Resized when its size, scale or inset
+    // differ from the last told, else what it was.
+    private void TranslateSizeChange(uint type, ref PlatformEvent platformEvent)
+    {
+        if (!IsShown)
+        {
+            NoteShown();
+        }
+
+        UpdateFrame();
+        (int width, int height) = PixelSize;
+        float scale = Scale;
+        int inset = Inset;
+        platformEvent.Width = width;
+        platformEvent.Height = height;
+        platformEvent.Scale = scale;
+        platformEvent.Inset = inset;
+        bool unchanged = width == _lastPixelWidth && height == _lastPixelHeight
+            && scale == _lastScale && inset == _lastInset;
+        if (unchanged && type != SdlEventType.WindowShown)
+        {
+            // Exposed at an unchanged size still needs a frame: during an interactive resize SDL's
+            // Wayland backend sends it once per new configure and only acks (and reports the new
+            // size) at the next frame callback, which our present triggers. No present, no resize.
+            platformEvent.Kind = type switch
+            {
+                SdlEventType.WindowExposed => PlatformEventKind.Exposed,
+                SdlEventType.WindowRestored => PlatformEventKind.Shown,
+                _ => PlatformEventKind.None,
+            };
+            return;
+        }
+
+        (_lastPixelWidth, _lastPixelHeight, _lastScale, _lastInset) = (width, height, scale, inset);
+        _density = Sdl.SDL_GetWindowPixelDensity(Handle);
+        ReassertPresented();
+        platformEvent.Kind = PlatformEventKind.Resized;
+    }
+
+    private static void TranslateButton(
+        in SdlEvent sdlEvent, ref PlatformEvent platformEvent, float toLogical, float offset)
+    {
+        platformEvent.Kind = sdlEvent.Type == SdlEventType.MouseButtonDown
+            ? PlatformEventKind.PointerDown
+            : PlatformEventKind.PointerUp;
+        platformEvent.Button = sdlEvent.Button.Button switch
+        {
+            1 => PointerButton.Left,
+            2 => PointerButton.Middle,
+            3 => PointerButton.Right,
+            4 => PointerButton.Back,
+            5 => PointerButton.Forward,
+            _ => PointerButton.None
+        };
+        platformEvent.X = (sdlEvent.Button.X * toLogical) - offset;
+        platformEvent.Y = (sdlEvent.Button.Y * toLogical) - offset;
+        platformEvent.Clicks = sdlEvent.Button.Clicks;
+        // Ctrl+click picks a row, Shift+click a range
+        platformEvent.Modifiers = TranslateMods(Sdl.SDL_GetModState());
+    }
+
+    // A composition being typed: its text (shown cut short past MaxText) and where its cursor is.
+    private void TranslateEditing(in SdlEvent sdlEvent, ref PlatformEvent platformEvent)
+    {
+        int length = Decode(sdlEvent.Edit.Text);
+        platformEvent.Kind = PlatformEventKind.TextEditing;
+        platformEvent.SetText(_text.AsSpan(0, length));
+        // SDL counts the cursor in code points; we index UTF-16.
+        int cursor = -1;
+        if (sdlEvent.Edit.Start >= 0)
+        {
+            cursor = 0;
+            int textLength = platformEvent.TextLength;
+            for (int codepoint = 0; codepoint < sdlEvent.Edit.Start && cursor < textLength; codepoint++)
+            {
+                bool pair = char.IsHighSurrogate(_text[cursor]) && cursor + 1 < textLength;
+                cursor += pair ? 2 : 1;
+            }
+        }
+
+        platformEvent.EditCursor = cursor;
+    }
+
+    // A notch is the OS's lines (WheelStep); trackpads deliver fractional notches.
+    private void TranslateWheel(in SdlEvent sdlEvent, ref PlatformEvent platformEvent, float toLogical, float offset)
+    {
+        float flip = sdlEvent.Wheel.Direction == 1 ? -1 : 1;
+        (int pixelWidth, int pixelHeight) = PixelSize;
+        float across = WheelStep.NotchPixels(s_wheelChars, pixelWidth / Scale);
+        float down = WheelStep.NotchPixels(s_wheelLines, pixelHeight / Scale);
+        platformEvent.Kind = PlatformEventKind.Wheel;
+        platformEvent.X = (sdlEvent.Wheel.MouseX * toLogical) - offset;
+        platformEvent.Y = (sdlEvent.Wheel.MouseY * toLogical) - offset;
+        platformEvent.DeltaX = sdlEvent.Wheel.X * flip * across;
+        platformEvent.DeltaY = -sdlEvent.Wheel.Y * flip * down;
+        platformEvent.Modifiers = TranslateMods(Sdl.SDL_GetModState());
+    }
+
+    // The event takes the first MaxText characters of the decoded text; the rest follow as further events of its
+    // kind, before SDL's next event.
+    private void HoldRest(ref PlatformEvent platformEvent, int length)
+    {
+        int written = platformEvent.SetText(_text.AsSpan(0, length));
+        _pendingKind = platformEvent.Kind;
+        _pendingOffset = written;
+        _pendingLength = length - written;
+        _pendingTimestamp = platformEvent.Timestamp;
     }
 
     private long ToStopwatch(ulong sdlNs)

@@ -337,48 +337,13 @@ internal static unsafe partial class WindowsFrame
                 break;
 
             case MessageNonClientCalcSize:
-                // The client area is the whole window but the sizing border left, right and below, with nothing of the
-                // system's caption. Maximised, a window with a sizing border overhangs the screen by that border on
-                // every side: keep to the screen's work area.
-                if (!IsZoomed(window))
-                {
-                    if (state.Edges)
-                    {
-                        var proposed = (Rect*)lParam;
-                        (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
-                        proposed->Left += side;
-                        proposed->Right -= side;
-                        proposed->Bottom -= bottom;
-                    }
-                }
-                else
-                {
-                    var proposed = (Rect*)lParam; // the proposed window rectangle, first in either form of the message
-                    var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
-                    if (GetMonitorInfoW(MonitorFromRect(proposed, MonitorDefaultToNearest), &info))
-                    {
-                        proposed->Left = Math.Max(proposed->Left, info.Work.Left);
-                        proposed->Top = Math.Max(proposed->Top, info.Work.Top);
-                        proposed->Right = Math.Min(proposed->Right, info.Work.Right);
-                        proposed->Bottom = Math.Min(proposed->Bottom, info.Work.Bottom);
-                    }
-                }
-
+                ClientArea(window, state, (Rect*)lParam);
                 return 0;
 
             case MessageNonClientHitTest:
-                // While the button is held the window is plain client area, so Windows stops showing the layouts.
-                if (!state.Down && OverMaximizeButton(window, state, lParam))
+                if (TryHitTest(window, state, wParam, lParam, out nint hit))
                 {
-                    return HitMaximizeButton;
-                }
-
-                // The sizing border is the system's: which edge or corner it is, as for any window. SDL's hit test
-                // knows only the client area and would take the border for it.
-                if (state.Edges && !IsZoomed(window) && !InClient(window, lParam))
-                {
-                    nint edge = DefWindowProcW(window, message, wParam, lParam);
-                    return edge == HitClient ? HitNowhere : edge;
+                    return hit;
                 }
 
                 break;
@@ -395,34 +360,11 @@ internal static unsafe partial class WindowsFrame
                 }
 
             case MessageGetDpiScaledSize when state.Edges:
-                {
-                    // Moved to a screen of another scale: the client area scales and the border is the new screen's,
-                    // where SDL would scale the border with it and the client area would come out short.
-                    var size = (Size*)lParam;
-                    uint from = GetDpiForWindow(window), to = (uint)wParam;
-                    (int fromSide, int fromBottom) = SizingBorder(from);
-                    (int toSide, int toBottom) = SizingBorder(to);
-                    int clientWidth = (int)MathF.Round((size->Width - (2 * fromSide)) * (float)to / from);
-                    int clientHeight = (int)MathF.Round((size->Height - fromBottom) * (float)to / from);
-                    size->Width = clientWidth + (2 * toSide);
-                    size->Height = clientHeight + toBottom;
-                    return 1;
-                }
+                ScaledSize(GetDpiForWindow(window), (uint)wParam, (Size*)lParam);
+                return 1;
 
             case MessageNonClientMouseMove when wParam == HitMaximizeButton:
-                if (!state.Over)
-                {
-                    state.Over = true;
-                    var track = new TrackMouse
-                    {
-                        Size = (uint)sizeof(TrackMouse),
-                        Flags = TmeLeave | TmeNonClient,
-                        Window = window,
-                    };
-                    TrackMouseEvent(&track);
-                }
-
-                SendPointer(window, lParam);
+                OverMaximize(window, state, lParam);
                 return 0;
 
             case MessageNonClientMouseLeave:
@@ -431,16 +373,7 @@ internal static unsafe partial class WindowsFrame
                 return 0;
 
             case MessageNonClientLeftButtonDown when wParam == HitMaximizeButton:
-                // Take the mouse, so the release comes to us, and the window stops being the button, which puts the
-                // layouts away as a click on a real one does. A nudge of the pointer makes Windows ask again. SDL
-                // knows nothing of this press, so the app gets it from us: the press now, the motion and the release
-                // as they come (below), which SDL is not shown, or it would take the motion for a press of its own.
-                state.Down = true;
-                SetCapture(window);
-                SendPointer(window, lParam);
-                SendButton(window, lParam, down: true, screen: true);
-                mouse_event(MouseEventMove, 1, 0, 0, 0);
-                mouse_event(MouseEventMove, -1, 0, 0, 0);
+                PressMaximize(window, state, lParam);
                 return 0;
 
             case MessageMouseMove when state.Down:
@@ -472,43 +405,14 @@ internal static unsafe partial class WindowsFrame
                 break;
 
             case MessageSizing when state.Sizing && !state.Pumping && !IsZoomed(window):
-                {
-                    // lParam is the rectangle the window is about to be given. Windows resizes it as soon as this
-                    // returns and, until a frame of the new size arrives, shows the last one stretched to it, which
-                    // looks like the whole window slightly resizing: about 8 ms of every step, whatever the present
-                    // mode. So the app lays out and presents at the new size now, ahead of the window.
-                    var proposed = (Rect*)lParam;
-                    GetWindowRect(window, out Rect current);
-                    if (!IsDrag((int)wParam, current, *proposed))
-                    {
-                        break; // Windows asking where a snap would put the window, which it isn't given
-                    }
-
-                    state.Pumping = true;
-                    try
-                    {
-                        state.Proposed = *proposed;
-                        // The client area is what the app lays out: the window's own, less the system's frame round it.
-                        GetClientRect(window, out Rect client);
-                        int frameWidth = current.Right - current.Left - client.Right;
-                        int frameHeight = current.Bottom - current.Top - client.Bottom;
-                        int proposedWidth = proposed->Right - proposed->Left - frameWidth;
-                        int proposedHeight = proposed->Bottom - proposed->Top - frameHeight;
-                        Sdl3Window.PumpSizing(window, proposedWidth, proposedHeight);
-                    }
-                    finally
-                    {
-                        state.Pumping = false;
-                    }
-
-                    break;
-                }
+                PresentAhead(window, state, (int)wParam, (Rect*)lParam);
+                break;
 
             case MessageSize when state.Sizing && !state.Pumping:
                 {
                     // Windows runs its own loop while an edge is dragged, so the app's would not run until the button
-                    // is let go
-                    // and the window would be resized only then. SDL has queued the new size by now: run the app on it.
+                    // is let go and the window would be resized only then. SDL has queued the new size by now: run the
+                    // app on it.
                     nint result = CallWindowProcW(state.Previous, window, message, wParam, lParam);
                     state.Pumping = true;
                     try
@@ -529,6 +433,132 @@ internal static unsafe partial class WindowsFrame
         }
 
         return CallWindowProcW(state.Previous, window, message, wParam, lParam);
+    }
+
+    // The client area is the whole window but the sizing border left, right and below, with nothing of the system's
+    // caption. Maximised, a window with a sizing border overhangs the screen by that border on every side: keep to the
+    // screen's work area. The proposed window rectangle comes first in either form of the message.
+    private static void ClientArea(nint window, State state, Rect* proposed)
+    {
+        if (!IsZoomed(window))
+        {
+            if (state.Edges)
+            {
+                (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
+                proposed->Left += side;
+                proposed->Right -= side;
+                proposed->Bottom -= bottom;
+            }
+
+            return;
+        }
+
+        var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
+        if (GetMonitorInfoW(MonitorFromRect(proposed, MonitorDefaultToNearest), &info))
+        {
+            proposed->Left = Math.Max(proposed->Left, info.Work.Left);
+            proposed->Top = Math.Max(proposed->Top, info.Work.Top);
+            proposed->Right = Math.Min(proposed->Right, info.Work.Right);
+            proposed->Bottom = Math.Min(proposed->Bottom, info.Work.Bottom);
+        }
+    }
+
+    // What the pointer is over where it isn't SDL's to say: the maximise button, as the system's is, or the sizing
+    // border.
+    private static bool TryHitTest(nint window, State state, nint wParam, nint lParam, out nint hit)
+    {
+        // While the button is held the window is plain client area, so Windows stops showing the layouts.
+        if (!state.Down && OverMaximizeButton(window, state, lParam))
+        {
+            hit = HitMaximizeButton;
+            return true;
+        }
+
+        // The sizing border is the system's: which edge or corner it is, as for any window. SDL's hit test knows only
+        // the client area and would take the border for it.
+        if (state.Edges && !IsZoomed(window) && !InClient(window, lParam))
+        {
+            nint edge = DefWindowProcW(window, MessageNonClientHitTest, wParam, lParam);
+            hit = edge == HitClient ? HitNowhere : edge;
+            return true;
+        }
+
+        hit = 0;
+        return false;
+    }
+
+    // Moved to a screen of another scale: the client area scales and the border is the new screen's, where SDL would
+    // scale the border with it and the client area would come out short.
+    private static void ScaledSize(uint from, uint to, Size* size)
+    {
+        (int fromSide, int fromBottom) = SizingBorder(from);
+        (int toSide, int toBottom) = SizingBorder(to);
+        int clientWidth = (int)MathF.Round((size->Width - (2 * fromSide)) * (float)to / from);
+        int clientHeight = (int)MathF.Round((size->Height - fromBottom) * (float)to / from);
+        size->Width = clientWidth + (2 * toSide);
+        size->Height = clientHeight + toBottom;
+    }
+
+    // The pointer over the maximise button: told when it leaves, and the app told where it is.
+    private static void OverMaximize(nint window, State state, nint lParam)
+    {
+        if (!state.Over)
+        {
+            state.Over = true;
+            var track = new TrackMouse
+            {
+                Size = (uint)sizeof(TrackMouse),
+                Flags = TmeLeave | TmeNonClient,
+                Window = window,
+            };
+            TrackMouseEvent(&track);
+        }
+
+        SendPointer(window, lParam);
+    }
+
+    // Take the mouse, so the release comes to us, and the window stops being the button, which puts the layouts away
+    // as a click on a real one does. A nudge of the pointer makes Windows ask again. SDL knows nothing of this press,
+    // so the app gets it from us: the press now, the motion and the release as they come, which SDL is not shown, or
+    // it would take the motion for a press of its own.
+    private static void PressMaximize(nint window, State state, nint lParam)
+    {
+        state.Down = true;
+        SetCapture(window);
+        SendPointer(window, lParam);
+        SendButton(window, lParam, down: true, screen: true);
+        mouse_event(MouseEventMove, 1, 0, 0, 0);
+        mouse_event(MouseEventMove, -1, 0, 0, 0);
+    }
+
+    // The window is about to be given the proposed rectangle. Windows resizes it as soon as this returns and, until a
+    // frame of the new size arrives, shows the last one stretched to it, which looks like the whole window slightly
+    // resizing: about 8 ms of every step, whatever the present mode. So the app lays out and presents at the new size
+    // now, ahead of the window.
+    private static void PresentAhead(nint window, State state, int edge, Rect* proposed)
+    {
+        GetWindowRect(window, out Rect current);
+        if (!IsDrag(edge, current, *proposed))
+        {
+            return; // Windows asking where a snap would put the window, which it isn't given
+        }
+
+        state.Pumping = true;
+        try
+        {
+            state.Proposed = *proposed;
+            // The client area is what the app lays out: the window's own, less the system's frame round it.
+            GetClientRect(window, out Rect client);
+            int frameWidth = current.Right - current.Left - client.Right;
+            int frameHeight = current.Bottom - current.Top - client.Bottom;
+            int proposedWidth = proposed->Right - proposed->Left - frameWidth;
+            int proposedHeight = proposed->Bottom - proposed->Top - frameHeight;
+            Sdl3Window.PumpSizing(window, proposedWidth, proposedHeight);
+        }
+        finally
+        {
+            state.Pumping = false;
+        }
     }
 
     // The pointer is over the button, as the system's: SDL isn't told, so the app is, as a move of the pointer.

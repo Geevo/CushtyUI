@@ -368,139 +368,41 @@ public static class ElementChecks
 
         private void VisitOne(in ElementInfo element, in Surroundings around)
         {
-            (_, int clip, RectF clipBounds, RectF visible, ColorF background, ColorF background2, float opacity,
-                bool reported) = around;
-            opacity *= element.Paint.Opacity;
+            float opacity = around.Opacity * element.Paint.Opacity;
             if (opacity <= 0.01f || element.Bounds.Width <= 0 || element.Bounds.Height <= 0)
             {
                 return; // not seen: nothing to trip on
             }
 
-            bool popup = (element.Flags & ElementFlags.Popup) != 0;
-            if (popup)
+            Surroundings here = around with { Opacity = opacity };
+            if ((element.Flags & ElementFlags.Popup) != 0)
             {
-                clip = -1;
-                clipBounds = window;
-                visible = window; // over everything, out of its owner's clip
+                // Over everything, out of its owner's clip.
+                here = here with { Clip = -1, ClipBounds = window, Visible = window };
             }
 
-            // Content past the box that clips it, or past the window with nothing to scroll it there. A box that
-            // runs over with nothing in it to read or use (a glow, empty space) is fine. Role.Decoration only hides an
-            // element from a screen reader: what it shows is checked like anything else. A child of something already
-            // reported is part of the same problem.
-            if (!reported && element.Id != 0 && (element.Flags & ElementFlags.Inert) == 0)
+            if (!here.Reported && Overflows(in element, in here))
             {
-                float over = OverflowingContent(tree, element, clipBounds);
-                if (over > 1)
-                {
-                    reported = true;
-                    if (clip < 0)
-                    {
-                        problems.Add(Problem(
-                            tree,
-                            element,
-                            "off-window",
-                            $"runs {over:0} px past the window's edge.",
-                            "let it shrink or wrap (Grow(), Width(Length.Fill()), Wrap()), "
-                                + "or put it in a Scroll() area."));
-                    }
-                    else if (tree.TryInspect(clip, out ElementInfo box))
-                    {
-                        problems.Add(Problem(
-                            tree,
-                            element,
-                            "cut-off",
-                            $"is cut off by {ElementInspection.Describe(in box)}{At(box)} by {over:0} px.",
-                            "make the box big enough, let it scroll (Scroll(), or ScrollsItself() where the page "
-                                + "moves its content), or let the content shrink or wrap."));
-                    }
-                }
+                here = here with { Reported = true };
             }
 
-            ColorF behind = background;
-            // A ring draws only along its edge: what's inside it is on what's behind it.
-            bool ring = element.Paint.Gradient == GradientKind.Ring;
-            if (element.Paint.Gradient != GradientKind.None && !ring)
-            {
-                background = ColorF.Over(background, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
-                ColorF farEnd = element.Paint.GradientTo with { A = element.Paint.GradientTo.A * opacity };
-                background2 = ColorF.Over(background2, farEnd);
-            }
-            else if (element.Paint.Fill.A > 0 && !ring)
-            {
-                background = ColorF.Over(background, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
-                background2 = ColorF.Over(background2, element.Paint.Fill with { A = element.Paint.Fill.A * opacity });
-            }
-
+            ColorF behind = here.Background;
+            here = WithFill(in element, here);
             if (element.Id != 0)
             {
-                Children(element, behind, background);
+                Children(element, behind, here.Background);
             }
 
             bool disabled = (element.Flags & ElementFlags.Disabled) != 0;
             if ((element.Flags & ElementFlags.Text) != 0 && element.Text is { Length: > 0 } && !IsEditor(element.Role))
             {
-                Edges pad = element.Layout.Padding;
-                float innerWidth = element.LayoutBounds.Width - pad.Left - pad.Right;
-                float innerHeight = element.LayoutBounds.Height - pad.Top - pad.Bottom;
-                bool wide = element.TextWidth > innerWidth + 1 && (element.Flags & ElementFlags.Ellipsis) == 0;
-                bool tall = element.TextHeight > innerHeight + 1;
-                if (wide || tall)
-                {
-                    string message = wide
-                        ? $"is {element.TextWidth:0} px wide in a {innerWidth:0} px box."
-                        : $"is {element.TextHeight:0} px tall in a {innerHeight:0} px box.";
-                    string fix = wide
-                        ? "let it wrap (Wrap()), end in … (Ellipsis()), or give it room (Grow(), a wider Width())."
-                        : "let its box grow to fit it (no fixed Height()), or make the text shorter or smaller.";
-                    problems.Add(Problem(tree, element, "text-fit", message, fix));
-                }
-                // Fits only by ending in … after a letter or two, or by wrapping a word to a line: squeezed by its
-                // neighbours rather than laid out for. Short labels ("OK", "3") are left alone.
-                else if (element.Text.Length > 3
-                    && element.FontSize > 0
-                    && innerWidth < element.FontSize * 2.5f
-                    && (((element.Flags & ElementFlags.Ellipsis) != 0 && element.TextWidth > innerWidth + 1)
-                        || element.TextHeight > element.FontSize * 2.6f))
-                {
-                    string how = (element.Flags & ElementFlags.Ellipsis) != 0
-                        ? ", ending in … after a letter or two"
-                        : ", a word or two a line";
-                    problems.Add(Problem(
-                        tree,
-                        element,
-                        "squeezed",
-                        $"is squeezed into a {innerWidth:0} px wide box{how}.",
-                        "give it room: a Width() or MinWidth() on it or its column, Grow() on it, "
-                            + "or less beside it at this size."));
-                }
-
+                CheckTextFits(in element);
                 if (!disabled && element.Paint.TextColor.A > 0)
                 {
-                    ColorF ink = element.Paint.TextColor with { A = element.Paint.TextColor.A * opacity };
-                    ColorF shown = ColorF.Over(background, ink);
-                    ColorF shown2 = ColorF.Over(background2, ink);
-                    double ratio = shown.Contrast(background);
-                    double ratio2 = shown2.Contrast(background2);
-                    ColorF under = ratio2 < ratio ? background2 : background;
-                    ratio = Math.Min(ratio, ratio2);
-                    double need = element.FontSize >= 24 ? 3 : 4.5;
-                    if (ratio < need - 0.05)
-                    {
-                        string where = background2 != background ? ", where its gradient is lightest or darkest" : "";
-                        problems.Add(Problem(
-                            tree,
-                            element,
-                            "contrast",
-                            $"is {ratio:0.0}:1 against what's behind it, under {need}:1 "
-                                + $"({element.Paint.TextColor} on {under with { A = 1 }}{where}).",
-                            "use the theme's Text or MutedText colour, or a darker or lighter one."));
-                    }
+                    CheckTextContrast(in element, in here);
                 }
             }
 
-            // An icon is drawn in its text colour: one that doesn't stand out 3:1 from what's behind it (WCAG's
-            // non-text contrast) is hard to see, and one with no colour at all isn't drawn.
             // Left out: a hover-only icon, which sits on a hover fill, and a control's own parts (a checkbox's mark is
             // clear until checked), which the app didn't describe.
             if ((element.Flags & ElementFlags.Icon) != 0
@@ -508,46 +410,206 @@ public static class ElementChecks
                 && (element.Flags & ElementFlags.ShowOnHover) == 0
                 && element.SourceFile != null)
             {
-                ColorF ink = element.Paint.TextColor with { A = element.Paint.TextColor.A * opacity };
-                ColorF shown = ColorF.Over(background, ink);
-                ColorF shown2 = ColorF.Over(background2, ink);
-                double ratio = Math.Min(shown.Contrast(background), shown2.Contrast(background2));
-                if (element.Paint.TextColor.A < 0.01f)
-                {
-                    problems.Add(Problem(
-                        tree,
-                        element,
-                        "contrast",
-                        "has no colour, so it draws nothing.",
-                        "give it one: .TextColor(t.Text) or t.MutedText "
-                            + "(an icon inside a Button takes the button's)."));
-                }
-                // A decoration (itself or the tile it sits on) says nothing a person needs, which WCAG exempts.
-                else if (ratio < 2.95 && !InDecoration(tree, in element))
-                {
-                    ColorF under = shown2.Contrast(background2) < shown.Contrast(background) ? background2 : background;
-                    problems.Add(Problem(
-                        tree,
-                        element,
-                        "contrast",
-                        $"is {ratio:0.0}:1 against what's behind it, under 3:1 for an icon "
-                            + $"({element.Paint.TextColor} on {under with { A = 1 }}).",
-                        "use the theme's Text or MutedText colour, or a darker or lighter one."));
-                }
+                CheckIconContrast(in element, in here);
             }
 
             // A target is where it can be hit: what a scroller or a clipping box hides of it can't be.
-            RectF hit = Intersect(visible, element.Bounds);
+            RectF hit = Intersect(here.Visible, element.Bounds);
             if (!disabled && IsTarget(element) && hit.Width > 0 && hit.Height > 0)
             {
                 Targets.Add((element.Id, element.Bounds, hit));
             }
 
+            VisitChildrenNext(in element, in here);
+        }
+
+        // Content past the box that clips it, or past the window with nothing to scroll it there. A box that runs over
+        // with nothing in it to read or use (a glow, empty space) is fine. Role.Decoration only hides an element from a
+        // screen reader: what it shows is checked like anything else. Whether it was reported: a child of something
+        // reported is part of the same problem.
+        private bool Overflows(in ElementInfo element, in Surroundings here)
+        {
+            if (element.Id == 0 || (element.Flags & ElementFlags.Inert) != 0)
+            {
+                return false;
+            }
+
+            float over = OverflowingContent(tree, element, here.ClipBounds);
+            bool overflows = over > 1;
+            if (!overflows)
+            {
+                return false;
+            }
+
+            if (here.Clip < 0)
+            {
+                problems.Add(Problem(
+                    tree,
+                    element,
+                    "off-window",
+                    $"runs {over:0} px past the window's edge.",
+                    "let it shrink or wrap (Grow(), Width(Length.Fill()), Wrap()), or put it in a Scroll() area."));
+            }
+            else if (tree.TryInspect(here.Clip, out ElementInfo box))
+            {
+                problems.Add(Problem(
+                    tree,
+                    element,
+                    "cut-off",
+                    $"is cut off by {ElementInspection.Describe(in box)}{At(box)} by {over:0} px.",
+                    "make the box big enough, let it scroll (Scroll(), or ScrollsItself() where the page "
+                        + "moves its content), or let the content shrink or wrap."));
+            }
+
+            return true;
+        }
+
+        // What is behind the element's content once its own fill or gradient is laid on what is behind it. A ring
+        // draws only along its edge: what's inside it is on what's behind it.
+        private static Surroundings WithFill(in ElementInfo element, Surroundings here)
+        {
+            PaintStyle paint = element.Paint;
+            if (paint.Gradient == GradientKind.Ring)
+            {
+                return here;
+            }
+
+            ColorF fill = paint.Fill with { A = paint.Fill.A * here.Opacity };
+            if (paint.Gradient != GradientKind.None)
+            {
+                ColorF farEnd = paint.GradientTo with { A = paint.GradientTo.A * here.Opacity };
+                return here with
+                {
+                    Background = ColorF.Over(here.Background, fill),
+                    Background2 = ColorF.Over(here.Background2, farEnd),
+                };
+            }
+
+            if (paint.Fill.A > 0)
+            {
+                return here with
+                {
+                    Background = ColorF.Over(here.Background, fill),
+                    Background2 = ColorF.Over(here.Background2, fill),
+                };
+            }
+
+            return here;
+        }
+
+        // Text past its box, or fitting only by being squeezed: ending in … after a letter or two, or wrapping a word
+        // to a line, laid out for by its neighbours rather than for itself. Short labels ("OK", "3") are left alone.
+        private void CheckTextFits(in ElementInfo element)
+        {
+            Edges pad = element.Layout.Padding;
+            float innerWidth = element.LayoutBounds.Width - pad.Left - pad.Right;
+            float innerHeight = element.LayoutBounds.Height - pad.Top - pad.Bottom;
+            bool ellipsis = (element.Flags & ElementFlags.Ellipsis) != 0;
+            bool wide = element.TextWidth > innerWidth + 1 && !ellipsis;
+            bool tall = element.TextHeight > innerHeight + 1;
+            if (wide || tall)
+            {
+                string message = wide
+                    ? $"is {element.TextWidth:0} px wide in a {innerWidth:0} px box."
+                    : $"is {element.TextHeight:0} px tall in a {innerHeight:0} px box.";
+                string fix = wide
+                    ? "let it wrap (Wrap()), end in … (Ellipsis()), or give it room (Grow(), a wider Width())."
+                    : "let its box grow to fit it (no fixed Height()), or make the text shorter or smaller.";
+                problems.Add(Problem(tree, element, "text-fit", message, fix));
+                return;
+            }
+
+            bool cutShort = ellipsis && element.TextWidth > innerWidth + 1;
+            bool wordALine = element.TextHeight > element.FontSize * 2.6f;
+            if (element.Text!.Length > 3
+                && element.FontSize > 0
+                && innerWidth < element.FontSize * 2.5f
+                && (cutShort || wordALine))
+            {
+                string how = ellipsis ? ", ending in … after a letter or two" : ", a word or two a line";
+                problems.Add(Problem(
+                    tree,
+                    element,
+                    "squeezed",
+                    $"is squeezed into a {innerWidth:0} px wide box{how}.",
+                    "give it room: a Width() or MinWidth() on it or its column, Grow() on it, "
+                        + "or less beside it at this size."));
+            }
+        }
+
+        // Text under 4.5:1 against what's behind it, 3:1 when large, at whichever end of a gradient is worse.
+        private void CheckTextContrast(in ElementInfo element, in Surroundings here)
+        {
+            ColorF ink = element.Paint.TextColor with { A = element.Paint.TextColor.A * here.Opacity };
+            double ratio = ColorF.Over(here.Background, ink).Contrast(here.Background);
+            double ratio2 = ColorF.Over(here.Background2, ink).Contrast(here.Background2);
+            ColorF under = ratio2 < ratio ? here.Background2 : here.Background;
+            ratio = Math.Min(ratio, ratio2);
+            double need = element.FontSize >= 24 ? 3 : 4.5;
+            bool tooFaint = ratio < need - 0.05;
+            if (!tooFaint)
+            {
+                return;
+            }
+
+            string where = here.Background2 != here.Background ? ", where its gradient is lightest or darkest" : "";
+            problems.Add(Problem(
+                tree,
+                element,
+                "contrast",
+                $"is {ratio:0.0}:1 against what's behind it, under {need}:1 "
+                    + $"({element.Paint.TextColor} on {under with { A = 1 }}{where}).",
+                "use the theme's Text or MutedText colour, or a darker or lighter one."));
+        }
+
+        // An icon is drawn in its text colour: one that doesn't stand out 3:1 from what's behind it (WCAG's non-text
+        // contrast) is hard to see, and one with no colour at all isn't drawn.
+        private void CheckIconContrast(in ElementInfo element, in Surroundings here)
+        {
+            if (element.Paint.TextColor.A < 0.01f)
+            {
+                problems.Add(Problem(
+                    tree,
+                    element,
+                    "contrast",
+                    "has no colour, so it draws nothing.",
+                    "give it one: .TextColor(t.Text) or t.MutedText (an icon inside a Button takes the button's)."));
+                return;
+            }
+
+            ColorF ink = element.Paint.TextColor with { A = element.Paint.TextColor.A * here.Opacity };
+            double ratio1 = ColorF.Over(here.Background, ink).Contrast(here.Background);
+            double ratio2 = ColorF.Over(here.Background2, ink).Contrast(here.Background2);
+            double ratio = Math.Min(ratio1, ratio2);
+            // A decoration (itself or the tile it sits on) says nothing a person needs, which WCAG exempts.
+            bool tooFaint = ratio < 2.95 && !InDecoration(tree, in element);
+            if (!tooFaint)
+            {
+                return;
+            }
+
+            ColorF under = ratio2 < ratio1 ? here.Background2 : here.Background;
+            problems.Add(Problem(
+                tree,
+                element,
+                "contrast",
+                $"is {ratio:0.0}:1 against what's behind it, under 3:1 for an icon "
+                    + $"({element.Paint.TextColor} on {under with { A = 1 }}).",
+                "use the theme's Text or MutedText colour, or a darker or lighter one."));
+        }
+
+        // The element's children, to be looked at next in the order they're described, each with what clips it and
+        // what is behind it. A scroller's content may run past it: that's what scrolling is for, so nothing inside it
+        // is cut off by it.
+        private void VisitChildrenNext(in ElementInfo element, in Surroundings here)
+        {
             bool clips = (element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0;
-            // A scroller's content may run past it: that's what scrolling is for. Nothing inside it is cut off by it.
-            int childClip = clips ? element.Id : clip;
-            RectF childBounds = clips ? Intersect(clipBounds, element.Bounds) : clipBounds;
             bool scrolls = (element.Flags & ElementFlags.Scrolls) != 0;
+            int childClip = clips ? element.Id : here.Clip;
+            RectF childBounds = clips ? Intersect(here.ClipBounds, element.Bounds) : here.ClipBounds;
+            ScrollMode axes = element.Layout.Scroll | element.Layout.ScrollsItself;
+            RectF childClipBounds = scrolls ? ScrollingClip(axes, childBounds) : childBounds;
+            RectF childVisible = clips ? Intersect(here.Visible, element.Bounds) : here.Visible;
             int first = _left.Count;
             for (int childId = tree.InspectFirstChild(element.Id);
                 childId >= 0;
@@ -558,18 +620,15 @@ public static class ElementChecks
                     continue;
                 }
 
-                ColorF under = background;
-                ColorF under2 = background2;
+                ColorF under = here.Background;
+                ColorF under2 = here.Background2;
                 if (child.Layout.Absolute)
                 {
-                    SiblingsUnder(element.Id, childId, child.Bounds, opacity, ref under, ref under2);
+                    SiblingsUnder(element.Id, childId, child.Bounds, here.Opacity, ref under, ref under2);
                 }
 
-                ScrollMode axes = element.Layout.Scroll | element.Layout.ScrollsItself;
-                RectF childClipBounds = scrolls ? ScrollingClip(axes, childBounds) : childBounds;
-                RectF childVisible = clips ? Intersect(visible, element.Bounds) : visible;
                 _left.Add(new Surroundings(
-                    childId, childClip, childClipBounds, childVisible, under, under2, opacity, reported));
+                    childId, childClip, childClipBounds, childVisible, under, under2, here.Opacity, here.Reported));
             }
 
             _left.Reverse(first, _left.Count - first);

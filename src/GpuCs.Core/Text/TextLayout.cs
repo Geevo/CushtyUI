@@ -786,45 +786,8 @@ public sealed class TextLayout
     // glyph range differs from the line previously stored at this index.
     private bool EmitLine(int start, int end, int paragraphCharStart, bool rtl)
     {
-        float top = _nextTop, height, y;
-        if (_runCount > 0)
-        {
-            (height, y) = RichLineMetrics(start, end, paragraphCharStart, top);
-        }
-        else if (Style.LineHeight > 0)
-        {
-            height = LineHeight;
-            y = top + _baseline;
-        }
-        else
-        {
-            float ascent = _slotAscent[0], descent = _slotDescent[0];
-            if (_slotCount > 1)
-            {
-                for (int i = start; i < end; i++)
-                {
-                    int font = GlyphIds.Font(_shaped[i].Glyph, Style.Font).Value;
-                    if (font == _slotFont[0])
-                    {
-                        continue;
-                    }
-
-                    for (int slot = 1; slot < _slotCount; slot++)
-                    {
-                        if (_slotFont[slot] == font)
-                        {
-                            ascent = MathF.Max(ascent, _slotAscent[slot]);
-                            descent = MathF.Max(descent, _slotDescent[slot]);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            height = ascent + descent + _lineGap;
-            y = top + ascent + _lineGap * 0.5f;
-        }
-
+        float top = _nextTop;
+        (float height, float y) = LineMetrics(start, end, paragraphCharStart, top);
         _nextTop = top + height;
         int visibleEnd = VisibleEnd(start, end);
         int visible = visibleEnd - start;
@@ -834,15 +797,117 @@ public sealed class TextLayout
             Array.Resize(ref _glyphs, GrowTo(_glyphs.Length, GlyphCount + end - start));
         }
 
+        int first = GlyphCount;
+        VisualOrder(start, visible);
+
+        // Trailing spaces sit past the line's end: right of it, or left of it in a right-to-left paragraph.
+        // They come first in a right-to-left line so glyphs stay sorted by x.
+        byte paraLevel = rtl ? (byte)1 : (byte)0;
+        if (rtl)
+        {
+            float x = 0;
+            for (int i = end - 1; i >= visibleEnd; i--)
+            {
+                x -= _shaped[i].Advance;
+            }
+
+            for (int i = end - 1; i >= visibleEnd; i--)
+            {
+                AddGlyph(in _shaped[i], x, y, paraLevel);
+                x += _shaped[i].Advance;
+            }
+        }
+
+        float pen = 0;
+        for (int j = 0; j < visible; j++)
+        {
+            ref ShapedGlyph glyph = ref _shaped[_order[j]];
+            AddGlyph(in glyph, pen + glyph.OffsetX, y, glyph.Level);
+            pen += glyph.Advance;
+        }
+
+        float width = pen;
+        if (!rtl)
+        {
+            for (int i = visibleEnd; i < end; i++)
+            {
+                AddGlyph(in _shaped[i], pen, y, paraLevel);
+                pen += _shaped[i].Advance;
+            }
+        }
+
+        if (LineCount == _lines.Length)
+        {
+            Array.Resize(ref _lines, _lines.Length * 2);
+        }
+
+        ref TextLine line = ref _lines[LineCount++];
+        bool changed = line.Start != first || line.Count != end - start;
+        line = new TextLine
+        {
+            Start = first,
+            Count = end - start,
+            Width = width,
+            CharStart = start < end ? _shaped[start].Cluster : paragraphCharStart,
+            Rtl = rtl,
+            Top = top,
+            Height = height,
+            Baseline = y
+        };
+        Width = MathF.Max(Width, width);
+        return changed;
+    }
+
+    // A line's height and its baseline's y: from its runs' fonts in rich text, the style's line height when it gives
+    // one, or else the fonts its glyphs are drawn from, a fallback's ascent and descent counting where it is used.
+    private (float Height, float Baseline) LineMetrics(int start, int end, int paragraphCharStart, float top)
+    {
+        if (_runCount > 0)
+        {
+            return RichLineMetrics(start, end, paragraphCharStart, top);
+        }
+
+        if (Style.LineHeight > 0)
+        {
+            return (LineHeight, top + _baseline);
+        }
+
+        float ascent = _slotAscent[0], descent = _slotDescent[0];
+        if (_slotCount > 1)
+        {
+            for (int i = start; i < end; i++)
+            {
+                int font = GlyphIds.Font(_shaped[i].Glyph, Style.Font).Value;
+                if (font == _slotFont[0])
+                {
+                    continue;
+                }
+
+                for (int slot = 1; slot < _slotCount; slot++)
+                {
+                    if (_slotFont[slot] == font)
+                    {
+                        ascent = MathF.Max(ascent, _slotAscent[slot]);
+                        descent = MathF.Max(descent, _slotDescent[slot]);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return (ascent + descent + _lineGap, top + ascent + _lineGap * 0.5f);
+    }
+
+    // The line's visible glyphs in the order they are drawn, left to right, into _order. Rule L2: from the highest
+    // level down to the lowest odd level, reverse every run at that level or higher. Trailing spaces take the
+    // paragraph's level (rule L1) and are placed by EmitLine.
+    private void VisualOrder(int start, int visible)
+    {
         if (_order.Length < visible)
         {
             _order = new int[GrowTo(_order.Length, visible)];
         }
 
-        int first = GlyphCount;
-
-        // Rule L2: from the highest level down to the lowest odd level, reverse every run at that level
-        // or higher. Trailing spaces take the paragraph's level (rule L1) and are handled below.
         byte max = 0, min = byte.MaxValue;
         for (int j = 0; j < visible; j++)
         {
@@ -879,89 +944,20 @@ public sealed class TextLayout
                 j = runEnd;
             }
         }
+    }
 
-        // Trailing spaces sit past the line's end: right of it, or left of it in a right-to-left paragraph.
-        // They come first in a right-to-left line so glyphs stay sorted by x.
-        byte paraLevel = rtl ? (byte)1 : (byte)0;
-        if (rtl)
+    // A shaped glyph laid out at x on the line whose baseline is at y, raised as its text's rise says.
+    private void AddGlyph(in ShapedGlyph glyph, float x, float y, byte level)
+    {
+        _glyphs[GlyphCount++] = new LayoutGlyph
         {
-            float x = 0;
-            for (int i = end - 1; i >= visibleEnd; i--)
-            {
-                x -= _shaped[i].Advance;
-            }
-
-            for (int i = end - 1; i >= visibleEnd; i--)
-            {
-                ref ShapedGlyph glyph = ref _shaped[i];
-                _glyphs[GlyphCount++] = new LayoutGlyph
-                {
-                    Glyph = glyph.Glyph,
-                    X = x,
-                    Y = y + glyph.Y - RiseAt(glyph.Cluster),
-                    Advance = glyph.Advance,
-                    Cluster = glyph.Cluster,
-                    Level = paraLevel
-                };
-                x += glyph.Advance;
-            }
-        }
-
-        float pen = 0;
-        for (int j = 0; j < visible; j++)
-        {
-            ref ShapedGlyph glyph = ref _shaped[_order[j]];
-            _glyphs[GlyphCount++] = new LayoutGlyph
-            {
-                Glyph = glyph.Glyph,
-                X = pen + glyph.OffsetX,
-                Y = y + glyph.Y - RiseAt(glyph.Cluster),
-                Advance = glyph.Advance,
-                Cluster = glyph.Cluster,
-                Level = glyph.Level
-            };
-            pen += glyph.Advance;
-        }
-
-        float width = pen;
-        if (!rtl)
-        {
-            for (int i = visibleEnd; i < end; i++)
-            {
-                ref ShapedGlyph glyph = ref _shaped[i];
-                _glyphs[GlyphCount++] = new LayoutGlyph
-                {
-                    Glyph = glyph.Glyph,
-                    X = pen,
-                    Y = y + glyph.Y - RiseAt(glyph.Cluster),
-                    Advance = glyph.Advance,
-                    Cluster = glyph.Cluster,
-                    Level = paraLevel
-                };
-                pen += glyph.Advance;
-            }
-        }
-
-        if (LineCount == _lines.Length)
-        {
-            Array.Resize(ref _lines, _lines.Length * 2);
-        }
-
-        ref TextLine line = ref _lines[LineCount++];
-        bool changed = line.Start != first || line.Count != end - start;
-        line = new TextLine
-        {
-            Start = first,
-            Count = end - start,
-            Width = width,
-            CharStart = start < end ? _shaped[start].Cluster : paragraphCharStart,
-            Rtl = rtl,
-            Top = top,
-            Height = height,
-            Baseline = y
+            Glyph = glyph.Glyph,
+            X = x,
+            Y = y + glyph.Y - RiseAt(glyph.Cluster),
+            Advance = glyph.Advance,
+            Cluster = glyph.Cluster,
+            Level = level
         };
-        Width = MathF.Max(Width, width);
-        return changed;
     }
 
     // Height and baseline of a line of rich text: every run on it shares one baseline, and the line is as tall as

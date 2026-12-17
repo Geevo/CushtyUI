@@ -1864,6 +1864,54 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
         RenderStats.RenderCount++;
         _invalid = false;
+        TakeWindowState(ui);
+        long elementsBefore = Tree.ElementsMadeOrRemoved;
+        DescribeAndUpdate(ui, animate);
+        if (_ui.CustomFrame && OperatingSystem.IsWindows())
+        {
+            ShowMaximizeButton(ui);
+        }
+
+        ui.ShowTitle(_ui.WindowTitleText);
+        RunRequests(ui);
+        for (int pass = 0; pass < 2 && Tree.VirtualWindowsStale; pass++)
+        {
+            // A row revealed out of the part of a long document laid out: the rows round it are described now.
+            _ui.Reset(ui.Width, ui.Height);
+            _ui.Now = ui.Now;
+            TimedRender();
+            Tree.Update(_ui, ui.Now, animate);
+        }
+
+        AfterUpdate(ui);
+        if (RebuildOwed(ui, animate))
+        {
+            return;
+        }
+
+        // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
+        // event's own sync ran before it, so another move would be needed to show it. An element it put under the
+        // pointer in another's place is hit tested only once it's shown: the presentation event after the next
+        // present takes hover and the cursor again. Only when it made or removed elements, as a render that changes
+        // nothing does no more each time it's woken, and not in a drag, which tracks its target on each present
+        // itself and renders as it does: woken after each, either would never stop.
+        if (_pointerInside)
+        {
+            SyncCursor(ui, _pointerX, _pointerY);
+            if (!Tree.DragActive && Tree.ElementsMadeOrRemoved != elementsBefore)
+            {
+                ui.WakeAfterNextPresent();
+            }
+        }
+
+        RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        RenderStats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+        RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;
+    }
+
+    // What the page is described against: the theme, the text size and the window's frame and state.
+    private void TakeWindowState(UiContext ui)
+    {
         Theme theme = _theme.Resolve(ui.SystemTheme);
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
         {
@@ -1880,12 +1928,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _ui.WindowCapabilities = ui.WindowCapabilities;
         _ui.FrameStyle = ui.FrameStyle;
         _ui.AppIcon = ui.AppIcon;
-        // A pass can leave a virtualised list needing other rows (first layout, a resize), or a container asked
-        // Below laid out across the width it answered for: describe again. Twice is enough: the second pass is laid
-        // out at the sizes the first one settled.
-        // One more drops a tooltip whose element this render removed.
+    }
+
+    // The page described and the tree updated from it. A pass can leave a virtualised list needing other rows (first
+    // layout, a resize), or a container asked Below laid out across the width it answered for: describe again. Twice
+    // is enough: the second pass is laid out at the sizes the first one settled. One more drops a tooltip whose
+    // element this render removed.
+    private void DescribeAndUpdate(UiContext ui, bool animate)
+    {
         int windowPasses = 0;
-        long elementsBefore = Tree.ElementsMadeOrRemoved;
         for (int pass = 0; pass < 3; pass++)
         {
             _ui.Reset(ui.Width, ui.Height);
@@ -1905,25 +1956,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             }
 
             Tree.Update(_ui, ui.Now, animate);
-            if (RenderStats.TooltipShownFor > 0 && Tree.TooltipOwnerVisualId != RenderStats.TooltipShownFor)
+            if (TooltipChanged())
             {
-                RenderStats.TooltipShownFor = -1;
-                _tooltipText = null;
-                _tooltipImage = null;
-                continue;
-            }
-
-            // The owner's tooltip says or shows something else now, or nothing: the bubble was described with the old.
-            if (RenderStats.TooltipShownFor > 0
-                && (Tree.TooltipText != _tooltipText || Tree.TooltipImage != _tooltipImage))
-            {
-                _tooltipText = Tree.TooltipText;
-                _tooltipImage = Tree.TooltipImage;
-                if (_tooltipText == null && _tooltipImage == null)
-                {
-                    RenderStats.TooltipShownFor = -1;
-                }
-
                 continue;
             }
 
@@ -1948,30 +1982,55 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 break;
             }
         }
+    }
 
-        if (_ui.CustomFrame && OperatingSystem.IsWindows())
+    // Whether the tooltip shown was described as it no longer is: its element gone, or what it says or shows changed.
+    private bool TooltipChanged()
+    {
+        if (RenderStats.TooltipShownFor <= 0)
         {
-            // Windows 11's snap layouts show over the window's maximise button, which only the app knows the place of.
-            RectF button = Tree.TryGetWindowPartRect(WindowPart.Maximize, out RectF rect) ? rect : default;
-            if (button != _maximizeButton || ui.Scale != _maximizeScale)
-            {
-                _maximizeButton = button;
-                _maximizeScale = ui.Scale;
-                ui.WindowControls?.SetMaximizeButton(button);
-            }
+            return false;
         }
 
-        ui.ShowTitle(_ui.WindowTitleText);
-        RunRequests(ui);
-        for (int pass = 0; pass < 2 && Tree.VirtualWindowsStale; pass++)
+        if (Tree.TooltipOwnerVisualId != RenderStats.TooltipShownFor)
         {
-            // A row revealed out of the part of a long document laid out: the rows round it are described now.
-            _ui.Reset(ui.Width, ui.Height);
-            _ui.Now = ui.Now;
-            TimedRender();
-            Tree.Update(_ui, ui.Now, animate);
+            RenderStats.TooltipShownFor = -1;
+            _tooltipText = null;
+            _tooltipImage = null;
+            return true;
         }
 
+        if (Tree.TooltipText == _tooltipText && Tree.TooltipImage == _tooltipImage)
+        {
+            return false;
+        }
+
+        _tooltipText = Tree.TooltipText;
+        _tooltipImage = Tree.TooltipImage;
+        if (_tooltipText == null && _tooltipImage == null)
+        {
+            RenderStats.TooltipShownFor = -1;
+        }
+
+        return true;
+    }
+
+    // Windows 11's snap layouts show over the window's maximise button, which only the app knows the place of.
+    private void ShowMaximizeButton(UiContext ui)
+    {
+        RectF button = Tree.TryGetWindowPartRect(WindowPart.Maximize, out RectF rect) ? rect : default;
+        if (button != _maximizeButton || ui.Scale != _maximizeScale)
+        {
+            _maximizeButton = button;
+            _maximizeScale = ui.Scale;
+            ui.WindowControls?.SetMaximizeButton(button);
+        }
+    }
+
+    // What follows an update: the timers it asked for, the next frame, the inspector, a scrollbar drag's offset and a
+    // held drag given up.
+    private void AfterUpdate(UiContext ui)
+    {
         TakeTimers();
         // A render that asked for the next frame is made again once this one's frame is under way, not as soon as it
         // is done: made at once, they came as fast as the app's thread could make them, frames no one saw, a whole
@@ -1988,6 +2047,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _inspector.TargetChanged(ui.Now);
             ui.WakeWindows();
         }
+
         // Rows were just described for the drag's recorded offset: the offset must go in the same batch,
         // or a frame could show these rows at the old offset.
         if (Tree.ScrollbarDragPending)
@@ -1996,44 +2056,33 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Tree.FlushScrollbarDrag(ui.Now);
             _pacedInputStamp = 0; // sent within this rebuild's own input, if any
         }
+
         // The held OnDrag element went: its cancelled release is owed, and a move not yet delivered would come after.
         if (Tree.TakeHeldGivenUp())
         {
             _slidePending = false;
         }
+    }
 
+    // Whether the page was described again, as the update left a message or a render owed.
+    private bool RebuildOwed(UiContext ui, bool animate)
+    {
         // The render moved focus off a field (its popup closed): what that read back goes in now.
         if (Tree.TryTakeMessage(out TMsg owed))
         {
             Dispatch(ui, owed);
             TakeTreeMessages(ui);
             RebuildAgain(ui, animate);
-            return;
+            return true;
         }
+
         // The tree's own state changed with the update (a control asked to be described again).
         if (Tree.TakeRenderRequest())
         {
             RebuildAgain(ui, animate);
-            return;
+            return true;
         }
 
-        // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
-        // event's own sync ran before it, so another move would be needed to show it. An element it put under the
-        // pointer in another's place is hit tested only once it's shown: the presentation event after the next
-        // present takes hover and the cursor again. Only when it made or removed elements, as a render that changes
-        // nothing does no more each time it's woken, and not in a drag, which tracks its target on each present
-        // itself and renders as it does: woken after each, either would never stop.
-        if (_pointerInside)
-        {
-            SyncCursor(ui, _pointerX, _pointerY);
-            if (!Tree.DragActive && Tree.ElementsMadeOrRemoved != elementsBefore)
-            {
-                ui.WakeAfterNextPresent();
-            }
-        }
-
-        RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        RenderStats.LastUpdateAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
-        RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;
+        return false;
     }
 }
