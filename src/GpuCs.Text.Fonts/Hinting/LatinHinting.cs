@@ -182,41 +182,38 @@ internal sealed partial class LatinMetrics
     /// af_latin_hints_compute_segments: runs of points along the dimension's major direction, each with its
     /// position across it (u) and extent along it (v), in font units.
     /// </summary>
+    /// <remarks>
+    /// FreeType copies each point's font units into u and v first; here they are read in place, by a pass compiled
+    /// for each dimension.
+    /// </remarks>
     internal static void ComputeSegments(GlyphHints hints, int dimension, int unitsPerEm)
     {
-        AxisHints axis = hints.Axis[dimension];
-        HintPoint[] points = hints.Points;
-        int flatThreshold = unitsPerEm / 14;
-        int majorDirection = FixedMath.Abs(axis.MajorDir);
-        axis.SegmentCount = 0;
-        Span<HintPoint> used = points.AsSpan(0, hints.PointCount);
         if (dimension == GlyphHints.Horizontal)
         {
-            foreach (ref HintPoint point in used)
-            {
-                point.ScratchU = point.Fx;
-                point.ScratchV = point.Fy;
-            }
+            ComputeSegments<HorizontalDimension>(hints, hints.Axis[dimension], unitsPerEm);
         }
         else
         {
-            foreach (ref HintPoint point in used)
-            {
-                point.ScratchU = point.Fy;
-                point.ScratchV = point.Fx;
-            }
+            ComputeSegments<VerticalDimension>(hints, hints.Axis[dimension], unitsPerEm);
         }
+    }
 
+    private static void ComputeSegments<TDimension>(GlyphHints hints, AxisHints axis, int unitsPerEm)
+        where TDimension : struct, IHintDimension
+    {
+        int flatThreshold = unitsPerEm / 14;
+        int majorDirection = FixedMath.Abs(axis.MajorDir);
+        axis.SegmentCount = 0;
         foreach (int contourFirst in hints.Contours.AsSpan(0, hints.ContourCount))
         {
-            if (!ComputeContourSegments(hints, axis, contourFirst, majorDirection, flatThreshold))
+            if (!ComputeContourSegments<TDimension>(hints, axis, contourFirst, majorDirection, flatThreshold))
             {
                 axis.SegmentCount = 0;
                 return;
             }
         }
 
-        ExtendSegmentHeights(axis, points);
+        ExtendSegmentHeights<TDimension>(axis, hints.Points);
     }
 
     /// <summary>
@@ -263,12 +260,13 @@ internal sealed partial class LatinMetrics
     /// The current run's bounds are locals, which stay in registers, and are put in a SegmentBounds only when the
     /// run ends.
     /// </remarks>
-    private static bool ComputeContourSegments(
+    private static bool ComputeContourSegments<TDimension>(
         GlyphHints hints,
         AxisHints axis,
         int contourFirst,
         int majorDirection,
         int flatThreshold)
+        where TDimension : struct, IHintDimension
     {
         HintPoint[] pointArray = hints.Points;
         Span<HintPoint> points = pointArray;
@@ -339,9 +337,8 @@ internal sealed partial class LatinMetrics
                 previousSegment = segment - 1;
             }
 
-            // Here u and v are the point's font units, which fit an int.
-            int position = (int)current.ScratchU;
-            int coordinate = (int)current.ScratchV;
+            int position = TDimension.Across(current);
+            int coordinate = TDimension.Along(current);
             if (point == current.Prev)
             {
                 // A contour of one point, with no direction in or out.
@@ -382,7 +379,7 @@ internal sealed partial class LatinMetrics
                 point = current.Next;
                 current = ref points[point];
                 flags = current.Flags;
-                position = (int)current.ScratchU;
+                position = TDimension.Across(current);
                 if (position < minPos)
                 {
                     minPos = position;
@@ -393,7 +390,7 @@ internal sealed partial class LatinMetrics
                     maxPos = position;
                 }
 
-                coordinate = (int)current.ScratchV;
+                coordinate = TDimension.Along(current);
                 if (coordinate < minCoord)
                 {
                     minCoord = coordinate;
@@ -564,16 +561,17 @@ internal sealed partial class LatinMetrics
     /// to 0, so nothing branches: half of each overshoot, 0 where there is none, which FreeType adds one at a time
     /// and a short's wrap makes the same.
     /// </remarks>
-    private static void ExtendSegmentHeights(AxisHints axis, HintPoint[] points)
+    private static void ExtendSegmentHeights<TDimension>(AxisHints axis, HintPoint[] points)
+        where TDimension : struct, IHintDimension
     {
         foreach (ref HintSegment segment in axis.Segments.AsSpan(0, axis.SegmentCount))
         {
             ref HintPoint first = ref points[segment.First];
             ref HintPoint last = ref points[segment.Last];
-            long firstV = first.ScratchV;
-            long lastV = last.ScratchV;
-            long before = points[first.Prev].ScratchV;
-            long after = points[last.Next].ScratchV;
+            long firstV = TDimension.Along(first);
+            long lastV = TDimension.Along(last);
+            long before = TDimension.Along(points[first.Prev]);
+            long after = TDimension.Along(points[last.Next]);
 
             // All ones for a segment whose v doesn't grow from first to last, to turn the differences round.
             long goingDown = ~((firstV - lastV) >> 63);
@@ -1251,6 +1249,10 @@ internal sealed partial class LatinMetrics
     /// <summary>
     /// hint_edges' test of a serif: no edge between it and its stem may have segments overlapping theirs.
     /// </summary>
+    /// <remarks>
+    /// FreeType compares the points' v, which compute_segments last set, for the vertical segments, the only ones
+    /// light hinting finds: their font units along the dimension, x.
+    /// </remarks>
     private static bool IsRealSerif(
         HintEdge[] edges,
         HintSegment[] segments,
@@ -1284,8 +1286,8 @@ internal sealed partial class LatinMetrics
         ref HintSegment first = ref segments[edge.First];
         ref HintSegment last = ref segments[edge.Last];
         return Math.Min(
-            Math.Min(points[first.First].ScratchV, points[first.Last].ScratchV),
-            Math.Min(points[last.First].ScratchV, points[last.Last].ScratchV));
+            Math.Min(points[first.First].Fx, points[first.Last].Fx),
+            Math.Min(points[last.First].Fx, points[last.Last].Fx));
     }
 
     private static long EdgeMaximum(in HintEdge edge, HintSegment[] segments, HintPoint[] points)
@@ -1293,8 +1295,8 @@ internal sealed partial class LatinMetrics
         ref HintSegment first = ref segments[edge.First];
         ref HintSegment last = ref segments[edge.Last];
         return Math.Max(
-            Math.Max(points[first.First].ScratchV, points[first.Last].ScratchV),
-            Math.Max(points[last.First].ScratchV, points[last.Last].ScratchV));
+            Math.Max(points[first.First].Fx, points[first.Last].Fx),
+            Math.Max(points[last.First].Fx, points[last.Last].Fx));
     }
 
     /// <summary>A lone edge between two placed ones is put in proportion; one with none, by the anchor.</summary>
