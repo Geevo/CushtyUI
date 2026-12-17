@@ -1,3 +1,10 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
+
 namespace GpuCs.Imaging.Codecs;
 
 /// <summary>
@@ -50,10 +57,44 @@ internal static class JpegDecoder
         return data.Length >= 3 && data[0] == 0xFF && data[1] == StartOfImage && data[2] == 0xFF;
     }
 
+    [ThreadStatic]
+    private static Workspace? s_workspace;
+
+    private sealed class Workspace
+    {
+        public readonly Component[] Components = [new Component(), new Component(), new Component(), new Component()];
+        public readonly HuffmanTable[] DcTables =
+            [new HuffmanTable(), new HuffmanTable(), new HuffmanTable(), new HuffmanTable()];
+        public readonly HuffmanTable[] AcTables =
+            [new HuffmanTable(), new HuffmanTable(), new HuffmanTable(), new HuffmanTable()];
+        public readonly ushort[][] Quantization =
+            [new ushort[64], new ushort[64], new ushort[64], new ushort[64]];
+        public readonly int[] ScanOrder = new int[4];
+
+        public void Reset()
+        {
+            for (int index = 0; index < 4; index++)
+            {
+                Components[index].Reset();
+                DcTables[index].Defined = false;
+                AcTables[index].Defined = false;
+            }
+        }
+    }
+
     public static DecodedImage Decode(ReadOnlySpan<byte> data, long maxPixels)
     {
-        var decoder = new Decoder(data, maxPixels);
-        return decoder.Decode();
+        Workspace workspace = s_workspace ??= new Workspace();
+        workspace.Reset();
+        var decoder = new Decoder(data, maxPixels, workspace);
+        try
+        {
+            return decoder.Decode();
+        }
+        finally
+        {
+            decoder.ReturnBuffers();
+        }
     }
 
     private sealed class Component
@@ -71,10 +112,48 @@ internal static class JpegDecoder
         public int Height;
         public int Stride;
         public byte[] Samples = [];
+        public bool SamplesRented;
 
         // A progressive file's coefficients, kept until every scan has added to them.
         public short[] Coefficients = [];
+        public bool CoefficientsRented;
         public int BlocksAcross;
+
+        public void Reset()
+        {
+            Id = 0;
+            Horizontal = 0;
+            Vertical = 0;
+            QuantizationTable = 0;
+            DcTable = 0;
+            AcTable = 0;
+            DcPrediction = 0;
+            Width = 0;
+            Height = 0;
+            Stride = 0;
+            Samples = [];
+            SamplesRented = false;
+            Coefficients = [];
+            CoefficientsRented = false;
+            BlocksAcross = 0;
+        }
+
+        public void ReturnBuffers()
+        {
+            if (SamplesRented)
+            {
+                ArrayPool<byte>.Shared.Return(Samples);
+                Samples = [];
+                SamplesRented = false;
+            }
+
+            if (CoefficientsRented)
+            {
+                ArrayPool<short>.Shared.Return(Coefficients);
+                Coefficients = [];
+                CoefficientsRented = false;
+            }
+        }
 
         /// <summary>Where a block's first sample is in <see cref="Samples"/>.</summary>
         public int BlockStart(int column, int row)
@@ -198,7 +277,7 @@ internal static class JpegDecoder
         private int _position;
 
         // The entropy-coded bits, most significant first, and the marker that ended them if one has.
-        private uint _bits;
+        private ulong _bits;
         private int _bitCount;
         private byte _marker;
         private bool _noMoreBits;
@@ -230,17 +309,25 @@ internal static class JpegDecoder
         private int _approximationHigh;
         private int _approximationLow;
 
-        public Decoder(ReadOnlySpan<byte> data, long maxPixels)
+        public Decoder(ReadOnlySpan<byte> data, long maxPixels, Workspace workspace)
         {
             _data = data;
             _maxPixels = maxPixels;
             _marker = NoMarker;
             _adobeTransform = -1;
-            _components = [new Component(), new Component(), new Component(), new Component()];
-            _dcTables = [new HuffmanTable(), new HuffmanTable(), new HuffmanTable(), new HuffmanTable()];
-            _acTables = [new HuffmanTable(), new HuffmanTable(), new HuffmanTable(), new HuffmanTable()];
-            _quantization = [new ushort[64], new ushort[64], new ushort[64], new ushort[64]];
-            _scanOrder = new int[4];
+            _components = workspace.Components;
+            _dcTables = workspace.DcTables;
+            _acTables = workspace.AcTables;
+            _quantization = workspace.Quantization;
+            _scanOrder = workspace.ScanOrder;
+        }
+
+        public readonly void ReturnBuffers()
+        {
+            for (int index = 0; index < _components.Length; index++)
+            {
+                _components[index].ReturnBuffers();
+            }
         }
 
         public DecodedImage Decode()
@@ -600,11 +687,16 @@ internal static class JpegDecoder
                 component.Height = ((_height * component.Vertical) + _maxVertical - 1) / _maxVertical;
                 component.Stride = _mcusAcross * component.Horizontal * 8;
                 int rows = _mcusDown * component.Vertical * 8;
-                component.Samples = new byte[component.Stride * rows];
+                int sampleCount = component.Stride * rows;
+                component.Samples = ArrayPool<byte>.Shared.Rent(sampleCount);
+                component.SamplesRented = true;
+                component.Samples.AsSpan(0, sampleCount).Clear();
                 if (_progressive)
                 {
                     component.BlocksAcross = component.Stride / 8;
-                    component.Coefficients = new short[component.Stride * rows];
+                    component.Coefficients = ArrayPool<short>.Shared.Rent(sampleCount);
+                    component.CoefficientsRented = true;
+                    component.Coefficients.AsSpan(0, sampleCount).Clear();
                 }
             }
         }
@@ -671,7 +763,24 @@ internal static class JpegDecoder
         // a marker, which ends the scan's bits: zeros stand in from there.
         private void FillBits()
         {
-            do
+            if (!_noMoreBits && _bitCount <= 55 && _position <= _data.Length - 8)
+            {
+                ulong raw = Unsafe.ReadUnaligned<ulong>(
+                    ref Unsafe.Add(ref MemoryMarshal.GetReference(_data), _position));
+                ulong notFf = ~raw;
+                if (((notFf - 0x0101010101010101UL) & ~notFf & 0x8080808080808080UL) == 0)
+                {
+                    int bytes = (63 - _bitCount) >> 3;
+                    ulong bigEndian = BinaryPrimitives.ReverseEndianness(raw);
+                    ulong masked = bigEndian & (~0UL << (64 - (bytes << 3)));
+                    _bits |= masked >> _bitCount;
+                    _position += bytes;
+                    _bitCount += bytes << 3;
+                    return;
+                }
+            }
+
+            while (_bitCount <= 56)
             {
                 uint next = _noMoreBits ? 0u : Get8();
                 if (next == 0xFF)
@@ -690,10 +799,9 @@ internal static class JpegDecoder
                     }
                 }
 
-                _bits |= next << (24 - _bitCount);
+                _bits |= (ulong)next << (56 - _bitCount);
                 _bitCount += 8;
             }
-            while (_bitCount <= 24);
         }
 
         private int DecodeSymbol(HuffmanTable table)
@@ -708,7 +816,7 @@ internal static class JpegDecoder
                 FillBits();
             }
 
-            int fast = table.Fast[(int)(_bits >> (32 - FastBits))];
+            int fast = table.Fast[(int)(_bits >> (64 - FastBits))];
             if (fast < 255)
             {
                 int size = table.Sizes[fast];
@@ -722,7 +830,7 @@ internal static class JpegDecoder
                 return table.Values[fast];
             }
 
-            uint sixteen = _bits >> 16;
+            uint sixteen = (uint)(_bits >> 48);
             int length = FastBits + 1;
             while (sixteen >= table.MaxCode[length])
             {
@@ -734,7 +842,7 @@ internal static class JpegDecoder
                 throw new InvalidDataException("The JPEG's image data is wrong.");
             }
 
-            int symbol = (int)((_bits >> (32 - length)) & ((1u << length) - 1)) + table.Delta[length];
+            int symbol = (int)((_bits >> (64 - length)) & ((1UL << length) - 1)) + table.Delta[length];
             if (symbol is < 0 or >= 256)
             {
                 throw new InvalidDataException("The JPEG's image data is wrong.");
@@ -758,8 +866,8 @@ internal static class JpegDecoder
                 return 0;
             }
 
-            int positive = (int)(_bits >> 31);
-            int value = (int)(_bits >> (32 - count));
+            int positive = (int)(_bits >> 63);
+            int value = (int)(_bits >> (64 - count));
             _bits <<= count;
             _bitCount -= count;
             return value + (Bias[count] & (positive - 1));
@@ -777,7 +885,7 @@ internal static class JpegDecoder
                 return 0;
             }
 
-            int value = (int)(_bits >> (32 - count));
+            int value = (int)(_bits >> (64 - count));
             _bits <<= count;
             _bitCount -= count;
             return value;
@@ -814,7 +922,7 @@ internal static class JpegDecoder
                 return true;
             }
 
-            if (_bitCount < 24)
+            if (_marker == NoMarker && _bitCount < 8)
             {
                 FillBits();
             }
@@ -935,7 +1043,7 @@ internal static class JpegDecoder
                     FillBits();
                 }
 
-                int fast = acTable.FastAc[(int)(_bits >> (32 - FastBits))];
+                int fast = acTable.FastAc[(int)(_bits >> (64 - FastBits))];
                 if (fast != 0)
                 {
                     position += (fast >> 4) & 15;
@@ -1052,7 +1160,7 @@ internal static class JpegDecoder
                         FillBits();
                     }
 
-                    int fast = table.FastAc[(int)(_bits >> (32 - FastBits))];
+                    int fast = table.FastAc[(int)(_bits >> (64 - FastBits))];
                     if (fast != 0)
                     {
                         position += (fast >> 4) & 15;
@@ -1209,113 +1317,123 @@ internal static class JpegDecoder
             byte[] rgba = new byte[_width * _height * 4];
             bool rgb = _componentCount == 3 && (_rgbIds == 3 || (_adobeTransform == 0 && !_jfif));
             Span<Upsampler> upsamplers = [default, default, default, default];
-            byte[][] lines = new byte[4][];
-            for (int index = 0; index < _componentCount; index++)
-            {
-                Component component = _components[index];
-                int across = _maxHorizontal / component.Horizontal;
-                upsamplers[index] = new Upsampler
-                {
-                    Across = across,
-                    Down = _maxVertical / component.Vertical,
-                    Step = (_maxVertical / component.Vertical) >> 1,
-                    Width = (_width + across - 1) / across,
-                };
-                lines[index] = new byte[_width + 3];
-            }
-
-            Span<int> starts = stackalloc int[4];
-            Span<bool> inLine = stackalloc bool[4];
-            for (int y = 0; y < _height; y++)
+            int lineStride = _width + 3;
+            byte[] rentedLines = ArrayPool<byte>.Shared.Rent(_componentCount * lineStride);
+            try
             {
                 for (int index = 0; index < _componentCount; index++)
                 {
                     Component component = _components[index];
-                    ref Upsampler upsampler = ref upsamplers[index];
-                    bool lower = upsampler.Step >= upsampler.Down >> 1;
-                    int near = lower ? upsampler.Line1 : upsampler.Line0;
-                    int far = lower ? upsampler.Line0 : upsampler.Line1;
-                    inLine[index] = Upsample(
-                        component.Samples, near, far, lines[index], upsampler.Width, upsampler.Across, upsampler.Down);
-                    starts[index] = near;
-                    if (++upsampler.Step >= upsampler.Down)
+                    int across = _maxHorizontal / component.Horizontal;
+                    upsamplers[index] = new Upsampler
                     {
-                        upsampler.Step = 0;
-                        upsampler.Line0 = upsampler.Line1;
-                        if (++upsampler.Row < component.Height)
+                        Across = across,
+                        Down = _maxVertical / component.Vertical,
+                        Step = (_maxVertical / component.Vertical) >> 1,
+                        Width = (_width + across - 1) / across,
+                    };
+                }
+
+                Span<int> starts = stackalloc int[4];
+                Span<bool> inLine = stackalloc bool[4];
+                for (int y = 0; y < _height; y++)
+                {
+                    for (int index = 0; index < _componentCount; index++)
+                    {
+                        Component component = _components[index];
+                        ref Upsampler upsampler = ref upsamplers[index];
+                        bool lower = upsampler.Step >= upsampler.Down >> 1;
+                        int near = lower ? upsampler.Line1 : upsampler.Line0;
+                        int far = lower ? upsampler.Line0 : upsampler.Line1;
+                        inLine[index] = Upsample(
+                            component.Samples, near, far, rentedLines.AsSpan(index * lineStride, lineStride),
+                            upsampler.Width, upsampler.Across, upsampler.Down);
+                        starts[index] = near;
+                        if (++upsampler.Step >= upsampler.Down)
                         {
-                            upsampler.Line1 += component.Stride;
+                            upsampler.Step = 0;
+                            upsampler.Line0 = upsampler.Line1;
+                            if (++upsampler.Row < component.Height)
+                            {
+                                upsampler.Line1 += component.Stride;
+                            }
+                        }
+                    }
+
+                    Span<byte> row = rgba.AsSpan(y * _width * 4, _width * 4);
+                    ReadOnlySpan<byte> first = Line(0, rentedLines, lineStride, inLine, starts);
+                    if (_componentCount == 1)
+                    {
+                        for (int x = 0; x < _width; x++)
+                        {
+                            row[x * 4] = first[x];
+                            row[(x * 4) + 1] = first[x];
+                            row[(x * 4) + 2] = first[x];
+                            row[(x * 4) + 3] = 255;
+                        }
+
+                        continue;
+                    }
+
+                    ReadOnlySpan<byte> second = Line(1, rentedLines, lineStride, inLine, starts);
+                    ReadOnlySpan<byte> third = Line(2, rentedLines, lineStride, inLine, starts);
+                    if (rgb)
+                    {
+                        for (int x = 0; x < _width; x++)
+                        {
+                            row[x * 4] = first[x];
+                            row[(x * 4) + 1] = second[x];
+                            row[(x * 4) + 2] = third[x];
+                            row[(x * 4) + 3] = 255;
+                        }
+
+                        continue;
+                    }
+
+                    if (_componentCount == 4 && _adobeTransform == 0)
+                    {
+                        // CMYK as Adobe stores it, inverted: each colour scaled by the black.
+                        ReadOnlySpan<byte> black = Line(3, rentedLines, lineStride, inLine, starts);
+                        for (int x = 0; x < _width; x++)
+                        {
+                            row[x * 4] = Scale(first[x], black[x]);
+                            row[(x * 4) + 1] = Scale(second[x], black[x]);
+                            row[(x * 4) + 2] = Scale(third[x], black[x]);
+                            row[(x * 4) + 3] = 255;
+                        }
+
+                        continue;
+                    }
+
+                    YCbCrToRgb(row, first, second, third, _width);
+                    if (_componentCount == 4 && _adobeTransform == 2)
+                    {
+                        // YCCK: the colour is CMY once converted, to be inverted and scaled by the black.
+                        ReadOnlySpan<byte> black = Line(3, rentedLines, lineStride, inLine, starts);
+                        for (int x = 0; x < _width; x++)
+                        {
+                            row[x * 4] = Scale((byte)(255 - row[x * 4]), black[x]);
+                            row[(x * 4) + 1] = Scale((byte)(255 - row[(x * 4) + 1]), black[x]);
+                            row[(x * 4) + 2] = Scale((byte)(255 - row[(x * 4) + 2]), black[x]);
                         }
                     }
                 }
 
-                Span<byte> row = rgba.AsSpan(y * _width * 4, _width * 4);
-                ReadOnlySpan<byte> first = Line(0, lines, inLine, starts);
-                if (_componentCount == 1)
-                {
-                    for (int x = 0; x < _width; x++)
-                    {
-                        row[x * 4] = first[x];
-                        row[(x * 4) + 1] = first[x];
-                        row[(x * 4) + 2] = first[x];
-                        row[(x * 4) + 3] = 255;
-                    }
-
-                    continue;
-                }
-
-                ReadOnlySpan<byte> second = Line(1, lines, inLine, starts);
-                ReadOnlySpan<byte> third = Line(2, lines, inLine, starts);
-                if (rgb)
-                {
-                    for (int x = 0; x < _width; x++)
-                    {
-                        row[x * 4] = first[x];
-                        row[(x * 4) + 1] = second[x];
-                        row[(x * 4) + 2] = third[x];
-                        row[(x * 4) + 3] = 255;
-                    }
-
-                    continue;
-                }
-
-                if (_componentCount == 4 && _adobeTransform == 0)
-                {
-                    // CMYK as Adobe stores it, inverted: each colour scaled by the black.
-                    ReadOnlySpan<byte> black = Line(3, lines, inLine, starts);
-                    for (int x = 0; x < _width; x++)
-                    {
-                        row[x * 4] = Scale(first[x], black[x]);
-                        row[(x * 4) + 1] = Scale(second[x], black[x]);
-                        row[(x * 4) + 2] = Scale(third[x], black[x]);
-                        row[(x * 4) + 3] = 255;
-                    }
-
-                    continue;
-                }
-
-                YCbCrToRgb(row, first, second, third, _width);
-                if (_componentCount == 4 && _adobeTransform == 2)
-                {
-                    // YCCK: the colour is CMY once converted, to be inverted and scaled by the black.
-                    ReadOnlySpan<byte> black = Line(3, lines, inLine, starts);
-                    for (int x = 0; x < _width; x++)
-                    {
-                        row[x * 4] = Scale((byte)(255 - row[x * 4]), black[x]);
-                        row[(x * 4) + 1] = Scale((byte)(255 - row[(x * 4) + 1]), black[x]);
-                        row[(x * 4) + 2] = Scale((byte)(255 - row[(x * 4) + 2]), black[x]);
-                    }
-                }
+                return new DecodedImage(_width, _height, rgba);
             }
-
-            return new DecodedImage(_width, _height, rgba);
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rentedLines);
+            }
         }
 
         // A component's row at full size: the line it was upsampled into, or its own samples where it needed none.
         private readonly ReadOnlySpan<byte> Line(
-            int index, byte[][] lines, ReadOnlySpan<bool> inLine, ReadOnlySpan<int> starts)
+            int index, byte[] rentedLines, int lineStride, ReadOnlySpan<bool> inLine, ReadOnlySpan<int> starts)
         {
-            return inLine[index] ? lines[index] : _components[index].Samples.AsSpan(starts[index]);
+            return inLine[index]
+                ? rentedLines.AsSpan(index * lineStride, lineStride)
+                : _components[index].Samples.AsSpan(starts[index]);
         }
     }
 
@@ -1420,11 +1538,85 @@ internal static class JpegDecoder
         Span<byte> rgba, ReadOnlySpan<byte> luma, ReadOnlySpan<byte> blueDifference, ReadOnlySpan<byte> redDifference,
         int count)
     {
+        int index = 0;
+        if (Sse2.IsSupported && count >= 8)
+        {
+            Vector128<byte> zero = Vector128<byte>.Zero;
+            Vector128<short> bias128 = Vector128.Create((short)128);
+            Vector128<int> round11 = Vector128.Create(1 << 11);
+            Vector128<int> maskLowByte = Vector128.Create(~0xFF);
+            Vector128<short> coeffRed = Vector128.Create(4096, 5743, 4096, 5743, 4096, 5743, 4096, 5743);
+            Vector128<short> coeffBlue = Vector128.Create(4096, 7258, 4096, 7258, 4096, 7258, 4096, 7258);
+            Vector128<short> coeffGreenCr = Vector128.Create(4096, -2925, 4096, -2925, 4096, -2925, 4096, -2925);
+            Vector128<short> coeffGreenCb = Vector128.Create(0, -1410, 0, -1410, 0, -1410, 0, -1410);
+            Vector128<byte> opaque = Vector128.Create((byte)255);
+
+            ref byte yRef = ref MemoryMarshal.GetReference(luma);
+            ref byte cbRef = ref MemoryMarshal.GetReference(blueDifference);
+            ref byte crRef = ref MemoryMarshal.GetReference(redDifference);
+            ref byte outRef = ref MemoryMarshal.GetReference(rgba);
+            int limit = count - 7;
+            for (; index < limit; index += 8)
+            {
+                Vector128<short> y16 = Sse2.UnpackLow(
+                    Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref yRef, index))).AsByte(),
+                    zero).AsInt16();
+                Vector128<short> cb16 = Sse2.Subtract(
+                    Sse2.UnpackLow(
+                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref cbRef, index))).AsByte(),
+                        zero).AsInt16(),
+                    bias128);
+                Vector128<short> cr16 = Sse2.Subtract(
+                    Sse2.UnpackLow(
+                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref crRef, index))).AsByte(),
+                        zero).AsInt16(),
+                    bias128);
+
+                Vector128<short> yCrLo = Sse2.UnpackLow(y16, cr16);
+                Vector128<short> yCrHi = Sse2.UnpackHigh(y16, cr16);
+                Vector128<short> yCbLo = Sse2.UnpackLow(y16, cb16);
+                Vector128<short> yCbHi = Sse2.UnpackHigh(y16, cb16);
+
+                Vector128<int> rLo = Sse2.ShiftRightArithmetic(
+                    Sse2.Add(Sse2.MultiplyAddAdjacent(yCrLo, coeffRed), round11), 12);
+                Vector128<int> rHi = Sse2.ShiftRightArithmetic(
+                    Sse2.Add(Sse2.MultiplyAddAdjacent(yCrHi, coeffRed), round11), 12);
+
+                Vector128<int> bLo = Sse2.ShiftRightArithmetic(
+                    Sse2.Add(Sse2.MultiplyAddAdjacent(yCbLo, coeffBlue), round11), 12);
+                Vector128<int> bHi = Sse2.ShiftRightArithmetic(
+                    Sse2.Add(Sse2.MultiplyAddAdjacent(yCbHi, coeffBlue), round11), 12);
+
+                Vector128<int> gLo = Sse2.ShiftRightArithmetic(
+                    Sse2.Add(
+                        Sse2.Add(Sse2.MultiplyAddAdjacent(yCrLo, coeffGreenCr), round11),
+                        Sse2.And(Sse2.MultiplyAddAdjacent(yCbLo, coeffGreenCb), maskLowByte)),
+                    12);
+                Vector128<int> gHi = Sse2.ShiftRightArithmetic(
+                    Sse2.Add(
+                        Sse2.Add(Sse2.MultiplyAddAdjacent(yCrHi, coeffGreenCr), round11),
+                        Sse2.And(Sse2.MultiplyAddAdjacent(yCbHi, coeffGreenCb), maskLowByte)),
+                    12);
+
+                Vector128<short> zeroShort = Vector128<short>.Zero;
+                Vector128<byte> r8 = Sse2.PackUnsignedSaturate(Sse2.PackSignedSaturate(rLo, rHi), zeroShort);
+                Vector128<byte> g8 = Sse2.PackUnsignedSaturate(Sse2.PackSignedSaturate(gLo, gHi), zeroShort);
+                Vector128<byte> b8 = Sse2.PackUnsignedSaturate(Sse2.PackSignedSaturate(bLo, bHi), zeroShort);
+
+                Vector128<byte> rg = Sse2.UnpackLow(r8, g8);
+                Vector128<byte> ba = Sse2.UnpackLow(b8, opaque);
+                Vector128<byte> rgba0 = Sse2.UnpackLow(rg.AsInt16(), ba.AsInt16()).AsByte();
+                Vector128<byte> rgba1 = Sse2.UnpackHigh(rg.AsInt16(), ba.AsInt16()).AsByte();
+                rgba0.StoreUnsafe(ref outRef, (nuint)(index * 4));
+                rgba1.StoreUnsafe(ref outRef, (nuint)((index * 4) + 16));
+            }
+        }
+
         const int RedFromCr = 5743 << 8;
         const int GreenFromCr = 2925 << 8;
         const int GreenFromCb = 1410 << 8;
         const int BlueFromCb = 7258 << 8;
-        for (int index = 0; index < count; index++)
+        for (; index < count; index++)
         {
             int y = (luma[index] << 20) + (1 << 19);
             int cr = redDifference[index] - 128;
@@ -1443,6 +1635,12 @@ internal static class JpegDecoder
     // one), level-shifted and clamped into bytes.
     private static void InverseTransform(byte[] samples, int offset, int stride, ReadOnlySpan<short> block)
     {
+        if (Sse2.IsSupported)
+        {
+            InverseTransformSse2(samples, offset, stride, block);
+            return;
+        }
+
         Span<int> columns = stackalloc int[64];
         for (int column = 0; column < 8; column++)
         {
@@ -1494,6 +1692,169 @@ internal static class JpegDecoder
             output[3] = Clamp((halves.Even3 + Round + halves.Odd0) >> 17);
             output[4] = Clamp((halves.Even3 + Round - halves.Odd0) >> 17);
         }
+    }
+
+    private static void InverseTransformSse2(byte[] samples, int offset, int stride, ReadOnlySpan<short> block)
+    {
+        ref short blockRef = ref MemoryMarshal.GetReference(block);
+        Vector128<short> r0 = Vector128.LoadUnsafe(ref blockRef, 0);
+        Vector128<short> r1 = Vector128.LoadUnsafe(ref blockRef, 8);
+        Vector128<short> r2 = Vector128.LoadUnsafe(ref blockRef, 16);
+        Vector128<short> r3 = Vector128.LoadUnsafe(ref blockRef, 24);
+        Vector128<short> r4 = Vector128.LoadUnsafe(ref blockRef, 32);
+        Vector128<short> r5 = Vector128.LoadUnsafe(ref blockRef, 40);
+        Vector128<short> r6 = Vector128.LoadUnsafe(ref blockRef, 48);
+        Vector128<short> r7 = Vector128.LoadUnsafe(ref blockRef, 56);
+
+        // Column pass: 12-bit fixed point >> 10 with rounding 512.
+        Transform8(
+            r0, r1, r2, r3, r4, r5, r6, r7, Vector128.Create(512), rowPass: false,
+            out Vector128<short> c0, out Vector128<short> c1, out Vector128<short> c2, out Vector128<short> c3,
+            out Vector128<short> c4, out Vector128<short> c5, out Vector128<short> c6, out Vector128<short> c7);
+
+        Transpose8x8(ref c0, ref c1, ref c2, ref c3, ref c4, ref c5, ref c6, ref c7);
+
+        // Row pass: 17-bit shift with rounding + 128 level shift.
+        Transform8(
+            c0, c1, c2, c3, c4, c5, c6, c7, Vector128.Create(65536 + (128 << 17)), rowPass: true,
+            out Vector128<short> p0, out Vector128<short> p1, out Vector128<short> p2, out Vector128<short> p3,
+            out Vector128<short> p4, out Vector128<short> p5, out Vector128<short> p6, out Vector128<short> p7);
+
+        Transpose8x8(ref p0, ref p1, ref p2, ref p3, ref p4, ref p5, ref p6, ref p7);
+
+        Vector128<ulong> row01 = Sse2.PackUnsignedSaturate(p0, p1).AsUInt64();
+        Vector128<ulong> row23 = Sse2.PackUnsignedSaturate(p2, p3).AsUInt64();
+        Vector128<ulong> row45 = Sse2.PackUnsignedSaturate(p4, p5).AsUInt64();
+        Vector128<ulong> row67 = Sse2.PackUnsignedSaturate(p6, p7).AsUInt64();
+
+        ref byte dst = ref MemoryMarshal.GetArrayDataReference(samples);
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset), row01.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + stride), row01.GetElement(1));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 2)), row23.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 3)), row23.GetElement(1));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 4)), row45.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 5)), row45.GetElement(1));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 6)), row67.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 7)), row67.GetElement(1));
+    }
+
+    private static void Transform8(
+        Vector128<short> s0, Vector128<short> s1, Vector128<short> s2, Vector128<short> s3,
+        Vector128<short> s4, Vector128<short> s5, Vector128<short> s6, Vector128<short> s7,
+        Vector128<int> round, bool rowPass,
+        out Vector128<short> o0, out Vector128<short> o1, out Vector128<short> o2, out Vector128<short> o3,
+        out Vector128<short> o4, out Vector128<short> o5, out Vector128<short> o6, out Vector128<short> o7)
+    {
+        Transform4(
+            Sse2.UnpackLow(s0, s4), Sse2.UnpackLow(s2, s6), Sse2.UnpackLow(s1, s3), Sse2.UnpackLow(s5, s7),
+            round, rowPass,
+            out Vector128<int> l0, out Vector128<int> l1, out Vector128<int> l2, out Vector128<int> l3,
+            out Vector128<int> l4, out Vector128<int> l5, out Vector128<int> l6, out Vector128<int> l7);
+        Transform4(
+            Sse2.UnpackHigh(s0, s4), Sse2.UnpackHigh(s2, s6), Sse2.UnpackHigh(s1, s3), Sse2.UnpackHigh(s5, s7),
+            round, rowPass,
+            out Vector128<int> h0, out Vector128<int> h1, out Vector128<int> h2, out Vector128<int> h3,
+            out Vector128<int> h4, out Vector128<int> h5, out Vector128<int> h6, out Vector128<int> h7);
+
+        o0 = Sse2.PackSignedSaturate(l0, h0);
+        o1 = Sse2.PackSignedSaturate(l1, h1);
+        o2 = Sse2.PackSignedSaturate(l2, h2);
+        o3 = Sse2.PackSignedSaturate(l3, h3);
+        o4 = Sse2.PackSignedSaturate(l4, h4);
+        o5 = Sse2.PackSignedSaturate(l5, h5);
+        o6 = Sse2.PackSignedSaturate(l6, h6);
+        o7 = Sse2.PackSignedSaturate(l7, h7);
+    }
+
+    private static void Transform4(
+        Vector128<short> s04, Vector128<short> s26, Vector128<short> s13, Vector128<short> s57,
+        Vector128<int> round, bool rowPass,
+        out Vector128<int> o0, out Vector128<int> o1, out Vector128<int> o2, out Vector128<int> o3,
+        out Vector128<int> o4, out Vector128<int> o5, out Vector128<int> o6, out Vector128<int> o7)
+    {
+        Vector128<short> cSum = Vector128.Create(4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096);
+        Vector128<short> cDiff = Vector128.Create(4096, -4096, 4096, -4096, 4096, -4096, 4096, -4096);
+        Vector128<short> cEven2 = Vector128.Create(2217, -5350, 2217, -5350, 2217, -5350, 2217, -5350);
+        Vector128<short> cEven3 = Vector128.Create(5352, 2217, 5352, 2217, 5352, 2217, 5352, 2217);
+
+        Vector128<int> sum = Sse2.Add(Sse2.MultiplyAddAdjacent(s04, cSum), round);
+        Vector128<int> diff = Sse2.Add(Sse2.MultiplyAddAdjacent(s04, cDiff), round);
+        Vector128<int> even2 = Sse2.MultiplyAddAdjacent(s26, cEven2);
+        Vector128<int> even3 = Sse2.MultiplyAddAdjacent(s26, cEven3);
+
+        Vector128<int> e0 = Sse2.Add(sum, even3);
+        Vector128<int> e3 = Sse2.Subtract(sum, even3);
+        Vector128<int> e1 = Sse2.Add(diff, even2);
+        Vector128<int> e2 = Sse2.Subtract(diff, even2);
+
+        Vector128<short> cOdd3A = Vector128.Create(5683, 4816, 5683, 4816, 5683, 4816, 5683, 4816);
+        Vector128<short> cOdd3B = Vector128.Create(3219, 1131, 3219, 1131, 3219, 1131, 3219, 1131);
+        Vector128<short> cOdd2A = Vector128.Create(4816, -1129, 4816, -1129, 4816, -1129, 4816, -1129);
+        Vector128<short> cOdd2B = Vector128.Create(-5681, -3218, -5681, -3218, -5681, -3218, -5681, -3218);
+        Vector128<short> cOdd1A = Vector128.Create(3219, -5681, 3219, -5681, 3219, -5681, 3219, -5681);
+        Vector128<short> cOdd1B = Vector128.Create(1132, 4816, 1132, 4816, 1132, 4816, 1132, 4816);
+        Vector128<short> cOdd0A = Vector128.Create(1131, -3218, 1131, -3218, 1131, -3218, 1131, -3218);
+        Vector128<short> cOdd0B = Vector128.Create(4816, -5680, 4816, -5680, 4816, -5680, 4816, -5680);
+
+        Vector128<int> odd3 = Sse2.Add(Sse2.MultiplyAddAdjacent(s13, cOdd3A), Sse2.MultiplyAddAdjacent(s57, cOdd3B));
+        Vector128<int> odd2 = Sse2.Add(Sse2.MultiplyAddAdjacent(s13, cOdd2A), Sse2.MultiplyAddAdjacent(s57, cOdd2B));
+        Vector128<int> odd1 = Sse2.Add(Sse2.MultiplyAddAdjacent(s13, cOdd1A), Sse2.MultiplyAddAdjacent(s57, cOdd1B));
+        Vector128<int> odd0 = Sse2.Add(Sse2.MultiplyAddAdjacent(s13, cOdd0A), Sse2.MultiplyAddAdjacent(s57, cOdd0B));
+
+        if (rowPass)
+        {
+            o0 = Sse2.ShiftRightArithmetic(Sse2.Add(e0, odd3), 17);
+            o7 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e0, odd3), 17);
+            o1 = Sse2.ShiftRightArithmetic(Sse2.Add(e1, odd2), 17);
+            o6 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e1, odd2), 17);
+            o2 = Sse2.ShiftRightArithmetic(Sse2.Add(e2, odd1), 17);
+            o5 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e2, odd1), 17);
+            o3 = Sse2.ShiftRightArithmetic(Sse2.Add(e3, odd0), 17);
+            o4 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e3, odd0), 17);
+        }
+        else
+        {
+            o0 = Sse2.ShiftRightArithmetic(Sse2.Add(e0, odd3), 10);
+            o7 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e0, odd3), 10);
+            o1 = Sse2.ShiftRightArithmetic(Sse2.Add(e1, odd2), 10);
+            o6 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e1, odd2), 10);
+            o2 = Sse2.ShiftRightArithmetic(Sse2.Add(e2, odd1), 10);
+            o5 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e2, odd1), 10);
+            o3 = Sse2.ShiftRightArithmetic(Sse2.Add(e3, odd0), 10);
+            o4 = Sse2.ShiftRightArithmetic(Sse2.Subtract(e3, odd0), 10);
+        }
+    }
+
+    private static void Transpose8x8(
+        ref Vector128<short> r0, ref Vector128<short> r1, ref Vector128<short> r2, ref Vector128<short> r3,
+        ref Vector128<short> r4, ref Vector128<short> r5, ref Vector128<short> r6, ref Vector128<short> r7)
+    {
+        Vector128<int> a0 = Sse2.UnpackLow(r0, r1).AsInt32();
+        Vector128<int> a1 = Sse2.UnpackHigh(r0, r1).AsInt32();
+        Vector128<int> a2 = Sse2.UnpackLow(r2, r3).AsInt32();
+        Vector128<int> a3 = Sse2.UnpackHigh(r2, r3).AsInt32();
+        Vector128<int> a4 = Sse2.UnpackLow(r4, r5).AsInt32();
+        Vector128<int> a5 = Sse2.UnpackHigh(r4, r5).AsInt32();
+        Vector128<int> a6 = Sse2.UnpackLow(r6, r7).AsInt32();
+        Vector128<int> a7 = Sse2.UnpackHigh(r6, r7).AsInt32();
+
+        Vector128<long> b0 = Sse2.UnpackLow(a0, a2).AsInt64();
+        Vector128<long> b1 = Sse2.UnpackHigh(a0, a2).AsInt64();
+        Vector128<long> b2 = Sse2.UnpackLow(a1, a3).AsInt64();
+        Vector128<long> b3 = Sse2.UnpackHigh(a1, a3).AsInt64();
+        Vector128<long> b4 = Sse2.UnpackLow(a4, a6).AsInt64();
+        Vector128<long> b5 = Sse2.UnpackHigh(a4, a6).AsInt64();
+        Vector128<long> b6 = Sse2.UnpackLow(a5, a7).AsInt64();
+        Vector128<long> b7 = Sse2.UnpackHigh(a5, a7).AsInt64();
+
+        r0 = Sse2.UnpackLow(b0, b4).AsInt16();
+        r1 = Sse2.UnpackHigh(b0, b4).AsInt16();
+        r2 = Sse2.UnpackLow(b1, b5).AsInt16();
+        r3 = Sse2.UnpackHigh(b1, b5).AsInt16();
+        r4 = Sse2.UnpackLow(b2, b6).AsInt16();
+        r5 = Sse2.UnpackHigh(b2, b6).AsInt16();
+        r6 = Sse2.UnpackLow(b3, b7).AsInt16();
+        r7 = Sse2.UnpackHigh(b3, b7).AsInt16();
     }
 
     private static byte Clamp(int value)
