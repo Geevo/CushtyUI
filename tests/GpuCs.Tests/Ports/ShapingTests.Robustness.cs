@@ -213,7 +213,10 @@ public partial class ShapingTests
         var buffer = new ShapingBuffer();
         FontFeature[] features = [new(0x6C696761, 0, 2, 5), new(0x736D6370, 1)];
         string[] texts =
-            [.. DefaultTexts, .. JoiningAndHebrewTexts, .. IndicTexts, .. KhmerAndMyanmarTexts, .. UseTexts];
+        [
+            .. DefaultTexts, .. JoiningAndHebrewTexts, .. IndicTexts, .. KhmerAndMyanmarTexts, .. UseTexts,
+            .. ThaiAndHangulTexts,
+        ];
         int warm = ShapeAll(ports, buffer, features, texts);
         int glyphs;
         long allocated;

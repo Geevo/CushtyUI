@@ -106,6 +106,16 @@ public partial class ShapingTests
         "ᬩᬲᬩᬮᬶ ᬓ᭄ᬭ ᬲ᭄ᬯᬲ᭄ᬢ᭄ᬬᬲ᭄ᬢᬸ",
     ];
 
+    // Text of the Thai and Hangul shapers: Sara Am after tone marks, stacked marks that shift on fonts without
+    // GSUB, Lao, precomposed syllables, conjoining jamo with and without a syllable in the font, old Hangul and
+    // tone marks.
+    private static readonly string[] ThaiAndHangulTexts =
+    [
+        "ภาษาไทย น้ำ ก่ำ ป่ ปั่น ญู ฐุ ฎุ ปิ่ นั้น ำ",
+        "ພາສາລາວ ນ້ຳ ກ່ຳ ສະບາຍດີ",
+        "한국어 훈민정음 각 갃 각 ᄒᆞᆫ 가〮 〯 기ᇰ 각 한ᆨ ꥠힰ",
+    ];
+
     private sealed record Font(string Name, byte[] Data);
 
     private static readonly Lazy<Font[]> AllFonts = new(LoadFonts);
@@ -249,6 +259,17 @@ public partial class ShapingTests
     {
         int faces = CompareScriptTexts("Khmer and Myanmar", KhmerAndMyanmarTexts, [0x1780, 0x1000]);
         await Assert.That(faces).IsGreaterThan(1);
+    }
+
+    /// <summary>
+    /// Thai, Lao and Hangul text on every face with their letters, at each size: Sara Am, the marks' private-use
+    /// forms, jamo composed and decomposed and tone marks as HarfBuzz gives them.
+    /// </summary>
+    [Test]
+    public async Task ThaiAndHangulShapeAsHarfBuzzDoes()
+    {
+        int faces = CompareScriptTexts("Thai and Hangul", ThaiAndHangulTexts, [0x0E01, 0x0E81, 0xAC00, 0x1100]);
+        await Assert.That(faces).IsGreaterThan(3);
     }
 
     /// <summary>

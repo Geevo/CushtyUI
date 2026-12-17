@@ -74,6 +74,8 @@ internal class ComplexShaper
         {
             ShaperKind.Arabic => ArabicShaper.Instance,
             ShaperKind.Hebrew => HebrewShaper.Instance,
+            ShaperKind.Thai => ThaiShaper.Instance,
+            ShaperKind.Hangul => HangulShaper.Instance,
             ShaperKind.Indic => IndicShaper.Instance,
             ShaperKind.Khmer => KhmerShaper.Instance,
             ShaperKind.Myanmar => MyanmarShaper.Instance,
