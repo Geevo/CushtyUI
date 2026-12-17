@@ -1,4 +1,9 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace GpuCs.Imaging.Codecs;
 
@@ -62,6 +67,9 @@ internal static class PngDecoder
         ReadOnlySpan<byte> palette = default;
         ReadOnlySpan<byte> transparency = default;
         int compressedLength = 0;
+        int dataChunks = 0;
+        int firstDataStart = 0;
+        int firstDataLength = 0;
         bool ended = false;
 
         // First pass over the chunks: the header, the palette, and how much compressed data there is.
@@ -116,6 +124,13 @@ internal static class PngDecoder
                     break;
 
                 case Data:
+                    if (dataChunks == 0)
+                    {
+                        firstDataStart = chunkStart;
+                        firstDataLength = chunkLength;
+                    }
+
+                    dataChunks++;
                     compressedLength = checked(compressedLength + chunk.Length);
                     break;
 
@@ -146,21 +161,6 @@ internal static class PngDecoder
             throw new InvalidDataException("The PNG has no image data.");
         }
 
-        // Second pass: the compressed data's pieces put end to end.
-        byte[] compressed = new byte[compressedLength];
-        int gathered = 0;
-        position = FileSignature.Length;
-        while (gathered < compressedLength)
-        {
-            uint type = ReadChunk(data, ref position, out int chunkStart, out int chunkLength, verify: false);
-            ReadOnlySpan<byte> chunk = data.Slice(chunkStart, chunkLength);
-            if (type == Data)
-            {
-                chunk.CopyTo(compressed.AsSpan(gathered));
-                gathered += chunk.Length;
-            }
-        }
-
         int channels = colourType switch
         {
             Rgb => 3,
@@ -188,67 +188,139 @@ internal static class PngDecoder
             throw new InvalidDataException("The PNG is larger than an image is let be.");
         }
 
-        byte[] filtered = new byte[filteredLength];
-        int inflated = Inflate.Decompress(compressed, filtered);
-        if (inflated < filtered.Length)
+        byte[]? rentedCompressed = null;
+        byte[] rentedFiltered = ArrayPool<byte>.Shared.Rent((int)filteredLength);
+        try
         {
-            throw new InvalidDataException("The PNG has less image data than its size needs.");
-        }
-
-        byte[] rgba = new byte[width * height * 4];
-        var samples = new SampleReader(colourType, bitDepth, palette, transparency);
-        bool wholeRows = !interlaced && bitDepth == 8;
-        int rowStart = 0;
-        for (int pass = 0; pass < passes; pass++)
-        {
-            (int passWidth, int passHeight) = PassSize(width, height, pass, interlaced);
-            if (passWidth == 0 || passHeight == 0)
+            ReadOnlySpan<byte> compressed;
+            if (dataChunks == 1)
             {
-                continue;
+                compressed = data.Slice(firstDataStart, firstDataLength);
             }
-
-            int rowBytes = RowBytes(passWidth, bitsPerPixel);
-            int startX = interlaced ? PassStartX[pass] : 0;
-            int startY = interlaced ? PassStartY[pass] : 0;
-            int stepX = interlaced ? PassStepX[pass] : 1;
-            int stepY = interlaced ? PassStepY[pass] : 1;
-            ReadOnlySpan<byte> previous = default;
-            for (int passRow = 0; passRow < passHeight; passRow++)
+            else
             {
-                Span<byte> row = filtered.AsSpan(rowStart + 1, rowBytes);
-                Unfilter(filtered[rowStart], row, previous, filterStride);
-                int y = startY + (passRow * stepY);
-                Span<byte> destination = rgba.AsSpan(y * width * 4, width * 4);
-                if (wholeRows && colourType == RgbAlpha)
+                rentedCompressed = ArrayPool<byte>.Shared.Rent(compressedLength);
+                int gathered = 0;
+                position = FileSignature.Length;
+                while (gathered < compressedLength)
                 {
-                    // The commonest file is already what is wanted.
-                    row.CopyTo(destination);
-                }
-                else if (wholeRows && colourType == Rgb && transparency.IsEmpty)
-                {
-                    for (int x = 0; x < width; x++)
+                    uint type = ReadChunk(data, ref position, out int chunkStart, out int chunkLength, verify: false);
+                    if (type == Data)
                     {
-                        destination[x * 4] = row[x * 3];
-                        destination[(x * 4) + 1] = row[(x * 3) + 1];
-                        destination[(x * 4) + 2] = row[(x * 3) + 2];
-                        destination[(x * 4) + 3] = 255;
-                    }
-                }
-                else
-                {
-                    for (int passColumn = 0; passColumn < passWidth; passColumn++)
-                    {
-                        int x = startX + (passColumn * stepX);
-                        samples.Read(row, passColumn, destination.Slice(x * 4, 4));
+                        data.Slice(chunkStart, chunkLength).CopyTo(rentedCompressed.AsSpan(gathered));
+                        gathered += chunkLength;
                     }
                 }
 
-                previous = row;
-                rowStart += rowBytes + 1;
+                compressed = rentedCompressed.AsSpan(0, compressedLength);
+            }
+
+            Span<byte> filtered = rentedFiltered.AsSpan(0, (int)filteredLength);
+            int inflated = Inflate.Decompress(compressed, filtered);
+            if (inflated < filtered.Length)
+            {
+                throw new InvalidDataException("The PNG has less image data than its size needs.");
+            }
+
+            byte[] rgba = new byte[width * height * 4];
+            bool wholeRows = !interlaced && bitDepth == 8;
+            if (wholeRows && colourType == RgbAlpha)
+            {
+                int rowBytes = width * 4;
+                ReadOnlySpan<byte> previous = default;
+                int rowStart = 0;
+                for (int y = 0; y < height; y++)
+                {
+                    ReadOnlySpan<byte> source = filtered.Slice(rowStart + 1, rowBytes);
+                    Span<byte> destination = rgba.AsSpan(y * rowBytes, rowBytes);
+                    Unfilter(filtered[rowStart], source, destination, previous, 4);
+                    previous = destination;
+                    rowStart += rowBytes + 1;
+                }
+
+                return new DecodedImage(width, height, rgba);
+            }
+
+            var samples = new SampleReader(colourType, bitDepth, palette, transparency);
+            int offset = 0;
+            for (int pass = 0; pass < passes; pass++)
+            {
+                (int passWidth, int passHeight) = PassSize(width, height, pass, interlaced);
+                if (passWidth == 0 || passHeight == 0)
+                {
+                    continue;
+                }
+
+                int rowBytes = RowBytes(passWidth, bitsPerPixel);
+                int startX = interlaced ? PassStartX[pass] : 0;
+                int startY = interlaced ? PassStartY[pass] : 0;
+                int stepX = interlaced ? PassStepX[pass] : 1;
+                int stepY = interlaced ? PassStepY[pass] : 1;
+                ReadOnlySpan<byte> previous = default;
+                for (int passRow = 0; passRow < passHeight; passRow++)
+                {
+                    Span<byte> row = filtered.Slice(offset + 1, rowBytes);
+                    Unfilter(filtered[offset], row, row, previous, filterStride);
+                    int y = startY + (passRow * stepY);
+                    Span<byte> destination = rgba.AsSpan(y * width * 4, width * 4);
+                    if (wholeRows && colourType == Rgb && transparency.IsEmpty)
+                    {
+                        ExpandRgb24(row, destination, width);
+                    }
+                    else
+                    {
+                        for (int passColumn = 0; passColumn < passWidth; passColumn++)
+                        {
+                            int x = startX + (passColumn * stepX);
+                            samples.Read(row, passColumn, destination.Slice(x * 4, 4));
+                        }
+                    }
+
+                    previous = row;
+                    offset += rowBytes + 1;
+                }
+            }
+
+            return new DecodedImage(width, height, rgba);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rentedFiltered);
+            if (rentedCompressed != null)
+            {
+                ArrayPool<byte>.Shared.Return(rentedCompressed);
+            }
+        }
+    }
+
+    private static void ExpandRgb24(ReadOnlySpan<byte> row, Span<byte> destination, int width)
+    {
+        ref byte src = ref MemoryMarshal.GetReference(row);
+        ref byte dst = ref MemoryMarshal.GetReference(destination);
+        int x = 0;
+        if (Ssse3.IsSupported)
+        {
+            Vector128<byte> shuffle = Vector128.Create(
+                0, 1, 2, 0x80, 3, 4, 5, 0x80, 6, 7, 8, 0x80, 9, 10, 11, 0x80);
+            Vector128<byte> alphaMask = Vector128.Create(0xFF000000u).AsByte();
+            int limit = width - 5;
+            for (; x < limit; x += 4)
+            {
+                Vector128<byte> loaded = Vector128.LoadUnsafe(ref src, (nuint)(x * 3));
+                Vector128<byte> expanded = Sse2.Or(Ssse3.Shuffle(loaded, shuffle), alphaMask);
+                expanded.StoreUnsafe(ref dst, (nuint)(x * 4));
             }
         }
 
-        return new DecodedImage(width, height, rgba);
+        for (; x < width; x++)
+        {
+            int srcOffset = x * 3;
+            uint pixel = Unsafe.Add(ref src, srcOffset)
+                | ((uint)Unsafe.Add(ref src, srcOffset + 1) << 8)
+                | ((uint)Unsafe.Add(ref src, srcOffset + 2) << 16)
+                | 0xFF000000u;
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, x * 4), pixel);
+        }
     }
 
     private static void CheckHeader(
@@ -317,59 +389,234 @@ internal static class PngDecoder
         return (int)((((long)width * bitsPerPixel) + 7) / 8);
     }
 
-    // Undoes a row's filter in place, from the row above as it was before its own filter.
-    private static void Unfilter(byte filter, Span<byte> row, ReadOnlySpan<byte> above, int stride)
+    // Undoes a row's filter from source into destination (which may be the same span), using the unfiltered row above.
+    private static void Unfilter(
+        byte filter, ReadOnlySpan<byte> source, Span<byte> destination, ReadOnlySpan<byte> above, int stride)
     {
         const byte None = 0;
         const byte Sub = 1;
         const byte Up = 2;
         const byte Average = 3;
         const byte Paeth = 4;
+        int length = destination.Length;
         bool first = above.IsEmpty;
+        ref byte src = ref MemoryMarshal.GetReference(source);
+        ref byte dst = ref MemoryMarshal.GetReference(destination);
+
         switch (filter)
         {
             case None:
-                break;
-
-            case Sub:
-                for (int index = stride; index < row.Length; index++)
+                if (!Unsafe.AreSame(ref src, ref dst))
                 {
-                    row[index] += row[index - stride];
+                    source.CopyTo(destination);
                 }
 
                 break;
 
+            case Sub:
+                UnfilterSub(ref src, ref dst, length, stride);
+                break;
+
             case Up:
-                for (int index = 0; index < row.Length && !first; index++)
+                if (first)
                 {
-                    row[index] += above[index];
+                    if (!Unsafe.AreSame(ref src, ref dst))
+                    {
+                        source.CopyTo(destination);
+                    }
+                }
+                else
+                {
+                    UnfilterUp(ref src, ref dst, ref MemoryMarshal.GetReference(above), length);
                 }
 
                 break;
 
             case Average:
-                for (int index = 0; index < row.Length; index++)
+                if (first)
                 {
-                    int left = index >= stride ? row[index - stride] : 0;
-                    int up = first ? 0 : above[index];
-                    row[index] += (byte)((left + up) >> 1);
+                    for (int index = 0; index < stride; index++)
+                    {
+                        Unsafe.Add(ref dst, index) = Unsafe.Add(ref src, index);
+                    }
+
+                    for (int index = stride; index < length; index++)
+                    {
+                        Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index)
+                            + (Unsafe.Add(ref dst, index - stride) >> 1));
+                    }
+                }
+                else
+                {
+                    UnfilterAverage(ref src, ref dst, ref MemoryMarshal.GetReference(above), length, stride);
                 }
 
                 break;
 
             case Paeth:
-                for (int index = 0; index < row.Length; index++)
+                if (first)
                 {
-                    int left = index >= stride ? row[index - stride] : 0;
-                    int up = first ? 0 : above[index];
-                    int upLeft = !first && index >= stride ? above[index - stride] : 0;
-                    row[index] += (byte)PaethPredictor(left, up, upLeft);
+                    UnfilterSub(ref src, ref dst, length, stride);
+                }
+                else
+                {
+                    UnfilterPaeth(ref src, ref dst, ref MemoryMarshal.GetReference(above), length, stride);
                 }
 
                 break;
 
             default:
                 throw new InvalidDataException("A PNG row has a filter that doesn't exist.");
+        }
+    }
+
+    private static void UnfilterUp(ref byte src, ref byte dst, ref byte above, int length)
+    {
+        int index = 0;
+        if (Sse2.IsSupported)
+        {
+            int limit = length - 15;
+            for (; index < limit; index += 16)
+            {
+                Vector128<byte> current = Vector128.LoadUnsafe(ref src, (nuint)index);
+                Vector128<byte> prev = Vector128.LoadUnsafe(ref above, (nuint)index);
+                Sse2.Add(current, prev).StoreUnsafe(ref dst, (nuint)index);
+            }
+        }
+
+        for (; index < length; index++)
+        {
+            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + Unsafe.Add(ref above, index));
+        }
+    }
+
+    private static void UnfilterSub(ref byte src, ref byte dst, int length, int stride)
+    {
+        if (Sse2.IsSupported && stride == 4 && length >= 4)
+        {
+            Vector128<byte> prev = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref src)).AsByte();
+            Unsafe.WriteUnaligned(ref dst, prev.AsUInt32().ToScalar());
+            for (int index = 4; index < length; index += 4)
+            {
+                Vector128<byte> current = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index))).AsByte();
+                prev = Sse2.Add(current, prev);
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, index), prev.AsUInt32().ToScalar());
+            }
+
+            return;
+        }
+
+        for (int index = 0; index < stride; index++)
+        {
+            Unsafe.Add(ref dst, index) = Unsafe.Add(ref src, index);
+        }
+
+        for (int index = stride; index < length; index++)
+        {
+            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + Unsafe.Add(ref dst, index - stride));
+        }
+    }
+
+    private static void UnfilterAverage(ref byte src, ref byte dst, ref byte above, int length, int stride)
+    {
+        if (Sse2.IsSupported && stride == 4 && length >= 4)
+        {
+            Vector128<byte> zero = Vector128<byte>.Zero;
+            Vector128<ushort> up0 = Sse2.UnpackLow(
+                Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref above)).AsByte(), zero).AsUInt16();
+            Vector128<byte> raw0 = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref src)).AsByte();
+            Vector128<byte> prev = Sse2.Add(
+                raw0, Sse2.PackUnsignedSaturate(Sse2.ShiftRightLogical(up0, 1).AsInt16(), zero.AsInt16()));
+            Unsafe.WriteUnaligned(ref dst, prev.AsUInt32().ToScalar());
+
+            for (int index = 4; index < length; index += 4)
+            {
+                Vector128<byte> raw = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index))).AsByte();
+                Vector128<ushort> up = Sse2.UnpackLow(
+                    Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref above, index))).AsByte(),
+                    zero).AsUInt16();
+                Vector128<ushort> left = Sse2.UnpackLow(prev, zero).AsUInt16();
+                Vector128<ushort> avg = Sse2.ShiftRightLogical(Sse2.Add(left, up), 1);
+                prev = Sse2.Add(raw, Sse2.PackUnsignedSaturate(avg.AsInt16(), zero.AsInt16()));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, index), prev.AsUInt32().ToScalar());
+            }
+
+            return;
+        }
+
+        for (int index = 0; index < stride; index++)
+        {
+            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + (Unsafe.Add(ref above, index) >> 1));
+        }
+
+        for (int index = stride; index < length; index++)
+        {
+            int left = Unsafe.Add(ref dst, index - stride);
+            int up = Unsafe.Add(ref above, index);
+            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + ((left + up) >> 1));
+        }
+    }
+
+    private static void UnfilterPaeth(ref byte src, ref byte dst, ref byte above, int length, int stride)
+    {
+        if (Sse2.IsSupported && stride == 4 && length >= 4)
+        {
+            Vector128<byte> zero = Vector128<byte>.Zero;
+            Vector128<short> zeroShort = Vector128<short>.Zero;
+            Vector128<byte> upBytes = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref above)).AsByte();
+            Vector128<byte> raw0 = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref src)).AsByte();
+            Vector128<byte> leftBytes = Sse2.Add(raw0, upBytes);
+            Unsafe.WriteUnaligned(ref dst, leftBytes.AsUInt32().ToScalar());
+
+            Vector128<short> left = Sse2.UnpackLow(leftBytes, zero).AsInt16();
+            Vector128<short> upLeft = Sse2.UnpackLow(upBytes, zero).AsInt16();
+
+            for (int index = 4; index < length; index += 4)
+            {
+                Vector128<byte> raw = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index))).AsByte();
+                Vector128<short> up = Sse2.UnpackLow(
+                    Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref above, index))).AsByte(),
+                    zero).AsInt16();
+
+                Vector128<short> diffA = Sse2.Subtract(up, upLeft);
+                Vector128<short> diffB = Sse2.Subtract(left, upLeft);
+                Vector128<short> diffC = Sse2.Add(diffA, diffB);
+
+                Vector128<short> pa = Sse2.Max(diffA, Sse2.Subtract(zeroShort, diffA));
+                Vector128<short> pb = Sse2.Max(diffB, Sse2.Subtract(zeroShort, diffB));
+                Vector128<short> pc = Sse2.Max(diffC, Sse2.Subtract(zeroShort, diffC));
+
+                Vector128<short> notA = Sse2.Or(Sse2.CompareGreaterThan(pa, pb), Sse2.CompareGreaterThan(pa, pc));
+                Vector128<short> pbGtPc = Sse2.CompareGreaterThan(pb, pc);
+                Vector128<short> useC = Sse2.And(notA, pbGtPc);
+                Vector128<short> useB = Sse2.AndNot(pbGtPc, notA);
+                Vector128<short> pred = Sse2.Or(
+                    Sse2.AndNot(notA, left),
+                    Sse2.Or(Sse2.And(useB, up), Sse2.And(useC, upLeft)));
+
+                leftBytes = Sse2.Add(raw, Sse2.PackUnsignedSaturate(pred, zeroShort));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, index), leftBytes.AsUInt32().ToScalar());
+                left = Sse2.UnpackLow(leftBytes, zero).AsInt16();
+                upLeft = up;
+            }
+
+            return;
+        }
+
+        for (int index = 0; index < stride; index++)
+        {
+            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + Unsafe.Add(ref above, index));
+        }
+
+        for (int index = stride; index < length; index++)
+        {
+            int left = Unsafe.Add(ref dst, index - stride);
+            int up = Unsafe.Add(ref above, index);
+            int upLeft = Unsafe.Add(ref above, index - stride);
+            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + PaethPredictor(left, up, upLeft));
         }
     }
 
@@ -516,16 +763,17 @@ internal static class PngDecoder
     }
 }
 
-/// <summary>The CRC a PNG chunk ends with (ISO 3309, the polynomial zlib and Ethernet use).</summary>
+/// <summary>The CRC a PNG chunk ends with (ISO 3309, the polynomial zlib and Ethernet use), slicing by 8.</summary>
 internal static class Crc32
 {
-    private static readonly uint[] Table = MakeTable();
+    private static readonly uint[] SingleTable = MakeSingleTable();
+    private static uint[]? s_sliceTables;
 
-    private static uint[] MakeTable()
+    private static uint[] MakeSingleTable()
     {
         const uint Polynomial = 0xEDB88320;
         uint[] table = new uint[256];
-        for (uint value = 0; value < table.Length; value++)
+        for (uint value = 0; value < 256; value++)
         {
             uint remainder = value;
             for (int bit = 0; bit < 8; bit++)
@@ -539,12 +787,59 @@ internal static class Crc32
         return table;
     }
 
+    private static uint[] GetSliceTables()
+    {
+        uint[]? existing = s_sliceTables;
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        uint[] tables = new uint[256 * 8];
+        SingleTable.CopyTo(tables, 0);
+        for (int slice = 1; slice < 8; slice++)
+        {
+            int prevOffset = (slice - 1) * 256;
+            int offset = slice * 256;
+            for (int value = 0; value < 256; value++)
+            {
+                uint prev = tables[prevOffset + value];
+                tables[offset + value] = tables[prev & 0xFF] ^ (prev >> 8);
+            }
+        }
+
+        s_sliceTables = tables;
+        return tables;
+    }
+
     public static uint Of(ReadOnlySpan<byte> data)
     {
         uint crc = 0xFFFFFFFF;
-        foreach (byte value in data)
+        ref byte src = ref MemoryMarshal.GetReference(data);
+        int index = 0;
+        if (data.Length >= 64)
         {
-            crc = Table[(crc ^ value) & 0xFF] ^ (crc >> 8);
+            ref uint tables = ref MemoryMarshal.GetArrayDataReference(GetSliceTables());
+            int limit = data.Length - 7;
+            for (; index < limit; index += 8)
+            {
+                uint lo = crc ^ Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index));
+                uint hi = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index + 4));
+                crc = Unsafe.Add(ref tables, (7 * 256) + (int)(lo & 0xFF))
+                    ^ Unsafe.Add(ref tables, (6 * 256) + (int)((lo >> 8) & 0xFF))
+                    ^ Unsafe.Add(ref tables, (5 * 256) + (int)((lo >> 16) & 0xFF))
+                    ^ Unsafe.Add(ref tables, (4 * 256) + (int)(lo >> 24))
+                    ^ Unsafe.Add(ref tables, (3 * 256) + (int)(hi & 0xFF))
+                    ^ Unsafe.Add(ref tables, (2 * 256) + (int)((hi >> 8) & 0xFF))
+                    ^ Unsafe.Add(ref tables, 256 + (int)((hi >> 16) & 0xFF))
+                    ^ Unsafe.Add(ref tables, (int)(hi >> 24));
+            }
+        }
+
+        ref uint single = ref MemoryMarshal.GetArrayDataReference(SingleTable);
+        for (; index < data.Length; index++)
+        {
+            crc = Unsafe.Add(ref single, (int)((crc ^ Unsafe.Add(ref src, index)) & 0xFF)) ^ (crc >> 8);
         }
 
         return ~crc;

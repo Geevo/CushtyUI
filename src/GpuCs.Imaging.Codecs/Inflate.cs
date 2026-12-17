@@ -1,3 +1,8 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
+
 namespace GpuCs.Imaging.Codecs;
 
 /// <summary>
@@ -11,6 +16,8 @@ internal static class Inflate
 
     // Codes this short are decoded by one table lookup; longer ones bit by bit.
     private const int TableBits = 10;
+    private const int TableSize = 1 << TableBits;
+    private const int TableMask = TableSize - 1;
     private const int LiteralCodes = 288;
     private const int DistanceCodes = 30;
     private const int EndOfBlock = 256;
@@ -59,8 +66,14 @@ internal static class Inflate
         }
 
         var reader = new BitReader(zlib[2..]);
-        var literals = new HuffmanTable(LiteralCodes);
-        var distances = new HuffmanTable(DistanceCodes);
+        var literals = new HuffmanTable(
+            stackalloc ushort[TableSize],
+            stackalloc ushort[MaxCodeLength + 1],
+            stackalloc ushort[LiteralCodes]);
+        var distances = new HuffmanTable(
+            stackalloc ushort[TableSize],
+            stackalloc ushort[MaxCodeLength + 1],
+            stackalloc ushort[DistanceCodes]);
         Span<byte> lengths = stackalloc byte[LiteralCodes + DistanceCodes + 2];
         int written = 0;
         bool last = false;
@@ -102,11 +115,70 @@ internal static class Inflate
     private static uint Adler32(ReadOnlySpan<byte> data)
     {
         const uint Modulus = 65521;
+        uint low = 1;
+        uint high = 0;
+
+        if (Sse2.IsSupported && data.Length >= 32)
+        {
+            // 240 * 16 = 3840 bytes per batch keeps the 16x-scaled running sum well under uint.MaxValue.
+            const int SimdBatch = 3840;
+            Vector128<byte> zero = Vector128<byte>.Zero;
+            Vector128<sbyte> weightsByte = Vector128.Create(
+                16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
+            Vector128<short> onesShort = Vector128.Create((short)1);
+            Vector128<short> weightsLo = Vector128.Create(16, 15, 14, 13, 12, 11, 10, 9);
+            Vector128<short> weightsHi = Vector128.Create(8, 7, 6, 5, 4, 3, 2, 1);
+
+            ref byte src = ref MemoryMarshal.GetReference(data);
+            int offset = 0;
+            int remaining = data.Length;
+            while (remaining >= 16)
+            {
+                int batchBytes = Math.Min(SimdBatch, remaining & ~15);
+                Vector128<uint> vecLow = Vector128.Create(low, 0u, 0u, 0u);
+                Vector128<uint> vecHighPrev = Vector128<uint>.Zero;
+                Vector128<int> vecWeighted = Vector128<int>.Zero;
+
+                int end = offset + batchBytes;
+                if (Ssse3.IsSupported)
+                {
+                    for (; offset < end; offset += 16)
+                    {
+                        Vector128<byte> bytes = Vector128.LoadUnsafe(ref src, (nuint)offset);
+                        vecHighPrev = Sse2.Add(vecHighPrev, vecLow);
+                        vecLow = Sse2.Add(vecLow, Sse2.SumAbsoluteDifferences(bytes, zero).AsUInt32());
+                        Vector128<short> paired = Ssse3.MultiplyAddAdjacent(bytes, weightsByte);
+                        vecWeighted = Sse2.Add(vecWeighted, Sse2.MultiplyAddAdjacent(paired, onesShort));
+                    }
+                }
+                else
+                {
+                    for (; offset < end; offset += 16)
+                    {
+                        Vector128<byte> bytes = Vector128.LoadUnsafe(ref src, (nuint)offset);
+                        vecHighPrev = Sse2.Add(vecHighPrev, vecLow);
+                        vecLow = Sse2.Add(vecLow, Sse2.SumAbsoluteDifferences(bytes, zero).AsUInt32());
+                        Vector128<short> lo = Sse2.UnpackLow(bytes, zero).AsInt16();
+                        Vector128<short> hi = Sse2.UnpackHigh(bytes, zero).AsInt16();
+                        vecWeighted = Sse2.Add(vecWeighted, Sse2.MultiplyAddAdjacent(lo, weightsLo));
+                        vecWeighted = Sse2.Add(vecWeighted, Sse2.MultiplyAddAdjacent(hi, weightsHi));
+                    }
+                }
+
+                low = vecLow.GetElement(0) + vecLow.GetElement(2);
+                uint prevSum = vecHighPrev.GetElement(0) + vecHighPrev.GetElement(2);
+                uint weightedSum = (uint)(vecWeighted.GetElement(0) + vecWeighted.GetElement(1)
+                    + vecWeighted.GetElement(2) + vecWeighted.GetElement(3));
+                high = (high + (prevSum * 16) + weightedSum) % Modulus;
+                low %= Modulus;
+                remaining -= batchBytes;
+            }
+
+            data = data[offset..];
+        }
 
         // The most bytes whose sums stay inside a uint before the modulus has to be taken.
         const int Batch = 5552;
-        uint low = 1;
-        uint high = 0;
         while (!data.IsEmpty)
         {
             ReadOnlySpan<byte> batch = data[..Math.Min(Batch, data.Length)];
@@ -141,7 +213,8 @@ internal static class Inflate
     }
 
     // RFC 1951, 3.2.6.
-    private static void FixedCodes(Span<byte> lengths, HuffmanTable literals, HuffmanTable distances)
+    private static void FixedCodes(
+        scoped Span<byte> lengths, scoped HuffmanTable literals, scoped HuffmanTable distances)
     {
         lengths[..144].Fill(8);
         lengths[144..256].Fill(9);
@@ -154,7 +227,7 @@ internal static class Inflate
 
     // RFC 1951, 3.2.7: the block's own codes, their lengths sent with a third code.
     private static void DynamicCodes(
-        ref BitReader reader, scoped Span<byte> lengths, HuffmanTable literals, HuffmanTable distances)
+        ref BitReader reader, scoped Span<byte> lengths, scoped HuffmanTable literals, scoped HuffmanTable distances)
     {
         int literalCount = reader.Take(5) + 257;
         int distanceCount = reader.Take(5) + 1;
@@ -170,7 +243,10 @@ internal static class Inflate
             lengthCodeLengths[CodeLengthOrder[index]] = (byte)reader.Take(3);
         }
 
-        var lengthCodes = new HuffmanTable(CodeLengthOrder.Length);
+        var lengthCodes = new HuffmanTable(
+            stackalloc ushort[TableSize],
+            stackalloc ushort[MaxCodeLength + 1],
+            stackalloc ushort[CodeLengthOrder.Length]);
         lengthCodes.Build(lengthCodeLengths);
 
         const int RepeatPrevious = 16;
@@ -179,7 +255,7 @@ internal static class Inflate
         int filled = 0;
         while (filled < total)
         {
-            int symbol = lengthCodes.Decode(ref reader);
+            int symbol = HuffmanTable.Decode(lengthCodes, ref reader);
             if (symbol < RepeatPrevious)
             {
                 lengths[filled++] = (byte)symbol;
@@ -222,12 +298,134 @@ internal static class Inflate
     }
 
     private static int Compressed(
-        ref BitReader reader, HuffmanTable literals, HuffmanTable distances, Span<byte> output, int written,
-        ref bool whole)
+        ref BitReader reader, scoped HuffmanTable literals, scoped HuffmanTable distances, Span<byte> output,
+        int written, ref bool whole)
     {
+        // Fast path: keep bit state in locals while at least 8 input bytes remain ahead (no padding possible).
+        ReadOnlySpan<byte> data = reader.Data;
+        int fastLimit = data.Length - 8;
+        int position = reader.Position;
+        if (position <= fastLimit && reader.Padding == 0)
+        {
+            ulong bits = reader.Bits;
+            int bitCount = reader.Count;
+            ref byte dataRef = ref MemoryMarshal.GetReference(data);
+            ref byte outRef = ref MemoryMarshal.GetReference(output);
+            int outLen = output.Length;
+            ref ushort litFast = ref MemoryMarshal.GetReference(literals.Fast);
+            ref ushort distFast = ref MemoryMarshal.GetReference(distances.Fast);
+            ReadOnlySpan<ushort> lengthBase = LengthBase;
+            ReadOnlySpan<byte> lengthExtra = LengthExtra;
+            ReadOnlySpan<ushort> distanceBase = DistanceBase;
+            ReadOnlySpan<byte> distanceExtra = DistanceExtra;
+
+            while (position <= fastLimit)
+            {
+                // Refill up to 56-63 bits in one unaligned load.
+                if (bitCount < 48)
+                {
+                    bits |= Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref dataRef, position)) << bitCount;
+                    int bytesRead = (63 - bitCount) >> 3;
+                    position += bytesRead;
+                    bitCount += bytesRead << 3;
+                }
+
+                int entry = Unsafe.Add(ref litFast, (int)bits & TableMask);
+                int symbol;
+                if (entry != 0)
+                {
+                    int codeLen = entry & 0xF;
+                    bits >>= codeLen;
+                    bitCount -= codeLen;
+                    symbol = entry >> 4;
+                }
+                else
+                {
+                    symbol = literals.DecodeSlow((int)bits, out int codeLen);
+                    bits >>= codeLen;
+                    bitCount -= codeLen;
+                }
+
+                if (symbol < EndOfBlock)
+                {
+                    if (written == outLen)
+                    {
+                        reader.SetState(position, bits, bitCount);
+                        whole = false;
+                        return written;
+                    }
+
+                    Unsafe.Add(ref outRef, written++) = (byte)symbol;
+                    continue;
+                }
+
+                if (symbol == EndOfBlock)
+                {
+                    reader.SetState(position, bits, bitCount);
+                    return written;
+                }
+
+                int lengthCode = symbol - EndOfBlock - 1;
+                if ((uint)lengthCode >= (uint)lengthBase.Length)
+                {
+                    throw new InvalidDataException("The compressed data has a length code that doesn't exist.");
+                }
+
+                int extraLenBits = lengthExtra[lengthCode];
+                int length = lengthBase[lengthCode] + (int)(bits & ((1UL << extraLenBits) - 1));
+                bits >>= extraLenBits;
+                bitCount -= extraLenBits;
+
+                int distEntry = Unsafe.Add(ref distFast, (int)bits & TableMask);
+                int distanceCode;
+                if (distEntry != 0)
+                {
+                    int codeLen = distEntry & 0xF;
+                    bits >>= codeLen;
+                    bitCount -= codeLen;
+                    distanceCode = distEntry >> 4;
+                }
+                else
+                {
+                    distanceCode = distances.DecodeSlow((int)bits, out int codeLen);
+                    bits >>= codeLen;
+                    bitCount -= codeLen;
+                }
+
+                if ((uint)distanceCode >= (uint)distanceBase.Length || length > LongestMatch)
+                {
+                    throw new InvalidDataException("The compressed data has a distance code that doesn't exist.");
+                }
+
+                int extraDistBits = distanceExtra[distanceCode];
+                int distance = distanceBase[distanceCode] + (int)(bits & ((1UL << extraDistBits) - 1));
+                bits >>= extraDistBits;
+                bitCount -= extraDistBits;
+
+                if (distance > written)
+                {
+                    throw new InvalidDataException("The compressed data copies from before its start.");
+                }
+
+                int copied = Math.Min(length, outLen - written);
+                CopyMatch(output, ref outRef, written, distance, copied);
+                written += copied;
+                if (copied < length)
+                {
+                    reader.SetState(position, bits, bitCount);
+                    whole = false;
+                    return written;
+                }
+            }
+
+            reader.SetState(position, bits, bitCount);
+        }
+
+        // Tail path: near the end of the input stream, with full padding checks.
+        ref byte tailOutRef = ref MemoryMarshal.GetReference(output);
         while (true)
         {
-            int symbol = literals.Decode(ref reader);
+            int symbol = HuffmanTable.Decode(literals, ref reader);
             if (symbol < EndOfBlock)
             {
                 if (written == output.Length)
@@ -252,7 +450,7 @@ internal static class Inflate
             }
 
             int length = LengthBase[lengthCode] + reader.Take(LengthExtra[lengthCode]);
-            int distanceCode = distances.Decode(ref reader);
+            int distanceCode = HuffmanTable.Decode(distances, ref reader);
             if (distanceCode >= DistanceBase.Length || length > LongestMatch)
             {
                 throw new InvalidDataException("The compressed data has a distance code that doesn't exist.");
@@ -264,19 +462,48 @@ internal static class Inflate
                 throw new InvalidDataException("The compressed data copies from before its start.");
             }
 
-            // A match may run over itself (distance 1 repeats one byte), so it is copied a byte at a time.
             int copied = Math.Min(length, output.Length - written);
-            for (int index = 0; index < copied; index++)
-            {
-                output[written] = output[written - distance];
-                written++;
-            }
-
+            CopyMatch(output, ref tailOutRef, written, distance, copied);
+            written += copied;
             if (copied < length)
             {
                 whole = false;
                 return written;
             }
+        }
+    }
+
+    private static void CopyMatch(Span<byte> output, ref byte outRef, int written, int distance, int copied)
+    {
+        if (distance == 1)
+        {
+            output.Slice(written, copied).Fill(Unsafe.Add(ref outRef, written - 1));
+            return;
+        }
+
+        if (distance >= copied)
+        {
+            output.Slice(written - distance, copied).CopyTo(output.Slice(written, copied));
+            return;
+        }
+
+        int src = written - distance;
+        int dst = written;
+        int end = written + copied;
+        if (distance >= 8)
+        {
+            while (dst + 8 <= end)
+            {
+                ulong chunk = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref outRef, src));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref outRef, dst), chunk);
+                src += 8;
+                dst += 8;
+            }
+        }
+
+        while (dst < end)
+        {
+            Unsafe.Add(ref outRef, dst++) = Unsafe.Add(ref outRef, src++);
         }
     }
 
@@ -291,6 +518,23 @@ internal static class Inflate
 
         // How many of the bits held are zeros from past the data's end.
         private int _padding;
+
+        public readonly ReadOnlySpan<byte> Data => _data;
+
+        public readonly int Position => _position;
+
+        public readonly ulong Bits => _bits;
+
+        public readonly int Count => _count;
+
+        public readonly int Padding => _padding;
+
+        public void SetState(int position, ulong bits, int count)
+        {
+            _position = position;
+            _bits = bits;
+            _count = count;
+        }
 
         /// <summary>The next bits without taking them: 16 or fewer.</summary>
         public int Peek(int count)
@@ -343,10 +587,25 @@ internal static class Inflate
         /// <summary>Copies a stored block's bytes.</summary>
         public void CopyBytes(Span<byte> bytes, int length)
         {
-            for (int index = 0; index < length; index++)
+            int index = 0;
+            while (index < length && _count >= 8)
             {
-                bytes[index] = (byte)Take(8);
+                bytes[index++] = (byte)Take(8);
             }
+
+            int remaining = length - index;
+            if (remaining <= 0)
+            {
+                return;
+            }
+
+            if (remaining > _data.Length - _position)
+            {
+                throw new InvalidDataException("The compressed data is cut short.");
+            }
+
+            _data.Slice(_position, remaining).CopyTo(bytes[index..]);
+            _position += remaining;
         }
 
         /// <summary>The four bytes after the last block, most significant first, if they are there.</summary>
@@ -375,20 +634,20 @@ internal static class Inflate
         }
     }
 
-    // A canonical Huffman code (RFC 1951, 3.2.2) from its symbols' lengths.
-    private sealed class HuffmanTable(int symbols)
+    // A canonical Huffman code (RFC 1951, 3.2.2) from its symbols' lengths, backed by caller-owned stack spans.
+    private readonly ref struct HuffmanTable(Span<ushort> fast, Span<ushort> counts, Span<ushort> ordered)
     {
         // For the next TableBits bits: (symbol << 4) | length, or 0 where the code is longer.
-        private readonly ushort[] _fast = new ushort[1 << TableBits];
+        public readonly Span<ushort> Fast = fast;
 
         // How many codes there are of each length, and the symbols in order of code.
-        private readonly ushort[] _counts = new ushort[MaxCodeLength + 1];
-        private readonly ushort[] _ordered = new ushort[symbols];
+        private readonly Span<ushort> _counts = counts;
+        private readonly Span<ushort> _ordered = ordered;
 
         public void Build(ReadOnlySpan<byte> lengths)
         {
-            Array.Clear(_counts);
-            Array.Clear(_fast);
+            _counts.Clear();
+            Fast.Clear();
             foreach (byte length in lengths)
             {
                 _counts[length]++;
@@ -435,24 +694,16 @@ internal static class Inflate
                 }
 
                 ushort entry = (ushort)((symbol << 4) | length);
-                for (int index = reversed; index < _fast.Length; index += 1 << length)
+                int step = 1 << length;
+                for (int index = reversed; index < Fast.Length; index += step)
                 {
-                    _fast[index] = entry;
+                    Fast[index] = entry;
                 }
             }
         }
 
-        public int Decode(ref BitReader reader)
+        public int DecodeSlow(int bits, out int codeLength)
         {
-            int entry = _fast[reader.Peek(TableBits)];
-            if (entry != 0)
-            {
-                reader.Skip(entry & 0xF);
-                return entry >> 4;
-            }
-
-            // A longer code, or none: a bit at a time against each length's first code.
-            int bits = reader.Peek(MaxCodeLength);
             int code = 0;
             int first = 0;
             int index = 0;
@@ -463,7 +714,7 @@ internal static class Inflate
                 int count = _counts[length];
                 if (code - count < first)
                 {
-                    reader.Skip(length);
+                    codeLength = length;
                     return _ordered[index + (code - first)];
                 }
 
@@ -473,6 +724,22 @@ internal static class Inflate
             }
 
             throw new InvalidDataException("The compressed data has a code that stands for nothing.");
+        }
+
+        public static int Decode(scoped HuffmanTable table, ref BitReader reader)
+        {
+            int entry = table.Fast[reader.Peek(TableBits)];
+            if (entry != 0)
+            {
+                reader.Skip(entry & 0xF);
+                return entry >> 4;
+            }
+
+            // A longer code, or none: a bit at a time against each length's first code.
+            int bits = reader.Peek(MaxCodeLength);
+            int symbol = table.DecodeSlow(bits, out int length);
+            reader.Skip(length);
+            return symbol;
         }
     }
 }
