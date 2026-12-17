@@ -13,8 +13,9 @@ public partial class TreeLayersTests
     private static readonly string[][] Levels =
     [
         ["Nodes", "Sender", "MiddleScroll"],
-        ["Marks", "Sections", "Scrollers", "KeyboardFocus", "Pointer", "OnScreen", "Popups"],
-        ["Documents", "Fields", "PageSelection", "PopupBounds", "OpenMenus"],
+        ["Marks", "Sections", "Scrollers", "KeyboardFocus", "Pointer", "OnScreen", "Popups", "WheelScroll"],
+        ["Documents", "Fields", "PageSelection", "PopupBounds", "OpenMenus", "ScrollbarInput", "DragDrop",
+            "DragScroll"],
         ["Matches", "Misspellings", "FieldDrawing"],
     ];
 

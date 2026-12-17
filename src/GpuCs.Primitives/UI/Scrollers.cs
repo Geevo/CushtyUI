@@ -1,10 +1,21 @@
 using GpuCs.Compositing;
+using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
-/// <summary>The elements that scroll what's in them: finds the one round another, and scrolls it to a place.</summary>
+/// <summary>
+/// The elements that scroll what's in them: finds the one round another, scrolls it to a place or by a key, and stops
+/// it where it is.
+/// </summary>
 internal sealed class Scrollers(Nodes nodes, Sender sender)
 {
+    /// <summary>PageUp, PageDown and a press on a bar's track go this much of what's shown, keeping a little of it.
+    /// </summary>
+    public const float PageFraction = 0.9f;
+
+    /// <summary>How far an arrow key scrolls (logical px).</summary>
+    public const float LineStep = 40;
+
     /// <summary>The nearest element that scrolls at or above <paramref name="node"/>, or -1.</summary>
     public int Above(int node)
     {
@@ -32,5 +43,74 @@ internal sealed class Scrollers(Nodes nodes, Sender sender)
         RectF origin = nodes[scroller].Rect;
         var inside = new RectF(area.X - origin.X, area.Y - origin.Y, area.Width, area.Height);
         sender.Send(CompositorCommand.Reveal(scroller + 1, inside, sender.Now, centred));
+    }
+
+    /// <summary>The nearest element that scrolls down at or above <paramref name="node"/>, or -1.</summary>
+    public int DownAbove(int node)
+    {
+        while (node >= 0 && (nodes[node].Layout.Scroll & ScrollMode.Vertical) == 0)
+        {
+            node = nodes[node].Parent;
+        }
+
+        return node;
+    }
+
+    /// <summary>The first element in the page that scrolls down, or -1.</summary>
+    public int FirstDown()
+    {
+        int node = 0;
+        while (node >= 0 && (nodes[node].Layout.Scroll & ScrollMode.Vertical) == 0)
+        {
+            node = nodes.Next(node);
+        }
+
+        return node;
+    }
+
+    /// <summary>
+    /// Scrolls <paramref name="scroller"/> as PageUp, PageDown, Home, End and the arrows up and down do.
+    /// </summary>
+    public void ByKey(int scroller, int key)
+    {
+        ref Node node = ref nodes[scroller];
+        if (key is Keys.Home or Keys.End && node.VRows is { Count: > 0 } rows && node.SentDocExtent > 0)
+        {
+            // The start or end of a document longer than the part laid out may be out of it: the next layout moves it.
+            bool outside = key == Keys.Home ? node.VOrigin > 0 : node.VOrigin + node.SentExtent.Y < node.SentDocExtent;
+            if (outside)
+            {
+                rows.ShowAtTop(key == Keys.Home ? 0 : rows.Count - 1);
+                return;
+            }
+        }
+
+        float page = MathF.Max(LineStep, node.Rect.Height * PageFraction);
+        (float down, ScrollToMode mode) = key switch
+        {
+            Keys.PageUp => (-page, ScrollToMode.AnimateBy),
+            Keys.PageDown => (page, ScrollToMode.AnimateBy),
+            Keys.Up => (-LineStep, ScrollToMode.AnimateBy),
+            Keys.Down => (LineStep, ScrollToMode.AnimateBy),
+            Keys.Home => (0, ScrollToMode.Animate),
+            Keys.End => (float.MaxValue, ScrollToMode.Animate),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Not a key that scrolls."),
+        };
+        sender.Send(CompositorCommand.ScrollTo(scroller + 1, float.NaN, down, mode, sender.Now));
+    }
+
+    /// <summary>
+    /// Stops everything that scrolls at and above <paramref name="node"/> where it's drawn now, its spring and any
+    /// overscroll let go.
+    /// </summary>
+    public void Hold(int node)
+    {
+        for (; node >= 0; node = nodes[node].Parent)
+        {
+            if (nodes[node].Layout.Scroll != ScrollMode.None)
+            {
+                sender.Send(CompositorCommand.ScrollTo(node + 1, 0, 0, ScrollToMode.Hold, sender.Now));
+            }
+        }
     }
 }

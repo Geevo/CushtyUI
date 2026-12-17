@@ -1,81 +1,50 @@
 using System.Numerics;
-using GpuCs.Compositing;
 
 namespace GpuCs.UI;
 
-// Drag and drop: a Draggable element moved inside the window onto an OnDrop target, or files and text
-// dragged in from another app onto an OnFileDrop target. The tree finds sources and targets and keeps
-// Ui.Drag current; the host routes pointer and drop events here and re-renders when told to.
+// Drag and drop: a Draggable element moved inside the window onto an OnDrop target, or files and text dragged in from
+// another app onto an OnFileDrop target. DragDrop follows the drag and DragScroll scrolls what it's held at the edge
+// of; here the target shows, a control hears of its part and the app's messages are found. The host routes pointer and
+// drop events here and re-renders when told to.
 public sealed partial class ElementTree<TMsg>
 {
+    private readonly DragDrop _drag;
+    private readonly DragScroll _dragScroll;
+    private ControlState? _dragControl; // the control whose part is being dragged
+
     /// <summary>
     /// How far (logical px) the pointer must move with the button held before a press becomes a drag.
     /// </summary>
-    public const float DragThreshold = 4;
+    public const float DragThreshold = DragDrop.Threshold;
 
     /// <summary>
     /// Autoscroll speed (logical px per second) with the pointer at, or past, a scroll container's edge.
     /// </summary>
-    public const float AutoScrollSpeed = 900;
+    public const float AutoScrollSpeed = DragScroll.EdgeSpeed;
 
     /// <summary>
     /// How far past a scroll container's edge (logical px) the pointer goes for each step up in autoscroll speed: one
     /// more <see cref="AutoScrollSpeed"/> each, to four times it.
     /// </summary>
-    public const float AutoScrollRamp = 40;
-
-    // How far inside a scroller's far edge an axis drag's point is held, past it: the edge itself is outside.
-    private const float InsideEdge = 0.5f;
-
-    private int _dragCandidate = -1;   // Draggable node pressed on, not yet moved far enough
-    private Vector2 _dragStart;
-    private int _dragParent = -1;      // an axis drag: what the source was in when pressed, which it is kept inside
-    private Vector2 _dragLine;         // an axis drag: the press, whose line the pointer is held to
-    private float _dragLead, _dragTrail; // an axis drag: from the source's leading edge to the press, and on to its end
-    private Vector2 _dragPointer;      // the pointer itself, which an axis drag's point may be held short of
-    private bool _external;
-    private int _dragTarget = -1;
-    private int _autoScroll = -1;      // vertical scroll container the drag was last over
-    private int[] _noHit = new int[16];
-    private int _noHitCount;
+    public const float AutoScrollRamp = DragScroll.Ramp;
 
     /// <summary>A drag is in progress (in-app or from another app).</summary>
-    public bool DragActive { get; private set; }
+    public bool DragActive => _drag.IsActive;
 
     /// <summary>The drag in progress came from another app.</summary>
-    public bool DragExternal => DragActive && _external;
+    public bool DragExternal => _drag.IsExternal;
 
     /// <summary>Visual ids of drag previews and everything in them: hit tests skip them.</summary>
-    public ReadOnlySpan<int> NoHitVisualIds => _noHit.AsSpan(0, _noHitCount);
+    public ReadOnlySpan<int> NoHitVisualIds => _drag.NoHitVisualIds;
 
     /// <summary>Visual id of the drop target under the drag, or -1.</summary>
-    public int DragTargetVisualId => DragActive && _dragTarget >= 0 ? _dragTarget + 1 : -1;
-
-    private DragState DragInfo => (_ui ?? throw new InvalidOperationException("Attach a Ui first.")).Drag;
+    public int DragTargetVisualId => _drag.Target >= 0 ? _drag.Target + 1 : -1;
 
     /// <summary>
     /// A left press at (x, y) on <paramref name="hitVisualId"/>: remembers the drag source under it, if any.
     /// </summary>
-    public void DragPress(int hitVisualId, float x, float y)
-    {
-        _dragCandidate = -1;
-        _dragStart = new Vector2(x, y);
-        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].Disabled)
-            {
-                return;
-            }
-
-            if (!_nodes[node].Draggable)
-            {
-                continue;
-            }
-
-            _dragCandidate = node;
-            return;
-        }
-    }
+    public void DragPress(int hitVisualId, float x, float y) =>
+        _drag.Press(_nodes.OfVisual(hitVisualId), new Vector2(x, y));
 
     /// <summary>
     /// The pointer moved to (x, y) with the left button held. True if the move belongs to a drag: one already
@@ -83,206 +52,45 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool DragMove(float x, float y)
     {
-        if (DragActive)
+        if (!_drag.MoveTo(new Vector2(x, y), out int started))
         {
-            if (_external)
-            {
-                return false;
-            }
+            return false;
+        }
 
-            DragInfo.Point = Held(x, y);
+        if (started < 0)
+        {
             return true;
         }
 
-        int candidate = _dragCandidate;
-        if (candidate < 0)
-        {
-            return false;
-        }
-
-        if (!_nodes[candidate].Alive || _nodes[candidate].Disabled || !_nodes[candidate].Draggable)
-        {
-            _dragCandidate = -1;
-            return false;
-        }
-
-        if (Vector2.DistanceSquared(new Vector2(x, y), _dragStart) < DragThreshold * DragThreshold)
-        {
-            return false;
-        }
-
-        _dragCandidate = -1;
         int pressed = _pointer.Release();
         if (pressed >= 0)
         {
             SyncPaint(pressed, interaction: true);
         }
 
-        RectF bounds = _nodes[candidate].Rect;
-        if (Snapshot != null && Snapshot.TryGetBounds(candidate + 1, out RectF presented))
-        {
-            bounds = presented;
-        }
-
-        DragState drag = DragInfo;
-        drag.Clear();
-        drag.Active = true;
-        drag.Payload = _nodes[candidate].Payload;
-        drag.Axis = _nodes[candidate].DragAxis;
-        Vector2 start = _dragStart;
-        _dragParent = _nodes[candidate].Parent;
-        _dragLine = start;
-        bool across = drag.Axis == DragAxis.Horizontal;
-        _dragLead = across ? start.X - bounds.X : start.Y - bounds.Y;
-        _dragTrail = across ? bounds.Right - start.X : bounds.Bottom - start.Y;
-        drag.Point = Held(x, y);
-        if (Snapshot != null && Snapshot.TryMapToLocal(candidate + 1, start.X, start.Y, out Vector2 local))
-        {
-            start = local;
-        }
-
-        drag.Grab = new Vector2(start.X - bounds.X, start.Y - bounds.Y);
-        drag.SourceSize = new Vector2(bounds.Width, bounds.Height);
-        DragActive = true;
-        _external = false;
-        _dragTarget = -1;
-        int around = ControlAround(candidate);
+        int around = ControlAround(started);
         if (around >= 0)
         {
             _dragControl = ControlAt(around);
-            _dragControl!.SetDragged(PartNumber(around, candidate));
+            _dragControl!.SetDragged(PartNumber(around, started));
         }
 
-        _autoScroll = -1;
+        _dragScroll.Reset();
         _semanticChanges++;
         return true;
-    }
-
-    // DragState.Slot: the target's Draggable children laid out without the gap (those after it moved back by its
-    // size and the target's gap), and the first whose halfway point, gap included, is past the dragged item's
-    // leading edge. That puts the gap where the item's edge is nearest, and the gap moving doesn't move it.
-    private int SlotIn(int target, DragState drag)
-    {
-        bool row = _nodes[target].Layout.Direction == Axis.Row;
-        float lead = row ? drag.TargetPoint.X - drag.Grab.X : drag.TargetPoint.Y - drag.Grab.Y;
-        float origin = row ? _nodes[target].Rect.X : _nodes[target].Rect.Y;
-        float spacing = _nodes[target].Layout.Gap;
-        float shift = 0;
-        int slot = 0;
-        for (int child = _nodes[target].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            ref Node childNode = ref _nodes[child];
-            if (!childNode.Alive)
-            {
-                continue;
-            }
-
-            float size = row ? childNode.Rect.Width : childNode.Rect.Height;
-            if (childNode.DropGap)
-            {
-                shift += size + spacing;
-                continue;
-            }
-
-            if (!childNode.Draggable)
-            {
-                continue;
-            }
-
-            float start = (row ? childNode.Rect.X : childNode.Rect.Y) - origin - shift;
-            if (lead < start + ((size + spacing) / 2))
-            {
-                break;
-            }
-
-            slot++;
-        }
-
-        return slot;
-    }
-
-    // The pointer as the drag sees it. An axis drag is held to the line through the press, and the source kept inside
-    // its parent, where the parent is now: a page scrolled under the drag moves the bounds with it. A parent that
-    // runs on past a scroller's edge (the rows of a list scrolled part way) stops at that edge, which the pointer
-    // may reach, to scroll the list on.
-    private Vector2 Held(float x, float y)
-    {
-        _dragPointer = new Vector2(x, y);
-        DragAxis axis = DragInfo.Axis;
-        if (axis == DragAxis.Both)
-        {
-            return new Vector2(x, y);
-        }
-
-        bool across = axis == DragAxis.Horizontal;
-        float along = across ? x : y;
-        // The source itself leaves its parent while it's dragged (the rows close up), so the parent is the one it
-        // was pressed in.
-        int parent = _dragParent >= 0 && _nodes[_dragParent].Alive ? _dragParent : -1;
-        if (parent >= 0)
-        {
-            (float first, float last) = SpanOf(parent, across);
-            float least = first + _dragLead;
-            float most = MathF.Max(least, last - _dragTrail);
-            ScrollMode scrolls = across ? ScrollMode.Horizontal : ScrollMode.Vertical;
-            for (int node = parent; node >= 0; node = _nodes[node].Parent)
-            {
-                if ((_nodes[node].Layout.Scroll & scrolls) == 0)
-                {
-                    continue;
-                }
-
-                // Held just inside the far edge, which belongs to what's after the scroller: there the drag would
-                // be over the page and stop scrolling the list.
-                (float edge, float end) = SpanOf(node, across);
-                least = MathF.Max(least, edge);
-                most = MathF.Max(least, MathF.Min(most, end - InsideEdge));
-                break;
-            }
-
-            along = Math.Clamp(along, least, most);
-        }
-        else
-        {
-            along = across ? _dragLine.X : _dragLine.Y;
-        }
-
-        return across ? new Vector2(along, _dragLine.Y) : new Vector2(_dragLine.X, along);
-    }
-
-    // Where a node is now on one axis, as presented: its leading and trailing edges.
-    private (float First, float Last) SpanOf(int node, bool across)
-    {
-        RectF bounds = _nodes[node].Rect;
-        if (Snapshot != null && Snapshot.TryGetBounds(node + 1, out RectF presented))
-        {
-            bounds = presented;
-        }
-
-        return across ? (bounds.X, bounds.Right) : (bounds.Y, bounds.Bottom);
     }
 
     /// <summary>Files or text are being dragged in from another app (the first drop event of a drag).</summary>
     public void ExternalDragBegin()
     {
-        if (DragActive && _external)
+        if (DragExternal)
         {
             return;
         }
 
-        if (DragActive)
-        {
-            DragEnd();
-        }
-
-        DragState drag = DragInfo;
-        drag.Clear();
-        drag.Active = true;
-        drag.External = true;
-        DragActive = _external = true;
-        _dragTarget = -1;
-        _autoScroll = -1;
-        _dragCandidate = -1;
+        DragEnd();
+        _drag.BeginExternal();
+        _dragScroll.Reset();
     }
 
     /// <summary>Where an external drag is (window logical px).</summary>
@@ -290,7 +98,7 @@ public sealed partial class ElementTree<TMsg>
     {
         if (DragExternal)
         {
-            DragInfo.Point = _dragPointer = new Vector2(x, y);
+            _drag.MoveExternalTo(new Vector2(x, y));
         }
     }
 
@@ -299,7 +107,7 @@ public sealed partial class ElementTree<TMsg>
     {
         if (DragExternal)
         {
-            DragInfo.FileList.Add(path);
+            _drag.State.FileList.Add(path);
         }
     }
 
@@ -308,13 +116,9 @@ public sealed partial class ElementTree<TMsg>
     {
         if (DragExternal)
         {
-            DragInfo.Text = DragInfo.Text == null ? text : DragInfo.Text + text;
+            _drag.State.Text += text;
         }
     }
-
-    // Whether the element is the scrim made just before this dialog, over the window behind it.
-    private bool IsScrimOf(int node, int modal) =>
-        _nodes[node].Scrim && _nodes[node].Parent == _nodes[modal].Parent && _nodes[node].NextSibling == modal;
 
     /// <summary>
     /// After the drag moved (or content scrolled under it): the drop target now under the pointer
@@ -328,106 +132,26 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        DragState drag = DragInfo;
-        int target = -1;
-        int modal = _popups.TopModal;
-        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
-        {
-            // While a dialog is open only what's in it takes a drop, and its scrim (which takes the dialog's files),
-            // though it's made inside a drop zone of the page.
-            bool outside = modal >= 0 && !_nodes.IsInside(node, modal);
-            if (_nodes[node].Disabled || (outside && !IsScrimOf(node, modal)))
-            {
-                break;
-            }
-
-            if (_external ? _nodes[node].HasFileDrop : _nodes[node].HasDrop)
-            {
-                target = node;
-                break;
-            }
-
-            if (outside)
-            {
-                break;
-            }
-        }
-
-        int scroller = -1;
-        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
-        {
-            if (modal >= 0 && !_nodes.IsInside(node, modal))
-            {
-                break;
-            }
-
-            if ((_nodes[node].Layout.Scroll & ScrollMode.Vertical) != 0)
-            {
-                scroller = node;
-                break;
-            }
-        }
-
-        // Dragged out above or below the list being scrolled, the pointer is over what's around it (the page), and
-        // the list goes on scrolling, faster the further out, until the pointer is over another scroller of its own.
-        bool around = scroller < 0 || (_autoScroll >= 0 && _nodes.IsInside(_autoScroll, scroller));
-        if (!(around && PastEndOf(_autoScroll, drag.Point)))
-        {
-            _autoScroll = scroller;
-        }
-
-        if (target != _dragTarget)
+        int hit = _nodes.OfVisual(hitVisualId);
+        DragState drag = _drag.State;
+        if (_drag.Track(hit))
         {
             _semanticChanges++;
         }
 
-        _dragTarget = target;
-        if (_pointer.Hovered != target)
-        {
-            int old = _pointer.Hover(target);
-            if (old >= 0)
-            {
-                SyncPaint(old, interaction: true);
-            }
+        _dragScroll.Over(hit, drag.Point);
+        int target = _drag.Target;
+        ShowDragOver(target);
 
-            if (target >= 0)
-            {
-                SyncPaint(target, interaction: true);
-            }
-        }
-
-        _pointer.TooltipOwner = -1;
-        drag.OverTarget = target >= 0;
+        // A drop on a text field goes in where the pointer is, if the field is in the target or is round it.
+        int field = target >= 0 ? _fields.Above(hit) : -1;
+        bool fieldTakes = field >= 0 && (_nodes.IsInside(field, target) || _nodes.IsInside(target, field));
+        drag.TextIndex = fieldTakes ? _fields.IndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
+        _fields.ShowDrop(fieldTakes ? field : -1, drag.TextIndex, _focus.Node);
+        _ui!.HasDragTarget = target >= 0;
         if (target >= 0)
         {
-            RectF bounds = _nodes[target].Rect;
-            if (Snapshot != null && Snapshot.TryGetBounds(target + 1, out RectF presented))
-            {
-                bounds = presented;
-            }
-
-            Vector2 point = drag.Point;
-            if (Snapshot != null && Snapshot.TryMapToLocal(target + 1, point.X, point.Y, out Vector2 local))
-            {
-                point = local;
-            }
-
-            drag.TargetPoint = new Vector2(point.X - bounds.X, point.Y - bounds.Y);
-            drag.TargetSize = new Vector2(bounds.Width, bounds.Height);
-            drag.Slot = _external ? -1 : SlotIn(target, drag);
-            int field = _fields.Above(_nodes.OfVisual(hitVisualId));
-            bool fieldTakes = field >= 0 && (_nodes.IsInside(field, target) || _nodes.IsInside(target, field));
-            drag.TextIndex = fieldTakes ? _fields.IndexAt(field, drag.Point.X, drag.Point.Y, Snapshot) : -1;
-            _fields.ShowDrop(fieldTakes ? field : -1, drag.TextIndex, _focus.Node);
-            _ui!.DragTarget = _external ? _fileDrops[target] : _drops[target];
-            _ui.HasDragTarget = true;
-        }
-        else
-        {
-            drag.TargetPoint = drag.TargetSize = default;
-            drag.Slot = drag.TextIndex = -1;
-            _fields.ShowDrop(-1, 0, _focus.Node);
-            _ui!.HasDragTarget = false;
+            _ui.DragTarget = DropMessage(target);
         }
 
         return true;
@@ -441,59 +165,37 @@ public sealed partial class ElementTree<TMsg>
     public bool TryDrop(out TMsg message)
     {
         message = default;
-        int target = _dragTarget;
-        if (!DragActive || target < 0 || !_nodes[target].Alive || _nodes[target].Disabled)
+        if (!_drag.TryDrop())
         {
             return false;
         }
 
-        if (_external && DragInfo.Files.Count == 0 && DragInfo.Text == null)
-        {
-            return false;
-        }
-
-        if (_external ? !_nodes[target].HasFileDrop : !_nodes[target].HasDrop)
-        {
-            return false;
-        }
-
-        message = _external ? _fileDrops[target] : _drops[target];
-        DragInfo.Dropped = true;
+        int target = _drag.Target;
+        message = DropMessage(target);
         int around = ControlAround(target);
         if (around >= 0)
         {
-            ControlAt(around)!.FireDrop(this, around, PartOf(around, target), DragInfo.Slot);
+            ControlAt(around)!.FireDrop(this, around, PartOf(around, target), _drag.State.Slot);
         }
 
         return true;
     }
-
-    private ControlState? _dragControl; // the control whose part is being dragged
 
     /// <summary>
     /// Ends the drag (dropped or cancelled) and clears <see cref="Ui{TMsg}.Drag"/>. True if one was running.
     /// </summary>
     public bool DragEnd()
     {
-        _dragCandidate = -1;
-        if (!DragActive)
+        if (!_drag.End())
         {
             return false;
         }
 
-        DragActive = _external = false;
-        _dragTarget = -1;
+        _dragScroll.Reset();
         _fields.ShowDrop(-1, 0, _focus.Node);
         _dragControl?.SetDragged(null);
         _dragControl = null;
-        _autoScroll = -1;
-        int old = _pointer.Hover(-1);
-        if (old >= 0)
-        {
-            SyncPaint(old, interaction: true);
-        }
-
-        DragInfo.Clear();
+        ShowDragOver(-1);
         _ui!.HasDragTarget = false;
         _semanticChanges++;
         return true;
@@ -506,106 +208,38 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool DragAutoScroll(float dt, double now)
     {
-        // A list turned off, or behind a dialog opened, while the drag was held scrolls no more, as its drop is
-        // turned down.
-        int scroller = _autoScroll;
-        int modal = _popups.TopModal;
-        if (!DragActive
-            || scroller < 0
-            || !_nodes[scroller].Alive
-            || _nodes[scroller].Disabled
-            || _nodes[scroller].Inert
-            || (modal >= 0 && !_nodes.IsInside(scroller, modal))
-            || Snapshot == null
-            || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds))
-        {
-            return false;
-        }
-
-        // An axis drag's point stops at the edge, but how far past it the pointer has gone sets the speed.
-        Vector2 point = DragInfo.Axis == DragAxis.Horizontal
-            ? DragInfo.Point
-            : new Vector2(DragInfo.Point.X, _dragPointer.Y);
-        Snapshot.TryMapToLocal(scroller + 1, point.X, point.Y, out point);
-        if (point.X < bounds.X || point.X > bounds.Right)
-        {
-            return false;
-        }
-
-        float zone = MathF.Min(32, bounds.Height / 4);
-        // How far into the zone at the top (negative) or the bottom (positive) the pointer is, as a fraction of it.
-        float depth = 0;
-        if (point.Y < bounds.Y + zone)
-        {
-            depth = -(bounds.Y + zone - point.Y) / zone;
-        }
-        else if (point.Y > bounds.Bottom - zone)
-        {
-            depth = (point.Y - (bounds.Bottom - zone)) / zone;
-        }
-
-        if (depth == 0)
-        {
-            return false;
-        }
-
-        // Past the edge it speeds up with the distance, as in other apps: four times as fast at AutoScrollRamp
-        // * 3 px out.
-        float past = depth < 0 ? bounds.Y - point.Y : point.Y - bounds.Bottom;
-        float most = 1 + (MathF.Max(past, 0) / AutoScrollRamp);
-        depth = Math.Clamp(depth, -MathF.Min(most, 4), MathF.Min(most, 4));
-        Snapshot.TryGetScrollOffset(scroller + 1, out Vector2 offset);
-        float max = _nodes[scroller].HasSentExtent ? _nodes[scroller].SentExtent.Y - _nodes[scroller].Rect.Height : 0;
-        if (depth < 0 ? offset.Y <= 0.5f : offset.Y >= max - 0.5f)
+        if (!DragActive)
         {
             return false;
         }
 
         Now = now;
-        // Only this container moves: at its end the rest of a step doesn't go on to the page around it.
-        Send(CompositorCommand.ScrollWithin(scroller + 1, 0, depth * AutoScrollSpeed * dt, now));
-        return true;
+        // An axis drag's point stops at the edge, but how far past it the pointer has gone sets the speed.
+        DragState drag = _drag.State;
+        bool down = drag.Axis != DragAxis.Horizontal;
+        return _dragScroll.Step(down ? new Vector2(drag.Point.X, _drag.Pointer.Y) : drag.Point, dt);
     }
 
-    // Whether the pointer is above or below the scroller, within its width: dragged out past its top or bottom.
-    private bool PastEndOf(int scroller, Vector2 point)
+    private TMsg DropMessage(int target) => DragExternal ? _fileDrops[target] : _drops[target];
+
+    // The drop target shows as what the pointer is over does, and no tooltip with it.
+    private void ShowDragOver(int target)
     {
-        if (scroller < 0
-            || !_nodes[scroller].Alive
-            || Snapshot == null
-            || !Snapshot.TryGetBounds(scroller + 1, out RectF bounds)
-            || !Snapshot.TryMapToLocal(scroller + 1, point.X, point.Y, out point))
+        _pointer.TooltipOwner = -1;
+        if (_pointer.Hovered == target)
         {
-            return false;
+            return;
         }
 
-        return point.X >= bounds.X && point.X <= bounds.Right && (point.Y < bounds.Y || point.Y > bounds.Bottom);
-    }
-
-    // Drag previews (and their content) are left out of hit tests. Few nodes: collected after each update.
-    private void CollectNoHit()
-    {
-        _noHitCount = 0;
-        foreach (int popup in _popups.Open)
+        int old = _pointer.Hover(target);
+        if (old >= 0)
         {
-            if (_nodes[popup].Alive && _nodes[popup].Follow)
-            {
-                AddNoHit(popup);
-            }
-        }
-    }
-
-    private void AddNoHit(int node)
-    {
-        if (_noHitCount == _noHit.Length)
-        {
-            Array.Resize(ref _noHit, _noHitCount * 2);
+            SyncPaint(old, interaction: true);
         }
 
-        _noHit[_noHitCount++] = node + 1;
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        if (target >= 0)
         {
-            AddNoHit(child);
+            SyncPaint(target, interaction: true);
         }
     }
 }

@@ -268,6 +268,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _popups = new Popups(_nodes);
         _popupBounds = new PopupBounds(_nodes, _onScreen);
         _menus = new OpenMenus(_nodes, _popups);
+        _wheel = new WheelScroll(_nodes, _sender);
+        _scrollbars = new ScrollbarInput(_nodes, _sender, _popups, Anchor);
+        _drag = new DragDrop(_nodes, _onScreen, _popups);
+        _dragScroll = new DragScroll(_nodes, _sender, _scrollers, _onScreen, _popups);
         _sections = new Sections(_nodes, _onScreen.ScrollOf);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
@@ -278,6 +282,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         ui.Windows = this;
         _ui = ui;
+        _drag.State = ui.Drag;
     }
 
     private Ui<TMsg>? _ui;
@@ -403,7 +408,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         FocusPendingPart();
         ApplyPendingEdge();
         FindFocusAHome();
-        CollectNoHit();
+        _drag.FindPreviews();
         if (_focus.Node >= 0 && _fields.At(_focus.Node) != null)
         {
             SyncEditor(_focus.Node);
@@ -1190,12 +1195,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.Virtual = false;
         _pointer.Forget(index);
-        // A thumb held on a pane that goes lets go: a pane made after in its slot isn't the one held.
-        if (_dragScroller == index)
-        {
-            _dragScroller = -1;
-            _dragPending = false;
-        }
+        _scrollbars.Forget(index);
 
         node.RevealGroup = false;
         node.HasSharers = false;
@@ -1219,21 +1219,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _moveOwner = -1;
         }
 
-        if (_dragCandidate == index)
-        {
-            _dragCandidate = -1;
-        }
-
-        if (_dragTarget == index)
-        {
-            _dragTarget = -1;
-        }
-
-        if (_autoScroll == index)
-        {
-            _autoScroll = -1;
-        }
-
+        _drag.Forget(index);
+        _dragScroll.Forget(index);
         _tooltips[index] = null;
         _tooltipImages[index] = null;
         if (node.HasInput)
@@ -3604,7 +3591,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
                 continue;
             }
 
-            if (index == _dragScroller || !snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
+            if (index == _scrollbars.Held || !snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
             {
                 continue;
             }
@@ -4513,7 +4500,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         bool pressed = state >= 0 && state == _pointer.Pressed;
         bool hovered = state >= 0 && (state == _pointer.Hovered || state == _pointer.Pressed || HoversInside(state));
-        bool dragOver = index == _dragTarget && _dragTarget >= 0;
+        bool dragOver = index == _drag.Target;
         if (pressed && paint.HasPressedFill)
         {
             fill = paint.PressedFill;
@@ -4880,622 +4867,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _sender.Send(command);
     }
 
-    // The wheel -----------------------------------------------------------------------------------
-
-    /// <summary>How long the wheel rests before its next event starts a new run (<see cref="Wheel"/>), in seconds.
-    /// </summary>
-    public const double WheelLatchRest = 0.5;
-
-    // The scroller the wheel's run began on, and when its last event came; -1 for none.
-    private int _wheelLatch = -1;
-    private long _wheelLatchKey;
-    private double _wheelLast = double.NegativeInfinity;
-
-    /// <summary>
-    /// Scrolls the scroll containers at and above <paramref name="hitVisualId"/>: each takes the part of the delta
-    /// along the axes it scrolls, nearest first, and the rest goes on to the ones around it. A touchpad's scroll down
-    /// over a code block that scrolls sideways moves the page, and only its sideways part moves the block. A run of
-    /// events less than <see cref="WheelLatchRest"/> apart stays on the scroller its first one moved while the
-    /// pointer is in it, so a fling down a page isn't caught by a list inside it that comes under the pointer. Only
-    /// sends commands: the render thread animates the offsets.
-    /// </summary>
-    public bool Wheel(int hitVisualId, float dx, float dy, double now)
-    {
-        Now = now;
-        LastCommands = 0;
-        int start = _nodes.OfVisual(hitVisualId);
-        bool latched = LatchedWheel(start, now, out int latch);
-        _wheelLast = now;
-        if (latched)
-        {
-            start = latch;
-        }
-        else
-        {
-            _wheelLatch = -1;
-        }
-
-        bool scrolled = false;
-        for (int node = start; node >= 0 && (dx != 0 || dy != 0); node = _nodes[node].Parent)
-        {
-            // A disabled pane takes no input: the wheel goes on to what's around it.
-            bool takesInput = !_nodes[node].Disabled && !_nodes[node].Inert;
-            ScrollMode mode = takesInput ? _nodes[node].Layout.Scroll : ScrollMode.None;
-            float scrollX = (mode & ScrollMode.Horizontal) != 0 ? dx : 0;
-            float scrollY = (mode & ScrollMode.Vertical) != 0 ? dy : 0;
-            // A plain wheel scrolls a sideways-only row (tabs) when nothing around it scrolls down.
-            bool turnsSideways = mode == ScrollMode.Horizontal && dx == 0 && !ScrollsDownAbove(node);
-            if (turnsSideways)
-            {
-                scrollX = dy;
-            }
-
-            // A popup (a menu, a dialog) is made in the page that opened it but isn't part of it: the wheel over
-            // it stops at its edge rather than scrolling the page under it, and the popup away with the page.
-            bool lastInPopup = _nodes[node].Overlay;
-            if (scrollX == 0 && scrollY == 0)
-            {
-                if (lastInPopup)
-                {
-                    break;
-                }
-
-                continue;
-            }
-
-            Send(CompositorCommand.Scroll(node + 1, scrollX, scrollY, now));
-            if (!scrolled && !latched)
-            {
-                _wheelLatch = node;
-                _wheelLatchKey = _nodes[node].Key;
-            }
-
-            scrolled = true;
-            if (turnsSideways || lastInPopup)
-            {
-                break;
-            }
-
-            if (scrollX != 0)
-            {
-                dx = 0;
-            }
-
-            if (scrollY != 0)
-            {
-                dy = 0;
-            }
-        }
-
-        return scrolled;
-    }
-
-    // The scroller this event's run is latched to: its run hasn't rested, the scroller is still there (not a removed
-    // one's slot taken by another element) and the pointer is still in it.
-    private bool LatchedWheel(int hit, double now, out int latch)
-    {
-        latch = _wheelLatch;
-        return latch >= 0
-            && now - _wheelLast < WheelLatchRest
-            && latch < _nodes.HighWater
-            && _nodes[latch].Alive
-            && _nodes[latch].Key == _wheelLatchKey
-            && _nodes[latch].Layout.Scroll != ScrollMode.None
-            && hit >= 0
-            && InsideOutOfNoPopup(hit, latch);
-    }
-
-    // Whether the element is the ancestor or inside it without leaving a popup on the way: a popup (a menu, a dialog)
-    // made in a page is drawn over it and isn't part of it for the wheel.
-    private bool InsideOutOfNoPopup(int node, int ancestor)
-    {
-        for (int index = node; index >= 0; index = _nodes[index].Parent)
-        {
-            if (index == ancestor)
-            {
-                return true;
-            }
-
-            if (_nodes[index].Overlay)
-            {
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    // Whether a pane round the element scrolls down, within the popup it's in: the wheel stops at a popup's edge, so
-    // the page that made it doesn't count.
-    private bool ScrollsDownAbove(int node)
-    {
-        for (int at = node; at >= 0 && !_nodes[at].Overlay;)
-        {
-            at = _nodes[at].Parent;
-            if (at >= 0 && (_nodes[at].Layout.Scroll & ScrollMode.Vertical) != 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // Scrollbars and scrolling keys -------------------------------------------------------------
-
-    private int _dragScroller = -1, _dragAxis;
-    private float _dragGrab;          // pointer position minus the thumb's leading edge at grab time
-    // Recorded and last sent drag offsets, in the document: a list laid out from an origin takes its own from them.
-    private double _dragOffset, _dragSentOffset;
-    private bool _dragPending;        // _dragOffset not sent yet
-    private RectF _dragRect;          // the container's presented rect when the drag began
-    private Matrix3x2 _dragToLocal = Matrix3x2.Identity; // window to the container's own space (its transforms)
-
-    // What a scroller's bars stand for: its extent, or a list laid out from an origin's whole document.
-    private static Vector2 DocumentExtent(ref Node node) =>
-        node.SentDocExtent > 0 ? new Vector2(node.SentExtent.X, (float)node.SentDocExtent) : node.SentExtent;
-
-    /// <summary>True while a scrollbar thumb is held.</summary>
-    public bool DraggingScrollbar => _dragScroller >= 0;
-
-    /// <summary>Extra reach outside the bar, so a 6 px thumb is not a 6 px target.</summary>
-    public const float ScrollbarHitSlop = 4;
-
-    /// <summary>
-    /// Pointer pressed at (<paramref name="x"/>, <paramref name="y"/>) over <paramref name="hitVisualId"/>.
-    /// On a scrollbar thumb it starts a drag; on its track it pages towards the pointer. Returns true if
-    /// a scrollbar took the press (the element under it must not be pressed).
-    /// </summary>
-    public bool ScrollbarPointerDown(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)
-    {
-        Now = now;
-        LastCommands = 0;
-        if (!FindBar(hitVisualId, x, y, snapshot, out BarHit bar))
-        {
-            return false;
-        }
-
-        int index = bar.Node;
-        int axis = bar.Axis;
-        RectF rect = bar.Rect;
-        bool vertical = axis == 1;
-        double scrolled = axis == 0 ? bar.Offset.X : _nodes[index].VOrigin + bar.Offset.Y;
-        Scrollbars.Thumb(rect, bar.Extent, _nodes[index].Layout.Scrollbar, axis, scrolled, out RectF thumb);
-        float pointer = vertical ? bar.At.Y : bar.At.X;
-        float start = vertical ? thumb.Y : thumb.X;
-        float length = vertical ? thumb.Height : thumb.Width;
-        if (pointer >= start && pointer < start + length)
-        {
-            _dragScroller = index;
-            _dragPending = false;
-            _dragSentOffset = scrolled;
-            _dragAxis = axis;
-            _dragGrab = pointer - start;
-            _dragRect = rect;
-            _dragToLocal = bar.ToLocal;
-            Send(CompositorCommand.ScrollTo(index + 1, float.NaN, float.NaN, ScrollToMode.Snap, now, dragging: true));
-        }
-        else
-        {
-            float page = (vertical ? rect.Height : rect.Width) * PageFraction;
-            float delta = pointer < start ? -page : page;
-            float byX = axis == 0 ? delta : float.NaN;
-            float byY = axis == 1 ? delta : float.NaN;
-            Send(CompositorCommand.ScrollTo(index + 1, byX, byY, ScrollToMode.AnimateBy, now));
-        }
-
-        return true;
-    }
-
-    // A scroller with Scrollbars(gutter: true) keeps its content out from under its bars: the widest a bar is drawn,
-    // and the gap either side of it, goes on the padding of each scroll axis's bar side.
-    private Vector2 AddScrollbarGutter(ref LayoutStyle layout)
-    {
-        if (layout.Scrollbar <= 0)
-        {
-            return default;
-        }
-
-        float widest = MathF.Max(layout.Scrollbar, _theme?.ScrollbarHoverThickness ?? 0);
-        float gutter = widest + (2 * Scrollbars.Inset);
-        float right = (layout.Scroll & ScrollMode.Vertical) != 0 ? gutter : 0;
-        float bottom = (layout.Scroll & ScrollMode.Horizontal) != 0 ? gutter : 0;
-        Edges padding = layout.Padding;
-        layout.Padding = padding with { Right = padding.Right + right, Bottom = padding.Bottom + bottom };
-        return new Vector2(right, bottom);
-    }
-
-    /// <summary>How the thumb widens and lights with the pointer over its bar, when the theme asks it to.</summary>
-    public static readonly SpringSpec ScrollbarHoverSpring = new(0.18, 0);
-
-    private int _barHovered = -1; // the scroller whose bar the pointer is over, -1 for none
-
-    /// <summary>
-    /// The scroller whose bar the pointer is over (its node), or -1; followed only when the theme widens or lights one.
-    /// </summary>
-    public int ScrollbarHovered => _barHovered;
-
-    /// <summary>
-    /// Whether the window point is on a scrollbar, where a press would take the bar rather than what's under it: the
-    /// arrow shows there, not the I-beam of a text field or the hand of a link.
-    /// </summary>
-    public bool OverScrollbar(int hitVisualId, float x, float y, PresentationSnapshot snapshot) =>
-        _dragScroller >= 0 || FindBar(hitVisualId, x, y, snapshot, out _);
-
-    private bool BarHoverShows =>
-        _theme is { } theme && (theme.ScrollbarHoverThickness > 0 || theme.ScrollbarHover.A > 0);
-
-    /// <summary>
-    /// Pointer moved, no thumb held: widens and lights the bar it's over, and lets go of the one it left, when the
-    /// theme sets <see cref="Theme.ScrollbarHoverThickness"/> or <see cref="Theme.ScrollbarHover"/>. A held thumb
-    /// stays lit until it's let go and the pointer moves off it.
-    /// </summary>
-    public void ScrollbarHover(int hitVisualId, float x, float y, PresentationSnapshot snapshot, double now)
-    {
-        if (!BarHoverShows || _dragScroller >= 0)
-        {
-            return;
-        }
-
-        int over = FindBar(hitVisualId, x, y, snapshot, out BarHit bar) ? bar.Node : -1;
-        SetBarHovered(over, now);
-    }
-
-    /// <summary>The pointer left the window: the bar it was over goes back to rest.</summary>
-    public void ScrollbarHoverLeave(double now)
-    {
-        if (_dragScroller < 0)
-        {
-            SetBarHovered(-1, now);
-        }
-    }
-
-    private void SetBarHovered(int node, double now)
-    {
-        if (node == _barHovered)
-        {
-            return;
-        }
-
-        Now = now;
-        float thickness = _theme?.ScrollbarHoverThickness ?? 0;
-        if (_barHovered >= 0 && _barHovered < _nodes.Capacity)
-        {
-            var rest = new Vector4(0, thickness, 0, 0);
-            int left = _barHovered + 1;
-            Send(CompositorCommand.Animate(left, VisualProperty.ScrollbarHover, rest, ScrollbarHoverSpring, now));
-        }
-
-        _barHovered = node;
-        if (node >= 0)
-        {
-            var over = new Vector4(1, thickness, 0, 0);
-            Send(CompositorCommand.Animate(node + 1, VisualProperty.ScrollbarHover, over, ScrollbarHoverSpring, now));
-        }
-    }
-
-    private struct BarHit
-    {
-        public int Node;
-        public int Axis;
-        public RectF Rect;
-        public Vector2 Extent;
-        public Vector2 At;
-        public Vector2 Offset;
-        public Matrix3x2 ToLocal;
-    }
-
-    // The bar under a window point: the innermost scroller showing one there, in its own coordinates. A bar takes the
-    // pointer ScrollbarHitSlop either side of it, and as far in as the theme widens it on hover.
-    private bool FindBar(int hitVisualId, float x, float y, PresentationSnapshot snapshot, out BarHit bar)
-    {
-        bar = default;
-        float hoverThickness = _theme?.ScrollbarHoverThickness ?? 0;
-        for (int index = _nodes.OfVisual(hitVisualId); index >= 0; index = _nodes[index].Parent)
-        {
-            ref Node node = ref _nodes[index];
-            bool takesInput = !node.Disabled && !node.Inert;
-            bool scrolls = node.Layout.Scroll != ScrollMode.None && node.HasSentExtent;
-            if (node.Layout.Scrollbar <= 0 || !scrolls || !takesInput)
-            {
-                continue;
-            }
-
-            if (!snapshot.TryGetBounds(index + 1, out RectF rect))
-            {
-                continue;
-            }
-
-            snapshot.TryGetScrollOffset(index + 1, out Vector2 offset);
-            snapshot.TryGetToLocal(index + 1, out Matrix3x2 toLocal);
-            Vector2 extent = DocumentExtent(ref node);
-            // Each scroller converts the window point itself, through every transform above it.
-            var at = Vector2.Transform(new Vector2(x, y), toLocal);
-            bool bars = false;
-            for (int axis = 1; axis >= 0; axis--)
-            {
-                if (!Scrollbars.Track(rect, extent, node.Layout.Scrollbar, axis, out RectF track))
-                {
-                    continue;
-                }
-
-                bars = true;
-                // Widened on hover, the bar reaches further into the content, and so does where it takes the pointer.
-                float grow = MathF.Max(0, hoverThickness - node.Layout.Scrollbar);
-                float reach = grow + ScrollbarHitSlop;
-                float across = reach + ScrollbarHitSlop;
-                RectF hit = axis == 1
-                    ? new RectF(track.X - reach, track.Y, track.Width + across, track.Height)
-                    : new RectF(track.X, track.Y - reach, track.Width, track.Height + across);
-                if (!hit.Contains(at.X, at.Y))
-                {
-                    continue;
-                }
-
-                bar = new BarHit
-                {
-                    Node = index,
-                    Axis = axis,
-                    Rect = rect,
-                    Extent = extent,
-                    At = at,
-                    Offset = offset,
-                    ToLocal = toLocal,
-                };
-                return true;
-            }
-
-            // The innermost container showing a bar owns the press; one with nothing to scroll shows none, and an
-            // outer list's bar over it still takes the press.
-            if (bars)
-            {
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Pointer moved: if a thumb is held, scrolls so the thumb follows the pointer. Returns true while dragging.
-    /// </summary>
-    public bool ScrollbarPointerMove(float x, float y, double now)
-    {
-        if (!ScrollbarDragTo(x, y))
-        {
-            return false;
-        }
-
-        LastCommands = 0;
-        FlushScrollbarDrag(now);
-        return true;
-    }
-
-    /// <summary>
-    /// Pointer moved while a thumb is held: records where the list should scroll to, without sending
-    /// anything. <see cref="FlushScrollbarDrag"/> sends it. Several moves can arrive per frame: the app
-    /// records each and flushes once per presented frame, together with the rows for the new offset.
-    /// Returns true while dragging.
-    /// </summary>
-    public bool ScrollbarDragTo(float x, float y)
-    {
-        if (_dragScroller < 0)
-        {
-            return false;
-        }
-
-        int node = _dragScroller;
-        if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert || _popups.IsUnderModal(node))
-        {
-            // Gone, turned off or under a modal opened while held: it takes no more of the drag, as it would take no
-            // press.
-            LetGoOfThumb(node);
-            return false;
-        }
-
-        var at = Vector2.Transform(new Vector2(x, y), _dragToLocal);
-        float pointer = (_dragAxis == 1 ? at.Y : at.X) - _dragGrab;
-        double offset = Scrollbars.OffsetForThumb(
-            _dragRect, DocumentExtent(ref _nodes[node]), _nodes[node].Layout.Scrollbar, _dragAxis, pointer);
-        if (offset == _dragSentOffset)
-        {
-            return true;
-        }
-
-        _dragOffset = offset;
-        _dragPending = true;
-        // The app sets this offset, so it knows it before the compositor presents it. A virtualised list
-        // takes it at once: if the drag crossed a page, VirtualWindowsStale turns true and the caller
-        // re-renders the new rows before flushing, so the rows and the scroll land in one batch.
-        // Waiting for the presented offset would show the jump a frame or more before the rows.
-        if (_dragAxis == 1 && _nodes[node].Virtual)
-        {
-            _nodes[node].ScrollY = (float)(offset - _nodes[node].VOrigin);
-            if (_nodes[node].VRows != null)
-            {
-                // Rows of their own heights are laid out around the row at the top: the row there now, which may be
-                // out of the part laid out, or past the rows realised, is where the next layout puts them.
-                Anchor(node);
-            }
-        }
-
-        return true;
-    }
-
-    // The held thumb lets go where it is, its pane (if still there) left at the offset last sent.
-    private void LetGoOfThumb(int node)
-    {
-        _dragScroller = -1;
-        _dragPending = false;
-        if (_nodes[node].Alive)
-        {
-            Send(CompositorCommand.ScrollTo(node + 1, float.NaN, float.NaN, ScrollToMode.Snap, Now));
-        }
-    }
-
-    /// <summary>True if a thumb drag has moved since it was last flushed.</summary>
-    public bool ScrollbarDragPending => _dragPending && _dragScroller >= 0;
-
-    /// <summary>Sends the recorded thumb-drag offset to the compositor.</summary>
-    public void FlushScrollbarDrag(double now)
-    {
-        Now = now;
-        if (!_dragPending || _dragScroller < 0)
-        {
-            return;
-        }
-
-        _dragPending = false;
-        int node = _dragScroller;
-        _dragSentOffset = _dragOffset;
-        // From the list's origin as it is now, which the rows sent with this may have just moved.
-        float offsetX = _dragAxis == 0 ? (float)_dragOffset : float.NaN;
-        float offsetY = _dragAxis == 1 ? (float)(_dragOffset - _nodes[node].VOrigin) : float.NaN;
-        Send(CompositorCommand.ScrollTo(node + 1, offsetX, offsetY, ScrollToMode.Snap, now, dragging: true));
-    }
-
-    /// <summary>
-    /// Stops the scroll containers at and above <paramref name="hitVisualId"/> where they're drawn now, their
-    /// springs and any overscroll let go: a touch on a list still moving from a fling holds it there.
-    /// </summary>
-    public void HoldScroll(int hitVisualId, double now)
-    {
-        Now = now;
-        LastCommands = 0;
-        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].Layout.Scroll != ScrollMode.None)
-            {
-                Send(CompositorCommand.ScrollTo(node + 1, 0, 0, ScrollToMode.Hold, now));
-            }
-        }
-    }
-
-    /// <summary>Ends a thumb drag. Returns true if one was in progress.</summary>
-    public bool ScrollbarPointerUp(double now)
-    {
-        if (_dragScroller < 0)
-        {
-            return false;
-        }
-
-        Now = now;
-        LastCommands = 0;
-        FlushScrollbarDrag(now); // the last recorded position, if it was not sent yet
-        int node = _dragScroller;
-        _dragScroller = -1;
-        if (_nodes[node].Alive)
-        {
-            Send(CompositorCommand.ScrollTo(node + 1, float.NaN, float.NaN, ScrollToMode.Snap, now));
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// PageUp/PageDown and track clicks move by this fraction of the viewport, keeping a little context.
-    /// </summary>
-    public const float PageFraction = 0.9f;
-
-    /// <summary>Arrow keys scroll by this many logical px.</summary>
-    public const float LineStep = 40;
-
-    /// <summary>
-    /// PageUp/PageDown, Home/End and Up/Down arrows scroll the container holding keyboard focus, else the
-    /// one under the pointer (<paramref name="hitVisualId"/>), else the first one in the tree. Returns
-    /// true if the key scrolled something.
-    /// </summary>
-    public bool ScrollKey(int key, int hitVisualId, double now)
-    {
-        if (key is not (Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End or Keys.Up or Keys.Down))
-        {
-            return false;
-        }
-
-        Now = now;
-        LastCommands = 0;
-        int scroller = ScrollerAbove(_focus.Node);
-        if (scroller < 0)
-        {
-            scroller = ScrollerAbove(_nodes.OfVisual(hitVisualId));
-        }
-
-        if (scroller < 0)
-        {
-            for (int index = 0; index >= 0 && index < _nodes.HighWater; index = _nodes.Next(index))
-            {
-                if (_nodes[index].Alive && (_nodes[index].Layout.Scroll & ScrollMode.Vertical) != 0)
-                {
-                    scroller = index;
-                    break;
-                }
-            }
-        }
-
-        if (scroller < 0)
-        {
-            return false;
-        }
-
-        ref Node node = ref _nodes[scroller];
-        if (key is Keys.Home or Keys.End && node.VRows is { Count: > 0 } rows && node.SentDocExtent > 0)
-        {
-            // The start or end of a document longer than the part laid out may be out of it: the next layout moves it.
-            bool outside = key == Keys.Home ? node.VOrigin > 0 : node.VOrigin + node.SentExtent.Y < node.SentDocExtent;
-            if (outside)
-            {
-                rows.ShowAtTop(key == Keys.Home ? 0 : rows.Count - 1);
-                return true;
-            }
-        }
-
-        float page = MathF.Max(LineStep, node.Rect.Height * PageFraction);
-        int id = scroller + 1;
-        switch (key)
-        {
-            case Keys.PageUp:
-                Send(CompositorCommand.ScrollTo(id, float.NaN, -page, ScrollToMode.AnimateBy, now));
-                break;
-            case Keys.PageDown:
-                Send(CompositorCommand.ScrollTo(id, float.NaN, page, ScrollToMode.AnimateBy, now));
-                break;
-            case Keys.Up:
-                Send(CompositorCommand.ScrollTo(id, float.NaN, -LineStep, ScrollToMode.AnimateBy, now));
-                break;
-            case Keys.Down:
-                Send(CompositorCommand.ScrollTo(id, float.NaN, LineStep, ScrollToMode.AnimateBy, now));
-                break;
-            case Keys.Home:
-                Send(CompositorCommand.ScrollTo(id, float.NaN, 0, ScrollToMode.Animate, now));
-                break;
-            case Keys.End:
-                Send(CompositorCommand.ScrollTo(id, float.NaN, float.MaxValue, ScrollToMode.Animate, now));
-                break;
-        }
-
-        return true;
-    }
-
-    // Nearest vertically scrolling ancestor-or-self of node, or -1.
-    private int ScrollerAbove(int node)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if ((_nodes[node].Layout.Scroll & ScrollMode.Vertical) != 0)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
     // Text fields ---------------------------------------------------------------------------------
 
     /// <summary>Alpha multiplier of a field's placeholder text.</summary>
     public const float PlaceholderAlpha = 0.45f;
 
-    private readonly Scrollers _scrollers;
     private readonly Fields _fields;
     private readonly FieldDrawing _fieldDrawing;
     private bool _holdReveal; // the next sync of a field's caret doesn't scroll to it

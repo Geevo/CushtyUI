@@ -29,7 +29,7 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
-            Vector2 extent = DocumentExtent(ref node);
+            Vector2 extent = ScrollbarInput.ExtentOf(ref node);
             ScrollMode axes = ScrollMode.None;
             if ((node.Layout.Scroll & ScrollMode.Horizontal) != 0 && extent.X > rect.Width + 0.5f)
             {

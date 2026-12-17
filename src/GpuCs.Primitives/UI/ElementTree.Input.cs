@@ -343,7 +343,7 @@ public sealed partial class ElementTree<TMsg>
         message = default;
         int hit = _nodes.OfVisual(hitVisualId);
         int latch = -1;
-        if (modifiers == KeyModifiers.None && LatchedWheel(hit, now, out int latched))
+        if (modifiers == KeyModifiers.None && _wheel.IsLatched(hit, now, out int latched))
         {
             latch = latched;
         }
@@ -352,7 +352,7 @@ public sealed partial class ElementTree<TMsg>
             node >= 0;
             node = HandlerAbove(_nodes[node].Parent, InputKind.Wheel))
         {
-            if (!InsideOutOfNoPopup(hit, node))
+            if (!_wheel.IsIn(hit, node))
             {
                 break; // a popup's wheel isn't the page's that made it
             }
@@ -651,7 +651,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         ref Node scroller = ref _nodes[node];
-        Vector2 extent = DocumentExtent(ref scroller);
+        Vector2 extent = ScrollbarInput.ExtentOf(ref scroller);
         range = Vector2.Max(Vector2.Zero, extent - new Vector2(scroller.Rect.Width, scroller.Rect.Height));
         return true;
     }

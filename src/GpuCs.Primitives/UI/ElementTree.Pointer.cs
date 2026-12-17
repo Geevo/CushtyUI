@@ -155,7 +155,7 @@ public sealed partial class ElementTree<TMsg>
     // The pointer is on something inside this element that takes input of its own (a row's cell that drags): the
     // element shows its hover too, as CSS's :hover holds for every element the pointer is inside. Not while dragging,
     // where the hovered element is the drop target.
-    private bool HoversInside(int node) => _dragTarget < 0 && _pointer.IsIn(node);
+    private bool HoversInside(int node) => _drag.Target < 0 && _pointer.IsIn(node);
 
     // The hover moved to or from this element: those around it showing a hover of their own follow (HoversInside).
     private void SyncHoverAround(int node)
