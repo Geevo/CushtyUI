@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.Runtime.CompilerServices;
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -220,8 +220,7 @@ internal ref struct WebpLosslessDecoder
     {
         if (_padding == 0 && _position <= _data.Length - 8)
         {
-            _bits |= Unsafe.ReadUnaligned<ulong>(
-                ref Unsafe.Add(ref MemoryMarshal.GetReference(_data), _position)) << _bitCount;
+            _bits |= BinaryPrimitives.ReadUInt64LittleEndian(_data.Slice(_position, sizeof(ulong))) << _bitCount;
             int bytes = (63 - _bitCount) >> 3;
             _position += bytes;
             _bitCount += bytes << 3;
@@ -432,10 +431,7 @@ internal ref struct WebpLosslessDecoder
             ushort[] fastTables = _arena.Fast;
             ushort[] countsTables = _arena.Counts;
             ushort[] orderedTables = _arena.Ordered;
-            ref uint outRef = ref MemoryMarshal.GetArrayDataReference(pixels);
-            ref PrefixCode codesRef = ref MemoryMarshal.GetArrayDataReference(codes);
-            ref ushort fastRef = ref MemoryMarshal.GetArrayDataReference(fastTables);
-            ref byte dataRef = ref MemoryMarshal.GetReference(_data);
+            ReadOnlySpan<byte> data = _data;
             int fastLimit = _data.Length - 8;
             int group = codeStart;
             int groupMask = groupMapLength > 0 ? (1 << groupBits) - 1 : 0;
@@ -466,13 +462,14 @@ internal ref struct WebpLosslessDecoder
 
                     if (bitCount < 48)
                     {
-                        bits |= Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref dataRef, dataPos)) << bitCount;
+                        ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)));
+                        bits |= next << bitCount;
                         int read = (63 - bitCount) >> 3;
                         dataPos += read;
                         bitCount += read << 3;
                     }
 
-                    ref PrefixCode greenCode = ref Unsafe.Add(ref codesRef, group + Green);
+                    ref PrefixCode greenCode = ref codes[group + Green];
                     int symbol;
                     if (greenCode.OnlySymbol >= 0)
                     {
@@ -480,7 +477,7 @@ internal ref struct WebpLosslessDecoder
                     }
                     else
                     {
-                        int entry = Unsafe.Add(ref fastRef, greenCode.FastOffset + ((int)bits & TableMask));
+                        int entry = fastTables[greenCode.FastOffset + ((int)bits & TableMask)];
                         if (entry != 0)
                         {
                             int len = entry & 0xF;
@@ -500,7 +497,8 @@ internal ref struct WebpLosslessDecoder
                     {
                         if (bitCount < 45 && dataPos <= fastLimit)
                         {
-                            bits |= Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref dataRef, dataPos)) << bitCount;
+                            ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)));
+                            bits |= next << bitCount;
                             int read = (63 - bitCount) >> 3;
                             dataPos += read;
                             bitCount += read << 3;
@@ -519,7 +517,7 @@ internal ref struct WebpLosslessDecoder
                             uint aTail = (uint)codes[group + Alpha].Decode(
                                 ref this, fastTables, countsTables, orderedTables);
                             uint pxTail = (aTail << 24) | (rTail << 16) | ((uint)symbol << 8) | bTail;
-                            Unsafe.Add(ref outRef, position++) = pxTail;
+                            pixels[position++] = pxTail;
                             if (cacheBits > 0)
                             {
                                 cache[(int)((pxTail * 0x1E35A7BD) >> cacheShift)] = pxTail;
@@ -549,7 +547,7 @@ internal ref struct WebpLosslessDecoder
                             break;
                         }
 
-                        ref PrefixCode redCode = ref Unsafe.Add(ref codesRef, group + Red);
+                        ref PrefixCode redCode = ref codes[group + Red];
                         uint red;
                         if (redCode.OnlySymbol >= 0)
                         {
@@ -557,7 +555,7 @@ internal ref struct WebpLosslessDecoder
                         }
                         else
                         {
-                            int entry = Unsafe.Add(ref fastRef, redCode.FastOffset + ((int)bits & TableMask));
+                            int entry = fastTables[redCode.FastOffset + ((int)bits & TableMask)];
                             if (entry != 0)
                             {
                                 int len = entry & 0xF;
@@ -573,7 +571,7 @@ internal ref struct WebpLosslessDecoder
                             }
                         }
 
-                        ref PrefixCode blueCode = ref Unsafe.Add(ref codesRef, group + Blue);
+                        ref PrefixCode blueCode = ref codes[group + Blue];
                         uint blue;
                         if (blueCode.OnlySymbol >= 0)
                         {
@@ -581,7 +579,7 @@ internal ref struct WebpLosslessDecoder
                         }
                         else
                         {
-                            int entry = Unsafe.Add(ref fastRef, blueCode.FastOffset + ((int)bits & TableMask));
+                            int entry = fastTables[blueCode.FastOffset + ((int)bits & TableMask)];
                             if (entry != 0)
                             {
                                 int len = entry & 0xF;
@@ -597,7 +595,7 @@ internal ref struct WebpLosslessDecoder
                             }
                         }
 
-                        ref PrefixCode alphaCode = ref Unsafe.Add(ref codesRef, group + Alpha);
+                        ref PrefixCode alphaCode = ref codes[group + Alpha];
                         uint alpha;
                         if (alphaCode.OnlySymbol >= 0)
                         {
@@ -605,7 +603,7 @@ internal ref struct WebpLosslessDecoder
                         }
                         else
                         {
-                            int entry = Unsafe.Add(ref fastRef, alphaCode.FastOffset + ((int)bits & TableMask));
+                            int entry = fastTables[alphaCode.FastOffset + ((int)bits & TableMask)];
                             if (entry != 0)
                             {
                                 int len = entry & 0xF;
@@ -623,7 +621,7 @@ internal ref struct WebpLosslessDecoder
                         }
 
                         uint pixel = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
-                        Unsafe.Add(ref outRef, position++) = pixel;
+                        pixels[position++] = pixel;
                         if (cacheBits > 0)
                         {
                             cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
@@ -650,7 +648,8 @@ internal ref struct WebpLosslessDecoder
 
                         if (bitCount < 35 && dataPos <= fastLimit)
                         {
-                            bits |= Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref dataRef, dataPos)) << bitCount;
+                            ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)));
+                            bits |= next << bitCount;
                             int read = (63 - bitCount) >> 3;
                             dataPos += read;
                             bitCount += read << 3;
@@ -673,8 +672,7 @@ internal ref struct WebpLosslessDecoder
                                 throw new InvalidDataException("The WebP image copies from outside itself.");
                             }
 
-                            CopyLosslessMatch(
-                                pixels, ref outRef, position, distTail, length, cache, cacheBits, cacheShift);
+                            CopyLosslessMatch(pixels, position, distTail, length, cache, cacheBits, cacheShift);
                             position += length;
                             x += length;
                             if (x >= width)
@@ -697,14 +695,14 @@ internal ref struct WebpLosslessDecoder
                             break;
                         }
 
-                        ref PrefixCode distPrefix = ref Unsafe.Add(ref codesRef, group + Distance);
+                        ref PrefixCode distPrefix = ref codes[group + Distance];
                         if (distPrefix.OnlySymbol >= 0)
                         {
                             distCode = distPrefix.OnlySymbol;
                         }
                         else
                         {
-                            int entry = Unsafe.Add(ref fastRef, distPrefix.FastOffset + ((int)bits & TableMask));
+                            int entry = fastTables[distPrefix.FastOffset + ((int)bits & TableMask)];
                             if (entry != 0)
                             {
                                 int len = entry & 0xF;
@@ -740,7 +738,7 @@ internal ref struct WebpLosslessDecoder
                             throw new InvalidDataException("The WebP image copies from outside itself.");
                         }
 
-                        CopyLosslessMatch(pixels, ref outRef, position, distance, length, cache, cacheBits, cacheShift);
+                        CopyLosslessMatch(pixels, position, distance, length, cache, cacheBits, cacheShift);
                         position += length;
                         x += length;
                     }
@@ -752,7 +750,7 @@ internal ref struct WebpLosslessDecoder
                             throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
                         }
 
-                        Unsafe.Add(ref outRef, position++) = cache[index];
+                        pixels[position++] = cache[index];
                         x++;
                     }
 
@@ -795,7 +793,7 @@ internal ref struct WebpLosslessDecoder
                     uint blue = (uint)codes[group + Blue].Decode(ref this, fastTables, countsTables, orderedTables);
                     uint alpha = (uint)codes[group + Alpha].Decode(ref this, fastTables, countsTables, orderedTables);
                     uint pixel = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
-                    Unsafe.Add(ref outRef, position++) = pixel;
+                    pixels[position++] = pixel;
                     if (cacheBits > 0)
                     {
                         cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
@@ -813,7 +811,7 @@ internal ref struct WebpLosslessDecoder
                         throw new InvalidDataException("The WebP image copies from outside itself.");
                     }
 
-                    CopyLosslessMatch(pixels, ref outRef, position, distance, length, cache, cacheBits, cacheShift);
+                    CopyLosslessMatch(pixels, position, distance, length, cache, cacheBits, cacheShift);
                     position += length;
                     x += length;
                 }
@@ -825,7 +823,7 @@ internal ref struct WebpLosslessDecoder
                         throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
                     }
 
-                    Unsafe.Add(ref outRef, position++) = cache[index];
+                    pixels[position++] = cache[index];
                     x++;
                 }
 
@@ -856,14 +854,13 @@ internal ref struct WebpLosslessDecoder
     }
 
     private static void CopyLosslessMatch(
-        uint[] pixels, ref uint outRef, int position, int distance, int length,
-        Span<uint> cache, int cacheBits, int cacheShift)
+        uint[] pixels, int position, int distance, int length, Span<uint> cache, int cacheBits, int cacheShift)
     {
         if (cacheBits == 0)
         {
             if (distance == 1)
             {
-                pixels.AsSpan(position, length).Fill(Unsafe.Add(ref outRef, position - 1));
+                pixels.AsSpan(position, length).Fill(pixels[position - 1]);
             }
             else if (distance >= length)
             {
@@ -873,8 +870,7 @@ internal ref struct WebpLosslessDecoder
             {
                 for (int index = 0; index < length; index++)
                 {
-                    Unsafe.Add(ref outRef, position + index) =
-                        Unsafe.Add(ref outRef, position + index - distance);
+                    pixels[position + index] = pixels[position + index - distance];
                 }
             }
 
@@ -883,7 +879,7 @@ internal ref struct WebpLosslessDecoder
 
         if (distance == 1)
         {
-            uint pixel = Unsafe.Add(ref outRef, position - 1);
+            uint pixel = pixels[position - 1];
             pixels.AsSpan(position, length).Fill(pixel);
             cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
             return;
@@ -891,8 +887,8 @@ internal ref struct WebpLosslessDecoder
 
         for (int index = 0; index < length; index++)
         {
-            uint pixel = Unsafe.Add(ref outRef, position + index - distance);
-            Unsafe.Add(ref outRef, position + index) = pixel;
+            uint pixel = pixels[position + index - distance];
+            pixels[position + index] = pixel;
             cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
         }
     }
@@ -1098,8 +1094,8 @@ internal ref struct WebpLosslessDecoder
 
         public int DecodeSlow(uint peeked, ushort[] countsTables, ushort[] orderedTables, out int codeLength)
         {
-            ref ushort counts = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(countsTables), CountsOffset);
-            ref ushort ordered = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(orderedTables), OrderedOffset);
+            ReadOnlySpan<ushort> counts = countsTables.AsSpan(CountsOffset);
+            ReadOnlySpan<ushort> ordered = orderedTables.AsSpan(OrderedOffset);
             int code = 0;
             int first = 0;
             int index = 0;
@@ -1107,11 +1103,11 @@ internal ref struct WebpLosslessDecoder
             {
                 code |= (int)(peeked & 1);
                 peeked >>= 1;
-                int count = Unsafe.Add(ref counts, length);
+                int count = counts[length];
                 if (code - count < first)
                 {
                     codeLength = length;
-                    return Unsafe.Add(ref ordered, index + (code - first));
+                    return ordered[index + (code - first)];
                 }
 
                 index += count;
@@ -1131,8 +1127,7 @@ internal ref struct WebpLosslessDecoder
             }
 
             uint peeked = reader.PeekBits(MaxCodeLength);
-            int entry = Unsafe.Add(
-                ref MemoryMarshal.GetArrayDataReference(fastTables), FastOffset + (int)(peeked & TableMask));
+            int entry = fastTables[FastOffset + (int)(peeked & TableMask)];
             if (entry != 0)
             {
                 reader.SkipBits(entry & 0xF);
@@ -1191,29 +1186,29 @@ internal ref struct WebpLosslessDecoder
 
     private static void UndoSubtractGreen(uint[] pixels, int total)
     {
-        ref uint px = ref MemoryMarshal.GetArrayDataReference(pixels);
+        Span<uint> px = pixels.AsSpan(0, total);
         int index = 0;
-        if (Ssse3.IsSupported && total >= 4)
+        if (Ssse3.IsSupported)
         {
             // In little-endian uint ARGB (B, G, R, A), byte 1 is green; add it to byte 0 (B) and byte 2 (R).
             Vector128<byte> shuffle = Vector128.Create(
                 1, 0x80, 1, 0x80, 5, 0x80, 5, 0x80, 9, 0x80, 9, 0x80, 13, 0x80, 13, 0x80);
-            ref byte bytes = ref Unsafe.As<uint, byte>(ref px);
-            int limit = total - 3;
-            for (; index < limit; index += 4)
+            Span<Vector128<byte>> vectors = MemoryMarshal.Cast<uint, Vector128<byte>>(px);
+            for (int vector = 0; vector < vectors.Length; vector++)
             {
-                Vector128<byte> cur = Vector128.LoadUnsafe(ref bytes, (nuint)(index * 4));
-                Vector128<byte> green = Ssse3.Shuffle(cur, shuffle);
-                Sse2.Add(cur, green).StoreUnsafe(ref bytes, (nuint)(index * 4));
+                Vector128<byte> cur = vectors[vector];
+                vectors[vector] = Sse2.Add(cur, Ssse3.Shuffle(cur, shuffle));
             }
+
+            index = vectors.Length * Vector128<uint>.Count;
         }
 
-        for (; index < total; index++)
+        for (; index < px.Length; index++)
         {
-            uint pixel = Unsafe.Add(ref px, index);
+            uint pixel = px[index];
             uint green = (pixel >> 8) & 0xFF;
             uint redAndBlue = ((pixel & 0x00FF00FF) + ((green << 16) | green)) & 0x00FF00FF;
-            Unsafe.Add(ref px, index) = (pixel & 0xFF00FF00) | redAndBlue;
+            px[index] = (pixel & 0xFF00FF00) | redAndBlue;
         }
     }
 
@@ -1227,217 +1222,187 @@ internal ref struct WebpLosslessDecoder
         int blockSize = 1 << bits;
         int blocksAcross = Subsampled(width, bits);
         uint[] data = transform.Data!;
-        ref uint px = ref MemoryMarshal.GetArrayDataReference(pixels);
-        ref uint td = ref MemoryMarshal.GetArrayDataReference(data);
+        Span<uint> px = pixels.AsSpan(0, width * height);
 
         // The first row: the first pixel from opaque black, the rest from the pixel to the left.
-        px = AddPixels(px, OpaqueBlack);
+        px[0] = AddPixels(px[0], OpaqueBlack);
         for (int x = 1; x < width; x++)
         {
-            Unsafe.Add(ref px, x) = AddPixels(Unsafe.Add(ref px, x), Unsafe.Add(ref px, x - 1));
+            px[x] = AddPixels(px[x], px[x - 1]);
         }
 
         for (int y = 1; y < height; y++)
         {
             int row = y * width;
-            Unsafe.Add(ref px, row) = AddPixels(Unsafe.Add(ref px, row), Unsafe.Add(ref px, row - width));
+            px[row] = AddPixels(px[row], px[row - width]);
             int blockRow = (y >> bits) * blocksAcross;
             int x = 1;
             while (x < width)
             {
                 int blockEnd = Math.Min(width, ((x >> bits) + 1) * blockSize);
-                int mode = (int)(Unsafe.Add(ref td, blockRow + (x >> bits)) >> 8) & 0xF;
-                UndoPredictorSpan(ref px, row, width, x, blockEnd, mode);
+                int mode = (int)(data[blockRow + (x >> bits)] >> 8) & 0xF;
+                UndoPredictorSpan(px, row, width, x, blockEnd, mode);
                 x = blockEnd;
             }
         }
     }
 
-    private static void UndoPredictorSpan(ref uint px, int row, int width, int startX, int endX, int mode)
+    // One block's pixels of one row, from startX (at least 1) to endX. Each mode's loop carries the pixel to the
+    // left and the one above that from step to step, so it reads only the pixel above and the one being undone.
+    private static void UndoPredictorSpan(Span<uint> px, int row, int width, int startX, int endX, int mode)
     {
         const uint OpaqueBlack = 0xFF000000;
-        int at = row + startX;
-        int end = row + endX;
+        int count = endX - startX;
+        Span<uint> current = px.Slice(row + startX, count);
+
+        // From the pixel above and to the left of the first to the one above and to the right of the last. The
+        // last pixel of a row takes the first of its own row as its top right, which is where this ends then.
+        ReadOnlySpan<uint> above = px.Slice(row - width + startX - 1, count + 2);
+        uint left = px[row + startX - 1];
+        uint topLeft = above[0];
         switch (mode)
         {
-            case 0:
-                for (; at < end; at++)
-                {
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), OpaqueBlack);
-                }
-
-                break;
-
             case 1:
-                uint left1 = Unsafe.Add(ref px, at - 1);
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    left1 = AddPixels(Unsafe.Add(ref px, at), left1);
-                    Unsafe.Add(ref px, at) = left1;
+                    left = AddPixels(current[i], left);
+                    current[i] = left;
                 }
 
                 break;
 
             case 2:
-                if (Sse2.IsSupported)
-                {
-                    ref byte dstBytes = ref Unsafe.As<uint, byte>(ref px);
-                    int byteLimit = end - 3;
-                    for (; at < byteLimit; at += 4)
-                    {
-                        Vector128<byte> cur = Vector128.LoadUnsafe(ref dstBytes, (nuint)(at * 4));
-                        Vector128<byte> top = Vector128.LoadUnsafe(ref dstBytes, (nuint)((at - width) * 4));
-                        Sse2.Add(cur, top).StoreUnsafe(ref dstBytes, (nuint)(at * 4));
-                    }
-                }
-
-                for (; at < end; at++)
-                {
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), Unsafe.Add(ref px, at - width));
-                }
-
+                AddPrediction(current, above.Slice(1, count));
                 break;
 
             case 3:
-                if (Sse2.IsSupported)
-                {
-                    ref byte dstBytes = ref Unsafe.As<uint, byte>(ref px);
-                    int byteLimit = end - 3;
-                    for (; at < byteLimit; at += 4)
-                    {
-                        Vector128<byte> cur = Vector128.LoadUnsafe(ref dstBytes, (nuint)(at * 4));
-                        Vector128<byte> topRight = Vector128.LoadUnsafe(ref dstBytes, (nuint)((at - width + 1) * 4));
-                        Sse2.Add(cur, topRight).StoreUnsafe(ref dstBytes, (nuint)(at * 4));
-                    }
-                }
-
-                for (; at < end; at++)
-                {
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), Unsafe.Add(ref px, at - width + 1));
-                }
-
+                AddPrediction(current, above.Slice(2, count));
                 break;
 
             case 4:
-                if (Sse2.IsSupported)
-                {
-                    ref byte dstBytes = ref Unsafe.As<uint, byte>(ref px);
-                    int byteLimit = end - 3;
-                    for (; at < byteLimit; at += 4)
-                    {
-                        Vector128<byte> cur = Vector128.LoadUnsafe(ref dstBytes, (nuint)(at * 4));
-                        Vector128<byte> topLeft = Vector128.LoadUnsafe(ref dstBytes, (nuint)((at - width - 1) * 4));
-                        Sse2.Add(cur, topLeft).StoreUnsafe(ref dstBytes, (nuint)(at * 4));
-                    }
-                }
-
-                for (; at < end; at++)
-                {
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), Unsafe.Add(ref px, at - width - 1));
-                }
-
+                AddPrediction(current, above[..count]);
                 break;
 
             case 5:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Average(
-                        Average(Unsafe.Add(ref px, at - 1), Unsafe.Add(ref px, at - width + 1)),
-                        Unsafe.Add(ref px, at - width));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    uint pred = Average(Average(left, above[i + 2]), top);
+                    left = AddPixels(current[i], pred);
+                    current[i] = left;
                 }
 
                 break;
 
             case 6:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Average(Unsafe.Add(ref px, at - 1), Unsafe.Add(ref px, at - width - 1));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    left = AddPixels(current[i], Average(left, topLeft));
+                    current[i] = left;
+                    topLeft = top;
                 }
 
                 break;
 
             case 7:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Average(Unsafe.Add(ref px, at - 1), Unsafe.Add(ref px, at - width));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    left = AddPixels(current[i], Average(left, above[i + 1]));
+                    current[i] = left;
                 }
 
                 break;
 
             case 8:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Average(Unsafe.Add(ref px, at - width - 1), Unsafe.Add(ref px, at - width));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    current[i] = AddPixels(current[i], Average(topLeft, top));
+                    topLeft = top;
                 }
 
                 break;
 
             case 9:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Average(Unsafe.Add(ref px, at - width), Unsafe.Add(ref px, at - width + 1));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    current[i] = AddPixels(current[i], Average(above[i + 1], above[i + 2]));
                 }
 
                 break;
 
             case 10:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Average(
-                        Average(Unsafe.Add(ref px, at - 1), Unsafe.Add(ref px, at - width - 1)),
-                        Average(Unsafe.Add(ref px, at - width), Unsafe.Add(ref px, at - width + 1)));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    uint pred = Average(Average(left, topLeft), Average(top, above[i + 2]));
+                    left = AddPixels(current[i], pred);
+                    current[i] = left;
+                    topLeft = top;
                 }
 
                 break;
 
             case 11:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = Select(
-                        Unsafe.Add(ref px, at - width),
-                        Unsafe.Add(ref px, at - 1),
-                        Unsafe.Add(ref px, at - width - 1));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    left = AddPixels(current[i], Select(top, left, topLeft));
+                    current[i] = left;
+                    topLeft = top;
                 }
 
                 break;
 
             case 12:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = ClampedAddSubtract(
-                        Unsafe.Add(ref px, at - 1),
-                        Unsafe.Add(ref px, at - width),
-                        Unsafe.Add(ref px, at - width - 1));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    left = AddPixels(current[i], ClampedAddSubtract(left, top, topLeft));
+                    current[i] = left;
+                    topLeft = top;
                 }
 
                 break;
 
             case 13:
-                for (; at < end; at++)
+                for (int i = 0; i < current.Length; i++)
                 {
-                    uint pred = ClampedAddSubtractHalf(
-                        Average(Unsafe.Add(ref px, at - 1), Unsafe.Add(ref px, at - width)),
-                        Unsafe.Add(ref px, at - width - 1));
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), pred);
+                    uint top = above[i + 1];
+                    left = AddPixels(current[i], ClampedAddSubtractHalf(Average(left, top), topLeft));
+                    current[i] = left;
+                    topLeft = top;
                 }
 
                 break;
 
             default:
-                for (; at < end; at++)
+                // Mode 0, and the two numbers past the last mode, which predict the same.
+                for (int i = 0; i < current.Length; i++)
                 {
-                    Unsafe.Add(ref px, at) = AddPixels(Unsafe.Add(ref px, at), OpaqueBlack);
+                    current[i] = AddPixels(current[i], OpaqueBlack);
                 }
 
                 break;
+        }
+    }
+
+    // Adds a prediction from the row above to each pixel, four a step through spans of vectors, then the rest.
+    // The predictions are all from before these pixels, so no step reads what another writes.
+    private static void AddPrediction(Span<uint> current, ReadOnlySpan<uint> prediction)
+    {
+        prediction = prediction[..current.Length];
+        Span<Vector128<byte>> currentVectors = MemoryMarshal.Cast<uint, Vector128<byte>>(current);
+        ReadOnlySpan<Vector128<byte>> predictionVectors = MemoryMarshal.Cast<uint, Vector128<byte>>(prediction);
+        for (int vector = 0; vector < currentVectors.Length; vector++)
+        {
+            currentVectors[vector] += predictionVectors[vector];
+        }
+
+        for (int i = currentVectors.Length * Vector128<uint>.Count; i < current.Length; i++)
+        {
+            current[i] = AddPixels(current[i], prediction[i]);
         }
     }
 
@@ -1530,8 +1495,8 @@ internal ref struct WebpLosslessDecoder
         int bits = transform.Bits;
         int blockSize = 1 << bits;
         int blocksAcross = Subsampled(width, bits);
-        ref uint px = ref MemoryMarshal.GetArrayDataReference(pixels);
-        ref uint td = ref MemoryMarshal.GetArrayDataReference(transform.Data!);
+        Span<uint> px = pixels.AsSpan(0, width * height);
+        uint[] data = transform.Data!;
         for (int y = 0; y < height; y++)
         {
             int row = y * width;
@@ -1540,7 +1505,7 @@ internal ref struct WebpLosslessDecoder
             while (x < width)
             {
                 int blockEnd = Math.Min(width, x + blockSize);
-                uint multipliers = Unsafe.Add(ref td, blockRow + (x >> bits));
+                uint multipliers = data[blockRow + (x >> bits)];
                 if ((multipliers & 0x00FFFFFFu) == 0)
                 {
                     x = blockEnd;
@@ -1557,12 +1522,11 @@ internal ref struct WebpLosslessDecoder
                     Vector128<short> kR2B = Vector128.Create((short)redToBlue);
                     Vector128<uint> maskLowByte = Vector128.Create(0x000000FFu);
                     Vector128<uint> maskAlphaGreen = Vector128.Create(0xFF00FF00u);
-                    ref byte pxBytes = ref Unsafe.As<uint, byte>(ref px);
                     int limit = blockEnd - 3;
                     for (; x < limit; x += 4)
                     {
-                        nuint byteOffset = (nuint)((row + x) * 4);
-                        Vector128<uint> cur = Vector128.LoadUnsafe(ref pxBytes, byteOffset).AsUInt32();
+                        Span<uint> four = px.Slice(row + x, Vector128<uint>.Count);
+                        Vector128<uint> cur = Vector128.Create<uint>(four);
 
                         // Pack 4 green bytes (bits 8..15) into low 4 lanes of Vector128<short>, sign-extended.
                         Vector128<int> g32 = Sse2.ShiftRightArithmetic(Sse2.ShiftLeftLogical(cur.AsInt32(), 16), 24);
@@ -1588,19 +1552,19 @@ internal ref struct WebpLosslessDecoder
                         Vector128<uint> bOut = Sse2.And(
                             Sse2.UnpackLow(newB16, Vector128<short>.Zero).AsUInt32(), maskLowByte);
                         Vector128<uint> result = Sse2.Or(Sse2.And(cur, maskAlphaGreen), Sse2.Or(rOut, bOut));
-                        result.AsByte().StoreUnsafe(ref pxBytes, byteOffset);
+                        result.CopyTo(four);
                     }
                 }
 
                 for (; x < blockEnd; x++)
                 {
-                    uint pixel = Unsafe.Add(ref px, row + x);
+                    uint pixel = px[row + x];
                     sbyte green = (sbyte)(pixel >> 8);
                     int red = (int)(pixel >> 16) & 0xFF;
                     int blue = (int)pixel & 0xFF;
                     red = (red + ((greenToRed * green) >> 5)) & 0xFF;
                     blue = (blue + ((greenToBlue * green) >> 5) + ((redToBlue * (sbyte)red) >> 5)) & 0xFF;
-                    Unsafe.Add(ref px, row + x) = (pixel & 0xFF00FF00) | ((uint)red << 16) | (uint)blue;
+                    px[row + x] = (pixel & 0xFF00FF00) | ((uint)red << 16) | (uint)blue;
                 }
             }
         }
@@ -1615,18 +1579,17 @@ internal ref struct WebpLosslessDecoder
         int perPixel = 1 << transform.Bits;
         uint mask = (1u << bitsAnIndex) - 1;
         uint[] expanded = ArrayPool<uint>.Shared.Rent(checked(width * height));
-        ref uint src = ref MemoryMarshal.GetArrayDataReference(pixels);
-        ref uint dst = ref MemoryMarshal.GetArrayDataReference(expanded);
-        ref uint pal = ref MemoryMarshal.GetArrayDataReference(transform.Data!);
+        uint[] palette = transform.Data!;
+        int shift = transform.Bits;
         for (int y = 0; y < height; y++)
         {
-            int srcRow = y * packedWidth;
-            int dstRow = y * width;
-            for (int x = 0; x < width; x++)
+            ReadOnlySpan<uint> source = pixels.AsSpan(y * packedWidth, packedWidth);
+            Span<uint> destination = expanded.AsSpan(y * width, width);
+            for (int x = 0; x < destination.Length; x++)
             {
-                uint packed = (Unsafe.Add(ref src, srcRow + (x >> transform.Bits)) >> 8) & 0xFF;
+                uint packed = (source[x >> shift] >> 8) & 0xFF;
                 uint index = (packed >> ((x & (perPixel - 1)) * bitsAnIndex)) & mask;
-                Unsafe.Add(ref dst, dstRow + x) = Unsafe.Add(ref pal, (int)index);
+                destination[x] = palette[(int)index];
             }
         }
 
