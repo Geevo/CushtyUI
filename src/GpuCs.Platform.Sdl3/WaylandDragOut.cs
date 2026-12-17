@@ -93,14 +93,14 @@ internal static unsafe class WaylandDragOut
     private static DragOutResult? s_result;
     private static readonly List<nint> Offers = [];
 
-    /// <summary>
-    /// Starts the drag from <paramref name="surface"/>, the window's. False where it can't: no data device manager at
-    /// version 3, the button already up, or a drag going on.
-    /// </summary>
     /// <summary>The compositor offers a data device manager and a seat to drag with.</summary>
     public static bool Available =>
         WindowMove.Display != 0 && WindowMove.DataDeviceManager != 0 && WindowMove.Seat != 0;
 
+    /// <summary>
+    /// Starts the drag from <paramref name="surface"/>, the window's. False where it can't: no data device manager at
+    /// version 3, the button already up, or a drag going on.
+    /// </summary>
     public static bool Begin(nint surface, DragOutData data, Action<DragOutResult> ended)
     {
         WindowMove.Drain(); // the press's serial, and whether the button is still down

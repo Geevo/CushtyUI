@@ -163,10 +163,6 @@ public enum CommandKind : byte
     InactiveSelectRect,
 }
 
-/// <summary>
-/// Looping motions the compositor runs by itself (a spinner turning, an indeterminate progress bar sliding, typing
-/// dots bouncing in turn).
-/// </summary>
 /// <summary>How a visual goes with another's sideways scroll (<see cref="CommandKind.SetScrollFollow"/>).</summary>
 public enum ScrollFollowMode : byte
 {
@@ -392,14 +388,10 @@ public struct CompositorCommand
         new() { Kind = CommandKind.SetOrder, VisualId = id, Value = new(order, 0, 0, 0), Time = time };
 
     /// <summary>
-    /// Sets the visual's clipping/scrolling ancestor. With <paramref name="unclipped"/> it moves with that
-    /// ancestor's scroll offset but is not clipped by it (a popup anchored inside a scroll container).
-    /// </summary>
-    /// <summary>
     /// Places a visual under <paramref name="clipVisualId"/>: it moves with that visual's scroll offset, takes its
-    /// opacity and is clipped to it, unless <paramref name="unclipped"/> (popups). A <paramref name="passThrough"/>
-    /// visual is an opacity group: what is placed under it takes its opacity but is not clipped to it. A
-    /// <paramref name="noHit"/> visual takes no pointer: hit testing finds what is under it.
+    /// opacity and is clipped to it, unless <paramref name="unclipped"/> (a popup anchored inside a scroller). A
+    /// <paramref name="passThrough"/> visual is an opacity group: what is placed under it takes its opacity but is not
+    /// clipped to it. A <paramref name="noHit"/> visual takes no pointer: hit testing finds what is under it.
     /// </summary>
     public static CompositorCommand Clip(
         int id, int clipVisualId, double time, bool unclipped = false, bool passThrough = false, bool noHit = false) =>

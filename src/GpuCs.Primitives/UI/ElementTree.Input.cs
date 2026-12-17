@@ -236,7 +236,6 @@ public sealed partial class ElementTree<TMsg>
     public bool ElementDragCancel(out bool deliver, out TMsg message) =>
         ElementPointerUp(float.NaN, float.NaN, cancelled: true, out deliver, out message);
 
-    /// <summary>The second press of a double click over an element with <c>OnDoubleClick</c> (or inside one).</summary>
     /// <summary>
     /// What a press at <paramref name="hitVisualId"/> presses, for counting a double click: the nearest list row or
     /// element that takes clicks, double clicks or drags round it, or (-1, 0) when none does. Two quick presses make a
@@ -263,6 +262,7 @@ public sealed partial class ElementTree<TMsg>
         (int Node, long Key) Identity(int node) => (node, _nodes[node].Key);
     }
 
+    /// <summary>The second press of a double click over an element with <c>OnDoubleClick</c> (or inside one).</summary>
     public bool ElementDoubleClick(int hitVisualId, out TMsg message)
     {
         int node = HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.DoubleClick);
@@ -422,36 +422,16 @@ public sealed partial class ElementTree<TMsg>
 
     private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
     {
-        for (int node = 0; node < _nodes.HighWater; node++)
-        {
-            if (!_nodes[node].Alive || _nodes[node].Key != key)
-            {
-                continue;
-            }
-
-            bounds = _nodes[node].Rect;
-            return true;
-        }
-
-        bounds = default;
-        return false;
+        int node = _nodes.WithKey(key);
+        bounds = node >= 0 ? _nodes[node].Rect : default;
+        return node >= 0;
     }
 
     private bool TryGetBoundsOfKey(long key, out RectF bounds)
     {
-        for (int node = 0; node < _nodes.HighWater; node++)
-        {
-            if (!_nodes[node].Alive || _nodes[node].Key != key)
-            {
-                continue;
-            }
-
-            bounds = _onScreen.BoundsOf(node);
-            return true;
-        }
-
-        bounds = default;
-        return false;
+        int node = _nodes.WithKey(key);
+        bounds = node >= 0 ? _onScreen.BoundsOf(node) : default;
+        return node >= 0;
     }
 
     // A key on a control that hands back its body to fill (a table, an expander) names the whole control, but what

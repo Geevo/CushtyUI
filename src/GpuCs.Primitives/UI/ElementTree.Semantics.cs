@@ -446,6 +446,72 @@ public sealed partial class ElementTree<TMsg>
         List<SemanticNode> list)
     {
         ref Node node = ref _nodes[index];
+        SemanticState state = StateOf(index);
+        SemanticValue value = ValueOf(index);
+        state |= value.State;
+
+        // A field's text inside a number or password box is named by the box.
+        int named = index;
+        int box = RingOwner(index);
+        if (box != index && (_labels[box] != null || _a11y[box].LabelledBy != 0))
+        {
+            named = box;
+        }
+
+        ref A11y a11y = ref _a11y[named];
+        int labelledBy = a11y.LabelledBy != 0 ? FindRelated(named, a11y.LabelledBy) : -1;
+        int describedBy = a11y.DescribedBy != 0 ? FindRelated(index, a11y.DescribedBy) : -1;
+        string label = NameOf(index, named, labelledBy, role, parent >= 0 ? list[parent].Name : null, name);
+        string description = DescriptionOf(index, a11y.Description, describedBy, label, name);
+
+        // Where it is: the presented entry (after scrolling, motion and clipping) if it was drawn.
+        RectF bounds = _onScreen.NotDrawnBoundsOf(index);
+        float opacity = 0;
+        if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
+        {
+            opacity = entry.Opacity;
+            Presented(in entry, out bounds, out RectF visible);
+            if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0)
+            {
+                state |= SemanticState.Visible;
+            }
+        }
+
+        int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;
+        return new SemanticNode(
+            index + 1,
+            parent,
+            depth,
+            role,
+            label,
+            value.Text,
+            state,
+            bounds,
+            opacity,
+            key,
+            value.Minimum,
+            value.Maximum,
+            value.Step,
+            value.Caret,
+            value.Anchor)
+        {
+            Description = description,
+            LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
+            DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
+            Shortcut = node.HasClick ? node.Shortcut : default,
+            Level = node.Level,
+            Number = value.Number,
+            LinkStart = node.IsSpan ? LinkOffset(index, node.SpanStart) : -1,
+            LinkEnd = node.IsSpan ? LinkOffset(index, node.SpanEnd) : -1,
+            MultiLine = value.Runs != null,
+            TextRuns = value.Runs,
+        };
+    }
+
+    // What it is now: focused, checked, open, busy and the rest. What its value adds is ValueOf's.
+    private SemanticState StateOf(int index)
+    {
+        ref Node node = ref _nodes[index];
         var state = SemanticState.None;
         if (_focus.Node == index)
         {
@@ -463,7 +529,6 @@ public sealed partial class ElementTree<TMsg>
             state |= picked ? SemanticState.Selected : SemanticState.Checked;
         }
 
-        int level = node.Level;
         if (node.Modal && index == _popups.TopModal)
         {
             state |= SemanticState.Modal;
@@ -572,14 +637,25 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        string? value = null;
-        double min = 0;
-        double max = 0;
-        double step = 0;
-        double numeric = double.NaN; // a value given as a number, read as words (ValueText)
-        int caret = -1;
-        int anchor = -1;
-        List<TextAttributeRun>? runs = null;
+        return state;
+    }
+
+    // An element's value: text, a number with its range, or a selection in it.
+    private struct SemanticValue()
+    {
+        public string? Text;
+        public double Minimum, Maximum, Step;
+        public double Number = double.NaN; // a value given as a number, read as words (ValueText)
+        public int Caret = -1;
+        public int Anchor = -1;
+        public List<TextAttributeRun>? Runs;
+        public SemanticState State;        // what the value says of the element's state
+    }
+
+    private SemanticValue ValueOf(int index)
+    {
+        ref Node node = ref _nodes[index];
+        var value = new SemanticValue();
         if (node.HasInput && _inputs[index].HasValue && _fields.At(index) == null)
         {
             ref InputDesc<TMsg> input = ref _inputs[index];
@@ -589,53 +665,53 @@ public sealed partial class ElementTree<TMsg>
                 input.ValueStep = live.Step;
             }
 
-            value = input.ValueText ?? input.LiveValue?.ValueText
+            value.Text = input.ValueText ?? input.LiveValue?.ValueText
                 ?? Math.Round(input.Value, 3).ToString("0.###", CultureInfo.InvariantCulture);
-            min = input.Min;
-            max = input.Max;
-            step = input.ValueStep;
-            numeric = input.Value;
+            value.Minimum = input.Min;
+            value.Maximum = input.Max;
+            value.Step = input.ValueStep;
+            value.Number = input.Value;
         }
         else if (node.Part == DocumentPart.Document && _documents.At(index) is { } document)
         {
-            value = Documents.Value(document);
-            caret = document.Caret;
-            anchor = document.Anchor;
-            runs = _misspellings.FoldInto(Documents.Runs(document), index, document.Length);
+            value.Text = Documents.Value(document);
+            value.Caret = document.Caret;
+            value.Anchor = document.Anchor;
+            value.Runs = _misspellings.FoldInto(Documents.Runs(document), index, document.Length);
             if (document.IsEmpty && _labels[index] != null)
             {
-                state |= SemanticState.Placeholder;
+                value.State |= SemanticState.Placeholder;
             }
         }
         else if (_fields.At(index) is { } editor)
         {
             // A password reads as dots.
-            value = _fields.IsMasked(index) ? new string('\u2022', editor.Text.Length) : editor.Text.ToString();
-            caret = editor.Caret;
-            anchor = editor.Anchor;
+            value.Text = _fields.IsMasked(index) ? new string('\u2022', editor.Text.Length) : editor.Text.ToString();
+            value.Caret = editor.Caret;
+            value.Anchor = editor.Anchor;
             if (!_fields.IsMasked(index))
             {
-                runs = _misspellings.FoldInto(null, index, editor.Text.Length);
+                value.Runs = _misspellings.FoldInto(null, index, editor.Text.Length);
             }
 
             if (node.HasInput && _inputs[index].LiveValue is { } number)
             {
-                min = number.Minimum;
-                max = number.Maximum;
-                step = number.Step;
-                numeric = number.Value; // the text may be a draft, "-", not yet a number
+                value.Minimum = number.Minimum;
+                value.Maximum = number.Maximum;
+                value.Step = number.Step;
+                value.Number = number.Value; // the text may be a draft, "-", not yet a number
             }
         }
         else if (node.HasProgress)
         {
-            max = 1;
+            value.Maximum = 1;
             if (node.Progress < 0)
             {
-                state |= SemanticState.Busy;
+                value.State |= SemanticState.Busy;
             }
             else
             {
-                value = MathF.Round(node.Progress, 3).ToString("0.###", CultureInfo.InvariantCulture);
+                value.Text = MathF.Round(node.Progress, 3).ToString("0.###", CultureInfo.InvariantCulture);
             }
         }
         else if (_marks.SelectionOf(index) is var (from, to) && to > from && node.TextLayout is { } selected)
@@ -645,24 +721,19 @@ public sealed partial class ElementTree<TMsg>
             int selectionFrom = TrimmedOffset(text, from);
             int selectionTo = TrimmedOffset(text, to);
             bool backwards = _pageSelection.FocusIsFirstIn(index, from);
-            (anchor, caret) = backwards ? (selectionTo, selectionFrom) : (selectionFrom, selectionTo);
+            (value.Anchor, value.Caret) = backwards ? (selectionTo, selectionFrom) : (selectionFrom, selectionTo);
         }
 
-        // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the
-        // element's own text, and for a control with no text, its tooltip.
-        // A field's text inside a number or password box is named by the box.
-        int named = index;
-        int box = RingOwner(index);
-        if (box != index && (_labels[box] != null || _a11y[box].LabelledBy != 0))
-        {
-            named = box;
-        }
+        return value;
+    }
 
-        ref A11y a11y = ref _a11y[named];
-        int labelledBy = a11y.LabelledBy != 0 ? FindRelated(named, a11y.LabelledBy) : -1;
-        int describedBy = a11y.DescribedBy != 0 ? FindRelated(index, a11y.DescribedBy) : -1;
+    // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the element's own
+    // text, and for a control with no text, its tooltip. The name of what it's in is parentName.
+    private string NameOf(int index, int named, int labelledBy, Role role, string? parentName, StringBuilder name)
+    {
+        ref Node node = ref _nodes[index];
         string label;
-        if (_labels[named] is { } explicitLabel && !a11y.LabelIsFallback)
+        if (_labels[named] is { } explicitLabel && !_a11y[named].LabelIsFallback)
         {
             label = explicitLabel;
         }
@@ -682,13 +753,13 @@ public sealed partial class ElementTree<TMsg>
         {
             label = partName;
         }
-        else if (role == Role.Menu && parent >= 0)
+        else if (role == Role.Menu && parentName != null)
         {
-            label = list[parent].Name; // a menu is named by what opened it
+            label = parentName; // a menu is named by what opened it
         }
-        else if (node.NamedByParent && parent >= 0)
+        else if (node.NamedByParent && parentName != null)
         {
-            label = list[parent].Name; // a divider, by its split
+            label = parentName; // a divider, by its split
         }
         else if (role == Role.Group && CardTitle(index) is >= 0 and var title)
         {
@@ -730,8 +801,12 @@ public sealed partial class ElementTree<TMsg>
             label = tip; // an icon button
         }
 
-        // Descriptions: Description(), DescribedBy(), or a tooltip that says more than the name.
-        string? described = a11y.Description;
+        return label;
+    }
+
+    // Description(), DescribedBy(), or a tooltip that says more than the name.
+    private string DescriptionOf(int index, string? described, int describedBy, string label, StringBuilder name)
+    {
         if (described == null && describedBy >= 0)
         {
             described = WordsOf(describedBy, name);
@@ -744,50 +819,7 @@ public sealed partial class ElementTree<TMsg>
             described = tooltipText;
         }
 
-        string description = described ?? "";
-
-        // Where it is: the presented entry (after scrolling, motion and clipping) if it was drawn.
-        RectF bounds = _onScreen.NotDrawnBoundsOf(index);
-        float opacity = 0;
-        if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
-        {
-            opacity = entry.Opacity;
-            Presented(in entry, out bounds, out RectF visible);
-            if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0)
-            {
-                state |= SemanticState.Visible;
-            }
-        }
-
-        int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;
-        return new SemanticNode(
-            index + 1,
-            parent,
-            depth,
-            role,
-            label,
-            value,
-            state,
-            bounds,
-            opacity,
-            key,
-            min,
-            max,
-            step,
-            caret,
-            anchor)
-        {
-            Description = description,
-            LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
-            DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
-            Shortcut = node.HasClick ? node.Shortcut : default,
-            Level = level,
-            Number = numeric,
-            LinkStart = node.IsSpan ? LinkOffset(index, node.SpanStart) : -1,
-            LinkEnd = node.IsSpan ? LinkOffset(index, node.SpanEnd) : -1,
-            MultiLine = runs != null,
-            TextRuns = runs,
-        };
+        return described ?? "";
     }
 
     /// <summary>A span's characters, from its paragraph's text.</summary>
@@ -819,11 +851,8 @@ public sealed partial class ElementTree<TMsg>
         return Math.Clamp(offset - lead, 0, text.Trim().Length);
     }
 
-    /// <summary>
-    /// The element a relation names: the first alive element with that id inside <paramref name="node"/>'s
-    /// parent (in document order), else inside its grandparent, and so on; never <paramref name="node"/> itself.
-    /// </summary>
-    // Nearest first: inside the element, then among its parent's other children, and so on up.
+    // The element a relation names, the nearest with that id: inside the element, then among its parent's other
+    // children, and so on up; never the element itself.
     private int FindRelated(int node, long key)
     {
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)

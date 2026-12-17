@@ -318,13 +318,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     /// <summary>Extra layout passes caused by text re-wrapping (total since creation; tests and profiling).</summary>
     public int LayoutPasses => _layout.ExtraPasses;
 
+    private readonly List<int> _revealNew = []; // elements to scroll into view once they are laid out
+
     /// <summary>
     /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
     /// false (e.g. window resize) every change snaps regardless of <c>Animate()</c>, as it does while a split's
     /// divider is dragged: what's in its panes stays with the divider, not springing after it.
     /// </summary>
-    private readonly List<int> _revealNew = [];
-
     public void Update(Ui<TMsg> ui, double now, bool animate = true)
     {
         ui.Finish();
@@ -351,7 +351,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             SendTheme(ui.Theme);
         }
 
-        // What the pointer drags follows it: the default spring would lag behind.
         // What the pointer drags and what typing reflows follow the hand at once.
         bool defaultMotion = Motion == MotionMode.Full && !PointerHolds && !_typed;
         _scrollWatchers.Clear();
@@ -2058,286 +2057,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         node.HasSentRect = true;
     }
 
-    private void SyncPaint(int index, bool interaction)
-    {
-        // A cell that shows its row's ring: its paint goes with the row's focus.
-        if (IsListRow(index) && RingCellOf(index) is >= 0 and int cell)
-        {
-            SyncPaint(cell, interaction);
-        }
-
-        ref Node node = ref _nodes[index];
-        ref PaintStyle paint = ref node.Paint;
-        ref readonly PaintExtras extras = ref _extras[index];
-        ColorF fill = paint.Fill;
-        int state = index; // whose hover and press this element shows: its own, or with SharesHover its owner's
-        if (paint.SharesHover)
-        {
-            state = node.Parent >= 0 ? FindUp(node.Parent, pressable: false) : -1;
-        }
-
-        bool pressed = state >= 0 && state == _pointer.Pressed;
-        bool hovered = state >= 0 && (state == _pointer.Hovered || state == _pointer.Pressed || HoversInside(state));
-        bool dragOver = index == _drag.Target;
-        if (pressed && paint.HasPressedFill)
-        {
-            fill = paint.PressedFill;
-        }
-        else if (hovered && paint.HasHoverFill)
-        {
-            fill = paint.HoverFill;
-        }
-
-        if (dragOver && paint.HasDragOverFill)
-        {
-            fill = extras.DragOverFill;
-        }
-
-        ColorF borderColor = paint.BorderColor;
-        float borderWidth = paint.BorderWidth;
-        Vector4 sides = paint.BorderSides;
-        if (dragOver && paint.HasDragOverBorder)
-        {
-            borderColor = extras.DragOverBorderColor;
-            borderWidth = extras.DragOverBorderWidth >= 0 ? extras.DragOverBorderWidth : borderWidth;
-            sides = paint.HasDragOverBorderSides ? extras.DragOverBorderSides : sides;
-        }
-        else if (hovered && paint.HasHoverBorder)
-        {
-            borderColor = extras.HoverBorderColor;
-            borderWidth = extras.HoverBorderWidth >= 0 ? extras.HoverBorderWidth : borderWidth;
-            sides = paint.HasHoverBorderSides ? extras.HoverBorderSides : sides;
-        }
-
-        BorderLine line = paint.BorderLine;
-        if (index == RingOwner(_focus.Node) && !_focus.IsQuiet && !IsListContainer(index) && !node.NoFocusRing)
-        {
-            // A field whose value is wrong keeps saying so while it has the focus, as it often does then: the ring is
-            // the error's colour.
-            bool invalid = node.Invalid || _nodes[_focus.Node].Invalid;
-            borderColor = invalid ? _theme.Error : _theme.FocusRing;
-            borderWidth = MathF.Max(2, borderWidth);
-            sides = default; // the ring goes all the way round, solid
-            line = BorderLine.Solid;
-        }
-
-        float opacity = node.OwnDisabled ? paint.Opacity * _theme.DisabledOpacity : paint.Opacity;
-        if ((paint.ShowOnHover && !Revealed(index)) || (paint.HideOnHover && Revealed(index)))
-        {
-            opacity = 0;
-        }
-
-        bool first = !node.HasSentPaint;
-        bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
-        // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
-        SpringSpec spec;
-        if (_themeFade)
-        {
-            spec = ThemeFade;
-        }
-        else if (node.OwnSpring)
-        {
-            spec = node.Spring;
-        }
-        else
-        {
-            spec = InteractionSpring;
-        }
-
-        SpringSpec opacitySpec = spec;
-        if (interaction && !_themeFade)
-        {
-            // Hover and press move on these whatever the element's own spring, which is for its motion: a tree's rows
-            // animate as they open, and hovered on that spring they lagged behind a table's.
-            // Passed straight from one element to the next, feedback comes on quickly where the pointer is and goes
-            // quickly where it was; from or to nothing, it eases on and off. A press shows at once.
-            bool handover = paint.ShowOnHover || paint.HideOnHover ? _pointer.RevealPassed : _pointer.HoverPassed;
-            bool on = index == _pointer.Hovered || ((paint.ShowOnHover || paint.HideOnHover) && opacity > 0);
-            if (index == _pointer.Pressed)
-            {
-                animate = false;
-            }
-
-            if (!handover)
-            {
-                spec = FeedbackSoft;
-                opacitySpec = FeedbackSoftOpacity;
-            }
-            else if (on)
-            {
-                spec = FeedbackIn;
-                opacitySpec = FeedbackInOpacity;
-            }
-            else
-            {
-                spec = FeedbackFade;
-                opacitySpec = FeedbackFadeOpacity;
-            }
-
-            if (paint.Feedback == FeedbackMotion.Instant)
-            {
-                animate = false;
-            }
-        }
-
-        if (paint.Feedback == FeedbackMotion.Spring && !_themeFade)
-        {
-            // Any change to its paint, a press too, as a CSS transition moves it.
-            animate = !first && !_snapPaint;
-            spec = opacitySpec = extras.FeedbackSpring;
-        }
-
-        if (first || node.SentFill != fill)
-        {
-            SendPaint(index, VisualProperty.Fill, fill.ToVector4(), animate, spec);
-        }
-
-        if (first || node.SentBorderColor != borderColor)
-        {
-            SendPaint(index, VisualProperty.BorderColor, borderColor.ToVector4(), animate, spec);
-        }
-
-        if (first || node.SentBorderWidth != borderWidth)
-        {
-            SendPaint(index, VisualProperty.BorderWidth, new Vector4(borderWidth, 0, 0, 0), animate, spec);
-        }
-
-        bool sidesChanged = first
-            ? sides != default || line != BorderLine.Solid
-            : node.SentBorderSides != sides || node.SentBorderLine != line;
-        if (sidesChanged)
-        {
-            SendPaint(index, VisualProperty.BorderSides, sides, false, spec);
-            SendPaint(index, VisualProperty.BorderLine, new Vector4((float)line, 0, 0, 0), false, spec);
-        }
-
-        if (first || node.SentRadius != paint.Radius)
-        {
-            SendPaint(index, VisualProperty.CornerRadius, new Vector4(paint.Radius, 0, 0, 0), animate, spec);
-        }
-
-        if (first && node.Overlay && PopupTransitions)
-        {
-            SendPaint(index, VisualProperty.Opacity, default, false, spec);
-            SendPaint(index, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), true, PopupFadeIn);
-        }
-        else if (first || node.SentOpacity != opacity)
-        {
-            SendPaint(index, VisualProperty.Opacity, new Vector4(opacity, 0, 0, 0), animate, opacitySpec);
-        }
-
-        if (first)
-        {
-            node.SentShadow = default; // the slot may have held another node
-            node.SentGradient = GradientKind.None;
-            node.SentTransform = Transform2D.Identity;
-            node.SentIsGlass = false;
-            node.SentLiquidBlend = 0;
-            node.SentLiquidGroup = 0;
-        }
-
-        ref readonly Transform2D paintTransform = ref paint.Transform;
-        if (!SameBits(in node.SentTransform, in paintTransform))
-        {
-            var transform = new Vector4(
-                paintTransform.TranslateX,
-                paintTransform.TranslateY,
-                paintTransform.ScaleX,
-                paintTransform.ScaleY);
-            SendPaint(index, VisualProperty.Transform, transform, animate, spec);
-            var rotation = new Vector4(paintTransform.Rotate, paintTransform.OriginX, paintTransform.OriginY, 0);
-            SendPaint(index, VisualProperty.Rotation, rotation, animate, spec);
-            node.SentTransform = paintTransform;
-        }
-
-        ref readonly BoxShadow shadow = ref paint.Shadow;
-        if (first ? !shadow.IsNone : !SameBits(in node.SentShadow, in shadow))
-        {
-            // Fading a shadow in or out keeps its geometry: only the colour animates from or to transparent.
-            BoxShadow geometry = shadow.IsNone && !first ? node.SentShadow : shadow;
-            bool animShadow = animate && !node.SentShadow.IsNone;
-            var shadowGeometry = new Vector4(geometry.OffsetX, geometry.OffsetY, geometry.Blur, geometry.Spread);
-            SendPaint(index, VisualProperty.Shadow, shadowGeometry, animShadow, spec);
-            SendPaint(index, VisualProperty.ShadowColor, shadow.Color.ToVector4(), animate, spec);
-            node.SentShadow = shadow.IsNone ? default : shadow;
-        }
-
-        bool gradientChanged = first
-            ? paint.Gradient != GradientKind.None
-            : node.SentGradient != paint.Gradient
-                || node.SentGradientTo != paint.GradientTo
-                || node.SentGradientAngle != paint.GradientAngle
-                || node.SentStripeWidth != paint.StripeWidth;
-        if (gradientChanged)
-        {
-            bool sameKind = !first && node.SentGradient == paint.Gradient;
-            float radians = paint.GradientAngle * (MathF.PI / 180);
-            var gradient = new Vector4(radians, (float)paint.Gradient, paint.StripeWidth, 0);
-            SendPaint(index, VisualProperty.Gradient, gradient, animate && sameKind, spec);
-            SendPaint(index, VisualProperty.GradientColor, paint.GradientTo.ToVector4(), animate && sameKind, spec);
-            node.SentGradient = paint.Gradient;
-            node.SentGradientTo = paint.GradientTo;
-            node.SentGradientAngle = paint.GradientAngle;
-            node.SentStripeWidth = paint.StripeWidth;
-        }
-
-        // Compared only for glass: field by field, the look of 108 bytes was most of this for every element.
-        if (paint.IsGlass != node.SentIsGlass
-            || (paint.IsGlass
-                && (!SameBits(in node.SentGlass, in extras.Glass) || node.SentGlassText != extras.GlassText)))
-        {
-            // The look is set at once; the tint is the fill, which animates.
-            ref readonly GlassStyle glass = ref extras.Glass;
-            var lens = new Vector4(glass.Blur, glass.Depth, glass.LensWidth, glass.Chroma);
-            SendPaint(index, VisualProperty.Glass, lens, false, spec);
-            var look = new Vector4(glass.Saturation, glass.MinContrast, paint.IsGlass ? 1 : 0, glass.Magnify);
-            SendPaint(index, VisualProperty.GlassLook, look, false, spec);
-            SendPaint(index, VisualProperty.GlassText, extras.GlassText.ToVector4(), false, spec);
-            SendPaint(index, VisualProperty.GlassRim, glass.Rim.ToVector4(), false, spec);
-            var surface = new Vector4(glass.Haze, glass.Texture, glass.TextureScale, glass.Grain);
-            SendPaint(index, VisualProperty.GlassSurface, surface, false, spec);
-            node.SentIsGlass = paint.IsGlass;
-            node.SentGlass = extras.Glass;
-            node.SentGlassText = extras.GlassText;
-        }
-
-        ColorF ownTextColor = paint.TextColor;
-        if (pressed && paint.HasPressedTextColor)
-        {
-            ownTextColor = extras.PressedTextColor;
-        }
-        else if (hovered && paint.HasHoverTextColor)
-        {
-            ownTextColor = extras.HoverTextColor;
-        }
-
-        ColorF textColor = node.ShowsPlaceholder
-            ? ownTextColor with { A = ownTextColor.A * Ui<TMsg>.PlaceholderAlpha }
-            : ownTextColor;
-        bool drawsText = node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0;
-        if (drawsText && (!node.HasSentTextColor || node.SentTextColor != textColor))
-        {
-            SendPaint(index, VisualProperty.TextColor, textColor.ToVector4(), animate && node.HasSentTextColor, spec);
-            node.SentTextColor = textColor;
-            node.HasSentTextColor = true;
-        }
-
-        node.SentFill = fill;
-        node.SentBorderColor = borderColor;
-        node.SentBorderWidth = borderWidth;
-        node.SentBorderSides = sides;
-        node.SentBorderLine = line;
-        node.SentRadius = paint.Radius;
-        node.SentOpacity = opacity;
-        node.HasSentPaint = true;
-        node.IsNew = false;
-    }
-
-    private void SendPaint(int node, VisualProperty property, Vector4 value, bool animate, in SpringSpec spec) =>
-        Send(animate
-            ? CompositorCommand.Animate(node + 1, property, value, spec, Now)
-            : CompositorCommand.Set(node + 1, property, value, Now));
-
     private void AssignOrder()
     {
         _orderDirty = false;
@@ -2707,10 +2426,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
     // Context menus and shortcuts ----------------------------------------------------------------
 
-    /// <summary>
-    /// A right-button press on <paramref name="hitVisualId"/>: the context-menu message of the nearest
-    /// element at or above it that has one. False if there is none, or the element (or one above it) is disabled.
-    /// </summary>
     /// <summary>The middle-click message of the element hit or the nearest one above it with one.</summary>
     public bool TryMiddleClick(int hitVisualId, out TMsg message)
     {
@@ -2732,6 +2447,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         return false;
     }
 
+    /// <summary>
+    /// A right-button press on <paramref name="hitVisualId"/>: the context-menu message of the nearest
+    /// element at or above it that has one. False if there is none, or the element (or one above it) is disabled.
+    /// </summary>
     public bool TryContextMenu(int hitVisualId, out TMsg message)
     {
         message = default;

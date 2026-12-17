@@ -2194,7 +2194,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         _rectTop = top;
     }
 
-    /// <summary>Copies live runs into the spare buffer (no allocation unless the live set itself outgrew it).</summary>
+    // Copies live runs into the spare buffer (no allocation unless the live set itself outgrew it).
     // Not Compact(): the caller holds a ref into _visuals, which closing holes would move (the run went to another
     // visual's slot, and the live count drifted up until the buffer doubled). Dead visuals hold no glyphs.
     private void CompactGlyphs(int needed)
@@ -5070,7 +5070,6 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         return count;
     }
 
-    /// <summary>The visual's glyph count, font and size (tests).</summary>
     /// <summary>The colour a text visual's glyph was sent with, 0xRRGGBB, or -1 for the visual's own.</summary>
     internal int GetGlyphInk(int visualId, int glyph) =>
         _indexById.TryGetValue(visualId, out int index) && glyph < _visuals[index].GlyphFill

@@ -10,15 +10,7 @@ public enum Axis : byte { Column, Row }
 /// </summary>
 public enum Align : byte { Stretch, Start, Center, End }
 
-/// <summary>Main-axis distribution of free space when no child grows.</summary>
-/// <summary>
-/// How <c>Tabs</c> shows the selected tab: an underline that slides under it, or a glass droplet over it.
-/// </summary>
-/// <summary>
-/// How <c>Tabs</c> look: a row with an underline under the selected tab, a row with a droplet over it, or a sidebar
-/// with a fill on the selected tab. Tabs in every look can display icons.
-/// </summary>
-/// <summary>How a tab list (<c>Tabs</c>) looks.</summary>
+/// <summary>How a tab list (<c>Tabs</c>) looks. Its tabs can have icons in every look.</summary>
 public enum TabLook : byte
 {
     /// <summary>A row of tabs with an underline that slides to the selected one.</summary>
@@ -37,6 +29,7 @@ public enum TabLook : byte
     Rail,
 }
 
+/// <summary>Main-axis distribution of free space when no child grows.</summary>
 public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
 
 /// <summary>Scroll axes of a scroll container (see <c>Element.Scroll</c>).</summary>

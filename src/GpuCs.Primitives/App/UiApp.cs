@@ -1642,8 +1642,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     private Inspector? _inspector;
 
-    /// <summary>This window's context once started (for windows of the app that work with it).</summary>
-    // The window's context once the app has started, null before.
+    /// <summary>
+    /// The window's context once it has started, null before: for the app's windows that work with it.
+    /// </summary>
     internal UiContext? StartedContext => _context;
 
     /// <summary>

@@ -626,18 +626,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>True once the app called <see cref="UiContext.Quit"/>.</summary>
     public bool QuitRequested => Ui.QuitRequested;
 
-    /// <summary>
-    /// Fakes the OS switching between light and dark: every window gets the event the desktop host would send.
-    /// Handled by the next <see cref="Pump"/>.
-    /// </summary>
     // Whether a script's alloc has said its caveats yet: once a run is enough.
     internal bool AllocCaveatSaid;
 
     /// <summary>
     /// The theme the page is drawn in, as a run's first line says it: <c>dark (follows the system)</c>, or
-    /// <c>dark (the app's own)</c> for an app whose <c>Theme</c> isn't <c>Theme.System</c>.
+    /// <c>dark (the app's own)</c> for an app whose <c>Theme</c> isn't <c>Theme.System</c>. An unknown preference
+    /// draws as dark, so it says dark.
     /// </summary>
-    // An unknown preference draws as dark (Theme.Resolve), so it says dark: what the banner says is what shot shows.
     public string ThemeDescription
     {
         get
@@ -677,6 +673,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public bool FollowsSystemTheme => _app.FollowsSystemTheme;
 
+    /// <summary>
+    /// Fakes the OS switching between light and dark: every window gets the event the desktop host would send.
+    /// Handled by the next <see cref="Pump"/>.
+    /// </summary>
     public void SetSystemTheme(SystemTheme theme)
     {
         HeadlessHost root = _root;

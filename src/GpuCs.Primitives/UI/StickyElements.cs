@@ -17,10 +17,9 @@ internal sealed class StickyElements(Nodes nodes, Sender sender)
 
     public void Add(int node) => _stickies.Add(node);
 
-    /// <summary>After a layout: sends where each is held and how far, if that changed.</summary>
     /// <summary>
     /// Tells each Sticky() element where it's held: from how far down its scroller's content it's laid out, for as far
-    /// as its parent goes on below it.
+    /// as its parent goes on below it. After a layout; sent only where that changed.
     /// </summary>
     public void Sync()
     {

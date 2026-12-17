@@ -96,6 +96,9 @@ public sealed class CommandQueue : IDisposable
         _signal.Set();
     }
 
+    /// <summary>Producer only: commands were sent since the last <see cref="Commit"/>.</summary>
+    public bool HasUncommitted => _tail != _committed;
+
     /// <summary>
     /// Consumer only. True unless the consumer stands exactly on a commit point, the only state that is
     /// safe to present. Either it applied commands of a batch that was not committed yet (only possible
@@ -103,9 +106,6 @@ public sealed class CommandQueue : IDisposable
     /// may be part-way through a batch, so it should drain again before presenting. (Comparing with
     /// <c>&gt;</c> instead would miss a batch committed between the drain and this check.)
     /// </summary>
-    /// <summary>Producer only: commands were sent since the last <see cref="Commit"/>.</summary>
-    public bool HasUncommitted => _tail != _committed;
-
     public bool InsideBatch => _head != Volatile.Read(ref _committed);
 
     // Consumer-owned: the last commit position a bounded drain was given as its limit.
