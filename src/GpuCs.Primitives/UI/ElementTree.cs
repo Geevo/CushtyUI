@@ -168,13 +168,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private double Now { get => _sender.Now; set => _sender.Now = value; }
     private bool _animateLayout;
     private bool _orderDirty;
-    private int _hovered = -1;
-    private int _pointerHit = -1;       // the element under the pointer, hoverable or not
-    private int _pressed = -1;
-    private int _shortcutContext = -1; // where the last press landed: where shortcuts are looked for unfocused
-    // the last hover or reveal change went from one element straight to another
-    private bool _hoverHandover, _revealHandover;
-    private int _revealGroup = -1;      // the element under the pointer that shows its ShowOnHover elements
     // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
     // allocate one the first time it holds text, which a long-running list does for a long time.
     private TextLayout[] _spareTexts = new TextLayout[16];
@@ -263,6 +256,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _fieldDrawing = new FieldDrawing(_nodes, _sender, _fields, ShownOfText);
         _pageSelection = new PageSelection(_nodes, _marks);
         _focus = new KeyboardFocus(_nodes, HearsFocus);
+        _pointer = new Pointer(_nodes);
         _documents = new Documents(_nodes, _sender, _marks, _scrollers);
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
@@ -1132,19 +1126,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SetFocus(-1);
         }
 
-        if (_hovered >= 0 && _nodes[_hovered].Disabled)
+        if (_pointer.Hovered >= 0 && _nodes[_pointer.Hovered].Disabled)
         {
-            int hovered = _hovered;
-            _hovered = -1;
+            int hovered = _pointer.Hover(-1);
             SyncInteraction(hovered);
             SyncHoverAround(hovered);
         }
 
-        if (_pressed >= 0 && _nodes[_pressed].Disabled)
+        if (_pointer.Pressed >= 0 && _nodes[_pointer.Pressed].Disabled)
         {
-            int pressed = _pressed;
-            _pressed = -1;
-            SyncInteraction(pressed);
+            SyncInteraction(_pointer.Release());
         }
 
         if (_held >= 0 && _nodes[_held].Disabled)
@@ -1190,11 +1181,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         node.Virtual = false;
-        if (_hovered == index)
-        {
-            _hovered = -1;
-        }
-
+        _pointer.Forget(index);
         // A thumb held on a pane that goes lets go: a pane made after in its slot isn't the one held.
         if (_dragScroller == index)
         {
@@ -1202,34 +1189,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _dragPending = false;
         }
 
-        if (_hoverHeldIn == index)
-        {
-            _hoverHeldIn = -1;
-        }
-
-        if (_pointerHit == index)
-        {
-            _pointerHit = -1;
-        }
-
-        if (_revealGroup == index)
-        {
-            _revealGroup = -1;
-        }
-
         node.RevealGroup = false;
         node.HasSharers = false;
         node.HasFollower = node.PinnedCells = false;
-        if (_pressed == index)
-        {
-            _pressed = -1;
-        }
-
-        if (_shortcutContext == index)
-        {
-            _shortcutContext = node.Parent >= 0 && _nodes[node.Parent].Alive ? node.Parent : -1;
-        }
-
         if (_focus.Node == index)
         {
             // the list holds it while the row is away
@@ -1259,11 +1221,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (_moveOwner == index)
         {
             _moveOwner = -1;
-        }
-
-        if (_tooltipOwner == index)
-        {
-            _tooltipOwner = -1;
         }
 
         if (_dragCandidate == index)
@@ -4595,8 +4552,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             state = node.Parent >= 0 ? FindUp(node.Parent, pressable: false) : -1;
         }
 
-        bool pressed = state >= 0 && state == _pressed;
-        bool hovered = state >= 0 && (state == _hovered || state == _pressed || HoversInside(state));
+        bool pressed = state >= 0 && state == _pointer.Pressed;
+        bool hovered = state >= 0 && (state == _pointer.Hovered || state == _pointer.Pressed || HoversInside(state));
         bool dragOver = index == _dragTarget && _dragTarget >= 0;
         if (pressed && paint.HasPressedFill)
         {
@@ -4670,9 +4627,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             // animate as they open, and hovered on that spring they lagged behind a table's.
             // Passed straight from one element to the next, feedback comes on quickly where the pointer is and goes
             // quickly where it was; from or to nothing, it eases on and off. A press shows at once.
-            bool handover = paint.ShowOnHover || paint.HideOnHover ? _revealHandover : _hoverHandover;
-            bool on = index == _hovered || ((paint.ShowOnHover || paint.HideOnHover) && opacity > 0);
-            if (index == _pressed)
+            bool handover = paint.ShowOnHover || paint.HideOnHover ? _pointer.RevealPassed : _pointer.HoverPassed;
+            bool on = index == _pointer.Hovered || ((paint.ShowOnHover || paint.HideOnHover) && opacity > 0);
+            if (index == _pointer.Pressed)
             {
                 animate = false;
             }
@@ -4964,179 +4921,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _sender.Send(command);
     }
 
-    // Interaction --------------------------------------------------------------------------------
-
-    /// <summary>Node index of the element currently hovered (has hover fill or a click handler), or -1.</summary>
-    public int HoveredVisualId => _hovered < 0 ? -1 : _hovered + 1;
-    public int PressedVisualId => _pressed < 0 ? -1 : _pressed + 1;
-
-    // The menu or list whose hover a key cleared, as the keyboard moved its focus off what the pointer rests on, or
-    // -1: two items lit, one by the pointer and one by the keyboard, would leave which one Enter takes unclear.
-    private int _hoverHeldIn = -1;
-
-    // A key moved the focus inside a menu or list: its item under the pointer stops looking hovered until the pointer
-    // moves, as GTK, Qt and the web do.
-    private void HoldHover(int container)
-    {
-        if (_hovered < 0 || !_nodes.IsInside(_hovered, container))
-        {
-            return;
-        }
-
-        int old = _hovered;
-        _hovered = -1;
-        _hoverHeldIn = container;
-        _hoverHandover = false;
-        SyncInteraction(old);
-        SyncHoverAround(old);
-    }
-
-    /// <summary>
-    /// Pointer moved; <paramref name="hitVisualId"/> is the top-most presented visual under it (or -1). With
-    /// <paramref name="still"/> the pointer hasn't moved but what is under it may have (content scrolled, the window
-    /// described again): a hover a key cleared in a menu or list stays cleared while it is over that one still.
-    /// </summary>
-    public bool PointerMove(int hitVisualId, double now, bool still = false)
-    {
-        Now = now;
-        LastCommands = 0;
-        int hit = _nodes.OfVisual(hitVisualId);
-        if (BehindModal(hit, TopModal()))
-        {
-            hit = -1; // nothing behind a dialog hovers
-        }
-
-        _pointerHit = hit;
-        _tooltipOwner = TooltipAbove(hit);
-        int target = FindUp(hit, pressable: false);
-        bool revealed = Reveal(RevealGroupAt(hit));
-        if (_hoverHeldIn >= 0)
-        {
-            if (still && target >= 0 && _nodes.IsInside(target, _hoverHeldIn))
-            {
-                target = -1;
-            }
-            else
-            {
-                _hoverHeldIn = -1;
-            }
-        }
-
-        if (target == _hovered)
-        {
-            return revealed;
-        }
-
-        int old = _hovered;
-        _hovered = target;
-        _hoverHandover = old >= 0 && target >= 0;
-        if (old >= 0)
-        {
-            SyncInteraction(old);
-        }
-
-        if (target >= 0)
-        {
-            SyncInteraction(target);
-        }
-
-        SyncHoverAround(old);
-        SyncHoverAround(target);
-
-        SyncInsideControls();
-        return true;
-    }
-
-    public bool PointerLeave(double now) => PointerMove(-1, now);
-
-    // A pressed button, tab, option or the like takes the focus as it's pressed; a list's rows (their list holds it),
-    // a text field (its own press places the caret), a menu and a toolbar inside an editor's reach keep their own ways.
-    private bool FocusesOnPress(int node) =>
-        IsFocusable(node)
-        && _fields.At(node) == null
-        && !IsListRow(node)
-        && !IsListContainer(node)
-        && _nodes[node].Part == DocumentPart.None
-        && !(_nodes[node].HasInput && _inputs[node].NoPressFocus)
-        && RovingGroupOf(node) is var group
-        && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
-
-    public bool PointerDown(int hitVisualId, double now)
-    {
-        Now = now;
-        LastCommands = 0;
-        int target = FindUp(_nodes.OfVisual(hitVisualId), pressable: true);
-        _pressKeptFocus = false;
-        if (KeepsFocusAbove(_nodes.OfVisual(hitVisualId)))
-        {
-            _pressKeptFocus = _focus.Node >= 0; // a toolbar: the editor keeps it
-        }
-        else if (HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Focus) >= 0)
-        {
-            FocusForPress(_nodes.OfVisual(hitVisualId)); // a custom control takes the focus, quietly
-        }
-        else if (target >= 0 && FocusesOnPress(target))
-        {
-            QuietFocus(target); // as a browser does: Tab goes on from here, Escape from a dialog it opened comes back
-        }
-        else if (_focus.Node >= 0)
-        {
-            SetFocus(-1); // pointer interaction hides the keyboard focus ring
-        }
-
-        PointerLed = true;
-        _takenPress = -1;
-        _pressed = target;
-        _shortcutContext = _nodes.OfVisual(hitVisualId);
-        if (target >= 0)
-        {
-            SyncInteraction(target);
-        }
-
-        return target >= 0;
-    }
-
-    /// <summary>Returns true and the element's message if the release completes a click.</summary>
-    public bool PointerUp(int hitVisualId, double now, out TMsg message)
-    {
-        Now = now;
-        LastCommands = 0;
-        message = default;
-        int pressed = _pressed;
-        if (pressed < 0)
-        {
-            return false;
-        }
-
-        _pressed = -1;
-        SyncInteraction(pressed);
-        bool taken = _takenPress == pressed;
-        _takenPress = -1;
-        if (taken)
-        {
-            return false; // the control acted on the press
-        }
-
-        int over = _nodes.OfVisual(hitVisualId);
-        for (int node = over; node >= 0; node = _nodes[node].Parent)
-        {
-            if (node != pressed)
-            {
-                continue;
-            }
-
-            if (!_nodes[pressed].HasClick)
-            {
-                return false;
-            }
-
-            ClickControlPart(pressed, byKey: false);
-            message = Click(pressed);
-            return ClickSends;
-        }
-
-        return false;
-    }
+    // The wheel -----------------------------------------------------------------------------------
 
     /// <summary>How long the wheel rests before its next event starts a new run (<see cref="Wheel"/>), in seconds.
     /// </summary>
@@ -6621,7 +6406,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return false;
         }
 
-        int context = _focus.Node >= 0 ? _focus.Node : _shortcutContext;
+        int context = _focus.Node >= 0 ? _focus.Node : _pointer.LastPress;
         bool reachable = context >= 0 && _nodes[context].Alive && _nodes.IsInside(context, start);
         int scope = reachable ? context : start;
         int searched = -1;
@@ -6947,8 +6732,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     // Tooltips -------------------------------------------------------------------------------------
 
-    private int _tooltipOwner = -1;
-
     private int TooltipAbove(int node)
     {
         for (; node >= 0; node = _nodes[node].Parent)
@@ -6985,7 +6768,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
     private int ActiveTooltipOwner()
     {
-        int owner = _tooltipOwner;
+        int owner = _pointer.TooltipOwner;
         if (owner < 0)
         {
             return -1;
@@ -7859,153 +7642,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         return WindowPart.None;
-    }
-
-    // An element's hover or press changed: repaint it and the SharesHover elements that follow it.
-    // The pointer is on something inside this element that takes input of its own (a row's cell that drags): the
-    // element shows its hover too, as CSS's :hover holds for every element the pointer is inside. Not while dragging,
-    // where the hovered element is the drop target.
-    private bool HoversInside(int node) => _hovered >= 0 && _dragTarget < 0 && _nodes.IsInside(_hovered, node);
-
-    // The hover moved to or from this element: those around it showing a hover of their own follow (HoversInside).
-    private void SyncHoverAround(int node)
-    {
-        if (node < 0)
-        {
-            return;
-        }
-
-        for (int ancestor = _nodes[node].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
-        {
-            if (_nodes[ancestor].Paint.HasHoverPaint)
-            {
-                SyncInteraction(ancestor);
-            }
-        }
-    }
-
-    private void SyncInteraction(int node)
-    {
-        SyncPaint(node, interaction: true);
-        if (_nodes[node].HasSharers)
-        {
-            SyncSharers(node);
-        }
-    }
-
-    private void SyncSharers(int owner)
-    {
-        for (int child = _nodes[owner].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            ref Node sharer = ref _nodes[child];
-            if (sharer.Paint.SharesHover && sharer.HasSentPaint)
-            {
-                SyncPaint(child, interaction: true);
-            }
-
-            if (!sharer.HasClick && !sharer.Paint.HasHoverPaint || sharer.Paint.SharesHover)
-            {
-                SyncSharers(child); // below another owner: its own
-            }
-        }
-    }
-
-    // ShowOnHover --------------------------------------------------------------------------------
-
-    // The nearest element at or above node that shows ShowOnHover elements, or -1.
-    private int RevealGroupAt(int node)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_nodes[node].RevealGroup)
-            {
-                return _nodes[node].Disabled ? -1 : node;
-            }
-        }
-
-        return -1;
-    }
-
-    // Shows the group's ShowOnHover elements and hides the last group's; true if it changed.
-    private bool Reveal(int group)
-    {
-        if (group == _revealGroup)
-        {
-            return false;
-        }
-
-        int old = _revealGroup;
-        _revealGroup = group;
-        _revealHandover = old >= 0 && group >= 0;
-        if (old >= 0 && _nodes[old].Alive)
-        {
-            SyncReveals(old);
-        }
-
-        if (group >= 0)
-        {
-            SyncReveals(group);
-        }
-
-        return true;
-    }
-
-    // Repaints the ShowOnHover elements below a group, down to the next group.
-    private void SyncReveals(int group)
-    {
-        for (int child = _nodes[group].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if ((_nodes[child].Paint.ShowOnHover || _nodes[child].Paint.HideOnHover) && _nodes[child].HasSentPaint)
-            {
-                SyncPaint(child, interaction: true);
-            }
-
-            if (!_nodes[child].RevealGroup)
-            {
-                SyncReveals(child);
-            }
-        }
-    }
-
-    // A ShowOnHover element shows while its group is under the pointer or holds the focus, unless a press gave the
-    // focus: a clicked action keeps it, quietly, and hides with its row once the pointer leaves.
-    private bool Revealed(int node)
-    {
-        int group = FindUp(_nodes[node].Parent, pressable: false);
-        return group >= 0
-            && (group == _revealGroup || (!_focus.IsByPress && _focus.IsIn(group)));
-    }
-
-    // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No
-    // delegate: even a cached static lambda allocates its delegate on first use.
-    private int FindUp(int node, bool pressable)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            ref Node current = ref _nodes[node];
-            if (current.Disabled)
-            {
-                return -1;
-            }
-
-            if (current.Paint.SharesHover)
-            {
-                continue; // it follows the one above
-            }
-
-            bool lights = pressable ? current.Paint.HasPressedPaint || current.Draggable : current.Paint.HasHoverPaint;
-            if (current.HasClick || lights)
-            {
-                return node;
-            }
-            // An edge to drag or double-click is hovered as a button is: its showOnHover line comes up.
-            if (!pressable && current.HasInput && (_inputs[node].Drag != null || _inputs[node].HasDoubleClick))
-            {
-                return node;
-            }
-        }
-
-        return -1;
     }
 
     /// <summary>

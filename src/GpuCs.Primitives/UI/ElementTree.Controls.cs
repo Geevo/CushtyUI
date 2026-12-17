@@ -12,7 +12,6 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private int _focusCameFrom = -1;              // where the focus was before a FocusKey moved it
     private int _heldPart = -1;                   // the part a control's OnPress took, until it is released
     private int _heldControl = -1;
-    private int _takenPress = -1;                 // the part pressed, when OnPress took it: its release is no click
     private int? _partToFocus;                    // a part a control asked to focus after the next render
     private int _partsControl;
 
@@ -57,19 +56,19 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     /// <summary>Tells the controls what the pointer is over, if that has changed since they were last told.</summary>
     public void ControlsHover(double now)
     {
-        if (_hovered == _hoverTold)
+        if (_pointer.Hovered == _hoverTold)
         {
             return;
         }
 
         Now = now;
-        _hoverTold = _hovered;
+        _hoverTold = _pointer.Hovered;
         foreach (int node in _ownControls)
         {
             if (ControlAt(node) is { } control)
             {
-                bool over = _hovered >= 0 && _nodes.IsInside(_hovered, node);
-                control.FireHover(this, node, over ? _hovered : -1, over ? PartOf(node, _hovered) : null);
+                int over = _pointer.IsIn(node) ? _pointer.Hovered : -1;
+                control.FireHover(this, node, over, over >= 0 ? PartOf(node, over) : null);
             }
         }
     }
@@ -166,7 +165,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         }
     }
 
-    private bool InsideControl(int node) => (_hovered >= 0 && _nodes.IsInside(_hovered, node)) || _focus.IsIn(node);
+    private bool InsideControl(int node) => _pointer.IsIn(node) || _focus.IsIn(node);
 
     void IControlHost.FocusMainPart(int node) => SetFocus(InnerPart(node));
 
@@ -660,8 +659,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
         _heldPart = node;
         _heldControl = around;
-        _takenPress = node;
-        _pressed = node;
+        _pointer.Hold(node, taken: true);
         SyncPaint(node, interaction: true);
         return true;
     }
@@ -671,7 +669,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     {
         int modal = TopModal();
         return _nodes[_heldPart].Alive
-            && _pressed == _heldPart
+            && _pointer.Pressed == _heldPart
             && !_nodes[_heldPart].Disabled
             && (modal < 0 || _nodes.IsInside(_heldPart, modal));
     }

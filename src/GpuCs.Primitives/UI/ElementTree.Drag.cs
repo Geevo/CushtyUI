@@ -112,10 +112,9 @@ public sealed partial class ElementTree<TMsg>
         }
 
         _dragCandidate = -1;
-        if (_pressed >= 0)
+        int pressed = _pointer.Release();
+        if (pressed >= 0)
         {
-            int pressed = _pressed;
-            _pressed = -1;
             SyncPaint(pressed, interaction: true);
         }
 
@@ -383,10 +382,9 @@ public sealed partial class ElementTree<TMsg>
         }
 
         _dragTarget = target;
-        if (_hovered != target)
+        if (_pointer.Hovered != target)
         {
-            int old = _hovered;
-            _hovered = target;
+            int old = _pointer.Hover(target);
             if (old >= 0)
             {
                 SyncPaint(old, interaction: true);
@@ -398,7 +396,7 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        _tooltipOwner = -1;
+        _pointer.TooltipOwner = -1;
         drag.OverTarget = target >= 0;
         if (target >= 0)
         {
@@ -489,10 +487,9 @@ public sealed partial class ElementTree<TMsg>
         _dragControl?.SetDragged(null);
         _dragControl = null;
         _autoScroll = -1;
-        if (_hovered >= 0)
+        int old = _pointer.Hover(-1);
+        if (old >= 0)
         {
-            int old = _hovered;
-            _hovered = -1;
             SyncPaint(old, interaction: true);
         }
 

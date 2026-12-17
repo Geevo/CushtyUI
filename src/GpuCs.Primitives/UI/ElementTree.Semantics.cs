@@ -470,12 +470,12 @@ public sealed partial class ElementTree<TMsg>
             state |= SemanticState.Modal;
         }
 
-        if (_hovered == index)
+        if (_pointer.Hovered == index)
         {
             state |= SemanticState.Hovered;
         }
 
-        if (_pressed == index)
+        if (_pointer.Pressed == index)
         {
             state |= SemanticState.Pressed;
         }

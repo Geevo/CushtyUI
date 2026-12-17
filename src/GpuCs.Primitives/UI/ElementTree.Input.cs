@@ -128,7 +128,7 @@ public sealed partial class ElementTree<TMsg>
         _heldMessage = _inputs[node].DragMessage;
         if (_nodes[node].Paint.HasPressedPaint)
         {
-            _pressed = node;
+            _pointer.Hold(node);
             SyncPaint(node, interaction: true);
         }
 
@@ -206,9 +206,10 @@ public sealed partial class ElementTree<TMsg>
 
         _held = -1;
         _heldDrag = null;
-        if (_pressed == node && !_nodes[node].HasClick) // a clickable one is released by PointerUp, which clicks it
+        // A clickable one is released by PointerUp, which clicks it.
+        if (_pointer.Pressed == node && !_nodes[node].HasClick)
         {
-            _pressed = -1;
+            _pointer.Release();
             SyncPaint(node, interaction: true);
         }
 
@@ -287,9 +288,9 @@ public sealed partial class ElementTree<TMsg>
             return;
         }
 
-        if (_pressed == held)
+        if (_pointer.Pressed == held)
         {
-            _pressed = -1;
+            _pointer.Release();
             SyncInteraction(held);
         }
 
@@ -447,10 +448,10 @@ public sealed partial class ElementTree<TMsg>
     /// Whether the pointer is over the element with this key or anything inside it (a panel held open while
     /// someone reaches into it), as of the last pointer move.
     /// </summary>
-    public bool PointerIsIn(string key) => HoldsKeyed(_pointerHit, ElementIds.Of(key));
+    public bool PointerIsIn(string key) => HoldsKeyed(_pointer.Hit, ElementIds.Of(key));
 
     /// <inheritdoc cref="PointerIsIn(string)"/>
-    public bool PointerIsIn(int key) => HoldsKeyed(_pointerHit, ElementIds.Of(key));
+    public bool PointerIsIn(int key) => HoldsKeyed(_pointer.Hit, ElementIds.Of(key));
 
     /// <summary>
     /// Whether the focus is on the element with this key or anything inside it, as CSS's <c>:focus-within</c>.
