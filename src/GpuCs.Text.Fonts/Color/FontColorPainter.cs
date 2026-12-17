@@ -1,6 +1,8 @@
 // The folder groups the COLR painter; the namespace is the project's, as the rasteriser does.
 #pragma warning disable IDE0130
 
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using GpuCs.Text.Fonts.Tables;
 
 namespace GpuCs.Text.Fonts;
@@ -304,43 +306,35 @@ public sealed class FontColorPainter
             _outputBytes = new byte[totalBytes];
         }
 
-        // Flip bottom-to-top surface into top-to-bottom BGRA bytes, tracking non-transparent bounds.
+        // Flip bottom-to-top surface into top-to-bottom BGRA bytes, tracking non-transparent bounds: a pixel is
+        // transparent when its top byte, its alpha, is 0, so below 0x01000000.
         int minX = width;
         int minY = height;
         int maxX = -1;
         int maxY = -1;
         for (int y = 0; y < height; y++)
         {
-            int srcRow = (height - 1 - y) * width;
-            int dstRow = y * stride;
-            for (int x = 0; x < width; x++)
+            ReadOnlySpan<uint> row = root.AsSpan((height - 1 - y) * width, width);
+            Span<byte> output = _outputBytes.AsSpan(y * stride, stride);
+            if (BitConverter.IsLittleEndian)
             {
-                uint pixel = root[srcRow + x];
-                int dstAt = dstRow + (x * 4);
-                byte alpha = (byte)(pixel >> 24);
-                _outputBytes[dstAt] = (byte)pixel;
-                _outputBytes[dstAt + 1] = (byte)(pixel >> 8);
-                _outputBytes[dstAt + 2] = (byte)(pixel >> 16);
-                _outputBytes[dstAt + 3] = alpha;
-                if (alpha != 0)
+                MemoryMarshal.AsBytes(row).CopyTo(output);
+            }
+            else
+            {
+                for (int x = 0; x < width; x++)
                 {
-                    if (x < minX)
-                    {
-                        minX = x;
-                    }
-
-                    if (x > maxX)
-                    {
-                        maxX = x;
-                    }
-
-                    if (y < minY)
-                    {
-                        minY = y;
-                    }
-
-                    maxY = y;
+                    BinaryPrimitives.WriteUInt32LittleEndian(output[(x * 4)..], row[x]);
                 }
+            }
+
+            int first = row.IndexOfAnyInRange(0x01000000u, uint.MaxValue);
+            if (first >= 0)
+            {
+                minX = Math.Min(minX, first);
+                maxX = Math.Max(maxX, row.LastIndexOfAnyInRange(0x01000000u, uint.MaxValue));
+                minY = Math.Min(minY, y);
+                maxY = y;
             }
         }
 
@@ -1628,10 +1622,17 @@ public sealed class FontColorPainter
         {
             for (int py = minY; py < maxY; py++)
             {
-                int rowStart = py * width;
-                for (int px = minX; px < maxX; px++)
+                Span<uint> row = surf.AsSpan((py * width) + minX, maxX - minX);
+                if (premulAlpha == 255)
                 {
-                    surf[rowStart + px] = ColorCompositor.SrcOver(premul, surf[rowStart + px]);
+                    row.Fill(premul);
+                }
+                else
+                {
+                    for (int px = 0; px < row.Length; px++)
+                    {
+                        row[px] = ColorCompositor.SrcOver(premul, row[px]);
+                    }
                 }
             }
         }
@@ -2218,13 +2219,11 @@ public sealed class FontColorPainter
             MaxX = 0;
             MaxY = 0;
             int needed = Stride * height;
+            // Not cleared: a mask is read only inside its MinX..MaxX, MinY..MaxY, which lie in the rows and columns
+            // the clip that made it has just written.
             if (Alpha.Length < needed)
             {
                 Alpha = new byte[needed];
-            }
-            else if (needed > 0)
-            {
-                Alpha.AsSpan(0, needed).Clear();
             }
         }
     }

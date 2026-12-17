@@ -492,6 +492,7 @@ public partial class FontTableTests
     /// held each glyph once, its deltas and points included.
     /// </summary>
     [Test]
+    [NotInParallel]
     public async Task LoadingVariedGlyphsAllocatesNothingOnceWarm()
     {
         if (VariableFonts.Value.Length == 0)
