@@ -1,4 +1,7 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace GpuCs.Imaging.Codecs;
 
@@ -98,40 +101,62 @@ internal static class GifDecoder
         ImageCodec.CheckSize(screenWidth, screenHeight, maxPixels);
         ImageCodec.CheckSize(width, height, maxPixels);
 
-        byte[] indices = new byte[width * height];
-        int minimumCodeBits = Byte(data, ref position);
-        ReadPixels(data, position, minimumCodeBits, indices);
-
-        byte[] rgba = new byte[screenWidth * screenHeight * 4];
-        bool interlaced = (imageFlags & InterlacedRows) != 0;
-        int coloursCount = colours.Length / 3;
-        for (int row = 0; row < height; row++)
+        int pixelCount = width * height;
+        byte[] rented = ArrayPool<byte>.Shared.Rent(pixelCount);
+        try
         {
-            int y = top + (interlaced ? InterlacedRow(row, height) : row);
-            if (y >= screenHeight)
-            {
-                continue;
-            }
+            Span<byte> indices = rented.AsSpan(0, pixelCount);
+            indices.Clear();
+            int minimumCodeBits = Byte(data, ref position);
+            ReadPixels(data, position, minimumCodeBits, indices);
 
-            for (int column = 0; column < width && left + column < screenWidth; column++)
+            byte[] rgba = new byte[screenWidth * screenHeight * 4];
+            Span<uint> palette = stackalloc uint[256];
+            int coloursCount = colours.Length / 3;
+            for (int colour = 0; colour < coloursCount; colour++)
             {
-                int index = indices[(row * width) + column];
-                if (index >= coloursCount)
-                {
-                    continue;
-                }
-
                 // The transparent colour keeps its red, green and blue under an alpha of zero, as SDL_image
                 // leaves it: nothing of it shows.
-                Span<byte> pixel = rgba.AsSpan((((y * screenWidth) + left + column) * 4), 4);
-                pixel[0] = colours[index * 3];
-                pixel[1] = colours[(index * 3) + 1];
-                pixel[2] = colours[(index * 3) + 2];
-                pixel[3] = index == transparent ? (byte)0 : (byte)255;
+                uint alpha = colour == transparent ? 0u : 0xFF000000u;
+                palette[colour] = colours[colour * 3]
+                    | ((uint)colours[(colour * 3) + 1] << 8)
+                    | ((uint)colours[(colour * 3) + 2] << 16)
+                    | alpha;
             }
-        }
 
-        return new DecodedImage(screenWidth, screenHeight, rgba);
+            Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba.AsSpan());
+            ref uint pal = ref MemoryMarshal.GetReference(palette);
+            bool interlaced = (imageFlags & InterlacedRows) != 0;
+            int copyWidth = Math.Min(width, Math.Max(0, screenWidth - left));
+            if (copyWidth > 0)
+            {
+                for (int row = 0; row < height; row++)
+                {
+                    int y = top + (interlaced ? InterlacedRow(row, height) : row);
+                    if (y >= screenHeight)
+                    {
+                        continue;
+                    }
+
+                    ReadOnlySpan<byte> srcRow = indices.Slice(row * width, copyWidth);
+                    Span<uint> dstRow = rgbaPixels.Slice((y * screenWidth) + left, copyWidth);
+                    for (int column = 0; column < copyWidth; column++)
+                    {
+                        int index = srcRow[column];
+                        if (index < coloursCount)
+                        {
+                            dstRow[column] = Unsafe.Add(ref pal, index);
+                        }
+                    }
+                }
+            }
+
+            return new DecodedImage(screenWidth, screenHeight, rgba);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
     }
 
     private static byte Byte(ReadOnlySpan<byte> data, ref int position)

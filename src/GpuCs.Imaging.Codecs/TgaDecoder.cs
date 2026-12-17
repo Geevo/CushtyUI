@@ -1,4 +1,7 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace GpuCs.Imaging.Codecs;
 
@@ -78,8 +81,7 @@ internal static class TgaDecoder
         ImageCodec.CheckSize(width, height, maxPixels);
 
         int position = HeaderLength + idLength;
-        Span<byte> palette = stackalloc byte[256 * 4];
-        int transparentIndex = -1;
+        Span<uint> palette = stackalloc uint[256];
         if (hasMap)
         {
             int entry = (mapBits + 7) / 8;
@@ -90,7 +92,11 @@ internal static class TgaDecoder
 
             if (type == ColourMapped)
             {
-                transparentIndex = ReadPalette(data.Slice(position, mapLength * entry), mapBits, palette);
+                int transparentIndex = ReadPalette(data.Slice(position, mapLength * entry), mapBits, palette);
+                if (transparentIndex >= 0)
+                {
+                    palette[transparentIndex] &= 0x00FFFFFFu;
+                }
             }
 
             position += mapLength * entry;
@@ -102,117 +108,155 @@ internal static class TgaDecoder
         }
 
         int bytes = (pixelBits + 7) / 8;
-        byte[] stored = new byte[width * height * bytes];
-        if (runLength)
+        int storedLength = width * height * bytes;
+        byte[]? rented = null;
+        try
         {
-            ReadRunLength(data[position..], stored, bytes);
-        }
-        else
-        {
-            if (stored.Length > data.Length - position)
+            ReadOnlySpan<byte> stored;
+            if (runLength)
             {
-                throw new InvalidDataException("The TGA is cut short.");
+                rented = ArrayPool<byte>.Shared.Rent(storedLength);
+                Span<byte> buffer = rented.AsSpan(0, storedLength);
+                ReadRunLength(data[position..], buffer, bytes);
+                stored = buffer;
+            }
+            else
+            {
+                if (storedLength > data.Length - position)
+                {
+                    throw new InvalidDataException("The TGA is cut short.");
+                }
+
+                stored = data.Slice(position, storedLength);
             }
 
-            data.Slice(position, stored.Length).CopyTo(stored);
+            byte[] rgba = new byte[width * height * 4];
+            DecodeRows(stored, rgba, width, height, bytes, type, topDown, palette, mapLength);
+            return new DecodedImage(width, height, rgba);
+        }
+        finally
+        {
+            if (rented != null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private static void DecodeRows(
+        ReadOnlySpan<byte> stored, Span<byte> rgba, int width, int height, int bytes, int type, bool topDown,
+        ReadOnlySpan<uint> palette, int mapLength)
+    {
+        if (type == TrueColour)
+        {
+            if (bytes == 4)
+            {
+                BmpDecoder.ReadBgra32(
+                    stored, rgba, width, height, width * 4, topDown, forceOpaque: false, alphaIfUsed: false);
+                return;
+            }
+
+            if (bytes == 3)
+            {
+                BmpDecoder.ReadBgr24(stored, rgba, width, height, width * 3, topDown);
+                return;
+            }
+
+            // 15- or 16-bit: five bits a colour, the sixteenth bit not used.
+            Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba);
+            for (int y = 0; y < height; y++)
+            {
+                int storedRow = topDown ? y : height - 1 - y;
+                ReadOnlySpan<byte> row = stored.Slice(storedRow * width * 2, width * 2);
+                Span<uint> destRow = rgbaPixels.Slice(y * width, width);
+                for (int x = 0; x < width; x++)
+                {
+                    int packed = row[x * 2] | (row[(x * 2) + 1] << 8);
+                    uint red = FiveToEight((packed >> 10) & 0x1F);
+                    uint green = FiveToEight((packed >> 5) & 0x1F);
+                    uint blue = FiveToEight(packed & 0x1F);
+                    destRow[x] = red | (green << 8) | (blue << 16) | 0xFF000000u;
+                }
+            }
+
+            return;
         }
 
-        byte[] rgba = new byte[width * height * 4];
+        Span<uint> destPixels = MemoryMarshal.Cast<byte, uint>(rgba);
+        if (type == Greyscale)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                int storedRow = topDown ? y : height - 1 - y;
+                ReadOnlySpan<byte> row = stored.Slice(storedRow * width, width);
+                Span<uint> destRow = destPixels.Slice(y * width, width);
+                for (int x = 0; x < width; x++)
+                {
+                    uint grey = row[x];
+                    destRow[x] = (grey * 0x00010101u) | 0xFF000000u;
+                }
+            }
+
+            return;
+        }
+
+        ref uint pal = ref MemoryMarshal.GetReference(palette);
         for (int y = 0; y < height; y++)
         {
             int storedRow = topDown ? y : height - 1 - y;
-            ReadOnlySpan<byte> row = stored.AsSpan(storedRow * width * bytes, width * bytes);
-            Span<byte> destination = rgba.AsSpan(y * width * 4, width * 4);
+            ReadOnlySpan<byte> row = stored.Slice(storedRow * width, width);
+            Span<uint> destRow = destPixels.Slice(y * width, width);
             for (int x = 0; x < width; x++)
             {
-                ReadOnlySpan<byte> source = row.Slice(x * bytes, bytes);
-                Span<byte> pixel = destination.Slice(x * 4, 4);
-                switch (type)
+                int index = row[x];
+                if (index >= mapLength)
                 {
-                    case Greyscale:
-                        pixel[0] = source[0];
-                        pixel[1] = source[0];
-                        pixel[2] = source[0];
-                        pixel[3] = 255;
-                        break;
-
-                    case ColourMapped:
-                        if (source[0] >= mapLength)
-                        {
-                            throw new InvalidDataException("A TGA pixel is past its colour map's end.");
-                        }
-
-                        palette.Slice(source[0] * 4, 4).CopyTo(pixel);
-                        pixel[3] = source[0] == transparentIndex ? (byte)0 : (byte)255;
-                        break;
-
-                    default:
-                        ReadColour(source, pixel);
-                        break;
+                    throw new InvalidDataException("A TGA pixel is past its colour map's end.");
                 }
+
+                destRow[x] = Unsafe.Add(ref pal, index);
             }
         }
-
-        return new DecodedImage(width, height, rgba);
     }
 
-    // The colour map as RGBA. Returns the last entry of a 32-bit map whose alpha is under half, which SDL_image
-    // makes the one transparent colour; -1 with none.
-    private static int ReadPalette(ReadOnlySpan<byte> map, int mapBits, Span<byte> palette)
+    // The colour map as packed RGBA uints. Returns the last entry of a 32-bit map whose alpha is under half,
+    // which SDL_image makes the one transparent colour; -1 with none.
+    private static int ReadPalette(ReadOnlySpan<byte> map, int mapBits, Span<uint> palette)
     {
         int entry = (mapBits + 7) / 8;
         int transparent = -1;
         for (int colour = 0; colour * entry < map.Length; colour++)
         {
-            ReadOnlySpan<byte> source = map.Slice(colour * entry, entry);
-            Span<byte> destination = palette.Slice(colour * 4, 4);
+            int offset = colour * entry;
             if (entry == 2)
             {
                 // Five bits a colour, left as the top five of eight: what SDL_image's map holds.
-                int packed = source[0] | (source[1] << 8);
-                destination[0] = (byte)((packed >> 7) & 0xF8);
-                destination[1] = (byte)((packed >> 2) & 0xF8);
-                destination[2] = (byte)(packed << 3);
+                int packed = map[offset] | (map[offset + 1] << 8);
+                uint red = (uint)((packed >> 7) & 0xF8);
+                uint green = (uint)((packed >> 2) & 0xF8);
+                uint blue = (uint)((packed << 3) & 0xFF);
+                palette[colour] = red | (green << 8) | (blue << 16) | 0xFF000000u;
             }
             else
             {
-                destination[0] = source[2];
-                destination[1] = source[1];
-                destination[2] = source[0];
-                if (entry == 4 && source[3] < 128)
+                uint red = map[offset + 2];
+                uint green = map[offset + 1];
+                uint blue = map[offset];
+                if (entry == 4 && map[offset + 3] < 128)
                 {
                     transparent = colour;
                 }
-            }
 
-            destination[3] = 255;
+                palette[colour] = red | (green << 8) | (blue << 16) | 0xFF000000u;
+            }
         }
 
         return transparent;
     }
 
-    private static void ReadColour(ReadOnlySpan<byte> source, Span<byte> pixel)
+    private static uint FiveToEight(int value)
     {
-        if (source.Length == 2)
-        {
-            // Five bits a colour, the sixteenth bit not used, each spread over eight.
-            int packed = source[0] | (source[1] << 8);
-            pixel[0] = FiveToEight((packed >> 10) & 0x1F);
-            pixel[1] = FiveToEight((packed >> 5) & 0x1F);
-            pixel[2] = FiveToEight(packed & 0x1F);
-            pixel[3] = 255;
-            return;
-        }
-
-        pixel[0] = source[2];
-        pixel[1] = source[1];
-        pixel[2] = source[0];
-        pixel[3] = source.Length == 4 ? source[3] : (byte)255;
-    }
-
-    private static byte FiveToEight(int value)
-    {
-        return (byte)((value << 3) | (value >> 2));
+        return (uint)((value << 3) | (value >> 2));
     }
 
     // Packets of up to 128 pixels: one pixel repeated, or that many as they are. A packet may run past a row's end.
@@ -248,13 +292,13 @@ internal static class TgaDecoder
             }
             else
             {
-                if (count * bytes > data.Length - position)
+                if (length > data.Length - position)
                 {
                     throw new InvalidDataException("The TGA is cut short.");
                 }
 
-                data.Slice(position, length).CopyTo(stored[written..]);
-                position += count * bytes;
+                data.Slice(position, length).CopyTo(stored.Slice(written, length));
+                position += length;
             }
 
             written += length;
