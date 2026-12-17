@@ -990,13 +990,21 @@ internal ref struct WebpLosslessDecoder
             int row = y * width;
             px[row] = AddPixels(px[row], px[row - width]);
             int blockRow = (y >> bits) * blocksAcross;
+            // Blocks side by side with the same rule are undone as one.
             int x = 1;
             while (x < width)
             {
-                int blockEnd = Math.Min(width, ((x >> bits) + 1) * blockSize);
-                int mode = (int)(data[blockRow + (x >> bits)] >> 8) & 0xF;
-                UndoPredictorSpan(px, row, width, x, blockEnd, mode);
-                x = blockEnd;
+                int block = x >> bits;
+                int mode = (int)(data[blockRow + block] >> 8) & 0xF;
+                block++;
+                while (block < blocksAcross && ((int)(data[blockRow + block] >> 8) & 0xF) == mode)
+                {
+                    block++;
+                }
+
+                int end = Math.Min(width, block * blockSize);
+                UndoPredictorSpan(px, row, width, x, end, mode);
+                x = end;
             }
         }
     }
