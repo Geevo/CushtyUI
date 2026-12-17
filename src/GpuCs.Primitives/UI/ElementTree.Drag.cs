@@ -68,11 +68,11 @@ public sealed partial class ElementTree<TMsg>
             SyncPaint(pressed, interaction: true);
         }
 
-        int around = ControlAround(started);
+        int around = _parts.Around(started);
         if (around >= 0)
         {
             _dragControl = ControlAt(around);
-            _dragControl!.SetDragged(PartNumber(around, started));
+            _dragControl!.SetDragged(_parts.NumberOf(around, started));
         }
 
         _dragScroll.Reset();
@@ -172,10 +172,10 @@ public sealed partial class ElementTree<TMsg>
 
         int target = _drag.Target;
         message = DropMessage(target);
-        int around = ControlAround(target);
+        int around = _parts.Around(target);
         if (around >= 0)
         {
-            ControlAt(around)!.FireDrop(this, around, PartOf(around, target), _drag.State.Slot);
+            ControlAt(around)!.FireDrop(this, around, _parts.Holding(around, target), _drag.State.Slot);
         }
 
         return true;

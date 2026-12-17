@@ -122,7 +122,7 @@ public sealed partial class ElementTree<TMsg>
                 return true;
             }
 
-            ClickControlPart(node, byKey: true);
+            _controls.Click(node, byKey: true);
             message = Click(node);
             deliver = ClickSends;
             return true;

@@ -228,8 +228,8 @@ internal struct Node
     public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
     public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
     public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
-    public DocumentPart Part;           // a document (its state is in _controls) or a block of one
-    public bool TellsClick;             // a click tells the IClickTarget in _controls
+    public DocumentPart Part;           // a document (its state is in _tags) or a block of one
+    public bool TellsClick;             // a click tells the IClickTarget in _tags
     public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
     public int LayoutVersion;           // a layout of the app's own: as it was when described
 }

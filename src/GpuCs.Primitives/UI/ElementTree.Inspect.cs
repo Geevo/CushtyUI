@@ -833,7 +833,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
     private TMsg ClickRuns(int index)
     {
         bool quiet = _nodes[index].HasInput && _inputs[index].ClickIsQuiet;
-        int around = quiet ? ControlAround(index) : -1;
+        int around = quiet ? _parts.Around(index) : -1;
         return around >= 0 ? _inputs[around].ControlMessage : _clicks[index];
     }
 

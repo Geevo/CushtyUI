@@ -16,8 +16,8 @@ public partial class TreeLayersTests
         ["Marks", "Sections", "Scrollers", "KeyboardFocus", "Pointer", "OnScreen", "Popups", "WheelScroll",
             "RovingGroups"],
         ["Documents", "Fields", "PageSelection", "PopupBounds", "OpenMenus", "ScrollbarInput", "DragDrop",
-            "DragScroll", "TabOrder"],
-        ["Matches", "Misspellings", "FieldDrawing"],
+            "DragScroll", "TabOrder", "ControlParts", "FocusAreas"],
+        ["Matches", "Misspellings", "FieldDrawing", "Controls"],
     ];
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]

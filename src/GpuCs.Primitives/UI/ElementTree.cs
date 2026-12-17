@@ -191,7 +191,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private string?[] _tooltips = new string?[256];
     private ImageSource?[] _tooltipImages = new ImageSource?[256];
     private float[] _tooltipImageSizes = new float[256];
-    private object?[] _controls = new object?[256]; // what Tag put on each, or a document's state
+    private object?[] _tags = new object?[256]; // what Tag put on each, or a document's state
     private string?[] _labels = new string?[256];
     private SourceRef[] _sources = new SourceRef[256]; // the app's line that described each element (for the inspector)
     private ImageSource?[] _images = new ImageSource?[256];
@@ -274,6 +274,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _dragScroll = new DragScroll(_nodes, _sender, _scrollers, _onScreen, _popups);
         _groups = new RovingGroups(_nodes, this);
         _tabOrder = new TabOrder(_nodes, _groups, this);
+        _parts = new ControlParts(_nodes, this, this);
+        _controls = new Controls(_nodes, _sender, _pointer, _focus, _popups, this, _parts, this);
+        _focusAreas = new FocusAreas(_nodes, _focus, this);
+        _heldDrag = new HeldDrag(_onScreen);
         _sections = new Sections(_nodes, _onScreen.ScrollOf);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
@@ -333,7 +337,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _render = ui;
         _renderKeyBindings = ui.KeyBindings;
         _popups.Open.Clear();
-        _ownControls.Clear();
+        _controls.Clear();
         _focusAreas.Clear();
         bool firstTheme = !_themeSent;
         bool themeChanged = firstTheme || !ReferenceEquals(ui.Theme, _theme);
@@ -363,7 +367,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         CheckHeld();
         RestoreListFocus();
         RingChosenCell();
-        ControlsRendered();
+        _controls.Rendered();
         if (themeChanged)
         {
             RepaintAll();
@@ -939,7 +943,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _tooltipImages, size);
         Array.Resize(ref _tooltipImageSizes, size);
         Array.Resize(ref _inputs, size);
-        Array.Resize(ref _controls, size);
+        Array.Resize(ref _tags, size);
         Array.Resize(ref _labels, size);
         Array.Resize(ref _sources, size);
         Array.Resize(ref _a11y, size);
@@ -965,7 +969,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _tooltips[index] = null;
         _tooltipImages[index] = null;
         DropInput(index);
-        _controls[index] = null;
+        _tags[index] = null;
         _labels[index] = null;
         _sources[index] = default;
         _a11y[index] = default;
@@ -1153,7 +1157,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             SyncInteraction(_pointer.Release());
         }
 
-        if (_held >= 0 && _nodes[_held].Disabled)
+        if (_heldDrag.Node >= 0 && _nodes[_heldDrag.Node].Disabled)
         {
             GiveUpHeld();
         }
@@ -1211,7 +1215,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _focus.Forget(index);
         _menus.Forget(index);
-        if (_held == index)
+        if (_heldDrag.Node == index)
         {
             GiveUpHeld();
         }
@@ -1245,7 +1249,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             TakeHandlers(ref node, index, 0);
         }
 
-        _controls[index] = null;
+        _tags[index] = null;
         _images[index] = null;
         _labels[index] = null;
         _a11y[index] = default;
@@ -3518,7 +3522,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         foreach (KeyValuePair<long, int> entry in _virtualByPath)
         {
-            if (ReferenceEquals(_controls[entry.Value], control) && _nodes[entry.Value].HasRect)
+            if (ReferenceEquals(_tags[entry.Value], control) && _nodes[entry.Value].HasRect)
             {
                 return DesiredWindow(entry.Value, count, stride);
             }
@@ -5347,7 +5351,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     // Held handles --------------------------------------------------------------------------------
 
     /// <summary>True while a slider's knob, a divider or another element with <c>OnDrag</c> is held.</summary>
-    public bool DraggingSlider => _held >= 0;
+    public bool DraggingSlider => _heldDrag.Node >= 0;
 
     /// <summary>
     /// Pointer pressed over a slider (or another element with <c>OnDrag</c>): focuses it and holds it. Returns true if
@@ -5391,7 +5395,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         if (float.IsNaN(y))
         {
-            y = MiddleY(_held);
+            y = MiddleY(_heldDrag.Node);
         }
 
         return ElementPointerMove(x, y, out changed, out message);
@@ -5405,9 +5409,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public PointerCursor CursorAt(int hitVisualId, PointerCursor clickCursor = PointerCursor.Default)
     {
         int index;
-        if (_held >= 0)
+        if (_heldDrag.Node >= 0)
         {
-            index = _held;
+            index = _heldDrag.Node;
         }
         else
         {
@@ -5499,7 +5503,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     private TMsg Click(int node)
     {
         ClickSends = !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet);
-        if (_nodes[node].TellsClick && _controls[node] is IClickTarget target)
+        if (_nodes[node].TellsClick && _tags[node] is IClickTarget target)
         {
             target.Clicked(_nodes[node].OptionIndex);
         }

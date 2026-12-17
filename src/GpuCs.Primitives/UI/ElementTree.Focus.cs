@@ -41,7 +41,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         _semanticChanges++;
-        SyncInsideControls();
+        _controls.TellInside();
         // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
         // caret goes. The selection goes once the focus lands anywhere else.
         bool toMenu = node >= 0 && InPopup(node);
@@ -51,7 +51,7 @@ public sealed partial class ElementTree<TMsg>
             DropParkedSelection(unparked);
         }
 
-        SyncFocusedControls();
+        _controls.TellFocus();
         if (old >= 0 && _nodes[old].Alive)
         {
             SyncRing(old);
@@ -278,7 +278,7 @@ public sealed partial class ElementTree<TMsg>
             && !_nodes[_focus.Node].Disabled
             && !(enter && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton))
         {
-            ClickControlPart(_focus.Node, byKey: true);
+            _controls.Click(_focus.Node, byKey: true);
             message = Click(_focus.Node);
             return true;
         }

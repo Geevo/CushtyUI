@@ -58,7 +58,7 @@ public sealed partial class ElementTree<TMsg>
         SyncHoverAround(old);
         SyncHoverAround(target);
 
-        SyncInsideControls();
+        _controls.TellInside();
         return true;
     }
 
@@ -142,7 +142,7 @@ public sealed partial class ElementTree<TMsg>
                 return false;
             }
 
-            ClickControlPart(pressed, byKey: false);
+            _controls.Click(pressed, byKey: false);
             message = Click(pressed);
             return ClickSends;
         }

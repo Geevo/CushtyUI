@@ -316,13 +316,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         ControlState? had = _inputs[index].ControlKind != null ? _inputs[index].Control : null;
-        ControlKind? kind = _render.Inputs[desc.Input].ControlKind;
-        ControlState? kept = kind != null ? KeptControl(kind, had) : null;
-        if (had != null && had != kept)
-        {
-            _spareControls.Add(had);
-        }
-
+        ControlState? kept = _controls.Keep(_render.Inputs[desc.Input].ControlKind, had);
         _inputs[index] = _render.Inputs[desc.Input];
         if (kept != null)
         {
@@ -332,12 +326,12 @@ public sealed partial class ElementTree<TMsg>
         node.HasInput = true;
         if (_inputs[index].Control != null)
         {
-            _ownControls.Add(index);
+            _controls.Add(index);
         }
 
         if (!_inputs[index].FocusKey.IsNone)
         {
-            _focusAreas.Add(index);
+            _focusAreas.Add(index, _inputs[index].FocusKey, _inputs[index].FocusesLast);
         }
     }
 
@@ -400,7 +394,7 @@ public sealed partial class ElementTree<TMsg>
     private void TakeControl(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly ControlDesc control = ref _render.Controls[desc.Control];
-        _controls[index] = control.State;
+        _tags[index] = control.State;
         if (node.Part != control.Part)
         {
             // What a document marked on its block, or on those it had, isn't this one's.

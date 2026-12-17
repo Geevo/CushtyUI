@@ -124,7 +124,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>The button was released: a control that took the press hears it.</summary>
-    public void FieldPointerUp() => ReleaseHeldPart();
+    public void FieldPointerUp() => _controls.Release();
 
     // Keys ------------------------------------------------------------------------------------------
 

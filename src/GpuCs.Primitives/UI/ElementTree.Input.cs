@@ -9,10 +9,9 @@ namespace GpuCs.UI;
 // the host the message to deliver.
 public sealed partial class ElementTree<TMsg>
 {
-    private int _held = -1;      // the element with OnDrag that holds the pointer
+    private readonly HeldDrag _heldDrag;
     private int _moveOwner = -1; // the element with OnPointerMove the pointer was last over
-    private PointerDrag? _heldDrag; // the held element's drag and message, kept to give it up after the element is gone
-    private TMsg _heldMessage = default;
+    private TMsg _heldMessage; // the held element's, kept to give its drag up after it's gone
     private bool _heldGivenUp;
 
     private bool TakesFocus(int node) => _nodes[node].HasInput && _inputs[node].TakesFocus;
@@ -25,13 +24,13 @@ public sealed partial class ElementTree<TMsg>
 
     // An element the pointer moves as it goes (an OnDrag): what it changes follows the pointer, so it's placed at once.
     // A drag and drop is not one: only its preview follows the pointer.
-    private bool PointerHolds => _held >= 0;
+    private bool PointerHolds => _heldDrag.Node >= 0;
 
     /// <summary>True while an element with <c>OnDrag</c> holds the pointer.</summary>
-    public bool DraggingElement => _held >= 0;
+    public bool DraggingElement => _heldDrag.Node >= 0;
 
     /// <summary>The held element has <c>OnClick</c> as well: a release over it is a click.</summary>
-    public bool HeldHasClick => _held >= 0 && _nodes[_held].HasClick;
+    public bool HeldHasClick => _heldDrag.Node >= 0 && _nodes[_heldDrag.Node].HasClick;
 
     private int HandlerAbove(int node, InputKind kind)
     {
@@ -109,33 +108,14 @@ public sealed partial class ElementTree<TMsg>
         Now = now;
         LastCommands = 0;
         FocusForPress(node);
-        _held = node;
-        _heldDrag = _inputs[node].Drag;
-        _heldMessage = _inputs[node].DragMessage;
         if (_nodes[node].Paint.HasPressedPaint)
         {
             _pointer.Hold(node);
             SyncPaint(node, interaction: true);
         }
 
-        PointerDrag drag = _inputs[node].Drag!;
-        RectF rect = _onScreen.BoundsOf(node);
-        Vector2 local = _onScreen.PointIn(node, new Vector2(x, y));
-        drag.Phase = DragPhase.Down;
-        drag.Bounds = rect;
-        drag.Size = new Vector2(rect.Width, rect.Height);
-        drag.WindowPoint = drag.StartWindowPoint = new Vector2(x, y);
-        drag.Point = drag.StartPoint = local;
-        drag.Clicks = Math.Max(1, clicks);
-        drag.Modifiers = modifiers;
-        drag.Cancelled = false;
-        deliver = drag.Fire(out bool redraw);
-        if (redraw)
-        {
-            _renderRequested = true;
-        }
-
-        message = _inputs[node].DragMessage;
+        message = _heldMessage = _inputs[node].DragMessage;
+        deliver = Answer(_heldDrag.Press(node, _inputs[node].Drag!, new Vector2(x, y), clicks, modifiers));
         return true;
     }
 
@@ -144,29 +124,19 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = _held;
-        if (node < 0)
+        if (_heldDrag.Node < 0)
         {
             return false;
         }
 
-        if (!_nodes[node].Alive || !_nodes[node].HasInput || _inputs[node].Drag is not { } drag)
+        if (!StillTakesDrags(_heldDrag.Node))
         {
             GiveUpHeld();
             return false;
         }
 
-        RectF rect = _onScreen.BoundsOf(node);
-        drag.Phase = DragPhase.Move;
-        drag.WindowPoint = new Vector2(x, y);
-        drag.Point = _onScreen.PointIn(node, new Vector2(x, y));
-        deliver = drag.Fire(out bool redraw);
-        if (redraw)
-        {
-            _renderRequested = true;
-        }
-
-        message = _inputs[node].DragMessage;
+        message = _inputs[_heldDrag.Node].DragMessage;
+        deliver = Answer(_heldDrag.Move(new Vector2(x, y)));
         return true;
     }
 
@@ -178,20 +148,18 @@ public sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = _held;
+        int node = _heldDrag.Node;
         if (node < 0)
         {
             return false;
         }
 
-        if (!_nodes[node].Alive || !_nodes[node].HasInput || _inputs[node].Drag is not { } drag)
+        if (!StillTakesDrags(node))
         {
             GiveUpHeld();
             return true;
         }
 
-        _held = -1;
-        _heldDrag = null;
         // A clickable one is released by PointerUp, which clicks it.
         if (_pointer.Pressed == node && !_nodes[node].HasClick)
         {
@@ -199,23 +167,19 @@ public sealed partial class ElementTree<TMsg>
             SyncPaint(node, interaction: true);
         }
 
-        drag.Phase = DragPhase.Up;
-        drag.Cancelled = cancelled;
-        if (!cancelled)
-        {
-            RectF rect = _onScreen.BoundsOf(node);
-            drag.WindowPoint = new Vector2(x, y);
-            drag.Point = _onScreen.PointIn(node, new Vector2(x, y));
-        }
-
-        deliver = drag.Fire(out bool redraw);
-        if (redraw)
-        {
-            _renderRequested = true;
-        }
-
         message = _inputs[node].DragMessage;
+        deliver = Answer(_heldDrag.Release(cancelled ? null : new Vector2(x, y)));
         return true;
+    }
+
+    private bool StillTakesDrags(int node) =>
+        _nodes[node].Alive && _nodes[node].HasInput && _inputs[node].Drag != null;
+
+    // Whether the drag's message goes to the app; the window is described again if it asked.
+    private bool Answer(DragReply reply)
+    {
+        _renderRequested |= reply.Redraws;
+        return reply.Sends;
     }
 
     /// <summary>
@@ -234,42 +198,25 @@ public sealed partial class ElementTree<TMsg>
     // release, as for Escape, rather than holding on to a press that will never be released.
     private void GiveUpHeld()
     {
-        _held = -1;
-        PointerDrag? drag = _heldDrag;
-        _heldDrag = null;
-        if (drag == null)
-        {
-            return;
-        }
-
-        drag.Phase = DragPhase.Up;
-        drag.Cancelled = true;
         _heldGivenUp = true;
-        if (drag.Fire(out bool redraw))
+        if (Answer(_heldDrag.Release(null)))
         {
             QueueMessage(_heldMessage);
-        }
-
-        if (redraw)
-        {
-            _renderRequested = true;
         }
     }
 
     // After an update: the held element still takes the pointer, under no modal it isn't in, or its drag is given up.
     private void CheckHeld()
     {
-        if (_held < 0)
+        int held = _heldDrag.Node;
+        if (held < 0)
         {
             return;
         }
 
-        int held = _held;
-        int modal = _popups.TopModal;
-        bool hasDrag = _nodes[held].Alive && _nodes[held].HasInput && _inputs[held].Drag != null;
-        if (hasDrag && (modal < 0 || _nodes.IsInside(held, modal)))
+        if (StillTakesDrags(held) && !_popups.IsUnderModal(held))
         {
-            _heldDrag = _inputs[held].Drag;
+            _heldDrag.Take(_inputs[held].Drag!);
             _heldMessage = _inputs[held].DragMessage;
             return;
         }
@@ -971,8 +918,8 @@ public sealed partial class ElementTree<TMsg>
         bool expanded;
         if (_nodes[node].HasInput && _inputs[node].Expanded != 0)
         {
-            int around = ControlAround(node);
-            if (around >= 0 && ControlAt(around)!.FireExpand(this, around, PartOf(around, node), expand))
+            int around = _parts.Around(node);
+            if (around >= 0 && ControlAt(around)!.FireExpand(this, around, _parts.Holding(around, node), expand))
             {
                 return true;
             }

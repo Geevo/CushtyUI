@@ -232,7 +232,7 @@ public sealed partial class ElementTree<TMsg>
     // A popup that takes the keys has opened: what in it has the focus first.
     private void FocusInto(int top)
     {
-        if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
+        if (_nodes[top].ControlPopup && _parts.Around(top) is >= 0 and int control)
         {
             ControlAt(control)!.FireOpened(this, control);
         }

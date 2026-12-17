@@ -3,51 +3,33 @@ using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
-// The app's own controls (ControlState): their timers, the pointer or the focus coming into them, the clicks on their
-// parts, their keys. And the keys that move the focus into an area and back (FocusKey).
-public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
+// The app's own controls (ControlState). Controls tells them what happens and ControlParts finds their parts; here are
+// what a control does to the window (IControlHost), its keys and its popup.
+public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElements
 {
-    private readonly List<int> _ownControls = []; // the elements with a ControlState, as of the last render
-    private readonly List<int> _focusAreas = [];  // the elements with a FocusKey, as of the last render
-    private int _focusCameFrom = -1;              // where the focus was before a FocusKey moved it
-    private int _heldPart = -1;                   // the part a control's OnPress took, until it is released
-    private int _heldControl = -1;
-    private int? _partToFocus;                    // a part a control asked to focus after the next render
-    private int _partsControl;
-
-    private int _hoverTold = -1;                  // what the pointer was over when the controls were last told
-    private readonly List<ControlState> _spareControls = []; // made for elements that have gone, for the next ones
+    private readonly ControlParts _parts;
+    private readonly Controls _controls;
+    private readonly FocusAreas _focusAreas;
+    private bool _renderRequested;
 
     double IControlHost.Now => Now;
 
-    // The state an element keeps from render to render without the app: the one it had, or another.
-    private ControlState KeptControl(ControlKind kind, ControlState? had)
-    {
-        if (had != null && kind.Is(had))
-        {
-            return had;
-        }
+    ControlState? IControlElements.ControlAt(int node) => ControlAt(node);
 
-        for (int i = 0; i < _spareControls.Count; i++)
-        {
-            ControlState spare = _spareControls[i];
-            if (kind.Is(spare))
-            {
-                _spareControls.RemoveAt(i);
-                spare.Reset();
-                return spare;
-            }
-        }
+    int? IControlElements.ClickPartOf(int node) => _nodes[node].HasInput ? _inputs[node].ClickPart : null;
 
-        return kind.Make();
-    }
+    bool? IControlElements.ExpandedAt(int node) =>
+        _nodes[node].HasInput && _inputs[node].Expanded != 0 ? _inputs[node].Expanded == 2 : null;
+
+    private ControlState? ControlAt(int node) =>
+        _nodes[node].Alive && _nodes[node].HasInput ? _inputs[node].Control : null;
 
     // An element's input goes, and the state the tree made for it is free for another.
     private void DropInput(int node)
     {
-        if (_inputs[node] is { ControlKind: not null, Control: { } kept })
+        if (_inputs[node].ControlKind != null)
         {
-            _spareControls.Add(kept);
+            _controls.Keep(kind: null, had: _inputs[node].Control);
         }
 
         _inputs[node] = default;
@@ -56,67 +38,19 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     /// <summary>Tells the controls what the pointer is over, if that has changed since they were last told.</summary>
     public void ControlsHover(double now)
     {
-        if (_pointer.Hovered == _hoverTold)
-        {
-            return;
-        }
-
         Now = now;
-        _hoverTold = _pointer.Hovered;
-        foreach (int node in _ownControls)
-        {
-            if (ControlAt(node) is { } control)
-            {
-                int over = _pointer.IsIn(node) ? _pointer.Hovered : -1;
-                control.FireHover(this, node, over, over >= 0 ? PartOf(node, over) : null);
-            }
-        }
+        _controls.TellHover();
     }
 
     /// <summary>When the first control's timer is due, or +inf.</summary>
-    public double ControlTimerDue
-    {
-        get
-        {
-            double due = double.PositiveInfinity;
-            foreach (int node in _ownControls)
-            {
-                if (ControlAt(node) is { } control)
-                {
-                    due = Math.Min(due, control.Due);
-                }
-            }
-
-            return due;
-        }
-    }
-
-    private ControlState? ControlAt(int node) =>
-        _nodes[node].Alive && _nodes[node].HasInput ? _inputs[node].Control : null;
+    public double ControlTimerDue => _controls.Due;
 
     /// <summary>Runs the hook of each control whose timer is due; what one sends is a message the host takes.</summary>
     public void ControlTimer(double now)
     {
-        ControlsHover(now);
         Now = now;
-        foreach (int node in _ownControls)
-        {
-            if (ControlAt(node) is not { } control || control.Due > now)
-            {
-                continue;
-            }
-
-            if (node == _heldControl && !StillHeld())
-            {
-                ReleaseHeldPart();
-            }
-
-            if (control.Due <= now)
-            {
-                LastCommands = 0;
-                control.FireTimer(this, node);
-            }
-        }
+        _controls.TellHover();
+        _controls.RunTimers();
     }
 
     void IControlHost.AfterHook(int node, bool send, bool redraw)
@@ -129,52 +63,13 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         _renderRequested |= redraw;
     }
 
-    // After an update.
-    private void ControlsRendered()
-    {
-        foreach (int node in _ownControls)
-        {
-            if (ControlAt(node) is { } control)
-            {
-                control.FireRendered(this, node, InsideControl(node), _focus.IsIn(node), FocusedPartIn(node));
-            }
-        }
-    }
-
-    // After the pointer or the focus moved.
-    private void SyncInsideControls()
-    {
-        foreach (int node in _ownControls)
-        {
-            if (ControlAt(node) is { } control)
-            {
-                control.FireInside(this, node, InsideControl(node));
-            }
-        }
-    }
-
-    // As the focus moves.
-    private void SyncFocusedControls()
-    {
-        foreach (int node in _ownControls)
-        {
-            if (ControlAt(node) is { } control)
-            {
-                control.FireFocus(this, node, _focus.IsIn(node), FocusedPartIn(node));
-            }
-        }
-    }
-
-    private bool InsideControl(int node) => _pointer.IsIn(node) || _focus.IsIn(node);
-
     void IControlHost.FocusMainPart(int node) => SetFocus(InnerPart(node));
 
     void IControlHost.FocusPart(int node, int part, bool afterRender)
     {
         if (afterRender)
         {
-            _partToFocus = part;
-            _partsControl = node;
+            _controls.FocusAfterRender(node, part);
         }
         else
         {
@@ -186,12 +81,12 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     void IControlHost.Click(int node, int part)
     {
-        if (PartIn(node, part) is not (>= 0 and int found) || !_nodes[found].HasClick)
+        if (_parts.FindFocusable(node, part) is not (>= 0 and int found) || !_nodes[found].HasClick)
         {
             return;
         }
 
-        ClickControlPart(found, byKey: true);
+        _controls.Click(found, byKey: true);
         if (!_inputs[found].ClickIsQuiet)
         {
             QueueMessage(_clicks[found]);
@@ -200,7 +95,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     bool IControlHost.Dismiss(int node, int part)
     {
-        int owner = PartIn(node, part);
+        int owner = _parts.FindFocusable(node, part);
         int end = owner >= 0 ? _nodes.NextOutside(owner) : -1;
         for (int popup = owner; popup >= 0 && popup != end; popup = _nodes.Next(popup))
         {
@@ -214,47 +109,11 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         return false;
     }
 
-    int? IControlHost.PartAfter(int node, int? from, int step)
-    {
-        int? next = null;
-        int end = _nodes.NextOutside(node);
-        for (int child = node; child >= 0 && child != end; child = _nodes.Next(child))
-        {
-            if (PartNumber(node, child) is not { } part || !IsFocusable(child))
-            {
-                continue;
-            }
+    int? IControlHost.PartAfter(int node, int? from, int step) => _parts.After(node, from, step);
 
-            bool beyond = from is not { } start || (step > 0 ? part > start : part < start);
-            bool nearer = next is not { } best || (step > 0 ? part < best : part > best);
-            if (beyond && nearer)
-            {
-                next = part;
-            }
-        }
+    int? IControlHost.ExpandedPart(int node) => _parts.Expanded(node);
 
-        return next;
-    }
-
-    int? IControlHost.ExpandedPart(int node)
-    {
-        int end = _nodes.NextOutside(node);
-        for (int child = node; child >= 0 && child != end; child = _nodes.Next(child))
-        {
-            if (PartNumber(node, child) is { } part && _inputs[child].Expanded == 2)
-            {
-                return part;
-            }
-        }
-
-        return null;
-    }
-
-    bool? IControlHost.IsExpanded(int node, int part)
-    {
-        int found = PartIn(node, part);
-        return found >= 0 && _inputs[found].Expanded != 0 ? _inputs[found].Expanded == 2 : null;
-    }
+    bool? IControlHost.IsExpanded(int node, int part) => _parts.IsExpanded(node, part);
 
     void IControlHost.FocusLetter(int node, char letter) => FocusLetterIn(node, letter);
 
@@ -302,7 +161,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     void IControlHost.RevealPart(int node, int part)
     {
-        if (PartIn(node, part) is >= 0 and int found)
+        if (_parts.FindFocusable(node, part) is >= 0 and int found)
         {
             RevealInScroller(found);
         }
@@ -345,7 +204,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // of them is the row's own.
     private bool ControlTyping(int field, ReadOnlySpan<char> text)
     {
-        int around = ControlAround(field);
+        int around = _parts.Around(field);
         return around >= 0
             && ControlAt(around) is not RowsState
             && ControlAt(around)!.FireTyping(this, around, text);
@@ -354,7 +213,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // The text of a field was edited: the control round it hears.
     private void ControlEdited(int field)
     {
-        int around = ControlAround(field);
+        int around = _parts.Around(field);
         if (around >= 0)
         {
             ControlAt(around)!.FireEdited(this, around);
@@ -374,37 +233,18 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         }
     }
 
-    // A press that landed outside the controls the focus is in.
-    private void PressOutsideControls(int hitVisualId)
-    {
-        int hit = _nodes.OfVisual(hitVisualId);
-        foreach (int node in _ownControls)
-        {
-            if (ControlAt(node) is { } control && _focus.IsIn(node) && !_nodes.IsInside(hit, node))
-            {
-                control.FirePressOutside(this, node);
-            }
-        }
-    }
-
     // After a render: the part a control asked to focus once it was there.
     private void FocusPendingPart()
     {
-        if (_partToFocus is not { } part)
+        if (_controls.TakeFocusAsked(out int control, out int part))
         {
-            return;
-        }
-
-        _partToFocus = null;
-        if (ControlAt(_partsControl) is not null)
-        {
-            FocusPartIn(_partsControl, part);
+            FocusPartIn(control, part);
         }
     }
 
     private void FocusPartIn(int control, int part)
     {
-        if (PartIn(control, part) is >= 0 and int node)
+        if (_parts.FindFocusable(control, part) is >= 0 and int node)
         {
             LeavePopupsFor(node);
             SetFocus(node);
@@ -420,75 +260,11 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         }
     }
 
-    // Which part of a control an element is: a control inside it has parts of its own.
-    private int? PartNumber(int control, int node) =>
-        _nodes[node].HasInput && _inputs[node].ClickPart is { } part && ControlAround(node) == control ? part : null;
-
-    // The part of a control an element in it is, or is in.
-    private int? PartOf(int control, int node)
-    {
-        while (node != control && PartNumber(control, node) is null)
-        {
-            node = _nodes[node].Parent;
-        }
-
-        return PartNumber(control, node);
-    }
-
-    // The element of a control made with this ClickPart, if it can have the focus, or -1.
-    private int PartIn(int control, int part)
-    {
-        int end = _nodes.NextOutside(control);
-        for (int node = control; node >= 0 && node != end; node = _nodes.Next(node))
-        {
-            if (PartNumber(control, node) == part && IsFocusable(node))
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
-    // The element of a control made with this ClickPart, or -1.
-    private int AnyPartIn(int control, int part)
-    {
-        int end = _nodes.NextOutside(control);
-        for (int node = control; node >= 0 && node != end; node = _nodes.Next(node))
-        {
-            if (PartNumber(control, node) == part)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
     RectF IControlHost.BoundsOf(int node, int part) =>
-        AnyPartIn(node, part) is >= 0 and int found ? _onScreen.BoundsOf(found) : default;
+        _parts.Find(node, part) is >= 0 and int found ? _onScreen.BoundsOf(found) : default;
 
     float IControlHost.NaturalWidthOf(int node, int part) =>
-        AnyPartIn(node, part) is >= 0 and int found ? NaturalWidth(found) : 0;
-
-    // The part of a control the focus is on or in. The control itself can be one, a field with a popup, only while it
-    // has the focus.
-    private int? FocusedPartIn(int control)
-    {
-        if (!_focus.IsIn(control))
-        {
-            return null;
-        }
-
-        int node = _focus.Node;
-        while (node != control && PartNumber(control, node) is null)
-        {
-            node = _nodes[node].Parent;
-        }
-
-        bool counts = node != control || node == _focus.Node;
-        return counts ? PartNumber(control, node) : null;
-    }
+        _parts.Find(node, part) is >= 0 and int found ? NaturalWidth(found) : 0;
 
     // What the control round a part calls it, or null.
     private string? ControlNameOf(int node)
@@ -498,7 +274,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
             return null;
         }
 
-        int control = ControlAround(node);
+        int control = _parts.Around(node);
         return control >= 0 ? ControlAt(control)!.ReadName(part) : null;
     }
 
@@ -506,13 +282,13 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     private int OpenControlPopup()
     {
         int top = _popups.Top;
-        return top >= 0 && _nodes[top].ControlPopup && ControlAround(top) >= 0 ? top : -1;
+        return top >= 0 && _nodes[top].ControlPopup && _parts.Around(top) >= 0 ? top : -1;
     }
 
     // The focus goes first, so that a field being edited in it is read.
     private void DismissControlPopup(int popup, bool byKey)
     {
-        int control = ControlAround(popup);
+        int control = _parts.Around(popup);
         if (_focus.IsIn(popup))
         {
             SetFocus(byKey ? InnerPart(control) : -1);
@@ -535,17 +311,6 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         return true;
     }
 
-    // The nearest control round a node, itself included, or -1.
-    private int ControlAround(int node)
-    {
-        while (node >= 0 && ControlAt(node) is null)
-        {
-            node = _nodes[node].Parent;
-        }
-
-        return node;
-    }
-
     // A key goes to the controls round the focus before what has it, the nearest first, until one uses it. While a
     // control's popup is open they are those round the popup, wherever the focus is, and Escape and Tab are the
     // popup's.
@@ -561,7 +326,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         }
 
         Now = now;
-        for (int node = ControlAround(from); node >= 0; node = ControlAround(_nodes[node].Parent))
+        for (int node = _parts.Around(from); node >= 0; node = _parts.Around(_nodes[node].Parent))
         {
             if (ControlAt(node)!.FireKey(this, node, key, modifiers))
             {
@@ -637,74 +402,30 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
     // A popup that a control opens and closes itself, or that is a control.
     private bool IsOfControl(int popup) =>
-        ControlAt(popup) != null || (_nodes[popup].ControlPopup && ControlAround(popup) >= 0);
+        ControlAt(popup) != null || (_nodes[popup].ControlPopup && _parts.Around(popup) >= 0);
 
     // A press on a control's part, which the control may take.
     private bool PressControlPart(int node, int clicks, double now)
     {
-        int around = _nodes[node].HasInput ? ControlAround(node) : -1;
-        if (around < 0 || _inputs[node].ClickPart is not { } part)
-        {
-            return false;
-        }
-
         Now = now;
         LastCommands = 0;
-        if (!ControlAt(around)!.FirePress(this, around, part, clicks))
+        if (!_controls.Press(node, clicks))
         {
             return false;
         }
 
-        _heldPart = node;
-        _heldControl = around;
         _pointer.Hold(node, taken: true);
         SyncPaint(node, interaction: true);
         return true;
     }
 
-    // The part is still there, pressed and usable, with no dialog opened over it.
-    private bool StillHeld()
-    {
-        int modal = _popups.TopModal;
-        return _nodes[_heldPart].Alive
-            && _pointer.Pressed == _heldPart
-            && !_nodes[_heldPart].Disabled
-            && (modal < 0 || _nodes.IsInside(_heldPart, modal));
-    }
-
-    private void ReleaseHeldPart()
-    {
-        int around = _heldControl;
-        _heldPart = -1;
-        _heldControl = -1;
-        if (around >= 0)
-        {
-            ControlAt(around)?.FireRelease(this, around);
-        }
-    }
-
     private bool SetControlValue(int node, double value)
     {
-        int around = ControlAround(node);
+        int around = _parts.Around(node);
         return around >= 0
             && _nodes[node].HasInput
             && _inputs[node].HasValue
             && ControlAt(around)!.FireSetValue(this, around, value);
-    }
-
-    // A click on a control's part: the control round it hears which, before the click's own message.
-    private void ClickControlPart(int node, bool byKey)
-    {
-        if (!_nodes[node].HasInput || _inputs[node].ClickPart is not { } part)
-        {
-            return;
-        }
-
-        int around = ControlAround(node);
-        if (around >= 0)
-        {
-            ControlAt(around)!.FireClick(this, around, part, byKey);
-        }
     }
 
     /// <summary>
@@ -714,86 +435,15 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     /// </summary>
     public bool MoveFocusByKey(int key, KeyModifiers modifiers, double now)
     {
-        if (_focusAreas.Count == 0)
+        if (!_focusAreas.TryMove(new KeyChord(key, modifiers), _popups.Top, out int target))
         {
             return false;
         }
 
-        var chord = new KeyChord(key, modifiers);
-        int popup = _popups.Top;
-        int current = -1;
-        for (int i = 0; i < _focusAreas.Count; i++)
-        {
-            if (TakesKey(_focusAreas[i], chord, popup) && _focus.IsIn(_focusAreas[i]))
-            {
-                current = i;
-            }
-        }
-
-        for (int i = current + 1; i < _focusAreas.Count; i++)
-        {
-            int target = TakesKey(_focusAreas[i], chord, popup) ? FocusTargetIn(_focusAreas[i]) : -1;
-            if (target < 0)
-            {
-                continue;
-            }
-
-            if (current < 0)
-            {
-                _focusCameFrom = _focus.Node;
-            }
-
-            MoveFocusTo(target, now);
-            return true;
-        }
-
-        if (current < 0)
-        {
-            return false;
-        }
-
-        int back = _focusCameFrom;
-        _focusCameFrom = -1;
-        MoveFocusTo(back >= 0 && _nodes[back].Alive && IsFocusable(back) ? back : -1, now);
-        return true;
-    }
-
-    private void MoveFocusTo(int node, double now)
-    {
         Now = now;
         LastCommands = 0;
-        SetFocus(node);
-    }
-
-    private bool TakesKey(int area, KeyChord chord, int popup) =>
-        _nodes[area].Alive
-            && _nodes[area].HasInput
-            && _inputs[area].FocusKey == chord
-            && (popup < 0 || _nodes.IsInside(area, popup));
-
-    // The first thing in the area that takes the focus, or the first in the last of its children that has one.
-    private int FocusTargetIn(int area)
-    {
-        int target = -1;
-        for (int child = _nodes[area].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            int end = _nodes.NextOutside(child);
-            for (int node = child; node >= 0 && node != end; node = _nodes.Next(node))
-            {
-                if (IsFocusable(node))
-                {
-                    target = node;
-                    break;
-                }
-            }
-
-            if (target >= 0 && !_inputs[area].FocusesLast)
-            {
-                break;
-            }
-        }
-
-        return target;
+        SetFocus(target);
+        return true;
     }
 
     /// <summary>
@@ -802,11 +452,9 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     /// </summary>
     public bool PressedOutsideControl(int hitVisualId)
     {
-        PressOutsideControls(hitVisualId);
+        _controls.TellPressOutside(_nodes.OfVisual(hitVisualId));
         return DismissControlOutside(hitVisualId);
     }
-
-    private bool _renderRequested;
 
     /// <summary>
     /// True once after the tree changed state the description depends on without an app message (a select's
