@@ -59,21 +59,16 @@ internal ref struct WebpLosslessDecoder
     // Pooled prefix code storage so decoding a lossless image allocates nothing on the managed heap once warm.
     private sealed class CodeArena
     {
-        public PrefixCode[] Codes = new PrefixCode[64];
-        public ushort[] Fast = new ushort[64 * TableSize];
-        public ushort[] Counts = new ushort[64 * (MaxCodeLength + 1)];
-        public ushort[] Ordered = new ushort[64 * 256];
+        // Each code's place in the tables.
+        public int[] Codes = new int[64];
+        public ushort[] Tables = new ushort[64 * TableSize * 2];
         public int CodeCount;
-        public int FastUsed;
-        public int CountsUsed;
-        public int OrderedUsed;
+        public int TablesUsed;
 
         public void Reset()
         {
             CodeCount = 0;
-            FastUsed = 0;
-            CountsUsed = 0;
-            OrderedUsed = 0;
+            TablesUsed = 0;
         }
 
         public void EnsureCodes(int needed)
@@ -84,45 +79,12 @@ internal ref struct WebpLosslessDecoder
             }
         }
 
-        public int AllocFast()
+        public void EnsureTables(int needed)
         {
-            int offset = FastUsed;
-            int needed = offset + TableSize;
-            if (Fast.Length < needed)
+            if (Tables.Length < needed)
             {
-                Array.Resize(ref Fast, Math.Max(needed, Fast.Length * 2));
+                Array.Resize(ref Tables, Math.Max(needed, Tables.Length * 2));
             }
-
-            Fast.AsSpan(offset, TableSize).Clear();
-            FastUsed = needed;
-            return offset;
-        }
-
-        public int AllocCounts()
-        {
-            int offset = CountsUsed;
-            int needed = offset + MaxCodeLength + 1;
-            if (Counts.Length < needed)
-            {
-                Array.Resize(ref Counts, Math.Max(needed, Counts.Length * 2));
-            }
-
-            Counts.AsSpan(offset, MaxCodeLength + 1).Clear();
-            CountsUsed = needed;
-            return offset;
-        }
-
-        public int AllocOrdered(int count)
-        {
-            int offset = OrderedUsed;
-            int needed = offset + count;
-            if (Ordered.Length < needed)
-            {
-                Array.Resize(ref Ordered, Math.Max(needed, Ordered.Length * 2));
-            }
-
-            OrderedUsed = needed;
-            return offset;
         }
     }
 
@@ -427,12 +389,13 @@ internal ref struct WebpLosslessDecoder
             Span<uint> cache = cacheBits > 0 ? stackalloc uint[cacheSize] : default;
             cache.Clear();
             int cacheShift = 32 - cacheBits;
-            PrefixCode[] codes = _arena.Codes;
-            ushort[] fastTables = _arena.Fast;
-            ushort[] countsTables = _arena.Counts;
-            ushort[] orderedTables = _arena.Ordered;
+
+            // The colour cache takes in every pixel in order, but only needs those before one read from it: they
+            // go in then, from the first not yet in.
+            int cached = 0;
+            int[] codes = _arena.Codes;
+            ushort[] tables = _arena.Tables;
             ReadOnlySpan<byte> data = _data;
-            int fastLimit = _data.Length - 8;
             int group = codeStart;
             int groupMask = groupMapLength > 0 ? (1 << groupBits) - 1 : 0;
             int nextGroupChange = groupMapLength > 0 ? Math.Min(width, 1 << groupBits) : int.MaxValue;
@@ -444,13 +407,13 @@ internal ref struct WebpLosslessDecoder
                 group = codeStart + ((int)groupMap![0] * CodesInAGroup);
             }
 
-            // Fast path: keep bit state in locals while at least 8 input bytes remain ahead.
+            // Bits kept in locals while 16 bytes are left ahead, enough for the two refills a pixel can take.
+            int fastLimit = _data.Length - (2 * sizeof(ulong));
             if (_padding == 0 && _position <= fastLimit)
             {
                 ulong bits = _bits;
                 int bitCount = _bitCount;
                 int dataPos = _position;
-
                 while (position < total && dataPos <= fastLimit)
                 {
                     if (x >= nextGroupChange)
@@ -460,285 +423,90 @@ internal ref struct WebpLosslessDecoder
                         nextGroupChange = (x | groupMask) + 1;
                     }
 
+                    // Enough for green and a length's extra bits.
                     if (bitCount < 48)
                     {
-                        ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)));
-                        bits |= next << bitCount;
+                        bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong))) << bitCount;
                         int read = (63 - bitCount) >> 3;
                         dataPos += read;
                         bitCount += read << 3;
                     }
 
-                    ref PrefixCode greenCode = ref codes[group + Green];
-                    int symbol;
-                    if (greenCode.OnlySymbol >= 0)
-                    {
-                        symbol = greenCode.OnlySymbol;
-                    }
-                    else
-                    {
-                        int entry = fastTables[greenCode.FastOffset + ((int)bits & TableMask)];
-                        if (entry != 0)
-                        {
-                            int len = entry & 0xF;
-                            bits >>= len;
-                            bitCount -= len;
-                            symbol = entry >> 4;
-                        }
-                        else
-                        {
-                            symbol = greenCode.DecodeSlow((uint)bits, countsTables, orderedTables, out int len);
-                            bits >>= len;
-                            bitCount -= len;
-                        }
-                    }
-
+                    int entry = ReadEntry(tables, codes[group + Green], bits);
+                    bits >>= entry & 0xF;
+                    bitCount -= entry & 0xF;
+                    int symbol = entry >> 4;
                     if (symbol < LiteralCodes)
                     {
-                        if (bitCount < 45 && dataPos <= fastLimit)
+                        // Enough for red, blue and alpha.
+                        if (bitCount < 3 * MaxCodeLength)
                         {
-                            ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)));
-                            bits |= next << bitCount;
+                            bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)))
+                                << bitCount;
                             int read = (63 - bitCount) >> 3;
                             dataPos += read;
                             bitCount += read << 3;
                         }
 
-                        if (bitCount < 45)
-                        {
-                            // Sync back and finish this literal on the tail path.
-                            _bits = bits;
-                            _bitCount = bitCount;
-                            _position = dataPos;
-                            uint rTail = (uint)codes[group + Red].Decode(
-                                ref this, fastTables, countsTables, orderedTables);
-                            uint bTail = (uint)codes[group + Blue].Decode(
-                                ref this, fastTables, countsTables, orderedTables);
-                            uint aTail = (uint)codes[group + Alpha].Decode(
-                                ref this, fastTables, countsTables, orderedTables);
-                            uint pxTail = (aTail << 24) | (rTail << 16) | ((uint)symbol << 8) | bTail;
-                            pixels[position++] = pxTail;
-                            if (cacheBits > 0)
-                            {
-                                cache[(int)((pxTail * 0x1E35A7BD) >> cacheShift)] = pxTail;
-                            }
-
-                            x++;
-                            bits = _bits;
-                            bitCount = _bitCount;
-                            dataPos = _position;
-                            if (x >= width)
-                            {
-                                while (x >= width)
-                                {
-                                    x -= width;
-                                    y++;
-                                }
-
-                                if (groupMapLength > 0 && position < total)
-                                {
-                                    group = codeStart
-                                        + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)]
-                                            * CodesInAGroup);
-                                    nextGroupChange = (x | groupMask) + 1;
-                                }
-                            }
-
-                            break;
-                        }
-
-                        ref PrefixCode redCode = ref codes[group + Red];
-                        uint red;
-                        if (redCode.OnlySymbol >= 0)
-                        {
-                            red = (uint)redCode.OnlySymbol;
-                        }
-                        else
-                        {
-                            int entry = fastTables[redCode.FastOffset + ((int)bits & TableMask)];
-                            if (entry != 0)
-                            {
-                                int len = entry & 0xF;
-                                bits >>= len;
-                                bitCount -= len;
-                                red = (uint)(entry >> 4);
-                            }
-                            else
-                            {
-                                red = (uint)redCode.DecodeSlow((uint)bits, countsTables, orderedTables, out int len);
-                                bits >>= len;
-                                bitCount -= len;
-                            }
-                        }
-
-                        ref PrefixCode blueCode = ref codes[group + Blue];
-                        uint blue;
-                        if (blueCode.OnlySymbol >= 0)
-                        {
-                            blue = (uint)blueCode.OnlySymbol;
-                        }
-                        else
-                        {
-                            int entry = fastTables[blueCode.FastOffset + ((int)bits & TableMask)];
-                            if (entry != 0)
-                            {
-                                int len = entry & 0xF;
-                                bits >>= len;
-                                bitCount -= len;
-                                blue = (uint)(entry >> 4);
-                            }
-                            else
-                            {
-                                blue = (uint)blueCode.DecodeSlow((uint)bits, countsTables, orderedTables, out int len);
-                                bits >>= len;
-                                bitCount -= len;
-                            }
-                        }
-
-                        ref PrefixCode alphaCode = ref codes[group + Alpha];
-                        uint alpha;
-                        if (alphaCode.OnlySymbol >= 0)
-                        {
-                            alpha = (uint)alphaCode.OnlySymbol;
-                        }
-                        else
-                        {
-                            int entry = fastTables[alphaCode.FastOffset + ((int)bits & TableMask)];
-                            if (entry != 0)
-                            {
-                                int len = entry & 0xF;
-                                bits >>= len;
-                                bitCount -= len;
-                                alpha = (uint)(entry >> 4);
-                            }
-                            else
-                            {
-                                alpha = (uint)alphaCode.DecodeSlow(
-                                    (uint)bits, countsTables, orderedTables, out int len);
-                                bits >>= len;
-                                bitCount -= len;
-                            }
-                        }
-
-                        uint pixel = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
-                        pixels[position++] = pixel;
-                        if (cacheBits > 0)
-                        {
-                            cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
-                        }
-
+                        entry = ReadEntry(tables, codes[group + Red], bits);
+                        bits >>= entry & 0xF;
+                        bitCount -= entry & 0xF;
+                        uint red = (uint)(entry >> 4);
+                        entry = ReadEntry(tables, codes[group + Blue], bits);
+                        bits >>= entry & 0xF;
+                        bitCount -= entry & 0xF;
+                        uint blue = (uint)(entry >> 4);
+                        entry = ReadEntry(tables, codes[group + Alpha], bits);
+                        bits >>= entry & 0xF;
+                        bitCount -= entry & 0xF;
+                        uint alpha = (uint)(entry >> 4);
+                        pixels[position++] = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
                         x++;
                     }
                     else if (symbol < LiteralCodes + LengthCodes)
                     {
-                        int lenCode = symbol - LiteralCodes;
-                        int length;
-                        if (lenCode < 4)
+                        int lengthCode = symbol - LiteralCodes;
+                        int length = lengthCode + 1;
+                        if (lengthCode >= 4)
                         {
-                            length = lenCode + 1;
-                        }
-                        else
-                        {
-                            int extraBits = (lenCode - 2) >> 1;
-                            int offset = (2 + (lenCode & 1)) << extraBits;
+                            int extraBits = (lengthCode - 2) >> 1;
+                            int offset = (2 + (lengthCode & 1)) << extraBits;
                             length = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
                             bits >>= extraBits;
                             bitCount -= extraBits;
                         }
 
-                        if (bitCount < 35 && dataPos <= fastLimit)
+                        // Enough for the distance and its extra bits.
+                        if (bitCount < 33)
                         {
-                            ulong next = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)));
-                            bits |= next << bitCount;
+                            bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)))
+                                << bitCount;
                             int read = (63 - bitCount) >> 3;
                             dataPos += read;
                             bitCount += read << 3;
                         }
 
-                        int distCode;
-                        if (bitCount < 35)
+                        entry = ReadEntry(tables, codes[group + Distance], bits);
+                        bits >>= entry & 0xF;
+                        bitCount -= entry & 0xF;
+                        int distanceCode = entry >> 4;
+                        int code = distanceCode + 1;
+                        if (distanceCode >= 4)
                         {
-                            _bits = bits;
-                            _bitCount = bitCount;
-                            _position = dataPos;
-                            distCode = codes[group + Distance].Decode(
-                                ref this, fastTables, countsTables, orderedTables);
-                            int distTail = PlaneDistance(ReadExtended(distCode), width);
-                            bits = _bits;
-                            bitCount = _bitCount;
-                            dataPos = _position;
-                            if (distTail > position || length > total - position)
-                            {
-                                throw new InvalidDataException("The WebP image copies from outside itself.");
-                            }
-
-                            CopyLosslessMatch(pixels, position, distTail, length, cache, cacheBits, cacheShift);
-                            position += length;
-                            x += length;
-                            if (x >= width)
-                            {
-                                while (x >= width)
-                                {
-                                    x -= width;
-                                    y++;
-                                }
-
-                                if (groupMapLength > 0 && position < total)
-                                {
-                                    group = codeStart
-                                        + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)]
-                                            * CodesInAGroup);
-                                    nextGroupChange = (x | groupMask) + 1;
-                                }
-                            }
-
-                            break;
-                        }
-
-                        ref PrefixCode distPrefix = ref codes[group + Distance];
-                        if (distPrefix.OnlySymbol >= 0)
-                        {
-                            distCode = distPrefix.OnlySymbol;
-                        }
-                        else
-                        {
-                            int entry = fastTables[distPrefix.FastOffset + ((int)bits & TableMask)];
-                            if (entry != 0)
-                            {
-                                int len = entry & 0xF;
-                                bits >>= len;
-                                bitCount -= len;
-                                distCode = entry >> 4;
-                            }
-                            else
-                            {
-                                distCode = distPrefix.DecodeSlow((uint)bits, countsTables, orderedTables, out int len);
-                                bits >>= len;
-                                bitCount -= len;
-                            }
-                        }
-
-                        int rawDist;
-                        if (distCode < 4)
-                        {
-                            rawDist = distCode + 1;
-                        }
-                        else
-                        {
-                            int extraBits = (distCode - 2) >> 1;
-                            int offset = (2 + (distCode & 1)) << extraBits;
-                            rawDist = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
+                            int extraBits = (distanceCode - 2) >> 1;
+                            int offset = (2 + (distanceCode & 1)) << extraBits;
+                            code = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
                             bits >>= extraBits;
                             bitCount -= extraBits;
                         }
 
-                        int distance = PlaneDistance(rawDist, width);
+                        int distance = PlaneDistance(code, width);
                         if (distance > position || length > total - position)
                         {
                             throw new InvalidDataException("The WebP image copies from outside itself.");
                         }
 
-                        CopyLosslessMatch(pixels, position, distance, length, cache, cacheBits, cacheShift);
+                        CopyMatch(pixels, position, distance, length);
                         position += length;
                         x += length;
                     }
@@ -750,6 +518,8 @@ internal ref struct WebpLosslessDecoder
                             throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
                         }
 
+                        AddToCache(pixels.AsSpan(cached, position - cached), cache, cacheShift);
+                        cached = position;
                         pixels[position++] = cache[index];
                         x++;
                     }
@@ -786,32 +556,26 @@ internal ref struct WebpLosslessDecoder
                     nextGroupChange = (x | groupMask) + 1;
                 }
 
-                int symbol = codes[group + Green].Decode(ref this, fastTables, countsTables, orderedTables);
+                int symbol = DecodeSymbol(codes[group + Green]);
                 if (symbol < LiteralCodes)
                 {
-                    uint red = (uint)codes[group + Red].Decode(ref this, fastTables, countsTables, orderedTables);
-                    uint blue = (uint)codes[group + Blue].Decode(ref this, fastTables, countsTables, orderedTables);
-                    uint alpha = (uint)codes[group + Alpha].Decode(ref this, fastTables, countsTables, orderedTables);
-                    uint pixel = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
-                    pixels[position++] = pixel;
-                    if (cacheBits > 0)
-                    {
-                        cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
-                    }
-
+                    uint red = (uint)DecodeSymbol(codes[group + Red]);
+                    uint blue = (uint)DecodeSymbol(codes[group + Blue]);
+                    uint alpha = (uint)DecodeSymbol(codes[group + Alpha]);
+                    pixels[position++] = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
                     x++;
                 }
                 else if (symbol < LiteralCodes + LengthCodes)
                 {
                     int length = ReadExtended(symbol - LiteralCodes);
-                    int distCode = codes[group + Distance].Decode(ref this, fastTables, countsTables, orderedTables);
-                    int distance = PlaneDistance(ReadExtended(distCode), width);
+                    int distanceCode = DecodeSymbol(codes[group + Distance]);
+                    int distance = PlaneDistance(ReadExtended(distanceCode), width);
                     if (distance > position || length > total - position)
                     {
                         throw new InvalidDataException("The WebP image copies from outside itself.");
                     }
 
-                    CopyLosslessMatch(pixels, position, distance, length, cache, cacheBits, cacheShift);
+                    CopyMatch(pixels, position, distance, length);
                     position += length;
                     x += length;
                 }
@@ -823,6 +587,8 @@ internal ref struct WebpLosslessDecoder
                         throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
                     }
 
+                    AddToCache(pixels.AsSpan(cached, position - cached), cache, cacheShift);
+                    cached = position;
                     pixels[position++] = cache[index];
                     x++;
                 }
@@ -853,43 +619,31 @@ internal ref struct WebpLosslessDecoder
         }
     }
 
-    private static void CopyLosslessMatch(
-        uint[] pixels, int position, int distance, int length, Span<uint> cache, int cacheBits, int cacheShift)
+    private static void AddToCache(ReadOnlySpan<uint> pixels, Span<uint> cache, int cacheShift)
     {
-        if (cacheBits == 0)
+        foreach (uint pixel in pixels)
         {
-            if (distance == 1)
-            {
-                pixels.AsSpan(position, length).Fill(pixels[position - 1]);
-            }
-            else if (distance >= length)
-            {
-                pixels.AsSpan(position - distance, length).CopyTo(pixels.AsSpan(position, length));
-            }
-            else
-            {
-                for (int index = 0; index < length; index++)
-                {
-                    pixels[position + index] = pixels[position + index - distance];
-                }
-            }
-
-            return;
+            cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
         }
+    }
 
+    // Copies length pixels from distance back. Closer than its length, the copy repeats what it has copied.
+    private static void CopyMatch(uint[] pixels, int position, int distance, int length)
+    {
         if (distance == 1)
         {
-            uint pixel = pixels[position - 1];
-            pixels.AsSpan(position, length).Fill(pixel);
-            cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
+            pixels.AsSpan(position, length).Fill(pixels[position - 1]);
             return;
         }
 
-        for (int index = 0; index < length; index++)
+        // Each step copies from what is already there to after it, the stretch doubling as it goes.
+        int copied = 0;
+        int start = position - distance;
+        while (copied < length)
         {
-            uint pixel = pixels[position + index - distance];
-            pixels[position + index] = pixel;
-            cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
+            int step = Math.Min(copied + distance, length - copied);
+            pixels.AsSpan(start, step).CopyTo(pixels.AsSpan(position + copied, step));
+            copied += step;
         }
     }
 
@@ -921,7 +675,7 @@ internal ref struct WebpLosslessDecoder
 
     // Prefix codes ---------------------------------------------------------------------------------
 
-    private PrefixCode ReadPrefixCode(scoped Span<byte> lengths)
+    private int ReadPrefixCode(scoped Span<byte> lengths)
     {
         lengths.Clear();
         if (ReadBits(1) == 1)
@@ -952,7 +706,7 @@ internal ref struct WebpLosslessDecoder
             lengthCodeLengths[CodeLengthOrder[index]] = (byte)ReadBits(3);
         }
 
-        PrefixCode lengthCode = BuildPrefixCode(lengthCodeLengths);
+        int lengthCode = BuildPrefixCode(lengthCodeLengths);
         int limit = lengths.Length;
         if (ReadBits(1) == 1)
         {
@@ -970,7 +724,7 @@ internal ref struct WebpLosslessDecoder
         int symbol = 0;
         while (symbol < lengths.Length && limit-- > 0)
         {
-            int code = lengthCode.Decode(ref this, _arena.Fast, _arena.Counts, _arena.Ordered);
+            int code = DecodeSymbol(lengthCode);
             if (code < RepeatPrevious)
             {
                 lengths[symbol++] = (byte)code;
@@ -1000,43 +754,51 @@ internal ref struct WebpLosslessDecoder
         return BuildPrefixCode(lengths);
     }
 
-    private readonly PrefixCode BuildPrefixCode(ReadOnlySpan<byte> lengths)
+    // A canonical prefix code, its bits least significant first, as a table its next eight bits look up. An entry
+    // holds the symbol above its length in the low four bits; a code longer than eight bits has an entry that
+    // holds where its own table is, past the first, above eight more than the bits that table looks up. A code of
+    // one symbol takes no bits at all. Returns where the table starts, or for one symbol, the symbol's complement.
+    private readonly int BuildPrefixCode(ReadOnlySpan<byte> lengths)
     {
-        Span<ushort> localCounts = stackalloc ushort[MaxCodeLength + 1];
-        localCounts.Clear();
+        Span<int> counts = stackalloc int[MaxCodeLength + 1];
+        counts.Clear();
         int used = 0;
         int last = 0;
+        int longest = 0;
         for (int symbol = 0; symbol < lengths.Length; symbol++)
         {
-            byte len = lengths[symbol];
-            if (len > MaxCodeLength)
+            byte length = lengths[symbol];
+            if (length > MaxCodeLength)
             {
                 throw new InvalidDataException("The WebP image has a code longer than there can be.");
             }
 
-            if (len != 0)
+            if (length != 0)
             {
-                localCounts[len]++;
+                counts[length]++;
                 used++;
                 last = symbol;
+                longest = Math.Max(longest, length);
             }
         }
 
         if (used == 1)
         {
-            return new PrefixCode(last, 0, 0, 0);
+            return ~last;
         }
 
-        // The lengths must use up the code space exactly.
-        Span<ushort> offsets = stackalloc ushort[MaxCodeLength + 2];
+        // The lengths must use up the code space exactly. The codes in order of length, then of symbol, and the
+        // first code of each length.
+        Span<int> offsets = stackalloc int[MaxCodeLength + 2];
         Span<int> nextCode = stackalloc int[MaxCodeLength + 2];
+        offsets.Clear();
         int space = 1;
         int code = 0;
         for (int length = 1; length <= MaxCodeLength; length++)
         {
-            space = (space << 1) - localCounts[length];
-            offsets[length + 1] = (ushort)(offsets[length] + localCounts[length]);
-            code = (code + localCounts[length - 1]) << 1;
+            space = (space << 1) - counts[length];
+            offsets[length + 1] = offsets[length] + counts[length];
+            code = (code + counts[length - 1]) << 1;
             nextCode[length] = code;
         }
 
@@ -1045,99 +807,113 @@ internal ref struct WebpLosslessDecoder
             throw new InvalidDataException("The WebP image has a prefix code that isn't whole.");
         }
 
-        int fastOffset = _arena.AllocFast();
-        int countsOffset = _arena.AllocCounts();
-        int orderedOffset = _arena.AllocOrdered(used);
-        localCounts.CopyTo(_arena.Counts.AsSpan(countsOffset));
-
-        Span<ushort> fast = _arena.Fast.AsSpan(fastOffset, TableSize);
-        Span<ushort> ordered = _arena.Ordered.AsSpan(orderedOffset, used);
+        Span<ushort> sorted = stackalloc ushort[used];
         for (int symbol = 0; symbol < lengths.Length; symbol++)
         {
+            if (lengths[symbol] != 0)
+            {
+                sorted[offsets[lengths[symbol]]++] = (ushort)symbol;
+            }
+        }
+
+        int start = _arena.TablesUsed;
+        _arena.EnsureTables(start + TableSize);
+        ushort[] tables = _arena.Tables;
+        int end = TableSize;
+        int openRoot = -1;
+        int subStart = 0;
+        int subBits = 0;
+        foreach (ushort symbol in sorted)
+        {
             int length = lengths[symbol];
-            if (length == 0)
-            {
-                continue;
-            }
-
-            ordered[offsets[length]++] = (ushort)symbol;
             int assigned = nextCode[length]++;
-            if (length > TableBits || symbol >= 1 << 12)
-            {
-                continue;
-            }
-
             int reversed = 0;
             for (int bit = 0; bit < length; bit++)
             {
                 reversed |= ((assigned >> bit) & 1) << (length - 1 - bit);
             }
 
-            ushort entry = (ushort)((symbol << 4) | length);
-            int step = 1 << length;
-            for (int index = reversed; index < TableSize; index += step)
+            var entry = (ushort)((symbol << 4) | length);
+            if (length <= TableBits)
             {
-                fast[index] = entry;
-            }
-        }
-
-        return new PrefixCode(-1, fastOffset, countsOffset, orderedOffset);
-    }
-
-    // A canonical prefix code, its bits least significant first. A code of one symbol takes no bits at all.
-    private readonly struct PrefixCode(int onlySymbol, int fastOffset, int countsOffset, int orderedOffset)
-    {
-        public readonly int OnlySymbol = onlySymbol;
-        public readonly int FastOffset = fastOffset;
-        public readonly int CountsOffset = countsOffset;
-        public readonly int OrderedOffset = orderedOffset;
-
-        public int DecodeSlow(uint peeked, ushort[] countsTables, ushort[] orderedTables, out int codeLength)
-        {
-            ReadOnlySpan<ushort> counts = countsTables.AsSpan(CountsOffset);
-            ReadOnlySpan<ushort> ordered = orderedTables.AsSpan(OrderedOffset);
-            int code = 0;
-            int first = 0;
-            int index = 0;
-            for (int length = 1; length <= MaxCodeLength; length++)
-            {
-                code |= (int)(peeked & 1);
-                peeked >>= 1;
-                int count = counts[length];
-                if (code - count < first)
+                for (int index = reversed; index < TableSize; index += 1 << length)
                 {
-                    codeLength = length;
-                    return ordered[index + (code - first)];
+                    tables[start + index] = entry;
                 }
 
-                index += count;
-                first = (first + count) << 1;
-                code <<= 1;
+                counts[length]--;
+                continue;
             }
 
-            throw new InvalidDataException("The WebP image has a code that stands for nothing.");
+            // Codes that share their first eight bits come one after another, and share a table big enough for
+            // all of them: as many more bits as the longest needs, worked out from how many of each length are
+            // left.
+            int root = reversed & TableMask;
+            if (root != openRoot)
+            {
+                openRoot = root;
+                subBits = length - TableBits;
+                int left = 1 << subBits;
+                while (subBits + TableBits < longest)
+                {
+                    left -= counts[subBits + TableBits];
+                    if (left <= 0)
+                    {
+                        break;
+                    }
+
+                    subBits++;
+                    left <<= 1;
+                }
+
+                subStart = end;
+                end += 1 << subBits;
+                if (subStart >= 1 << 12)
+                {
+                    throw new InvalidDataException("The WebP image has a prefix code too big to look up.");
+                }
+
+                _arena.EnsureTables(start + end);
+                tables = _arena.Tables;
+                tables[start + root] = (ushort)((subStart << 4) | (TableBits + subBits));
+            }
+
+            for (int index = reversed >> TableBits; index < 1 << subBits; index += 1 << (length - TableBits))
+            {
+                tables[start + subStart + index] = entry;
+            }
+
+            counts[length]--;
         }
 
-        public int Decode(
-            ref WebpLosslessDecoder reader, ushort[] fastTables, ushort[] countsTables, ushort[] orderedTables)
+        _arena.TablesUsed = start + end;
+        return start;
+    }
+
+    // The table entry the next bits stand for in the code whose table starts at start.
+    private static int ReadEntry(ushort[] tables, int start, ulong bits)
+    {
+        if (start < 0)
         {
-            if (OnlySymbol >= 0)
-            {
-                return OnlySymbol;
-            }
-
-            uint peeked = reader.PeekBits(MaxCodeLength);
-            int entry = fastTables[FastOffset + (int)(peeked & TableMask)];
-            if (entry != 0)
-            {
-                reader.SkipBits(entry & 0xF);
-                return entry >> 4;
-            }
-
-            int symbol = DecodeSlow(peeked, countsTables, orderedTables, out int length);
-            reader.SkipBits(length);
-            return symbol;
+            return ~start << 4;
         }
+
+        int entry = tables[start + ((int)bits & TableMask)];
+        int length = entry & 0xF;
+        if (length > TableBits)
+        {
+            int index = (int)(bits >> TableBits) & ((1 << (length - TableBits)) - 1);
+            entry = tables[start + (entry >> 4) + index];
+        }
+
+        return entry;
+    }
+
+    private int DecodeSymbol(int code)
+    {
+        int entry = ReadEntry(_arena.Tables, code, PeekBits(MaxCodeLength));
+        SkipBits(entry & 0xF);
+        return entry >> 4;
     }
 
     // Transforms -----------------------------------------------------------------------------------
