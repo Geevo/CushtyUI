@@ -28,10 +28,6 @@ public class ListBoxTests
             {
                 list.Virtualize(count, 32).Scrollbars();
             }
-            else
-            {
-                list.ScrollY();
-            }
 
             using (Container<PickMsg> open = Within(list))
             {
@@ -180,11 +176,49 @@ public class ListBoxTests
         await Assert.That(host.Find("Thread 1").Role).IsEqualTo(Role.Option);
         await Assert.That(host.Find("Thread 0").Is(SemanticState.Selected)).IsTrue();
         await Assert.That(host.Find("Thread 1").Bounds.Height).IsEqualTo(40f);
+        // A list given no height fits its rows, though it scrolls when given one they don't fit.
+        await Assert.That(host.Find("Threads").Bounds.Bottom).IsEqualTo(host.Find("Thread 2").Bounds.Bottom);
 
         host.Click("Thread 2", Role.Option);
         host.Settle();
         await Assert.That(app.Selected).IsEqualTo(2);
         await Assert.That(host.Find("Thread 2").Is(SemanticState.Selected)).IsTrue();
+    }
+
+    // A list given no height beside something else in a row fits its rows as it does in a column: what lets it scroll
+    // when given a height they don't fit doesn't make it nothing tall where it's given none.
+    internal sealed class ListInRowApp : ComponentApp<PickMsg>
+    {
+        protected override void Render()
+        {
+            using (Row().Gap(8))
+            {
+                Text("Pick one");
+                using (ListBox(id: 1, label: "Threads"))
+                {
+                    for (int row = 0; row < 3; row++)
+                    {
+                        using (ListItem(row == 0, new PickMsg(row), id: row).Height(40))
+                        {
+                            Text($"Thread {row}");
+                        }
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message) { }
+    }
+
+    [Test]
+    public async Task AListBoxInARowFitsItsRows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new ListInRowApp { Theme = Theme.Dark },
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Find("Threads").Bounds.Bottom).IsEqualTo(host.Find("Thread 2").Bounds.Bottom);
     }
 
     // A tab strip that gives a selected item its own fill: written after Fill, PreserveSelectionFill(false) lost it

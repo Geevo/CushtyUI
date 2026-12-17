@@ -260,7 +260,8 @@ means the dialog's element (`click "Refund" button`).
   ligatures, in `DesktopOptions.AddFonts`: `fonts.Add(path, ligatures: false)`.
 - A list to pick from (an inbox, a master-detail list): `using (ListBox(label: "Orders"))` and per row
   `using (ListItem(i == selected, PickCommand(i), id: id)) { ...row content... }`. One Tab stop; Up, Down,
-  Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. Long:
+  Home and End move and select; the selected row fills with `Theme.Selection` and its text stays readable. It fits
+  its rows, and scrolls when given a height they don't fit. Long:
   `using (Container<Command> list = ListBox().Scrollbars().Virtualize(count, 48))`, then in it
   `foreach (int row in list.RowsOnScreen) { ... }`, the rows on screen. A long column among other content of a
   scrolling page: `foreach (int row in column.RowsNearView(keys))`, a key a row, the rest standing as space.

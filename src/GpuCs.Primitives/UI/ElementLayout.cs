@@ -167,21 +167,16 @@ internal sealed class ElementLayout
         }
         // Content along a scroll axis scrolls instead of sizing the container, unless the container has a max
         // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog or
-        // a popup fits its content too: placing it in the window bounds it. So does a scroller that shrinks along its
-        // parent's line, as CSS's flex: its content's size until the line runs out of room, then less.
-        bool shrinksAcross = false, shrinksDown = false;
-        if (layout.Shrink && layout.Grow <= 0 && node.Parent >= 0)
-        {
-            bool parentIsRow = _nodes[node.Parent].Layout.Direction == Axis.Row;
-            shrinksAcross = parentIsRow;
-            shrinksDown = !parentIsRow;
-        }
+        // a popup fits its content too: placing it in the window bounds it. So does a scroller that shrinks, as CSS's
+        // flex: its content's size until its parent's line runs out of room, then less, and across the line its
+        // content's size too, which a line of a fixed size bounds by stretching it (a list beside a label in a row).
+        bool shrinks = layout.Shrink && layout.Grow <= 0 && node.Parent >= 0;
 
         // A max, in pixels or as a share of the parent, bounds a scroller, which is then its content's size up to it.
         if ((layout.Scroll & ScrollMode.Horizontal) != 0
             && layout.MaxWidth <= 0
             && layout.MaxWidthOfParent <= 0
-            && !shrinksAcross)
+            && !shrinks)
         {
             contentW = 0;
         }
@@ -191,7 +186,7 @@ internal sealed class ElementLayout
             && layout.MaxHeight <= 0
             && layout.MaxHeightOfParent <= 0
             && !node.Overlay
-            && !shrinksDown
+            && !shrinks
             && node.Field == null)
         {
             contentH = 0;

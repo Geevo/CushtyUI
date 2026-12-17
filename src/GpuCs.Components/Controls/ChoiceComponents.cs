@@ -260,6 +260,10 @@ public static partial class UiComponents
         return row;
     }
 
+    /// <summary>
+    /// A list the user picks one row of, its rows <see cref="ListItemCore{TMsg}"/>: one Tab stop, Up and Down moving
+    /// the selection. Given no height it fits its rows; given one they don't fit, it scrolls.
+    /// </summary>
     private static Element<TMsg> ListBoxCore<TMsg>(
         Ui<TMsg> ui,
         [CallerFilePath] string callerFile = "",
@@ -269,6 +273,7 @@ public static partial class UiComponents
         return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Column)
             .Gap(2)
+            .Scroll().Shrink()
             .Role(Role.ListBox)
             .RovingFocus(Roving.Options);
     }
