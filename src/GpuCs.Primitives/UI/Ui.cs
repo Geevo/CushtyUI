@@ -1616,6 +1616,29 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return index;
     }
 
+    /// <summary>
+    /// How many containers a page may have inside one another. Laying out and the rest go down a page a call a level,
+    /// and past about 560 that overflows a thread's 1 MB stack, which ends the app with nothing to say where.
+    /// </summary>
+    internal const int MaxNesting = 400;
+
+    private InvalidOperationException TooDeep(int index)
+    {
+        // A control's own parts have no line: that of the control.
+        string? file = Items[index].SourceFile;
+        int line = Items[index].SourceLine;
+        for (int above = _depth - 1; file == null && above > 0; above--)
+        {
+            file = Items[_stack[above]].SourceFile;
+            line = Items[_stack[above]].SourceLine;
+        }
+
+        string at = file != null ? $" at {ElementInspection.ShortPath(file)}:{line}" : "";
+        return new InvalidOperationException(
+            $"The container{at} is inside {MaxNesting} others, as many as a page may have: is a part of the page "
+            + "describing itself?");
+    }
+
     // The line the next element was described at, set by the public builder the app called. A builder the framework
     // calls inside another (Row in Button) leaves it, so the outer one's line stays and a control's parts get none.
     private string? _sourceFile;
@@ -1704,6 +1727,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
         if (!open)
         {
+            if (_depth > MaxNesting)
+            {
+                throw TooDeep(index);
+            }
+
             if (_depth == _stack.Length)
             {
                 Array.Resize(ref _stack, _stack.Length * 2);

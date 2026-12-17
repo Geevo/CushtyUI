@@ -69,9 +69,8 @@ public class LargeTreeTests
         {
             smallWide = PerElement(new Maker(21).Page(Elements / 4, 760), options, out string smallSeen);
             largeWide = PerElement(new Maker(21).Page(Elements, 760), options, out string largeSeen);
-            string shallowSeen = "", deepSeen = "";
-            smallDeep = OnBigStack(() => PerElement(Chain(500), options, out shallowSeen));
-            largeDeep = OnBigStack(() => PerElement(Chain(2000), options, out deepSeen));
+            smallDeep = PerElement(Chain(90), options, out string shallowSeen);
+            largeDeep = PerElement(Chain(360), options, out string deepSeen);
             seen = $"{smallSeen}\n{largeSeen}\n{shallowSeen}\n{deepSeen}";
             TestContext.Current?.OutputWriter.WriteLine(seen);
             if (largeWide / smallWide < 2.5 && largeDeep / smallDeep < 2.5)
@@ -86,37 +85,7 @@ public class LargeTreeTests
         await Assert.That(largeDeep / smallDeep).IsLessThan(2.5).Because(seen);
     }
 
-    // A thread's stack is 8 MB on Linux and 1 MB on Windows, which 2,000 levels of Reconcile overflow: the chains run
-    // on a thread of their own, as the desktop host runs a Windows app's loop on one with 16 MB.
-    private static T OnBigStack<T>(Func<T> work)
-    {
-        T result = default!;
-        Exception? failed = null;
-        var thread = new Thread(
-            () =>
-            {
-                try
-                {
-                    result = work();
-                }
-                catch (Exception error)
-                {
-                    failed = error;
-                }
-            },
-            64 * 1024 * 1024);
-        thread.Start();
-        thread.Join();
-        if (failed != null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
-        }
-
-        return result;
-    }
-
-    // Columns and rows each inside the one before, down to a word: an app's own Render recurses as deep, and a
-    // control's call takes its stack too, so a few thousand levels is past what an app can describe.
+    // Columns and rows each inside the one before, down to a word, near as deep as a page may go (NestingTests).
     private static Node Chain(int levels)
     {
         var root = new Node { Id = 1, Kind = NodeKind.Column };

@@ -88,15 +88,7 @@ public static class ElementChecks
         }
 
         var walk = new Walk(tree, problems, rootInfo.Bounds);
-        walk.Visit(
-            rootInfo,
-            clip: -1,
-            clipBounds: rootInfo.Bounds,
-            visible: rootInfo.Bounds,
-            background: tree.InspectBackground,
-            background2: tree.InspectBackground,
-            opacity: 1,
-            reported: false);
+        walk.Visit(rootInfo.Id, rootInfo.Bounds, tree.InspectBackground);
         walk.SmallTargets();
         if (hitTest != null)
         {
@@ -343,18 +335,41 @@ public static class ElementChecks
             return MathF.Sqrt((dx * dx) + (dy * dy));
         }
 
-        // background2 is what's behind at the far end of a gradient (else the same as background): text over a gradient
-        // has to read against both ends.
-        public void Visit(
-            in ElementInfo element,
-            int clip,
-            RectF clipBounds,
-            RectF visible,
-            ColorF background,
-            ColorF background2,
-            float opacity,
-            bool reported)
+        // What an element is in. Background2 is what's behind at the far end of a gradient (else the same as
+        // Background): text over a gradient has to read against both ends. Reported: something it's in is cut off.
+        private readonly record struct Surroundings(
+            int Element,
+            int Clip,
+            RectF ClipBounds,
+            RectF Visible,
+            ColorF Background,
+            ColorF Background2,
+            float Opacity,
+            bool Reported);
+
+        // The elements still to look at, the next one last: a list and not a call a level, as a level takes 7 KB of
+        // stack and a page may have hundreds.
+        private readonly List<Surroundings> _left = [];
+
+        /// <summary>Looks at an element and everything in it, in the order they're described.</summary>
+        public void Visit(int root, RectF visible, ColorF background)
         {
+            _left.Add(new Surroundings(root, -1, visible, visible, background, background, 1, false));
+            while (_left.Count > 0)
+            {
+                Surroundings next = _left[^1];
+                _left.RemoveAt(_left.Count - 1);
+                if (tree.TryInspect(next.Element, out ElementInfo element))
+                {
+                    VisitOne(element, next);
+                }
+            }
+        }
+
+        private void VisitOne(in ElementInfo element, in Surroundings around)
+        {
+            (_, int clip, RectF clipBounds, RectF visible, ColorF background, ColorF background2, float opacity,
+                bool reported) = around;
             opacity *= element.Paint.Opacity;
             if (opacity <= 0.01f || element.Bounds.Width <= 0 || element.Bounds.Height <= 0)
             {
@@ -533,6 +548,7 @@ public static class ElementChecks
             int childClip = clips ? element.Id : clip;
             RectF childBounds = clips ? Intersect(clipBounds, element.Bounds) : clipBounds;
             bool scrolls = (element.Flags & ElementFlags.Scrolls) != 0;
+            int first = _left.Count;
             for (int childId = tree.InspectFirstChild(element.Id);
                 childId >= 0;
                 childId = tree.InspectNextSibling(childId))
@@ -552,8 +568,11 @@ public static class ElementChecks
                 ScrollMode axes = element.Layout.Scroll | element.Layout.ScrollsItself;
                 RectF childClipBounds = scrolls ? ScrollingClip(axes, childBounds) : childBounds;
                 RectF childVisible = clips ? Intersect(visible, element.Bounds) : visible;
-                Visit(child, childClip, childClipBounds, childVisible, under, under2, opacity, reported);
+                _left.Add(new Surroundings(
+                    childId, childClip, childClipBounds, childVisible, under, under2, opacity, reported));
             }
+
+            _left.Reverse(first, _left.Count - first);
         }
 
         // An element placed absolutely is drawn over the siblings before it, not only its parent: a title over a
@@ -601,6 +620,41 @@ public static class ElementChecks
     // descendants count where it doesn't clip them itself.
     private static float OverflowingContent(IElementInspector tree, in ElementInfo element, RectF box)
     {
+        float over = OwnOverflow(element, box, out bool inside);
+        int at = inside ? tree.InspectFirstChild(element.Id) : -1;
+        while (at >= 0)
+        {
+            inside = false;
+            int above = -1;
+            if (tree.TryInspect(at, out ElementInfo child))
+            {
+                over = MathF.Max(over, OwnOverflow(child, box, out inside));
+                above = child.Parent;
+            }
+
+            int next = inside ? tree.InspectFirstChild(at) : -1;
+            if (next < 0)
+            {
+                next = tree.InspectNextSibling(at);
+            }
+
+            // The last of what's in it: on to what comes after that, until it's the element's own last.
+            while (next < 0 && above >= 0 && above != element.Id)
+            {
+                next = tree.InspectNextSibling(above);
+                above = tree.TryInspect(above, out ElementInfo parent) ? parent.Parent : -1;
+            }
+
+            at = next;
+        }
+
+        return over;
+    }
+
+    // How far an element's own content reaches past the box, and whether what's inside it may too.
+    private static float OwnOverflow(in ElementInfo element, RectF box, out bool inside)
+    {
+        inside = false;
         // A popup floats over the page, not clipped by the box it was described in nor sitting in it: a menu opening
         // from a button in a card runs past the card as it should.
         if (element.Paint.Opacity <= 0.01f
@@ -613,21 +667,8 @@ public static class ElementChecks
 
         bool content = (element.Flags & (ElementFlags.Text | ElementFlags.Clickable)) != 0
             || Semantics.NeedsName(element.Role);
-        float over = content ? Over(element.Bounds, box) : 0;
-        if ((element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0)
-        {
-            return over;
-        }
-
-        for (int childId = tree.InspectFirstChild(element.Id); childId >= 0; childId = tree.InspectNextSibling(childId))
-        {
-            if (tree.TryInspect(childId, out ElementInfo child))
-            {
-                over = MathF.Max(over, OverflowingContent(tree, child, box));
-            }
-        }
-
-        return over;
+        inside = (element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) == 0;
+        return content ? Over(element.Bounds, box) : 0;
     }
 
     // What only looking at the page showed before: loops without keys, a lone item on a wrapped line, a grid cell
