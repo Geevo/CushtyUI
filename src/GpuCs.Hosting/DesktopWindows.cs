@@ -255,6 +255,12 @@ internal sealed class DesktopWindows(
         LaunchTimeline.Mark("app start");
         ui.Commit();
         render.WaitUntilReady();
+        if (!handle.IsMain && _options.LiveStats)
+        {
+            // Each window makes its own device: after the first went to software, this says where a new one is.
+            Console.WriteLine($"[gpu-cs] window \"{options.Title}\": {render.RendererDescription}");
+        }
+
         var made = new DesktopWindow
         {
             Handle = handle,
