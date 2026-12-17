@@ -155,8 +155,10 @@ public sealed unsafe partial class Win32Window
             case MessageSetCursor when (lParam & 0xFFFF) == HitClient:
                 Win32.SetCursor(CursorHandle(s_cursor));
                 return 1;
-            case MessageSystemCommand when ((uint)wParam & 0xFFF0) == KeyMenu:
-                return 0; // Alt and F10 are the app's keys, not the way into a menu bar there isn't
+            // Alt and F10 are the app's keys, not the way into a menu bar there isn't; Alt+Space opens the window's
+            // system menu.
+            case MessageSystemCommand when ((uint)wParam & 0xFFF0) == KeyMenu && lParam != ' ':
+                return 0;
             case MessagePresentationChanged:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.PresentationChanged, WindowId = Id });
                 return 0;
@@ -325,6 +327,7 @@ public sealed unsafe partial class Win32Window
         }
 
         s_theme = theme;
+        Win32DarkMenus.ThemeChanged();
         foreach (Win32Window open in OpenWindows.Values)
         {
             open.UseDarkTitleBar();

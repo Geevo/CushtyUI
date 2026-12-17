@@ -6,6 +6,15 @@ namespace GpuCs.Platform.Win32;
 // The parts of user32, kernel32, imm32, shell32, dwmapi and advapi32 the window calls, as winuser.h and the others lay
 // them out. Every signature is blittable, so LibraryImport makes no marshalling stubs: NativeAOT-safe.
 
+// WINDOWCOMPOSITIONATTRIBDATA: user32's undocumented per-window attribute, here the dark colours of its menus.
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct CompositionAttribute
+{
+    public int Attribute;
+    public void* Data;
+    public nuint Size;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativePoint
 {
@@ -371,6 +380,12 @@ internal static unsafe partial class Win32
     [LibraryImport("shell32.dll")]
     public static partial nint ShellExecuteW(
         nint window, char* operation, char* file, char* parameters, char* directory, int show);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetProcAddress(nint module, nint ordinal);
+
+    [LibraryImport("user32.dll")]
+    public static partial int SetWindowCompositionAttribute(nint window, CompositionAttribute* data);
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint window, uint attribute, void* value, uint size);

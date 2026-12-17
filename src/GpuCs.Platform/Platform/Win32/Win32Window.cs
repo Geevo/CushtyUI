@@ -133,6 +133,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
 
         OpenWindows[_hwnd] = this;
         Place(placement, style);
+        Win32DarkMenus.Allow(_hwnd);
         UseDarkTitleBar();
         Win32.RegisterTouchWindow(_hwnd, 0);
         Win32.ImmAssociateContextEx(_hwnd, 0, 0); // no IME until a field takes text (StartTextInput)
@@ -493,11 +494,13 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
         return light == 0 ? UI.SystemTheme.Dark : UI.SystemTheme.Light;
     }
 
-    // A system frame's title bar dark while the system is: DWM draws it light otherwise.
+    // A system frame's title bar dark while the system is, and the menus Windows draws for the window (its system
+    // menu): DWM and uxtheme draw them light otherwise.
     private void UseDarkTitleBar()
     {
         int dark = s_theme == UI.SystemTheme.Dark ? 1 : 0;
         Win32.DwmSetWindowAttribute(_hwnd, ImmersiveDarkMode, &dark, sizeof(int));
+        Win32DarkMenus.UseColours(_hwnd, dark == 1);
     }
 
     /// <inheritdoc/>
