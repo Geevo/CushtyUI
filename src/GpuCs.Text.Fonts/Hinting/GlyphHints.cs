@@ -17,32 +17,10 @@ internal static class HintDirection
     public const sbyte Down = -2;
 
     /// <summary>
-    /// The direction of each quarter Compute finds a vector in, by (dy >= dx) * 2 + (dy >= -dx), then None four
-    /// times, for a vector in any quarter that is too near the diagonal.
+    /// The direction of each quarter ComputeDirections finds a vector in, by (dy >= dx) * 2 + (dy >= -dx), then
+    /// None four times, for a vector in any quarter that is too near the diagonal.
     /// </summary>
-    private static ReadOnlySpan<sbyte> QuarterDirections => [Down, Right, Left, Up, None, None, None, None];
-
-    /// <summary>
-    /// af_direction_compute: the direction of (dx, dy) where its long arm is over 14 times its short.
-    /// </summary>
-    /// <remarks>
-    /// FreeType branches to the quarter the vector is in and takes its arms from it; the quarter is looked up here
-    /// and the arms are the greater and the lesser of |dx| and |dy|, which they are in each quarter, so nothing
-    /// branches on which way an outline turns. Each comparison is a 0 or a 1 put together by shifts, which compile
-    /// to set instructions where a 2 or a choice between two directions compiled to branches. The vector is a
-    /// difference of font units, which are shorts, so it and 14 times an arm fit in an int; its arms' lengths,
-    /// <paramref name="lengthX"/> and <paramref name="lengthY"/>, are the caller's already.
-    /// </remarks>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static sbyte Compute(int deltaX, int deltaY, int lengthX, int lengthY)
-    {
-        int aboveDiagonal = deltaY >= deltaX ? 1 : 0;
-        int aboveAntidiagonal = deltaY >= -deltaX ? 1 : 0;
-        FixedMath.Order(lengthX, lengthY, out int longArm, out int shortArm);
-        int none = longArm <= 14 * shortArm ? 1 : 0;
-        // The index is under 8 already; the mask says so to the compiler, which leaves out the bounds check.
-        return QuarterDirections[((none << 2) | (aboveDiagonal << 1) | aboveAntidiagonal) & 7];
-    }
+    public static ReadOnlySpan<sbyte> QuarterDirections => [Down, Right, Left, Up, None, None, None, None];
 }
 
 /// <summary>AF_PointRec: a point of the outline being hinted. Next and Prev index the contour's points.</summary>
@@ -169,7 +147,6 @@ internal sealed class AxisHints
     }
 
     /// <summary>af_axis_hints_new_segment: the index of a new segment, its fields left as they were.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int NewSegment()
     {
         if (SegmentCount >= Segments.Length)
@@ -240,7 +217,6 @@ internal sealed class AxisHints
     /// The loads and stores stay inside the two edges, each a whole element of the array: a HintEdge is 64 bytes,
     /// and where it isn't the copy is a plain assignment, chosen when the method is compiled.
     /// </remarks>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void CopyEdge(ref HintEdge from, ref HintEdge to)
     {
         if (Unsafe.SizeOf<HintEdge>() != 4 * Vector128<byte>.Count)
@@ -515,7 +491,19 @@ internal sealed class GlyphHints
                 long forward = next - current;
                 currentPoint.ScratchU = forward;
                 nextPoint.ScratchV = -forward;
-                sbyte outDirection = HintDirection.Compute(outX, outY, lengthX, lengthY);
+                // af_direction_compute: the vector's quarter is looked up from two comparisons, and it has no
+                // direction where its long arm is not over 14 times its short. Each comparison is a 0 or a 1 put
+                // together by shifts, and the long and short arm are taken by a mask of the sign of their
+                // difference, so nothing branches on which way the outline turns; the index's mask says it is
+                // under 8, which leaves out the bounds check.
+                int aboveDiagonal = outY >= outX ? 1 : 0;
+                int aboveAntidiagonal = outY >= -outX ? 1 : 0;
+                int swap = (lengthX - lengthY) & ((lengthX - lengthY) >> 31);
+                int longArm = lengthX - swap;
+                int shortArm = lengthY + swap;
+                int none = longArm <= 14 * shortArm ? 1 : 0;
+                int quarter = ((none << 2) | (aboveDiagonal << 1) | aboveAntidiagonal) & 7;
+                sbyte outDirection = HintDirection.QuarterDirections[quarter];
                 currentPoint.OutDir = outDirection;
                 for (current = currentPoint.Next; current != next; current = currentPoint.Next)
                 {
@@ -585,11 +573,28 @@ internal sealed class GlyphHints
                 {
                     int nextU = point + (int)current.ScratchU;
                     int previousV = point + (int)current.ScratchV;
-                    if (FixedMath.CornerIsFlat(
-                        current.Fx - points[previousV].Fx,
-                        current.Fy - points[previousV].Fy,
-                        points[nextU].Fx - current.Fx,
-                        points[nextU].Fy - current.Fy))
+                    // ft_corner_is_flat: whether the in and out vectors make a nearly straight line. Each length
+                    // is FT_HYPOT, alpha max plus beta min with alpha 1 and beta 3/8. The greater and lesser arm are
+                    // taken by a mask of the sign of their difference, as a branch here mispredicts, and inside this
+                    // loop the compiler makes Math.Max and Math.Min branches.
+                    long inX = current.Fx - points[previousV].Fx;
+                    long inY = current.Fy - points[previousV].Fy;
+                    long outX = points[nextU].Fx - current.Fx;
+                    long outY = points[nextU].Fy - current.Fy;
+                    long inArmX = FixedMath.Abs(inX);
+                    long inArmY = FixedMath.Abs(inY);
+                    long outArmX = FixedMath.Abs(outX);
+                    long outArmY = FixedMath.Abs(outY);
+                    long sumArmX = FixedMath.Abs(inX + outX);
+                    long sumArmY = FixedMath.Abs(inY + outY);
+                    long inSwap = (inArmX - inArmY) & ((inArmX - inArmY) >> 63);
+                    long outSwap = (outArmX - outArmY) & ((outArmX - outArmY) >> 63);
+                    long sumSwap = (sumArmX - sumArmY) & ((sumArmX - sumArmY) >> 63);
+                    long lengthIn = inArmX - inSwap + ((3 * (inArmY + inSwap)) >> 3);
+                    long lengthOut = outArmX - outSwap + ((3 * (outArmY + outSwap)) >> 3);
+                    long lengthSum = sumArmX - sumSwap + ((3 * (sumArmY + sumSwap)) >> 3);
+                    bool flat = lengthIn + lengthOut - lengthSum < (lengthSum >> 4);
+                    if (flat)
                     {
                         long forward = nextU - previousV;
                         points[previousV].ScratchU = forward;
@@ -766,7 +771,6 @@ internal sealed class GlyphHints
         }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static long PlaceStrongPoint(Span<HintEdge> edges, long position, long original)
     {
         long unscaled = position;

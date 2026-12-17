@@ -237,23 +237,19 @@ internal sealed partial class LatinMetrics
         public int MinOnCoord;
         public int MaxOnCoord;
 
-        public static SegmentBounds Empty
+        public static readonly SegmentBounds Empty = new()
         {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => new()
-            {
-                MinPos = 32000,
-                MaxPos = -32000,
-                MinCoord = 32000,
-                MaxCoord = -32000,
-                MinOnCoord = 32000,
-                MaxOnCoord = -32000,
-            };
-        }
+            MinPos = 32000,
+            MaxPos = -32000,
+            MinCoord = 32000,
+            MaxCoord = -32000,
+            MinOnCoord = 32000,
+            MaxOnCoord = -32000,
+        };
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static HintSegment FreshSegment() => new()
+    // A segment as compute_segments starts one, copied in rather than made by a call for each.
+    private static readonly HintSegment FreshSegment = new()
     {
         Score = 32000,
         Edge = -1,
@@ -344,7 +340,7 @@ internal sealed partial class LatinMetrics
             sbyte segmentDirection = current.OutDir;
             int segment = axis.NewSegment();
             ref HintSegment started = ref axis.Segments[segment];
-            started = FreshSegment();
+            started = FreshSegment;
             started.Dir = segmentDirection;
             started.First = point;
             started.Last = point;
@@ -486,7 +482,6 @@ internal sealed partial class LatinMetrics
     }
 
     /// <summary>Sets a segment's pos, delta, roundness, coordinates and height from its bounds.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void SetPositionAndExtent(
         ref HintSegment segment,
         in SegmentBounds bounds,
@@ -800,7 +795,6 @@ internal sealed partial class LatinMetrics
     /// <paramref name="direction"/> where <paramref name="matchDirection"/>, as compute_edges' two searches look.
     /// </summary>
     /// <remarks>Inlined, so each search is compiled with or without the direction test.</remarks>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int FindEdge(AxisHints axis, long position, sbyte direction, long threshold, bool matchDirection)
     {
         ReadOnlySpan<HintEdge> edges = axis.Edges.AsSpan(0, axis.EdgeCount);

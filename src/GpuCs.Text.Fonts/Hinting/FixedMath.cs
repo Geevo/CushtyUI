@@ -2,7 +2,6 @@
 // versions (FreeType License; David Turner, Robert Wilhelm and Werner Lemberg).
 
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace GpuCs.Text.Fonts;
 
@@ -14,7 +13,6 @@ namespace GpuCs.Text.Fonts;
 internal static class FixedMath
 {
     /// <summary>FT_MulFix: value times multiplier over 65536, rounded half away from zero.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static long MulFix(long value, long multiplier)
     {
         unchecked
@@ -56,7 +54,6 @@ internal static class FixedMath
     }
 
     /// <summary>FT_DivFix: value times 65536 over divisor, rounded; 0x7FFFFFFF signed where divisor is 0.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static long DivFix(long value, long divisor)
     {
         unchecked
@@ -70,7 +67,6 @@ internal static class FixedMath
         }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong MoveSign(long value, ref int sign)
     {
         unchecked
@@ -101,7 +97,6 @@ internal static class FixedMath
     /// FT_ABS: the value made positive, without Math.Abs's overflow check (the least value stays itself, as it does
     /// in C) and without a branch, which the signs of an outline's steps would mispredict.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static long Abs(long value)
     {
         long sign = value >> 63;
@@ -109,54 +104,10 @@ internal static class FixedMath
     }
 
     /// <inheritdoc cref="Abs(long)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int Abs(int value)
     {
         int sign = value >> 31;
         return unchecked((value ^ sign) - sign);
-    }
-
-    /// <summary>FT_HYPOT: the length of a vector by alpha max plus beta min, alpha 1 and beta 3/8.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static long Hypot(long x, long y)
-    {
-        Order(Abs(x), Abs(y), out long greater, out long lesser);
-        return greater + ((3 * lesser) >> 3);
-    }
-
-    /// <summary>
-    /// The greater and the lesser of two values that aren't negative, so their difference can't overflow, without
-    /// a branch: which is greater changes from one step of an outline to the next, and a branch mispredicts it.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void Order(long first, long second, out long greater, out long lesser)
-    {
-        long difference = first - second;
-        long secondIsGreater = difference >> 63;
-        greater = first - (difference & secondIsGreater);
-        lesser = second + (difference & secondIsGreater);
-    }
-
-    /// <inheritdoc cref="Order(long, long, out long, out long)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void Order(int first, int second, out int greater, out int lesser)
-    {
-        int difference = first - second;
-        int secondIsGreater = difference >> 31;
-        greater = first - (difference & secondIsGreater);
-        lesser = second + (difference & secondIsGreater);
-    }
-
-    /// <summary>ft_corner_is_flat: whether the in and out vectors make a nearly straight line.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool CornerIsFlat(long inX, long inY, long outX, long outY)
-    {
-        long sumX = inX + outX;
-        long sumY = inY + outY;
-        long lengthIn = Hypot(inX, inY);
-        long lengthOut = Hypot(outX, outY);
-        long lengthSum = Hypot(sumX, sumY);
-        return lengthIn + lengthOut - lengthSum < (lengthSum >> 4);
     }
 
     /// <summary>ft_corner_orientation: the sign of the cross product of the in and out vectors.</summary>
