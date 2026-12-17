@@ -38,6 +38,28 @@ public sealed class PathRasterizer
     /// </summary>
     public bool Rasterize(VectorPath path, float scale, out int left, out int top)
     {
+        _clipped = false;
+        return RasterizeLines(path, scale, out left, out top);
+    }
+
+    /// <summary>
+    /// The same, with nothing drawn outside <paramref name="clip"/> (in pixels): a shape much larger than the
+    /// picture it is on, as an SVG's may be, costs only the part that shows.
+    /// </summary>
+    public bool Rasterize(VectorPath path, float scale, RectF clip, out int left, out int top)
+    {
+        _clipped = true;
+        _clip = clip;
+        bool any = RasterizeLines(path, scale, out left, out top);
+        _clipped = false;
+        return any;
+    }
+
+    private bool _clipped;
+    private RectF _clip;
+
+    private bool RasterizeLines(VectorPath path, float scale, out int left, out int top)
+    {
         left = top = 0;
         _width = _height = 0;
         _lineCount = 0;
@@ -240,6 +262,92 @@ public sealed class PathRasterizer
         if (from.Y == to.Y)
         {
             return; // horizontal lines add no area
+        }
+
+        if (_clipped)
+        {
+            ClippedLine(from, to);
+            return;
+        }
+
+        Keep(from, to);
+    }
+
+    // A line cut to the clip's rows, and what of it lies left or right of the clip moved onto that edge: the
+    // area to its right, which is what a line adds, is then right inside the clip and nothing outside it.
+    private void ClippedLine(Vector2 from, Vector2 to)
+    {
+        float top = _clip.Y, bottom = _clip.Bottom;
+        if (MathF.Max(from.Y, to.Y) <= top || MathF.Min(from.Y, to.Y) >= bottom)
+        {
+            return;
+        }
+
+        Vector2 direction = to - from;
+        from = AtRow(from, direction, Math.Clamp(from.Y, top, bottom));
+        to = AtRow(to, direction, Math.Clamp(to.Y, top, bottom));
+
+        // Up to three pieces: where the line crosses the clip's left and right edges.
+        Span<float> cuts = [0, 1, 1, 1];
+        int pieces = 1;
+        float run = to.X - from.X;
+        if (run != 0)
+        {
+            float atLeft = (_clip.X - from.X) / run, atRight = (_clip.Right - from.X) / run;
+            float first = MathF.Min(atLeft, atRight), second = MathF.Max(atLeft, atRight);
+            if (first > 0 && first < 1)
+            {
+                cuts[pieces++] = first;
+            }
+
+            if (second > 0 && second < 1)
+            {
+                cuts[pieces++] = second;
+            }
+
+            cuts[pieces] = 1;
+        }
+
+        Vector2 start = from;
+        for (int piece = 1; piece <= pieces; piece++)
+        {
+            Vector2 end = piece == pieces ? to : Vector2.Lerp(from, to, cuts[piece]);
+            float middle = (start.X + end.X) * 0.5f;
+            if (middle < _clip.X)
+            {
+                Keep(new Vector2(_clip.X, start.Y), new Vector2(_clip.X, end.Y));
+            }
+            else if (middle > _clip.Right)
+            {
+                Keep(new Vector2(_clip.Right, start.Y), new Vector2(_clip.Right, end.Y));
+            }
+            else
+            {
+                Keep(
+                    new Vector2(Math.Clamp(start.X, _clip.X, _clip.Right), start.Y),
+                    new Vector2(Math.Clamp(end.X, _clip.X, _clip.Right), end.Y));
+            }
+
+            start = end;
+        }
+    }
+
+    // The point of the line through a point at a row.
+    private static Vector2 AtRow(Vector2 point, Vector2 direction, float row)
+    {
+        if (point.Y == row)
+        {
+            return point;
+        }
+
+        return new Vector2(point.X + (direction.X * (row - point.Y) / direction.Y), row);
+    }
+
+    private void Keep(Vector2 from, Vector2 to)
+    {
+        if (from.Y == to.Y)
+        {
+            return;
         }
 
         if (2 * _lineCount + 2 > _lines.Length)
