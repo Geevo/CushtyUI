@@ -44,14 +44,17 @@ public sealed class TextEditor(int capacity = 64)
         public bool Typing;                         // may absorb the next keystroke (coalescing)
         public bool Deleting;                       // a run of Backspace/Delete
     }
-    private Edit[] _edits = new Edit[32];
+    private Edit[] _edits = []; // made by the first edit: most fields of a form are never typed in
     private int _editCount, _undone;                // edits [0, _editCount - _undone) are applied
-    private char[] _undoChars = new char[256];
+    private char[] _undoChars = [];
     private int _undoTop;
     private bool _coalesce;                         // cleared by anything that isn't continued typing
 
     /// <summary>Undo steps kept; the oldest are forgotten beyond this.</summary>
     public const int MaxUndo = 500;
+
+    // Room for this many edits, and the characters they put in and took out, at the first one.
+    private const int FirstEdits = 32, FirstUndoChars = 256;
 
     public TextEditor(string text) : this(text.Length * 2) => SetText(text);
 
@@ -734,7 +737,7 @@ public sealed class TextEditor(int capacity = 64)
             }
             else
             {
-                Array.Resize(ref _edits, _edits.Length * 2);
+                Array.Resize(ref _edits, Math.Max(FirstEdits, _edits.Length * 2));
             }
         }
         // Make room first: compacting while the new entry is half written would copy its unwritten
@@ -776,7 +779,7 @@ public sealed class TextEditor(int capacity = 64)
         Compact();
         if (_undoTop + extra > _undoChars.Length)
         {
-            Array.Resize(ref _undoChars, Math.Max(_undoChars.Length * 2, _undoTop + extra));
+            Array.Resize(ref _undoChars, Math.Max(Math.Max(FirstUndoChars, _undoChars.Length * 2), _undoTop + extra));
         }
     }
 

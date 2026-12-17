@@ -327,4 +327,21 @@ public class TextEditorTests
         ed.SelectWord(3);
         await Assert.That(ed.SelectedText.ToString()).IsEqualTo(",");
     }
+
+    // A form has many fields nobody types in: the room for undoing is made by the first edit (3.4 KB a field).
+    [Test, NotInParallel]
+    public async Task AFieldNeverTypedInHasNoRoomForUndoing()
+    {
+        _ = new TextEditor();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var editor = new TextEditor();
+        long made = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(made).IsLessThan(700);
+
+        editor.Insert("typed");
+        await Assert.That(editor.Undo()).IsTrue();
+        await Assert.That(editor.Text.ToString()).IsEqualTo("");
+        await Assert.That(editor.Redo()).IsTrue();
+        await Assert.That(editor.Text.ToString()).IsEqualTo("typed");
+    }
 }
