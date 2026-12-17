@@ -23,7 +23,7 @@ internal static class OpenType
 
     public static ushort U16(ReadOnlySpan<byte> data, int at)
     {
-        return (ulong)(uint)at + 1 < (uint)data.Length ? (ushort)((data[at] << 8) | data[at + 1]) : (ushort)0;
+        return at >= 0 && at < data.Length - 1 ? BinaryPrimitives.ReadUInt16BigEndian(data[at..]) : (ushort)0;
     }
 
     public static short S16(ReadOnlySpan<byte> data, int at) => (short)U16(data, at);
