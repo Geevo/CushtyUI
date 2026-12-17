@@ -795,8 +795,10 @@ internal sealed class RenderLoop
             _recoveryStart = 0;
             if (_options.LiveStats)
             {
+                string where = renderer.IsSoftware ? "in software, motion reduced" : "on the GPU";
                 TraceWriter.Standard.WriteLine(
-                    $"[gpu-cs] renderer recreated; first present {milliseconds:F1} ms after the loss was seen");
+                    $"[gpu-cs] renderer recreated on {renderer.AdapterName}, {where}; first present "
+                    + $"{milliseconds:F1} ms after the loss was seen");
             }
         }
 
