@@ -72,6 +72,8 @@ internal class ComplexShaper
     {
         return KindOf(script, direction, chosenScript) switch
         {
+            ShaperKind.Arabic => ArabicShaper.Instance,
+            ShaperKind.Hebrew => HebrewShaper.Instance,
             _ => Default,
         };
     }

@@ -212,13 +212,14 @@ public partial class ShapingTests
 
         var buffer = new ShapingBuffer();
         FontFeature[] features = [new(0x6C696761, 0, 2, 5), new(0x736D6370, 1)];
-        int warm = ShapeAll(ports, buffer, features);
+        string[] texts = [.. DefaultTexts, .. JoiningAndHebrewTexts];
+        int warm = ShapeAll(ports, buffer, features, texts);
         int glyphs;
         long allocated;
         using (NoGc.Region())
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            glyphs = ShapeAll(ports, buffer, features);
+            glyphs = ShapeAll(ports, buffer, features, texts);
             allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
@@ -227,12 +228,13 @@ public partial class ShapingTests
         await Allocations.AssertNone(allocated);
     }
 
-    private static int ShapeAll(List<ShapingFont> ports, ShapingBuffer buffer, FontFeature[] features)
+    private static int ShapeAll(List<ShapingFont> ports, ShapingBuffer buffer, FontFeature[] features,
+        string[] texts)
     {
         int glyphs = 0;
         foreach (ShapingFont port in ports)
         {
-            foreach (string text in DefaultTexts)
+            foreach (string text in texts)
             {
                 buffer.Clear();
                 buffer.AddUtf16(text);

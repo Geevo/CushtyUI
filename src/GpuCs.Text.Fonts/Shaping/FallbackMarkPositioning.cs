@@ -2,8 +2,7 @@ namespace GpuCs.Text.Fonts;
 
 /// <summary>
 /// Places marks without GPOS, from the glyphs' extents and the marks' combining classes, as HarfBuzz's fallback
-/// mark positioning (Follows HarfBuzz 14.1.0's src/hb-ot-shape-fallback.cc, Old MIT License). HarfBuzz 14.1.0
-/// returns from recategorizing marks before it starts, so marks keep their modified combining classes here too.
+/// mark positioning (Follows HarfBuzz 14.1.0's src/hb-ot-shape-fallback.cc, Old MIT License).
 /// </summary>
 internal static class FallbackMarkPositioning
 {
@@ -19,6 +18,76 @@ internal static class FallbackMarkPositioning
     private const int AboveRight = 232;
     private const int DoubleBelow = 233;
     private const int DoubleAbove = 234;
+
+    /// <summary>
+    /// _hb_ot_shape_fallback_mark_position_recategorize_marks: each non-spacing mark's modified class turned into
+    /// the position it takes, for the Hebrew, Arabic, Syriac, Thai, Lao and Tibetan classes that name no position.
+    /// </summary>
+    public static void RecategorizeMarks(ShapingBuffer buffer)
+    {
+        GlyphInfo[] info = buffer.Info;
+        for (int i = 0; i < buffer.Length; i++)
+        {
+            if (info[i].GeneralCategory == GeneralCategories.NonSpacingMark)
+            {
+                int combiningClass = Recategorize(info[i].Codepoint, info[i].ModifiedCombiningClass);
+                info[i].SetModifiedCombiningClass(combiningClass);
+            }
+        }
+    }
+
+    // recategorize_combining_class; the comments name the Unicode class each modified one stands for.
+    private static int Recategorize(uint code, int combiningClass)
+    {
+        if (combiningClass >= 200)
+        {
+            return combiningClass;
+        }
+
+        if ((code & ~0xFFu) == 0x0E00)
+        {
+            if (combiningClass == 0)
+            {
+                combiningClass = code switch
+                {
+                    0x0E31 or 0x0E34 or 0x0E35 or 0x0E36 or 0x0E37 or 0x0E47 or 0x0E4C or 0x0E4D or 0x0E4E =>
+                        AboveRight,
+                    0x0EB1 or 0x0EB4 or 0x0EB5 or 0x0EB6 or 0x0EB7 or 0x0EBB or 0x0ECC or 0x0ECD => Above,
+                    0x0EBC => Below,
+                    _ => combiningClass,
+                };
+            }
+            else if (code == 0x0E3A)
+            {
+                combiningClass = BelowRight;
+            }
+        }
+
+        return combiningClass switch
+        {
+            // Hebrew: sheva to qubuts and meteg (10 to 18, 20, 22) below, rafe (23) attached above, shin dot (24)
+            // above right, sin dot and holam (25, 19) above left, varika (26) above; dagesh (21) stays.
+            22 or 15 or 16 or 17 or 23 or 18 or 19 or 20 or 21 or 24 or 25 => Below,
+            13 => AttachedAbove,
+            10 => AboveRight,
+            11 or 14 => AboveLeft,
+            26 => Above,
+
+            // Arabic and Syriac: kasratan and kasra (29, 32) below, the other harakat (27 to 36) above.
+            28 or 29 or 31 or 32 or 27 or 34 or 35 or 36 => Above,
+            30 or 33 => Below,
+
+            // Thai sara u (103) and mai (107), Lao sign u (118) and mai (122), Tibetan aa, i and u (129, 130, 132).
+            3 => BelowRight,
+            107 => AboveRight,
+            118 => Below,
+            122 => Above,
+            129 => Below,
+            132 => Above,
+            131 => Below,
+            _ => combiningClass,
+        };
+    }
 
     /// <summary>_hb_ot_shape_fallback_mark_position: each run of a base and its marks placed around the base.</summary>
     public static void Position(ShapePlan plan, ShapingFont font, ShapingBuffer buffer, bool adjustOffsets)

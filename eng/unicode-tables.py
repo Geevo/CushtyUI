@@ -350,6 +350,28 @@ def unicode_data():
     return combining, decompositions
 
 
+# HarfBuzz's hb_arabic_joining_type_t: C joins as D does; 7, X, for a character ArabicShaping.txt doesn't list.
+JOINING_TYPES = {"U": 0, "L": 1, "R": 2, "D": 3, "C": 3, "ALAPH": 4, "DALATH RISH": 5, "T": 6}
+JOINING_UNLISTED = 7
+
+
+def joining_types():
+    """Each code point's joining type as gen-arabic-table.py reads ArabicShaping.txt: the Syriac groups Alaph and
+    Dalath Rish over their type, the @missing lines left out."""
+    values = [JOINING_UNLISTED] * CODE_POINTS
+    with open(os.path.join(UCD, "ArabicShaping.txt"), encoding="utf-8") as lines:
+        for line in lines:
+            if line.startswith("#"):
+                continue
+            fields = [field.strip() for field in line.split(";")]
+            if len(fields) < 4:
+                continue
+            group = fields[3].split("#")[0].strip()
+            kind = group if group in ("ALAPH", "DALATH RISH") else fields[2]
+            values[int(fields[0], 16)] = JOINING_TYPES[kind]
+    return values
+
+
 def shaping():
     """What a shaper asks of a character beyond its script and category, as HarfBuzz's gen-ucd-table.py takes it:
     the combining class, the mirrored character and the canonical one- and two-character decompositions, Hangul
@@ -377,6 +399,8 @@ def shaping():
     write("UnicodeTables.Shaping.g.cs", f"""internal static partial class UnicodeTables
 {{
 {table("CombiningClassOf", "byte", "A code point's Canonical_Combining_Class.", combining)}
+{table("JoiningTypeOf", "byte", "A code point's joining type for the Arabic shaper, 7 where none is listed.",
+       joining_types())}
     /// <summary>The characters with a Bidi_Mirroring_Glyph, in code point order.</summary>
     internal static ReadOnlySpan<uint> Mirrored =>
     [

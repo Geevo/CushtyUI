@@ -23,6 +23,7 @@ public partial class ShapingTests
         "YuGothR.ttc", "simsun.ttc", "malgun.ttf", "seguiemj.ttf", "bahnschrift.ttf", "SegUIVar.ttf",
         "SitkaVF.ttf", "gadugi.ttf", "ebrima.ttf", "Nirmala.ttc", "LeelawUI.ttf", "mmrtext.ttf", "javatext.ttf",
         "himalaya.ttf", "ROGFonts-Regular_0.otf", "PAPYRUS.TTF", "GARA.TTF", "BKANT.TTF",
+        "DUBAI-REGULAR.TTF", "tahomabd.ttf",
     ];
 
     // Text the default shaper takes: Latin with ligatures, kerning and stacked marks, Greek, Cyrillic, CJK, the
@@ -44,6 +45,23 @@ public partial class ShapingTests
         "∑∫√∞≠≤≥ ×÷ ‰ ←→ ①②",
         "́abc ̀",
         "边0 葛\U000E0101 ‖︀ a͏́ A͏̀",
+    ];
+
+    // Text of the joining and the Hebrew shapers: letters in each form, marks and their reordering, tatweel,
+    // joiners, digits, Persian and Urdu letters, Hebrew points with meteg and the forms composed for old fonts,
+    // Syriac with its Alaph forms.
+    private static readonly string[] JoiningAndHebrewTexts =
+    [
+        "السلام عليكم ورحمة الله وبركاته",
+        "لا إله إلا الله، لأن لآلئ",
+        "مَرْحَبًا بِكُمْ فِي الْعَالَمِ ١٢٣ 456",
+        "كـتـاب ـبـ ب‍ ‌ب ب‌ب ب‍ب",
+        "فارسی گچپژ ی ک اردو ٹ ڈ ے",
+        "بّٕ بٰٔ سُّٓ لٓٔ ٱلۡ",
+        "שָׁלוֹם עוֹלָם בְּרֵאשִׁית בָּרָא",
+        "אַ֫ בְּֽ אֲָֽ בַּ֑ יִ וֹ שּׁ שׂ פּ ײַ",
+        "ܫܠܡܐ ܥܠܡܐ ܐܠܦ ܕܪ",
+        "عربي (English) «نص» 2024",
     ];
 
     private sealed record Font(string Name, byte[] Data);
@@ -156,6 +174,53 @@ public partial class ShapingTests
         Console.WriteLine($"Default shaper: {faces} faces, {differences.Compared} runs");
         differences.AssertNone();
         await Assert.That(faces).IsGreaterThan(10);
+    }
+
+    /// <summary>
+    /// Arabic, Syriac and Hebrew text on every face with the script's letters, at each size: the joining forms,
+    /// mark reordering and Hebrew compositions as HarfBuzz gives them.
+    /// </summary>
+    [Test]
+    public async Task JoiningAndHebrewScriptsShapeAsHarfBuzzDoes()
+    {
+        Oracle.Require();
+        var differences = new Differences("Arabic and Hebrew text, the port against HarfBuzz", shown: 40);
+        var buffer = new ShapingBuffer();
+        int faces = 0;
+        foreach (Font font in AllFonts.Value)
+        {
+            int count = FontFile.CountFaces(font.Data);
+            for (int index = 0; index < count; index++)
+            {
+                FontFace? face = FontFace.Open(font.Data, index, out _);
+                if (face == null || (face.GlyphIndex(0x0627) == 0 && face.GlyphIndex(0x05D0) == 0))
+                {
+                    continue;
+                }
+
+                faces++;
+                var port = new ShapingFont(face);
+                using var oracle = new HarfBuzz(font.Data, index);
+                foreach (Size size in Sizes)
+                {
+                    int scale = size.Scale == 0 ? port.UnitsPerEm : size.Scale;
+                    port.SetScale(scale, scale);
+                    port.XPpem = size.Ppem;
+                    port.YPpem = size.Ppem;
+                    oracle.SetScale(scale);
+                    oracle.SetPpem(size.Ppem);
+                    for (int text = 0; text < JoiningAndHebrewTexts.Length; text++)
+                    {
+                        string input = $"{font.Name}#{index} at {scale}/{size.Ppem}, text {text}";
+                        CompareText(differences, input, port, buffer, oracle, JoiningAndHebrewTexts[text]);
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine($"Joining and Hebrew shapers: {faces} faces, {differences.Compared} runs");
+        differences.AssertNone();
+        await Assert.That(faces).IsGreaterThan(4);
     }
 
     /// <summary>
@@ -314,7 +379,8 @@ public partial class ShapingTests
             var key = new ShapePlanKey(buffer.Direction, buffer.Script, buffer.Language, port.SubstitutionVariations,
                 port.PositioningVariations);
             ShapePlan plan = port.Plan(key, features);
-            if (plan.WantedShaper != plan.Shaper.Kind || !ShapingBuffer.IsHorizontal(buffer.Direction))
+            if (plan.WantedShaper != plan.Shaper.Kind || !ShapingBuffer.IsHorizontal(buffer.Direction) ||
+                ArabicShaper.WantsFallback(plan))
             {
                 return false;
             }

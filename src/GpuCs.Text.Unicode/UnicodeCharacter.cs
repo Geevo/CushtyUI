@@ -45,6 +45,15 @@ public static class UnicodeCharacter
         return UnicodeTables.Category(codePoint);
     }
 
+    /// <summary>
+    /// A code point's joining type as HarfBuzz's Arabic shaper numbers it: U 0, L 1, R 2, D and C 3, the Syriac
+    /// groups Alaph 4 and Dalath Rish 5, T 6, and 7 where ArabicShaping.txt lists none.
+    /// </summary>
+    public static byte JoiningType(uint codePoint)
+    {
+        return UnicodeTables.JoiningTypeOf(codePoint);
+    }
+
     /// <summary>A code point's Canonical_Combining_Class, 0 for a starter.</summary>
     public static byte CombiningClass(uint codePoint)
     {

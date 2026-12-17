@@ -416,6 +416,7 @@ internal sealed class ShapePlan
         public PlanBuilder(ShapingFont font, in ShapePlanKey key)
         {
             _font = font;
+            Script = key.Script;
             _tables = [font.Substitution, font.Positioning];
             Span<uint> scriptTags = stackalloc uint[3];
             int scriptCount = ScriptTags(key.Script, scriptTags);
@@ -429,6 +430,9 @@ internal sealed class ShapePlan
         }
 
         public ComplexShaper Shaper { get; set; } = ComplexShaper.Default;
+
+        /// <summary>The script the plan is made for, props.script.</summary>
+        public uint Script { get; }
 
         public ShaperKind WantedShaper { get; set; }
 

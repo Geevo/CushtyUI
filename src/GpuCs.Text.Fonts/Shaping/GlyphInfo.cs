@@ -210,6 +210,21 @@ internal static class ScratchFlags
     public const uint Shaper1 = 0x02000000;
 }
 
+/// <summary>
+/// The modified combining classes HarfBuzz gives Hebrew points, sorted as they are drawn, and two it gives
+/// reordered Arabic marks: HB_MODIFIED_COMBINING_CLASS_CCC*.
+/// </summary>
+internal static class ModifiedCombiningClasses
+{
+    public const int Ccc10 = 22;
+    public const int Ccc14 = 23;
+    public const int Ccc17 = 20;
+    public const int Ccc18 = 21;
+    public const int Ccc22 = 25;
+    public const int Ccc26 = 26;
+    public const int Below = 220;
+}
+
 /// <summary>Unicode's general categories numbered as HarfBuzz numbers them, hb_unicode_general_category_t.</summary>
 internal static class GeneralCategories
 {

@@ -56,6 +56,10 @@ public static class TextShaper
         RotateCharacters(plan, font, buffer, targetDirection, data);
         Normalizer.Normalize(plan, buffer, font);
         SetupMasks(plan, buffer, font, features);
+        if (plan.FallbackMarkPositioning)
+        {
+            FallbackMarkPositioning.RecategorizeMarks(buffer);
+        }
 
         MapGlyphs(buffer);
 
