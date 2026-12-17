@@ -56,13 +56,14 @@ public partial class FontTableTests
     ];
 
     // Windows' own, in C:\Windows\Fonts, of the same kinds: Latin faces of several designs, symbols and icons,
-    // scripts from Indic to Tibetan, Myanmar and Thai, CJK collections, a colour font and a variable one.
+    // scripts from Indic to Tibetan, Myanmar and Thai, CJK collections, a colour font, a variable one, and the one
+    // OTTO font a Windows install may have.
     private static readonly string[] WindowsFonts =
     [
         "arial.ttf", "times.ttf", "cour.ttf", "segoeui.ttf", "calibri.ttf", "cambria.ttc", "consola.ttf",
         "georgia.ttf", "tahoma.ttf", "verdana.ttf", "seguisym.ttf", "SegoeIcons.ttf", "Nirmala.ttc", "ebrima.ttf",
         "gadugi.ttf", "himalaya.ttf", "mmrtext.ttf", "LeelawUI.ttf", "javatext.ttf", "malgun.ttf", "YuGothR.ttc",
-        "msyh.ttc", "simsun.ttc", "seguiemj.ttf", "bahnschrift.ttf",
+        "msyh.ttc", "simsun.ttc", "seguiemj.ttf", "bahnschrift.ttf", "ROGFonts-Regular_0.otf",
     ];
 
     private sealed record Font(string Name, byte[] Data);
@@ -650,7 +651,7 @@ public partial class FontTableTests
     }
 
     // Small fonts, damaged below: the tests' Hebrew, a variable font read at its default, and colour bitmap fonts
-    // and, where it is installed, Droid Sans Armenian.
+    // and, where they are installed, Droid Sans Armenian and an OTTO font of each system's.
     private static List<(string Name, byte[] Data)> DamageSeeds()
     {
         List<(string, byte[])> seeds =
@@ -658,10 +659,18 @@ public partial class FontTableTests
             ("NotoSansHebrew.ttf", OwnFont("NotoSansHebrew.ttf")),
             ("CbdtTest.ttf", OwnFont("CbdtTest.ttf")),
         ];
-        string armenian = "/usr/share/fonts/google-droid-sans-fonts/DroidSansArmenian.ttf";
-        if (File.Exists(armenian))
+        string[] installed =
+        [
+            "/usr/share/fonts/google-droid-sans-fonts/DroidSansArmenian.ttf",
+            "/usr/share/fonts/aajohan-comfortaa-fonts/Comfortaa-Regular.otf",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "ROGFonts-Regular_0.otf"),
+        ];
+        foreach (string path in installed)
         {
-            seeds.Add(("DroidSansArmenian.ttf", File.ReadAllBytes(armenian)));
+            if (File.Exists(path))
+            {
+                seeds.Add((Path.GetFileName(path), File.ReadAllBytes(path)));
+            }
         }
 
         return seeds;

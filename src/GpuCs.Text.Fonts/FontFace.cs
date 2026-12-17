@@ -1,3 +1,4 @@
+using GpuCs.Text.Fonts.Cff;
 using GpuCs.Text.Fonts.Tables;
 
 namespace GpuCs.Text.Fonts;
@@ -28,6 +29,7 @@ public sealed class FontFace
     private readonly int _selectors;
     private readonly HarfBuzzMetrics _harfBuzz;
     private readonly VariationTables _variationTables;
+    private readonly CffFont? _cff;
     private FaceVariations? _variations;
 
     private FontFace(ReadOnlyMemory<byte> file, in FaceData data)
@@ -40,6 +42,8 @@ public sealed class FontFace
         _selectors = FindSelectors(data.Maps);
         _harfBuzz = data.HarfBuzz;
         _variationTables = data.Variations;
+        _cff = data.Cff;
+        _variations = data.FaceVariations;
         GlyphCount = data.GlyphCount;
         UnitsPerEm = data.UnitsPerEm;
         XMin = data.XMin;
@@ -301,7 +305,7 @@ public sealed class FontFace
     public FontError LoadGlyph(uint glyph, FontGlyphOutline outline)
     {
         ArgumentNullException.ThrowIfNull(outline);
-        if (OutlineFormat != FontOutlineFormat.TrueType)
+        if (_cff is not null)
         {
             outline.Clear();
             return FontError.NotSupported;
@@ -432,6 +436,18 @@ public sealed class FontFace
             return FontError.UnknownFileFormat;
         }
 
+        if (!trueType && !directory.Has(SfntTag.Head))
+        {
+            error = LoadPureCff(file, directory, ref data);
+            if (error != FontError.None)
+            {
+                return error;
+            }
+
+            data.HarfBuzz = HarfBuzzMetrics.Read(file, directory);
+            return FontError.None;
+        }
+
         error = LoadFace(file, directory, ref data);
         if (error != FontError.None)
         {
@@ -440,13 +456,10 @@ public sealed class FontFace
 
         data.OutlineFormat = trueType ? FontOutlineFormat.TrueType : FontOutlineFormat.Cff;
         data.HarfBuzz = HarfBuzzMetrics.Read(file, directory);
-        if (trueType)
+        error = trueType ? LoadTrueType(file, directory, ref data) : LoadCff(file, directory, ref data);
+        if (error != FontError.None)
         {
-            error = LoadTrueType(file, directory, ref data);
-            if (error != FontError.None)
-            {
-                return error;
-            }
+            return error;
         }
 
         // FT_Open_Face's own checks of a scalable face.
@@ -494,6 +507,90 @@ public sealed class FontFace
             data.FaceFlags &= ~FontFaceFlags.Scalable;
         }
 
+        return FontError.None;
+    }
+
+    // cff_face_init past sfnt_load_face: the CFF or CFF2 table, whose charstrings give the glyph count, and the
+    // default named instance of a variable face, which FreeType sets as it opens one and which fails where fvar
+    // can't be read.
+    private static FontError LoadCff(ReadOnlySpan<byte> file, SfntDirectory directory, ref FaceData data)
+    {
+        FontError error = CffFont.Load(file, directory, data.UnitsPerEm, false, out CffFont? cff);
+        if (error != FontError.None || cff is null)
+        {
+            return error;
+        }
+
+        data.Cff = cff;
+        data.GlyphCount = (int)cff.GlyphCount;
+
+        // CID-keyed and CFF2 fonts have no glyph names; the others have them in their charset.
+        if (!cff.IsCidKeyed && !cff.IsCff2)
+        {
+            data.FaceFlags |= FontFaceFlags.GlyphNames;
+        }
+
+        if ((data.FaceFlags & FontFaceFlags.MultipleMasters) != 0)
+        {
+            error = FaceVariations.Create(file, data.Variations, out data.FaceVariations);
+        }
+
+        return error;
+    }
+
+    // cff_face_init's pure CFF path, which FreeType takes for an OTTO file without head: no sfnt table is read but
+    // cmap, whose maps FreeType doesn't build there, and the face's metrics and flags come from the Top DICT. The
+    // port doesn't read the names FreeType makes from the CFF's strings, nor the character map it makes of the
+    // glyph names, so it gives none, and no bold flag from the DICT's weight; only a damaged font goes this way.
+    private static FontError LoadPureCff(ReadOnlySpan<byte> file, SfntDirectory directory, ref FaceData data)
+    {
+        FontError error = CffFont.Load(file, directory, 0, true, out CffFont? cff);
+        if (error != FontError.None || cff is null)
+        {
+            return error;
+        }
+
+        CffFontDict dict = cff.TopFont.FontDict;
+        data.Cff = cff;
+        data.Maps = [];
+        data.OutlineFormat = FontOutlineFormat.Cff;
+        data.GlyphCount = cff.CidGlyphs is null ? (int)cff.GlyphCount : cff.CidGlyphs.Length;
+        data.XMin = (int)(dict.BoxXMin >> 16);
+        data.YMin = (int)(dict.BoxYMin >> 16);
+        data.XMax = (int)((dict.BoxXMax + 0xFFFF) >> 16);
+        data.YMax = (int)((dict.BoxYMax + 0xFFFF) >> 16);
+        data.UnitsPerEm = (ushort)dict.UnitsPerEm;
+        data.Ascender = (short)data.YMax;
+        data.Descender = (short)data.YMin;
+        data.Height = (short)(data.UnitsPerEm * 12 / 10);
+        if (data.Height < data.Ascender - data.Descender)
+        {
+            data.Height = (short)(data.Ascender - data.Descender);
+        }
+
+        data.UnderlinePosition = dict.UnderlinePosition;
+        data.UnderlineThickness = dict.UnderlineThickness;
+        FontFaceFlags flags = FontFaceFlags.Scalable | FontFaceFlags.Horizontal | FontFaceFlags.Sfnt;
+        if (dict.IsFixedPitch)
+        {
+            flags |= FontFaceFlags.FixedWidth;
+        }
+
+        if (!cff.IsCidKeyed && !cff.IsCff2)
+        {
+            flags |= FontFaceFlags.GlyphNames;
+        }
+
+        data.FaceFlags = flags;
+        data.StyleFlags = dict.ItalicAngle != 0 ? FontStyleFlags.Italic : 0;
+
+        // FT_Open_Face's own checks of a scalable face.
+        if (data.Height < 0)
+        {
+            data.Height = (short)-data.Height;
+        }
+
+        data.MaxAdvanceHeight = (short)data.Height;
         return FontError.None;
     }
 
@@ -811,6 +908,8 @@ public sealed class FontFace
         public CharacterMap[] Maps;
         public HarfBuzzMetrics HarfBuzz;
         public VariationTables Variations;
+        public FaceVariations? FaceVariations;
+        public CffFont? Cff;
         public short IndexToLocFormat;
         public int GlyphCount;
         public int UnitsPerEm;
