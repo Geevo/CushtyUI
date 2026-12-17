@@ -564,110 +564,8 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             depth++;
         }
 
-        ElementFlags flags = ElementFlags.None;
-        if (node.HasText)
-        {
-            flags |= ElementFlags.Text;
-        }
-
-        if (node.SentPathId != 0)
-        {
-            flags |= ElementFlags.Icon;
-        }
-
-        if (node.HasClick)
-        {
-            flags |= ElementFlags.Clickable;
-        }
-
-        // What goes sideways with a scroller beside it: what runs past it scrolls into view too.
-        if (node.Layout.Scroll != ScrollMode.None
-            || node.Layout.ScrollsItself != ScrollMode.None
-            || (node.Layout.FollowsSideways && node.SentScrollFollow != 0))
-        {
-            flags |= ElementFlags.Scrolls;
-        }
-
-        if (node.Layout.Clip)
-        {
-            flags |= ElementFlags.Clips;
-        }
-
-        if (node.Virtual)
-        {
-            flags |= ElementFlags.Virtual;
-        }
-
-        if (node.Layout.StickToEnd)
-        {
-            flags |= ElementFlags.StickToEnd;
-        }
-
-        if (node.Paint.ShowOnHover)
-        {
-            flags |= ElementFlags.ShowOnHover;
-        }
-
-        if (node.AlphaGroup)
-        {
-            flags |= ElementFlags.AlphaGroup;
-        }
-
-        if (node.TransformGroup)
-        {
-            flags |= ElementFlags.TransformGroup;
-        }
-
-        if (node.Overlay)
-        {
-            flags |= ElementFlags.Popup;
-        }
-
-        if (node.Draggable)
-        {
-            flags |= ElementFlags.Draggable;
-        }
-
-        if (node.Animated)
-        {
-            flags |= ElementFlags.Animated;
-        }
-
-        if (node.Disabled)
-        {
-            flags |= ElementFlags.Disabled;
-        }
-
-        if (node.Inert)
-        {
-            flags |= ElementFlags.Inert;
-        }
-
-        if (node.Modal)
-        {
-            flags |= ElementFlags.Modal;
-        }
-
-        if (node.NoHit)
-        {
-            flags |= ElementFlags.NoHit;
-        }
-
-        if (FocusedVisualId == id + 1)
-        {
-            flags |= ElementFlags.Focused;
-        }
-
-        if (HoveredVisualId == id + 1)
-        {
-            flags |= ElementFlags.Hovered;
-        }
-
         TextLayout? layout = node.HasText ? _nodes[id].TextLayout : null;
-        if (layout is { Style.Ellipsis: true })
-        {
-            flags |= ElementFlags.Ellipsis;
-        }
+        ElementFlags flags = FlagsOf(id, ref node) | When(layout is { Style.Ellipsis: true }, ElementFlags.Ellipsis);
 
         info = new ElementInfo(
             id,
@@ -695,6 +593,36 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             node.HasExtras ? _extras[id] : default);
         return true;
     }
+
+    // What an element is and does, as the inspector shows it.
+    private ElementFlags FlagsOf(int id, ref Node node)
+    {
+        // What goes sideways with a scroller beside it: what runs past it scrolls into view too.
+        bool scrolls = node.Layout.Scroll != ScrollMode.None
+            || node.Layout.ScrollsItself != ScrollMode.None
+            || (node.Layout.FollowsSideways && node.SentScrollFollow != 0);
+        return When(node.HasText, ElementFlags.Text)
+            | When(node.SentPathId != 0, ElementFlags.Icon)
+            | When(node.HasClick, ElementFlags.Clickable)
+            | When(scrolls, ElementFlags.Scrolls)
+            | When(node.Layout.Clip, ElementFlags.Clips)
+            | When(node.Virtual, ElementFlags.Virtual)
+            | When(node.Layout.StickToEnd, ElementFlags.StickToEnd)
+            | When(node.Paint.ShowOnHover, ElementFlags.ShowOnHover)
+            | When(node.AlphaGroup, ElementFlags.AlphaGroup)
+            | When(node.TransformGroup, ElementFlags.TransformGroup)
+            | When(node.Overlay, ElementFlags.Popup)
+            | When(node.Draggable, ElementFlags.Draggable)
+            | When(node.Animated, ElementFlags.Animated)
+            | When(node.Disabled, ElementFlags.Disabled)
+            | When(node.Inert, ElementFlags.Inert)
+            | When(node.Modal, ElementFlags.Modal)
+            | When(node.NoHit, ElementFlags.NoHit)
+            | When(FocusedVisualId == id + 1, ElementFlags.Focused)
+            | When(HoveredVisualId == id + 1, ElementFlags.Hovered);
+    }
+
+    private static ElementFlags When(bool condition, ElementFlags flag) => condition ? flag : ElementFlags.None;
 
     /// <inheritdoc/>
     public void InspectActions(int id, List<ElementAction> into)

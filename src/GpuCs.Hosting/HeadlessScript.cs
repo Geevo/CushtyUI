@@ -667,85 +667,34 @@ public static partial class HeadlessScript
         return found;
     }
 
+    // What a sweep was asked for: its sizes and themes, the elements it checks or leaves out, and where its shots go.
+    private sealed record SweepRequest(
+        List<(float W, float H)> Sizes,
+        List<SystemTheme> Themes,
+        HashSet<string> Only,
+        HashSet<string> Skip,
+        string? Shots);
+
     // check at each size and theme, a shot of each when asked, then back to where it was.
     private static void Sweep(HeadlessHost root, List<string> words, TextWriter output)
     {
         HeadlessHost host = root.Active;
-        var sizes = new List<(float W, float H)>();
-        var themes = new List<SystemTheme>();
-        var only = new HashSet<string>();
-        var skip = new HashSet<string>();
-        string? shots = null;
-        foreach (string word in words.GetRange(1, words.Count - 1))
-        {
-            int x = word.IndexOf('x');
-            if (word.StartsWith("shots=", StringComparison.Ordinal))
-            {
-                shots = Path.GetFullPath(word[6..]);
-            }
-            else if (word is "light" or "dark")
-            {
-                themes.Add(word == "light" ? SystemTheme.Light : SystemTheme.Dark);
-            }
-            else if (x > 0 && IsNumber(word[..x]) && IsNumber(word[(x + 1)..]))
-            {
-                sizes.Add((Num(word[..x]), Num(word[(x + 1)..])));
-            }
-            else if (word.StartsWith('-'))
-            {
-                skip.Add(word[1..]);
-            }
-            else
-            {
-                only.Add(word);
-            }
-        }
-
-        (int startWidth, int startHeight, int minWidth, int minHeight) = host.StartSize;
+        SweepRequest request = ReadSweep(words);
         float nowWidth = host.Ui.Width;
         float nowHeight = host.Ui.Height;
         SystemTheme nowTheme = host.Ui.SystemTheme;
+        List<(float W, float H)> sizes = request.Sizes;
         if (sizes.Count == 0)
         {
-            if (minWidth > 0 || minHeight > 0)
-            {
-                sizes.Add((Math.Max(minWidth, 1), Math.Max(minHeight, 1))); // the smallest it allows
-            }
-            // Just under each width the app's layout changes at (ui.Below), and at it, within what the window allows.
-            foreach (float breakpoint in host.Breakpoints.ToArray())
-            {
-                foreach (float width in (float[])[breakpoint - 1, breakpoint])
-                {
-                    if (width >= minWidth && !sizes.Exists(size => size.W == width))
-                    {
-                        sizes.Add((width, startHeight));
-                    }
-                }
-            }
-
-            // Just under and at each window width where a container's layout changes (Element.Below), found by
-            // resizing the window.
-            foreach (float width in ContainerBreakpoints(host, Math.Max(minWidth, 1), startWidth, startHeight))
-            {
-                foreach (float near in (float[])[width - 1, width])
-                {
-                    if (!sizes.Exists(size => size.W == near))
-                    {
-                        sizes.Add((near, startHeight));
-                    }
-                }
-            }
-
-            if (!sizes.Exists(size => size.W == startWidth && size.H == startHeight))
-            {
-                sizes.Add((startWidth, startHeight));
-            }
+            sizes = SweepSizes(host);
         }
 
+        List<SystemTheme> themes = request.Themes;
         if (themes.Count == 0)
         {
             themes.AddRange([SystemTheme.Light, SystemTheme.Dark]);
         }
+
         // An app with a theme of its own looks the same under either, so check it once and say why.
         bool follows = host.FollowsSystemTheme;
         if (!follows)
@@ -757,10 +706,11 @@ public static partial class HeadlessScript
                     + "once a size");
         }
 
-        if (shots != null)
+        if (request.Shots != null)
         {
-            Directory.CreateDirectory(shots);
+            Directory.CreateDirectory(request.Shots);
         }
+
         // A problem found at several sizes and themes is one problem: printed once with where it was found, as
         // check prints a list's rows once (a narrow column in 8 rows at 2 themes was 16 lines, 4.6 KB).
         var found = new Dictionary<string, (List<string> Where, int Alike, string Line)>();
@@ -771,34 +721,7 @@ public static partial class HeadlessScript
             {
                 foreach (SystemTheme theme in themes)
                 {
-                    host.Resize(width, height);
-                    root.SetSystemTheme(theme);
-                    root.Settle();
-                    string themeName = theme == SystemTheme.Dark ? "dark" : "light";
-                    string label = follows ? $"{width:0}x{height:0} {themeName}" : $"{width:0}x{height:0} own theme";
-                    List<(string Key, string Line, int Alike)> lines = Problems(host, only, skip);
-                    foreach ((string key, string line, int alike) in lines)
-                    {
-                        if (!found.TryGetValue(key, out (List<string> Where, int Alike, string Line) entry))
-                        {
-                            entry = ([], 0, line);
-                            order.Add(key);
-                        }
-
-                        entry.Where.Add(label);
-                        found[key] = (entry.Where, Math.Max(entry.Alike, alike), entry.Line);
-                    }
-
-                    string shot = "";
-                    if (shots != null)
-                    {
-                        string path = Path.Combine(shots, $"{width:0}x{height:0}-{themeName}.png");
-                        Png.Save(host.Capture(), path);
-                        shot = $", {path}";
-                    }
-
-                    string problems = lines.Count == 0 ? "no problems" : $"{lines.Count} problem(s)";
-                    output.WriteLine($"{label}: {problems}{shot}");
+                    SweepOne(root, host, request, (width, height), theme, follows, found, order, output);
                 }
             }
         }
@@ -815,6 +738,125 @@ public static partial class HeadlessScript
                 $"[{Places(found[key].Where)}] {found[key].Line}{Alike(found[key].Alike)}");
             throw new ProblemsFound($"{order.Count} problem(s):\n" + string.Join('\n', each));
         }
+    }
+
+    // sweep's words: sizes as 800x600, light or dark, shots=folder, -name to leave out, a name to check alone.
+    private static SweepRequest ReadSweep(List<string> words)
+    {
+        var request = new SweepRequest([], [], [], [], null);
+        foreach (string word in words.GetRange(1, words.Count - 1))
+        {
+            int x = word.IndexOf('x');
+            if (word.StartsWith("shots=", StringComparison.Ordinal))
+            {
+                request = request with { Shots = Path.GetFullPath(word[6..]) };
+            }
+            else if (word is "light" or "dark")
+            {
+                request.Themes.Add(word == "light" ? SystemTheme.Light : SystemTheme.Dark);
+            }
+            else if (x > 0 && IsNumber(word[..x]) && IsNumber(word[(x + 1)..]))
+            {
+                request.Sizes.Add((Num(word[..x]), Num(word[(x + 1)..])));
+            }
+            else if (word.StartsWith('-'))
+            {
+                request.Skip.Add(word[1..]);
+            }
+            else
+            {
+                request.Only.Add(word);
+            }
+        }
+
+        return request;
+    }
+
+    // The sizes a sweep takes when given none: the smallest the window allows, each side of each breakpoint, the
+    // window's own and the container's found by resizing, and the size it starts at.
+    private static List<(float W, float H)> SweepSizes(HeadlessHost host)
+    {
+        (int startWidth, int startHeight, int minWidth, int minHeight) = host.StartSize;
+        var sizes = new List<(float W, float H)>();
+        if (minWidth > 0 || minHeight > 0)
+        {
+            sizes.Add((Math.Max(minWidth, 1), Math.Max(minHeight, 1))); // the smallest it allows
+        }
+
+        // Just under each width the app's layout changes at (ui.Below), and at it, within what the window allows.
+        foreach (float breakpoint in host.Breakpoints.ToArray())
+        {
+            foreach (float width in (float[])[breakpoint - 1, breakpoint])
+            {
+                if (width >= minWidth && !sizes.Exists(size => size.W == width))
+                {
+                    sizes.Add((width, startHeight));
+                }
+            }
+        }
+
+        // Just under and at each window width where a container's layout changes (Element.Below), found by
+        // resizing the window.
+        foreach (float width in ContainerBreakpoints(host, Math.Max(minWidth, 1), startWidth, startHeight))
+        {
+            foreach (float near in (float[])[width - 1, width])
+            {
+                if (!sizes.Exists(size => size.W == near))
+                {
+                    sizes.Add((near, startHeight));
+                }
+            }
+        }
+
+        if (!sizes.Exists(size => size.W == startWidth && size.H == startHeight))
+        {
+            sizes.Add((startWidth, startHeight));
+        }
+
+        return sizes;
+    }
+
+    // check at one size and theme: its problems added to those found, with where, and a line saying how it went.
+    private static void SweepOne(
+        HeadlessHost root,
+        HeadlessHost host,
+        SweepRequest request,
+        (float Width, float Height) size,
+        SystemTheme theme,
+        bool follows,
+        Dictionary<string, (List<string> Where, int Alike, string Line)> found,
+        List<string> order,
+        TextWriter output)
+    {
+        (float width, float height) = size;
+        host.Resize(width, height);
+        root.SetSystemTheme(theme);
+        root.Settle();
+        string themeName = theme == SystemTheme.Dark ? "dark" : "light";
+        string label = follows ? $"{width:0}x{height:0} {themeName}" : $"{width:0}x{height:0} own theme";
+        List<(string Key, string Line, int Alike)> lines = Problems(host, request.Only, request.Skip);
+        foreach ((string key, string line, int alike) in lines)
+        {
+            if (!found.TryGetValue(key, out (List<string> Where, int Alike, string Line) entry))
+            {
+                entry = ([], 0, line);
+                order.Add(key);
+            }
+
+            entry.Where.Add(label);
+            found[key] = (entry.Where, Math.Max(entry.Alike, alike), entry.Line);
+        }
+
+        string shot = "";
+        if (request.Shots != null)
+        {
+            string path = Path.Combine(request.Shots, $"{width:0}x{height:0}-{themeName}.png");
+            Png.Save(host.Capture(), path);
+            shot = $", {path}";
+        }
+
+        string problems = lines.Count == 0 ? "no problems" : $"{lines.Count} problem(s)";
+        output.WriteLine($"{label}: {problems}{shot}");
     }
 
     // "380x560 light+dark, 899x820 dark": where a problem was found, each size once.

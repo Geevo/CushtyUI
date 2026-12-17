@@ -248,58 +248,11 @@ public sealed partial class RichTextState
                     quote = false;
                 }
 
-                int want = block.Level + 1;
-                while (depth > want)
-                {
-                    html.Append("</li>").Append(lists[depth - 1] == RichBlockKind.Numbered ? "</ol>" : "</ul>");
-                    depth--;
-                }
-
-                if (depth == want && lists[depth - 1] != ListTag(block.Kind))
-                {
-                    html.Append("</li>").Append(lists[depth - 1] == RichBlockKind.Numbered ? "</ol>" : "</ul>");
-                    depth--;
-                }
-
-                if (depth == want)
-                {
-                    html.Append("</li>");
-                }
-
-                while (depth < want)
-                {
-                    lists[depth] = depth == want - 1 ? ListTag(block.Kind) : RichBlockKind.Bullet;
-                    html.Append(lists[depth] == RichBlockKind.Numbered ? "<ol>" : "<ul>");
-                    depth++;
-                    if (depth < want)
-                    {
-                        html.Append("<li>");
-                    }
-                }
-
-                html.Append("<li>");
-                if (block.IsTask)
-                {
-                    html.Append(block.Kind == RichBlockKind.TaskDone
-                        ? "<input type=\"checkbox\" disabled checked> "
-                        : "<input type=\"checkbox\" disabled> ");
-                }
-
-                WriteInline(html, start, end, emptyBreak: false);
-                if (start < end && _text[end - 1] == LineBreak)
-                {
-                    html.Append("<br>");
-                }
-
+                WriteListItem(html, block, start, end, lists, ref depth);
                 continue;
             }
 
-            while (depth > 0)
-            {
-                html.Append("</li>").Append(lists[depth - 1] == RichBlockKind.Numbered ? "</ol>" : "</ul>");
-                depth--;
-            }
-
+            CloseLists(html, lists, ref depth, 0);
             if (block.Kind == RichBlockKind.Quote && !quote)
             {
                 html.Append("<blockquote>");
@@ -311,58 +264,112 @@ public sealed partial class RichTextState
                 quote = false;
             }
 
-            if (block.Kind == RichBlockKind.Rule)
-            {
-                html.Append("<hr>");
-            }
-            else if (block.Kind == RichBlockKind.Code)
-            {
-                html.Append("<pre>");
-                if (start < end && _text[start] == LineBreak)
-                {
-                    html.Append('\n'); // a reader skips the first newline
-                }
-
-                WriteInline(html, start, end, emptyBreak: false, pre: true);
-                html.Append("</pre>");
-            }
-            else if (block.IsHeading)
-            {
-                char levelDigit = (char)('0' + block.HeadingLevel);
-                html.Append("<h").Append(levelDigit).Append('>');
-                WriteInline(html, start, end, emptyBreak: true);
-                if (start < end && _text[end - 1] == LineBreak)
-                {
-                    html.Append("<br>");
-                }
-
-                html.Append("</h").Append(levelDigit).Append('>');
-            }
-            else
-            {
-                html.Append("<p>");
-                WriteInline(html, start, end, emptyBreak: true);
-                if (start < end && _text[end - 1] == LineBreak)
-                {
-                    html.Append("<br>"); // a last <br> shows nothing
-                }
-
-                html.Append("</p>");
-            }
+            WriteBlockHtml(html, block, start, end);
         }
 
-        while (depth > 0)
-        {
-            html.Append("</li>").Append(lists[depth - 1] == RichBlockKind.Numbered ? "</ol>" : "</ul>");
-            depth--;
-        }
-
+        CloseLists(html, lists, ref depth, 0);
         if (quote)
         {
             html.Append("</blockquote>");
         }
 
         return html.ToString();
+    }
+
+    // Closes the lists open deeper than depth `to`, each with its item.
+    private static void CloseLists(StringBuilder html, Span<RichBlockKind> lists, ref int depth, int to)
+    {
+        while (depth > to)
+        {
+            html.Append("</li>").Append(lists[depth - 1] == RichBlockKind.Numbered ? "</ol>" : "</ul>");
+            depth--;
+        }
+    }
+
+    // An item, in lists opened or closed to its level: the one before it at its level ends, a list of another kind
+    // there ends too, and a deeper item opens the lists it needs.
+    private void WriteListItem(
+        StringBuilder html, RichBlock block, int start, int end, Span<RichBlockKind> lists, ref int depth)
+    {
+        int want = block.Level + 1;
+        CloseLists(html, lists, ref depth, want);
+        if (depth == want && lists[depth - 1] != ListTag(block.Kind))
+        {
+            CloseLists(html, lists, ref depth, want - 1);
+        }
+
+        if (depth == want)
+        {
+            html.Append("</li>");
+        }
+
+        while (depth < want)
+        {
+            lists[depth] = depth == want - 1 ? ListTag(block.Kind) : RichBlockKind.Bullet;
+            html.Append(lists[depth] == RichBlockKind.Numbered ? "<ol>" : "<ul>");
+            depth++;
+            if (depth < want)
+            {
+                html.Append("<li>");
+            }
+        }
+
+        html.Append("<li>");
+        if (block.IsTask)
+        {
+            html.Append(block.Kind == RichBlockKind.TaskDone
+                ? "<input type=\"checkbox\" disabled checked> "
+                : "<input type=\"checkbox\" disabled> ");
+        }
+
+        WriteInline(html, start, end, emptyBreak: false);
+        if (start < end && _text[end - 1] == LineBreak)
+        {
+            html.Append("<br>");
+        }
+    }
+
+    // A block that isn't a list item: a rule, code, a heading or a paragraph.
+    private void WriteBlockHtml(StringBuilder html, RichBlock block, int start, int end)
+    {
+        if (block.Kind == RichBlockKind.Rule)
+        {
+            html.Append("<hr>");
+        }
+        else if (block.Kind == RichBlockKind.Code)
+        {
+            html.Append("<pre>");
+            if (start < end && _text[start] == LineBreak)
+            {
+                html.Append('\n'); // a reader skips the first newline
+            }
+
+            WriteInline(html, start, end, emptyBreak: false, pre: true);
+            html.Append("</pre>");
+        }
+        else if (block.IsHeading)
+        {
+            char levelDigit = (char)('0' + block.HeadingLevel);
+            html.Append("<h").Append(levelDigit).Append('>');
+            WriteInline(html, start, end, emptyBreak: true);
+            if (start < end && _text[end - 1] == LineBreak)
+            {
+                html.Append("<br>");
+            }
+
+            html.Append("</h").Append(levelDigit).Append('>');
+        }
+        else
+        {
+            html.Append("<p>");
+            WriteInline(html, start, end, emptyBreak: true);
+            if (start < end && _text[end - 1] == LineBreak)
+            {
+                html.Append("<br>"); // a last <br> shows nothing
+            }
+
+            html.Append("</p>");
+        }
     }
 
     // Tags in nesting order, outermost first: a link, then b, i, u, s, code.

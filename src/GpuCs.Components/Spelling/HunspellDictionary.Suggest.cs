@@ -880,9 +880,20 @@ public sealed partial class HunspellDictionary
 
     // ---- n-grams ----
 
+    // Words like the one written, when nothing nearer was found: the stems most like it by n-grams, their forms that
+    // pass a threshold, those scored again by how much of the word they keep, and the best of those.
     private void NgramSuggest(List<string> list, string word, bool lowercase)
     {
-        const int MaxRoots = 100, MaxGuess = 200;
+        List<(int Score, int Stem)> roots = NearestStems(word, lowercase);
+        List<(int Score, string Word)> guesses = Guesses(roots, word, GuessThreshold(word));
+        List<(int Score, string Word)> scored = ScoreAgain(guesses, word);
+        AddBest(list, scored);
+    }
+
+    // The hundred stems with the most n-grams in common with the word, but for those never suggested.
+    private List<(int Score, int Stem)> NearestStems(string word, bool lowercase)
+    {
+        const int MaxRoots = 100;
         int length = word.Length;
         var roots = new List<(int Score, int Stem)>();
         int lowest = int.MinValue;
@@ -932,7 +943,13 @@ public sealed partial class HunspellDictionary
             }
         }
 
-        // a threshold from the word with every fourth letter blanked out
+        return roots;
+    }
+
+    // A threshold from the word with every fourth letter blanked out.
+    private static int GuessThreshold(string word)
+    {
+        int length = word.Length;
         int threshold = 0;
         Span<char> blanked = stackalloc char[length];
         for (int space = 1; space < 4; space++)
@@ -946,8 +963,14 @@ public sealed partial class HunspellDictionary
             threshold += Ngram(length, word, blanked, false, anyMismatch: true, false, false);
         }
 
-        threshold = threshold / 3 - 1;
+        return threshold / 3 - 1;
+    }
 
+    // The stems' forms scoring over the threshold, the best two hundred, best first.
+    private List<(int Score, string Word)> Guesses(List<(int Score, int Stem)> roots, string word, int threshold)
+    {
+        const int MaxGuess = 200;
+        int length = word.Length;
         var guesses = new List<(int Score, string Word)>();
         var forms = new List<string>();
         foreach (var (_, stem) in roots)
@@ -973,6 +996,14 @@ public sealed partial class HunspellDictionary
             guesses.RemoveRange(MaxGuess, guesses.Count - MaxGuess);
         }
 
+        return guesses;
+    }
+
+    // Each guess scored by the letters it keeps in order, its length, its start, swapped letters and its bigrams, best
+    // first; the word itself in other case scores 2000 and ends the list.
+    private static List<(int Score, string Word)> ScoreAgain(List<(int Score, string Word)> guesses, string word)
+    {
+        int length = word.Length;
         var scored = new List<(int Score, string Word)>();
         foreach (var (_, guess) in guesses)
         {
@@ -994,27 +1025,34 @@ public sealed partial class HunspellDictionary
         }
 
         scored.Sort((first, second) => second.Score.CompareTo(first.Score));
+        return scored;
+    }
+
+    // The best guesses that are words and not already in the list, as many as the dictionary allows: only the
+    // excellent ones if there are any, and only the best if none is like the word.
+    private void AddBest(List<string> list, List<(int Score, string Word)> scored)
+    {
         int oldCount = list.Count;
         bool same = false;
-        foreach (var (sc, guess) in scored)
+        foreach (var (score, guess) in scored)
         {
             if (list.Count >= oldCount + _maxNgramSuggestions || list.Count >= MaxSuggestionsInternal)
             {
                 break;
             }
 
-            if (same && sc <= 1000)
+            if (same && score <= 1000)
             {
                 continue;
             }
 
-            if (sc > 1000)
+            if (score > 1000)
             {
-                same = true; // only the excellent ones, if there are any
+                same = true;
             }
-            else if (sc < -100)
+            else if (score < -100)
             {
-                same = true; // nothing like it: keep just the best
+                same = true;
                 if (list.Count > oldCount)
                 {
                     continue;

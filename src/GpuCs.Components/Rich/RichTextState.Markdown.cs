@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace GpuCs.Text;
@@ -289,116 +290,35 @@ public sealed partial class RichTextState
         return marks | (uint)link << LinkShift;
     }
 
+    // The marks open as a line is written, outermost first: 0 is the link, 1.. a mark in MarkdownOrder; negative when
+    // written as HTML. A code span's run of backticks, and whether a space pads it inside.
+    private ref struct OpenMarks
+    {
+        public Span<int> Open;
+        public int Count;
+        public int Link;
+        public uint Marks;
+        public int CodeTicks;
+        public bool CodePad;
+    }
+
     private void WriteMarkdownLine(StringBuilder markdown, int lineStart, int lineEnd)
     {
-        // The open marks, outermost first: 0 is the link, 1.. a mark in MarkdownOrder; negative when written as HTML.
-        Span<int> open = stackalloc int[6];
-        int count = 0, link = 0;
-        uint marks = 0;
-        int codeTicks = 0;
-        bool codePad = false;
+        var state = new OpenMarks { Open = stackalloc int[6] };
         for (int i = lineStart; i <= lineEnd; i++)
         {
             uint attr = i < lineEnd ? MarkdownAttr(i, lineStart, lineEnd) : 0;
             int wantLink = LinkOf(attr);
             uint wantMarks = attr & MarkBits;
-            if (wantLink != link || wantMarks != marks)
+            if (wantLink != state.Link || wantMarks != state.Marks)
             {
-                int keep = 0;
-                for (; keep < count; keep++)
-                {
-                    int tag = Math.Abs(open[keep]);
-                    bool holds = tag == 0
-                        ? wantLink == link && link != 0
-                        : (wantMarks & (uint)MarkdownOrder[tag - 1]) != 0;
-                    if (!holds)
-                    {
-                        break;
-                    }
-                }
-
-                for (int j = count - 1; j >= keep; j--)
-                {
-                    int tag = Math.Abs(open[j]);
-                    if (tag == 0)
-                    {
-                        markdown.Append("](");
-                        WriteDestination(markdown, _links[link - 1]!);
-                        markdown.Append(')');
-                        link = 0;
-                        continue;
-                    }
-
-                    RichMark mark = MarkdownOrder[tag - 1];
-                    if (mark == RichMark.Code)
-                    {
-                        if (codePad)
-                        {
-                            markdown.Append(' ');
-                        }
-
-                        markdown.Append('`', codeTicks);
-                    }
-                    else
-                    {
-                        markdown.Append(open[j] < 0 || mark == RichMark.Underline ? CloseTag(mark) : Delimiter(mark));
-                    }
-
-                    marks &= ~(uint)mark;
-                }
-
-                count = keep;
+                CloseMarks(markdown, ref state, wantLink, wantMarks);
                 if (i == lineEnd)
                 {
                     break;
                 }
 
-                if (wantLink != 0 && link != wantLink)
-                {
-                    markdown.Append('[');
-                    open[count++] = 0;
-                    link = wantLink;
-                }
-
-                for (int tag = 0; tag < MarkdownOrder.Length; tag++)
-                {
-                    uint bit = (uint)MarkdownOrder[tag];
-                    if ((wantMarks & bit) == 0 || (marks & bit) != 0)
-                    {
-                        continue;
-                    }
-
-                    RichMark mark = MarkdownOrder[tag];
-                    int end = MarkRunEnd(i, lineEnd, lineStart, bit);
-                    if (mark == RichMark.Code)
-                    {
-                        codeTicks = LongestTicks(i, end) + 1;
-                        markdown.Append('`', codeTicks);
-                        codePad = _text[i] == '`'
-                            || _text[end - 1] == '`'
-                            || (_text[i] == ' ' && _text[end - 1] == ' ');
-                        if (codePad)
-                        {
-                            markdown.Append(' ');
-                        }
-
-                        open[count++] = tag + 1;
-                    }
-                    else if (mark == RichMark.Underline
-                        || !Flanks(i, end, lineStart, lineEnd)
-                        || (markdown.Length > 0 && markdown[^1] == Delimiter(mark)[0]))
-                    {
-                        markdown.Append(OpenTag(mark));
-                        open[count++] = -(tag + 1);
-                    }
-                    else
-                    {
-                        markdown.Append(Delimiter(mark));
-                        open[count++] = tag + 1;
-                    }
-
-                    marks |= bit;
-                }
+                OpenMarksAt(markdown, ref state, i, lineStart, lineEnd, wantLink, wantMarks);
             }
 
             if (i == lineEnd)
@@ -406,27 +326,138 @@ public sealed partial class RichTextState
                 break;
             }
 
-            char character = _text[i];
-            if ((marks & (uint)RichMark.Code) != 0)
-            {
-                markdown.Append(character);
-                continue;
-            }
-
-            if (character == ' ' && (i == lineStart || i == lineEnd - 1))
-            {
-                // Markdown drops a line's edge spaces
-                markdown.Append("&#32;");
-                continue;
-            }
-
-            if (i == lineStart && LineStartEscape(lineStart))
-            {
-                markdown.Append('\\');
-            }
-
-            EscapeMarkdown(markdown, character, i, lineStart, lineEnd);
+            WriteCharacter(markdown, i, lineStart, lineEnd, inCode: (state.Marks & (uint)RichMark.Code) != 0);
         }
+    }
+
+    // Closes, innermost first, the marks open that don't hold on, and every one inside them.
+    private void CloseMarks(StringBuilder markdown, ref OpenMarks state, int wantLink, uint wantMarks)
+    {
+        int keep = 0;
+        for (; keep < state.Count; keep++)
+        {
+            int tag = Math.Abs(state.Open[keep]);
+            bool holds = tag == 0
+                ? wantLink == state.Link && state.Link != 0
+                : (wantMarks & (uint)MarkdownOrder[tag - 1]) != 0;
+            if (!holds)
+            {
+                break;
+            }
+        }
+
+        for (int j = state.Count - 1; j >= keep; j--)
+        {
+            int tag = Math.Abs(state.Open[j]);
+            if (tag == 0)
+            {
+                markdown.Append("](");
+                WriteDestination(markdown, _links[state.Link - 1]!);
+                markdown.Append(')');
+                state.Link = 0;
+                continue;
+            }
+
+            RichMark mark = MarkdownOrder[tag - 1];
+            if (mark == RichMark.Code)
+            {
+                if (state.CodePad)
+                {
+                    markdown.Append(' ');
+                }
+
+                markdown.Append('`', state.CodeTicks);
+            }
+            else
+            {
+                markdown.Append(state.Open[j] < 0 || mark == RichMark.Underline ? CloseTag(mark) : Delimiter(mark));
+            }
+
+            state.Marks &= ~(uint)mark;
+        }
+
+        state.Count = keep;
+    }
+
+    // Opens at i the link and marks wanted that aren't open: a code span in enough backticks, a mark that can't be
+    // written as a delimiter there as its HTML tag.
+    private void OpenMarksAt(
+        StringBuilder markdown, ref OpenMarks state, int i, int lineStart, int lineEnd, int wantLink, uint wantMarks)
+    {
+        if (wantLink != 0 && state.Link != wantLink)
+        {
+            markdown.Append('[');
+            state.Open[state.Count++] = 0;
+            state.Link = wantLink;
+        }
+
+        for (int tag = 0; tag < MarkdownOrder.Length; tag++)
+        {
+            uint bit = (uint)MarkdownOrder[tag];
+            if ((wantMarks & bit) == 0 || (state.Marks & bit) != 0)
+            {
+                continue;
+            }
+
+            RichMark mark = MarkdownOrder[tag];
+            int end = MarkRunEnd(i, lineEnd, lineStart, bit);
+            if (mark == RichMark.Code)
+            {
+                state.CodeTicks = LongestTicks(i, end) + 1;
+                markdown.Append('`', state.CodeTicks);
+                state.CodePad = _text[i] == '`'
+                    || _text[end - 1] == '`'
+                    || (_text[i] == ' ' && _text[end - 1] == ' ');
+                if (state.CodePad)
+                {
+                    markdown.Append(' ');
+                }
+
+                state.Open[state.Count++] = tag + 1;
+            }
+            else if (mark == RichMark.Underline
+                || !Flanks(i, end, lineStart, lineEnd)
+                || (markdown.Length > 0 && markdown[^1] == Delimiter(mark)[0]))
+            {
+                markdown.Append(OpenTag(mark));
+                state.Open[state.Count++] = -(tag + 1);
+            }
+            else
+            {
+                markdown.Append(Delimiter(mark));
+                state.Open[state.Count++] = tag + 1;
+            }
+
+            state.Marks |= bit;
+        }
+    }
+
+    // A character as Markdown: as itself in code, a line's edge space as an entity, else escaped where it would
+    // read as syntax.
+    // Inlined: a call a character made writing Markdown 7% slower in a NativeAOT build.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void WriteCharacter(StringBuilder markdown, int i, int lineStart, int lineEnd, bool inCode)
+    {
+        char character = _text[i];
+        if (inCode)
+        {
+            markdown.Append(character);
+            return;
+        }
+
+        if (character == ' ' && (i == lineStart || i == lineEnd - 1))
+        {
+            // Markdown drops a line's edge spaces
+            markdown.Append("&#32;");
+            return;
+        }
+
+        if (i == lineStart && LineStartEscape(lineStart))
+        {
+            markdown.Append('\\');
+        }
+
+        EscapeMarkdown(markdown, character, i, lineStart, lineEnd);
     }
 
     private static string Delimiter(RichMark mark) => mark switch

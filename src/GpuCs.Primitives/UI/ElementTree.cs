@@ -1918,93 +1918,114 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         var bounds = new Vector4(rect.X, rect.Y, rect.Width, rect.Height);
         bool enters = node.EnterGeneration == _generation;
         bool parentMorphs = node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation;
+        bool animate = node.Animated && !node.Follow && _animateLayout && node.HasSentRect;
         if (!node.HasSentRect && (node.MorphFrom != 0 || enters || parentMorphs))
         {
-            // A morph: from where the element it replaces was, to its own place. Its contents start shifted by
-            // as much as it does, keeping their own size, and travel with its corner.
-            RectF from;
-            if (node.MorphFrom != 0)
-            {
-                RectF src = _morphFrom[node.MorphFrom - 1].Rect;
-                node.MorphFrom = 0;
-                node.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
-                node.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
-                node.MorphSource = src;
-                from = src;
-            }
-            else if (enters)
-            {
-                // A row coming into a list whose rows move: from EnterShift above or below, with its contents.
-                node.MorphSource = default;
-                node.MorphShift = new Vector2(0, node.EnterShift);
-                node.MorphSpec = node.Spring;
-                from = new RectF(rect.X, rect.Y + node.EnterShift, rect.Width, rect.Height);
-            }
-            else
-            {
-                ref Node parent = ref _nodes[node.Parent];
-                node.MorphSource = default;
-                node.MorphShift = parent.MorphShift;
-                node.MorphSpec = parent.MorphSpec;
-                from = new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
-                if (parent.EnterGeneration == _generation)
-                {
-                    node.EnterGeneration = _generation;
-                    node.EnterFades = parent.EnterFades;
-                    enters = true;
-                }
-            }
-
-            node.MorphGeneration = _generation;
-            var start = new Vector4(from.X, from.Y, from.Width, from.Height);
-            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
-            if (enters && node.EnterFades)
-            {
-                FadeIn(index, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
-            }
-
+            StartMorph(index, ref node, rect, bounds, enters);
+        }
+        else if (node.MorphGeneration == _generation)
+        {
+            RestartMorph(index, ref node, rect, bounds);
+        }
+        else if (node.TabIndicator)
+        {
+            StretchTabIndicator(index, ref node, rect, bounds, animate);
+        }
+        else
+        {
+            MoveWithContainer(index, ref node, rect, bounds, animate);
+            Appear(index, ref node, bounds);
+            node.Appears = false;
             node.SentRect = rect;
             node.HasSentRect = true;
-            return;
         }
+    }
 
-        if (node.MorphGeneration == _generation)
+    // A morph: from where the element it replaces was, to its own place. Its contents start shifted by as much as it
+    // does, keeping their own size, and travel with its corner.
+    private void StartMorph(int index, ref Node node, RectF rect, Vector4 bounds, bool enters)
+    {
+        RectF from;
+        if (node.MorphFrom != 0)
         {
-            // Placed again in the update its morph began (text re-wrapped): the morph starts over from the new place,
-            // so the element still travels with the rest. Retargeting the first spring instead left it growing
-            // into its size, its text drawn at that size already and what follows it sliding past.
-            RectF from = node.MorphSource.Width > 0 || node.MorphSource.Height > 0
-                ? node.MorphSource
-                : new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
-            var start = new Vector4(from.X, from.Y, from.Width, from.Height);
-            Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
-            Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
-            node.SentRect = rect;
-            return;
+            RectF src = _morphFrom[node.MorphFrom - 1].Rect;
+            node.MorphFrom = 0;
+            node.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
+            node.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
+            node.MorphSource = src;
+            from = src;
         }
-
-        bool animate = node.Animated && !node.Follow && _animateLayout && node.HasSentRect;
-        if (node.TabIndicator)
+        else if (enters)
         {
-            // The underline stretches: its leading edge goes on a quick spring, the trailing one catches up.
-            SpringSpec lead = new(node.Spring.Duration * StretchLead, node.Spring.Bounce);
-            SpringSpec trail = new(node.Spring.Duration * StretchTrail, node.Spring.Bounce);
-            Send(animate
-                ? CompositorCommand.Animate(index + 1, VisualProperty.BoundsTrail, bounds, trail, Now)
-                : CompositorCommand.Set(index + 1, VisualProperty.BoundsTrail, bounds, Now));
-            Send(animate
-                ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, lead, Now)
-                : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, Now));
-            node.SentRect = rect;
-            node.HasSentRect = true;
-            return;
+            // A row coming into a list whose rows move: from EnterShift above or below, with its contents.
+            node.MorphSource = default;
+            node.MorphShift = new Vector2(0, node.EnterShift);
+            node.MorphSpec = node.Spring;
+            from = new RectF(rect.X, rect.Y + node.EnterShift, rect.Width, rect.Height);
+        }
+        else
+        {
+            ref Node parent = ref _nodes[node.Parent];
+            node.MorphSource = default;
+            node.MorphShift = parent.MorphShift;
+            node.MorphSpec = parent.MorphSpec;
+            from = new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
+            if (parent.EnterGeneration == _generation)
+            {
+                node.EnterGeneration = _generation;
+                node.EnterFades = parent.EnterFades;
+                enters = true;
+            }
         }
 
-        // An element moves with what it's in (a notice pushed it down), whatever it is set to do itself: placed at
-        // once in something that springs, it goes on that spring, and animated in something that jumps, it goes at
-        // once, springing only a move of its own. Each on its own, a chart's grid lines jumped while its plot
-        // sprang, or the chart jumped while the card round it sprang.
+        node.MorphGeneration = _generation;
+        var start = new Vector4(from.X, from.Y, from.Width, from.Height);
+        Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
+        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
+        if (enters && node.EnterFades)
+        {
+            FadeIn(index, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
+        }
+
+        node.SentRect = rect;
+        node.HasSentRect = true;
+    }
+
+    // Placed again in the update its morph began (text re-wrapped): the morph starts over from the new place, so the
+    // element still travels with the rest. Retargeting the first spring instead left it growing into its size, its
+    // text drawn at that size already and what follows it sliding past.
+    private void RestartMorph(int index, ref Node node, RectF rect, Vector4 bounds)
+    {
+        RectF from = node.MorphSource.Width > 0 || node.MorphSource.Height > 0
+            ? node.MorphSource
+            : new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
+        var start = new Vector4(from.X, from.Y, from.Width, from.Height);
+        Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
+        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
+        node.SentRect = rect;
+    }
+
+    // A tab's underline stretches: its leading edge goes on a quick spring, the trailing one catches up.
+    private void StretchTabIndicator(int index, ref Node node, RectF rect, Vector4 bounds, bool animate)
+    {
+        SpringSpec lead = new(node.Spring.Duration * StretchLead, node.Spring.Bounce);
+        SpringSpec trail = new(node.Spring.Duration * StretchTrail, node.Spring.Bounce);
+        Send(animate
+            ? CompositorCommand.Animate(index + 1, VisualProperty.BoundsTrail, bounds, trail, Now)
+            : CompositorCommand.Set(index + 1, VisualProperty.BoundsTrail, bounds, Now));
+        Send(animate
+            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, lead, Now)
+            : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, Now));
+        node.SentRect = rect;
+        node.HasSentRect = true;
+    }
+
+    // An element moves with what it's in (a notice pushed it down), whatever it is set to do itself: placed at
+    // once in something that springs, it goes on that spring, and animated in something that jumps, it goes at
+    // once, springing only a move of its own. Each on its own, a chart's grid lines jumped while its plot
+    // sprang, or the chart jumped while the card round it sprang.
+    private void MoveWithContainer(int index, ref Node node, RectF rect, Vector4 bounds, bool animate)
+    {
         Vector2 moved = node.HasSentRect ? new Vector2(rect.X - node.SentRect.X, rect.Y - node.SentRect.Y) : default;
         int container = node.Parent;
         bool containerJumps = container >= 0 && _nodes[container].JumpGeneration == _generation;
@@ -2033,6 +2054,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         node.Jump = moved;
         node.SpringGeneration = springs && moved != Vector2.Zero ? _generation : 0;
         node.JumpGeneration = !springs && moved != Vector2.Zero ? _generation : 0;
+    }
+
+    // An element appearing fades in; with what follows it in its row or column springing on to make room, it grows
+    // into that room.
+    private void Appear(int index, ref Node node, Vector4 bounds)
+    {
         if (!node.HasSentRect && node.Appears && node.HasSentPaint)
         {
             Send(CompositorCommand.Set(index + 1, VisualProperty.Opacity, default, Now));
@@ -2051,10 +2078,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
                 Send(CompositorCommand.Set(index + 1, VisualProperty.Reveal, new Vector4(1, 0, 0, 0), Now));
             }
         }
-
-        node.Appears = false;
-        node.SentRect = rect;
-        node.HasSentRect = true;
     }
 
     private void AssignOrder()

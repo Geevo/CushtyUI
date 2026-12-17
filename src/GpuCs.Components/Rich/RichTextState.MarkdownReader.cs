@@ -1433,133 +1433,143 @@ public sealed partial class RichTextState
                 return false;
             }
 
-            int afterSpace = position + 1;
-            while (afterSpace < text.Length && text[afterSpace] is ' ' or '\n' or '\t')
-            {
-                afterSpace++;
-            }
-
+            int at = SkipSpace(text, position + 1);
             var destination = new System.Text.StringBuilder();
-            if (afterSpace < text.Length && text[afterSpace] == '<')
+            bool read = at < text.Length && text[at] == '<'
+                ? AngledDestination(text, ref at, destination)
+                : BareDestination(text, ref at, destination);
+            if (!read)
             {
-                afterSpace++;
-                while (afterSpace < text.Length && text[afterSpace] != '>')
-                {
-                    if (text[afterSpace] is '\n' or '<')
-                    {
-                        return false;
-                    }
-
-                    if (text[afterSpace] == '\\'
-                        && afterSpace + 1 < text.Length
-                        && IsAsciiPunctuation(text[afterSpace + 1]))
-                    {
-                        afterSpace++;
-                    }
-                    else if (Entity(text, ref afterSpace, destination))
-                    {
-                        continue;
-                    }
-
-                    destination.Append(text[afterSpace++]);
-                }
-
-                if (afterSpace >= text.Length)
-                {
-                    return false;
-                }
-
-                afterSpace++;
-            }
-            else
-            {
-                int depth = 0;
-                while (afterSpace < text.Length
-                    && !char.IsWhiteSpace(text[afterSpace])
-                    && !char.IsControl(text[afterSpace]))
-                {
-                    char character = text[afterSpace];
-                    if (character == '\\' && afterSpace + 1 < text.Length && IsAsciiPunctuation(text[afterSpace + 1]))
-                    {
-                        destination.Append(text[afterSpace + 1]);
-                        afterSpace += 2;
-                        continue;
-                    }
-
-                    if (Entity(text, ref afterSpace, destination))
-                    {
-                        continue;
-                    }
-
-                    // Parentheses nest 32 deep, as in cmark: "[a](" over and over was a search to the line's end each.
-                    if (character == '(')
-                    {
-                        if (++depth > 32)
-                        {
-                            return false;
-                        }
-                    }
-                    else if (character == ')')
-                    {
-                        if (depth == 0)
-                        {
-                            break;
-                        }
-
-                        depth--;
-                    }
-
-                    destination.Append(character);
-                    afterSpace++;
-                }
-
-                if (depth != 0)
-                {
-                    return false;
-                }
+                return false;
             }
 
-            while (afterSpace < text.Length && text[afterSpace] is ' ' or '\n' or '\t')
+            at = SkipSpace(text, at);
+            if (at < text.Length && text[at] is '"' or '\'' or '(' && !SkipTitle(text, ref at))
             {
-                afterSpace++;
+                return false;
             }
 
-            if (afterSpace < text.Length && text[afterSpace] is '"' or '\'' or '(')
-            {
-                char open = text[afterSpace];
-                char close = open == '(' ? ')' : open;
-                afterSpace++;
-                // A title in parentheses holds no "(" of its own: '[](a (' over and over searched to the end each.
-                while (afterSpace < text.Length && text[afterSpace] != close)
-                {
-                    if (open == '(' && text[afterSpace] == '(')
-                    {
-                        return false;
-                    }
-
-                    afterSpace += text[afterSpace] == '\\' ? 2 : 1;
-                }
-
-                if (afterSpace >= text.Length)
-                {
-                    return false;
-                }
-
-                afterSpace++;
-                while (afterSpace < text.Length && text[afterSpace] is ' ' or '\n' or '\t')
-                {
-                    afterSpace++;
-                }
-            }
-
-            if (afterSpace >= text.Length || text[afterSpace] != ')')
+            if (at >= text.Length || text[at] != ')')
             {
                 return false;
             }
 
             address = destination.ToString();
-            after = afterSpace + 1;
+            after = at + 1;
             return address.Length > 0;
+        }
+
+        // Past the spaces, newlines and tabs from at.
+        private static int SkipSpace(string text, int at)
+        {
+            while (at < text.Length && text[at] is ' ' or '\n' or '\t')
+            {
+                at++;
+            }
+
+            return at;
+        }
+
+        // "<address>", from its '<' to just past its '>': no newline or '<' inside it.
+        private static bool AngledDestination(string text, ref int at, System.Text.StringBuilder destination)
+        {
+            at++;
+            while (at < text.Length && text[at] != '>')
+            {
+                if (text[at] is '\n' or '<')
+                {
+                    return false;
+                }
+
+                if (text[at] == '\\' && at + 1 < text.Length && IsAsciiPunctuation(text[at + 1]))
+                {
+                    at++;
+                }
+                else if (Entity(text, ref at, destination))
+                {
+                    continue;
+                }
+
+                destination.Append(text[at++]);
+            }
+
+            if (at >= text.Length)
+            {
+                return false;
+            }
+
+            at++;
+            return true;
+        }
+
+        // An address up to a space, a control character or the ')' that closes the link, its parentheses balanced.
+        private static bool BareDestination(string text, ref int at, System.Text.StringBuilder destination)
+        {
+            int depth = 0;
+            while (at < text.Length && !char.IsWhiteSpace(text[at]) && !char.IsControl(text[at]))
+            {
+                char character = text[at];
+                if (character == '\\' && at + 1 < text.Length && IsAsciiPunctuation(text[at + 1]))
+                {
+                    destination.Append(text[at + 1]);
+                    at += 2;
+                    continue;
+                }
+
+                if (Entity(text, ref at, destination))
+                {
+                    continue;
+                }
+
+                // Parentheses nest 32 deep, as in cmark: "[a](" over and over was a search to the line's end each.
+                if (character == '(')
+                {
+                    if (++depth > 32)
+                    {
+                        return false;
+                    }
+                }
+                else if (character == ')')
+                {
+                    if (depth == 0)
+                    {
+                        break;
+                    }
+
+                    depth--;
+                }
+
+                destination.Append(character);
+                at++;
+            }
+
+            return depth == 0;
+        }
+
+        // A title in quotes or parentheses, passed over with the spaces after it.
+        private static bool SkipTitle(string text, ref int at)
+        {
+            char open = text[at];
+            char close = open == '(' ? ')' : open;
+            at++;
+            // A title in parentheses holds no "(" of its own: '[](a (' over and over searched to the end each.
+            while (at < text.Length && text[at] != close)
+            {
+                if (open == '(' && text[at] == '(')
+                {
+                    return false;
+                }
+
+                at += text[at] == '\\' ? 2 : 1;
+            }
+
+            if (at >= text.Length)
+            {
+                return false;
+            }
+
+            at = SkipSpace(text, at + 1);
+            return true;
         }
 
         // An entity at this place in a destination, "&amp;", is the character it stands for; one after a backslash

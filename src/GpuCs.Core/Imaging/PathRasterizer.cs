@@ -41,9 +41,44 @@ public sealed class PathRasterizer
         left = top = 0;
         _width = _height = 0;
         _lineCount = 0;
-        Vector2 origin = new(path.ViewBox.X, path.ViewBox.Y);
         PathStroke stroke = path.Stroke;
         float half = stroke.IsFill ? 0 : stroke.Width * 0.5f * scale;
+        EmitLines(path, scale, stroke, half);
+        if (_lineCount == 0 || !TryBounds(out left, out top, out int width, out int height))
+        {
+            return false;
+        }
+
+        _width = width;
+        _height = height;
+        int stride = width + 2;
+        if (_acc.Length < stride * height + 2)
+        {
+            _acc = new float[Math.Max(stride * height + 2, _acc.Length * 2)];
+            Growths++;
+        }
+
+        Array.Clear(_acc, 0, stride * height + 2);
+        var shift = new Vector2(left, top);
+        for (int i = 0; i < _lineCount; i++)
+        {
+            DrawLine(_lines[2 * i] - shift, _lines[2 * i + 1] - shift, stride);
+        }
+
+        if (Coverage.Length < width * height)
+        {
+            Coverage = new byte[Math.Max(width * height, Coverage.Length * 2)];
+            Growths++;
+        }
+
+        bool evenOdd = stroke.IsFill && path.Fill == FillRule.EvenOdd;
+        return SumCoverage(width, height, stride, evenOdd);
+    }
+
+    // The path's subpaths, curves flattened, as lines in pixels: its outline for a fill, a stroke's pieces for one.
+    private void EmitLines(VectorPath path, float scale, PathStroke stroke, float half)
+    {
+        Vector2 origin = new(path.ViewBox.X, path.ViewBox.Y);
         ReadOnlySpan<PathVerb> verbs = path.Verbs;
         ReadOnlySpan<Vector2> points = path.Points;
         int pointIndex = 0, pointCount = 0;
@@ -99,13 +134,13 @@ public sealed class PathRasterizer
                 Flatten(ref pointCount, p0, c1, c2, p3);
             }
         }
+    }
 
-        if (_lineCount == 0)
-        {
-            return false;
-        }
-
-        // Bounds of what was emitted, one pixel of margin for the area spill.
+    // The whole pixels the lines touch, one pixel of margin for the area spill; false for none, a coordinate that
+    // isn't a number, or a bitmap past 8192 a side.
+    private bool TryBounds(out int left, out int top, out int width, out int height)
+    {
+        left = top = width = height = 0;
         float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
         for (int i = 0; i < _lineCount * 2; i++)
         {
@@ -123,35 +158,15 @@ public sealed class PathRasterizer
 
         left = (int)MathF.Floor(minX);
         top = (int)MathF.Floor(minY);
-        int width = (int)MathF.Ceiling(maxX) - left, height = (int)MathF.Ceiling(maxY) - top;
-        if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
-        {
-            return false;
-        }
+        width = (int)MathF.Ceiling(maxX) - left;
+        height = (int)MathF.Ceiling(maxY) - top;
+        return width > 0 && height > 0 && width <= 8192 && height <= 8192;
+    }
 
-        _width = width;
-        _height = height;
-        int stride = width + 2;
-        if (_acc.Length < stride * height + 2)
-        {
-            _acc = new float[Math.Max(stride * height + 2, _acc.Length * 2)];
-            Growths++;
-        }
-
-        Array.Clear(_acc, 0, stride * height + 2);
-        var shift = new Vector2(left, top);
-        for (int i = 0; i < _lineCount; i++)
-        {
-            DrawLine(_lines[2 * i] - shift, _lines[2 * i + 1] - shift, stride);
-        }
-
-        if (Coverage.Length < width * height)
-        {
-            Coverage = new byte[Math.Max(width * height, Coverage.Length * 2)];
-            Growths++;
-        }
-
-        bool evenOdd = stroke.IsFill && path.Fill == FillRule.EvenOdd;
+    // Each row's running sum of the areas the lines added is the winding there, as coverage: non-zero clamped to
+    // one, even-odd folded. True if any pixel is covered.
+    private bool SumCoverage(int width, int height, int stride, bool evenOdd)
+    {
         bool any = false;
         for (int y = 0; y < height; y++)
         {
