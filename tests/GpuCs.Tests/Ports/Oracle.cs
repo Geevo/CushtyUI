@@ -6,7 +6,7 @@ using GpuCs.Interop;
 namespace GpuCs.Tests.Ports;
 
 /// <summary>
-/// The native libraries as the tests bind them, to compare a C# port with (docs/ports/images.md). The bindings
+/// The native libraries as the tests bind them, to compare a C# port with (docs/ports). The bindings
 /// are the tests' own, so they outlive gpu-cs's when a port takes a library's place in the product: only
 /// native/out is needed then. Each library gets a nested class as its first comparison is written.
 /// </summary>
