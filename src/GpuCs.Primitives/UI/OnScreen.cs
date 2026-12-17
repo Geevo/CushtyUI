@@ -152,4 +152,65 @@ internal sealed class OnScreen(Nodes nodes)
 
         return bounds;
     }
+
+    /// <summary>
+    /// The bottom of what the panes and clips above the element leave of it on screen, in its own layout's terms, or
+    /// its top if they leave nothing, above and below or to either side: each scroller above moves it by its offset,
+    /// each clip cuts it, and each element moved, scaled or turned (Translate) moves it as it's drawn.
+    /// </summary>
+    public float ShownBottomOf(int index)
+    {
+        ref Node node = ref nodes[index];
+
+        // What's shown, carried up to the window: through each pane's scroll, clip and move (Translate, Scale,
+        // Rotate), and the way from the element to where it's drawn with it, to bring what's shown back.
+        RectF shown = node.Rect;
+        Matrix3x2 toWindow = Matrix3x2.Identity;
+        for (int at = index; at >= 0; at = nodes[at].Parent)
+        {
+            ref Node above = ref nodes[at];
+            if (at != index)
+            {
+                if (above.Layout.Scroll != ScrollMode.None)
+                {
+                    Vector2 scrolled = ScrollOf(at);
+                    shown = new RectF(shown.X - scrolled.X, shown.Y - scrolled.Y, shown.Width, shown.Height);
+                    toWindow *= Matrix3x2.CreateTranslation(-scrolled);
+                }
+
+                bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
+                if (clips && above.HasRect)
+                {
+                    shown = shown.Intersect(above.Rect);
+                }
+            }
+
+            if (!above.SentTransform.IsIdentity)
+            {
+                Matrix3x2 moved = TransformMatrix(above.SentTransform, above.Rect);
+                shown = PresentationSnapshot.TransformBounds(moved, shown);
+                toWindow *= moved;
+            }
+        }
+
+        if (shown.Width <= 0 || shown.Height <= 0 || !Matrix3x2.Invert(toWindow, out Matrix3x2 fromWindow))
+        {
+            return node.Rect.Y;
+        }
+
+        return PresentationSnapshot.TransformBounds(fromWindow, shown).Bottom;
+    }
+
+    // An element's transform as the compositor draws it: scaled and turned about its origin, then moved.
+    private static Matrix3x2 TransformMatrix(in Transform2D transform, RectF rect)
+    {
+        var origin = new Vector2(
+            rect.X + (rect.Width * transform.OriginX),
+            rect.Y + (rect.Height * transform.OriginY));
+        Matrix3x2 matrix = Matrix3x2.CreateTranslation(-origin)
+            * Matrix3x2.CreateScale(transform.ScaleX, transform.ScaleY)
+            * Matrix3x2.CreateRotation(transform.Rotate * (MathF.PI / 180))
+            * Matrix3x2.CreateTranslation(origin + new Vector2(transform.TranslateX, transform.TranslateY));
+        return matrix;
+    }
 }

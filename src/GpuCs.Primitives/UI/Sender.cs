@@ -27,6 +27,9 @@ internal sealed class Sender(ICompositorSink sink)
         return new RectF(left, top, right - left, bottom - top);
     }
 
+    /// <summary>A size no less than <paramref name="size"/> in whole device pixels.</summary>
+    public float RoundUp(float size) => MathF.Ceiling(size * PixelScale) / PixelScale;
+
     public void Send(in CompositorCommand command)
     {
         sink.Send(command);

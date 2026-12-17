@@ -185,7 +185,7 @@ internal struct Node
     public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly
     public int SentPlotId, SentPlotVersion; // a Plot's series and its version when last sent
     public float SentPlotWidth, SentPlotArea;
-    public Vector2 PathSize;        // an Icon's view box size: its natural size in logical px
+    public Vector2 PictureSize;     // a loaded image's natural size, or an icon's view box, in logical px
     // the width an image or icon with an auto height was last given: its height follows it
     public float AspectAt;
     public bool HasScrolled;

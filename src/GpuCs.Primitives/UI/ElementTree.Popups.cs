@@ -18,17 +18,6 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>The least distance a dialog keeps from the window's edge.</summary>
     public const float DialogMargin = PopupBounds.DialogMargin;
 
-    private void ArrangePopups()
-    {
-        foreach (int popup in _popups.Open)
-        {
-            if (_nodes[popup].Alive)
-            {
-                Arrange(popup, _popupBounds.Of(popup, PixelScale));
-            }
-        }
-    }
-
     /// <summary>Visual id of the top-most open popup that has <c>OnDismiss</c>, or a dialog; -1 if none.</summary>
     public int TopPopupVisualId => _popups.Top is >= 0 and int popup ? popup + 1 : -1;
 

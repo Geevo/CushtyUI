@@ -53,8 +53,10 @@ public class RestTrimTests
 
     // An app that allocates nothing a frame runs no collection of its own: what a big page grew, trimmed at rest,
     // stayed committed for the rest of the session (an app's Settings › Models, 2,184 elements, kept its
-    // tables at 4,096 slots). The rest collects it.
+    // tables at 4,096 slots). The rest collects it. Alone: what another test's window collects as it rests counts for
+    // the whole process, and this one's rest would then have too little to be worth it.
     [Test]
+    [NotInParallel]
     public async Task WhatARestLetsGoIsCollected()
     {
         using FontLibrary fonts = Headless.BundledFonts();

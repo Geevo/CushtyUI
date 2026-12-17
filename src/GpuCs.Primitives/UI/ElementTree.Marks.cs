@@ -15,7 +15,7 @@ public sealed partial class ElementTree<TMsg>
         changed |= MarkFieldSelection(index);
         if (changed)
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
     }
 
@@ -33,7 +33,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (MarkFieldSelection(index))
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
 
         SyncText(index);

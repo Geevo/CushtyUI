@@ -1,3 +1,4 @@
+using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Platform;
 
@@ -359,7 +360,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (node.HasText && _nodes[index].TextLayout is { } text)
         {
-            content = MathF.Max(content, MathF.Ceiling(text.MaxContentWidth * PixelScale) / PixelScale);
+            content = MathF.Max(content, _sender.RoundUp(text.MaxContentWidth));
         }
 
         Length fixedWidth = node.Layout.Width;
@@ -369,5 +370,156 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return content + node.Layout.Padding.Horizontal;
+    }
+
+    // Virtualised lists ---------------------------------------------------------------------------
+
+    private void TopRowChanged(int list)
+    {
+        if (_nodes[list].HasMoved)
+        {
+            QueueMessage(_moves[list]);
+        }
+    }
+
+    // Each list of rows hears how far down its rows on screen go, as laid out now.
+    private void TellRowsShown()
+    {
+        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+        {
+            int index = entry.Value;
+            ref Node node = ref _nodes[index];
+            if (!node.HasRect || RowsAt(index) is not { } rows)
+            {
+                continue;
+            }
+
+            // As much of the list as the panes round it show: none, for one as tall as its rows scrolled out of a
+            // page's sight, which hears nothing until the page shows it.
+            float shownBottom = _onScreen.ShownBottomOf(index);
+            float top = node.Rect.Y + node.Layout.Padding.Top;
+            if (shownBottom <= node.Rect.Y)
+            {
+                continue;
+            }
+
+            float stride = node.VRowHeight + node.Layout.Gap;
+            float inside = MathF.Min(node.Rect.Height - node.Layout.Padding.Vertical, shownBottom - top);
+            float viewport = MathF.Max(stride, inside);
+            float offset = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
+            rows.FireRowsShown(this, ControlOf(index), (int)MathF.Ceiling((offset + viewport) / stride));
+        }
+    }
+
+    VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)
+    {
+        if (_virtualByPath.TryGetValue(path, out int node) && _nodes[node].HasRect)
+        {
+            return RowPlaces.WindowOf(ref _nodes[node], count, stride);
+        }
+
+        return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
+    }
+
+    VirtualWindow IVirtualWindows.WindowFor(object control, int count, float stride, float viewportGuess)
+    {
+        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+        {
+            if (ReferenceEquals(_tags[entry.Value], control) && _nodes[entry.Value].HasRect)
+            {
+                return RowPlaces.WindowOf(ref _nodes[entry.Value], count, stride);
+            }
+        }
+        // Rows read before in a list that shows other rows now (another chat): the window where they were left.
+        if (control is ListRows { Fresh: false, Count: > 0 } rows)
+        {
+            return RowPlaces.ReturnWindow(rows, viewportGuess);
+        }
+
+        return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
+    }
+
+    /// <summary>
+    /// True if a virtualised list needs a different window of rows than the last description gave it
+    /// (scrolled across a page boundary, resized, or laid out for the first time): re-render.
+    /// </summary>
+    public bool VirtualWindowsStale
+    {
+        get
+        {
+            foreach (KeyValuePair<long, int> entry in _virtualByPath)
+            {
+                ref Node node = ref _nodes[entry.Value];
+                if (!node.HasRect)
+                {
+                    continue;
+                }
+
+                VirtualWindow window = RowPlaces.WindowOf(ref node, node.VCount, node.VRowHeight + node.Layout.Gap);
+                if (window.First != node.VFirst || window.End != node.VEnd)
+                {
+                    return true;
+                }
+            }
+
+            return _sections.Stale || _fieldDrawing.Stale;
+        }
+    }
+
+    /// <summary>Takes the presented scroll offsets of virtualised lists from the render thread's snapshot.</summary>
+    public void SyncScrollOffsets(PresentationSnapshot snapshot)
+    {
+        // A held thumb owns its list's offset; the snapshot lags it (see ScrollbarPointerMove).
+        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+        {
+            int index = entry.Value;
+            ref Node node = ref _nodes[index];
+            // Until the render thread has the last shift, what it presents is from before it.
+            if (node.VRows != null && snapshot.Frame < node.ShiftedUntil)
+            {
+                continue;
+            }
+
+            if (index == _scrollbars.Held || !snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
+            {
+                continue;
+            }
+
+            node.ScrollY = offset.Y;
+            if (node.VRows != null && node.HasRect && !node.VRows.Fresh && node.VRows.WantRow < 0)
+            {
+                _listPlace.Anchor(index);
+            }
+        }
+
+        // A list scrolled within the rows it has (no new window, so no layout) hears which are shown here.
+        TellRowsShown();
+        foreach (int field in _fieldDrawing.ScrolledPast())
+        {
+            _nodes.MarkDirty(field);
+        }
+
+        foreach (int watcher in _scrollWatchers)
+        {
+            ref Node node = ref _nodes[watcher];
+            if (!node.Alive || !snapshot.TryGetScrollOffset(watcher + 1, out Vector2 offset))
+            {
+                continue;
+            }
+
+            offset.Y += (float)node.VOrigin;
+            if (offset != node.ReportedScroll)
+            {
+                node.ReportedScroll = offset;
+                QueueMessage(_scrolled[watcher]);
+            }
+        }
+    }
+
+    /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
+    public VirtualWindow RealisedRows(int visualId)
+    {
+        int node = _nodes.OfVisual(visualId);
+        return node >= 0 && _nodes[node].Virtual ? new VirtualWindow(_nodes[node].VFirst, _nodes[node].VEnd) : default;
     }
 }

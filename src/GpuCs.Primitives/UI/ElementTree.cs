@@ -20,7 +20,7 @@ public enum EditResult : byte { None, Handled, TextChanged }
 /// the compositor commands for what actually changed. Steady-state passes allocate nothing.
 /// </summary>
 /// <remarks>Application-thread only. One compositor visual per node; visual id = node index + 1.</remarks>
-public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree where TMsg : struct
+public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, ILayoutHost where TMsg : struct
 {
     /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
     public static readonly SpringSpec InteractionSpring = new(0.15, 0);
@@ -275,12 +275,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _controls = new Controls(_nodes, _sender, _pointer, _focus, _popups, this, _parts, this);
         _focusAreas = new FocusAreas(_nodes, _focus, this);
         _heldDrag = new HeldDrag(_onScreen);
-        _room = new ChildRoom(_nodes);
-        _grids = new Grids(_nodes, _room);
-        _lines = new WrappedLines(_nodes, _room);
-        _pinned = new PinnedCells(_nodes, _sender);
+        _layout = new ElementLayout(_nodes, _sender, _fields, _popups, _popupBounds, _listPlace, this);
         _stickies = new StickyElements(_nodes, _sender);
-        _extents = new ScrollExtents(_nodes, _sender, _fields, _listPlace, _pinned);
         _sections = new Sections(_nodes, _onScreen.ScrollOf);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
@@ -308,25 +304,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// <summary>
     /// Nodes re-measured / re-arranged and commands sent by the last operation (for tests and profiling).
     /// </summary>
-    public int LastMeasured { get; private set; }
-    public int LastArranged { get; private set; }
+    public int LastMeasured => _layout.Measured;
+    public int LastArranged => _layout.Arranged;
     public int LastCommands { get => _sender.Count; private set => _sender.Count = value; }
 
     public const int RootVisualId = 1;
 
-    private readonly ChildRoom _room;
-    private readonly Grids _grids;
-    private readonly WrappedLines _lines;
-    private readonly PinnedCells _pinned;
+    private readonly ElementLayout _layout;
     private readonly StickyElements _stickies;
     private readonly ListPlace _listPlace;
-    private readonly ScrollExtents _extents;
 
-    private const int MaxLayoutPasses = 3;
-    private bool _layoutAgain;
 
     /// <summary>Extra layout passes caused by text re-wrapping (total since creation; tests and profiling).</summary>
-    public int LayoutPasses { get; private set; }
+    public int LayoutPasses => _layout.ExtraPasses;
 
     /// <summary>
     /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
@@ -340,7 +330,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         ui.Finish();
         Now = now;
         _animateLayout = animate && !ui.Resizing;
-        LastCommands = LastMeasured = LastArranged = 0;
+        LastCommands = 0;
         _generation++;
         _nodes[0].Generation = _generation;
         _chars = ui.Chars;
@@ -387,23 +377,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         bool typed = _typed;
         _snapPaint = _themeFade = _typed = false;
 
-        // Wrapping text is measured at its unwrapped width, then re-broken at the width it is
-        // arranged to. When that changes a label's height, layout runs again (bounded: heights only
-        // depend on widths, which the second pass leaves unchanged).
-        for (int pass = 0; pass < MaxLayoutPasses; pass++)
-        {
-            _layoutAgain = false;
-            Vector2 size = Measure(0);
-            Arrange(0, new RectF(0, 0, size.X, size.Y));
-            ArrangePopups();
-            if (!_layoutAgain)
-            {
-                break;
-            }
-
-            LayoutPasses++;
-        }
-
+        _layout.Run();
         _sections.Measure();
         _stickies.Sync();
         if (_orderDirty)
@@ -959,7 +933,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         Array.Resize(ref _sources, size);
         Array.Resize(ref _a11y, size);
         Array.Resize(ref _images, size);
-        _grids.Resize(size);
+        _layout.Grids.Resize(size);
     }
 
     private int CreateNode(int parent, long key)
@@ -1028,9 +1002,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         GridDesc grid = desc.Layout.Grid ? _render.Grids[desc.Grid] : default;
         ReadOnlySpan<Track> columns = _renderTracks.AsSpan(grid.ColumnStart, grid.ColumnCount);
         ReadOnlySpan<Track> rows = _renderTracks.AsSpan(grid.RowStart, grid.RowCount);
-        if (_grids.SetTracks(index, columns, rows))
+        if (_layout.Grids.SetTracks(index, columns, rows))
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
     }
 
@@ -1049,7 +1023,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         if (changed)
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
+        }
+
+        if (image is { State: ImageState.Ready })
+        {
+            node.PictureSize = image.Size;
+        }
+        else if (node.SentImageState == ImageState.Ready)
+        {
+            node.PictureSize = default;
         }
 
         node.SentImageId = id;
@@ -1071,12 +1054,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         bool toggled = id == 0 != (node.SentPathId == 0);
         Vector2 size = path == null ? default : new Vector2(path.ViewBox.Width, path.ViewBox.Height);
-        if (size != node.PathSize)
+        if (size != node.PictureSize)
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
 
-        node.PathSize = size;
+        node.PictureSize = size;
         node.SentPathId = id;
         node.IconPath = path;
         Send(CompositorCommand.Path(index + 1, id, Now));
@@ -1330,22 +1313,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return true;
     }
 
-    private void MarkDirty(int node)
-    {
-        // Invariant: a dirty node's ancestors are dirty, so the walk can stop at the first dirty one.
-        while (node >= 0 && !_nodes[node].MeasureDirty)
-        {
-            _nodes[node].MeasureDirty = true;
-            _nodes[node].ArrangeDirty = true;
-            node = _nodes[node].Parent;
-        }
-
-        if (node >= 0)
-        {
-            _nodes[node].ArrangeDirty = true;
-        }
-    }
-
     // Text ---------------------------------------------------------------------------------------
 
     private static float WrapWidth(in LayoutStyle layout)
@@ -1389,7 +1356,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         if (changed && parent >= 0)
         {
             _nodes[parent].TextVersion++;
-            MarkDirty(parent);
+            _nodes.MarkDirty(parent);
         }
     }
 
@@ -1408,7 +1375,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         node.HasSentText = false;
         node.HasSentTextColor = false;
-        MarkDirty(index);
+        _nodes.MarkDirty(index);
     }
 
     // Whether a style is the one a node has, bit for bit: a record struct's Equals takes the other by value, a copy of
@@ -1515,7 +1482,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         layout.Layout(Shaper, text, desc.Text, wrap);
         node.TextVersion++;
-        MarkDirty(index);
+        _nodes.MarkDirty(index);
         node.ArrangeDirty = true;
     }
 
@@ -1587,7 +1554,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         layout.Layout(Shaper, text, desc.Text, wrap, runSpan);
         node.TextVersion++;
-        MarkDirty(index);
+        _nodes.MarkDirty(index);
         node.ArrangeDirty = true;
     }
 
@@ -1596,7 +1563,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     {
         node.HasText = false;
         ReleaseText(index);
-        MarkDirty(index);
+        _nodes.MarkDirty(index);
         _marks.Clear(index);
         if (node.HasSentText)
         {
@@ -1888,665 +1855,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _scratch[_scratchTop++] = value;
     }
 
-    // Layout (flexbox subset) --------------------------------------------------------------------
-
-    private Vector2 Measure(int index)
-    {
-        ref Node node = ref _nodes[index];
-        if (!node.MeasureDirty)
-        {
-            return node.Measured;
-        }
-
-        LastMeasured++;
-
-        ref LayoutStyle layout = ref node.Layout;
-        bool row = layout.Direction == Axis.Row;
-        float main = 0, cross = 0;
-        int flow = 0;
-        for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            Vector2 measured = Measure(child);
-            if (_nodes[child].Layout.Absolute || _nodes[child].IsSpan)
-            {
-                continue;
-            }
-
-            Edges margin = _nodes[child].Layout.Margin;
-            main += row ? measured.X + margin.Horizontal : measured.Y + margin.Vertical;
-            cross = MathF.Max(cross, row ? measured.Y + margin.Vertical : measured.X + margin.Horizontal);
-            flow++;
-        }
-
-        if (flow > 1)
-        {
-            main += layout.Gap * (flow - 1);
-        }
-
-        // A wrapping container asks for one line's length, and is as deep as its lines were at the length it was
-        // last arranged to (Arrange lays out again if that changes).
-        if (layout.Wrap && !layout.Grid && flow > 0)
-        {
-            if (node.WrapKnown)
-            {
-                cross = _lines.DepthAt(index, row, node.WrapAt);
-            }
-
-            node.WrapCross = cross;
-        }
-
-        float contentW = row ? main : cross;
-        float contentH = row ? cross : main;
-        if (layout.Grid)
-        {
-            Vector2 tracks = _grids.Measure(index);
-            contentW = tracks.X;
-            contentH = tracks.Y;
-        }
-
-        if (node.HasText && _nodes[index].TextLayout is { } text && Shaper != null)
-        {
-            // Round up so the arranged box never truncates the line it was measured for.
-            // Wrapping text asks for its unwrapped width; Arrange re-breaks it at whatever it gets.
-            contentW = MathF.Max(contentW, MathF.Ceiling(text.MaxContentWidth * PixelScale) / PixelScale);
-            contentH = MathF.Max(contentH, text.Height);
-        }
-        // Content along a scroll axis scrolls instead of sizing the container, unless the container has a max
-        // size there: then it fits its content up to that size and scrolls beyond it (a select's list). A dialog or
-        // a popup fits its content too: placing it in the window bounds it. So does a scroller that shrinks along its
-        // parent's line, as CSS's flex: its content's size until the line runs out of room, then less.
-        bool shrinksAcross = false, shrinksDown = false;
-        if (layout.Shrink && layout.Grow <= 0 && node.Parent >= 0)
-        {
-            bool parentIsRow = _nodes[node.Parent].Layout.Direction == Axis.Row;
-            shrinksAcross = parentIsRow;
-            shrinksDown = !parentIsRow;
-        }
-
-        // A max, in pixels or as a share of the parent, bounds a scroller, which is then its content's size up to it.
-        if ((layout.Scroll & ScrollMode.Horizontal) != 0
-            && layout.MaxWidth <= 0
-            && layout.MaxWidthOfParent <= 0
-            && !shrinksAcross)
-        {
-            contentW = 0;
-        }
-
-        // A multi-line field scrolls its own text, but grows with it until something bounds its height.
-        if ((layout.Scroll & ScrollMode.Vertical) != 0
-            && layout.MaxHeight <= 0
-            && layout.MaxHeightOfParent <= 0
-            && !node.Overlay
-            && !shrinksDown
-            && node.Field == null)
-        {
-            contentH = 0;
-        }
-
-        float width = layout.Width.Kind == SizeKind.Fixed ? layout.Width.Value : contentW + layout.Padding.Horizontal;
-        float height = layout.Height.Kind == SizeKind.Fixed ? layout.Height.Value : contentH + layout.Padding.Vertical;
-        if (_images[index] is { State: ImageState.Ready } image)
-        {
-            (width, height) = LayoutRules.PictureSize(in layout, image.Size, width, height, node.AspectAt);
-        }
-        else if (node.PathSize.X > 0)
-        {
-            (width, height) = LayoutRules.PictureSize(in layout, node.PathSize, width, height, node.AspectAt);
-        }
-
-        node.Measured = new Vector2(
-            LayoutRules.Clamp(width, layout.MinWidth, layout.MaxWidth),
-            LayoutRules.Clamp(height, layout.MinHeight, layout.MaxHeight));
-        node.MeasureDirty = false;
-        return node.Measured;
-    }
-
-    private void Arrange(int index, RectF rect)
-    {
-        ref Node node = ref _nodes[index];
-        if (!node.ArrangeDirty && node.HasRect && node.Rect == rect)
-        {
-            return;
-        }
-
-        LastArranged++;
-        node.Rect = rect;
-        node.HasRect = true;
-        node.ArrangeDirty = false;
-        SyncBounds(index);
-        if (node.HasResize && (rect.Width != node.ReportedSize.X || rect.Height != node.ReportedSize.Y))
-        {
-            node.ReportedSize = new Vector2(rect.Width, rect.Height);
-            QueueMessage(_resizes[index]);
-        }
-
-        if (node.Layout.Height.Kind == SizeKind.Auto
-            && node.Layout.Width.Kind != SizeKind.Fixed
-            && rect.Width != node.AspectAt
-            && (_images[index] is { State: ImageState.Ready } || node.PathSize.X > 0))
-        {
-            // An image's height follows the width it was given: measure again at it.
-            node.AspectAt = rect.Width;
-            float natural = _images[index] is { State: ImageState.Ready } ready
-                ? ready.Size.Y / ready.Size.X
-                : node.PathSize.Y / node.PathSize.X;
-            float aspectHeight = ((rect.Width - node.Layout.Padding.Horizontal) * natural)
-                + node.Layout.Padding.Vertical;
-            if (MathF.Abs(aspectHeight - rect.Height) > 0.25f)
-            {
-                MarkDirty(index);
-                _layoutAgain = true;
-            }
-        }
-
-        if (node.HasText && !RewrapText(index))
-        {
-            if (node.Field != null)
-            {
-                SyncEditor(index);
-            }
-            else
-            {
-                SyncText(index);
-            }
-        }
-
-        ref LayoutStyle layout = ref node.Layout;
-        bool row = layout.Direction == Axis.Row;
-        var inner = new RectF(rect.X + layout.Padding.Left, rect.Y + layout.Padding.Top,
-            MathF.Max(0, rect.Width - layout.Padding.Horizontal), MathF.Max(0, rect.Height - layout.Padding.Vertical));
-        float innerMain = row ? inner.Width : inner.Height;
-        float innerCross = row ? inner.Height : inner.Width;
-
-        if (node.Virtual)
-        {
-            ArrangeRows(index, inner);
-            return;
-        }
-
-        if (node.HasInput && _inputs[index].Layout is { } ownLayout)
-        {
-            ArrangeOwn(index, inner, layout.Direction, ownLayout);
-            return;
-        }
-
-        if (layout.Grid)
-        {
-            ArrangeGrid(index, rect, inner);
-            return;
-        }
-
-        if (layout.Wrap)
-        {
-            ArrangeWrapped(index, rect, inner, row);
-            _extents.Sync(index);
-            return;
-        }
-
-        // A column no taller than what its children need (one sized to them, as a page stacked when narrow) has no
-        // room to share, so Share() there gives each child its own height rather than equal ones, which left the short
-        // one empty below its content and the tall one cut short. A row still shares its width, wrapping its text.
-        bool byContent = false;
-        if (!row)
-        {
-            float need = 0;
-            int count = 0;
-            for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
-            {
-                ref Node child = ref _nodes[childIndex];
-                if (child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator)
-                {
-                    continue;
-                }
-
-                need += child.Measured.Y + child.Layout.Margin.Vertical;
-                count++;
-            }
-
-            if (count > 1)
-            {
-                need += layout.Gap * (count - 1);
-            }
-
-            byContent = innerMain <= need + 0.5f;
-        }
-
-        float baseTotal = 0, growTotal = 0, shrinkTotal = 0;
-        int flow = 0;
-        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
-        {
-            ref Node child = ref _nodes[childIndex];
-            if (child.Layout.Absolute || child.IsSpan)
-            {
-                continue;
-            }
-
-            float basis = _room.Basis(childIndex, row, byContent);
-            Edges margin = child.Layout.Margin;
-            baseTotal += basis + (row ? margin.Horizontal : margin.Vertical);
-            float weight = LayoutRules.GrowWeight(ref child.Layout, row);
-            growTotal += weight;
-            if (_room.Shrinks(childIndex, weight, row))
-            {
-                // growable children, wrapping and ellipsised text shrink, in proportion to their size
-                shrinkTotal += basis;
-            }
-
-            flow++;
-        }
-
-        if (flow > 1)
-        {
-            baseTotal += layout.Gap * (flow - 1);
-        }
-
-        float free = innerMain - baseTotal;
-        // Overflow along a scrolling axis scrolls; otherwise growable children give the space back.
-        bool scrollsMain = (layout.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
-        float shrink = !scrollsMain && free < 0 && shrinkTotal > 0
-            ? _room.ShrinkFactor(index, row, -free, shrinkTotal, byContent)
-            : 0;
-
-        // A growing child that reaches its max size keeps it, and the others share what it couldn't take, as in CSS.
-        bool capping = growTotal > 0 && free > 0;
-        if (capping)
-        {
-            free = _room.Cap(index, row, free, ref growTotal, byContent);
-        }
-
-        (float lead, float between) = growTotal <= 0 && free > 0
-            ? LayoutRules.Spread(layout.Justify, free, flow, layout.Gap)
-            : (0, layout.Gap);
-
-        float pos = (row ? inner.X : inner.Y) + lead;
-        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
-        {
-            ref Node child = ref _nodes[childIndex];
-            ref LayoutStyle childLayout = ref child.Layout;
-            if (child.Overlay || child.TabIndicator)
-            {
-                continue; // popups: ArrangePopups; a tab underline: below
-            }
-
-            if (child.IsSpan)
-            {
-                // a span shares its paragraph's bounds; its glyphs and pieces came with the paragraph's
-                Arrange(childIndex, rect);
-                continue;
-            }
-
-            if (childLayout.Absolute)
-            {
-                Arrange(childIndex, LayoutRules.AbsoluteRect(ref child, inner));
-                continue;
-            }
-
-            Edges margin = childLayout.Margin;
-            pos += row ? margin.Left : margin.Top;
-            float size = _room.Basis(childIndex, row, byContent);
-            bool capped = capping && child.GrowCapped;
-            float grow = capped ? 0 : LayoutRules.GrowWeight(ref childLayout, row);
-            if (capped)
-            {
-                size = child.CappedAt;
-            }
-            else if (grow > 0 && free > 0)
-            {
-                size += free * grow / growTotal;
-            }
-            else if (shrink > 0 && _room.Shrinks(childIndex, grow, row))
-            {
-                size -= size * shrink;
-            }
-
-            size = row
-                ? LayoutRules.Clamp(size, childLayout.MinWidth, _room.MaxAlong(childIndex, width: true))
-                : LayoutRules.Clamp(size, childLayout.MinHeight, _room.MaxAlong(childIndex, width: false));
-
-            Length crossLength = row ? childLayout.Height : childLayout.Width;
-            Align align = LayoutRules.CrossAlign(childLayout, layout.AlignItems, row);
-            bool stretch = crossLength.Kind == SizeKind.Fill
-                || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
-            bool placesItself = childLayout.AlignSelf.HasValue || align != layout.AlignItems;
-            // The child's line across is the parent's less its margins there.
-            float crossStart = row ? margin.Top : margin.Left;
-            float lineCross = MathF.Max(0, innerCross - (row ? margin.Vertical : margin.Horizontal));
-            float measuredCross = row ? child.Measured.Y : child.Measured.X;
-            float crossSize = stretch ? lineCross : measuredCross;
-            // In a box that scrolls across, a child stretched by default is at least as wide as its content (a code
-            // block's long line), so the box scrolls to the end of it rather than cutting it off.
-            bool scrollsCross = (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) != 0;
-            if (stretch && scrollsCross && crossLength.Kind == SizeKind.Auto)
-            {
-                crossSize = MathF.Max(crossSize, measuredCross);
-            }
-            // Wrapping text not stretched across a column fits the column instead of overflowing it, as does a
-            // child placing itself (AlignSelf) with its size from its content.
-            if (!stretch
-                && (_room.WrapsAlong(childIndex, !row)
-                    || (placesItself && crossLength.Kind == SizeKind.Auto))
-                && (layout.Scroll & (row ? ScrollMode.Vertical : ScrollMode.Horizontal)) == 0)
-            {
-                crossSize = MathF.Min(crossSize, lineCross);
-            }
-
-            crossSize = row
-                ? LayoutRules.Clamp(crossSize, childLayout.MinHeight, _room.MaxAlong(childIndex, width: false))
-                : LayoutRules.Clamp(crossSize, childLayout.MinWidth, _room.MaxAlong(childIndex, width: true));
-            float crossOffset = crossStart + align switch
-            {
-                Align.Center => (lineCross - crossSize) * 0.5f,
-                Align.End => lineCross - crossSize,
-                _ => 0,
-            };
-
-            Arrange(childIndex, row
-                ? new RectF(pos, inner.Y + crossOffset, size, crossSize)
-                : new RectF(inner.X + crossOffset, pos, crossSize, size));
-            pos += size + (row ? margin.Right : margin.Bottom) + between;
-        }
-
-        int tab = _nodes[index].Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
-        _extents.Sync(index);
-        if (_nodes[index].Layout.PinsCells || _nodes[index].PinnedCells)
-        {
-            _pinned.PinRow(index);
-        }
-
-        if (tab >= 0)
-        {
-            RevealInScroller(tab);
-        }
-    }
-
-    // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its
-    // selected segment; Animate() slides it there.
-    // Returns the selected tab when it changed, to bring it into view.
-    private int PlaceTabIndicator(int node, RectF inner)
-    {
-        int indicator = -1, selected = -1;
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if (_nodes[child].TabIndicator)
-            {
-                indicator = child;
-            }
-            else if (_nodes[child].Checked && selected < 0)
-            {
-                selected = child;
-            }
-        }
-
-        if (indicator < 0)
-        {
-            return -1;
-        }
-
-        ref Node line = ref _nodes[indicator];
-        float height = line.Measured.Y;
-        // With no tab selected the line stays where it was, collapsed to nothing.
-        float lineX = line.HasRect ? line.Rect.X : inner.X;
-        RectF rect;
-        if (_nodes[node].Roving == Roving.Segments || _nodes[node].Droplet)
-        {
-            rect = selected >= 0
-                ? _nodes[selected].Rect
-                : new RectF(lineX, inner.Y, 0, inner.Height);
-        }
-        else
-        {
-            rect = selected >= 0
-                ? new RectF(_nodes[selected].Rect.X, inner.Bottom - height, _nodes[selected].Rect.Width, height)
-                : new RectF(lineX, inner.Bottom - height, 0, height);
-        }
-
-        int changed = selected >= 0 && line.OptionIndex != selected + 1 ? selected : -1;
-        line.OptionIndex = selected + 1; // remembered: the tab it was last placed under
-        Arrange(indicator, rect);
-        return changed;
-    }
-
-    // Grids ---------------------------------------------------------------------------------------
-
-    private void ArrangeGrid(int index, RectF rect, RectF inner)
-    {
-        _grids.Place(index, inner);
-        for (int childIndex = _nodes[index].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
-        {
-            ref Node child = ref _nodes[childIndex];
-            if (child.Overlay)
-            {
-                continue; // placed against its anchor by ArrangePopups
-            }
-
-            if (child.IsSpan)
-            {
-                Arrange(childIndex, rect);
-            }
-            else if (child.Layout.Absolute)
-            {
-                Arrange(childIndex, LayoutRules.AbsoluteRect(ref child, inner));
-            }
-            else
-            {
-                Arrange(childIndex, _grids.CellOf(index, childIndex));
-            }
-        }
-
-        _extents.Sync(index);
-    }
-
-    // A layout of the app's own ---------------------------------------------------------------------
-
-    private void ArrangeOwn(int node, RectF inner, Axis direction, LayoutState state)
-    {
-        state.Begin(new Vector2(inner.Width, inner.Height), direction);
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            ref Node own = ref _nodes[child];
-            if (own.Layout.Absolute && !own.Overlay)
-            {
-                Arrange(child, LayoutRules.AbsoluteRect(ref own, inner));
-            }
-            else if (!own.Overlay)
-            {
-                state.Add(own.Measured);
-            }
-        }
-
-        state.Run();
-        int place = 0;
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            if (_nodes[child].Overlay || _nodes[child].Layout.Absolute)
-            {
-                continue;
-            }
-
-            RectF rect = state.RectOf(place++);
-            Arrange(child, new RectF(inner.X + rect.X, inner.Y + rect.Y, rect.Width, rect.Height));
-        }
-    }
-
-    // Virtualised lists ---------------------------------------------------------------------------
-
-    /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
-    private void ArrangeRows(int list, RectF inner)
-    {
-        if (_nodes[list].VRows != null)
-        {
-            _listPlace.Rebase(list);
-        }
-
-        ref Node node = ref _nodes[list];
-        float stride = node.VRowHeight + node.Layout.Gap;
-        int index = node.VFirst;
-        for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
-        {
-            ref Node child = ref _nodes[childIndex];
-            ref LayoutStyle childLayout = ref child.Layout;
-            if (child.Overlay)
-            {
-                continue; // placed against its anchor by ArrangePopups
-            }
-
-            if (childLayout.Absolute)
-            {
-                Arrange(childIndex, LayoutRules.AbsoluteRect(ref child, inner));
-                continue;
-            }
-
-            Align align = LayoutRules.CrossAlign(childLayout, node.Layout.AlignItems, row: false);
-            bool stretch = childLayout.Width.Kind == SizeKind.Fill
-                || (childLayout.Width.Kind == SizeKind.Auto && align == Align.Stretch);
-            float width = stretch ? inner.Width : child.Measured.X;
-            width = LayoutRules.Clamp(width, childLayout.MinWidth, childLayout.MaxWidth);
-            // A row narrower than the list sits where the list's ItemsCenter or ItemsEnd, or its own SelfCenter, puts
-            // it, as a column's child does.
-            float x = align switch
-            {
-                Align.Center => inner.X + ((inner.Width - width) / 2),
-                Align.End => inner.X + inner.Width - width,
-                _ => inner.X,
-            };
-            // A row of its own height is as tall as it measures; the rows after it follow from there.
-            node.VRows?.Measure(index, child.Measured.Y);
-            float y = inner.Y + RowPlaces.TopOf(ref node, index);
-            Arrange(childIndex, new RectF(x, y, width, RowPlaces.SlotOf(ref node, index)));
-            index++;
-        }
-
-        _extents.SendExtent(list);
-        if (node.VRows != null)
-        {
-            _listPlace.Hold(list);
-        }
-    }
-
-    private void TopRowChanged(int list)
-    {
-        if (_nodes[list].HasMoved)
-        {
-            QueueMessage(_moves[list]);
-        }
-    }
-
-    // Each list of rows hears how far down its rows on screen go, as laid out now.
-    private void TellRowsShown()
-    {
-        foreach (KeyValuePair<long, int> entry in _virtualByPath)
-        {
-            int index = entry.Value;
-            ref Node node = ref _nodes[index];
-            if (!node.HasRect || RowsAt(index) is not { } rows)
-            {
-                continue;
-            }
-
-            // As much of the list as the panes round it show: none, for one as tall as its rows scrolled out of a
-            // page's sight, which hears nothing until the page shows it.
-            float shownBottom = ShownBottom(index);
-            float top = node.Rect.Y + node.Layout.Padding.Top;
-            if (shownBottom <= node.Rect.Y)
-            {
-                continue;
-            }
-
-            float stride = node.VRowHeight + node.Layout.Gap;
-            float inside = MathF.Min(node.Rect.Height - node.Layout.Padding.Vertical, shownBottom - top);
-            float viewport = MathF.Max(stride, inside);
-            float offset = MathF.Max(0, node.ScrollY - node.Layout.Padding.Top);
-            rows.FireRowsShown(this, ControlOf(index), (int)MathF.Ceiling((offset + viewport) / stride));
-        }
-    }
-
-    // The bottom of what the panes and clips above the element leave of it on screen, in its own layout's terms, or
-    // its top if they leave nothing, above and below or to either side: each scroller above moves it by its offset,
-    // each clip cuts it, and each element moved, scaled or turned (Translate) moves it as it's drawn.
-    private float ShownBottom(int index)
-    {
-        ref Node node = ref _nodes[index];
-
-        // What's shown, carried up to the window: through each pane's scroll, clip and move (Translate, Scale,
-        // Rotate), and the way from the element to where it's drawn with it, to bring what's shown back.
-        RectF shown = node.Rect;
-        Matrix3x2 toWindow = Matrix3x2.Identity;
-        for (int at = index; at >= 0; at = _nodes[at].Parent)
-        {
-            ref Node above = ref _nodes[at];
-            if (at != index)
-            {
-                if (above.Layout.Scroll != ScrollMode.None)
-                {
-                    Vector2 scrolled = _onScreen.ScrollOf(at);
-                    shown = new RectF(shown.X - scrolled.X, shown.Y - scrolled.Y, shown.Width, shown.Height);
-                    toWindow *= Matrix3x2.CreateTranslation(-scrolled);
-                }
-
-                bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
-                if (clips && above.HasRect)
-                {
-                    shown = shown.Intersect(above.Rect);
-                }
-            }
-
-            if (!above.SentTransform.IsIdentity)
-            {
-                Matrix3x2 moved = TransformMatrix(above.SentTransform, above.Rect);
-                shown = PresentationSnapshot.TransformBounds(moved, shown);
-                toWindow *= moved;
-            }
-        }
-
-        if (shown.Width <= 0 || shown.Height <= 0 || !Matrix3x2.Invert(toWindow, out Matrix3x2 fromWindow))
-        {
-            return node.Rect.Y;
-        }
-
-        return PresentationSnapshot.TransformBounds(fromWindow, shown).Bottom;
-    }
-
-    // An element's transform as the compositor draws it: scaled and turned about its origin, then moved.
-    private static Matrix3x2 TransformMatrix(in Transform2D transform, RectF rect)
-    {
-        var origin = new Vector2(
-            rect.X + (rect.Width * transform.OriginX),
-            rect.Y + (rect.Height * transform.OriginY));
-        Matrix3x2 matrix = Matrix3x2.CreateTranslation(-origin)
-            * Matrix3x2.CreateScale(transform.ScaleX, transform.ScaleY)
-            * Matrix3x2.CreateRotation(transform.Rotate * (MathF.PI / 180))
-            * Matrix3x2.CreateTranslation(origin + new Vector2(transform.TranslateX, transform.TranslateY));
-        return matrix;
-    }
-
-    VirtualWindow IVirtualWindows.WindowFor(long path, int count, float stride, float viewportGuess)
-    {
-        if (_virtualByPath.TryGetValue(path, out int node) && _nodes[node].HasRect)
-        {
-            return RowPlaces.WindowOf(ref _nodes[node], count, stride);
-        }
-
-        return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
-    }
-
-    VirtualWindow IVirtualWindows.WindowFor(object control, int count, float stride, float viewportGuess)
-    {
-        foreach (KeyValuePair<long, int> entry in _virtualByPath)
-        {
-            if (ReferenceEquals(_tags[entry.Value], control) && _nodes[entry.Value].HasRect)
-            {
-                return RowPlaces.WindowOf(ref _nodes[entry.Value], count, stride);
-            }
-        }
-        // Rows read before in a list that shows other rows now (another chat): the window where they were left.
-        if (control is ListRows { Fresh: false, Count: > 0 } rows)
-        {
-            return RowPlaces.ReturnWindow(rows, viewportGuess);
-        }
-
-        return new VirtualWindow(0, Math.Min(count, (int)MathF.Ceiling(viewportGuess / stride) * 2));
-    }
-
     /// <summary>
     /// True if an image this tree shows has finished loading (or failed) since it was last described: re-render, so it
     /// lays out at its natural size and is drawn. An image finishing in another window, or nowhere on screen, is false.
@@ -2567,229 +1875,35 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
     }
 
-    /// <summary>
-    /// True if a virtualised list needs a different window of rows than the last description gave it
-    /// (scrolled across a page boundary, resized, or laid out for the first time): re-render.
-    /// </summary>
-    public bool VirtualWindowsStale
+    // What the layout asks and tells (ILayoutHost) -------------------------------------------------
+
+    LayoutState? ILayoutHost.OwnLayoutOf(int node) => _inputs[node].Layout;
+
+    void ILayoutHost.Placed(int node)
     {
-        get
+        SyncBounds(node);
+        ref Node placed = ref _nodes[node];
+        var size = new Vector2(placed.Rect.Width, placed.Rect.Height);
+        if (placed.HasResize && size != placed.ReportedSize)
         {
-            foreach (KeyValuePair<long, int> entry in _virtualByPath)
-            {
-                ref Node node = ref _nodes[entry.Value];
-                if (!node.HasRect)
-                {
-                    continue;
-                }
-
-                VirtualWindow window = RowPlaces.WindowOf(ref node, node.VCount, node.VRowHeight + node.Layout.Gap);
-                if (window.First != node.VFirst || window.End != node.VEnd)
-                {
-                    return true;
-                }
-            }
-
-            return _sections.Stale || _fieldDrawing.Stale;
+            placed.ReportedSize = size;
+            QueueMessage(_resizes[node]);
         }
     }
 
-    /// <summary>Takes the presented scroll offsets of virtualised lists from the render thread's snapshot.</summary>
-    public void SyncScrollOffsets(PresentationSnapshot snapshot)
+    void ILayoutHost.TextPlaced(int node)
     {
-        // A held thumb owns its list's offset; the snapshot lags it (see ScrollbarPointerMove).
-        foreach (KeyValuePair<long, int> entry in _virtualByPath)
+        if (_nodes[node].Field != null)
         {
-            int index = entry.Value;
-            ref Node node = ref _nodes[index];
-            // Until the render thread has the last shift, what it presents is from before it.
-            if (node.VRows != null && snapshot.Frame < node.ShiftedUntil)
-            {
-                continue;
-            }
-
-            if (index == _scrollbars.Held || !snapshot.TryGetScrollOffset(index + 1, out Vector2 offset))
-            {
-                continue;
-            }
-
-            node.ScrollY = offset.Y;
-            if (node.VRows != null && node.HasRect && !node.VRows.Fresh && node.VRows.WantRow < 0)
-            {
-                _listPlace.Anchor(index);
-            }
+            SyncEditor(node);
         }
-
-        // A list scrolled within the rows it has (no new window, so no layout) hears which are shown here.
-        TellRowsShown();
-        foreach (int field in _fieldDrawing.ScrolledPast())
+        else
         {
-            MarkDirty(field);
-        }
-
-        foreach (int watcher in _scrollWatchers)
-        {
-            ref Node node = ref _nodes[watcher];
-            if (!node.Alive || !snapshot.TryGetScrollOffset(watcher + 1, out Vector2 offset))
-            {
-                continue;
-            }
-
-            offset.Y += (float)node.VOrigin;
-            if (offset != node.ReportedScroll)
-            {
-                node.ReportedScroll = offset;
-                QueueMessage(_scrolled[watcher]);
-            }
+            SyncText(node);
         }
     }
 
-    /// <summary>Rows realised by the virtualised list with this visual id: [First, End).</summary>
-    public VirtualWindow RealisedRows(int visualId)
-    {
-        int node = _nodes.OfVisual(visualId);
-        return node >= 0 && _nodes[node].Virtual ? new VirtualWindow(_nodes[node].VFirst, _nodes[node].VEnd) : default;
-    }
-
-    // Wrapping containers -----------------------------------------------------------------------------
-
-    // Children in lines no longer than the inner length, each line as deep as its deepest child; growable children
-    // share what is left of their line. Lays out again if the lines' depth isn't what was measured.
-    private void ArrangeWrapped(int node, RectF rect, RectF inner, bool row)
-    {
-        ref LayoutStyle layout = ref _nodes[node].Layout;
-        // Narrower than its padding, the line has no length: each child on a line of its own, as at 0.
-        float limit = MathF.Max(0, row ? inner.Width : inner.Height);
-        if (!_nodes[node].WrapKnown || _nodes[node].WrapAt != limit)
-        {
-            _nodes[node].WrapKnown = true;
-            _nodes[node].WrapAt = limit;
-            if (_lines.DepthAt(node, row, limit) != _nodes[node].WrapCross)
-            {
-                MarkDirty(node);
-                _layoutAgain = true;
-            }
-        }
-
-        for (int childIndex = _nodes[node].FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
-        {
-            ref Node child = ref _nodes[childIndex];
-            if (child.IsSpan)
-            {
-                Arrange(childIndex, rect);
-            }
-            else if (child.Layout.Absolute && !child.Overlay)
-            {
-                Arrange(childIndex, LayoutRules.AbsoluteRect(ref child, inner));
-            }
-        }
-
-        float crossPos = row ? inner.Y : inner.X;
-        float breakAt = _lines.BalancedLimit(node, row, limit); // growable children still share up to the whole line
-        for (int first = _nodes[node].FirstChild; first >= 0;)
-        {
-            int next = _lines.EndOf(
-                first, row, breakAt, layout.Gap, out float length, out float depth, out float growTotal);
-            if (next == first)
-            {
-                break;
-            }
-
-            float free = limit - length;
-            // What the line leaves goes before, between or around its children by the justify, as in CSS.
-            float used = 0;
-            int flow = 0;
-            for (int childIndex = first; childIndex != next; childIndex = _nodes[childIndex].NextSibling)
-            {
-                if (_lines.Holds(childIndex))
-                {
-                    used += _lines.LengthOf(childIndex, row, free, growTotal, limit) + (flow > 0 ? layout.Gap : 0);
-                    flow++;
-                }
-            }
-
-            float left = limit - used;
-            (float lead, float between) = growTotal <= 0 && left > 0
-                ? LayoutRules.Spread(layout.Justify, left, flow, layout.Gap)
-                : (0, layout.Gap);
-
-            float pos = (row ? inner.X : inner.Y) + lead;
-            for (int childIndex = first; childIndex != next; childIndex = _nodes[childIndex].NextSibling)
-            {
-                if (!_lines.Holds(childIndex))
-                {
-                    continue;
-                }
-
-                ref LayoutStyle childLayout = ref _nodes[childIndex].Layout;
-                float size = _lines.LengthOf(childIndex, row, free, growTotal, limit);
-                Length crossLength = row ? childLayout.Height : childLayout.Width;
-                Align align = LayoutRules.CrossAlign(childLayout, layout.AlignItems, row);
-                bool stretch = crossLength.Kind == SizeKind.Fill
-                    || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
-                // A stretched child still keeps its own least and most size across, as in CSS.
-                float crossSize;
-                if (!stretch)
-                {
-                    crossSize = _lines.CrossOf(childIndex, row);
-                }
-                else if (row)
-                {
-                    float most = _room.MaxAlong(childIndex, width: false);
-                    crossSize = LayoutRules.Clamp(depth, childLayout.MinHeight, most);
-                }
-                else
-                {
-                    float most = _room.MaxAlong(childIndex, width: true);
-                    crossSize = LayoutRules.Clamp(depth, childLayout.MinWidth, most);
-                }
-
-                float crossOffset = align switch
-                {
-                    Align.Center => (depth - crossSize) * 0.5f,
-                    Align.End => depth - crossSize,
-                    _ => 0,
-                };
-                Arrange(childIndex, row
-                    ? new RectF(pos, crossPos + crossOffset, size, crossSize)
-                    : new RectF(crossPos + crossOffset, pos, crossSize, size));
-                pos += size + between;
-            }
-
-            crossPos += depth + layout.RowGap;
-            first = next;
-        }
-    }
-
-    /// <summary>
-    /// Re-breaks wrapping text at the arranged content width. Returns true if its height changed,
-    /// in which case the ancestors are re-measured in another pass and the glyphs are sent then.
-    /// </summary>
-    private bool RewrapText(int index)
-    {
-        ref Node node = ref _nodes[index];
-        TextLayout? layout = _nodes[index].TextLayout;
-        if (layout == null || !layout.Style.Wrap || Shaper == null)
-        {
-            return false;
-        }
-
-        float height = layout.Height;
-        if (!layout.Rebreak(MathF.Max(0, node.Rect.Width - node.Layout.Padding.Horizontal)))
-        {
-            return false;
-        }
-
-        node.TextVersion++;
-        if (layout.Height == height)
-        {
-            return false;
-        }
-
-        MarkDirty(index);
-        _layoutAgain = true;
-        return true;
-    }
+    void ILayoutHost.TabChosen(int tab) => RevealInScroller(tab);
 
     // Compositor sync ----------------------------------------------------------------------------
 
@@ -3337,7 +2451,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _fields.FollowCaret(index, PixelScale);
         SyncText(index);
-        _extents.Sync(index);
+        _layout.ScrollChanged(index);
         if (index == _focus.Node)
         {
             _fields.ShowCaret(index, reveal: !_holdReveal);

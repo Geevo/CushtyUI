@@ -263,4 +263,21 @@ internal sealed class Nodes
 
         Collections.Capacity.TrimExcess(_byKey, Least);
     }
+
+    /// <summary>The element's size may have changed: it and all it's in are laid out again.</summary>
+    public void MarkDirty(int node)
+    {
+        // Invariant: a dirty node's ancestors are dirty, so the walk can stop at the first dirty one.
+        while (node >= 0 && !this[node].MeasureDirty)
+        {
+            this[node].MeasureDirty = true;
+            this[node].ArrangeDirty = true;
+            node = this[node].Parent;
+        }
+
+        if (node >= 0)
+        {
+            this[node].ArrangeDirty = true;
+        }
+    }
 }

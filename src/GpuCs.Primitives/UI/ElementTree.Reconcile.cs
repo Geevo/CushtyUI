@@ -121,7 +121,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (orderChanged)
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
             _orderDirty = true;
         }
     }
@@ -280,7 +280,7 @@ public sealed partial class ElementTree<TMsg>
                 _nodes[node.Parent].HasFollower = true;
             }
 
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
     }
 
@@ -421,7 +421,7 @@ public sealed partial class ElementTree<TMsg>
             && node.Parent >= 0
             && _nodes[node.Parent].Roving is Roving.Tabs or Roving.Segments)
         {
-            MarkDirty(node.Parent);
+            _nodes.MarkDirty(node.Parent);
         }
 
         node.Checked = control.Checked;
@@ -429,7 +429,7 @@ public sealed partial class ElementTree<TMsg>
         {
             node.Droplet = control.Droplet;
             node.LayoutVersion = control.LayoutVersion;
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
 
         if (control.Part == DocumentPart.Document)
@@ -623,7 +623,7 @@ public sealed partial class ElementTree<TMsg>
             || !ReferenceEquals(node.VRows, rows)
             || (rows != null && (rows.Version != node.VRowsVersion || rows.WantRow >= 0)))
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
 
         if (!ReferenceEquals(node.VRows, rows) && rows is { Fresh: false })
@@ -635,7 +635,7 @@ public sealed partial class ElementTree<TMsg>
         node.VRowsVersion = rows?.Version ?? 0;
         if (RowPlaces.TakeHeaders(ref node, _render.Lists[desc.List]))
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
 
         node.Virtual = true;
@@ -654,7 +654,7 @@ public sealed partial class ElementTree<TMsg>
         node.VHeaderCount = 0;
         node.VRows = null;
         node.VOrigin = 0;
-        MarkDirty(index);
+        _nodes.MarkDirty(index);
     }
 
     // A field that numbers its lines has their gutter in its padding at the left.
@@ -685,7 +685,7 @@ public sealed partial class ElementTree<TMsg>
         ReadOnlySpan<ColorF> inks = _render.Inks.AsSpan(field.InkStart, field.InkCount);
         if (_fieldDrawing.Take(index, in field, inks, _theme))
         {
-            MarkDirty(index);
+            _nodes.MarkDirty(index);
         }
 
         SetTextMarks(index, in field);
