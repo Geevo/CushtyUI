@@ -23,7 +23,8 @@ public partial class AllocationTestsRunAloneTests
         }
 
         var besideOthers = new List<string>();
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "tests/GpuCs.Tests"), "*.cs"))
+        foreach (string file in Directory.EnumerateFiles(
+            Path.Combine(root, "tests/GpuCs.Tests"), "*.cs", SearchOption.AllDirectories))
         {
             string source = File.ReadAllText(file);
             foreach (Match test in TestMethod().Matches(source))

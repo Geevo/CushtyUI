@@ -82,13 +82,25 @@ internal static class ColorCompositor
         int count = Math.Min(dst.Length, src.Length);
         if (mode == ColorCompositeMode.SrcOver)
         {
-            for (int i = 0; i < count; i++)
+            // A group is mostly empty, and an empty pixel leaves the one under it as it is: skip runs of them.
+            int at = 0;
+            while (at < count)
             {
-                uint srcPixel = src[i];
-                if (srcPixel != 0)
+                int skip = src[at..count].IndexOfAnyExcept(0u);
+                if (skip < 0)
                 {
-                    dst[i] = SrcOver(srcPixel, dst[i]);
+                    break;
                 }
+
+                at += skip;
+                int run = src[at..count].IndexOf(0u);
+                int end = run < 0 ? count : at + run;
+                for (int i = at; i < end; i++)
+                {
+                    dst[i] = SrcOver(src[i], dst[i]);
+                }
+
+                at = end;
             }
 
             return;
