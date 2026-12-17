@@ -104,7 +104,10 @@ internal static class LayoutApply
         return applied;
     }
 
-    /// <summary>The lookup at the current glyph: its first subtable that applies, the accelerator's apply.</summary>
+    /// <summary>
+    /// The lookup at the current glyph: its first subtable that applies, the accelerator's apply. A subtable's first
+    /// coverage is looked up here, once, and its index handed on.
+    /// </summary>
     public static bool ApplyOnce(ref ApplyContext context, LayoutLookup lookup)
     {
         uint glyph = context.Buffer.Info[context.Buffer.Index].Codepoint;
@@ -117,9 +120,17 @@ internal static class LayoutApply
             }
 
             context.Cache = lookup.Cache(i, context.IsPositioning);
+            int index = context.Cache is { } cache
+                ? cache.Covered(context.Data, lookup.Coverages[i], glyph)
+                : lookup.Coverages[i].Index(context.Data, glyph);
+            if (index == OpenType.NotCovered)
+            {
+                continue;
+            }
+
             bool applied = context.IsPositioning
-                ? PositioningLookups.Apply(ref context, lookup.Types[i], subtables[i])
-                : SubstitutionLookups.Apply(ref context, lookup.Types[i], subtables[i]);
+                ? PositioningLookups.Apply(ref context, lookup.Types[i], subtables[i], index)
+                : SubstitutionLookups.Apply(ref context, lookup.Types[i], subtables[i], index);
             if (applied)
             {
                 return true;

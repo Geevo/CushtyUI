@@ -8,17 +8,20 @@ namespace GpuCs.Text.Fonts;
 /// </summary>
 internal static class SubstitutionLookups
 {
-    public static bool Apply(ref ApplyContext context, int type, int subtable)
+    /// <summary>
+    /// A subtable at the current glyph, which its first coverage covers at <paramref name="index"/>.
+    /// </summary>
+    public static bool Apply(ref ApplyContext context, int type, int subtable, int index)
     {
         return type switch
         {
-            1 => Single(ref context, subtable),
-            2 => Multiple(ref context, subtable),
-            3 => Alternate(ref context, subtable),
-            4 => Ligature(ref context, subtable),
-            5 => ContextLookups.Context(ref context, subtable),
-            6 => ContextLookups.ChainContext(ref context, subtable),
-            8 => ReverseChain(ref context, subtable),
+            1 => Single(ref context, subtable, index),
+            2 => Multiple(ref context, subtable, index),
+            3 => Alternate(ref context, subtable, index),
+            4 => Ligature(ref context, subtable, index),
+            5 => ContextLookups.Context(ref context, subtable, index),
+            6 => ContextLookups.ChainContext(ref context, subtable, index),
+            8 => ReverseChain(ref context, subtable, index),
             _ => false,
         };
     }
@@ -117,17 +120,11 @@ internal static class SubstitutionLookups
         return false;
     }
 
-    private static bool Single(ref ApplyContext context, int subtable)
+    private static bool Single(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         uint glyph = context.Buffer.Info[context.Buffer.Index].Codepoint;
         int format = OpenType.U16(data, subtable);
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2), glyph);
-        if (index == OpenType.NotCovered)
-        {
-            return false;
-        }
-
         switch (format)
         {
             case 1:
@@ -153,18 +150,11 @@ internal static class SubstitutionLookups
         }
     }
 
-    private static bool Multiple(ref ApplyContext context, int subtable)
+    private static bool Multiple(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
-        if (index == OpenType.NotCovered)
         {
             return false;
         }
@@ -199,21 +189,11 @@ internal static class SubstitutionLookups
         return true;
     }
 
-    private static bool Alternate(ref ApplyContext context, int subtable)
+    private static bool Alternate(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int coverage = OpenType.Offset16(data, subtable, subtable + 2);
-        uint glyph = buffer.Info[buffer.Index].Codepoint;
-        int index = context.Cache is { } cache
-            ? cache.Covered(data, coverage, glyph)
-            : OpenType.Coverage(data, coverage, glyph);
-        if (index == OpenType.NotCovered)
         {
             return false;
         }
@@ -244,21 +224,11 @@ internal static class SubstitutionLookups
         return true;
     }
 
-    private static bool Ligature(ref ApplyContext context, int subtable)
+    private static bool Ligature(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int coverage = OpenType.Offset16(data, subtable, subtable + 2);
-        uint glyph = buffer.Info[buffer.Index].Codepoint;
-        int index = context.Cache is { } cache
-            ? cache.Covered(data, coverage, glyph)
-            : OpenType.Coverage(data, coverage, glyph);
-        if (index == OpenType.NotCovered)
         {
             return false;
         }
@@ -343,18 +313,11 @@ internal static class SubstitutionLookups
         return true;
     }
 
-    private static bool ReverseChain(ref ApplyContext context, int subtable)
+    private static bool ReverseChain(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
-        if (index == OpenType.NotCovered)
         {
             return false;
         }
@@ -393,7 +356,7 @@ internal static class SubstitutionLookups
 /// </summary>
 internal static class ContextLookups
 {
-    public static bool Context(ref ApplyContext context, int subtable)
+    public static bool Context(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         uint glyph = context.Buffer.Info[context.Buffer.Index].Codepoint;
@@ -401,24 +364,12 @@ internal static class ContextLookups
         {
             case 1:
                 {
-                    int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2), glyph);
-                    if (index == OpenType.NotCovered)
-                    {
-                        return false;
-                    }
-
                     int ruleSet = LayoutApply.OffsetAt(data, subtable, subtable + 4, index);
                     return LayoutApply.RuleSetApply(ref context, ruleSet, new Matcher(MatchKind.Glyph, 0));
                 }
 
             case 2:
                 {
-                    int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2), glyph);
-                    if (index == OpenType.NotCovered)
-                    {
-                        return false;
-                    }
-
                     int classes = OpenType.Offset16(data, subtable, subtable + 4);
                     int glyphClass = OpenType.Class(data, classes, glyph);
                     int ruleSet = LayoutApply.OffsetAt(data, subtable, subtable + 6, glyphClass);
@@ -428,8 +379,7 @@ internal static class ContextLookups
             case 3:
                 {
                     int glyphCount = OpenType.U16(data, subtable + 2);
-                    int first = glyphCount > 0 ? OpenType.Offset16(data, subtable, subtable + 6) : OpenType.Null;
-                    if (OpenType.Coverage(data, first, glyph) == OpenType.NotCovered)
+                    if (glyphCount == 0)
                     {
                         return false;
                     }
@@ -581,7 +531,7 @@ internal static class ContextLookups
         return true;
     }
 
-    public static bool ChainContext(ref ApplyContext context, int subtable)
+    public static bool ChainContext(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         uint glyph = context.Buffer.Info[context.Buffer.Index].Codepoint;
@@ -589,12 +539,6 @@ internal static class ContextLookups
         {
             case 1:
                 {
-                    int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2), glyph);
-                    if (index == OpenType.NotCovered)
-                    {
-                        return false;
-                    }
-
                     int ruleSet = LayoutApply.OffsetAt(data, subtable, subtable + 4, index);
                     var matcher = new Matcher(MatchKind.Glyph, 0);
                     return LayoutApply.ChainRuleSetApply(ref context, ruleSet, matcher, matcher, matcher);
@@ -602,12 +546,6 @@ internal static class ContextLookups
 
             case 2:
                 {
-                    int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2), glyph);
-                    if (index == OpenType.NotCovered)
-                    {
-                        return false;
-                    }
-
                     int backtrackClasses = OpenType.Offset16(data, subtable, subtable + 4);
                     int inputClasses = OpenType.Offset16(data, subtable, subtable + 6);
                     int lookaheadClasses = OpenType.Offset16(data, subtable, subtable + 8);
@@ -621,8 +559,7 @@ internal static class ContextLookups
             case 3:
                 {
                     ChainRule rule = ChainRule.ReadCoverages(data, subtable);
-                    int first = rule.InputCount > 0 ? OpenType.Offset16(data, subtable, rule.Input - 2) : OpenType.Null;
-                    if (OpenType.Coverage(data, first, glyph) == OpenType.NotCovered)
+                    if (rule.InputCount == 0)
                     {
                         return false;
                     }

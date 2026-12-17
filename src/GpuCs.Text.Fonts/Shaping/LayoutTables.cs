@@ -74,29 +74,7 @@ internal static class OpenType
     /// <summary>A coverage table's index for a glyph, <see cref="NotCovered"/> where it has none.</summary>
     public static int Coverage(ReadOnlySpan<byte> data, int table, uint glyph)
     {
-        switch (U16(data, table))
-        {
-            case 1:
-                {
-                    int count = U16(data, table + 2);
-                    return SearchGlyphs(data, table + 4, count, glyph);
-                }
-
-            case 2:
-                {
-                    int count = U16(data, table + 2);
-                    int range = SearchRanges(data, table + 4, count, glyph);
-                    if (range < 0)
-                    {
-                        return NotCovered;
-                    }
-
-                    return U16(data, range + 4) + (int)(glyph - U16(data, range));
-                }
-
-            default:
-                return NotCovered;
-        }
+        return CoverageTable.Read(data, table).Index(data, glyph);
     }
 
     /// <summary>A class definition table's class for a glyph, 0 where it gives none.</summary>
@@ -305,6 +283,44 @@ internal static class OpenType
 }
 
 /// <summary>
+/// A coverage table's header, read once: its format, its count of glyphs or ranges and where they begin, so a glyph
+/// is looked up with only the search left to do, as HarfBuzz's accelerators keep a subtable's coverage at hand.
+/// </summary>
+internal readonly struct CoverageTable(int format, int count, int array)
+{
+    public static CoverageTable Read(ReadOnlySpan<byte> data, int table)
+    {
+        return new CoverageTable(OpenType.U16(data, table), OpenType.U16(data, table + 2), table + 4);
+    }
+
+    /// <summary>
+    /// The coverage index of <paramref name="glyph"/>, <see cref="OpenType.NotCovered"/> where it has none.
+    /// </summary>
+    public int Index(ReadOnlySpan<byte> data, uint glyph)
+    {
+        switch (format)
+        {
+            case 1:
+                return OpenType.SearchGlyphs(data, array, count, glyph);
+
+            case 2:
+                {
+                    int range = OpenType.SearchRanges(data, array, count, glyph);
+                    if (range < 0)
+                    {
+                        return OpenType.NotCovered;
+                    }
+
+                    return OpenType.U16(data, range + 4) + (int)(glyph - OpenType.U16(data, range));
+                }
+
+            default:
+                return OpenType.NotCovered;
+        }
+    }
+}
+
+/// <summary>
 /// A cheap test of whether a set of glyphs may hold one, hb_set_digest_t's idea: three 64-bit masks of the glyph
 /// shifted three ways. It only says no where the glyph is surely absent, so it skips work and never changes a result.
 /// </summary>
@@ -320,14 +336,14 @@ internal struct GlyphDigest
     {
         _low |= 1UL << (int)(glyph & 63);
         _middle |= 1UL << (int)((glyph >> 4) & 63);
-        _high |= 1UL << (int)((glyph >> 9) & 63);
+        _high |= 1UL << (int)((glyph >> 6) & 63);
     }
 
     public void AddRange(uint first, uint last)
     {
         _low |= RangeMask(first, last, 0);
         _middle |= RangeMask(first, last, 4);
-        _high |= RangeMask(first, last, 9);
+        _high |= RangeMask(first, last, 6);
     }
 
     public void Union(in GlyphDigest other)
@@ -341,7 +357,7 @@ internal struct GlyphDigest
     {
         return (_low & (1UL << (int)(glyph & 63))) != 0 &&
             (_middle & (1UL << (int)((glyph >> 4) & 63))) != 0 &&
-            (_high & (1UL << (int)((glyph >> 9) & 63))) != 0;
+            (_high & (1UL << (int)((glyph >> 6) & 63))) != 0;
     }
 
     public readonly bool MayIntersect(in GlyphDigest other)
@@ -375,7 +391,8 @@ internal struct GlyphDigest
 
 /// <summary>One lookup of GSUB or GPOS, its subtables found through any extension and its flags.</summary>
 internal sealed class LayoutLookup(
-    int[] subtables, byte[] types, int props, bool reverse, GlyphDigest digest, GlyphDigest[] subtableDigests)
+    int[] subtables, byte[] types, int props, bool reverse, GlyphDigest digest, GlyphDigest[] subtableDigests,
+    CoverageTable[] coverages)
 {
     /// <summary>Where each subtable is, past any extension.</summary>
     public int[] Subtables { get; } = subtables;
@@ -393,6 +410,12 @@ internal sealed class LayoutLookup(
     public GlyphDigest Digest { get; } = digest;
 
     public GlyphDigest[] SubtableDigests { get; } = subtableDigests;
+
+    /// <summary>
+    /// The coverage each subtable checks the current glyph against first: a glyph it doesn't cover, the subtable
+    /// leaves alone.
+    /// </summary>
+    public CoverageTable[] Coverages { get; } = coverages;
 
     // As HarfBuzz gives the first 8 subtables of a lookup their own caches, made when first applied.
     private const int CachedSubtables = 8;
@@ -455,14 +478,14 @@ internal sealed class ShapingCache
     }
 
     /// <summary>A coverage index through the cache, <see cref="OpenType.NotCovered"/> kept as 0xFFFE.</summary>
-    public int Covered(ReadOnlySpan<byte> data, int table, uint glyph)
+    public int Covered(ReadOnlySpan<byte> data, in CoverageTable coverage, uint glyph)
     {
         if (TryGet(Coverage, glyph, out int value))
         {
             return value == 0xFFFE ? OpenType.NotCovered : value;
         }
 
-        int index = OpenType.Coverage(data, table, glyph);
+        int index = coverage.Index(data, glyph);
         if (index == OpenType.NotCovered)
         {
             Set(Coverage, glyph, 0xFFFE);
@@ -795,6 +818,7 @@ internal sealed class LayoutTable
         int[] subtables = new int[count];
         byte[] types = new byte[count];
         var digests = new GlyphDigest[count];
+        var coverages = new CoverageTable[count];
         var digest = default(GlyphDigest);
         for (int i = 0; i < count; i++)
         {
@@ -813,6 +837,7 @@ internal sealed class LayoutTable
             subtables[i] = subtable;
             types[i] = (byte)subtableType;
             int coverage = PrimaryCoverage(data, subtable, subtableType);
+            coverages[i] = CoverageTable.Read(data, coverage);
             if (coverage == OpenType.Null)
             {
                 digests[i] = default;
@@ -826,7 +851,7 @@ internal sealed class LayoutTable
         }
 
         bool reverse = !_isPositioning && count > 0 && types[0] == 8;
-        return new LayoutLookup(subtables, types, flag, reverse, digest, digests);
+        return new LayoutLookup(subtables, types, flag, reverse, digest, digests, coverages);
     }
 
     // The coverage every subtable checks the current glyph against first, the one its digest is made from.

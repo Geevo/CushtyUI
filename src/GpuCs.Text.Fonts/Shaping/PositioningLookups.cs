@@ -19,18 +19,21 @@ internal static class PositioningLookups
     private const int YAdvanceDevice = 0x0080;
     private const int Devices = 0x00F0;
 
-    public static bool Apply(ref ApplyContext context, int type, int subtable)
+    /// <summary>
+    /// A subtable at the current glyph, which its first coverage covers at <paramref name="index"/>.
+    /// </summary>
+    public static bool Apply(ref ApplyContext context, int type, int subtable, int index)
     {
         return type switch
         {
-            1 => Single(ref context, subtable),
-            2 => Pair(ref context, subtable),
-            3 => Cursive(ref context, subtable),
-            4 => MarkToBase(ref context, subtable),
-            5 => MarkToLigature(ref context, subtable),
-            6 => MarkToMark(ref context, subtable),
-            7 => ContextLookups.Context(ref context, subtable),
-            8 => ContextLookups.ChainContext(ref context, subtable),
+            1 => Single(ref context, subtable, index),
+            2 => Pair(ref context, subtable, index),
+            3 => Cursive(ref context, subtable, index),
+            4 => MarkToBase(ref context, subtable, index),
+            5 => MarkToLigature(ref context, subtable, index),
+            6 => MarkToMark(ref context, subtable, index),
+            7 => ContextLookups.Context(ref context, subtable, index),
+            8 => ContextLookups.ChainContext(ref context, subtable, index),
             _ => false,
         };
     }
@@ -157,17 +160,10 @@ internal static class PositioningLookups
         return OpenType.Resolve(origin, offset);
     }
 
-    private static bool Single(ref ApplyContext context, int subtable)
+    private static bool Single(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
-        if (index == OpenType.NotCovered)
-        {
-            return false;
-        }
-
         int format = OpenType.U16(data, subtable + 4);
         switch (OpenType.U16(data, subtable))
         {
@@ -193,22 +189,12 @@ internal static class PositioningLookups
         return true;
     }
 
-    private static bool Pair(ref ApplyContext context, int subtable)
+    private static bool Pair(ref ApplyContext context, int subtable, int index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         int format = OpenType.U16(data, subtable);
         if (format is not (1 or 2))
-        {
-            return false;
-        }
-
-        int coverage = OpenType.Offset16(data, subtable, subtable + 2);
-        uint glyph = buffer.Info[buffer.Index].Codepoint;
-        int index = context.Cache is { } cache
-            ? cache.Covered(data, coverage, glyph)
-            : OpenType.Coverage(data, coverage, glyph);
-        if (index == OpenType.NotCovered)
         {
             return false;
         }
@@ -367,7 +353,7 @@ internal static class PositioningLookups
     // HarfBuzz's roundf, _hb_roundf: half rounds up, floor(x + 0.5).
     private static int Round(float value) => (int)MathF.Floor(value + 0.5f);
 
-    private static bool Cursive(ref ApplyContext context, int subtable)
+    private static bool Cursive(ref ApplyContext context, int subtable, int thisIndex)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
@@ -378,7 +364,6 @@ internal static class PositioningLookups
 
         int coverage = OpenType.Offset16(data, subtable, subtable + 2);
         int recordCount = OpenType.U16(data, subtable + 4);
-        int thisIndex = OpenType.Coverage(data, coverage, buffer.Info[buffer.Index].Codepoint);
         int thisEntry = EntryExit(data, subtable, recordCount, thisIndex, exit: false);
         if (thisEntry == OpenType.Null)
         {
@@ -577,18 +562,11 @@ internal static class PositioningLookups
         return context.LastBase;
     }
 
-    private static bool MarkToBase(ref ApplyContext context, int subtable)
+    private static bool MarkToBase(ref ApplyContext context, int subtable, int markIndex)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int markIndex = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
-        if (markIndex == OpenType.NotCovered)
         {
             return false;
         }
@@ -612,18 +590,11 @@ internal static class PositioningLookups
         return MarkArrayApply(ref context, markArray, markIndex, baseIndex, baseArray, classCount, baseAt);
     }
 
-    private static bool MarkToLigature(ref ApplyContext context, int subtable)
+    private static bool MarkToLigature(ref ApplyContext context, int subtable, int markIndex)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int markIndex = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
-        if (markIndex == OpenType.NotCovered)
         {
             return false;
         }
@@ -661,18 +632,11 @@ internal static class PositioningLookups
         return MarkArrayApply(ref context, markArray, markIndex, componentIndex, attach, classCount, ligatureAt);
     }
 
-    private static bool MarkToMark(ref ApplyContext context, int subtable)
+    private static bool MarkToMark(ref ApplyContext context, int subtable, int mark1Index)
     {
         ReadOnlySpan<byte> data = context.Data;
         ShapingBuffer buffer = context.Buffer;
         if (OpenType.U16(data, subtable) != 1)
-        {
-            return false;
-        }
-
-        int mark1Index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
-        if (mark1Index == OpenType.NotCovered)
         {
             return false;
         }
