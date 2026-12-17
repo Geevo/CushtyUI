@@ -21,7 +21,7 @@ internal static class OpenType
     public const uint GposTag = 0x47504F53;
     public const uint GdefTag = 0x47444546;
 
-    public static ushort U16(ReadOnlySpan<byte> data, int at)
+    public static ushort U16(in ReadOnlySpan<byte> data, int at)
     {
         return at >= 0 && at < data.Length - 1 ? BinaryPrimitives.ReadUInt16BigEndian(data[at..]) : (ushort)0;
     }
