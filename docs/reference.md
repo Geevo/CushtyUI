@@ -1082,12 +1082,13 @@ the border a few pixels outside its left, right and bottom edges and from the to
 
 | | Version / note |
 |---|---|
-| .NET SDK | 10.0.100 or later (the newest installed is used; 11.0.101 builds it clean) |
+| .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
 | SDL3_image | Optional (`libSDL3_image.so.0`, tested 3.4.8, Fedora `SDL3_image`) for PNG, JPEG, WebP, GIF, SVG, AVIF, ... Without it images must be 8-bit RGB/RGBA PNGs |
 | GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
 | FreeType, HarfBuzz | System shared libraries (`libfreetype.so.6`, `libharfbuzz.so.0`; Fedora `freetype`, `harfbuzz`) |
-| FriBiDi, libunibreak, libthai, ICU, fontconfig, cairo | Optional system libraries for bidi, UAX #14 line breaking, Thai word breaking, Lao/Khmer/Myanmar word breaking, font fallback and COLR colour emoji (`libfribidi.so.0`, `libunibreak.so.6`/`.5`, `libthai.so.0`, `libicuuc.so.NN`, `libfontconfig.so.1`, `libcairo.so.2`; Fedora `fribidi`, `libunibreak`, `libthai`, `libicu`, `fontconfig`, `cairo`). Without them text is left to right, breaks at spaces, uses only the listed fallback fonts, and draws COLR emoji in monochrome. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off; `GPUCS_ICU=0` turns ICU off |
+| SheenBidi, libunibreak | Bidirectional text and UAX #14 line breaking, built in with the native build. Where a clone has no `native/out`, the system's libunibreak (`libunibreak.so.6`/`.5`) is used |
+| ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |
 | A font | Noto Sans or DejaVu Sans in the usual system paths, Segoe UI on Windows, Arial on macOS. Override with `GPUCS_FONT` / `GPUCS_FONT_BOLD` / `GPUCS_FONT_ITALIC` / `GPUCS_FONT_BOLD_ITALIC`; a monospace face (Noto Sans Mono, Liberation Mono, DejaVu Sans Mono, Consolas, Menlo) with `GPUCS_FONT_MONO` |
 
 ## Build, test, run
@@ -1424,9 +1425,7 @@ An app is built on five: Core, Primitives, Components, Platform and Hosting, wit
 
 See [docs/architecture.md](architecture.md) for design, measurements and known risks.
 
-## Licences of dependencies
+## Licences
 
-SDL3, SDL3_image: zlib. TUnit: MIT (tests only).
-FreeType: FreeType License or GPLv2 (dynamically linked system library). HarfBuzz: MIT ("Old MIT").
-FriBiDi: LGPL-2.1+. libunibreak: zlib. libthai: LGPL-2.1+. ICU: Unicode licence (MIT-style). fontconfig: MIT-style. cairo: LGPL-2.1 or MPL-1.1 (all dynamically linked system libraries).
-LLVM libc++/libc++abi/libunwind: Apache-2.0 WITH LLVM-exception (only when bundled).
+gpu-cs is under the MIT licence ([LICENSE](../LICENSE)). The libraries it links in, and what an app built on it
+should include when it ships, are in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).

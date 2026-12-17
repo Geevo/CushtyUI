@@ -128,5 +128,8 @@ It isn't on NuGet yet: an app references the projects, as [llms.txt](llms.txt) s
 - [llms.txt](llms.txt): one page for an AI agent writing an app
 - [AGENTS.md](AGENTS.md): working on gpu-cs, and the check loop for a page
 - [docs/architecture.md](docs/architecture.md): how it's built
+- [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
 gpu-cs is young: the API still changes, and there are no outside users yet.
+
+MIT licensed. The libraries it builds on are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

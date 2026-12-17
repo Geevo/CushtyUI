@@ -1,0 +1,23 @@
+# Contributing
+
+Thanks for wanting to help. Bug reports, fixes and ideas are all welcome.
+
+## Reporting a bug
+
+Say what you did, what you expected and what happened, with your OS and GPU. If it's on a page, the headless
+script can show it without a screenshot: `--headless -c "...; check; tree"` with what it printed.
+
+## Changing the code
+
+1. Build and test as [AGENTS.md](AGENTS.md) describes. It's written for coding agents, and it's the quickest way in
+   for people too.
+2. Add a test that fails without your change.
+3. Keep the build clean: warnings are errors, and the analyzers and `.editorconfig` set the style.
+4. If the change is meant to be fast or allocation-free, measure it on a published NativeAOT build and say what you
+   measured.
+
+Commit messages are a short subject line, then at most a few lines on what changed and what was measured.
+
+## Licence
+
+gpu-cs is under the [MIT licence](LICENSE). By contributing, you agree that your contribution is under it too.

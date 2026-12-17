@@ -11,6 +11,7 @@
     <Authors>gpu-cs</Authors>
     <Description>The gpu-cs UI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);GpuCsPackLibraries</TargetsForTfmSpecificContentInPackage>
@@ -25,7 +26,7 @@
                       ReferenceOutputAssembly="false" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="README.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="README.md;..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
     <None Include="GpuCs.targets;..\build\GpuCs.App.targets;..\build\glibc-floor.c"
           Pack="true" PackagePath="buildTransitive/" Visible="false" />
     <None Include="..\src\GpuCs.Analyzers\bin\$(Configuration)\netstandard2.0\GpuCs.Analyzers.dll"
