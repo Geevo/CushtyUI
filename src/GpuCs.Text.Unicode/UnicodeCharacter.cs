@@ -54,6 +54,23 @@ public static class UnicodeCharacter
         return UnicodeTables.JoiningTypeOf(codePoint);
     }
 
+    /// <summary>
+    /// A code point's category for HarfBuzz's Indic, Khmer and Myanmar shapers, numbered as their syllable machines
+    /// number them; 0, X, for a character outside their scripts.
+    /// </summary>
+    public static byte IndicCategory(uint codePoint)
+    {
+        return UnicodeTables.IndicCategoryOf(codePoint);
+    }
+
+    /// <summary>
+    /// A code point's position in an Indic syllable as HarfBuzz numbers them, 14, the end, where it has none.
+    /// </summary>
+    public static byte IndicPosition(uint codePoint)
+    {
+        return UnicodeTables.IndicPositionOf(codePoint);
+    }
+
     /// <summary>A code point's Canonical_Combining_Class, 0 for a starter.</summary>
     public static byte CombiningClass(uint codePoint)
     {

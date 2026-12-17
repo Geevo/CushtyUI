@@ -57,6 +57,10 @@ public sealed class ShapingBuffer
     internal readonly int[] MatchPositions =
         new int[(ApplyContext.MaxNestingLevel + 1) * ApplyContext.MaxContextLength];
 
+    // The categories a syllable machine reads and the glyph each starts at, kept from one run to the next.
+    internal byte[] MachineCategories = new byte[32];
+    internal int[] MachineGlyphs = new int[33];
+
     internal readonly uint[] PreContext = new uint[ContextLength];
     internal readonly uint[] PostContext = new uint[ContextLength];
     internal int PreContextLength;

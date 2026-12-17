@@ -64,6 +64,23 @@ public partial class ShapingTests
         "عربي (English) «نص» 2024",
     ];
 
+    // Text of the Indic shaper: conjuncts, reph, half forms and ZWJ/ZWNJ, pre-base matras and split vowels, nukta,
+    // a broken cluster and a forbidden vowel sequence (each a dotted circle), Kannada's Ra, halant, ZWJ, Malayalam
+    // chillus and Tamil, in each of the nine scripts.
+    private static readonly string[] IndicTexts =
+    [
+        "नमस्ते दुनिया, क्षत्रिय श्री र्क कि र्कि द्ध ह्म क़ ज़्ज़ क्‍ष क्‌ष ि अा ॐ",
+        "हिन्दी पर्वत धर्म्य क्ष्म्य त्र्य रु रू हृ ड़ि कं कः कँ १२३",
+        "বাংলা ভাষা কর্ম কৌ কো র্য ক্ষ য় ড় ৎ কি্",
+        "ਪੰਜਾਬੀ ਗੁਰਮੁਖੀ ਕ੍ਰ ਸ੍ਵ ਖ਼ ਕਿੰ ਅਾ",
+        "ગુજરાતી ભાષા ર્ક ક્ષ કિ",
+        "ଓଡ଼ିଆ କ୍ଷ ର୍କ କୈ କୌ",
+        "தமிழ் மொழி கொ கோ கௌ க்ஷ ஸ்ரீ",
+        "తెలుగు భాష ర్క క్ష కొ కై ర్‍క",
+        "ಕನ್ನಡ ಭಾಷೆ ರ್ಕ ಕ್ಷ ಕೊ ಕೈ ರ್‍ಕ ರ‍್ಕ",
+        "മലയാളം ഭാഷ ൻ ൽ ർ ക്ഷ കൊ കൈ ന്റ ൎക",
+    ];
+
     private sealed record Font(string Name, byte[] Data);
 
     private static readonly Lazy<Font[]> AllFonts = new(LoadFonts);
@@ -183,8 +200,26 @@ public partial class ShapingTests
     [Test]
     public async Task JoiningAndHebrewScriptsShapeAsHarfBuzzDoes()
     {
+        int faces = CompareScriptTexts("Arabic and Hebrew", JoiningAndHebrewTexts, [0x0627, 0x05D0]);
+        await Assert.That(faces).IsGreaterThan(4);
+    }
+
+    /// <summary>
+    /// Text of the nine Indic scripts on every face with their letters, at each size: syllables, reph, half and
+    /// below forms, pre-base matras and dotted circles as HarfBuzz gives them.
+    /// </summary>
+    [Test]
+    public async Task IndicScriptsShapeAsHarfBuzzDoes()
+    {
+        int faces = CompareScriptTexts("Indic", IndicTexts, [0x0915, 0x0995, 0x0B95, 0x0C15, 0x0D15]);
+        await Assert.That(faces).IsGreaterThan(1);
+    }
+
+    // Each text on each face that has a glyph for one of the probe characters, at each size; returns the faces.
+    private static int CompareScriptTexts(string what, string[] texts, uint[] probes)
+    {
         Oracle.Require();
-        var differences = new Differences("Arabic and Hebrew text, the port against HarfBuzz", shown: 40);
+        var differences = new Differences($"{what} text, the port against HarfBuzz", shown: 40);
         var buffer = new ShapingBuffer();
         int faces = 0;
         foreach (Font font in AllFonts.Value)
@@ -193,7 +228,7 @@ public partial class ShapingTests
             for (int index = 0; index < count; index++)
             {
                 FontFace? face = FontFace.Open(font.Data, index, out _);
-                if (face == null || (face.GlyphIndex(0x0627) == 0 && face.GlyphIndex(0x05D0) == 0))
+                if (face == null || !probes.Any(probe => face.GlyphIndex(probe) != 0))
                 {
                     continue;
                 }
@@ -209,18 +244,18 @@ public partial class ShapingTests
                     port.YPpem = size.Ppem;
                     oracle.SetScale(scale);
                     oracle.SetPpem(size.Ppem);
-                    for (int text = 0; text < JoiningAndHebrewTexts.Length; text++)
+                    for (int text = 0; text < texts.Length; text++)
                     {
                         string input = $"{font.Name}#{index} at {scale}/{size.Ppem}, text {text}";
-                        CompareText(differences, input, port, buffer, oracle, JoiningAndHebrewTexts[text]);
+                        CompareText(differences, input, port, buffer, oracle, texts[text]);
                     }
                 }
             }
         }
 
-        Console.WriteLine($"Joining and Hebrew shapers: {faces} faces, {differences.Compared} runs");
+        Console.WriteLine($"{what}: {faces} faces, {differences.Compared} runs");
         differences.AssertNone();
-        await Assert.That(faces).IsGreaterThan(4);
+        return faces;
     }
 
     /// <summary>

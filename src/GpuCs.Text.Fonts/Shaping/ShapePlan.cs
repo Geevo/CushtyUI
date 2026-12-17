@@ -188,6 +188,31 @@ internal sealed class ShapePlan
         return found >= 0 && _features[found].NeedsFallback;
     }
 
+    /// <summary>
+    /// get_stage_lookups of get_feature_stage: the lookups of the stage a feature was added in, none where the
+    /// plan has no such feature.
+    /// </summary>
+    public ReadOnlySpan<LookupMap> StageLookups(int table, uint tag)
+    {
+        int found = FindFeature(tag);
+        if (found < 0)
+        {
+            return [];
+        }
+
+        int stage = _features[found].Stage(table);
+        StageMap[] stages = _stages[table];
+        LookupMap[] lookups = _lookups[table];
+        if (stage > stages.Length)
+        {
+            return [];
+        }
+
+        int start = stage > 0 ? stages[stage - 1].LastLookup : 0;
+        int end = stage < stages.Length ? stages[stage].LastLookup : lookups.Length;
+        return lookups.AsSpan(start, end - start);
+    }
+
     public int GetFeatureIndex(int table, uint tag)
     {
         int found = FindFeature(tag);

@@ -74,6 +74,7 @@ internal class ComplexShaper
         {
             ShaperKind.Arabic => ArabicShaper.Instance,
             ShaperKind.Hebrew => HebrewShaper.Instance,
+            ShaperKind.Indic => IndicShaper.Instance,
             _ => Default,
         };
     }
