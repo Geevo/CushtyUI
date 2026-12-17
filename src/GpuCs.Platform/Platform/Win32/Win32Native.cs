@@ -286,6 +286,9 @@ internal static unsafe partial class Win32
     [LibraryImport(User)]
     public static partial int GetMonitorInfoW(nint monitor, MonitorInfo* info);
 
+    [LibraryImport("user32.dll")]
+    public static partial nint MonitorFromPoint(NativePoint point, uint flags);
+
     [LibraryImport(User)]
     public static partial int EnumDisplayDevicesW(char* device, uint index, DisplayDevice* info, uint flags);
 

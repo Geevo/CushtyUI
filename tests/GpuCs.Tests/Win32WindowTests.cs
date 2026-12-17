@@ -29,6 +29,21 @@ public partial class Win32WindowTests
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ClientToScreen(nint window, ref Point point);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public uint Size;
+        public Rect Monitor, Work;
+        public uint Flags;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint MonitorFromPoint(Point point, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
     private static Win32Window Open(WindowFrame frame = WindowFrame.Custom)
     {
         if (!OperatingSystem.IsWindows())
@@ -65,6 +80,39 @@ public partial class Win32WindowTests
 
         await Assert.That((client.Right, client.Bottom)).IsEqualTo((width, height));
         await Assert.That(window.PixelSize).IsEqualTo((width, height));
+    }
+
+    [Test]
+    [Arguments(WindowFrame.Custom)]
+    [Arguments(WindowFrame.System)]
+    public async Task AWindowWithNoPlaceIsCentredOnThePrimaryMonitor(WindowFrame frame)
+    {
+        using Win32Window window = Open(frame);
+        var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+        GetMonitorInfo(MonitorFromPoint(default, 1), ref info);
+        var corner = new Point();
+        ClientToScreen(window.NativeHandle, ref corner);
+        (int width, int height) = window.PixelSize;
+        int left = info.Work.Left + ((info.Work.Right - info.Work.Left - width) / 2);
+        int top = info.Work.Top + ((info.Work.Bottom - info.Work.Top - height) / 2);
+
+        await Assert.That((corner.X, corner.Y)).IsEqualTo((left, top));
+    }
+
+    [Test]
+    public async Task APlacementIsTheClientAreasCorner()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+        }
+
+        var placement = new WindowBounds(200, 150, 500, 300);
+        using var window = new Win32Window("win32 test", placement, true, WindowFrame.System, false);
+        var corner = new Point();
+        ClientToScreen(window.NativeHandle, ref corner);
+
+        await Assert.That((corner.X, corner.Y)).IsEqualTo((200, 150));
     }
 
     [Test]

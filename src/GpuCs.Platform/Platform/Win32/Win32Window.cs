@@ -22,7 +22,6 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private const uint StyleClipChildren = 0x02000000;
     private const uint StyleClipSiblings = 0x04000000;
     private const uint ExtendedAppWindow = 0x00040000;
-    private const int UseDefault = unchecked((int)0x80000000);
     private const int ShowNormal = 5;
     private const int ShowMaximized = 3;
     private const int ShowMinimize = 6;
@@ -114,11 +113,15 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
             style &= ~(StyleThickFrame | StyleMaximizeBox);
         }
 
+        // Made where it will be, so that its scale is that monitor's from the first: there, or on the primary
+        // monitor, where it's then centred.
+        NativeRect work = PrimaryWorkArea();
+        int x = placement.X ?? work.Left, y = placement.Y ?? work.Top;
         s_creating = this;
         fixed (char* text = title)
         {
             _hwnd = Win32.CreateWindowExW(
-                ExtendedAppWindow, s_class, text, style, UseDefault, UseDefault, placement.Width, placement.Height,
+                ExtendedAppWindow, s_class, text, style, x, y, placement.Width, placement.Height,
                 0, 0, Instance, 0);
         }
 
@@ -181,11 +184,9 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private void Place(WindowBounds placement, uint style)
     {
         float scale = Scale;
-        var rect = new NativeRect
-        {
-            Right = (int)MathF.Round(placement.Width * scale),
-            Bottom = (int)MathF.Round(placement.Height * scale),
-        };
+        int clientWidth = (int)MathF.Round(placement.Width * scale);
+        int clientHeight = (int)MathF.Round(placement.Height * scale);
+        var rect = new NativeRect { Right = clientWidth, Bottom = clientHeight };
         uint frameStyle = Frame == WindowFrame.Custom ? 0 : style;
         if (frameStyle != 0)
         {
@@ -201,8 +202,21 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
         }
         else
         {
-            Win32.SetWindowPos(_hwnd, 0, 0, 0, width, height, SwpNoMove | SwpNoZOrder | SwpNoActivate);
+            // The client area centred in the primary monitor's work area, as SDL places a window.
+            NativeRect work = PrimaryWorkArea();
+            int clientLeft = work.Left + ((work.Right - work.Left - clientWidth) / 2);
+            int clientTop = work.Top + ((work.Bottom - work.Top - clientHeight) / 2);
+            Win32.SetWindowPos(
+                _hwnd, 0, clientLeft + rect.Left, clientTop + rect.Top, width, height, SwpNoZOrder | SwpNoActivate);
         }
+    }
+
+    private static NativeRect PrimaryWorkArea()
+    {
+        const uint DefaultToPrimary = 1; // MONITOR_DEFAULTTOPRIMARY
+        var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
+        Win32.GetMonitorInfoW(Win32.MonitorFromPoint(default, DefaultToPrimary), &info);
+        return info.Work;
     }
 
     /// <summary>The window's handle.</summary>
