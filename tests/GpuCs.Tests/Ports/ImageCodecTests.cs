@@ -335,6 +335,135 @@ public class ImageCodecTests
         return file.ToArray();
     }
 
+    /// <summary>
+    /// Transparency as the tRNS chunk gives it: none, one entry, fewer entries than the palette has, every one
+    /// opaque, at each palette depth; and the one grey or colour made clear at each depth of grey and of RGB. Each
+    /// decodes as SDL_image decodes it.
+    /// </summary>
+    [Test]
+    public async Task PngTransparencyDecodesAsSdlImageDecodesIt()
+    {
+        SdlImage oracle = RequireSdlImage();
+        var differences = new Differences("PNG transparency, the port against SDL_image", shown: 20);
+        var cases = new List<(string Name, byte[] Png)>();
+        byte[]?[] paletteAlphas = [null, [0], [128], [255, 0], [0, 0], [255, 255, 255, 255]];
+        foreach (int depth in (int[])[1, 2, 4, 8])
+        {
+            foreach (byte[]? alphas in paletteAlphas)
+            {
+                string alphaText = alphas == null ? "none" : string.Join(' ', alphas);
+                cases.Add(($"indexed, {depth} bits, tRNS {alphaText}", WriteTransparentPng(3, depth, alphas)));
+            }
+        }
+
+        foreach (int depth in (int[])[1, 2, 4, 8, 16])
+        {
+            cases.Add(($"grey, {depth} bits, tRNS 1", WriteTransparentPng(0, depth, [0, 1])));
+        }
+
+        foreach (int depth in (int[])[8, 16])
+        {
+            cases.Add(($"RGB, {depth} bits, tRNS 1 1 1", WriteTransparentPng(2, depth, [0, 1, 0, 1, 0, 1])));
+        }
+
+        foreach ((string name, byte[] png) in cases)
+        {
+            bool oracleRead = oracle.TryDecodeWithSdl(png, out _, out _, out byte[] expected, out _);
+            bool portRead = ImageCodec.TryDecode(png, ImageHeader.MaxPixels, out DecodedImage image, out _);
+            differences.Compare($"{name} read", portRead, oracleRead);
+            if (oracleRead && portRead)
+            {
+                differences.Compare<string, byte>(name, image.Rgba, expected);
+            }
+        }
+
+        differences.AssertNone();
+        await Assert.That(cases.Count).IsEqualTo(31);
+    }
+
+    /// <summary>
+    /// A palette whose every entry the tRNS chunk makes clear is clear, as PNG says. SDL_image gives it opaque:
+    /// SDL's surface conversion takes a palette of nothing but alpha 0 for one that never set its alpha.
+    /// </summary>
+    [Test]
+    public async Task APaletteMadeAllClearDecodesClear()
+    {
+        byte[] png = WriteTransparentPng(3, 8, [0, 0, 0, 0]);
+        await Assert.That(ImageCodec.TryDecode(png, ImageHeader.MaxPixels, out DecodedImage image, out _)).IsTrue();
+        await Assert.That(image.Rgba.Where((value, index) => index % 4 == 3).All(alpha => alpha == 0)).IsTrue();
+    }
+
+    // An 8 by 2 picture of the colour type and depth, its samples counting up (a palette's through its four
+    // colours), with the third pixel of each row the one a grey or RGB tRNS makes clear.
+    private static byte[] WriteTransparentPng(int colourType, int depth, byte[]? transparency)
+    {
+        const int Width = 8;
+        const int Height = 2;
+        const int ClearColumn = 2;
+        int channels = colourType == 2 ? 3 : 1;
+        int largest = (1 << Math.Min(depth, 8)) - 1;
+        int rowBytes = ((Width * channels * depth) + 7) / 8;
+        using var raw = new MemoryStream();
+        for (int y = 0; y < Height; y++)
+        {
+            raw.WriteByte(0);
+            byte[] row = new byte[rowBytes];
+            for (int x = 0; x < Width; x++)
+            {
+                for (int channel = 0; channel < channels; channel++)
+                {
+                    int sample = colourType == 3
+                        ? (x + y) % Math.Min(largest + 1, 4)
+                        : ((x * 37) + (y * 11) + channel) & largest;
+                    if (colourType != 3 && x == ClearColumn)
+                    {
+                        sample = 1;
+                    }
+
+                    int bit = ((x * channels) + channel) * depth;
+                    if (depth == 16)
+                    {
+                        row[(bit / 8) + 1] = (byte)sample;
+                    }
+                    else
+                    {
+                        row[bit / 8] |= (byte)(sample << (8 - depth - (bit % 8)));
+                    }
+                }
+            }
+
+            raw.Write(row);
+        }
+
+        using var packed = new MemoryStream();
+        using (var zlib = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            zlib.Write(raw.ToArray());
+        }
+
+        using var file = new MemoryStream();
+        file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, Width);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), Height);
+        header[8] = (byte)depth;
+        header[9] = (byte)colourType;
+        WritePngChunk(file, "IHDR", header);
+        if (colourType == 3)
+        {
+            WritePngChunk(file, "PLTE", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]);
+        }
+
+        if (transparency != null)
+        {
+            WritePngChunk(file, "tRNS", transparency);
+        }
+
+        WritePngChunk(file, "IDAT", packed.ToArray());
+        WritePngChunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
     private static void WritePngChunk(MemoryStream file, string kind, byte[] data)
     {
         Span<byte> word = stackalloc byte[4];
