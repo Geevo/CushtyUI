@@ -8,6 +8,16 @@ namespace GpuCs.Text.Unicode;
 /// </summary>
 public sealed class WordBreaker
 {
+    private const ulong LineEnds =
+        1UL << (int)WordBreakClass.Newline | 1UL << (int)WordBreakClass.CR | 1UL << (int)WordBreakClass.LF;
+    private const ulong Letters = 1UL << (int)WordBreakClass.ALetter | 1UL << (int)WordBreakClass.HebrewLetter;
+    private const ulong LetterJoiners =
+        1UL << (int)WordBreakClass.MidLetter | 1UL << (int)WordBreakClass.MidNumLet |
+        1UL << (int)WordBreakClass.SingleQuote;
+    private const ulong DigitJoiners =
+        1UL << (int)WordBreakClass.MidNum | 1UL << (int)WordBreakClass.MidNumLet |
+        1UL << (int)WordBreakClass.SingleQuote;
+
     /// <summary>A word boundary follows this character.</summary>
     public const byte Boundary = 1;
 
@@ -16,6 +26,9 @@ public sealed class WordBreaker
 
     // Stands for the start or the end of the text where a rule asks what is next to a character.
     private const WordBreakClass NoCharacter = (WordBreakClass)0xFF;
+
+    // Units either side of the text that the rules may look at.
+    private const int Margin = 2;
 
     private const byte EndsInJoiner = 0x01;
     private const byte Extended = 0x02;
@@ -94,9 +107,10 @@ public sealed class WordBreaker
         int size = Math.Max(length, _codePoints.Length * 2);
         _codePoints = new uint[size];
         _codePointBreaks = new byte[size];
-        _unitClasses = new WordBreakClass[size];
+        _unitClasses = new WordBreakClass[Margin + size + Margin];
+        _unitClasses.AsSpan(0, Margin).Fill(NoCharacter);
         _unitEnds = new int[size];
-        _unitFlags = new byte[size];
+        _unitFlags = new byte[Margin + size + Margin];
     }
 
     private void Resolve(ReadOnlySpan<uint> codePoints, Span<byte> breaks)
@@ -112,7 +126,7 @@ public sealed class WordBreaker
         int regionalIndicators = 0;
         for (int unit = 0; unit < _unitCount; unit++)
         {
-            bool indicator = _unitClasses[unit] == WordBreakClass.RegionalIndicator;
+            bool indicator = ClassAt(unit) == WordBreakClass.RegionalIndicator;
             regionalIndicators = indicator ? regionalIndicators + 1 : 0;
             bool last = unit == _unitCount - 1;
             bool boundary = last || IsBoundary(unit, regionalIndicators);
@@ -133,8 +147,8 @@ public sealed class WordBreaker
             bool attaches = joiner || wordClass is WordBreakClass.Extend or WordBreakClass.Format;
             if (attaches && canExtend)
             {
-                int unit = _unitCount - 1;
-                _unitEnds[unit] = index;
+                int unit = Margin + _unitCount - 1;
+                _unitEnds[unit - Margin] = index;
                 int flags = (_unitFlags[unit] | Extended) & ~EndsInJoiner;
                 _unitFlags[unit] = (byte)(joiner ? flags | EndsInJoiner : flags);
                 continue;
@@ -146,51 +160,61 @@ public sealed class WordBreaker
                 ownFlags |= Pictographic;
             }
 
-            _unitClasses[_unitCount] = wordClass;
+            _unitClasses[Margin + _unitCount] = wordClass;
             _unitEnds[_unitCount] = index;
-            _unitFlags[_unitCount] = (byte)ownFlags;
+            _unitFlags[Margin + _unitCount] = (byte)ownFlags;
             _unitCount++;
             canExtend = !IsLineEnd(wordClass);
         }
+
+        _unitClasses.AsSpan(Margin + _unitCount, Margin).Fill(NoCharacter);
+        _unitFlags.AsSpan(Margin + _unitCount, Margin).Clear();
     }
 
+    // A unit's class and flags. The rules look one unit before the text and two past it, which the margins answer
+    // with no character and no flags, so a read needs no range check and is small enough to inline.
     private WordBreakClass ClassAt(int unit)
     {
-        return unit >= 0 && unit < _unitCount ? _unitClasses[unit] : NoCharacter;
+        return _unitClasses[Margin + unit];
+    }
+
+    private byte FlagsAt(int unit)
+    {
+        return _unitFlags[Margin + unit];
     }
 
     private static bool IsLineEnd(WordBreakClass wordClass)
     {
-        return wordClass is WordBreakClass.Newline or WordBreakClass.CR or WordBreakClass.LF;
+        return ClassSet.Has(LineEnds, (int)wordClass);
     }
 
     // AHLetter.
     private static bool IsLetter(WordBreakClass wordClass)
     {
-        return wordClass is WordBreakClass.ALetter or WordBreakClass.HebrewLetter;
+        return ClassSet.Has(Letters, (int)wordClass);
     }
 
     // (MidLetter | MidNumLetQ), which holds letters together: an apostrophe, a full stop.
     private static bool JoinsLetters(WordBreakClass wordClass)
     {
-        return wordClass is WordBreakClass.MidLetter or WordBreakClass.MidNumLet or WordBreakClass.SingleQuote;
+        return ClassSet.Has(LetterJoiners, (int)wordClass);
     }
 
     // (MidNum | MidNumLetQ), which holds digits together: a comma, a full stop.
     private static bool JoinsDigits(WordBreakClass wordClass)
     {
-        return wordClass is WordBreakClass.MidNum or WordBreakClass.MidNumLet or WordBreakClass.SingleQuote;
+        return ClassSet.Has(DigitJoiners, (int)wordClass);
     }
 
     // Whether a word boundary lies between a unit and the next, by the first rule that says.
     private bool IsBoundary(int unit, int regionalIndicators)
     {
-        WordBreakClass before = _unitClasses[unit];
-        WordBreakClass after = _unitClasses[unit + 1];
+        WordBreakClass before = ClassAt(unit);
+        WordBreakClass after = ClassAt(unit + 1);
         WordBreakClass afterNext = ClassAt(unit + 2);
         WordBreakClass previous = ClassAt(unit - 1);
-        byte flags = _unitFlags[unit];
-        byte flagsAfter = _unitFlags[unit + 1];
+        byte flags = FlagsAt(unit);
+        byte flagsAfter = FlagsAt(unit + 1);
 
         // WB3, WB3a, WB3b.
         if (before == WordBreakClass.CR && after == WordBreakClass.LF)

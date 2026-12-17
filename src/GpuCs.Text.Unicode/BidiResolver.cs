@@ -8,6 +8,18 @@ namespace GpuCs.Text.Unicode;
 /// </summary>
 public sealed class BidiResolver
 {
+    private const ulong IsolateInitiators =
+        1UL << (int)BidiClass.LeftToRightIsolate | 1UL << (int)BidiClass.RightToLeftIsolate |
+        1UL << (int)BidiClass.FirstStrongIsolate;
+    private const ulong IsolateControls =
+        1UL << (int)BidiClass.LeftToRightIsolate | 1UL << (int)BidiClass.RightToLeftIsolate |
+        1UL << (int)BidiClass.FirstStrongIsolate | 1UL << (int)BidiClass.PopDirectionalIsolate;
+    private const ulong NeutralsAndIsolates =
+        1UL << (int)BidiClass.ParagraphSeparator | 1UL << (int)BidiClass.SegmentSeparator |
+        1UL << (int)BidiClass.WhiteSpace | 1UL << (int)BidiClass.OtherNeutral |
+        1UL << (int)BidiClass.LeftToRightIsolate | 1UL << (int)BidiClass.RightToLeftIsolate |
+        1UL << (int)BidiClass.FirstStrongIsolate | 1UL << (int)BidiClass.PopDirectionalIsolate;
+
     /// <summary>The deepest embedding level (BD2).</summary>
     public const int MaxDepth = 125;
 
@@ -802,18 +814,16 @@ public sealed class BidiResolver
 
     private static bool IsIsolateInitiator(BidiClass bidiClass)
     {
-        return bidiClass is BidiClass.LeftToRightIsolate or BidiClass.RightToLeftIsolate
-            or BidiClass.FirstStrongIsolate;
+        return ClassSet.Has(IsolateInitiators, (int)bidiClass);
     }
 
     private static bool IsIsolateControl(BidiClass bidiClass)
     {
-        return IsIsolateInitiator(bidiClass) || bidiClass == BidiClass.PopDirectionalIsolate;
+        return ClassSet.Has(IsolateControls, (int)bidiClass);
     }
 
     private static bool IsNeutralOrIsolate(BidiClass bidiClass)
     {
-        return bidiClass is BidiClass.ParagraphSeparator or BidiClass.SegmentSeparator or BidiClass.WhiteSpace
-            or BidiClass.OtherNeutral || IsIsolateControl(bidiClass);
+        return ClassSet.Has(NeutralsAndIsolates, (int)bidiClass);
     }
 }

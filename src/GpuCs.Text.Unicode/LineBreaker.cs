@@ -7,6 +7,18 @@ namespace GpuCs.Text.Unicode;
 /// </summary>
 public sealed class LineBreaker
 {
+    private const ulong Quotations =
+        1UL << (int)LineBreakClass.Quotation | 1UL << (int)LineBreakClass.QuotationInitial |
+        1UL << (int)LineBreakClass.QuotationFinal;
+    private const ulong Letters = 1UL << (int)LineBreakClass.Alphabetic | 1UL << (int)LineBreakClass.HebrewLetter;
+    private const ulong Hyphens = 1UL << (int)LineBreakClass.Hyphen | 1UL << (int)LineBreakClass.UnambiguousHyphen;
+    private const ulong HangulClasses =
+        1UL << (int)LineBreakClass.JL | 1UL << (int)LineBreakClass.JV | 1UL << (int)LineBreakClass.JT |
+        1UL << (int)LineBreakClass.H2 | 1UL << (int)LineBreakClass.H3;
+    private const ulong HardBreaks =
+        1UL << (int)LineBreakClass.MandatoryBreak | 1UL << (int)LineBreakClass.CarriageReturn |
+        1UL << (int)LineBreakClass.LineFeed | 1UL << (int)LineBreakClass.NextLine;
+
     /// <summary>The line must end after this character (a line feed, the text's end).</summary>
     public const byte Mandatory = 0;
 
@@ -21,6 +33,9 @@ public sealed class LineBreaker
 
     // Stands for the start or the end of the text where a rule asks what is next to a character.
     private const LineBreakClass NoCharacter = (LineBreakClass)0xFF;
+
+    // Units either side of the text that the rules may look at.
+    private const int Margin = 2;
 
     private const uint DottedCircle = 0x25CC;
     private const byte EndsInJoiner = 0x01;
@@ -100,10 +115,11 @@ public sealed class LineBreaker
         int size = Math.Max(length, _codePoints.Length * 2);
         _codePoints = new uint[size];
         _codePointBreaks = new byte[size];
-        _unitClasses = new LineBreakClass[size];
+        _unitClasses = new LineBreakClass[Margin + size + Margin];
+        _unitClasses.AsSpan(0, Margin).Fill(NoCharacter);
         _unitEnds = new int[size];
-        _unitData = new byte[size];
-        _unitFlags = new byte[size];
+        _unitData = new byte[Margin + size + Margin];
+        _unitFlags = new byte[Margin + size + Margin];
     }
 
     private void Resolve(ReadOnlySpan<uint> codePoints, Span<byte> breaks)
@@ -122,7 +138,7 @@ public sealed class LineBreaker
         NumberState number = NumberState.None;
         for (int unit = 0; unit < _unitCount; unit++)
         {
-            LineBreakClass current = _unitClasses[unit];
+            LineBreakClass current = ClassAt(unit);
             if (current != LineBreakClass.Space)
             {
                 beforeSpaces = unit;
@@ -150,8 +166,8 @@ public sealed class LineBreaker
             bool attaches = joiner || lineClass == LineBreakClass.CombiningMark;
             if (attaches && canExtend)
             {
-                int unit = _unitCount - 1;
-                _unitEnds[unit] = index;
+                int unit = Margin + _unitCount - 1;
+                _unitEnds[unit - Margin] = index;
                 _unitFlags[unit] = (byte)(joiner ? _unitFlags[unit] | EndsInJoiner : _unitFlags[unit] & ~EndsInJoiner);
                 continue;
             }
@@ -169,15 +185,19 @@ public sealed class LineBreaker
                 flags = IsDottedCircle;
             }
 
-            _unitClasses[_unitCount] = lineClass;
+            _unitClasses[Margin + _unitCount] = lineClass;
             _unitEnds[_unitCount] = index;
-            _unitData[_unitCount] = data;
-            _unitFlags[_unitCount] = flags;
+            _unitData[Margin + _unitCount] = data;
+            _unitFlags[Margin + _unitCount] = flags;
             _unitCount++;
             canExtend = lineClass is not (LineBreakClass.MandatoryBreak or LineBreakClass.CarriageReturn
                 or LineBreakClass.LineFeed or LineBreakClass.NextLine or LineBreakClass.Space
                 or LineBreakClass.ZWSpace);
         }
+
+        _unitClasses.AsSpan(Margin + _unitCount, Margin).Fill(NoCharacter);
+        _unitData.AsSpan(Margin + _unitCount, Margin).Clear();
+        _unitFlags.AsSpan(Margin + _unitCount, Margin).Clear();
     }
 
     // Where a unit stands in LB25's number: NU (SY | IS)* and then one CL or CP.
@@ -208,19 +228,31 @@ public sealed class LineBreaker
         };
     }
 
+    // A unit's class, data and flags. The rules look up to two units either side of the text, which the margins
+    // answer with no character, no data and no flags, so a read needs no range check and is small enough to inline.
     private LineBreakClass ClassAt(int unit)
     {
-        return unit >= 0 && unit < _unitCount ? _unitClasses[unit] : NoCharacter;
+        return _unitClasses[Margin + unit];
+    }
+
+    private byte DataAt(int unit)
+    {
+        return _unitData[Margin + unit];
+    }
+
+    private byte FlagsAt(int unit)
+    {
+        return _unitFlags[Margin + unit];
     }
 
     private bool EastAsian(int unit)
     {
-        return unit >= 0 && unit < _unitCount && (_unitData[unit] & UnicodeTables.LineBreakEastAsian) != 0;
+        return (DataAt(unit) & UnicodeTables.LineBreakEastAsian) != 0;
     }
 
     private bool DottedCircleAt(int unit)
     {
-        return unit >= 0 && unit < _unitCount && (_unitFlags[unit] & IsDottedCircle) != 0;
+        return (FlagsAt(unit) & IsDottedCircle) != 0;
     }
 
     // LB28a's (AK | ◌ | AS).
@@ -231,37 +263,34 @@ public sealed class LineBreaker
 
     private static bool IsQuotation(LineBreakClass lineClass)
     {
-        return lineClass is LineBreakClass.Quotation or LineBreakClass.QuotationInitial
-            or LineBreakClass.QuotationFinal;
+        return ClassSet.Has(Quotations, (int)lineClass);
     }
 
     private static bool IsLetter(LineBreakClass lineClass)
     {
-        return lineClass is LineBreakClass.Alphabetic or LineBreakClass.HebrewLetter;
+        return ClassSet.Has(Letters, (int)lineClass);
     }
 
     private static bool IsHyphen(LineBreakClass lineClass)
     {
-        return lineClass is LineBreakClass.Hyphen or LineBreakClass.UnambiguousHyphen;
+        return ClassSet.Has(Hyphens, (int)lineClass);
     }
 
     private static bool IsHangul(LineBreakClass lineClass)
     {
-        return lineClass is LineBreakClass.JL or LineBreakClass.JV or LineBreakClass.JT or LineBreakClass.H2
-            or LineBreakClass.H3;
+        return ClassSet.Has(HangulClasses, (int)lineClass);
     }
 
     private static bool IsHardBreak(LineBreakClass lineClass)
     {
-        return lineClass is LineBreakClass.MandatoryBreak or LineBreakClass.CarriageReturn
-            or LineBreakClass.LineFeed or LineBreakClass.NextLine;
+        return ClassSet.Has(HardBreaks, (int)lineClass);
     }
 
     // The break between a unit and the next, by the first rule that says.
     private byte Decide(int unit, int beforeSpaces, int regionalIndicators, NumberState number)
     {
-        LineBreakClass before = _unitClasses[unit];
-        LineBreakClass after = _unitClasses[unit + 1];
+        LineBreakClass before = ClassAt(unit);
+        LineBreakClass after = ClassAt(unit + 1);
         LineBreakClass afterNext = ClassAt(unit + 2);
         LineBreakClass previous = ClassAt(unit - 1);
 
@@ -295,7 +324,7 @@ public sealed class LineBreaker
         }
 
         // LB8a: not after a zero width joiner.
-        if ((_unitFlags[unit] & EndsInJoiner) != 0)
+        if ((FlagsAt(unit) & EndsInJoiner) != 0)
         {
             return Prohibited;
         }
@@ -576,7 +605,7 @@ public sealed class LineBreaker
 
         // LB30b.
         bool pictographBefore = before == LineBreakClass.EBase
-            || (_unitData[unit] & UnicodeTables.LineBreakUnassignedPictographic) != 0;
+            || (DataAt(unit) & UnicodeTables.LineBreakUnassignedPictographic) != 0;
         if (pictographBefore && after == LineBreakClass.EModifier)
         {
             return Prohibited;
