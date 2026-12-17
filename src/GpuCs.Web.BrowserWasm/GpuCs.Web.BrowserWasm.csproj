@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
     <RootNamespace>GpuCs.Web.BrowserWasm</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -6,8 +6,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Web\GpuCs.Web.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="wwwroot\browserwasm-bridge.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

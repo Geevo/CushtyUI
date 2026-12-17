@@ -1,5 +1,5 @@
 import { dotnet } from "./_framework/dotnet.js";
-import * as bridge from "./browserwasm-bridge.mjs";
+import * as bridge from "./_content/GpuCs.Web.BrowserWasm/browserwasm-bridge.mjs";
 
 const { setModuleImports, getAssemblyExports, runMain } = await dotnet.create();
 setModuleImports("gpucs-browserwasm", bridge);

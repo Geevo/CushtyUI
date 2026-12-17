@@ -1,5 +1,5 @@
 // Thin .NET 10 browser-wasm [JSImport] adapter over the provider-agnostic GpuCsWebRuntime.
-import { GpuCsWebRuntime, SemanticsMirror } from "./gpucs-web.mjs";
+import { GpuCsWebRuntime, SemanticsMirror } from "../GpuCs.Web/gpucs-web.mjs";
 
 let runtime = null;
 let frameCallback = null;

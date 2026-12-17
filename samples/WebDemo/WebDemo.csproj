@@ -12,8 +12,4 @@
     <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web.BrowserWasm\GpuCs.Web.BrowserWasm.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <Content Include="..\..\src\GpuCs.Web\wwwroot\gpucs-web.mjs" Link="wwwroot\gpucs-web.mjs" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\GpuCs.Web.BrowserWasm\wwwroot\browserwasm-bridge.mjs" Link="wwwroot\browserwasm-bridge.mjs" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
 </Project>
