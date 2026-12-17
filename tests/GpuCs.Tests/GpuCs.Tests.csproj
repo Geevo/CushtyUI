@@ -8,6 +8,8 @@
     <!-- Its pages are written wrong on purpose, for the checks to find. -->
     <GpuCsAnalyzers>false</GpuCsAnalyzers>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <!-- The native libraries the C# ports replaced, next to the tests or linked in, to compare the ports with. -->
+    <GpuCsNativeOracle>true</GpuCsNativeOracle>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />

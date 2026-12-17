@@ -17,6 +17,7 @@ internal static partial class Oracle
     private const string UniBreakLibrary = "unibreak";
     private const string FreeTypeLibrary = "freetype";
     private const string SdlImageLibrary = "SDL3_image";
+    private const string OracleLibrary = "libgpucs-oracle.so";
 
     // Before any test: a nested class's first call doesn't run this class's static constructor.
     [ModuleInitializer]
@@ -51,6 +52,15 @@ internal static partial class Oracle
             return 0;
         }
 
+        // On Linux the replaced libraries are libgpucs-oracle.so, which no app ships, beside libgpucs-native.so;
+        // a native build from before the ports had them in libgpucs-native.so.
+        bool replaced = name is SdlImageLibrary;
+        bool inOracle = replaced && !OperatingSystem.IsWindows();
+        if (inOracle && NativeLibrary.TryLoad(NextToTests(OracleLibrary), out nint oracle))
+        {
+            return oracle;
+        }
+
         if (GpuCsNative.TryLoad(out nint bundled))
         {
             return bundled;
@@ -70,6 +80,7 @@ internal static partial class Oracle
         string file = name switch
         {
             SheenBidiLibrary => "SheenBidi.dll",
+            OracleLibrary => OracleLibrary,
             _ => name + ".dll",
         };
         return Path.Combine(AppContext.BaseDirectory, file);

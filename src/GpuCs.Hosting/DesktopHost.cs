@@ -84,7 +84,7 @@ public static class DesktopHost
         LaunchTimeline.Mark("fonts");
         using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         LaunchTimeline.Mark("shaper");
-        ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+        ImageSource.InstallDefaultDecoder();
         LaunchTimeline.Mark("images");
         preferences.WaitForFirstRead();
         LaunchTimeline.Mark("portal");

@@ -30,7 +30,7 @@ internal static class PlatformLibraries
 
     /// <summary>The libraries gpu-cs's native build provides: linked in, or in gpucs-native next to the app.</summary>
     public static bool Ours(string name) =>
-        name is "SDL3" or "SDL3_image" or "harfbuzz" or "freetype" or "sheenbidi" or "unibreak";
+        name is "SDL3" or "harfbuzz" or "freetype" or "sheenbidi" or "unibreak";
 
     /// <summary>The library of that name: gpu-cs's own build, then a copy next to the app, then the system's.</summary>
     public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
@@ -75,7 +75,6 @@ internal static class PlatformLibraries
     private static string[] WindowsCandidates(string name) => name switch
     {
         "SDL3" => ["SDL3.dll"],
-        "SDL3_image" => ["SDL3_image.dll"],
         "freetype" => ["freetype.dll"],
         "harfbuzz" => ["harfbuzz.dll"],
         "sheenbidi" => ["SheenBidi.dll", "sheenbidi.dll"],
@@ -87,7 +86,6 @@ internal static class PlatformLibraries
     private static string[] MacCandidates(string name) => name switch
     {
         "SDL3" => ["libSDL3.dylib", "libSDL3.0.dylib"],
-        "SDL3_image" => ["libSDL3_image.dylib", "libSDL3_image.0.dylib"],
         "freetype" => ["libfreetype.6.dylib", "libfreetype.dylib"],
         "harfbuzz" => ["libharfbuzz.0.dylib", "libharfbuzz.dylib"],
         "sheenbidi" => ["libSheenBidi.dylib"],
@@ -99,7 +97,6 @@ internal static class PlatformLibraries
     private static string[] LinuxCandidates(string name) => name switch
     {
         "SDL3" => ["libSDL3.so.0", "libSDL3.so"],
-        "SDL3_image" => ["libSDL3_image.so.0", "libSDL3_image.so"],
         "freetype" => ["libfreetype.so.6", "libfreetype.so"],
         "harfbuzz" => ["libharfbuzz.so.0", "libharfbuzz.so"],
         "sheenbidi" => ["libSheenBidi.so", "libsheenbidi.so"],

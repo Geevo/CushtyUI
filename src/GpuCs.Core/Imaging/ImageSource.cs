@@ -23,7 +23,7 @@ public enum ImageState : byte
 /// </summary>
 public interface IImageDecoder
 {
-    /// <summary>A short description for logs ("SDL3_image 3.4.0").</summary>
+    /// <summary>A short description for logs ("gpu-cs (PNG, JPEG, ...)").</summary>
     string Name { get; }
 
     /// <summary>
@@ -54,7 +54,7 @@ public sealed class ImageSource : IDisposable
     private static int s_nextId;
     private static int s_pending;
     private static int s_completions;
-    private static IImageDecoder s_decoder = new PngOnlyDecoder();
+    private static IImageDecoder s_decoder = BuiltInDecoder.Instance;
     private static bool s_decoderChosen;
     private static List<(ImageSource, Func<byte[]>)>? s_held = [];
 
@@ -79,8 +79,8 @@ public sealed class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// The decoder used for files and bytes. The default reads only 8-bit RGB and RGBA PNGs; the desktop and
-    /// headless hosts install SDL3_image when it is present (PNG, JPEG, WebP, GIF, AVIF, ...).
+    /// The decoder used for files and bytes: <see cref="BuiltInDecoder"/> (PNG, JPEG, WebP, GIF, BMP, QOI, TGA and
+    /// SVG, in C#) unless the app sets another.
     /// </summary>
     public static IImageDecoder Decoder
     {
@@ -99,19 +99,14 @@ public sealed class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// Hosts call this: sets <paramref name="decoder"/> unless the app already chose one (null: none available, keep
-    /// the built-in one). Loads started before a decoder was chosen (an image in an app's field initialiser, made
-    /// before the host exists) are held until now, so they use the host's decoder and not the PNG-only fallback.
+    /// Hosts call this once the app has had its chance to set <see cref="Decoder"/>: loads started before then (an
+    /// image in an app's field initialiser, made before the host exists) are held until now, so they use the
+    /// decoder the app chose and not the built-in one.
     /// </summary>
-    public static void InstallDefaultDecoder(IImageDecoder? decoder)
+    public static void InstallDefaultDecoder()
     {
         lock (RegistryLock)
         {
-            if (decoder != null && !s_decoderChosen)
-            {
-                s_decoder = decoder;
-            }
-
             s_decoderChosen = true;
         }
 
@@ -384,34 +379,5 @@ public sealed class ImageSource : IDisposable
         }
 
         return dst;
-    }
-
-    /// <summary>The fallback: 8-bit RGB and RGBA PNGs only, through the built-in reader.</summary>
-    private sealed class PngOnlyDecoder : IImageDecoder
-    {
-        public string Name => "built-in PNG (8-bit RGB/RGBA only)";
-
-        public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba,
-            out string? error)
-        {
-            bool sized = ImageHeader.TryReadSize(data, out long statedWidth, out long statedHeight);
-            if (sized && ImageHeader.TooLarge(statedWidth, statedHeight, out error))
-            {
-                (width, height, rgba) = (0, 0, []);
-                return false;
-            }
-
-            try
-            {
-                RgbaImage image = Png.Read(new MemoryStream(data.ToArray()));
-                (width, height, rgba, error) = (image.Width, image.Height, image.Pixels, null);
-                return true;
-            }
-            catch (Exception exception) when (exception is InvalidDataException or EndOfStreamException or IOException)
-            {
-                (width, height, rgba, error) = (0, 0, [], exception.Message);
-                return false;
-            }
-        }
     }
 }

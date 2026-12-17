@@ -1084,7 +1084,7 @@ the border a few pixels outside its left, right and bottom edges and from the to
 |---|---|
 | .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
-| SDL3_image | Optional (`libSDL3_image.so.0`, tested 3.4.8, Fedora `SDL3_image`) for PNG, JPEG, WebP, GIF, SVG, AVIF, ... Without it images must be 8-bit RGB/RGBA PNGs |
+| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`) |
 | GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
 | FreeType, HarfBuzz | System shared libraries (`libfreetype.so.6`, `libharfbuzz.so.0`; Fedora `freetype`, `harfbuzz`) |
 | SheenBidi, libunibreak | Bidirectional text and UAX #14 line breaking, built in with the native build. Where a clone has no `native/out`, the system's libunibreak (`libunibreak.so.6`/`.5`) is used |
