@@ -210,6 +210,9 @@ internal ref struct ApplyContext
     public ShapingFont Font;
     public ShapingBuffer Buffer;
     public GlyphDefinitions Definitions;
+
+    /// <summary>The cache of the subtable being applied, where it keeps one.</summary>
+    public GlyphCache? Cache;
     public LayoutTable? Table;
     public bool IsPositioning;
     public ShapingDirection Direction;
@@ -278,22 +281,21 @@ internal ref struct ApplyContext
     public readonly bool CheckGlyphProperty(in GlyphInfo info, int matchProps)
     {
         int glyphProps = info.GlyphProps;
-        if ((glyphProps & matchProps & LookupFlags.IgnoreFlags) != 0)
+        return (glyphProps & matchProps & LookupFlags.IgnoreFlags) == 0 &&
+            ((glyphProps & GlyphProperties.Mark) == 0 || MarkVisible(info.Codepoint, glyphProps, matchProps));
+    }
+
+    // A mark the flags don't ignore: in the lookup's mark filtering set, or of its mark attachment type.
+    private readonly bool MarkVisible(uint glyph, int glyphProps, int matchProps)
+    {
+        if ((matchProps & LookupFlags.UseMarkFilteringSet) != 0)
         {
-            return false;
+            return Definitions.MarkSetCovers(matchProps >>> 16, glyph);
         }
 
-        if ((glyphProps & GlyphProperties.Mark) != 0)
+        if ((matchProps & LookupFlags.MarkAttachmentType) != 0)
         {
-            if ((matchProps & LookupFlags.UseMarkFilteringSet) != 0)
-            {
-                return Definitions.MarkSetCovers(matchProps >>> 16, info.Codepoint);
-            }
-
-            if ((matchProps & LookupFlags.MarkAttachmentType) != 0)
-            {
-                return (matchProps & LookupFlags.MarkAttachmentType) == (glyphProps & LookupFlags.MarkAttachmentType);
-            }
+            return (matchProps & LookupFlags.MarkAttachmentType) == (glyphProps & LookupFlags.MarkAttachmentType);
         }
 
         return true;

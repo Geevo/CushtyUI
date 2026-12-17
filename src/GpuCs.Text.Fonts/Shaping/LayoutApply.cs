@@ -116,6 +116,7 @@ internal static class LayoutApply
                 continue;
             }
 
+            context.Cache = lookup.Cache(i, context.IsPositioning);
             bool applied = context.IsPositioning
                 ? PositioningLookups.Apply(ref context, lookup.Types[i], subtables[i])
                 : SubstitutionLookups.Apply(ref context, lookup.Types[i], subtables[i]);

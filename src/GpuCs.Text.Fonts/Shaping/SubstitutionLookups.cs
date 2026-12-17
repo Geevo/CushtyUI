@@ -114,8 +114,11 @@ internal static class SubstitutionLookups
             return false;
         }
 
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
+        int coverage = OpenType.Offset16(data, subtable, subtable + 2);
+        uint glyph = buffer.Info[buffer.Index].Codepoint;
+        int index = context.Cache is { } cache
+            ? cache.Covered(data, coverage, glyph)
+            : OpenType.Coverage(data, coverage, glyph);
         if (index == OpenType.NotCovered)
         {
             return false;
@@ -156,8 +159,11 @@ internal static class SubstitutionLookups
             return false;
         }
 
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
+        int coverage = OpenType.Offset16(data, subtable, subtable + 2);
+        uint glyph = buffer.Info[buffer.Index].Codepoint;
+        int index = context.Cache is { } cache
+            ? cache.Covered(data, coverage, glyph)
+            : OpenType.Coverage(data, coverage, glyph);
         if (index == OpenType.NotCovered)
         {
             return false;

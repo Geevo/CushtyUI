@@ -23,7 +23,7 @@ internal static class OpenType
 
     public static ushort U16(ReadOnlySpan<byte> data, int at)
     {
-        return at >= 0 && at <= data.Length - 2 ? BinaryPrimitives.ReadUInt16BigEndian(data.Slice(at, 2)) : (ushort)0;
+        return (ulong)(uint)at + 1 < (uint)data.Length ? (ushort)((data[at] << 8) | data[at + 1]) : (ushort)0;
     }
 
     public static short S16(ReadOnlySpan<byte> data, int at) => (short)U16(data, at);
@@ -393,6 +393,100 @@ internal sealed class LayoutLookup(
     public GlyphDigest Digest { get; } = digest;
 
     public GlyphDigest[] SubtableDigests { get; } = subtableDigests;
+
+    // As HarfBuzz gives the first 8 subtables of a lookup their own caches, made when first applied.
+    private const int CachedSubtables = 8;
+
+    private readonly GlyphCache?[] _caches = new GlyphCache?[Math.Min(subtables.Length, CachedSubtables)];
+
+    /// <summary>
+    /// The cache of subtable <paramref name="index"/> where it is a kind that keeps one, GPOS's pair adjustment and
+    /// GSUB's ligatures; null for others.
+    /// </summary>
+    public GlyphCache? Cache(int index, bool isPositioning)
+    {
+        if (index >= _caches.Length)
+        {
+            return null;
+        }
+
+        int type = Types[index];
+        bool caches = isPositioning ? type == 2 : type == 4;
+        return caches ? _caches[index] ??= new GlyphCache(3) : null;
+    }
+}
+
+/// <summary>
+/// Last answers by glyph, as HarfBuzz's hb_cache_t keeps them: in each part, by a glyph's low byte, its other bits
+/// over the answer. A cache changes no result, only how often a table is searched. A subtable's has a part for its
+/// coverage and for its first and second class definitions, as hb_ot_layout_mapping_cache_t.
+/// </summary>
+internal sealed class GlyphCache
+{
+    public const int Coverage = 0;
+    public const int FirstClass = 256;
+    public const int SecondClass = 512;
+
+    private const uint Empty = uint.MaxValue;
+
+    private readonly uint[] _entries;
+
+    public GlyphCache(int parts)
+    {
+        _entries = new uint[parts * 256];
+        Array.Fill(_entries, Empty);
+    }
+
+    /// <summary>The answer for <paramref name="glyph"/> in the part starting at <paramref name="part"/>.</summary>
+    public bool TryGet(int part, uint glyph, out int value)
+    {
+        uint entry = _entries[part + (int)(glyph & 0xFF)];
+        value = (int)(entry & 0xFFFF);
+        return entry != Empty && entry >> 16 == glyph >> 8;
+    }
+
+    /// <summary>Keeps an answer from 0 to 0xFFFE for a glyph under 65536; any other is not kept.</summary>
+    public void Set(int part, uint glyph, int value)
+    {
+        if (glyph <= 0xFFFF && (uint)value < 0xFFFF)
+        {
+            _entries[part + (int)(glyph & 0xFF)] = ((glyph >> 8) << 16) | (uint)value;
+        }
+    }
+
+    /// <summary>A coverage index through the cache, <see cref="OpenType.NotCovered"/> kept as 0xFFFE.</summary>
+    public int Covered(ReadOnlySpan<byte> data, int table, uint glyph)
+    {
+        if (TryGet(Coverage, glyph, out int value))
+        {
+            return value == 0xFFFE ? OpenType.NotCovered : value;
+        }
+
+        int index = OpenType.Coverage(data, table, glyph);
+        if (index == OpenType.NotCovered)
+        {
+            Set(Coverage, glyph, 0xFFFE);
+        }
+        else if (index < 0xFFFE)
+        {
+            Set(Coverage, glyph, index);
+        }
+
+        return index;
+    }
+
+    /// <summary>A class through the cache, in the part of the first or second class definition.</summary>
+    public int Class(ReadOnlySpan<byte> data, int part, int table, uint glyph)
+    {
+        if (TryGet(part, glyph, out int value))
+        {
+            return value;
+        }
+
+        int glyphClass = OpenType.Class(data, table, glyph);
+        Set(part, glyph, glyphClass);
+        return glyphClass;
+    }
 }
 
 /// <summary>
@@ -800,6 +894,12 @@ internal sealed class GlyphDefinitions
     private readonly ItemVariationStore? _store;
     private readonly ReadOnlyMemory<byte> _table;
 
+    // GDEF's accelerator: the last glyphs' properties, in a cache of one part, and the glyphs each mark filtering
+    // set may cover.
+    private const int PropertiesPart = 0;
+    private readonly GlyphCache _properties = new(1);
+    private readonly GlyphDigest[] _markSetDigests;
+
     private GlyphDefinitions(ReadOnlyMemory<byte> table, int axisCount)
     {
         _table = table;
@@ -810,6 +910,13 @@ internal sealed class GlyphDefinitions
         _markAttachClasses = OpenType.Offset16(data, start, start + 10);
         _markGlyphSets = version >= 0x00010002u ? OpenType.Offset16(data, start, start + 12) : OpenType.Null;
         _markGlyphSetCount = OpenType.U16(data, _markGlyphSets) == 1 ? OpenType.U16(data, _markGlyphSets + 2) : 0;
+        _markSetDigests = new GlyphDigest[_markGlyphSetCount];
+        for (int set = 0; set < _markGlyphSetCount; set++)
+        {
+            int coverage = OpenType.Offset32(data, _markGlyphSets, _markGlyphSets + 4 + (set * 4));
+            OpenType.AddCoverage(data, coverage, ref _markSetDigests[set]);
+        }
+
         int store = version >= 0x00010003u ? OpenType.Offset32(data, start, start + 14) : OpenType.Null;
         if (store != OpenType.Null)
         {
@@ -858,18 +965,25 @@ internal sealed class GlyphDefinitions
     /// <summary>A glyph's class and mark attachment class as glyph properties, GDEF::get_glyph_props.</summary>
     public int GlyphProps(uint glyph)
     {
-        ReadOnlySpan<byte> data = _table.Span;
-        switch (OpenType.Class(data, _glyphClasses, glyph))
+        if (_properties.TryGet(PropertiesPart, glyph, out int cached))
         {
-            case 1:
-                return GlyphProperties.BaseGlyph;
-            case 2:
-                return GlyphProperties.Ligature;
-            case 3:
-                return GlyphProperties.Mark | (OpenType.Class(data, _markAttachClasses, glyph) << 8);
-            default:
-                return 0;
+            return cached;
         }
+
+        ReadOnlySpan<byte> data = _table.Span;
+        int properties = OpenType.Class(data, _glyphClasses, glyph) switch
+        {
+            1 => GlyphProperties.BaseGlyph,
+            2 => GlyphProperties.Ligature,
+            3 => GlyphProperties.Mark | (OpenType.Class(data, _markAttachClasses, glyph) << 8),
+            _ => 0,
+        };
+        if (!_table.IsEmpty)
+        {
+            _properties.Set(PropertiesPart, glyph, properties);
+        }
+
+        return properties;
     }
 
     /// <summary>Clears a mark filtering set past the sets GDEF has, sanitize_lookup_props.</summary>
@@ -886,7 +1000,7 @@ internal sealed class GlyphDefinitions
     public bool MarkSetCovers(int set, uint glyph)
     {
         ReadOnlySpan<byte> data = _table.Span;
-        if ((uint)set >= (uint)_markGlyphSetCount)
+        if ((uint)set >= (uint)_markGlyphSetCount || !_markSetDigests[set].MayHave(glyph))
         {
             return false;
         }

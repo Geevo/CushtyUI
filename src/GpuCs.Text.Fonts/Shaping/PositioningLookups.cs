@@ -79,11 +79,22 @@ internal static class PositioningLookups
             }
         }
 
-        if ((format & Devices) == 0)
+        if ((format & Devices) != 0)
         {
-            return worked;
+            worked |= ApplyDevices(ref context, format, origin, values, ref position);
         }
 
+        return worked;
+    }
+
+    // The device and variation adjustments that follow a value record's values, read from values on.
+    private static bool ApplyDevices(ref ApplyContext context, int format, int origin, int values,
+        ref GlyphPosition position)
+    {
+        bool worked = false;
+        ReadOnlySpan<byte> data = context.Data;
+        ShapingFont font = context.Font;
+        bool horizontal = ShapingBuffer.IsHorizontal(context.Direction);
         bool useX = font.XPpem != 0 || font.HasNonzeroCoordinates;
         bool useY = font.YPpem != 0 || font.HasNonzeroCoordinates;
         if (!useX && !useY)
@@ -192,8 +203,11 @@ internal static class PositioningLookups
             return false;
         }
 
-        int index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 2),
-            buffer.Info[buffer.Index].Codepoint);
+        int coverage = OpenType.Offset16(data, subtable, subtable + 2);
+        uint glyph = buffer.Info[buffer.Index].Codepoint;
+        int index = context.Cache is { } cache
+            ? cache.Covered(data, coverage, glyph)
+            : OpenType.Coverage(data, coverage, glyph);
         if (index == OpenType.NotCovered)
         {
             return false;
@@ -280,8 +294,21 @@ internal static class PositioningLookups
         int classes2 = OpenType.Offset16(data, subtable, subtable + 10);
         int class1Count = OpenType.U16(data, subtable + 12);
         int class2Count = OpenType.U16(data, subtable + 14);
-        int class1 = OpenType.Class(data, classes1, buffer.Info[buffer.Index].Codepoint);
-        int class2 = OpenType.Class(data, classes2, buffer.Info[position].Codepoint);
+        uint first = buffer.Info[buffer.Index].Codepoint;
+        uint second = buffer.Info[position].Codepoint;
+        int class1;
+        int class2;
+        if (context.Cache is { } cache)
+        {
+            class1 = cache.Class(data, GlyphCache.FirstClass, classes1, first);
+            class2 = cache.Class(data, GlyphCache.SecondClass, classes2, second);
+        }
+        else
+        {
+            class1 = OpenType.Class(data, classes1, first);
+            class2 = OpenType.Class(data, classes2, second);
+        }
+
         if (class1 >= class1Count || class2 >= class2Count)
         {
             return false;

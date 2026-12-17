@@ -18,6 +18,9 @@ public sealed partial class ShapingFont
     private readonly CharacterMap? _map;
     private readonly CharacterMap? _variants;
     private readonly MapLookup _lookup;
+
+    // The cmap's last answers, hb_cache_t<21, 16, 8>: by a character's low byte, its other bits over its glyph.
+    private readonly uint[] _characterCache = CreateCharacterCache();
     private readonly int _metrics;
     private readonly int _longMetricCount;
     private readonly int _bearingCount;
@@ -169,6 +172,24 @@ public sealed partial class ShapingFont
 
     /// <summary>The glyph cmap gives a character, as hb_font_get_nominal_glyph: false where it gives none.</summary>
     internal bool TryGetNominalGlyph(ReadOnlySpan<byte> data, uint unicode, out uint glyph)
+    {
+        uint entry = _characterCache[(int)(unicode & 0xFF)];
+        if (entry >> 16 == unicode >> 8 && entry != uint.MaxValue)
+        {
+            glyph = entry & 0xFFFF;
+            return true;
+        }
+
+        bool found = TryMapCharacter(data, unicode, out glyph);
+        if (found && unicode >> 21 == 0 && glyph >> 16 == 0)
+        {
+            _characterCache[(int)(unicode & 0xFF)] = ((unicode >> 8) << 16) | glyph;
+        }
+
+        return found;
+    }
+
+    private bool TryMapCharacter(ReadOnlySpan<byte> data, uint unicode, out uint glyph)
     {
         glyph = 0;
         if (_map is null)
@@ -379,6 +400,13 @@ public sealed partial class ShapingFont
 
         CharacterMap? mac = Array.Find(maps, map => map.Platform == 1 && map.Format != 14);
         return (mac, MapLookup.Ascii);
+    }
+
+    private static uint[] CreateCharacterCache()
+    {
+        var cache = new uint[256];
+        Array.Fill(cache, uint.MaxValue);
+        return cache;
     }
 
     // OS2::get_font_page: fsSelection's high byte in a version 0 OS/2 table HarfBuzz accepts, 78 bytes or more.
