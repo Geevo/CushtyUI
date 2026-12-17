@@ -65,6 +65,8 @@ public sealed unsafe partial class Win32Window
             for (int i = 0; i < count; i++)
             {
                 WaitUntil(start + (long)(i / refreshRate * Stopwatch.Frequency));
+                // Times the input as the SDL window's bench does, when it's sent, not to a tick of the system's clock.
+                Win32.PostMessageW(hwnd, MessageBenchTime, (nint)Stopwatch.GetTimestamp(), 0);
                 if (key)
                 {
                     Win32.PostMessageW(hwnd, MessageKeyDown, virtualKey, 1);

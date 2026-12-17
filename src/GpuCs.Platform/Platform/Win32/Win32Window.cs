@@ -38,6 +38,8 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private const uint MessagePresentationChanged = 0x8001;
     private const uint MessageWake = 0x8002;
     private const uint MessageQuit = 0x8003;
+    // From the bench thread just before the input it posts: when it was posted, on the Stopwatch.
+    private const uint MessageBenchTime = 0x8004;
 
     private static readonly Dictionary<nint, Win32Window> OpenWindows = [];
     private static readonly Queue<PlatformEvent> Pending = new();
@@ -83,6 +85,9 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     {
         // Pixels, not a stretched bitmap, on every monitor: a window's scale is its monitor's.
         Win32.SetProcessDpiAwarenessContext(PerMonitorAwareV2);
+        // The system's timer at 1 ms while the app runs, as SDL sets it: a sleep or a wait with a timeout (a spin
+        // that gives way, Thread.Sleep(1)) ends within a millisecond, not at the next 15.6 ms tick.
+        Win32.timeBeginPeriod(1);
     }
 
     /// <summary>
@@ -590,6 +595,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     }
 
     private static nint s_waitTimer = -1;
+    private static long s_benchTime; // the next input's time, from the bench thread
 
     /// <summary>The next pending event of any window, if there is one.</summary>
     public static bool PollAny(out PlatformEvent platformEvent)
@@ -649,6 +655,13 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     // tick count now, as input waits in the queue before it's read.
     private static long MessageTimestamp()
     {
+        if (s_benchTime != 0)
+        {
+            long posted = s_benchTime;
+            s_benchTime = 0;
+            return posted;
+        }
+
         long now = Stopwatch.GetTimestamp();
         uint age = Win32.GetTickCount() - (uint)Win32.GetMessageTime();
         return age > 10_000 ? now : now - (long)(age * TicksPerMillisecond);

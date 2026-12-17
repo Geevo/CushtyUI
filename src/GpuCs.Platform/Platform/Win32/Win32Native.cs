@@ -147,6 +147,9 @@ internal static unsafe partial class Win32
     [LibraryImport("kernel32.dll")]
     public static partial uint GetTickCount();
 
+    [LibraryImport("winmm.dll")]
+    public static partial uint timeBeginPeriod(uint milliseconds);
+
     [LibraryImport("kernel32.dll")]
     public static partial nint CreateWaitableTimerExW(nint attributes, char* name, uint flags, uint access);
 
