@@ -267,102 +267,15 @@ public sealed partial class Compositor
         float pixelSize, Vector4 color, float opacity, RectF clipRect, float scale, bool sizeAnimating)
     {
         ref World world = ref _worlds[frame.World];
-        GlyphCache cache = Glyphs!;
-        int emitted = 0;
         if (!sizeAnimating && SnapsToWindow(in world, out float zoom))
         {
-            Vector4 screenClip = ToVector(Bounds(world.Matrix, clipRect).Intersect(world.ScreenClip));
-            float size = pixelSize * zoom, inv = 1 / scale;
-            // A move still moving: the glyphs placed as they will be where the move started from (snapped there),
-            // then carried the exact distance it has gone, blended between pixels as box edges are. So the slow end
-            // of a slide glides rather than stepping a pixel at a time, and lands on the same pixels it settles on.
-            bool glide = !world.Settled;
-            Vector2 move = new Vector2(world.Matrix.M31, world.Matrix.M32) * scale; // a move alone: see SnapsToWindow
-            Vector2 carried = frame.Carry * (scale * zoom); // scrolling inside the transform: as in EmitGlyphs
-            scene.CurrentTransform = 0;
-            foreach (ref readonly GlyphRef glyph in run)
-            {
-                var pen = new Vector2(frame.Rect.X + glyph.X, frame.Rect.Y + glyph.Y);
-                pen = ((glide ? pen : Vector2.Transform(pen, world.Matrix)) * scale) - carried;
-                float baseline = PixelSnap.Round(pen.Y) + carried.Y;
-                float snappedX = PixelSnap.Floor(pen.X);
-                int bin = Math.Min(
-                    GlyphCache.SubpixelBins - 1, (int)((pen.X + (1f / 256) - snappedX) * GlyphCache.SubpixelBins));
-                GlyphEntry entry = cache.Get(GlyphIds.Font(glyph.Glyph, font), GlyphIds.Glyph(glyph.Glyph), size, bin);
-                if (entry.Width == 0)
-                {
-                    continue;
-                }
-
-                Vector4 box = GlyphBox(entry);
-
-                snappedX += carried.X;
-                if (glide)
-                {
-                    (snappedX, baseline) = (snappedX + move.X, baseline + move.Y);
-                }
-
-                ref QuadPrimitive quad = ref scene.AddQuad();
-                quad.Bounds = new Vector4(
-                    (snappedX + box.X) * inv, (baseline - box.Y) * inv, box.Z * inv, box.W * inv);
-                quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-                quad.Background = InkOf(glyph, color);
-                quad.Opacity = opacity;
-                quad.Clip = screenClip;
-                quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
-                if (glide || carried != Vector2.Zero)
-                {
-                    quad.GlyphScale = 1; // resampled 1:1 at the fractional position
-                }
-
-                ResampleIfScaled(ref quad, entry);
-                emitted++;
-            }
-
-            scene.CurrentTransform = frame.World;
-            return emitted;
+            return EmitSnappedToWindow(
+                scene, run, ref frame, in world, font, pixelSize, zoom, color, opacity, clipRect, scale);
         }
 
         if (!sizeAnimating && NearRest(frame.World))
         {
-            // Close to the size it rests at (a page zooming into place): the glyphs it will be drawn with once it
-            // rests, snapped where they will be, resampled through the transform. As the zoom ends they become exactly
-            // those pixels, rather than switching from a size bucket's glyphs to them.
-            float inverseScale = 1 / scale;
-            Vector4 restClip = ToVector(clipRect);
-            foreach (ref readonly GlyphRef glyph in run)
-            {
-                float px = (frame.Rect.X + glyph.X) * scale;
-                float baseline = PixelSnap.Round((frame.Rect.Y + glyph.Y) * scale);
-                float snappedX = PixelSnap.Floor(px);
-                int bin = Math.Min(
-                    GlyphCache.SubpixelBins - 1, (int)((px + (1f / 256) - snappedX) * GlyphCache.SubpixelBins));
-                GlyphEntry entry = cache.Get(
-                    GlyphIds.Font(glyph.Glyph, font), GlyphIds.Glyph(glyph.Glyph), pixelSize, bin);
-                if (entry.Width == 0)
-                {
-                    continue;
-                }
-
-                Vector4 box = GlyphBox(entry);
-
-                ref QuadPrimitive quad = ref scene.AddQuad();
-                quad.Bounds = new Vector4(
-                    (snappedX + box.X) * inverseScale,
-                    (baseline - box.Y) * inverseScale,
-                    box.Z * inverseScale,
-                    box.W * inverseScale);
-                quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
-                quad.Background = InkOf(glyph, color);
-                quad.Opacity = opacity;
-                quad.Clip = restClip;
-                quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
-                quad.GlyphScale = 1;
-                ResampleIfScaled(ref quad, entry);
-                emitted++;
-            }
-
-            return emitted;
+            return EmitNearRest(scene, run, ref frame, font, pixelSize, color, opacity, clipRect, scale);
         }
 
         float raster = pixelSize * WorldScale(frame.World);
@@ -371,6 +284,119 @@ public sealed partial class Compositor
             raster = SizeBucket(raster);
         }
 
+        return EmitResampled(scene, run, ref frame, font, pixelSize, raster, color, opacity, clipRect, scale);
+    }
+
+    // Settled to a scale and a move: drawn in the window at the size it appears, snapped like other text.
+    private int EmitSnappedToWindow(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, in World world,
+        FontId font, float pixelSize, float zoom, Vector4 color, float opacity, RectF clipRect, float scale)
+    {
+        GlyphCache cache = Glyphs!;
+        int emitted = 0;
+        Vector4 screenClip = ToVector(Bounds(world.Matrix, clipRect).Intersect(world.ScreenClip));
+        float size = pixelSize * zoom, inv = 1 / scale;
+        // A move still moving: the glyphs placed as they will be where the move started from (snapped there),
+        // then carried the exact distance it has gone, blended between pixels as box edges are. So the slow end
+        // of a slide glides rather than stepping a pixel at a time, and lands on the same pixels it settles on.
+        bool glide = !world.Settled;
+        Vector2 move = new Vector2(world.Matrix.M31, world.Matrix.M32) * scale; // a move alone: see SnapsToWindow
+        Vector2 carried = frame.Carry * (scale * zoom); // scrolling inside the transform: as in EmitGlyphs
+        scene.CurrentTransform = 0;
+        foreach (ref readonly GlyphRef glyph in run)
+        {
+            var pen = new Vector2(frame.Rect.X + glyph.X, frame.Rect.Y + glyph.Y);
+            pen = ((glide ? pen : Vector2.Transform(pen, world.Matrix)) * scale) - carried;
+            float baseline = PixelSnap.Round(pen.Y) + carried.Y;
+            float snappedX = PixelSnap.Floor(pen.X);
+            int bin = Math.Min(
+                GlyphCache.SubpixelBins - 1, (int)((pen.X + (1f / 256) - snappedX) * GlyphCache.SubpixelBins));
+            GlyphEntry entry = cache.Get(GlyphIds.Font(glyph.Glyph, font), GlyphIds.Glyph(glyph.Glyph), size, bin);
+            if (entry.Width == 0)
+            {
+                continue;
+            }
+
+            Vector4 box = GlyphBox(entry);
+
+            snappedX += carried.X;
+            if (glide)
+            {
+                (snappedX, baseline) = (snappedX + move.X, baseline + move.Y);
+            }
+
+            ref QuadPrimitive quad = ref scene.AddQuad();
+            quad.Bounds = new Vector4(
+                (snappedX + box.X) * inv, (baseline - box.Y) * inv, box.Z * inv, box.W * inv);
+            quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
+            quad.Background = InkOf(glyph, color);
+            quad.Opacity = opacity;
+            quad.Clip = screenClip;
+            quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+            if (glide || carried != Vector2.Zero)
+            {
+                quad.GlyphScale = 1; // resampled 1:1 at the fractional position
+            }
+
+            ResampleIfScaled(ref quad, entry);
+            emitted++;
+        }
+
+        scene.CurrentTransform = frame.World;
+        return emitted;
+    }
+
+    // Close to the size it rests at (a page zooming into place): the glyphs it will be drawn with once it
+    // rests, snapped where they will be, resampled through the transform. As the zoom ends they become exactly
+    // those pixels, rather than switching from a size bucket's glyphs to them.
+    private int EmitNearRest(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, FontId font,
+        float pixelSize, Vector4 color, float opacity, RectF clipRect, float scale)
+    {
+        GlyphCache cache = Glyphs!;
+        int emitted = 0;
+        float inverseScale = 1 / scale;
+        Vector4 restClip = ToVector(clipRect);
+        foreach (ref readonly GlyphRef glyph in run)
+        {
+            float px = (frame.Rect.X + glyph.X) * scale;
+            float baseline = PixelSnap.Round((frame.Rect.Y + glyph.Y) * scale);
+            float snappedX = PixelSnap.Floor(px);
+            int bin = Math.Min(
+                GlyphCache.SubpixelBins - 1, (int)((px + (1f / 256) - snappedX) * GlyphCache.SubpixelBins));
+            GlyphEntry entry = cache.Get(
+                GlyphIds.Font(glyph.Glyph, font), GlyphIds.Glyph(glyph.Glyph), pixelSize, bin);
+            if (entry.Width == 0)
+            {
+                continue;
+            }
+
+            Vector4 box = GlyphBox(entry);
+
+            ref QuadPrimitive quad = ref scene.AddQuad();
+            quad.Bounds = new Vector4(
+                (snappedX + box.X) * inverseScale,
+                (baseline - box.Y) * inverseScale,
+                box.Z * inverseScale,
+                box.W * inverseScale);
+            quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
+            quad.Background = InkOf(glyph, color);
+            quad.Opacity = opacity;
+            quad.Clip = restClip;
+            quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+            quad.GlyphScale = 1;
+            ResampleIfScaled(ref quad, entry);
+            emitted++;
+        }
+
+        return emitted;
+    }
+
+    // Moving or turned: rasterized at raster px, from size buckets while anything animates, and resampled through
+    // the transform.
+    private int EmitResampled(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, FontId font,
+        float pixelSize, float raster, Vector4 color, float opacity, RectF clipRect, float scale)
+    {
+        GlyphCache cache = Glyphs!;
+        int emitted = 0;
         float texelSize = 1 / (raster / pixelSize * scale); // local px per texel
         Vector4 clip = ToVector(clipRect);
         foreach (ref readonly GlyphRef glyph in run)

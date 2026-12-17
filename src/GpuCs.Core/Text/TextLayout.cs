@@ -545,69 +545,84 @@ public sealed class TextLayout
         ShapedLast++;
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
-        int count;
-        if (start == end)
-        {
-            count = 0;
-        }
-        else if (_runCount == 0 && Style.Direction == TextDirection.Auto)
-        {
-            count = shaper.Shape(all[start..end], Style.Font, Style.Size, ref scratch);
-        }
-        else if (_runCount == 0)
-        {
-            var one = new TextRun(end - start, Style.Font, Style.Size);
-            count = shaper.Shape(all[start..end], new ReadOnlySpan<TextRun>(ref one), Style.Direction, ref scratch);
-        }
-        else
-        {
-            // This paragraph's runs, relative to its start.
-            int runCount = 0;
-            for (int run = _charRun[start]; run < _runCount; run++)
-            {
-                if (runCount == _paraRuns.Length)
-                {
-                    Array.Resize(ref _paraRuns, runCount * 2);
-                }
-
-                _paraRuns[runCount++] = _runs[run] with { End = Math.Min(_runs[run].End, end) - start };
-                if (_runs[run].End >= end)
-                {
-                    break;
-                }
-            }
-
-            _paraRuns[runCount - 1] = _paraRuns[runCount - 1] with { End = end - start };
-            ReadOnlySpan<TextRun> runs = _paraRuns.AsSpan(0, runCount);
-            count = shaper.Shape(all[start..end], runs, Style.Direction, ref scratch);
-        }
-
+        int count = start == end ? 0 : ShapeGlyphs(shaper, all[start..end], start, end, ref scratch);
         bool rtl = count > 0 && shaper.LastParagraphRtl;
         if (Style.LineHeight <= 0)
         {
-            for (int i = 0; i < count; i++)
-            {
-                int run = _runCount == 0 ? 0 : _charRun[start + scratch[i].Cluster];
-                int font = GlyphIds.Font(scratch[i].Glyph, RunFont(run)).Value;
-                float size = RunSize(run);
-                if (font != _slotFont[0] || size != _slotSize[0])
-                {
-                    Slot(font, size);
-                }
-            }
+            SlotFonts(scratch, start, count);
         }
+
         // Break opportunities only matter when wrapping (Wrap is part of Style, so toggling it reshapes).
         if (Style.Wrap && start < end)
         {
             shaper.LineBreaks(all[start..end], _breaks.AsSpan(start, end - start));
         }
 
+        int first = _shapedCount;
+        AppendGlyphs(shaper, all, start, end, scratch, count, rtl);
+        AddParagraph(first, count, start, end, rtl);
+    }
+
+    // The paragraph's glyphs, shaped in its style or its runs.
+    private int ShapeGlyphs(ITextShaper shaper, ReadOnlySpan<char> paragraph, int start, int end,
+        ref ShapedGlyph[] scratch)
+    {
+        if (_runCount == 0 && Style.Direction == TextDirection.Auto)
+        {
+            return shaper.Shape(paragraph, Style.Font, Style.Size, ref scratch);
+        }
+
+        if (_runCount == 0)
+        {
+            var one = new TextRun(end - start, Style.Font, Style.Size);
+            return shaper.Shape(paragraph, new ReadOnlySpan<TextRun>(ref one), Style.Direction, ref scratch);
+        }
+
+        // This paragraph's runs, relative to its start.
+        int runCount = 0;
+        for (int run = _charRun[start]; run < _runCount; run++)
+        {
+            if (runCount == _paraRuns.Length)
+            {
+                Array.Resize(ref _paraRuns, runCount * 2);
+            }
+
+            _paraRuns[runCount++] = _runs[run] with { End = Math.Min(_runs[run].End, end) - start };
+            if (_runs[run].End >= end)
+            {
+                break;
+            }
+        }
+
+        _paraRuns[runCount - 1] = _paraRuns[runCount - 1] with { End = end - start };
+        ReadOnlySpan<TextRun> runs = _paraRuns.AsSpan(0, runCount);
+        return shaper.Shape(paragraph, runs, Style.Direction, ref scratch);
+    }
+
+    // Each font and size the glyphs are in, for the line height when the style gives none.
+    private void SlotFonts(ShapedGlyph[] scratch, int start, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            int run = _runCount == 0 ? 0 : _charRun[start + scratch[i].Cluster];
+            int font = GlyphIds.Font(scratch[i].Glyph, RunFont(run)).Value;
+            float size = RunSize(run);
+            if (font != _slotFont[0] || size != _slotSize[0])
+            {
+                Slot(font, size);
+            }
+        }
+    }
+
+    // The glyphs added to the layout's, each moved by the letter spacing, the runs' padding and tab stops before it.
+    private void AppendGlyphs(
+        ITextShaper shaper, ReadOnlySpan<char> all, int start, int end, ShapedGlyph[] scratch, int count, bool rtl)
+    {
         if (_shapedCount + count > _shaped.Length)
         {
             Array.Resize(ref _shaped, GrowTo(_shaped.Length, _shapedCount + count));
         }
 
-        int first = _shapedCount;
         bool tabs = !rtl && all[start..end].Contains('\t');
         // Letter spacing goes after a character's last glyph, so a base and its marks stay together; each glyph's
         // pen moves by the spacing of the characters before it.
@@ -647,7 +662,11 @@ public sealed class TextLayout
             glyph.Cluster += start;
             _shaped[_shapedCount++] = glyph;
         }
+    }
 
+    // The paragraph as laid out, from its first glyph, and how wide its widest line could be.
+    private void AddParagraph(int first, int count, int start, int end, bool rtl)
+    {
         float width = VisibleWidth(first, _shapedCount);
         MaxContentWidth = MathF.Max(MaxContentWidth, width);
         if (_paragraphCount == _paragraphs.Length)

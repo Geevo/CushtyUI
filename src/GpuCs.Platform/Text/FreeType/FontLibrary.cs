@@ -1015,38 +1015,12 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             return 0;
         }
 
-        // Codepoints, and where each starts in the UTF-16 text.
-        if (_codePoints.Length < text.Length)
-        {
-            int capacity = Math.Max(text.Length, _codePoints.Length * 2);
-            _codePoints = new uint[capacity];
-            _codePointOffset = new int[capacity];
-            _levels = new sbyte[capacity];
-        }
-
-        int count = 0;
-        bool maybeRtl = false;
-        for (int i = 0; i < text.Length; i++)
-        {
-            uint codepoint = text[i];
-            int at = i;
-            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-            {
-                codepoint = (uint)char.ConvertToUtf32(text[i], text[++i]);
-            }
-
-            maybeRtl |= codepoint >= 0x0590;
-            _codePoints[count] = codepoint;
-            _codePointOffset[count++] = at;
-        }
-
-        _codePointCount = count;
+        int count = ReadCodePoints(text, out bool maybeRtl);
 
         // Bidi levels (skipped for text that can't contain right-to-left characters).
         // The text is one paragraph: its direction comes from the first strong character (left to right if
         // none). SheenBidi ends a paragraph at a paragraph separator (bidi class B: line feed, U+2029); the
         // paragraphs after one keep the first one's direction.
-        LastParagraphRtl = false;
         if ((maybeRtl || direction == TextDirection.RightToLeft) && SupportsBidi)
         {
             BidiLevels(count, direction);
@@ -1072,78 +1046,119 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
             int styleEnd = style < runs.Length - 1 ? runs[style].End : int.MaxValue;
             int runStart = position;
             sbyte level = _levels[position];
-            int runFont = -1;
-            uint runScript = HB.ScriptCommon;
-            for (; position < count; position++)
-            {
-                uint codepoint = _codePoints[position];
-                if (_levels[position] != level || _codePointOffset[position] >= styleEnd)
-                {
-                    break;
-                }
-
-                uint script = Script(codepoint);
-                bool neutral = script == HB.ScriptCommon || script == HB.ScriptInherited || script == HB.ScriptUnknown;
-                int category = Category(codepoint);
-                bool attaches = category
-                    is HB.CategoryNonSpacingMark or HB.CategoryEnclosingMark or HB.CategorySpacingMark
-                    || IsJoiner(codepoint);
-                int chosen;
-                if (runFont >= 0 && (attaches || category == HB.CategoryFormat))
-                {
-                    chosen = runFont;            // marks stay with their base
-                }
-                else if (position + 1 < count
-                    && _codePoints[position + 1] is 0xFE0F or 0x20E3
-                    && EmojiPresentationFont(codepoint) is int emojiFont and >= 0)
-                {
-                    chosen = emojiFont;
-                }
-                // Spaces and punctuation inside a fallback run stay in it, except in an emoji font, whose
-                // spaces and symbols are emoji-sized.
-                // Emoji are neutral too, but a text font that happens to cover them (Segoe UI Symbol does) draws them
-                // as outlines.
-                else if (runFont >= 0 && runFont != primary && neutral
-                    && !_library[runFont].Emoji && !FontLibrary.IsEmoji(codepoint) && Covers(runFont, codepoint))
-                {
-                    chosen = runFont;
-                }
-                else if (codepoint < 0x20 || Covers(primary, codepoint))
-                {
-                    chosen = primary;
-                }
-                else
-                {
-                    chosen = FallbackFor(codepoint) is int fallbackFont and >= 0 ? fallbackFont : primary;
-                }
-
-                if (runFont < 0)
-                {
-                    runFont = chosen;
-                }
-                else if (chosen != runFont)
-                {
-                    break;
-                }
-
-                if (!neutral)
-                {
-                    if (runScript == HB.ScriptCommon)
-                    {
-                        runScript = script;
-                    }
-                    else if (script != runScript)
-                    {
-                        break;
-                    }
-                }
-            }
-
+            (position, int runFont, uint runScript) = NextRun(position, count, styleEnd, primary);
             total = ShapeRun(
                 text, runStart, position, level, runFont, runScript, primary, size, ref glyphs, total, ref pen);
         }
 
         return total;
+    }
+
+    // The text's code points, where each starts in the UTF-16 text, and whether any could be right to left.
+    private int ReadCodePoints(ReadOnlySpan<char> text, out bool maybeRtl)
+    {
+        if (_codePoints.Length < text.Length)
+        {
+            int capacity = Math.Max(text.Length, _codePoints.Length * 2);
+            _codePoints = new uint[capacity];
+            _codePointOffset = new int[capacity];
+            _levels = new sbyte[capacity];
+        }
+
+        int count = 0;
+        maybeRtl = false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            uint codepoint = text[i];
+            int at = i;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                codepoint = (uint)char.ConvertToUtf32(text[i], text[++i]);
+            }
+
+            maybeRtl |= codepoint >= 0x0590;
+            _codePoints[count] = codepoint;
+            _codePointOffset[count++] = at;
+        }
+
+        _codePointCount = count;
+        return count;
+    }
+
+    // Where the run from position ends, at a change of level, style run, font or script, and its font and script.
+    // Each character's font is chosen in the loop itself: a function of its own would be a call a character.
+    private (int End, int Font, uint Script) NextRun(int position, int count, int styleEnd, int primary)
+    {
+        sbyte level = _levels[position];
+        int runFont = -1;
+        uint runScript = HB.ScriptCommon;
+        for (; position < count; position++)
+        {
+            uint codepoint = _codePoints[position];
+            if (_levels[position] != level || _codePointOffset[position] >= styleEnd)
+            {
+                break;
+            }
+
+            uint script = Script(codepoint);
+            bool neutral = script == HB.ScriptCommon || script == HB.ScriptInherited || script == HB.ScriptUnknown;
+            int category = Category(codepoint);
+            bool attaches = category
+                is HB.CategoryNonSpacingMark or HB.CategoryEnclosingMark or HB.CategorySpacingMark
+                || IsJoiner(codepoint);
+            int chosen;
+            if (runFont >= 0 && (attaches || category == HB.CategoryFormat))
+            {
+                chosen = runFont;            // marks stay with their base
+            }
+            else if (position + 1 < count
+                && _codePoints[position + 1] is 0xFE0F or 0x20E3
+                && EmojiPresentationFont(codepoint) is int emojiFont and >= 0)
+            {
+                chosen = emojiFont;
+            }
+            // Spaces and punctuation inside a fallback run stay in it, except in an emoji font, whose
+            // spaces and symbols are emoji-sized.
+            // Emoji are neutral too, but a text font that happens to cover them (Segoe UI Symbol does) draws them
+            // as outlines.
+            else if (runFont >= 0 && runFont != primary && neutral
+                && !_library[runFont].Emoji && !FontLibrary.IsEmoji(codepoint) && Covers(runFont, codepoint))
+            {
+                chosen = runFont;
+            }
+            else if (codepoint < 0x20 || Covers(primary, codepoint))
+            {
+                chosen = primary;
+            }
+            else
+            {
+                chosen = FallbackFor(codepoint) is int fallbackFont and >= 0 ? fallbackFont : primary;
+            }
+
+            if (runFont < 0)
+            {
+                runFont = chosen;
+            }
+            else if (chosen != runFont)
+            {
+                break;
+            }
+
+            if (!neutral)
+            {
+                if (runScript == HB.ScriptCommon)
+                {
+                    runScript = script;
+                }
+                else if (script != runScript)
+                {
+                    break;
+                }
+            }
+        }
+
+
+        return (position, runFont, runScript);
     }
 
     private int ShapeRun(
