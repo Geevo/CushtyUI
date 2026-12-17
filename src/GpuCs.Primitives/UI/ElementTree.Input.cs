@@ -33,20 +33,6 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>The held element has <c>OnClick</c> as well: a release over it is a click.</summary>
     public bool HeldHasClick => _held >= 0 && _nodes[_held].HasClick;
 
-    // The element's rectangle as presented, and the point in its own space (its transforms undone).
-    private RectF PresentedRect(int node) =>
-        Snapshot != null && Snapshot.TryGetBounds(node + 1, out RectF presented) ? presented : _nodes[node].SentRect;
-
-    private Vector2 LocalPoint(int node, RectF rect, float x, float y)
-    {
-        if (Snapshot != null && Snapshot.TryMapToLocal(node + 1, x, y, out Vector2 at))
-        {
-            return new Vector2(at.X - rect.X, at.Y - rect.Y);
-        }
-
-        return new Vector2(x - rect.X, y - rect.Y);
-    }
-
     private int HandlerAbove(int node, InputKind kind)
     {
         for (; node >= 0; node = _nodes[node].Parent)
@@ -133,8 +119,8 @@ public sealed partial class ElementTree<TMsg>
         }
 
         PointerDrag drag = _inputs[node].Drag!;
-        RectF rect = PresentedRect(node);
-        Vector2 local = LocalPoint(node, rect, x, y);
+        RectF rect = _onScreen.BoundsOf(node);
+        Vector2 local = _onScreen.PointIn(node, new Vector2(x, y));
         drag.Phase = DragPhase.Down;
         drag.Bounds = rect;
         drag.Size = new Vector2(rect.Width, rect.Height);
@@ -170,10 +156,10 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        RectF rect = PresentedRect(node);
+        RectF rect = _onScreen.BoundsOf(node);
         drag.Phase = DragPhase.Move;
         drag.WindowPoint = new Vector2(x, y);
-        drag.Point = LocalPoint(node, rect, x, y);
+        drag.Point = _onScreen.PointIn(node, new Vector2(x, y));
         deliver = drag.Fire(out bool redraw);
         if (redraw)
         {
@@ -217,9 +203,9 @@ public sealed partial class ElementTree<TMsg>
         drag.Cancelled = cancelled;
         if (!cancelled)
         {
-            RectF rect = PresentedRect(node);
+            RectF rect = _onScreen.BoundsOf(node);
             drag.WindowPoint = new Vector2(x, y);
-            drag.Point = LocalPoint(node, rect, x, y);
+            drag.Point = _onScreen.PointIn(node, new Vector2(x, y));
         }
 
         deliver = drag.Fire(out bool redraw);
@@ -279,7 +265,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int held = _held;
-        int modal = TopModal();
+        int modal = _popups.TopModal;
         bool hasDrag = _nodes[held].Alive && _nodes[held].HasInput && _inputs[held].Drag != null;
         if (hasDrag && (modal < 0 || _nodes.IsInside(held, modal)))
         {
@@ -378,7 +364,7 @@ public sealed partial class ElementTree<TMsg>
 
             WheelState wheel = _inputs[node].Wheel!;
             wheel.Delta = new Vector2(dx, dy);
-            wheel.Point = LocalPoint(node, PresentedRect(node), x, y);
+            wheel.Point = _onScreen.PointIn(node, new Vector2(x, y));
             wheel.Modifiers = modifiers;
             if (!wheel.Fire())
             {
@@ -421,10 +407,10 @@ public sealed partial class ElementTree<TMsg>
         }
 
         PointerState over = _inputs[node].Move!;
-        RectF rect = PresentedRect(node);
+        RectF rect = _onScreen.BoundsOf(node);
         over.Inside = true;
         over.WindowPoint = new Vector2(x, y);
-        over.Point = LocalPoint(node, rect, x, y);
+        over.Point = _onScreen.PointIn(node, new Vector2(x, y));
         over.Size = new Vector2(rect.Width, rect.Height);
         if (over.Fire())
         {
@@ -513,20 +499,7 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
-            // Where it is on screen, else where it was last sent, else where it was laid out.
-            if (Snapshot != null && Snapshot.TryGetBounds(node + 1, out RectF presented))
-            {
-                bounds = presented;
-            }
-            else if (_nodes[node].HasSentRect)
-            {
-                bounds = _nodes[node].SentRect;
-            }
-            else
-            {
-                bounds = _nodes[node].Rect;
-            }
-
+            bounds = _onScreen.BoundsOf(node);
             return true;
         }
 

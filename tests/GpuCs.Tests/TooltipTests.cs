@@ -90,7 +90,7 @@ public class TooltipTests
         host.PointerMove(pointerX, pointerY);
         host.Advance(1);
         RectF bubble = host.Find("Placed on Monday", Role.Tooltip).Bounds;
-        await Assert.That(bubble.Y).IsEqualTo(pointerY + ElementTree<Msg>.PointerReach + ElementTree<Msg>.PopupGap)
+        await Assert.That(bubble.Y).IsEqualTo(pointerY + PopupBounds.PointerReach + ElementTree<Msg>.PopupGap)
             .Within(0.5f);
         await Assert.That(bubble.Y).IsLessThan(card.Bottom);
         await Assert.That(bubble.X).IsEqualTo(pointerX).Within(0.5f);

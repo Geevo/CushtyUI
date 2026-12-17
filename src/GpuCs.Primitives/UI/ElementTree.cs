@@ -203,8 +203,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         public string? Description;
         public bool LabelIsFallback;
     }
-    private int[] _overlays = new int[8];
-    private int _overlayCount;
     private LayoutGlyph[] _placed = new LayoutGlyph[256];
     private int[]? _lineEnds = new int[16];
     private int[] _runCounts = new int[16], _runOrder = new int[256], _glyphRun = new int[256];
@@ -238,7 +236,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     /// What was last presented (set by the host). Popups use it to place themselves against where
     /// their anchor is on screen; without it they assume nothing is scrolled.
     /// </summary>
-    public PresentationSnapshot? Snapshot { get; set; }
+    public PresentationSnapshot? Snapshot
+    {
+        get => _onScreen.Snapshot;
+        set => _onScreen.Snapshot = value;
+    }
+
+    private readonly OnScreen _onScreen;
 
     /// <summary>Shapes text elements; without one they measure as empty.</summary>
     public ITextShaper? Shaper
@@ -250,17 +254,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public ElementTree(ICompositorSink sink)
     {
         _sender = new Sender(sink);
+        _onScreen = new OnScreen(_nodes);
         _marks = new Marks(_nodes, _sender);
         _scrollers = new Scrollers(_nodes, _sender);
         _fields = new Fields(_nodes, _sender, _marks, _scrollers);
-        _fieldDrawing = new FieldDrawing(_nodes, _sender, _fields, ShownOfText);
+        _fieldDrawing = new FieldDrawing(_nodes, _sender, _fields, _onScreen.ShownOfText);
         _pageSelection = new PageSelection(_nodes, _marks);
         _focus = new KeyboardFocus(_nodes, HearsFocus);
         _pointer = new Pointer(_nodes);
         _documents = new Documents(_nodes, _sender, _marks, _scrollers);
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
-        _sections = new Sections(_nodes, ScrollOffset);
+        _popups = new Popups(_nodes);
+        _popupBounds = new PopupBounds(_nodes, _onScreen);
+        _menus = new OpenMenus(_nodes, _popups);
+        _sections = new Sections(_nodes, _onScreen.ScrollOf);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
     }
@@ -317,7 +325,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         _renderTracks = ui.Tracks;
         _render = ui;
         _renderKeyBindings = ui.KeyBindings;
-        _overlayCount = 0;
+        _popups.Open.Clear();
         _ownControls.Clear();
         _focusAreas.Clear();
         bool firstTheme = !_themeSent;
@@ -365,7 +373,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _layoutAgain = false;
             Vector2 size = Measure(0);
             Arrange(0, new RectF(0, 0, size.X, size.Y));
-            ArrangeOverlays();
+            ArrangePopups();
             if (!_layoutAgain)
             {
                 break;
@@ -1199,20 +1207,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             _focus.Leave(list: rowLeft ? node.Parent : -1);
         }
 
-        for (int i = 0; i < _menuDepth; i++)
-        {
-            if (_menuReturn[i] == index)
-            {
-                _menuReturn[i] = -1;
-            }
-
-            if (_menuPopup[i] == index)
-            {
-                _menuPopup[i] = -1;
-            }
-        }
-
         _focus.Forget(index);
+        _menus.Forget(index);
         if (_held == index)
         {
             GiveUpHeld();
@@ -2271,7 +2267,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ref LayoutStyle childLayout = ref child.Layout;
             if (child.Overlay || child.TabIndicator)
             {
-                continue; // popups: ArrangeOverlays; a tab underline: below
+                continue; // popups: ArrangePopups; a tab underline: below
             }
 
             if (child.IsSpan)
@@ -2855,7 +2851,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ref LayoutStyle childLayout = ref child.Layout;
             if (child.Overlay)
             {
-                continue; // placed against its anchor by ArrangeOverlays
+                continue; // placed against its anchor by ArrangePopups
             }
 
             if (child.IsSpan)
@@ -3000,7 +2996,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             ref LayoutStyle childLayout = ref child.Layout;
             if (child.Overlay)
             {
-                continue; // placed against its anchor by ArrangeOverlays
+                continue; // placed against its anchor by ArrangePopups
             }
 
             if (childLayout.Absolute)
@@ -3420,7 +3416,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             {
                 if (above.Layout.Scroll != ScrollMode.None)
                 {
-                    Vector2 scrolled = ScrollOffset(at);
+                    Vector2 scrolled = _onScreen.ScrollOf(at);
                     shown = new RectF(shown.X - scrolled.X, shown.Y - scrolled.Y, shown.Width, shown.Height);
                     toWindow *= Matrix3x2.CreateTranslation(-scrolled);
                 }
@@ -3460,43 +3456,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             * Matrix3x2.CreateTranslation(origin + new Vector2(transform.TranslateX, transform.TranslateY));
         return matrix;
     }
-
-    // How far a pane is scrolled: what was last presented, and a list's own offset down it.
-    private Vector2 ScrollOffset(int index)
-    {
-        Vector2 offset = Vector2.Zero;
-        if (Snapshot != null && Snapshot.TryGetScrollOffset(index + 1, out Vector2 presented))
-        {
-            offset = presented;
-        }
-
-        if (_nodes[index].Virtual)
-        {
-            offset.Y = _nodes[index].ScrollY;
-        }
-
-        return offset;
-    }
-
-    /// <summary>
-    /// What's shown of an element's text, top to bottom in its layout's coordinates: the element as presented, cut by
-    /// what clips it, its own scroll counted. Before it's presented, its own height from its scroll.
-    /// </summary>
-    private (float Top, float Bottom) ShownOfText(int index)
-    {
-        ref Node node = ref _nodes[index];
-        float scroll = ScrollOffset(index).Y;
-        if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
-        {
-            RectF shown = entry.Bounds.Intersect(entry.Clip);
-            float origin = entry.Bounds.Y + node.Layout.Padding.Top - scroll;
-            return shown.Height > 0 ? (shown.Y - origin, shown.Bottom - origin) : (scroll, scroll);
-        }
-
-        float window = _nodes[0].HasRect ? _nodes[0].Rect.Height : node.Rect.Height;
-        return (scroll, scroll + MathF.Min(node.Rect.Height, window));
-    }
-
     /// <summary>
     /// The rows to realise: the page holding the top of the viewport, the next page (the viewport can
     /// span two), and one page of overscan either side. It only moves when the scroll crosses a page
@@ -4827,11 +4786,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
 
         _stickyOrder.Clear();
         // Popups paint after everything else, nested ones after their parents (the list is in tree order).
-        for (int i = 0; i < _overlayCount; i++)
+        foreach (int popup in _popups.Open)
         {
-            if (_nodes[_overlays[i]].Alive)
+            if (_nodes[popup].Alive)
             {
-                AssignOrder(_overlays[i], ref order);
+                AssignOrder(popup, ref order);
             }
         }
     }
@@ -5326,9 +5285,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         int node = _dragScroller;
-        int modal = TopModal();
-        bool underModal = modal >= 0 && !_nodes.IsInside(node, modal);
-        if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert || underModal)
+        if (!_nodes[node].Alive || _nodes[node].Disabled || _nodes[node].Inert || _popups.IsUnderModal(node))
         {
             // Gone, turned off or under a modal opened while held: it takes no more of the drag, as it would take no
             // press.
@@ -5733,7 +5690,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         // The app's command on a key that a field uses too: it may come first.
         bool bound = keyEvent.Key is Keys.Up or Keys.Down or Keys.Escape && TakesKey(field, keyEvent.Key);
         EditResult result = _fields.Key(field, in keyEvent, host, bound, out bool leaves);
-        if (leaves && !InDismissible(field))
+        if (leaves && !_popups.IsInTop(field))
         {
             SetFocus(-1);
             return EditResult.Handled;
@@ -5842,478 +5799,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return FocusedEditor != null && _fields.InputArea(_focus.Node, snapshot, out area, out caretX);
     }
 
-    // Popups ---------------------------------------------------------------------------------------
-
-    /// <summary>Gap between a popup and its anchor, and the least distance it keeps from the window edge.</summary>
-    public const float PopupGap = 4;
-
-    // A tooltip on an element taller than this goes just below the pointer, PointerReach under where it rested (a
-    // cursor's height, so the bubble doesn't cover what the pointer is on), not under the element's bottom edge.
-    internal const float TallTooltipAnchor = 48;
-    internal const float PointerReach = 20;
-
-    /// <summary>The least distance a dialog keeps from the window's edge.</summary>
-    public const float DialogMargin = 24;
-
-    private void ArrangeOverlays()
-    {
-        for (int i = 0; i < _overlayCount; i++)
-        {
-            int overlay = _overlays[i];
-            if (_nodes[overlay].Alive)
-            {
-                Arrange(overlay, PlaceOverlay(overlay));
-            }
-        }
-    }
-
-    // Offset the compositor adds to visuals clipped by node clip: its own presented displacement minus its
-    // scroll offset (both from the last presented frame). Zero without a snapshot or a clip ancestor.
-    private Vector2 PresentedShift(int clip)
-    {
-        if (clip < 0 || Snapshot == null || !Snapshot.TryGetBounds(clip + 1, out RectF presented))
-        {
-            return default;
-        }
-
-        Vector2 shift = new(presented.X - _nodes[clip].SentRect.X, presented.Y - _nodes[clip].SentRect.Y);
-        if (_nodes[clip].Layout.Scroll != ScrollMode.None && Snapshot.TryGetScrollOffset(clip + 1, out Vector2 scroll))
-        {
-            shift -= scroll;
-        }
-
-        return shift;
-    }
-
-    // Window-space placement against the anchor's on-screen rect, converted back into the popup's own
-    // scroll context (it moves with its clip ancestor's scrolling, like the anchor does).
-    private RectF PlaceOverlay(int overlay)
-    {
-        ref Node node = ref _nodes[overlay];
-        if (node.Scrim || node.Modal)
-        {
-            // A scrim covers the window; a dialog sits in its middle, kept DialogMargin from the edges.
-            RectF screen = _nodes[0].Rect;
-            RectF rect = screen;
-            if (node.Modal)
-            {
-                float dialogWidth = MathF.Min(node.Measured.X, MathF.Max(0, screen.Width - (2 * DialogMargin)));
-                float dialogHeight = MathF.Min(node.Measured.Y, MathF.Max(0, screen.Height - (2 * DialogMargin)));
-                float top = node.DialogTop > 0
-                    ? MathF.Min(node.DialogTop, MathF.Max(DialogMargin, screen.Height - DialogMargin - dialogHeight))
-                    : (screen.Height - dialogHeight) / 2;
-                float left = MathF.Round(screen.X + ((screen.Width - dialogWidth) / 2));
-                rect = new RectF(left, MathF.Round(screen.Y + top), dialogWidth, dialogHeight);
-            }
-
-            Vector2 at = PresentedShift(node.SentClip);
-            return new RectF(rect.X - at.X, rect.Y - at.Y, rect.Width, rect.Height);
-        }
-
-        if (node.InWindow)
-        {
-            // In the window's corner its pin names, moved by the pin's offset: Pin(Align.End, Align.Start, 0, 96) is
-            // the top right, under 96 px of title bar and toolbar.
-            float margin = node.WindowMargin;
-            RectF win0 = _nodes[0].Rect;
-            ref LayoutStyle layout = ref node.Layout;
-            float roomX = win0.Width - (2 * margin) - MathF.Abs(layout.Offset.X);
-            float roomY = win0.Height - (2 * margin) - MathF.Abs(layout.Offset.Y);
-            float pinnedWidth = MathF.Min(node.Measured.X, MathF.Max(0, roomX));
-            float pinnedHeight = MathF.Min(node.Measured.Y, MathF.Max(0, roomY));
-            float left = layout.PinX switch
-            {
-                Align.Start => win0.X + margin,
-                Align.Center => win0.X + ((win0.Width - pinnedWidth) / 2),
-                _ => win0.Right - margin - pinnedWidth,
-            };
-            float top = layout.PinY switch
-            {
-                Align.Start => win0.Y + margin,
-                Align.Center => win0.Y + ((win0.Height - pinnedHeight) / 2),
-                _ => win0.Bottom - margin - pinnedHeight,
-            };
-            Vector2 at = PresentedShift(node.SentClip);
-            return new RectF(left + layout.Offset.X - at.X, top + layout.Offset.Y - at.Y, pinnedWidth, pinnedHeight);
-        }
-
-        RectF anchorRect;
-        float gap = PopupGap;
-        const float Margin = PopupGap;
-        if (node.HasPoint)
-        {
-            // already in window space; opens right at the point
-            anchorRect = new RectF(node.Point.X, node.Point.Y, 0, 0);
-            gap = 0;
-        }
-        else
-        {
-            int anchor = node.AnchorNode >= 0 && _nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
-            Vector2 anchorShift = PresentedShift(_nodes[anchor].SentClip);
-            anchorRect = _nodes[anchor].Rect;
-            anchorRect = new RectF(
-                anchorRect.X + anchorShift.X,
-                anchorRect.Y + anchorShift.Y,
-                anchorRect.Width,
-                anchorRect.Height);
-        }
-
-        RectF win = _nodes[0].Rect;
-
-        float width = node.Measured.X, height = node.Measured.Y;
-        if (node.Follow)
-        {
-            // A drag preview stays under the pointer: kept inside the window, never flipped to the other side.
-            float followX = MathF.Max(win.X, MathF.Min(anchorRect.X, win.Right - width));
-            float followY = MathF.Max(win.Y, MathF.Min(anchorRect.Y, win.Bottom - height));
-            // On whole device pixels: at a fraction, each line of text and each icon inside snapped to pixels on its
-            // own, at different moments, and they stepped a pixel against each other and the card's edges as it moved.
-            Vector2 shift = PresentedShift(node.SentClip);
-            float pixelScale = PixelScale;
-            float snappedX = PixelSnap.Round((followX - shift.X) * pixelScale) / pixelScale;
-            float snappedY = PixelSnap.Round((followY - shift.Y) * pixelScale) / pixelScale;
-            return new RectF(snappedX, snappedY, width, height);
-        }
-
-        if (node.MatchAnchorWidth)
-        {
-            width = MathF.Max(width, anchorRect.Width);
-        }
-
-        if (node.HasPointer && anchorRect.Height > TallTooltipAnchor)
-        {
-            // A tooltip on a tall element, a card or a pane: below the pointer, as a browser places a title, rather
-            // than under the element's bottom edge far from it.
-            float bottom = MathF.Min(anchorRect.Bottom, node.Pointer.Y + PointerReach);
-            anchorRect = new RectF(anchorRect.X, anchorRect.Y, anchorRect.Width, MathF.Max(0, bottom - anchorRect.Y));
-        }
-
-        width = MathF.Min(width, MathF.Max(0, win.Width - (2 * Margin)));
-        float x, y;
-        float roomBelow = win.Bottom - Margin - anchorRect.Y, roomAbove = anchorRect.Y - (win.Y + Margin);
-        if (node.HasPoint && node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd
-            && height > roomBelow && height > roomAbove)
-        {
-            // Opened at a point, as a context menu, with room for it on neither side: moved up from the point as far
-            // as it must to fit, as a desktop's menus are, rather than cut short at the window's bottom.
-            height = MathF.Min(height, MathF.Max(0, win.Height - (2 * Margin)));
-            y = MathF.Max(win.Y + Margin, win.Bottom - Margin - height);
-            float start = node.Placement == PopupPlacement.BelowEnd ? anchorRect.X - width : anchorRect.X;
-            x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - width));
-        }
-        else if (node.Placement is PopupPlacement.Below or PopupPlacement.Above or PopupPlacement.BelowEnd
-            or PopupPlacement.AboveEnd)
-        {
-            float below = win.Bottom - Margin - (anchorRect.Bottom + gap);
-            float above = anchorRect.Y - gap - (win.Y + Margin);
-            bool down = node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd
-                ? height <= below || below >= above
-                : !(height <= above || above >= below);
-            height = MathF.Min(height, MathF.Max(0, down ? below : above));
-            y = down ? anchorRect.Bottom + gap : anchorRect.Y - gap - height;
-            // Its start on the anchor's, or its end on the anchor's end; either way kept in the window.
-            bool atEnd = node.Placement is PopupPlacement.BelowEnd or PopupPlacement.AboveEnd;
-            float start = atEnd ? anchorRect.Right - width : anchorRect.X;
-            if (node.HasPointer)
-            {
-                // A tooltip: its left edge at the pointer where it rests, as a browser's title and the system's
-                // tooltips, so a wide row's isn't far off at the row's left edge.
-                start = node.Pointer.X;
-            }
-
-            x = MathF.Max(win.X + Margin, MathF.Min(start, win.Right - Margin - width));
-        }
-        else
-        {
-            height = MathF.Min(height, MathF.Max(0, win.Height - (2 * Margin)));
-            float right = win.Right - Margin - (anchorRect.Right + gap), left = anchorRect.X - gap - (win.X + Margin);
-            bool toRight = node.Placement == PopupPlacement.Right
-                ? width <= right || right >= left
-                : !(width <= left || left >= right);
-            if (width > right && width > left)
-            {
-                // Room on neither side, as a submenu of a menu in a narrow window: laid over the anchor against the
-                // window's edge on the side with more room, whole, rather than cut to the room on that side.
-                x = toRight ? win.Right - Margin - width : win.X + Margin;
-                x = MathF.Max(win.X + Margin, x);
-            }
-            else
-            {
-                width = MathF.Min(width, MathF.Max(0, toRight ? right : left));
-                x = toRight ? anchorRect.Right + gap : anchorRect.X - gap - width;
-            }
-
-            y = MathF.Max(win.Y + Margin, MathF.Min(anchorRect.Y, win.Bottom - Margin - height));
-        }
-
-        Vector2 own = PresentedShift(node.SentClip);
-        return new RectF(x - own.X, y - own.Y, width, height);
-    }
-
-    // An open popup that holds the keyboard: one with OnDismiss (a menu), or a dialog.
-    private bool HoldsKeys(int overlay) =>
-        _nodes[overlay].Alive
-        && _nodes[overlay].Overlay
-        && (_nodes[overlay].HasDismiss || _nodes[overlay].Modal);
-
-    private int TopDismissible()
-    {
-        for (int i = _overlayCount - 1; i >= 0; i--)
-        {
-            int overlay = _overlays[i];
-            if (HoldsKeys(overlay))
-            {
-                return overlay;
-            }
-        }
-
-        return -1;
-    }
-
-    // True when node is in the top dialog or popup: Escape there closes that, not only the field.
-    private bool InDismissible(int node)
-    {
-        int top = TopDismissible();
-        return top >= 0 && _nodes.IsInside(node, top);
-    }
-
-    // The top-most open dialog, or -1.
-    private int TopModal()
-    {
-        for (int i = _overlayCount - 1; i >= 0; i--)
-        {
-            int overlay = _overlays[i];
-            if (_nodes[overlay].Alive && _nodes[overlay].Modal)
-            {
-                return overlay;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Visual id of the top-most open popup that has <c>OnDismiss</c>, or a dialog; -1 if none.</summary>
-    public int TopPopupVisualId
-    {
-        get
-        {
-            int overlay = TopDismissible();
-            return overlay < 0 ? -1 : overlay + 1;
-        }
-    }
-
-    /// <summary>
-    /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it: the input goes nowhere.
-    /// </summary>
-    public bool ModalBlocks(int hitVisualId) => BehindModal(_nodes.OfVisual(hitVisualId), TopModal());
-
-    /// <summary>
-    /// True while a dialog is open and <paramref name="hitVisualId"/> is outside it, the window's own parts too: what
-    /// the app does there (its menu on its title bar) waits for the dialog.
-    /// </summary>
-    public bool UnderModal(int hitVisualId)
-    {
-        int modal = TopModal();
-        return modal >= 0 && !_nodes.IsInside(_nodes.OfVisual(hitVisualId), modal);
-    }
-
-    // Whether a dialog is open and this element is outside it, so input to it goes nowhere. What the app marked as
-    // the window's own, a press that moves it or a caption button, still works, as a system frame does over a dialog.
-    private bool BehindModal(int node, int modal) =>
-        modal >= 0 && !_nodes.IsInside(node, modal) && !IsWindowControl(node);
-
-    // Whether the element is a caption button (or a part of one), or a press on it moves the window (WindowDrag()).
-    private bool IsWindowControl(int node)
-    {
-        for (int index = node; index >= 0; index = _nodes[index].Parent)
-        {
-            if (_nodes[index].WindowPart > WindowPart.TitleBar)
-            {
-                return true;
-            }
-
-            if (_nodes[index].WindowPart == WindowPart.TitleBar)
-            {
-                break;
-            }
-        }
-
-        return WindowPartOf(node) == WindowPart.TitleBar;
-    }
-
-    /// <summary>Whether <paramref name="hitVisualId"/> is an open dialog's scrim.</summary>
-    public bool IsScrim(int hitVisualId)
-    {
-        int node = _nodes.OfVisual(hitVisualId);
-        return node >= 0 && _nodes[node].Scrim;
-    }
-
-    /// <summary>
-    /// The visual ids of the open dialogs' scrims, into <paramref name="into"/> as far as it holds them: a hit test
-    /// skipping them finds what's under a dialog. Returns how many it wrote.
-    /// </summary>
-    public int ScrimVisuals(Span<int> into)
-    {
-        int count = 0;
-        for (int i = 0; i < _overlayCount && count < into.Length; i++)
-        {
-            int overlay = _overlays[i];
-            if (_nodes[overlay].Alive && _nodes[overlay].Scrim)
-            {
-                into[count++] = overlay + 1;
-            }
-        }
-
-        return count;
-    }
-
-    /// <summary>
-    /// Whether a press at <paramref name="hitVisualId"/> is on something the app marked as the window's own: a caption
-    /// button, or a place that moves the window. A press on a dialog's scrim over one goes to it.
-    /// </summary>
-    public bool IsWindowControlAt(int hitVisualId) => IsWindowControl(_nodes.OfVisual(hitVisualId));
-
-    /// <summary>
-    /// A press on <paramref name="hitVisualId"/>: if it is outside the top-most dismissible popup,
-    /// returns that popup's dismiss message. The press should then go no further.
-    /// </summary>
-    public bool TryDismissOutside(int hitVisualId, out TMsg message) =>
-        TryDismissOutside(hitVisualId, out message, out _);
-
-    /// <summary>
-    /// As <see cref="TryDismissOutside(int, out TMsg)"/>, closing every open menu the press is outside of at once: the
-    /// message is the outermost one's. <paramref name="goesOn"/> is true when the press then goes on to what it hit:
-    /// in a menu that stays open (a submenu's parent), or outside a popup placed at a point (a context menu), so a
-    /// right click on another row opens that row's menu and a left click selects it, as a file manager's do. A press
-    /// outside a popup beside its opener (a menu button's, a menu bar's) only closes it, or the opener would open it
-    /// again. A dialog is closed from outside only with <c>DismissOnScrim</c>. With
-    /// <paramref name="rightClickGoesOn"/>, a right click outside any menu goes on too, as on Windows: a right click
-    /// doesn't open a menu's opener. A <paramref name="wheel"/> outside closes a menu but never a dialog.
-    /// </summary>
-    public bool TryDismissOutside(
-        int hitVisualId, out TMsg message, out bool goesOn, bool rightClickGoesOn = false, bool wheel = false)
-    {
-        message = default;
-        goesOn = false;
-        int overlay = TopDismissible();
-        if (overlay < 0)
-        {
-            return false;
-        }
-
-        int hit = _nodes.OfVisual(hitVisualId);
-        if (_nodes[overlay].Modal)
-        {
-            bool closes = !wheel
-                && _nodes[overlay].DismissOnScrim
-                && _nodes[overlay].HasDismiss
-                && !_nodes.IsInside(hit, overlay);
-            message = closes ? _dismiss[overlay] : default;
-            return closes;
-        }
-
-        if (_nodes.IsInside(hit, overlay))
-        {
-            return false;
-        }
-
-        int target = overlay;
-        for (int ancestor = _nodes[overlay].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
-        {
-            if (!_nodes[ancestor].Overlay)
-            {
-                continue;
-            }
-
-            if (_nodes[ancestor].Modal || !_nodes[ancestor].HasDismiss)
-            {
-                break;
-            }
-
-            if (_nodes.IsInside(hit, ancestor))
-            {
-                goesOn = _nodes[ancestor].PressGoesOn;
-                break;
-            }
-
-            target = ancestor;
-        }
-
-        goesOn |= _nodes[target].HasPoint || (rightClickGoesOn && _nodes[target].PressGoesOn);
-        message = _dismiss[target];
-        return true;
-    }
-
-    /// <summary>
-    /// Escape: the top-most dismissible popup's dismiss message (none for a dialog without <c>OnDismiss</c>).
-    /// </summary>
-    public bool TryDismissTop(out TMsg message)
-    {
-        int overlay = TopDismissible();
-        bool has = overlay >= 0 && _nodes[overlay].HasDismiss;
-        message = has ? _dismiss[overlay] : default;
-        return has;
-    }
-
-    /// <summary>
-    /// Enter, when the focus isn't on something that takes it: the click message of the open dialog's
-    /// <c>Default()</c> button, or with no dialog or popup open, the window's (a window used as a dialog). False
-    /// with an open popup, no default, or a disabled one.
-    /// </summary>
-    public bool TryDefault(out TMsg message)
-    {
-        message = default;
-        int top = TopDismissible();
-        if (top >= 0 && !_nodes[top].Modal)
-        {
-            return false;
-        }
-
-        if (_focus.Node >= 0 && _fields.At(_focus.Node) is { Multiline: true, EnterSends: false })
-        {
-            return false; // a new line, not the default
-        }
-
-        int defaultControl = DefaultIn(top >= 0 ? top : 0);
-        if (defaultControl < 0)
-        {
-            return false;
-        }
-
-        message = _clicks[defaultControl];
-        return true;
-    }
-
-    // A dialog that asks for a line of text opens on its first single-line field; Enter there still presses the
-    // default.
-    private int FieldIn(int dialog)
-    {
-        int end = _nodes.NextOutside(dialog);
-        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
-        {
-            if (_fields.At(node) is { Multiline: false } && IsFocusable(node))
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
-    private int DefaultIn(int dialog)
-    {
-        int end = _nodes.NextOutside(dialog);
-        for (int node = _nodes[dialog].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
-        {
-            if (_nodes[node].IsDefault && _nodes[node].HasClick && !_nodes[node].Disabled)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
     // Context menus and shortcuts ----------------------------------------------------------------
 
     /// <summary>
@@ -6382,7 +5867,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
         // On screen as a popup anchored to it would be: its layout rect moved with its clip ancestor's scrolling.
         RectF rect = _nodes[_focus.Node].Rect;
-        Vector2 shift = PresentedShift(_nodes[_focus.Node].SentClip);
+        Vector2 shift = _onScreen.ShiftIn(_nodes[_focus.Node].SentClip);
         point = new Vector2(rect.X + shift.X, rect.Bottom + shift.Y);
         return true;
     }
@@ -6398,7 +5883,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
     public bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message, out bool menuOpen)
     {
         message = default;
-        int top = TopDismissible();
+        int top = _popups.Top;
         menuOpen = top >= 0;
         int start = top >= 0 ? top : 0;
         if (_nodes.HighWater == 0 || !_nodes[start].Alive)
@@ -6456,255 +5941,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         return -1;
     }
 
-    // Menu keyboard navigation --------------------------------------------------------------------
-    // A dismissible popup is modal for the keyboard: Tab and the arrow keys move focus only among its
-    // focusable elements. Opening one with the keyboard (focus was on the opener, since any pointer
-    // press clears focus) focuses its first item; closing it puts focus back where it was.
-
-    // Open dismissible popups, outermost first, with the element that had focus when each opened.
-    private int[] _menuPopup = new int[4];
-    private int[] _menuReturn = new int[4];
-    private bool[] _menuReturnQuiet = new bool[4]; // that element had a press's quiet focus, with no ring
-    private int _menuDepth;
-    private bool _pressKeptFocus; // the last press was in a KeepsFocus element, with something focused
-
-    private void TrackMenus()
-    {
-        // Closed ones (removed, or no longer dismissible popups): unwind, restoring focus.
-        int restore = -1;
-        bool restoreQuiet = false;
-        bool closed = false;
-        while (_menuDepth > 0)
-        {
-            int popup = _menuPopup[_menuDepth - 1];
-            if (popup >= 0 && HoldsKeys(popup))
-            {
-                break;
-            }
-
-            --_menuDepth;
-            restore = _menuReturn[_menuDepth];
-            restoreQuiet = _menuReturnQuiet[_menuDepth];
-            closed = true;
-        }
-
-        int top = TopDismissible();
-        int inherited = -1; // where focus goes back to when the popup that opens now closes, if not where it is
-        if (closed)
-        {
-            bool focusLost = _focus.Node < 0 || (top >= 0 && !_nodes.IsInside(_focus.Node, top));
-            bool canRestore = restore >= 0 && _nodes[restore].Alive;
-            if (focusLost && canRestore && top >= 0 && !_nodes.IsInside(restore, top))
-            {
-                // A menu's item opened a dialog: closing the dialog goes back to what opened the menu.
-                inherited = restore;
-            }
-
-            if (focusLost && canRestore && (top < 0 || _nodes.IsInside(restore, top)))
-            {
-                // A button pressed to open the menu, and the menu closed with the pointer (a pick, a press outside):
-                // the focus goes back without the ring, as a browser's :focus-visible. A key closing it shows it.
-                if (restoreQuiet && PointerLed)
-                {
-                    QuietFocus(restore);
-                }
-                else
-                {
-                    SetFocus(restore);
-                }
-            }
-        }
-        // A newly opened one.
-        if (top >= 0 && (_menuDepth == 0 || _menuPopup[_menuDepth - 1] != top))
-        {
-            if (_menuDepth == _menuPopup.Length)
-            {
-                Array.Resize(ref _menuPopup, _menuDepth * 2);
-                Array.Resize(ref _menuReturn, _menuDepth * 2);
-                Array.Resize(ref _menuReturnQuiet, _menuDepth * 2);
-            }
-
-            _menuPopup[_menuDepth] = top;
-            if (inherited >= 0)
-            {
-                _menuReturnQuiet[_menuDepth] = restoreQuiet;
-                _menuReturn[_menuDepth++] = inherited;
-            }
-            else
-            {
-                _menuReturnQuiet[_menuDepth] = _focus.IsQuiet;
-                _menuReturn[_menuDepth++] = _focus.Node;
-            }
-
-            if (_nodes[top].ControlPopup && ControlAround(top) is >= 0 and int control)
-            {
-                ControlAt(control)!.FireOpened(this, control);
-            }
-            else if (_nodes[top].Modal)
-            {
-                int field = FieldIn(top);
-                if (field < 0)
-                {
-                    field = DefaultIn(top);
-                }
-
-                if (field >= 0)
-                {
-                    SetFocus(field);
-                }
-                else if (!MenuEdge(top, last: false))
-                {
-                    // Nothing in it to focus: the focus leaves the page under it, which takes no keys while it's open,
-                    // and comes back when it closes.
-                    SetFocus(-1);
-                }
-            }
-            else if (_pressKeptFocus)
-            {
-                // Opened by a press in a toolbar: its first item takes the keys, without the ring; closing it gives the
-                // focus back to the editor.
-                _pressKeptFocus = false;
-                if (MenuEdge(top, last: false) && _focus.Node >= 0)
-                {
-                    HideRing();
-                }
-            }
-            else if (_focus.Node >= 0 && !_focus.IsByPress)
-            {
-                MenuEdge(top, last: false); // a press's quiet focus isn't a keyboard open
-            }
-        }
-    }
-
-    private bool MenuEdge(int menu, bool last)
-    {
-        int target = -1;
-        int end = _nodes.NextOutside(menu);
-        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
-        {
-            if (!IsFocusable(node))
-            {
-                continue;
-            }
-
-            target = node;
-            if (!last)
-            {
-                break;
-            }
-        }
-
-        if (target < 0)
-        {
-            return false;
-        }
-
-        SetFocus(target);
-        return true;
-    }
-
-    /// <summary>
-    /// Keys while a dismissible popup is open: Up/Down move focus to the previous/next item (wrapping),
-    /// Home/End to the first/last, Tab/Shift+Tab cycle without leaving the popup. Returns false for
-    /// other keys and when no such popup is open.
-    /// </summary>
-    public bool MenuKey(int key, bool shift, double now)
-    {
-        int menu = TopDismissible();
-        if (menu < 0 || _nodes[menu].ControlPopup)
-        {
-            return false; // its control's keys
-        }
-
-        int focused = _focus.Node;
-        bool handled = MenuKeyIn(menu, key, shift, now);
-        if (_focus.Node != focused)
-        {
-            HoldHover(menu);
-        }
-
-        if (handled)
-        {
-            Navigated(); // the arrows and Tab in a menu or a dialog, where the focus stays too, a dialog's one control
-        }
-
-        return handled;
-    }
-
-    private bool MenuKeyIn(int menu, int key, bool shift, double now)
-    {
-        Now = now;
-        LastCommands = 0;
-        bool inside = _focus.IsIn(menu);
-        switch (key)
-        {
-            case Keys.Home:
-                return MenuEdge(menu, last: false);
-            case Keys.End:
-                return MenuEdge(menu, last: true);
-            case Keys.Up:
-            case Keys.Down:
-            case Keys.Tab:
-                {
-                    bool backward = key == Keys.Up || (key == Keys.Tab && shift);
-                    if (!inside)
-                    {
-                        return MenuEdge(menu, last: backward);
-                    }
-
-                    int end = _nodes.NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
-                    bool passed = false;
-                    for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
-                    {
-                        if (node == _focus.Node)
-                        {
-                            passed = true;
-                            continue;
-                        }
-
-                        if (!IsFocusable(node))
-                        {
-                            continue;
-                        }
-
-                        if (first < 0)
-                        {
-                            first = node;
-                        }
-
-                        last = node;
-                        if (!passed)
-                        {
-                            prev = node;
-                        }
-                        else if (next < 0)
-                        {
-                            next = node;
-                        }
-                    }
-
-                    int target;
-                    if (backward)
-                    {
-                        target = prev >= 0 ? prev : last;
-                    }
-                    else
-                    {
-                        target = next >= 0 ? next : first;
-                    }
-
-                    if (target >= 0)
-                    {
-                        SetFocus(target);
-                    }
-
-                    return true;
-                }
-            default:
-                return false;
-        }
-    }
-
     // The first non-space character of the first text in node's subtree, or '\0'.
     private char FirstLetter(int node)
     {
@@ -6728,67 +5964,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
         }
 
         return '\0';
-    }
-
-    // Tooltips -------------------------------------------------------------------------------------
-
-    private int TooltipAbove(int node)
-    {
-        for (; node >= 0; node = _nodes[node].Parent)
-        {
-            if (_tooltips[node] != null || _tooltipImages[node] != null)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    /// Visual id of the element under the pointer whose tooltip applies (nearest ancestor-or-self with one),
-    /// or -1. While a dismissible popup (a menu) is open, only elements inside it have tooltips: a tooltip
-    /// for the button that opened it would cover the menu.
-    /// </summary>
-    public int TooltipOwnerVisualId => ActiveTooltipOwner() is int owner && owner >= 0 ? owner + 1 : -1;
-
-    /// <summary>Tooltip text of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
-    public string? TooltipText => ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltips[owner] : null;
-
-    /// <summary>The picture in the tooltip of <see cref="TooltipOwnerVisualId"/>, or null.</summary>
-    public ImageSource? TooltipImage => ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltipImages[owner] : null;
-
-    /// <summary>The square <see cref="TooltipImage"/> is fitted in, in logical px.</summary>
-    public float TooltipImageSize =>
-        ActiveTooltipOwner() is int owner && owner >= 0 ? _tooltipImageSizes[owner] : 0;
-
-    /// <summary>The keys of the shown tooltip's element's <c>Shortcut</c>, drawn in the bubble.</summary>
-    public KeyChord TooltipShortcut =>
-        ActiveTooltipOwner() is int owner && owner >= 0 ? _nodes[owner].Shortcut : default;
-
-    private int ActiveTooltipOwner()
-    {
-        int owner = _pointer.TooltipOwner;
-        if (owner < 0)
-        {
-            return -1;
-        }
-
-        int overlay = TopDismissible();
-        if (overlay < 0)
-        {
-            return owner;
-        }
-
-        for (int node = owner; node >= 0; node = _nodes[node].Parent)
-        {
-            if (node == overlay)
-            {
-                return owner;
-            }
-        }
-
-        return -1;
     }
 
     // Held handles --------------------------------------------------------------------------------
@@ -6823,7 +5998,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree w
             return 0;
         }
 
-        RectF rect = PresentedRect(node);
+        RectF rect = _onScreen.BoundsOf(node);
         return rect.Y + (rect.Height / 2);
     }
 

@@ -68,8 +68,7 @@ public sealed partial class ElementTree<TMsg>
             }
             else
             {
-                RectF laidOut = _nodes[node].HasSentRect ? _nodes[node].SentRect : _nodes[node].Rect;
-                bounds[i] = NotDrawnBounds(node, laidOut);
+                bounds[i] = _onScreen.NotDrawnBoundsOf(node);
             }
         }
 
@@ -465,7 +464,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int level = node.Level;
-        if (node.Modal && index == TopModal())
+        if (node.Modal && index == _popups.TopModal)
         {
             state |= SemanticState.Modal;
         }
@@ -748,12 +747,7 @@ public sealed partial class ElementTree<TMsg>
         string description = described ?? "";
 
         // Where it is: the presented entry (after scrolling, motion and clipping) if it was drawn.
-        RectF bounds = node.HasSentRect ? node.SentRect : node.Rect; // laid out (snapped), then scrolled below
-        if (Snapshot != null)
-        {
-            bounds = NotDrawnBounds(index, bounds);
-        }
-
+        RectF bounds = _onScreen.NotDrawnBoundsOf(index);
         float opacity = 0;
         if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
         {

@@ -520,12 +520,7 @@ public sealed partial class ElementTree<TMsg>
         if (overlay.Shown)
         {
             node.AnchorNode = overlay.AnchorVisual > 0 ? _nodes.OfVisual(overlay.AnchorVisual) : -1;
-            if (_overlayCount == _overlays.Length)
-            {
-                Array.Resize(ref _overlays, _overlayCount * 2);
-            }
-
-            _overlays[_overlayCount++] = index;
+            _popups.Open.Add(index);
         }
     }
 

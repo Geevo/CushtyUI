@@ -237,7 +237,7 @@ public sealed partial class ElementTree<TMsg>
 
         WheelState wheel = _inputs[handler].Wheel!;
         wheel.Delta = wheelDelta;
-        wheel.Point = LocalPoint(handler, PresentedRect(handler), pointer.X, pointer.Y);
+        wheel.Point = _onScreen.PointIn(handler, pointer);
         wheel.Modifiers = KeyModifiers.None;
         if (!wheel.Fire())
         {

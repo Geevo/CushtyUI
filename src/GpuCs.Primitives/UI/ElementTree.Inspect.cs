@@ -675,7 +675,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             depth,
             node.Key,
             KindOf(id),
-            PresentedBounds(id),
+            _onScreen.WholeBoundsOf(id),
             node.Layout,
             node.Paint,
             node.Role,
@@ -929,64 +929,6 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
         return node.Layout.Direction == Axis.Row ? "Row" : "Column";
     }
 
-    // Where the element is on screen now, whole: its presented bounds, else where it would be drawn.
-    private RectF PresentedBounds(int index)
-    {
-        ref Node node = ref _nodes[index];
-        RectF bounds = node.HasSentRect ? node.SentRect : node.Rect;
-        if (Snapshot == null)
-        {
-            return bounds;
-        }
-
-        if (Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
-        {
-            // Through a transform as without one, the whole box, not the part its clips leave: an element that
-            // wasn't drawn is compared with it whole.
-            if (entry.Transform != 0
-                && Snapshot.TryGetToLocal(index + 1, out System.Numerics.Matrix3x2 toLocal)
-                && System.Numerics.Matrix3x2.Invert(toLocal, out System.Numerics.Matrix3x2 toScreen))
-            {
-                return PresentationSnapshot.TransformBounds(toScreen, entry.Bounds);
-            }
-
-            return entry.Bounds;
-        }
-
-        return NotDrawnBounds(index, bounds);
-    }
-
-    // Where an element that wasn't drawn (culled, or clipped out whole) would be: its layout scrolled by the scrollers
-    // above it, then moved, scaled or turned as the nearest ancestor that was drawn is, as a Translate()d column
-    // moves a line pinned out of its row.
-    private RectF NotDrawnBounds(int index, RectF bounds)
-    {
-        System.Numerics.Matrix3x2 toLocal = System.Numerics.Matrix3x2.Identity;
-        bool transformFound = false;
-        for (int ancestor = _nodes[index].Parent; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
-        {
-            if (_nodes[ancestor].Layout.Scroll != ScrollMode.None
-                && Snapshot!.TryGetScrollOffset(ancestor + 1, out System.Numerics.Vector2 offset))
-            {
-                bounds = new RectF(bounds.X - offset.X, bounds.Y - offset.Y, bounds.Width, bounds.Height);
-            }
-
-            if (!transformFound && Snapshot!.TryGetToLocal(ancestor + 1, out toLocal))
-            {
-                transformFound = true;
-            }
-        }
-
-        if (transformFound
-            && !toLocal.IsIdentity
-            && System.Numerics.Matrix3x2.Invert(toLocal, out System.Numerics.Matrix3x2 toScreen))
-        {
-            return PresentationSnapshot.TransformBounds(toScreen, bounds);
-        }
-
-        return bounds;
-    }
-
     public void Highlight(int id)
     {
         if (!Lives(id))
@@ -1037,7 +979,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             return;
         }
 
-        RectF at = PresentedBounds(_highlight);
+        RectF at = _onScreen.WholeBoundsOf(_highlight);
         if (at == _highlightAt)
         {
             return;

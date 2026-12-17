@@ -153,7 +153,7 @@ public sealed partial class ElementTree<TMsg>
         DocumentAnswer answer = _documents.Key(root, in input, host);
         if (answer.News == DocumentNews.Left)
         {
-            if (InDismissible(root))
+            if (_popups.IsInTop(root))
             {
                 return EditResult.None; // closes the dialog or popup it is in
             }

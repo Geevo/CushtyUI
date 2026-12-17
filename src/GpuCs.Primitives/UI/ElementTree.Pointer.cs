@@ -31,7 +31,7 @@ public sealed partial class ElementTree<TMsg>
         Now = now;
         LastCommands = 0;
         int hit = _nodes.OfVisual(hitVisualId);
-        if (BehindModal(hit, TopModal()))
+        if (BehindModal(hit))
         {
             hit = -1; // nothing behind a dialog hovers
         }
@@ -82,10 +82,10 @@ public sealed partial class ElementTree<TMsg>
         LastCommands = 0;
         int hit = _nodes.OfVisual(hitVisualId);
         int target = FindUp(hit, pressable: true);
-        _pressKeptFocus = false;
+        _focus.IsKeptByPress = false;
         if (KeepsFocusAbove(hit))
         {
-            _pressKeptFocus = _focus.Node >= 0; // a toolbar: the editor keeps it
+            _focus.IsKeptByPress = _focus.Node >= 0; // a toolbar: the editor keeps it
         }
         else if (HandlerAbove(hit, InputKind.Focus) >= 0)
         {

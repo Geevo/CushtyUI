@@ -330,7 +330,7 @@ public sealed partial class ElementTree<TMsg>
 
         DragState drag = DragInfo;
         int target = -1;
-        int modal = TopModal();
+        int modal = _popups.TopModal;
         for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
         {
             // While a dialog is open only what's in it takes a drop, and its scrim (which takes the dialog's files),
@@ -509,7 +509,7 @@ public sealed partial class ElementTree<TMsg>
         // A list turned off, or behind a dialog opened, while the drag was held scrolls no more, as its drop is
         // turned down.
         int scroller = _autoScroll;
-        int modal = TopModal();
+        int modal = _popups.TopModal;
         if (!DragActive
             || scroller < 0
             || !_nodes[scroller].Alive
@@ -586,12 +586,11 @@ public sealed partial class ElementTree<TMsg>
     private void CollectNoHit()
     {
         _noHitCount = 0;
-        for (int i = 0; i < _overlayCount; i++)
+        foreach (int popup in _popups.Open)
         {
-            int overlay = _overlays[i];
-            if (_nodes[overlay].Alive && _nodes[overlay].Follow)
+            if (_nodes[popup].Alive && _nodes[popup].Follow)
             {
-                AddNoHit(overlay);
+                AddNoHit(popup);
             }
         }
     }

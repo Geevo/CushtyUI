@@ -38,6 +38,11 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     /// <summary>The last input was the pointer's: where the focus goes next is quiet.</summary>
     public bool PointerLed { get; set; } = true;
 
+    /// <summary>
+    /// The last press left it where it was, in a toolbar (<c>KeepsFocus</c>): a menu that opens there takes the keys.
+    /// </summary>
+    public bool IsKeptByPress { get; set; }
+
     /// <summary>A text whose selection still shows while a menu has the focus, or -1.</summary>
     public int Parked { get; private set; } = -1;
 

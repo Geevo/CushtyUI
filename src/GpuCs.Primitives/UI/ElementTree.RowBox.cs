@@ -212,7 +212,7 @@ public sealed partial class ElementTree<TMsg>
     private bool BoxStillHeld()
     {
         int body = _boxBody;
-        int modal = TopModal();
+        int modal = _popups.TopModal;
         bool underModal = modal >= 0 && !_nodes.IsInside(body, modal);
         return _nodes[body].Alive && !_nodes[body].Disabled && !_nodes[body].Inert && !underModal;
     }

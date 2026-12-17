@@ -1,0 +1,208 @@
+using System.Numerics;
+
+namespace GpuCs.UI;
+
+/// <summary>
+/// Where a popup goes, once it is measured: a dialog in the middle of the window, a pinned one in a corner of it, and
+/// any other beside its anchor or at its point, on the side with room. It is worked out on the screen, from what was
+/// last presented, and given in the popup's own scroll context, as it moves with what scrolls its anchor.
+/// </summary>
+internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
+{
+    /// <summary>Between a popup and its anchor, and the least it keeps from the window's edge.</summary>
+    public const float Gap = 4;
+
+    /// <summary>The least a dialog keeps from the window's edge.</summary>
+    public const float DialogMargin = 24;
+
+    /// <summary>
+    /// A tooltip on an element taller than this goes just below the pointer, not under the element's bottom edge.
+    /// </summary>
+    public const float TallAnchor = 48;
+
+    /// <summary>How far under the pointer that is: a cursor's height, so it doesn't cover what it is on.</summary>
+    public const float PointerReach = 20;
+
+    /// <summary>Where <paramref name="popup"/> goes.</summary>
+    public RectF Of(int popup, float pixelScale)
+    {
+        ref Node node = ref nodes[popup];
+        RectF window = nodes[0].Rect;
+        RectF bounds;
+        if (node.Modal)
+        {
+            bounds = InTheMiddle(ref node, window);
+        }
+        else if (node.Scrim)
+        {
+            bounds = window;
+        }
+        else if (node.InWindow)
+        {
+            bounds = Pinned(ref node, window);
+        }
+        else if (node.Follow)
+        {
+            return Following(ref node, window, AnchorOf(ref node), pixelScale);
+        }
+        else
+        {
+            bounds = Beside(ref node, window, AnchorOf(ref node));
+        }
+
+        Vector2 shift = onScreen.ShiftIn(node.SentClip);
+        return new RectF(bounds.X - shift.X, bounds.Y - shift.Y, bounds.Width, bounds.Height);
+    }
+
+    private static RectF InTheMiddle(ref Node dialog, RectF window)
+    {
+        float width = MathF.Min(dialog.Measured.X, MathF.Max(0, window.Width - (2 * DialogMargin)));
+        float height = MathF.Min(dialog.Measured.Y, MathF.Max(0, window.Height - (2 * DialogMargin)));
+        float top = dialog.DialogTop > 0
+            ? MathF.Min(dialog.DialogTop, MathF.Max(DialogMargin, window.Height - DialogMargin - height))
+            : (window.Height - height) / 2;
+        float left = MathF.Round(window.X + ((window.Width - width) / 2));
+        return new RectF(left, MathF.Round(window.Y + top), width, height);
+    }
+
+    // In the window's corner its pin names, moved by the pin's offset: Pin(Align.End, Align.Start, 0, 96) is the top
+    // right, under 96 px of title bar and toolbar.
+    private static RectF Pinned(ref Node node, RectF window)
+    {
+        float margin = node.WindowMargin;
+        ref readonly LayoutStyle layout = ref node.Layout;
+        float roomX = window.Width - (2 * margin) - MathF.Abs(layout.Offset.X);
+        float roomY = window.Height - (2 * margin) - MathF.Abs(layout.Offset.Y);
+        float width = MathF.Min(node.Measured.X, MathF.Max(0, roomX));
+        float height = MathF.Min(node.Measured.Y, MathF.Max(0, roomY));
+        float left = layout.PinX switch
+        {
+            Align.Start => window.X + margin,
+            Align.Center => window.X + ((window.Width - width) / 2),
+            _ => window.Right - margin - width,
+        };
+        float top = layout.PinY switch
+        {
+            Align.Start => window.Y + margin,
+            Align.Center => window.Y + ((window.Height - height) / 2),
+            _ => window.Bottom - margin - height,
+        };
+        return new RectF(left + layout.Offset.X, top + layout.Offset.Y, width, height);
+    }
+
+    // What it goes beside, as it is on the screen: its anchor, or the point it opens at.
+    private RectF AnchorOf(ref Node node)
+    {
+        if (node.HasPoint)
+        {
+            return new RectF(node.Point.X, node.Point.Y, 0, 0);
+        }
+
+        int anchor = node.AnchorNode >= 0 && nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
+        Vector2 shift = onScreen.ShiftIn(nodes[anchor].SentClip);
+        RectF rect = nodes[anchor].Rect;
+        return new RectF(rect.X + shift.X, rect.Y + shift.Y, rect.Width, rect.Height);
+    }
+
+    // A drag preview stays under the pointer: kept inside the window, never flipped to the other side. It is on whole
+    // device pixels: at a fraction, each line of text and each icon inside snapped to pixels on its own, at different
+    // moments, and they stepped a pixel against each other and the card's edges as it moved.
+    private RectF Following(ref Node node, RectF window, RectF anchor, float pixelScale)
+    {
+        float width = node.Measured.X;
+        float height = node.Measured.Y;
+        float x = MathF.Max(window.X, MathF.Min(anchor.X, window.Right - width));
+        float y = MathF.Max(window.Y, MathF.Min(anchor.Y, window.Bottom - height));
+        Vector2 shift = onScreen.ShiftIn(node.SentClip);
+        float snappedX = PixelSnap.Round((x - shift.X) * pixelScale) / pixelScale;
+        float snappedY = PixelSnap.Round((y - shift.Y) * pixelScale) / pixelScale;
+        return new RectF(snappedX, snappedY, width, height);
+    }
+
+    private static RectF Beside(ref Node node, RectF window, RectF anchor)
+    {
+        float width = node.Measured.X;
+        float height = node.Measured.Y;
+        if (node.MatchAnchorWidth)
+        {
+            width = MathF.Max(width, anchor.Width);
+        }
+
+        if (node.HasPointer && anchor.Height > TallAnchor)
+        {
+            // A tooltip on a tall element, a card or a pane: below the pointer, as a browser places a title, rather
+            // than under the element's bottom edge far from it.
+            float bottom = MathF.Min(anchor.Bottom, node.Pointer.Y + PointerReach);
+            anchor = new RectF(anchor.X, anchor.Y, anchor.Width, MathF.Max(0, bottom - anchor.Y));
+        }
+
+        width = MathF.Min(width, MathF.Max(0, window.Width - (2 * Gap)));
+        bool toTheSide = node.Placement is PopupPlacement.Left or PopupPlacement.Right;
+        if (!toTheSide)
+        {
+            return AboveOrBelow(ref node, window, anchor, width, height);
+        }
+
+        return LeftOrRight(ref node, window, anchor, width, height);
+    }
+
+    private static RectF AboveOrBelow(ref Node node, RectF window, RectF anchor, float width, float height)
+    {
+        float gap = node.HasPoint ? 0 : Gap;
+        bool prefersBelow = node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd;
+        bool atEnd = node.Placement is PopupPlacement.BelowEnd or PopupPlacement.AboveEnd;
+        float y;
+        float roomBelow = window.Bottom - Gap - (anchor.Bottom + gap);
+        float roomAbove = anchor.Y - gap - (window.Y + Gap);
+        if (node.HasPoint && prefersBelow && height > roomBelow && height > roomAbove)
+        {
+            // Opened at a point, as a context menu, with room for it on neither side: moved up from the point as far
+            // as it must to fit, as a desktop's menus are, rather than cut short at the window's bottom.
+            height = MathF.Min(height, MathF.Max(0, window.Height - (2 * Gap)));
+            y = MathF.Max(window.Y + Gap, window.Bottom - Gap - height);
+        }
+        else
+        {
+            bool below = prefersBelow
+                ? height <= roomBelow || roomBelow >= roomAbove
+                : !(height <= roomAbove || roomAbove >= roomBelow);
+            height = MathF.Min(height, MathF.Max(0, below ? roomBelow : roomAbove));
+            y = below ? anchor.Bottom + gap : anchor.Y - gap - height;
+        }
+
+        // Its start on the anchor's, or its end on the anchor's end; either way kept in the window. A tooltip's left
+        // edge is at the pointer where it rests, as a browser's title and the system's tooltips, so a wide row's isn't
+        // far off at the row's left edge.
+        float start = atEnd ? anchor.Right - width : anchor.X;
+        if (node.HasPointer)
+        {
+            start = node.Pointer.X;
+        }
+
+        float x = MathF.Max(window.X + Gap, MathF.Min(start, window.Right - Gap - width));
+        return new RectF(x, y, width, height);
+    }
+
+    private static RectF LeftOrRight(ref Node node, RectF window, RectF anchor, float width, float height)
+    {
+        float gap = node.HasPoint ? 0 : Gap;
+        height = MathF.Min(height, MathF.Max(0, window.Height - (2 * Gap)));
+        float y = MathF.Max(window.Y + Gap, MathF.Min(anchor.Y, window.Bottom - Gap - height));
+        float roomRight = window.Right - Gap - (anchor.Right + gap);
+        float roomLeft = anchor.X - gap - (window.X + Gap);
+        bool right = node.Placement == PopupPlacement.Right
+            ? width <= roomRight || roomRight >= roomLeft
+            : !(width <= roomLeft || roomLeft >= roomRight);
+        if (width > roomRight && width > roomLeft)
+        {
+            // Room on neither side, as a submenu of a menu in a narrow window: laid over the anchor against the
+            // window's edge on the side with more room, whole, rather than cut to the room on that side.
+            float edge = right ? window.Right - Gap - width : window.X + Gap;
+            return new RectF(MathF.Max(window.X + Gap, edge), y, width, height);
+        }
+
+        width = MathF.Min(width, MathF.Max(0, right ? roomRight : roomLeft));
+        float x = right ? anchor.Right + gap : anchor.X - gap - width;
+        return new RectF(x, y, width, height);
+    }
+}

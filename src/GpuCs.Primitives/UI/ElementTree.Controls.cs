@@ -414,11 +414,9 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // A control moves the focus out of an open popup, to open another: that is where it goes back to when they close.
     private void LeavePopupsFor(int node)
     {
-        for (int i = _menuDepth - 1; i >= 0 && !_nodes.IsInside(node, _menuPopup[i]); i--)
+        if (_menus.LeaveFor(node))
         {
-            _menuReturn[i] = node;
-            _menuReturnQuiet[i] = false;
-            _pressKeptFocus = false;
+            _focus.IsKeptByPress = false;
         }
     }
 
@@ -468,7 +466,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     }
 
     RectF IControlHost.BoundsOf(int node, int part) =>
-        AnyPartIn(node, part) is >= 0 and int found ? PresentedRect(found) : default;
+        AnyPartIn(node, part) is >= 0 and int found ? _onScreen.BoundsOf(found) : default;
 
     float IControlHost.NaturalWidthOf(int node, int part) =>
         AnyPartIn(node, part) is >= 0 and int found ? NaturalWidth(found) : 0;
@@ -507,7 +505,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // The popup on top, if the control round it opens and closes it, or -1.
     private int OpenControlPopup()
     {
-        int top = TopDismissible();
+        int top = _popups.Top;
         return top >= 0 && _nodes[top].ControlPopup && ControlAround(top) >= 0 ? top : -1;
     }
 
@@ -596,7 +594,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     /// </summary>
     public bool UnusedKey(int key, KeyModifiers modifiers, double now)
     {
-        int top = TopDismissible();
+        int top = _popups.Top;
         int popup = top >= 0 && IsOfControl(top) ? top : -1;
         bool focused = _focus.IsLive && !_nodes[_focus.Node].Disabled;
         if (popup < 0 && !focused)
@@ -628,7 +626,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
                 return true;
             }
 
-            if (HoldsKeys(node) && !IsOfControl(node))
+            if (_popups.HoldsKeys(node) && !IsOfControl(node))
             {
                 return false; // a popup or dialog of the page's has its keys to itself
             }
@@ -667,7 +665,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
     // The part is still there, pressed and usable, with no dialog opened over it.
     private bool StillHeld()
     {
-        int modal = TopModal();
+        int modal = _popups.TopModal;
         return _nodes[_heldPart].Alive
             && _pointer.Pressed == _heldPart
             && !_nodes[_heldPart].Disabled
@@ -722,7 +720,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
         }
 
         var chord = new KeyChord(key, modifiers);
-        int popup = TopDismissible();
+        int popup = _popups.Top;
         int current = -1;
         for (int i = 0; i < _focusAreas.Count; i++)
         {
