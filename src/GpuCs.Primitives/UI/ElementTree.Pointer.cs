@@ -73,7 +73,7 @@ public sealed partial class ElementTree<TMsg>
         && !IsListContainer(node)
         && _nodes[node].Part == DocumentPart.None
         && !(_nodes[node].HasInput && _inputs[node].NoPressFocus)
-        && RovingGroupOf(node) is var group
+        && _groups.Of(node) is var group
         && (group < 0 || _nodes[group].Roving is not (Roving.List or Roving.Grid));
 
     public bool PointerDown(int hitVisualId, double now)

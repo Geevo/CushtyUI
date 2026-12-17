@@ -1,4 +1,5 @@
 using GpuCs.Compositing;
+using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
@@ -235,11 +236,54 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
-            int group = RovingGroupOf(node);
-            int entry = group >= 0 && _nodes.IsInside(group, around) ? RovingEntry(group) : -1;
+            int group = _groups.Of(node);
+            int entry = group >= 0 && _nodes.IsInside(group, around) ? _groups.EntryOf(group) : -1;
             return entry >= 0 ? entry : node;
         }
 
         return -1;
+    }
+
+    /// <summary>Visual id of the keyboard-focused element, or -1.</summary>
+    public int FocusedVisualId => _focus.Node < 0 ? -1 : _focus.Node + 1;
+
+    /// <summary>
+    /// The focused element shows the focus ring: it was reached with a key, not given the focus by a press, as a
+    /// browser's <c>:focus-visible</c>.
+    /// </summary>
+    public bool FocusRingShown => _focus.Node >= 0 && !_focus.IsQuiet && !_nodes[_focus.Node].NoFocusRing;
+
+    // Brings node into view inside the nearest scroll container.
+    private void RevealInScroller(int node, bool centred = false)
+    {
+        const float Margin = 8;
+        RectF rect = _nodes[node].Rect;
+        var area = new RectF(
+            rect.X - Margin,
+            rect.Y - Margin,
+            rect.Width + (2 * Margin),
+            rect.Height + (2 * Margin));
+        _scrollers.Show(_nodes[node].Parent, area, centred);
+    }
+
+    /// <summary>
+    /// Presses the focused element with <paramref name="key"/>: Space presses anything clickable, Enter anything but a
+    /// checkbox or a radio button, which leave Enter to the dialog's <c>Default()</c> button as a browser's form does.
+    /// </summary>
+    public bool TryActivateFocused(out TMsg message, int key = Keys.Space)
+    {
+        bool enter = key is Keys.Enter or Keys.KeypadEnter;
+        if (_focus.IsLive
+            && _nodes[_focus.Node].HasClick
+            && !_nodes[_focus.Node].Disabled
+            && !(enter && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton))
+        {
+            ClickControlPart(_focus.Node, byKey: true);
+            message = Click(_focus.Node);
+            return true;
+        }
+
+        message = default;
+        return false;
     }
 }

@@ -26,10 +26,7 @@ public sealed partial class ElementTree<TMsg>
         if (_clicks.Length != _nodes.Capacity)
         {
             ResizeBeside(_nodes.Capacity);
-            if (_tabPosition.Length > _nodes.Capacity)
-            {
-                _tabPosition = [];
-            }
+            _tabOrder.Trim();
         }
 
         TrimSpareTexts();

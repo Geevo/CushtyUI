@@ -133,4 +133,17 @@ public sealed partial class ElementTree<TMsg>
     /// used.
     /// </summary>
     public bool FieldKey(int key, KeyModifiers modifiers, double now) => ControlKey(key, modifiers, now);
+
+    /// <summary>The focused text field's <c>OnChange</c> message, after the user edited it.</summary>
+    public bool TryFocusedChange(out TMsg message)
+    {
+        message = default;
+        if (!_focus.IsLive || !_nodes[_focus.Node].HasChange)
+        {
+            return false;
+        }
+
+        message = _changes[_focus.Node];
+        return true;
+    }
 }

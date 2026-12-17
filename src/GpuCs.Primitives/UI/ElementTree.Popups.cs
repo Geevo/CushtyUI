@@ -273,22 +273,7 @@ public sealed partial class ElementTree<TMsg>
 
     private bool MenuEdge(int menu, bool last)
     {
-        int target = -1;
-        int end = _nodes.NextOutside(menu);
-        for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
-        {
-            if (!IsFocusable(node))
-            {
-                continue;
-            }
-
-            target = node;
-            if (!last)
-            {
-                break;
-            }
-        }
-
+        int target = _groups.Around(menu, -1).At(new GroupStep(Forward: last, ToEnd: true));
         if (target < 0)
         {
             return false;
@@ -330,71 +315,26 @@ public sealed partial class ElementTree<TMsg>
     {
         Now = now;
         LastCommands = 0;
-        bool inside = _focus.IsIn(menu);
         switch (key)
         {
             case Keys.Home:
                 return MenuEdge(menu, last: false);
             case Keys.End:
                 return MenuEdge(menu, last: true);
-            case Keys.Up:
-            case Keys.Down:
-            case Keys.Tab:
+            case Keys.Up or Keys.Down or Keys.Tab:
+                bool backward = key == Keys.Up || (key == Keys.Tab && shift);
+                if (!_focus.IsIn(menu))
                 {
-                    bool backward = key == Keys.Up || (key == Keys.Tab && shift);
-                    if (!inside)
-                    {
-                        return MenuEdge(menu, last: backward);
-                    }
-
-                    int end = _nodes.NextOutside(menu), prev = -1, first = -1, last = -1, next = -1;
-                    bool passed = false;
-                    for (int node = _nodes[menu].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
-                    {
-                        if (node == _focus.Node)
-                        {
-                            passed = true;
-                            continue;
-                        }
-
-                        if (!IsFocusable(node))
-                        {
-                            continue;
-                        }
-
-                        if (first < 0)
-                        {
-                            first = node;
-                        }
-
-                        last = node;
-                        if (!passed)
-                        {
-                            prev = node;
-                        }
-                        else if (next < 0)
-                        {
-                            next = node;
-                        }
-                    }
-
-                    int target;
-                    if (backward)
-                    {
-                        target = prev >= 0 ? prev : last;
-                    }
-                    else
-                    {
-                        target = next >= 0 ? next : first;
-                    }
-
-                    if (target >= 0)
-                    {
-                        SetFocus(target);
-                    }
-
-                    return true;
+                    return MenuEdge(menu, last: backward);
                 }
+
+                int target = _groups.Around(menu, _focus.Node).At(new GroupStep(!backward, ToEnd: false));
+                if (target >= 0 && target != _focus.Node)
+                {
+                    SetFocus(target);
+                }
+
+                return true;
             default:
                 return false;
         }
@@ -446,5 +386,32 @@ public sealed partial class ElementTree<TMsg>
 
         int popup = _popups.Top;
         return popup < 0 || _nodes.IsInside(owner, popup) ? owner : -1;
+    }
+
+    private int OverlayAbove(int node)
+    {
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay)
+            {
+                return ancestor;
+            }
+        }
+
+        return -1;
+    }
+
+    // Inside a dismissible popup that isn't a dialog: a menu or a context menu.
+    private bool InPopup(int node)
+    {
+        for (int ancestor = node; ancestor >= 0; ancestor = _nodes[ancestor].Parent)
+        {
+            if (_nodes[ancestor].Overlay)
+            {
+                return _nodes[ancestor].HasDismiss && !_nodes[ancestor].Modal;
+            }
+        }
+
+        return false;
     }
 }

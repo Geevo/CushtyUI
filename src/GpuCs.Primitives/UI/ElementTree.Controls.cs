@@ -795,4 +795,27 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>
 
         return target;
     }
+
+    /// <summary>
+    /// A press on <paramref name="hitVisualId"/> while a control's popup is open (a select's list): outside the popup,
+    /// the control included, it closes it, and the press goes no further.
+    /// </summary>
+    public bool PressedOutsideControl(int hitVisualId)
+    {
+        PressOutsideControls(hitVisualId);
+        return DismissControlOutside(hitVisualId);
+    }
+
+    private bool _renderRequested;
+
+    /// <summary>
+    /// True once after the tree changed state the description depends on without an app message (a select's
+    /// list opened or closed): the host should render again.
+    /// </summary>
+    public bool TakeRenderRequest()
+    {
+        bool requested = _renderRequested;
+        _renderRequested = false;
+        return requested;
+    }
 }
