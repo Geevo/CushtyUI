@@ -1,4 +1,4 @@
-namespace GpuCs.Platform.Sdl3;
+namespace GpuCs.Platform;
 
 /// <summary>How far a wheel notch scrolls, in logical pixels, from the lines the OS says a notch is.</summary>
 public static class WheelStep

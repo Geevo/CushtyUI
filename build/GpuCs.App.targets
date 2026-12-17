@@ -77,6 +77,16 @@
     <RuntimeHostConfigurationOption Include="GpuCs.DevTools.AskFirst" Value="true" />
   </ItemGroup>
 
+  <!-- The window system, fixed at build time: GpuCsPlatform=win32 makes the windows gpu-cs's own on user32 and leaves
+       SDL's windows (and SDL_GPU, which draws only into them) out of a trimmed executable; sdl the other way round.
+       Unset, GPUCS_PLATFORM picks as the app starts (win32 or sdl, SDL when unset). -->
+  <ItemGroup Condition="'$(GpuCsPlatform)' == 'win32'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="true" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(GpuCsPlatform)' == 'sdl'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="false" Trim="true" />
+  </ItemGroup>
+
   <!-- gpu-cs's own native build (native/build-linux.sh), in native/out/<rid>.
        Executables get it as libgpucs-native next to them (JIT dev loop and tests), in place of the system
        libraries. NativeAOT with -p:GpuCsStaticNative=true links it into

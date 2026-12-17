@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace GpuCs.Platform.Sdl3;
+namespace GpuCs.Platform;
 
 /// <summary>
 /// Windows' own reduced motion and text size: Settings, Accessibility, Visual effects, "Animation effects" and

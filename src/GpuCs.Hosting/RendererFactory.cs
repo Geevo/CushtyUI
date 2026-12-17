@@ -15,6 +15,11 @@ internal static class RendererFactory
     // Set once D3D11 failed as the default, so the app's next window doesn't try it again.
     private static volatile bool s_defaultFailed;
 
+    // SDL_GPU draws into SDL's windows only: with gpu-cs's own windows Vulkan stands in for it, and SDL_GPU is left
+    // out of an executable published with them.
+    private static RendererBackend Fallback =>
+        DesktopPlatform.UsesWin32 ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+
     private static RendererBackend Choose(RendererBackend requested, out bool isDefault)
     {
         isDefault = false;
@@ -29,10 +34,10 @@ internal static class RendererFactory
                     requested = RendererBackend.Vulkan;
                     break;
                 case "sdl" or "sdlgpu":
-                    return RendererBackend.SdlGpu;
+                    return Fallback;
                 default:
                     isDefault = OperatingSystem.IsWindows() && !s_defaultFailed;
-                    return isDefault ? RendererBackend.D3D11 : RendererBackend.SdlGpu;
+                    return isDefault ? RendererBackend.D3D11 : Fallback;
             }
         }
 
@@ -42,7 +47,12 @@ internal static class RendererFactory
             RendererBackend.Vulkan => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
             _ => true,
         };
-        return isHere ? requested : RendererBackend.SdlGpu;
+        if (requested == RendererBackend.SdlGpu)
+        {
+            return Fallback;
+        }
+
+        return isHere ? requested : Fallback;
     }
 
     public static void StartDevice(RendererBackend requested)
@@ -55,7 +65,7 @@ internal static class RendererFactory
             case RendererBackend.Vulkan:
                 VulkanRenderer.StartDevice();
                 break;
-            default:
+            case RendererBackend.SdlGpu when !DesktopPlatform.UsesWin32:
                 SdlGpuRenderer.StartDevice();
                 break;
         }
@@ -67,18 +77,29 @@ internal static class RendererFactory
         RendererBackend backend = Choose(requested, out bool isDefault);
         try
         {
-            return backend switch
-            {
-                RendererBackend.D3D11 => new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing),
-                RendererBackend.Vulkan => new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing),
-                _ => new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing),
-            };
+            return MakeWindowed(backend, surface, pixelWidth, pixelHeight, pacing);
         }
         catch (Exception error) when (isDefault)
         {
             GiveUpOnDefault(error);
-            return new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing);
+            return MakeWindowed(Fallback, surface, pixelWidth, pixelHeight, pacing);
         }
+    }
+
+    private static IRenderer MakeWindowed(
+        RendererBackend backend, NativeSurface surface, int pixelWidth, int pixelHeight, PresentPacing pacing)
+    {
+        if (backend == RendererBackend.D3D11)
+        {
+            return new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+
+        if (backend == RendererBackend.Vulkan || DesktopPlatform.UsesWin32)
+        {
+            return new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+
+        return new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing);
     }
 
     public static IRenderer CreateOffscreen(RendererBackend requested, int pixelWidth, int pixelHeight)
@@ -86,24 +107,35 @@ internal static class RendererFactory
         RendererBackend backend = Choose(requested, out bool isDefault);
         try
         {
-            return backend switch
-            {
-                RendererBackend.D3D11 => D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight),
-                RendererBackend.Vulkan => VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight),
-                _ => SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight),
-            };
+            return MakeOffscreen(backend, pixelWidth, pixelHeight);
         }
         catch (Exception error) when (isDefault)
         {
             GiveUpOnDefault(error);
-            return SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+            return MakeOffscreen(Fallback, pixelWidth, pixelHeight);
         }
+    }
+
+    private static IRenderer MakeOffscreen(RendererBackend backend, int pixelWidth, int pixelHeight)
+    {
+        if (backend == RendererBackend.D3D11)
+        {
+            return D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
+        if (backend == RendererBackend.Vulkan || DesktopPlatform.UsesWin32)
+        {
+            return VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
+        return SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
     }
 
     private static void GiveUpOnDefault(Exception error)
     {
         s_defaultFailed = true;
         string reason = error.Message.Split('\n')[0];
-        Console.Error.WriteLine($"[gpu-cs] D3D11 can't start ({reason}); drawing with SDL_GPU instead");
+        string instead = Fallback == RendererBackend.Vulkan ? "Vulkan" : "SDL_GPU";
+        Console.Error.WriteLine($"[gpu-cs] D3D11 can't start ({reason}); drawing with {instead} instead");
     }
 }

@@ -11,7 +11,7 @@ namespace GpuCs.Platform.Sdl3;
 /// of any window, translated by the window it belongs to (its scale, its text state) and stamped with its
 /// <see cref="PlatformEvent.WindowId"/>. Events of no window (quit) carry 0.</para>
 /// </summary>
-public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowControls
+public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
 {
     private nint _metalView;
     private int _lastPixelWidth, _lastPixelHeight;
@@ -155,7 +155,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
                 _hwnd = GetPointer(Sdl.SDL_GetWindowProperties(Handle), "SDL.window.win32.hwnd");
                 if (_hwnd != 0)
                 {
-                    WindowsFrame.Apply(_hwnd, _resizable);
+                    WindowsFrame.Apply(_hwnd, _resizable, this);
                     _edgesOutside = _resizable;
                 }
             }
@@ -167,7 +167,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
             nint hwnd = GetPointer(Sdl.SDL_GetWindowProperties(Handle), "SDL.window.win32.hwnd");
             if (hwnd != 0)
             {
-                WindowsFrame.Attach(hwnd);
+                WindowsFrame.Attach(hwnd, this);
             }
         }
 
@@ -289,6 +289,9 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     /// Makes this window a child of <paramref name="parent"/> (kept above it, and closed with it by some
     /// window managers); <paramref name="modal"/> also asks the platform to block the parent's input.
     /// </summary>
+    void IPlatformWindow.SetParent(IPlatformWindow? parent, bool modal) => SetParent(parent as Sdl3Window, modal);
+
+    /// <inheritdoc cref="IPlatformWindow.SetParent"/>
     public void SetParent(Sdl3Window? parent, bool modal)
     {
         Sdl.SDL_SetWindowParent(Handle, parent?.Handle ?? 0);
@@ -595,29 +598,21 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
     // A press this far along an edge from a corner resizes from the corner.
     private const float ResizeCorner = 16;
 
-    /// <summary>
-    /// Windows holds the thread in a loop of its own while a window's edge is dragged to resize it, and nothing of the
-    /// app's runs until the button is let go. This is called from inside that loop after each size change, once the
-    /// event is queued, and the host handles what is pending and publishes, so the window redraws as it is resized.
-    /// Set by the host; nothing calls it elsewhere.
-    /// </summary>
-    public static Action<uint>? ModalPump { get; set; }
-
-    /// <summary>
-    /// Called from Windows' size loop with the size in pixels the window is about to be given, before it is resized
-    /// (the
-    /// host lays out and presents at it, so the window is never shown stretched). Set by the host.
-    /// </summary>
-    public static Action<uint, int, int>? ModalSizing { get; set; }
-
-    internal static void PumpSizing(nint hwnd, int width, int height)
+    /// <inheritdoc cref="WindowHooks.ModalPump"/>
+    public static Action<uint>? ModalPump
     {
-        Sdl3Window? window = ByHandle(hwnd);
-        if (window != null)
-        {
-            ModalSizing?.Invoke(window.Id, width, height);
-        }
+        get => WindowHooks.ModalPump;
+        set => WindowHooks.ModalPump = value;
     }
+
+    /// <inheritdoc cref="WindowHooks.ModalSizing"/>
+    public static Action<uint, int, int>? ModalSizing
+    {
+        get => WindowHooks.ModalSizing;
+        set => WindowHooks.ModalSizing = value;
+    }
+
+    void IWindowsFrameOwner.PumpSizing(int width, int height) => WindowHooks.ModalSizing?.Invoke(Id, width, height);
 
     /// <summary>
     /// Windows, from inside <see cref="ModalSizing"/>: moves the window to the size it was called with now, as its
@@ -631,14 +626,7 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         }
     }
 
-    internal static void PumpModal(nint hwnd)
-    {
-        Sdl3Window? window = ByHandle(hwnd);
-        if (window != null)
-        {
-            ModalPump?.Invoke(window.Id);
-        }
-    }
+    void IWindowsFrameOwner.PumpModal() => WindowHooks.ModalPump?.Invoke(Id);
 
     // Windows: the handle of a window with a frame of our own, which Windows' own commands then drive (WindowsFrame).
     private readonly nint _hwnd;
@@ -648,12 +636,12 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         ? GetPointer(Sdl.SDL_GetWindowProperties(Handle), "SDL.window.win32.hwnd")
         : 0;
 
-    /// <summary>
-    /// Windows: answers a <c>WM_GETOBJECT</c> (a UI Automation client asking for the window's provider): true with the
-    /// result to return, or false for SDL's. Set by the host; called on the main thread inside the window procedure.
-    /// </summary>
-    public delegate bool GetObjectHandler(nint window, nint wParam, nint lParam, out nint result);
-    public static GetObjectHandler? GetObject { get; set; }
+    /// <inheritdoc cref="WindowHooks.GetObject"/>
+    public static WindowHooks.GetObjectHandler? GetObject
+    {
+        get => WindowHooks.GetObject;
+        set => WindowHooks.GetObject = value;
+    }
 
     public bool IsMaximized => _hwnd != 0 && OperatingSystem.IsWindows()
         ? WindowsFrame.IsMaximized(_hwnd)
@@ -850,35 +838,23 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
 
     // Windows: the pointer is over the maximise button as the system's non-client area, which SDL isn't told of. These
     // tell the app, as SDL's own pointer events do (window pixels).
-    internal static void PushPointerMove(nint hwnd, int x, int y)
+    void IWindowsFrameOwner.PointerMove(int x, int y)
     {
-        Sdl3Window? window = ByHandle(hwnd);
-        if (window == null)
-        {
-            return;
-        }
-
         SdlEvent sdlEvent = default;
         sdlEvent.Motion.Type = SdlEventType.MouseMotion;
         sdlEvent.Motion.Timestamp = Sdl.SDL_GetTicksNS();
-        sdlEvent.Motion.WindowId = window.Id;
+        sdlEvent.Motion.WindowId = Id;
         sdlEvent.Motion.X = x;
         sdlEvent.Motion.Y = y;
         Sdl.SDL_PushEvent(&sdlEvent);
     }
 
-    internal static void PushPointerButton(nint hwnd, int x, int y, bool down)
+    void IWindowsFrameOwner.PointerButton(int x, int y, bool down)
     {
-        Sdl3Window? window = ByHandle(hwnd);
-        if (window == null)
-        {
-            return;
-        }
-
         SdlEvent sdlEvent = default;
         sdlEvent.Button.Type = down ? SdlEventType.MouseButtonDown : SdlEventType.MouseButtonUp;
         sdlEvent.Button.Timestamp = Sdl.SDL_GetTicksNS();
-        sdlEvent.Button.WindowId = window.Id;
+        sdlEvent.Button.WindowId = Id;
         sdlEvent.Button.Button = 1;
         sdlEvent.Button.Down = down ? (byte)1 : (byte)0;
         sdlEvent.Button.Clicks = 1;
@@ -887,34 +863,19 @@ public sealed unsafe class Sdl3Window : IDisposable, ITextInputHost, IWindowCont
         Sdl.SDL_PushEvent(&sdlEvent);
     }
 
-    internal static void PushPointerLeft(nint hwnd)
+    void IWindowsFrameOwner.PointerLeft()
     {
-        Sdl3Window? window = ByHandle(hwnd);
-        if (window == null)
-        {
-            return;
-        }
-
         SdlEvent sdlEvent = default;
         sdlEvent.Type = SdlEventType.WindowMouseLeave;
         sdlEvent.Timestamp = Sdl.SDL_GetTicksNS();
-        sdlEvent.WindowId = window.Id;
+        sdlEvent.WindowId = Id;
         Sdl.SDL_PushEvent(&sdlEvent);
     }
 
-    private static Sdl3Window? ByHandle(nint hwnd)
-    {
-        foreach (Sdl3Window window in OpenWindows.Values)
-        {
-            // Any frame: the system's is resized through Windows' loop too (WindowsFrame).
-            if (window.NativeHandle == hwnd)
-            {
-                return window;
-            }
-        }
+    /// <summary>Native file dialogs over this window, through SDL.</summary>
+    public IFileDialogHost FileDialogs => _fileDialogs ??= new SdlFileDialogs(this);
 
-        return null;
-    }
+    private SdlFileDialogs? _fileDialogs;
 
     public bool ShowWindowMenu(float x, float y)
     {

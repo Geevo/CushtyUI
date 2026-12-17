@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace GpuCs.Platform.Sdl3;
+namespace GpuCs.Platform;
 
 /// <summary>
 /// A window that draws its own frame on Windows (<see cref="WindowFrame.Custom"/>), still an ordinary overlapped
@@ -21,8 +21,9 @@ namespace GpuCs.Platform.Sdl3;
 /// SDL's, so the window gives the app what it would have had: hover as pointer motion, and a press by taking the
 /// mouse, which makes the window plain client again until the button is let go (and the layouts go away), and SDL
 /// sees the motion and the release as it does any other.</para>
-/// <para>Everything goes by the window handle, which SDL made. The procedure SDL installed is kept and called for
-/// all else.</para>
+/// <para>Everything goes by the window handle, which the window system made (SDL or the window of our own). The
+/// procedure it installed is kept and called for all else, and what the app is told goes through its
+/// <see cref="IWindowsFrameOwner"/>.</para>
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static unsafe partial class WindowsFrame
@@ -124,7 +125,8 @@ internal static unsafe partial class WindowsFrame
     // What is kept for each framed window.
     private sealed class State
     {
-        public nint Previous;       // the procedure SDL installed, which handles everything we don't
+        public nint Previous;       // the procedure installed before, which handles everything we don't
+        public IWindowsFrameOwner? Owner; // the window the app knows, told what the system's frame keeps from it
         public Rect MaximizeButton; // client px, empty for none
         public bool Over;           // the pointer is on the button as a non-client area
         public bool Down;           // the button is held, the window plain client area until it is let go
@@ -142,7 +144,7 @@ internal static unsafe partial class WindowsFrame
     /// window,
     /// and everything below for one that draws its own frame. Call once, before it is shown.
     /// </summary>
-    public static void Attach(nint window)
+    public static void Attach(nint window, IWindowsFrameOwner owner)
     {
         if (WindowStates.ContainsKey(window))
         {
@@ -150,7 +152,7 @@ internal static unsafe partial class WindowsFrame
         }
 
         // Registered before the procedure is swapped in, which may be called at once.
-        var state = new State();
+        var state = new State { Owner = owner };
         WindowStates[window] = state;
         var procedure = (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&WindowProc;
         state.Previous = SetWindowLongPtrW(window, GwlpWndProc, procedure);
@@ -160,12 +162,12 @@ internal static unsafe partial class WindowsFrame
     /// Makes the window a framed one that draws its own frame, with the system's sizing border round it when it can
     /// be resized. Call once, before it is shown: the window grows by that border, its client area kept as it was.
     /// </summary>
-    public static void Apply(nint window, bool resizable)
+    public static void Apply(nint window, bool resizable, IWindowsFrameOwner owner)
     {
         uint style = (uint)GetWindowLongPtrW(window, GwlStyle);
         uint framed = StyleCaption | StyleSystemMenu | StyleThickFrame | StyleMinimizeBox | StyleMaximizeBox;
         style = (style & ~StylePopup) | framed;
-        Attach(window);
+        Attach(window, owner);
         WindowStates[window].Custom = true;
         WindowStates[window].Edges = resizable;
         GetClientRect(window, out Rect client);
@@ -329,7 +331,7 @@ internal static unsafe partial class WindowsFrame
             case UiaGetObject:
                 // A UI Automation client asking for this window's provider: the app's bridge answers for the windows it
                 // has.
-                if (Sdl3Window.GetObject is { } getObject && getObject(window, wParam, lParam, out nint provider))
+                if (WindowHooks.GetObject is { } getObject && getObject(window, wParam, lParam, out nint provider))
                 {
                     return provider;
                 }
@@ -369,7 +371,7 @@ internal static unsafe partial class WindowsFrame
 
             case MessageNonClientMouseLeave:
                 state.Over = false;
-                SdlPointerLeft(window);
+                state.Owner?.PointerLeft();
                 return 0;
 
             case MessageNonClientLeftButtonDown when wParam == HitMaximizeButton:
@@ -377,20 +379,20 @@ internal static unsafe partial class WindowsFrame
                 return 0;
 
             case MessageMouseMove when state.Down:
-                Sdl3Window.PushPointerMove(window, (short)(lParam & 0xFFFF), (short)((lParam >> 16) & 0xFFFF));
+                state.Owner?.PointerMove((short)(lParam & 0xFFFF), (short)((lParam >> 16) & 0xFFFF));
                 return 0;
 
             case MessageLeftButtonUp when state.Down:
                 state.Down = false;
                 state.Over = false;
                 ReleaseCapture();
-                SendButton(window, lParam, down: false, screen: false);
+                SendButton(window, state, lParam, down: false, screen: false);
                 return 0;
 
             case MessageCaptureChanged when state.Down: // the mouse was taken from us: the press is over
                 state.Down = false;
                 state.Over = false;
-                SdlPointerLeft(window);
+                state.Owner?.PointerLeft();
                 break;
 
             case MessageNonClientRightButtonDown or MessageNonClientRightButtonUp or MessageContextMenu when state.Over:
@@ -417,7 +419,7 @@ internal static unsafe partial class WindowsFrame
                     state.Pumping = true;
                     try
                     {
-                        Sdl3Window.PumpModal(window);
+                        state.Owner?.PumpModal();
                     }
                     finally
                     {
@@ -514,7 +516,7 @@ internal static unsafe partial class WindowsFrame
             TrackMouseEvent(&track);
         }
 
-        SendPointer(window, lParam);
+        SendPointer(window, state, lParam);
     }
 
     // Take the mouse, so the release comes to us, and the window stops being the button, which puts the layouts away
@@ -525,8 +527,8 @@ internal static unsafe partial class WindowsFrame
     {
         state.Down = true;
         SetCapture(window);
-        SendPointer(window, lParam);
-        SendButton(window, lParam, down: true, screen: true);
+        SendPointer(window, state, lParam);
+        SendButton(window, state, lParam, down: true, screen: true);
         mouse_event(MouseEventMove, 1, 0, 0, 0);
         mouse_event(MouseEventMove, -1, 0, 0, 0);
     }
@@ -553,7 +555,7 @@ internal static unsafe partial class WindowsFrame
             int frameHeight = current.Bottom - current.Top - client.Bottom;
             int proposedWidth = proposed->Right - proposed->Left - frameWidth;
             int proposedHeight = proposed->Bottom - proposed->Top - frameHeight;
-            Sdl3Window.PumpSizing(window, proposedWidth, proposedHeight);
+            state.Owner?.PumpSizing(proposedWidth, proposedHeight);
         }
         finally
         {
@@ -562,15 +564,15 @@ internal static unsafe partial class WindowsFrame
     }
 
     // The pointer is over the button, as the system's: SDL isn't told, so the app is, as a move of the pointer.
-    private static void SendPointer(nint window, nint lParam)
+    private static void SendPointer(nint window, State state, nint lParam)
     {
         var at = new Point { X = (short)(lParam & 0xFFFF), Y = (short)((lParam >> 16) & 0xFFFF) };
         ScreenToClient(window, &at);
-        Sdl3Window.PushPointerMove(window, at.X, at.Y);
+        state.Owner?.PointerMove(at.X, at.Y);
     }
 
     // A press or release of the left button at a point: the screen's (a non-client message) or the client's.
-    private static void SendButton(nint window, nint lParam, bool down, bool screen)
+    private static void SendButton(nint window, State state, nint lParam, bool down, bool screen)
     {
         var at = new Point { X = (short)(lParam & 0xFFFF), Y = (short)((lParam >> 16) & 0xFFFF) };
         if (screen)
@@ -578,10 +580,8 @@ internal static unsafe partial class WindowsFrame
             ScreenToClient(window, &at);
         }
 
-        Sdl3Window.PushPointerButton(window, at.X, at.Y, down);
+        state.Owner?.PointerButton(at.X, at.Y, down);
     }
-
-    private static void SdlPointerLeft(nint window) => Sdl3Window.PushPointerLeft(window);
 
     [LibraryImport("user32.dll")]
     private static partial nint GetWindowLongPtrW(nint window, int index);

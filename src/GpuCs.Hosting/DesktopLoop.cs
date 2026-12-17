@@ -2,7 +2,6 @@ using System.Diagnostics;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
-using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Uia;
 using GpuCs.UI;
 
@@ -67,7 +66,7 @@ internal sealed class DesktopLoop : IDisposable
             _uia = UiaBridge.Start(semantics, semantics, windows.FrameOf, wake);
             if (_uia != null)
             {
-                Sdl3Window.GetObject = _uia.TryHandleGetObject;
+                WindowHooks.GetObject = _uia.TryHandleGetObject;
             }
         }
     }
@@ -111,7 +110,7 @@ internal sealed class DesktopLoop : IDisposable
                 processBase = GC.GetTotalAllocatedBytes(precise: true);
             }
 
-            bool got = Sdl3Window.WaitAny(out PlatformEvent platformEvent, NextTimeoutMs());
+            bool got = DesktopPlatform.WaitAny(out PlatformEvent platformEvent, NextTimeoutMs());
             if (ResizeTrace.Enabled && got && platformEvent.Kind == PlatformEventKind.Resized)
             {
                 ResizeTrace.Log("main", "woke with a resize");
@@ -120,9 +119,9 @@ internal sealed class DesktopLoop : IDisposable
             Batch(got, platformEvent);
         }
 
-        Sdl3Window.GetObject = null;
-        Sdl3Window.ModalPump = null;
-        Sdl3Window.ModalSizing = null;
+        WindowHooks.GetObject = null;
+        WindowHooks.ModalPump = null;
+        WindowHooks.ModalSizing = null;
         if (threadBase >= 0)
         {
             Allocated = (
@@ -169,7 +168,7 @@ internal sealed class DesktopLoop : IDisposable
     private void PrintDisplay()
     {
         _displayPending = false;
-        Sdl3Window window = _main.Window;
+        IPlatformWindow window = _main.Window;
         uint id = window.DisplayId;
         if (id == _displayShown)
         {
@@ -193,7 +192,7 @@ internal sealed class DesktopLoop : IDisposable
                 break;
             }
 
-            got = poll && Sdl3Window.PollAny(out platformEvent);
+            got = poll && DesktopPlatform.PollAny(out platformEvent);
         }
 
         _windows.DeliverDialogs();
@@ -376,17 +375,17 @@ internal sealed class DesktopLoop : IDisposable
     // the window is about to have, and the frame at that size is presented before the window gets it.
     private void FollowSizeLoop()
     {
-        Sdl3Window.ModalPump = PumpInSizeLoop;
+        WindowHooks.ModalPump = PumpInSizeLoop;
         // GPUCS_SIZING_AHEAD=0 lets the window lead (a diagnostic).
         if (Environment.GetEnvironmentVariable("GPUCS_SIZING_AHEAD") != "0")
         {
-            Sdl3Window.ModalSizing = DrawAheadOfSize;
+            WindowHooks.ModalSizing = DrawAheadOfSize;
         }
     }
 
     private void PumpInSizeLoop(uint id)
     {
-        if (_main.Ui.QuitRequested || !Sdl3Window.PollAny(out PlatformEvent pending))
+        if (_main.Ui.QuitRequested || !DesktopPlatform.PollAny(out PlatformEvent pending))
         {
             return;
         }
@@ -441,7 +440,7 @@ internal sealed class DesktopLoop : IDisposable
             if (moveId != 0 && target.Render.FrameWaitingForMove)
             {
                 // The frame of the new size is drawn: the window takes that size now, and the frame follows it.
-                Sdl3Window.MoveToSizing(moveId);
+                DesktopPlatform.MoveToSizing(moveId);
                 target.Render.Moved();
                 if (ResizeTrace.Enabled)
                 {
