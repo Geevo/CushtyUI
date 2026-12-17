@@ -115,6 +115,34 @@ public static class ImageCodec
         }
     }
 
+    /// <summary>The size a PNG header states, before anything is decoded.</summary>
+    public static bool TryReadPngSize(ReadOnlySpan<byte> data, out long width, out long height)
+    {
+        return PngDecoder.TryReadSize(data, out width, out height);
+    }
+
+    /// <summary>
+    /// Decodes a PNG from <paramref name="data"/> into <paramref name="rgba"/>, growing the buffer only when it is
+    /// too small so repeated decodes allocate nothing. Straight-alpha RGBA, 8 bits a channel, rows top to bottom.
+    /// </summary>
+    public static bool TryDecodePng(
+        ReadOnlySpan<byte> data, long maxPixels, ref byte[] rgba, out int width, out int height, out string? error)
+    {
+        width = 0;
+        height = 0;
+        error = null;
+        try
+        {
+            PngDecoder.DecodeInto(data, maxPixels, ref rgba, out width, out height);
+            return true;
+        }
+        catch (InvalidDataException refused)
+        {
+            error = refused.Message;
+            return false;
+        }
+    }
+
     /// <summary>Refuses a size past the limit, before a decoder allocates for it.</summary>
     internal static void CheckSize(long width, long height, long maxPixels)
     {

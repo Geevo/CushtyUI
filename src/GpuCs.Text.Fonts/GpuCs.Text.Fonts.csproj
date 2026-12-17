@@ -2,6 +2,7 @@
   <!-- Font files read and glyph outlines rasterised in C#, in place of FreeType (docs/ports/fonts.md).
        It references nothing of gpu-cs, so it can leave for a repository of its own. -->
   <ItemGroup>
+    <ProjectReference Include="..\GpuCs.Imaging.Codecs\GpuCs.Imaging.Codecs.csproj" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
 </Project>

@@ -52,13 +52,21 @@ internal static class PngDecoder
 
     public static DecodedImage Decode(ReadOnlySpan<byte> data, long maxPixels)
     {
+        byte[] rgba = [];
+        DecodeInto(data, maxPixels, ref rgba, out int width, out int height);
+        return new DecodedImage(width, height, rgba);
+    }
+
+    public static void DecodeInto(
+        ReadOnlySpan<byte> data, long maxPixels, ref byte[] rgba, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
         if (!Matches(data))
         {
             throw new InvalidDataException("Not a PNG file.");
         }
 
-        int width = 0;
-        int height = 0;
         int bitDepth = 0;
         int colourType = 0;
         bool interlaced = false;
@@ -221,7 +229,12 @@ internal static class PngDecoder
                 throw new InvalidDataException("The PNG has less image data than its size needs.");
             }
 
-            byte[] rgba = new byte[width * height * 4];
+            int needed = checked(width * height * 4);
+            if (rgba is null || rgba.Length < needed)
+            {
+                rgba = new byte[needed];
+            }
+
             bool wholeRows = !interlaced && bitDepth == 8;
             if (wholeRows && colourType == RgbAlpha)
             {
@@ -237,7 +250,7 @@ internal static class PngDecoder
                     rowStart += rowBytes + 1;
                 }
 
-                return new DecodedImage(width, height, rgba);
+                return;
             }
 
             var samples = new SampleReader(colourType, bitDepth, palette, transparency);
@@ -280,7 +293,7 @@ internal static class PngDecoder
                 }
             }
 
-            return new DecodedImage(width, height, rgba);
+            return;
         }
         finally
         {
