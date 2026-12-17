@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -109,9 +108,10 @@ internal static class JpegDecoder
         public int AcTable;
         public int DcPrediction;
 
-        // Its size in samples, and the size of its plane, which is whole MCUs.
+        // Its size in samples, and its plane: whole MCUs, from Start in Samples, rows Stride apart.
         public int Width;
         public int Height;
+        public int Start;
         public int Stride;
         public byte[] Samples = [];
         public bool SamplesRented;
@@ -132,6 +132,7 @@ internal static class JpegDecoder
             DcPrediction = 0;
             Width = 0;
             Height = 0;
+            Start = 0;
             Stride = 0;
             Samples = [];
             SamplesRented = false;
@@ -144,14 +145,14 @@ internal static class JpegDecoder
         {
             if (SamplesRented)
             {
-                ArrayPool<byte>.Shared.Return(Samples);
+                Scratch.Return(Samples);
                 Samples = [];
                 SamplesRented = false;
             }
 
             if (CoefficientsRented)
             {
-                ArrayPool<short>.Shared.Return(Coefficients);
+                Scratch.Return(Coefficients);
                 Coefficients = [];
                 CoefficientsRented = false;
             }
@@ -160,7 +161,7 @@ internal static class JpegDecoder
         /// <summary>Where a block's first sample is in <see cref="Samples"/>.</summary>
         public int BlockStart(int column, int row)
         {
-            return (Stride * row * 8) + (column * 8);
+            return Start + (Stride * row * 8) + (column * 8);
         }
 
         /// <summary>A block's 64 coefficients in <see cref="Coefficients"/>.</summary>
@@ -311,6 +312,10 @@ internal static class JpegDecoder
         private int _approximationHigh;
         private int _approximationLow;
 
+        // The image, allocated with the frame; the planes are in its end while they fit, rows interleaved.
+        private byte[] _rgba;
+        private bool _planesInPixels;
+
         public Decoder(ReadOnlySpan<byte> data, long maxPixels, Workspace workspace)
         {
             _data = data;
@@ -322,6 +327,7 @@ internal static class JpegDecoder
             _acTables = workspace.AcTables;
             _quantization = workspace.Quantization;
             _scanOrder = workspace.ScanOrder;
+            _rgba = [];
         }
 
         public readonly void ReturnBuffers()
@@ -677,6 +683,7 @@ internal static class JpegDecoder
 
             _mcusAcross = (_width + (_maxHorizontal * 8) - 1) / (_maxHorizontal * 8);
             _mcusDown = (_height + (_maxVertical * 8) - 1) / (_maxVertical * 8);
+            long slotBytes = 0;
             for (int index = 0; index < _componentCount; index++)
             {
                 Component component = _components[index];
@@ -687,18 +694,46 @@ internal static class JpegDecoder
 
                 component.Width = ((_width * component.Horizontal) + _maxHorizontal - 1) / _maxHorizontal;
                 component.Height = ((_height * component.Vertical) + _maxVertical - 1) / _maxVertical;
-                component.Stride = _mcusAcross * component.Horizontal * 8;
+                slotBytes += _mcusAcross * component.Horizontal * 8;
+            }
+
+            // The planes go in the image's own memory, at its end, so a decode needs little more than the image.
+            // A full-size row of each plane after another: one slot each image row, a row of a plane sampled at
+            // half height every other slot. Converted top down, the image's rows are written behind the samples
+            // they're made from until the last few, which Output moves out of the way first.
+            long pixelBytes = (long)_width * _height * 4;
+            long slots = (long)_mcusDown * _maxVertical * 8;
+            _rgba = new byte[pixelBytes];
+            _planesInPixels = slotBytes * slots <= pixelBytes;
+            int start = (int)(pixelBytes - (slotBytes * slots));
+            for (int index = 0; index < _componentCount; index++)
+            {
+                Component component = _components[index];
+                int planeWidth = _mcusAcross * component.Horizontal * 8;
                 int rows = _mcusDown * component.Vertical * 8;
-                int sampleCount = component.Stride * rows;
-                component.Samples = ArrayPool<byte>.Shared.Rent(sampleCount);
-                component.SamplesRented = true;
-                component.Samples.AsSpan(0, sampleCount).Clear();
+                if (_planesInPixels)
+                {
+                    component.Samples = _rgba;
+                    component.Start = start;
+                    component.Stride = (int)slotBytes * (_maxVertical / component.Vertical);
+                    start += planeWidth;
+                }
+                else
+                {
+                    int sampleCount = planeWidth * rows;
+                    component.Samples = Scratch.Rent<byte>(sampleCount);
+                    component.SamplesRented = true;
+                    component.Samples.AsSpan(0, sampleCount).Clear();
+                    component.Stride = planeWidth;
+                }
+
                 if (_progressive)
                 {
-                    component.BlocksAcross = component.Stride / 8;
-                    component.Coefficients = ArrayPool<short>.Shared.Rent(sampleCount);
+                    int coefficientCount = planeWidth * rows;
+                    component.BlocksAcross = planeWidth / 8;
+                    component.Coefficients = Scratch.Rent<short>(coefficientCount);
                     component.CoefficientsRented = true;
-                    component.Coefficients.AsSpan(0, sampleCount).Clear();
+                    component.Coefficients.AsSpan(0, coefficientCount).Clear();
                 }
             }
         }
@@ -1326,11 +1361,11 @@ internal static class JpegDecoder
 
         private readonly DecodedImage Output()
         {
-            byte[] rgba = new byte[_width * _height * 4];
+            byte[] rgba = _rgba;
             bool rgb = _componentCount == 3 && (_rgbIds == 3 || (_adobeTransform == 0 && !_jfif));
             Span<Upsampler> upsamplers = [default, default, default, default];
             int lineStride = _width + 3;
-            byte[] rentedLines = ArrayPool<byte>.Shared.Rent(_componentCount * lineStride);
+            byte[] rentedLines = Scratch.Rent<byte>(_componentCount * lineStride);
             try
             {
                 rentedLines.AsSpan(0, _componentCount * lineStride).Clear();
@@ -1344,13 +1379,22 @@ internal static class JpegDecoder
                         Down = _maxVertical / component.Vertical,
                         Step = (_maxVertical / component.Vertical) >> 1,
                         Width = (_width + across - 1) / across,
+                        Line0 = component.Start,
+                        Line1 = component.Start,
                     };
                 }
+
+                bool moved = !_planesInPixels;
 
                 Span<int> starts = stackalloc int[4];
                 Span<bool> inLine = stackalloc bool[4];
                 for (int y = 0; y < _height; y++)
                 {
+                    if (!moved)
+                    {
+                        moved = MoveSamplesAhead(upsamplers, (y + 1) * _width * 4);
+                    }
+
                     for (int index = 0; index < _componentCount; index++)
                     {
                         Component component = _components[index];
@@ -1436,8 +1480,34 @@ internal static class JpegDecoder
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(rentedLines);
+                Scratch.Return(rentedLines);
             }
+        }
+
+        // Whether the samples still to be read had to move: when the image's row about to be written, ending at
+        // writtenTo, would reach the first of them. They go to their own array, which the planes then read from.
+        private readonly bool MoveSamplesAhead(Span<Upsampler> upsamplers, int writtenTo)
+        {
+            int firstNeeded = int.MaxValue;
+            for (int index = 0; index < _componentCount; index++)
+            {
+                firstNeeded = Math.Min(firstNeeded, Math.Min(upsamplers[index].Line0, upsamplers[index].Line1));
+            }
+
+            if (writtenTo <= firstNeeded)
+            {
+                return false;
+            }
+
+            byte[] ahead = _rgba.AsSpan(firstNeeded).ToArray();
+            for (int index = 0; index < _componentCount; index++)
+            {
+                _components[index].Samples = ahead;
+                upsamplers[index].Line0 -= firstNeeded;
+                upsamplers[index].Line1 -= firstNeeded;
+            }
+
+            return true;
         }
 
         // A component's row at full size: the line it was upsampled into, or its own samples where it needed none.

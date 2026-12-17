@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -7,9 +6,13 @@ using System.Runtime.Intrinsics.X86;
 
 namespace GpuCs.Imaging.Codecs;
 
-/// <summary>The planes a lossy WebP decodes to: luma at full size, the two chroma planes at half each way.</summary>
+/// <summary>
+/// The planes a lossy WebP decodes to: luma at full size, the two chroma planes at half each way, each from its
+/// start in its array. When <see cref="InPixels"/>, all three are in the end of the image's own RGBA array.
+/// </summary>
 internal readonly struct YuvImage(
-    int width, int height, int lumaStride, int chromaStride, byte[] luma, byte[] blue, byte[] red)
+    int width, int height, int lumaStride, int chromaStride, byte[] luma, byte[] blue, byte[] red,
+    (int Luma, int Blue, int Red) starts = default, bool inPixels = false)
 {
     public int Width { get; } = width;
     public int Height { get; } = height;
@@ -18,22 +21,31 @@ internal readonly struct YuvImage(
     public byte[] Luma { get; } = luma;
     public byte[] BlueDifference { get; } = blue;
     public byte[] RedDifference { get; } = red;
+    public int LumaStart { get; } = starts.Luma;
+    public int BlueStart { get; } = starts.Blue;
+    public int RedStart { get; } = starts.Red;
+    public bool InPixels { get; } = inPixels;
 
     public void ReturnBuffers()
     {
+        if (InPixels)
+        {
+            return;
+        }
+
         if (Luma != null)
         {
-            ArrayPool<byte>.Shared.Return(Luma);
+            Scratch.Return(Luma);
         }
 
         if (BlueDifference != null)
         {
-            ArrayPool<byte>.Shared.Return(BlueDifference);
+            Scratch.Return(BlueDifference);
         }
 
         if (RedDifference != null)
         {
-            ArrayPool<byte>.Shared.Return(RedDifference);
+            Scratch.Return(RedDifference);
         }
     }
 }
@@ -645,13 +657,38 @@ internal ref struct WebpLossyDecoder
 
     private YuvImage DecodeBlocks()
     {
-        int lumaStride = _blocksAcross * 16;
-        int chromaStride = _blocksAcross * 8;
-        int lumaSize = lumaStride * _blocksDown * 16;
-        int chromaSize = chromaStride * _blocksDown * 8;
-        byte[] luma = ArrayPool<byte>.Shared.Rent(lumaSize);
-        byte[] blue = ArrayPool<byte>.Shared.Rent(chromaSize);
-        byte[] red = ArrayPool<byte>.Shared.Rent(chromaSize);
+        int lumaWidth = _blocksAcross * 16;
+        int chromaWidth = _blocksAcross * 8;
+
+        // The planes go in the end of the image's own memory while they fit, so a decode needs little more than
+        // the image: a luma row and then a chroma row in each slot, blue in even slots and red in odd ones.
+        // Converted top down, the image's rows are written behind the planes until the last few (see ToRgba).
+        long slotBytes = lumaWidth + chromaWidth;
+        long planeBytes = slotBytes * _blocksDown * 16;
+        long pixelBytes = (long)_width * _height * 4;
+        bool inPixels = planeBytes <= pixelBytes;
+        byte[] luma;
+        byte[] blue;
+        byte[] red;
+        int lumaStride;
+        int chromaStride;
+        (int Luma, int Blue, int Red) starts = default;
+        if (inPixels)
+        {
+            luma = new byte[pixelBytes];
+            (blue, red) = (luma, luma);
+            lumaStride = (int)slotBytes;
+            chromaStride = 2 * lumaStride;
+            int start = (int)(pixelBytes - planeBytes);
+            starts = (start, start + lumaWidth, start + lumaStride + lumaWidth);
+        }
+        else
+        {
+            (lumaStride, chromaStride) = (lumaWidth, chromaWidth);
+            luma = Scratch.Rent<byte>(lumaStride * _blocksDown * 16);
+            blue = Scratch.Rent<byte>(chromaStride * _blocksDown * 8);
+            red = Scratch.Rent<byte>(chromaStride * _blocksDown * 8);
+        }
 
         // What each macroblock passes to the one below: its modes, which of its blocks had coefficients, and
         // its bottom rows before any filtering, packed into one rented scratch buffer.
@@ -662,9 +699,9 @@ internal ref struct WebpLossyDecoder
         int topBlueOffset = topLumaOffset + (_blocksAcross * 16);
         int topRedOffset = topBlueOffset + (_blocksAcross * 8);
         int scratchLen = topRedOffset + (_blocksAcross * 8);
-        byte[] scratch = ArrayPool<byte>.Shared.Rent(scratchLen);
+        byte[] scratch = Scratch.Rent<byte>(scratchLen);
         FilterStrength[]? filters = _filterKind > 0
-            ? ArrayPool<FilterStrength>.Shared.Rent(_blocksAcross * _blocksDown)
+            ? Scratch.Rent<FilterStrength>(_blocksAcross * _blocksDown)
             : null;
         bool returned = false;
         try
@@ -734,9 +771,11 @@ internal ref struct WebpLossyDecoder
 
                     Reconstruct(
                         blockX, blockY, subblocks, chromaMode, nonZeroLuma, nonZeroChroma, topLuma, topBlue, topRed);
-                    CopyOut(luma, (blockY * 16 * lumaStride) + (blockX * 16), lumaStride, LumaStart, 16);
-                    CopyOut(blue, (blockY * 8 * chromaStride) + (blockX * 8), chromaStride, BlueStart, 8);
-                    CopyOut(red, (blockY * 8 * chromaStride) + (blockX * 8), chromaStride, RedStart, 8);
+                    int lumaAt = (blockY * 16 * lumaStride) + (blockX * 16);
+                    int chromaAt = (blockY * 8 * chromaStride) + (blockX * 8);
+                    CopyOut(luma, starts.Luma + lumaAt, lumaStride, LumaStart, 16);
+                    CopyOut(blue, starts.Blue + chromaAt, chromaStride, BlueStart, 8);
+                    CopyOut(red, starts.Red + chromaAt, chromaStride, RedStart, 8);
                 }
 
                 if (_header.PastEnd)
@@ -753,27 +792,27 @@ internal ref struct WebpLossyDecoder
                     {
                         FilterBlock(
                             filters![(blockY * _blocksAcross) + blockX], blockX, blockY, luma, blue, red, lumaStride,
-                            chromaStride);
+                            chromaStride, starts);
                     }
                 }
             }
 
             returned = true;
-            return new YuvImage(_width, _height, lumaStride, chromaStride, luma, blue, red);
+            return new YuvImage(_width, _height, lumaStride, chromaStride, luma, blue, red, starts, inPixels);
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(scratch);
+            Scratch.Return(scratch);
             if (filters != null)
             {
-                ArrayPool<FilterStrength>.Shared.Return(filters);
+                Scratch.Return(filters);
             }
 
-            if (!returned)
+            if (!returned && !inPixels)
             {
-                ArrayPool<byte>.Shared.Return(luma);
-                ArrayPool<byte>.Shared.Return(blue);
-                ArrayPool<byte>.Shared.Return(red);
+                Scratch.Return(luma);
+                Scratch.Return(blue);
+                Scratch.Return(red);
             }
         }
     }
@@ -1772,7 +1811,7 @@ internal ref struct WebpLossyDecoder
 
     private readonly void FilterBlock(
         FilterStrength strength, int blockX, int blockY, byte[] luma, byte[] blue, byte[] red, int lumaStride,
-        int chromaStride)
+        int chromaStride, (int Luma, int Blue, int Red) starts)
     {
         int limit = strength.Limit;
         if (limit == 0)
@@ -1782,8 +1821,10 @@ internal ref struct WebpLossyDecoder
 
         int interior = strength.InteriorLimit;
         int variance = strength.HighEdgeVariance;
-        int lumaAt = (blockY * 16 * lumaStride) + (blockX * 16);
+        int lumaAt = starts.Luma + (blockY * 16 * lumaStride) + (blockX * 16);
         int chromaAt = (blockY * 8 * chromaStride) + (blockX * 8);
+        int blueAt = starts.Blue + chromaAt;
+        int redAt = starts.Red + chromaAt;
         if (_filterKind == 1)
         {
             // The simple filter: luma only, two pixels either side.
@@ -1815,8 +1856,8 @@ internal ref struct WebpLossyDecoder
         if (blockX > 0)
         {
             FilterEdge(luma, lumaAt, 1, lumaStride, 16, limit + 4, interior, variance, macroblockEdge: true);
-            FilterEdge(blue, chromaAt, 1, chromaStride, 8, limit + 4, interior, variance, macroblockEdge: true);
-            FilterEdge(red, chromaAt, 1, chromaStride, 8, limit + 4, interior, variance, macroblockEdge: true);
+            FilterEdge(blue, blueAt, 1, chromaStride, 8, limit + 4, interior, variance, macroblockEdge: true);
+            FilterEdge(red, redAt, 1, chromaStride, 8, limit + 4, interior, variance, macroblockEdge: true);
         }
 
         if (strength.InnerEdges)
@@ -1826,15 +1867,15 @@ internal ref struct WebpLossyDecoder
                 FilterEdge(luma, lumaAt + edge, 1, lumaStride, 16, limit, interior, variance, macroblockEdge: false);
             }
 
-            FilterEdge(blue, chromaAt + 4, 1, chromaStride, 8, limit, interior, variance, macroblockEdge: false);
-            FilterEdge(red, chromaAt + 4, 1, chromaStride, 8, limit, interior, variance, macroblockEdge: false);
+            FilterEdge(blue, blueAt + 4, 1, chromaStride, 8, limit, interior, variance, macroblockEdge: false);
+            FilterEdge(red, redAt + 4, 1, chromaStride, 8, limit, interior, variance, macroblockEdge: false);
         }
 
         if (blockY > 0)
         {
             FilterEdge(luma, lumaAt, lumaStride, 1, 16, limit + 4, interior, variance, macroblockEdge: true);
-            FilterEdge(blue, chromaAt, chromaStride, 1, 8, limit + 4, interior, variance, macroblockEdge: true);
-            FilterEdge(red, chromaAt, chromaStride, 1, 8, limit + 4, interior, variance, macroblockEdge: true);
+            FilterEdge(blue, blueAt, chromaStride, 1, 8, limit + 4, interior, variance, macroblockEdge: true);
+            FilterEdge(red, redAt, chromaStride, 1, 8, limit + 4, interior, variance, macroblockEdge: true);
         }
 
         if (strength.InnerEdges)
@@ -1845,9 +1886,10 @@ internal ref struct WebpLossyDecoder
                 FilterEdge(luma, at, lumaStride, 1, 16, limit, interior, variance, macroblockEdge: false);
             }
 
-            int chromaInner = chromaAt + (4 * chromaStride);
-            FilterEdge(blue, chromaInner, chromaStride, 1, 8, limit, interior, variance, macroblockEdge: false);
-            FilterEdge(red, chromaInner, chromaStride, 1, 8, limit, interior, variance, macroblockEdge: false);
+            int blueInner = blueAt + (4 * chromaStride);
+            int redInner = redAt + (4 * chromaStride);
+            FilterEdge(blue, blueInner, chromaStride, 1, 8, limit, interior, variance, macroblockEdge: false);
+            FilterEdge(red, redInner, chromaStride, 1, 8, limit, interior, variance, macroblockEdge: false);
         }
     }
 

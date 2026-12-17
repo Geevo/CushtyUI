@@ -352,7 +352,7 @@ internal static class WebpDecoder
     {
         int width = planes.Width;
         int height = planes.Height;
-        byte[] rgba = new byte[width * height * 4];
+        byte[] rgba = planes.InPixels ? planes.Luma : new byte[width * height * 4];
         byte[] chromaScratch = ArrayPool<byte>.Shared.Rent(width * 4);
         try
         {
@@ -361,10 +361,12 @@ internal static class WebpDecoder
             Span<byte> bottomBlueOut = chromaScratch.AsSpan(width * 2, width);
             Span<byte> bottomRedOut = chromaScratch.AsSpan(width * 3, width);
 
+            planes = MovePlanesAhead(planes, 0, width * 4);
             UpsampleRows(planes, 0, -1, 0, 0, rgba, topBlueOut, topRedOut, bottomBlueOut, bottomRedOut);
             int chromaRow = 0;
             for (int y = 1; y + 1 < height; y += 2)
             {
+                planes = MovePlanesAhead(planes, chromaRow, (y + 2) * width * 4);
                 UpsampleRows(
                     planes, y, y + 1, chromaRow, chromaRow + 1, rgba,
                     topBlueOut, topRedOut, bottomBlueOut, bottomRedOut);
@@ -373,6 +375,7 @@ internal static class WebpDecoder
 
             if ((height & 1) == 0)
             {
+                planes = MovePlanesAhead(planes, chromaRow, height * width * 4);
                 UpsampleRows(
                     planes, height - 1, -1, chromaRow, chromaRow, rgba,
                     topBlueOut, topRedOut, bottomBlueOut, bottomRedOut);
@@ -386,6 +389,22 @@ internal static class WebpDecoder
         }
     }
 
+    // The planes as they are, or, when they are in the image's memory and the rows about to be written, ending at
+    // writtenTo, would reach the first sample still to be read, from there on moved to an array of their own.
+    private static YuvImage MovePlanesAhead(YuvImage planes, int chromaRow, int writtenTo)
+    {
+        int firstNeeded = planes.BlueStart + (chromaRow * planes.ChromaStride);
+        if (!planes.InPixels || writtenTo <= firstNeeded)
+        {
+            return planes;
+        }
+
+        byte[] ahead = planes.Luma.AsSpan(firstNeeded).ToArray();
+        var starts = (planes.LumaStart - firstNeeded, planes.BlueStart - firstNeeded, planes.RedStart - firstNeeded);
+        return new YuvImage(
+            planes.Width, planes.Height, planes.LumaStride, planes.ChromaStride, ahead, ahead, ahead, starts);
+    }
+
     // Two output rows (or one, where bottomRow is -1) from the chroma row above them and the one below.
     private static void UpsampleRows(
         YuvImage planes, int topRow, int bottomRow, int topChromaRow, int bottomChromaRow, byte[] rgba,
@@ -396,10 +415,10 @@ internal static class WebpDecoder
         bool two = bottomRow >= 0;
         int topStart = topChromaRow * planes.ChromaStride;
         int bottomStart = bottomChromaRow * planes.ChromaStride;
-        ReadOnlySpan<byte> topBlue = planes.BlueDifference.AsSpan(topStart, chromaWidth);
-        ReadOnlySpan<byte> topRed = planes.RedDifference.AsSpan(topStart, chromaWidth);
-        ReadOnlySpan<byte> bottomBlue = planes.BlueDifference.AsSpan(bottomStart, chromaWidth);
-        ReadOnlySpan<byte> bottomRed = planes.RedDifference.AsSpan(bottomStart, chromaWidth);
+        ReadOnlySpan<byte> topBlue = planes.BlueDifference.AsSpan(planes.BlueStart + topStart, chromaWidth);
+        ReadOnlySpan<byte> topRed = planes.RedDifference.AsSpan(planes.RedStart + topStart, chromaWidth);
+        ReadOnlySpan<byte> bottomBlue = planes.BlueDifference.AsSpan(planes.BlueStart + bottomStart, chromaWidth);
+        ReadOnlySpan<byte> bottomRed = planes.RedDifference.AsSpan(planes.RedStart + bottomStart, chromaWidth);
 
         // Blue and red differences ride together, 16 bits apart, so one sum filters both.
         const uint Round2 = 0x00020002;
@@ -467,12 +486,13 @@ internal static class WebpDecoder
         }
 
         YuvRowToRgba(
-            planes.Luma.AsSpan(topRow * planes.LumaStride, width), topBlueOut, topRedOut,
+            planes.Luma.AsSpan(planes.LumaStart + (topRow * planes.LumaStride), width), topBlueOut, topRedOut,
             rgba.AsSpan(topRow * width * 4, width * 4), width);
         if (two)
         {
             YuvRowToRgba(
-                planes.Luma.AsSpan(bottomRow * planes.LumaStride, width), bottomBlueOut, bottomRedOut,
+                planes.Luma.AsSpan(planes.LumaStart + (bottomRow * planes.LumaStride), width), bottomBlueOut,
+                bottomRedOut,
                 rgba.AsSpan(bottomRow * width * 4, width * 4), width);
         }
     }

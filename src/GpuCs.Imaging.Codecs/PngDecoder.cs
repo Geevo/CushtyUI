@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -187,8 +186,17 @@ internal static class PngDecoder
             throw new InvalidDataException("The PNG is larger than an image is let be.");
         }
 
+        var samples = new SampleReader(colourType, bitDepth, palette, transparency);
+        long pixelBytes = (long)width * height * 4;
+        if (!interlaced && filteredLength - pixelBytes <= pixelBytes / 8)
+        {
+            ReadOnlySpan<byte> onlyData = dataChunks == 1 ? data.Slice(firstDataStart, firstDataLength) : default;
+            var stream = new FilteredStream(new byte[pixelBytes], (int)filteredLength);
+            return DecodeInPixels(data, onlyData, compressedLength, stream, width, height, bitDepth, samples);
+        }
+
         byte[]? rentedCompressed = null;
-        byte[] rentedFiltered = ArrayPool<byte>.Shared.Rent((int)filteredLength);
+        byte[] rentedFiltered = Scratch.Rent<byte>((int)filteredLength);
         try
         {
             ReadOnlySpan<byte> compressed;
@@ -198,20 +206,8 @@ internal static class PngDecoder
             }
             else
             {
-                rentedCompressed = ArrayPool<byte>.Shared.Rent(compressedLength);
-                int gathered = 0;
-                position = FileSignature.Length;
-                while (gathered < compressedLength)
-                {
-                    uint type = ReadChunk(data, ref position, out int chunkStart, out int chunkLength, verify: false);
-                    if (type == Data)
-                    {
-                        data.Slice(chunkStart, chunkLength).CopyTo(rentedCompressed.AsSpan(gathered));
-                        gathered += chunkLength;
-                    }
-                }
-
-                compressed = rentedCompressed.AsSpan(0, compressedLength);
+                rentedCompressed = Scratch.Rent<byte>(compressedLength);
+                compressed = GatherData(data, rentedCompressed.AsSpan(0, compressedLength));
             }
 
             Span<byte> filtered = rentedFiltered.AsSpan(0, (int)filteredLength);
@@ -240,7 +236,6 @@ internal static class PngDecoder
                 return new DecodedImage(width, height, rgba);
             }
 
-            var samples = new SampleReader(colourType, bitDepth, palette, transparency);
             int offset = 0;
             for (int pass = 0; pass < passes; pass++)
             {
@@ -284,10 +279,144 @@ internal static class PngDecoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rentedFiltered);
+            Scratch.Return(rentedFiltered);
             if (rentedCompressed != null)
             {
-                ArrayPool<byte>.Shared.Return(rentedCompressed);
+                Scratch.Return(rentedCompressed);
+            }
+        }
+    }
+
+    // The compressed data of every IDAT chunk, one after another, in gathered.
+    private static ReadOnlySpan<byte> GatherData(ReadOnlySpan<byte> data, Span<byte> gathered)
+    {
+        int length = 0;
+        int position = FileSignature.Length;
+        while (length < gathered.Length)
+        {
+            uint type = ReadChunk(data, ref position, out int chunkStart, out int chunkLength, verify: false);
+            if (type == Data)
+            {
+                data.Slice(chunkStart, chunkLength).CopyTo(gathered[length..]);
+                length += chunkLength;
+            }
+        }
+
+        return gathered;
+    }
+
+    // A PNG that isn't interlaced, decoded in the image's own memory. The filtered rows are inflated into its end,
+    // or, a few bytes too many for it, into all of it with the rest after in an array of their own; the gathered
+    // compressed data goes in front of them where it fits. Each row is copied out and unfiltered, then written
+    // over rows already read: row y ends at 4w(y + 1), and the rows still to read start at
+    // (end - filtered) + (y + 1)(row + 1), which is never less, the filtered rows being no shorter than the image's.
+    private static DecodedImage DecodeInPixels(
+        ReadOnlySpan<byte> data, ReadOnlySpan<byte> onlyData, int compressedLength, FilteredStream stream, int width,
+        int height, int bitDepth, SampleReader samples)
+    {
+        byte[] rgba = stream.Pixels;
+        byte[]? rentedCompressed = null;
+        int rowBytes = RowBytes(width, samples.BitsPerPixel);
+        byte[] rentedRows = Scratch.Rent<byte>(rowBytes * 2);
+        try
+        {
+            ReadOnlySpan<byte> compressed = onlyData;
+            if (compressed.IsEmpty && compressedLength <= stream.Start)
+            {
+                compressed = GatherData(data, rgba.AsSpan(0, compressedLength));
+            }
+            else if (compressed.IsEmpty)
+            {
+                rentedCompressed = Scratch.Rent<byte>(compressedLength);
+                compressed = GatherData(data, rentedCompressed.AsSpan(0, compressedLength));
+            }
+
+            int inflated = Inflate.Decompress(compressed, stream.InPixels, stream.Overflow);
+            if (inflated < stream.Length)
+            {
+                throw new InvalidDataException("The PNG has less image data than its size needs.");
+            }
+
+            bool rgbaRows = bitDepth == 8 && samples.IsRgbAlpha;
+            bool rgbRows = bitDepth == 8 && samples.IsPlainRgb;
+            int filterStride = Math.Max(1, samples.BitsPerPixel / 8);
+            Span<byte> row = rentedRows.AsSpan(0, rowBytes);
+            Span<byte> above = rentedRows.AsSpan(rowBytes, rowBytes);
+            for (int y = 0; y < height; y++)
+            {
+                int rowStart = y * (rowBytes + 1);
+                byte filter = stream.Read(rowStart);
+                stream.Copy(rowStart + 1, row);
+                Span<byte> destination = rgba.AsSpan(y * width * 4, width * 4);
+                if (rgbaRows)
+                {
+                    // The image's rows are the unfiltered rows: the one above is the image's.
+                    ReadOnlySpan<byte> imageAbove = y == 0 ? default : rgba.AsSpan((y - 1) * width * 4, width * 4);
+                    Unfilter(filter, row, destination, imageAbove, 4);
+                    continue;
+                }
+
+                Unfilter(filter, row, row, y == 0 ? default : above, filterStride);
+                if (rgbRows)
+                {
+                    ExpandRgb24(row, destination, width);
+                }
+                else
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        samples.Read(row, x, destination.Slice(x * 4, 4));
+                    }
+                }
+
+                Span<byte> read = row;
+                row = above;
+                above = read;
+            }
+
+            return new DecodedImage(width, height, rgba);
+        }
+        finally
+        {
+            Scratch.Return(rentedRows);
+            if (rentedCompressed != null)
+            {
+                Scratch.Return(rentedCompressed);
+            }
+        }
+    }
+
+    // The filtered rows of a PNG in its image's array: from Start to the array's end, and on in Overflow.
+    private readonly struct FilteredStream(byte[] pixels, int length)
+    {
+        public byte[] Pixels { get; } = pixels;
+
+        public int Length { get; } = length;
+
+        public int Start { get; } = Math.Max(0, pixels.Length - length);
+
+        public byte[] Overflow { get; } = new byte[Math.Max(0, length - pixels.Length)];
+
+        public Span<byte> InPixels => Pixels.AsSpan(Start);
+
+        public byte Read(int at)
+        {
+            int inPixels = Pixels.Length - Start;
+            return at < inPixels ? Pixels[Start + at] : Overflow[at - inPixels];
+        }
+
+        public void Copy(int at, Span<byte> into)
+        {
+            int inPixels = Pixels.Length - Start;
+            int fromPixels = Math.Clamp(inPixels - at, 0, into.Length);
+            if (fromPixels > 0)
+            {
+                Pixels.AsSpan(Start + at, fromPixels).CopyTo(into);
+            }
+
+            if (fromPixels < into.Length)
+            {
+                Overflow.AsSpan(at + fromPixels - inPixels, into.Length - fromPixels).CopyTo(into[fromPixels..]);
             }
         }
     }
@@ -668,6 +797,19 @@ internal static class PngDecoder
                 _clearBlue = BinaryPrimitives.ReadUInt16BigEndian(transparency[4..]);
             }
         }
+
+        public int BitsPerPixel => _bitDepth * _colourType switch
+        {
+            Rgb => 3,
+            GreyAlpha => 2,
+            RgbAlpha => 4,
+            _ => 1,
+        };
+
+        public bool IsRgbAlpha => _colourType == RgbAlpha;
+
+        // Colour with no one colour made transparent: each pixel only takes an opaque alpha.
+        public bool IsPlainRgb => _colourType == Rgb && _transparency.IsEmpty;
 
         public void Read(ReadOnlySpan<byte> row, int column, Span<byte> rgba)
         {

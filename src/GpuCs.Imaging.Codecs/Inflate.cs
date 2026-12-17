@@ -23,6 +23,9 @@ internal static class Inflate
     private const int EndOfBlock = 256;
     private const int LongestMatch = 258;
 
+    // The farthest back a match may copy from.
+    private const int LongestDistance = 32768;
+
     // RFC 1951, 3.2.5: what each length and distance code starts at, and how many more bits it takes.
     private static ReadOnlySpan<ushort> LengthBase =>
     [
@@ -52,6 +55,15 @@ internal static class Inflate
     /// </summary>
     public static int Decompress(ReadOnlySpan<byte> zlib, Span<byte> output)
     {
+        return Decompress(zlib, output, []);
+    }
+
+    /// <summary>
+    /// Decompresses into <paramref name="output"/> and, once that is full, on into <paramref name="overflow"/>;
+    /// returns how much was written to the two. Stops, without complaint, once both are full.
+    /// </summary>
+    public static int Decompress(ReadOnlySpan<byte> zlib, Span<byte> output, Span<byte> overflow)
+    {
         if (zlib.Length < 2)
         {
             throw new InvalidDataException("The compressed data is cut short.");
@@ -75,48 +87,138 @@ internal static class Inflate
             stackalloc ushort[MaxCodeLength + 1],
             stackalloc ushort[DistanceCodes]);
         Span<byte> lengths = stackalloc byte[LiteralCodes + DistanceCodes + 2];
+        Span<byte> target = output;
         int written = 0;
         bool last = false;
 
-        // Whether every block so far was read to its end: not when the output filled first.
+        // Whether every block so far was read to its end: not when the output filled first. When it did, what
+        // was decoded and not yet written, and whether a compressed block is part read.
         bool whole = true;
-        while (!last && whole)
+        var pending = default(Pending);
+        bool inBlock = false;
+
+        // Once the output is full: the window going on from it, holding its end for matches to copy from.
+        byte[]? window = null;
+        int windowStart = 0;
+        while (inBlock || !last)
         {
-            last = reader.Take(1) == 1;
-            switch (reader.Take(2))
+            if (!inBlock)
             {
-                case 0:
-                    written = Stored(ref reader, output, written, ref whole);
-                    continue;
+                last = reader.Take(1) == 1;
+                switch (reader.Take(2))
+                {
+                    case 0:
+                        written = Stored(ref reader, target, written, ref whole, ref pending);
+                        break;
 
-                case 1:
-                    FixedCodes(lengths, literals, distances);
-                    break;
+                    case 1:
+                        FixedCodes(lengths, literals, distances);
+                        inBlock = true;
+                        break;
 
-                case 2:
-                    DynamicCodes(ref reader, lengths, literals, distances);
-                    break;
+                    case 2:
+                        DynamicCodes(ref reader, lengths, literals, distances);
+                        inBlock = true;
+                        break;
 
-                default:
-                    throw new InvalidDataException("The compressed data has a block of no known kind.");
+                    default:
+                        throw new InvalidDataException("The compressed data has a block of no known kind.");
+                }
             }
 
-            written = Compressed(ref reader, literals, distances, output, written, ref whole);
+            if (inBlock && whole)
+            {
+                written = Compressed(ref reader, literals, distances, target, written, ref whole, ref pending);
+                inBlock = !whole;
+            }
+
+            if (whole)
+            {
+                continue;
+            }
+
+            if (window != null || overflow.IsEmpty)
+            {
+                break;
+            }
+
+            int history = Math.Min(written, LongestDistance);
+            window = new byte[history + overflow.Length];
+            output.Slice(written - history, history).CopyTo(window);
+            target = window;
+            windowStart = history;
+            whole = true;
+            written = Resume(ref reader, window, history, pending, ref whole);
+            if (!whole)
+            {
+                break;
+            }
         }
 
-        if (whole && reader.TryReadTrailer(out uint stated) && stated != Adler32(output[..written]))
+        int overflowed = 0;
+        if (window != null)
         {
-            throw new InvalidDataException("The compressed data's checksum is wrong.");
+            overflowed = written - windowStart;
+            window.AsSpan(windowStart, overflowed).CopyTo(overflow);
+            written = output.Length;
+        }
+
+        if (whole && reader.TryReadTrailer(out uint stated))
+        {
+            uint checksum = Adler32(output[..written], 1);
+            checksum = Adler32(overflow[..overflowed], checksum);
+            if (stated != checksum)
+            {
+                throw new InvalidDataException("The compressed data's checksum is wrong.");
+            }
+        }
+
+        return written + overflowed;
+    }
+
+    // What was decoded when the output filled, written into the window that goes on from it.
+    private static int Resume(ref BitReader reader, Span<byte> window, int written, Pending pending, ref bool whole)
+    {
+        if (pending.HasLiteral)
+        {
+            window[written++] = pending.Literal;
+        }
+
+        if (pending.Length > 0)
+        {
+            int copied = Math.Min(pending.Length, window.Length - written);
+            CopyMatch(window, written, pending.Distance, copied);
+            written += copied;
+            whole = copied == pending.Length;
+        }
+
+        if (pending.Stored > 0)
+        {
+            int copied = Math.Min(pending.Stored, window.Length - written);
+            reader.CopyBytes(window.Slice(written, copied), copied);
+            written += copied;
+            whole = copied == pending.Stored;
         }
 
         return written;
     }
 
-    private static uint Adler32(ReadOnlySpan<byte> data)
+    // What a block had decoded and not written when the output filled: a literal, the rest of a match, or the
+    // rest of a stored block, still to be read.
+    private struct Pending
+    {
+        public bool HasLiteral;
+        public byte Literal;
+        public int Length;
+        public int Distance;
+        public int Stored;
+    }
+
+    private static uint Adler32(ReadOnlySpan<byte> data, uint start)
     {
         const uint Modulus = 65521;
-        uint low = 1;
-        uint high = 0;
+        uint low = start & 0xFFFF;
+        uint high = start >> 16;
 
         if (Sse2.IsSupported && data.Length >= 32)
         {
@@ -195,7 +297,8 @@ internal static class Inflate
         return (high << 16) | low;
     }
 
-    private static int Stored(ref BitReader reader, Span<byte> output, int written, ref bool whole)
+    private static int Stored(
+        ref BitReader reader, Span<byte> output, int written, ref bool whole, ref Pending pending)
     {
         reader.AlignToByte();
         int length = reader.Take(16);
@@ -207,6 +310,7 @@ internal static class Inflate
 
         int copied = Math.Min(length, output.Length - written);
         whole = copied == length;
+        pending.Stored = length - copied;
         reader.CopyBytes(output.Slice(written, copied), copied);
         return written + copied;
     }
@@ -298,7 +402,7 @@ internal static class Inflate
 
     private static int Compressed(
         ref BitReader reader, scoped HuffmanTable literals, scoped HuffmanTable distances, Span<byte> output,
-        int written, ref bool whole)
+        int written, ref bool whole, ref Pending pending)
     {
         // Fast path: keep bit state in locals while at least 8 input bytes remain ahead (no padding possible).
         ReadOnlySpan<byte> data = reader.Data;
@@ -349,6 +453,8 @@ internal static class Inflate
                     {
                         reader.SetState(position, bits, bitCount);
                         whole = false;
+                        pending.HasLiteral = true;
+                        pending.Literal = (byte)symbol;
                         return written;
                     }
 
@@ -411,6 +517,8 @@ internal static class Inflate
                 {
                     reader.SetState(position, bits, bitCount);
                     whole = false;
+                    pending.Length = length - copied;
+                    pending.Distance = distance;
                     return written;
                 }
             }
@@ -427,6 +535,8 @@ internal static class Inflate
                 if (written == output.Length)
                 {
                     whole = false;
+                    pending.HasLiteral = true;
+                    pending.Literal = (byte)symbol;
                     return written;
                 }
 
@@ -464,6 +574,8 @@ internal static class Inflate
             if (copied < length)
             {
                 whole = false;
+                pending.Length = length - copied;
+                pending.Distance = distance;
                 return written;
             }
         }

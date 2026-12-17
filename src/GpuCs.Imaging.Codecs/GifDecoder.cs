@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
@@ -101,7 +100,7 @@ internal static class GifDecoder
         ImageCodec.CheckSize(width, height, maxPixels);
 
         int pixelCount = width * height;
-        byte[] rented = ArrayPool<byte>.Shared.Rent(pixelCount);
+        byte[] rented = Scratch.Rent<byte>(pixelCount);
         try
         {
             Span<byte> indices = rented.AsSpan(0, pixelCount);
@@ -153,7 +152,7 @@ internal static class GifDecoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rented);
+            Scratch.Return(rented);
         }
     }
 

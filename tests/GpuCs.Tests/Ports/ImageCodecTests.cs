@@ -155,6 +155,46 @@ public class ImageCodecTests
         await Assert.That(image.Rgba.Length).IsEqualTo(64 * 64 * 4);
     }
 
+    /// <summary>
+    /// PNGs of every colour type but indexed and of every depth, their rows filtered every way, their data in one
+    /// chunk and in two, decode as SDL_image decodes them: the rows are inflated into the image's own memory, at
+    /// its end or (an RGBA image's being a few bytes too long) from its start, each read before it's written over.
+    /// </summary>
+    [Test]
+    public async Task PngsOfEveryKindDecodeAsSdlImageDecodesThem()
+    {
+        SdlImage oracle = RequireSdlImage();
+        var differences = new Differences("PNGs made here, the port against SDL_image", shown: 20);
+        var random = new Random(8);
+        // Not indexed: a row filtered at random points past a palette, which the C# refuses and SDL_image doesn't.
+        int[] colourTypes = [0, 2, 4, 6];
+        int[] greyDepths = [1, 2, 4, 8, 16];
+        int compared = 0;
+        for (int sample = 0; sample < 120; sample++)
+        {
+            int colourType = colourTypes[sample % colourTypes.Length];
+            int depth = colourType == 0 ? greyDepths[sample / 4 % greyDepths.Length] : (sample % 3 == 0 ? 16 : 8);
+            int width = 1 + random.Next(sample % 2 == 0 ? 9 : 200);
+            int height = 1 + random.Next(sample % 3 == 0 ? 9 : 150);
+            byte[] data = WriteSyntheticPng(random, width, height, colourType, depth, splitData: sample % 2 == 1);
+            bool oracleRead = oracle.TryDecodeWithSdl(
+                data, out int oracleWidth, out int oracleHeight, out byte[] expected, out _);
+            bool portRead = ImageCodec.TryDecode(
+                data, ImageHeader.MaxPixels, out DecodedImage image, out string? error);
+            string name = $"{width}x{height}, type {colourType}, {depth} bits";
+            differences.Compare($"{name} read ({error})", portRead, oracleRead);
+            if (oracleRead && portRead)
+            {
+                differences.Compare($"{name} size", (image.Width, image.Height), (oracleWidth, oracleHeight));
+                differences.Compare<string, byte>(name, image.Rgba, expected);
+                compared++;
+            }
+        }
+
+        differences.AssertNone();
+        await Assert.That(compared).IsGreaterThan(100);
+    }
+
     [Test]
     public async Task DamagedPngsAreRefusedWithoutAnErrorOrALongWait()
     {

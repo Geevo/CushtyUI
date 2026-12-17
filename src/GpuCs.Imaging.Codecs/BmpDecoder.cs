@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -116,7 +115,7 @@ internal static class BmpDecoder
             if (runLength)
             {
                 int pixelCount = width * height;
-                byte[] rented = ArrayPool<byte>.Shared.Rent(pixelCount);
+                byte[] rented = Scratch.Rent<byte>(pixelCount);
                 try
                 {
                     Span<byte> indices = rented.AsSpan(0, pixelCount);
@@ -126,7 +125,7 @@ internal static class BmpDecoder
                 }
                 finally
                 {
-                    ArrayPool<byte>.Shared.Return(rented);
+                    Scratch.Return(rented);
                 }
             }
             else
