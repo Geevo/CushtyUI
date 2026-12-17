@@ -301,6 +301,13 @@ public sealed class LineBreaker
             return Prohibited;
         }
 
+        // Two ideographs, most of a Chinese or Japanese text, get LB31's answer: of the rules before it only LB8a,
+        // a joiner between them, can say otherwise.
+        if (before == LineBreakClass.Ideographic && after == LineBreakClass.Ideographic)
+        {
+            return (FlagsAt(unit) & EndsInJoiner) != 0 ? Prohibited : Allowed;
+        }
+
         // LB4 and LB5: hard breaks.
         if (before == LineBreakClass.MandatoryBreak)
         {
