@@ -537,9 +537,16 @@ public sealed class FontFace
             data.FaceFlags |= FontFaceFlags.GlyphNames;
         }
 
+        // FT_Set_Named_Instance(face, 0), as cff_face_init calls it: TT_Get_MM_Var, then TT_Set_Var_Design to the
+        // defaults, which leaves the normalised coordinates the charstrings' blends read, through avar, of every
+        // axis, rather than none.
         if ((data.FaceFlags & FontFaceFlags.MultipleMasters) != 0)
         {
             error = FaceVariations.Create(file, data.Variations, out data.FaceVariations);
+            if (error == FontError.None && data.FaceVariations is not null)
+            {
+                error = data.FaceVariations.SetDesign(file, [], out _, out _);
+            }
         }
 
         return error;

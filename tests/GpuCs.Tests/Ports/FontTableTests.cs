@@ -780,8 +780,8 @@ public partial class FontTableTests
 
     // Everything a face can be asked: its names, metrics, every glyph and its whole character map.
     /// <summary>
-    /// The same of a CFF face: once the outline and the interpreter's arrays have grown, loading every glyph again
-    /// allocates nothing.
+    /// The same of each CFF face, a CFF2 one set away from its default among them: once the outline and the
+    /// interpreter's arrays have grown, loading every glyph again allocates nothing.
     /// </summary>
     [Test]
     [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
@@ -793,21 +793,31 @@ public partial class FontTableTests
             Skip.Test("no OTTO font installed");
         }
 
-        FontFace face = FontFace.Open(seeds[0].Data, 0, out _)!;
-        var outline = new FontGlyphOutline();
-        long warm = ReadAll(face, outline);
-
-        long sum;
-        long allocated;
-        using (NoGc.Region())
+        foreach ((string _, byte[] data) in seeds)
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            sum = ReadAll(face, outline);
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
+            FontFace face = FontFace.Open(data, 0, out _)!;
+            FontVariations? variations = face.GetVariations(out _);
+            if (variations is not null)
+            {
+                long[] point = [.. variations.Axes.Select(axis => axis.Maximum)];
+                await Assert.That(face.SetDesignCoordinates(point)).IsEqualTo(FontError.None);
+            }
 
-        await Assert.That(sum).IsEqualTo(warm);
-        await Allocations.AssertNone(allocated);
+            var outline = new FontGlyphOutline();
+            long warm = ReadAll(face, outline);
+
+            long sum;
+            long allocated;
+            using (NoGc.Region())
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                sum = ReadAll(face, outline);
+                allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+
+            await Assert.That(sum).IsEqualTo(warm);
+            await Allocations.AssertNone(allocated);
+        }
     }
 
     private static long ReadAll(FontFace face, FontGlyphOutline outline)
