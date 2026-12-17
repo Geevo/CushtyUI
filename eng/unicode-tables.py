@@ -14,7 +14,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UCD = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "tests", "corpus", "data", "ucd")
 OUT = os.path.join(REPO, "src", "GpuCs.Text.Unicode")
 CODE_POINTS = 0x110000
-BLOCK = 256
+# The sizes of block a table may be cut into: each table takes the one that makes it smallest.
+BLOCK_SHIFTS = range(6, 11)
 
 # The order of GpuCs.Text.Unicode.BidiClass.
 BIDI_CLASSES = ["L", "R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON",
@@ -102,18 +103,31 @@ internal enum {name} : byte
 """
 
 
-def two_stage(values):
-    """Blocks of 256 values, each different block kept once, and the block of each of the 4,352 block starts."""
+def two_stage(values, shift):
+    """Blocks of 1 << shift values, each different block kept once, and the block of each block start."""
+    size = 1 << shift
     blocks = {}
     index = []
     data = []
-    for start in range(0, CODE_POINTS, BLOCK):
-        block = tuple(values[start:start + BLOCK])
+    for start in range(0, CODE_POINTS, size):
+        block = tuple(values[start:start + size])
         if block not in blocks:
             blocks[block] = len(blocks)
             data.extend(block)
         index.append(blocks[block])
     return index, data
+
+
+def smallest_two_stage(values):
+    """The two_stage cut of the values whose index and blocks take the fewest bytes, and its shift."""
+    best = None
+    for shift in BLOCK_SHIFTS:
+        index, data = two_stage(values, shift)
+        index_bytes = 1 if len(data) >> shift <= 256 else 2
+        size = (len(index) * index_bytes) + len(data)
+        if best is None or size < best[0]:
+            best = (size, shift, index, data)
+    return best[1], best[2], best[3]
 
 
 def literal(numbers, form):
@@ -133,8 +147,9 @@ def literal(numbers, form):
 def table(name, kind, summary, values, names=None):
     """A C# lookup of a property over all code points: `Kind Name(uint codePoint)`. With names, the values are
     names and Kind an enum in their order; without, the values are the bytes themselves."""
-    index, data = two_stage([names.index(value) for value in values] if names else values)
-    index_type = "byte" if len(data) // BLOCK <= 256 else "ushort"
+    shift, index, data = smallest_two_stage([names.index(value) for value in values] if names else values)
+    size = 1 << shift
+    index_type = "byte" if len(data) // size <= 256 else "ushort"
     return f"""    /// <summary>{summary}</summary>
     public static {kind} {name}(uint codePoint)
     {{
@@ -143,11 +158,11 @@ def table(name, kind, summary, values, names=None):
             return ({kind}){name}Blocks[0];
         }}
 
-        int block = {name}Index[(int)(codePoint >> 8)];
-        return ({kind}){name}Blocks[(block << 8) | (int)(codePoint & 0xFF)];
+        int block = {name}Index[(int)(codePoint >> {shift})];
+        return ({kind}){name}Blocks[(block << {shift}) | (int)(codePoint & 0x{size - 1:X})];
     }}
 
-    // {len(index)} blocks of 256 code points, {len(data) // BLOCK} of them different.
+    // {len(index)} blocks of {size} code points, {len(data) // size} of them different.
     private static ReadOnlySpan<{index_type}> {name}Index =>
     [
 {literal(index, str)}

@@ -51,8 +51,9 @@ on its own branch.
 UAX #9 up to a paragraph's embedding levels (P2, P3, X1 to X10, W1 to W7, N0 to N2, I1, I2, and L1 as
 `ResetLineEnds`), written from the standard, not translated from SheenBidi. Its Bidi_Class and bracket tables are
 `UnicodeTables.Bidi.g.cs`, written by `eng/unicode-tables.py` from the Unicode Character Database 17.0.0 and checked
-in (121 KB of source; 119 different blocks of 256 code points). `tests/corpus/fetch.sh` fetches the database by pin
-and checksum into `tests/corpus/data`, ignored by git; a test that needs it is skipped where it isn't.
+in (111 KB of source; 184 different blocks of 128 code points, the size that makes it smallest).
+`tests/corpus/fetch.sh` fetches the database by pin and checksum into `tests/corpus/data`, ignored by git; a test
+that needs it is skipped where it isn't.
 
 `HarfBuzzShaper` asks the resolver for its levels now. SheenBidi's bindings, its resolver entries and its link
 items are gone from the product, and `FontLibrary.SupportsBidi` with them: right-to-left text no longer depends on
@@ -93,7 +94,7 @@ boundary by the first rule that says, keeping what a rule looks back for (the ch
 where a number stands, the count of regional indicators) as it goes, so a text is read once. Their tables are
 `UnicodeTables.LineBreak.g.cs` and `UnicodeTables.WordBreak.g.cs`, a byte a code point: the class with rule LB1
 already applied and quotation marks split by Pi and Pf, a bit for East Asian width and a bit for a pictograph
-(144 and 141 different blocks of 256). The enums are written by the script too, from Unicode's own names.
+(212 and 225 different blocks of 128). The enums are written by the script too, from Unicode's own names.
 
 `HarfBuzzShaper.LineBreaks` and `UnicodeWordBreaker` ask them now; ICU's dictionaries still overlay Thai, Lao,
 Khmer, Myanmar, Chinese and Japanese as before. libunibreak's bindings, resolver entries and link items are gone
