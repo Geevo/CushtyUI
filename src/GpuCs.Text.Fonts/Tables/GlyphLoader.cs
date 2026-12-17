@@ -158,6 +158,12 @@ internal static class GlyphLoader
         }
 
         load.Metrics.Get(file, glyph, out short bearing, out ushort advance);
+        if (load.Variations is not null)
+        {
+            // FreeType's tt_face_get_metrics varies the advance by HVAR, for each glyph and component loaded.
+            advance = load.Variations.AdjustAdvance(file, glyph, advance);
+        }
+
         if (!load.LinearDefined)
         {
             load.LinearDefined = true;

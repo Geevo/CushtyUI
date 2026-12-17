@@ -126,39 +126,50 @@ public partial class FontTableTests
                 continue;
             }
 
-            FontVariations? variations = port.GetVariations(out FontError error);
-            int oracleError = oracle.Variations(out FreeType.Axis[] axes, out FreeType.NamedInstance[] instances);
-            differences.Compare($"{font.Name} variations (port {error}, FreeType 0x{oracleError:X2})",
-                error == FontError.None, oracleError == 0);
-            if (variations == null || oracleError != 0)
-            {
-                continue;
-            }
-
-            var portAxes = variations.Axes
-                .Select(axis => new FreeType.Axis(
-                    axis.Tag, axis.Minimum, axis.Default, axis.Maximum, axis.NameId, axis.Flags))
-                .ToArray();
-            differences.Compare<string, FreeType.Axis>($"{font.Name} axes", portAxes, axes);
-            differences.Compare($"{font.Name} named instances", variations.NamedInstances.Count, instances.Length);
-            for (int i = 0; i < Math.Min(instances.Length, variations.NamedInstances.Count); i++)
-            {
-                FontNamedInstance instance = variations.NamedInstances[i];
-                differences.Compare(
-                    $"{font.Name} instance {i} names",
-                    ((uint)instance.StyleNameId, (uint)instance.PostScriptNameId),
-                    (instances[i].StyleNameId, instances[i].PostScriptNameId));
-                differences.Compare<string, long>(
-                    $"{font.Name} instance {i} coordinates", [.. instance.Coordinates], instances[i].Coordinates);
-            }
-
-            axesCompared += axes.Length;
-            instancesCompared += instances.Length;
+            FontVariations? variations = CompareVariations(differences, font.Name, port, oracle);
+            axesCompared += variations?.Axes.Count ?? 0;
+            instancesCompared += variations?.NamedInstances.Count ?? 0;
         }
 
         Console.WriteLine($"Variations: {axesCompared} axes, {instancesCompared} named instances");
         differences.AssertNone();
         await Assert.That(axesCompared).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    /// A face's axes and named instances as the port and FreeType give them, or the same error; the port's where
+    /// both give them.
+    /// </summary>
+    private static FontVariations? CompareVariations(
+        Differences differences, string name, FontFace port, FreeType.Face oracle)
+    {
+        FontVariations? variations = port.GetVariations(out FontError error);
+        int oracleError = oracle.Variations(out FreeType.Axis[] axes, out FreeType.NamedInstance[] instances);
+        differences.Compare($"{name} variations (port {error}, FreeType 0x{oracleError:X2})",
+            error == FontError.None, oracleError == 0);
+        if (variations == null || oracleError != 0)
+        {
+            return null;
+        }
+
+        var portAxes = variations.Axes
+            .Select(axis => new FreeType.Axis(
+                axis.Tag, axis.Minimum, axis.Default, axis.Maximum, axis.NameId, axis.Flags))
+            .ToArray();
+        differences.Compare<string, FreeType.Axis>($"{name} axes", portAxes, axes);
+        differences.Compare($"{name} named instances", variations.NamedInstances.Count, instances.Length);
+        for (int i = 0; i < Math.Min(instances.Length, variations.NamedInstances.Count); i++)
+        {
+            FontNamedInstance instance = variations.NamedInstances[i];
+            differences.Compare(
+                $"{name} instance {i} names",
+                ((uint)instance.StyleNameId, (uint)instance.PostScriptNameId),
+                (instances[i].StyleNameId, instances[i].PostScriptNameId));
+            differences.Compare<string, long>(
+                $"{name} instance {i} coordinates", [.. instance.Coordinates], instances[i].Coordinates);
+        }
+
+        return variations;
     }
 
     /// <summary>
@@ -397,7 +408,7 @@ public partial class FontTableTests
     /// are set to it, compared as <see cref="OutlinesAreFreeTypes"/> compares them.
     /// </summary>
     private static void CompareVariedGlyphs(
-        Differences differences, Tally tally, string name, byte[] data, bool advances, ref int moved)
+        Differences differences, Tally tally, string name, byte[] data, ref int moved)
     {
         using FreeType.Face? oracle = FreeType.Face.Open(data, 0, out _);
         FontFace? port = FontFace.Open(data, 0, out _);
@@ -421,7 +432,7 @@ public partial class FontTableTests
             tally.Faces++;
             for (uint glyph = 0; glyph <= port.GlyphCount; glyph++)
             {
-                CompareGlyph(differences, at, port, oracle, glyph, outline, oracleOutline, advances);
+                CompareGlyph(differences, at, port, oracle, glyph, outline, oracleOutline);
                 tally.Glyphs++;
                 unvaried.LoadGlyph(glyph, unvariedOutline);
                 bool same = outline.X.SequenceEqual(unvariedOutline.X) && outline.Y.SequenceEqual(unvariedOutline.Y)
@@ -433,7 +444,7 @@ public partial class FontTableTests
 
     /// <summary>
     /// Every glyph of every variable font loads as FreeType loads it at points across the design space: the same
-    /// points, moved by gvar's deltas, and the same bearings and box. Their advances come from HVAR, not read yet.
+    /// points, moved by gvar's deltas, the same bearings and box, and the same advances, from HVAR.
     /// </summary>
     [Test]
     public async Task VariedOutlinesAreFreeTypes()
@@ -444,7 +455,7 @@ public partial class FontTableTests
         int moved = 0;
         foreach (Font font in VariableFonts.Value)
         {
-            CompareVariedGlyphs(differences, tally, font.Name, font.Data, advances: false, ref moved);
+            CompareVariedGlyphs(differences, tally, font.Name, font.Data, ref moved);
         }
 
         Console.WriteLine(
@@ -467,7 +478,7 @@ public partial class FontTableTests
         foreach (Font font in VariableFonts.Value)
         {
             byte[] data = WithoutTable(font.Data, "HVAR");
-            CompareVariedGlyphs(differences, tally, $"{font.Name} without HVAR", data, advances: true, ref moved);
+            CompareVariedGlyphs(differences, tally, $"{font.Name} without HVAR", data, ref moved);
         }
 
         Console.WriteLine(
@@ -513,5 +524,163 @@ public partial class FontTableTests
 
         await Assert.That(sum).IsEqualTo(warm);
         await Allocations.AssertNone(allocated);
+    }
+
+    /// <summary>
+    /// A copy of a variable font with one to four bytes changed in its fvar, avar, gvar or HVAR, most often near
+    /// the table's start where its counts and offsets are.
+    /// </summary>
+    private static byte[] DamageVariations(byte[] file, Random random)
+    {
+        string[] tags = ["fvar", "avar", "gvar", "HVAR"];
+        byte[] damaged = (byte[])file.Clone();
+        int changes = random.Next(1, 5);
+        for (int change = 0; change < changes; change++)
+        {
+            string tag = tags[random.Next(tags.Length)];
+            int tables = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(4));
+            for (int i = 0; i < tables; i++)
+            {
+                int entry = 12 + (16 * i);
+                if (System.Text.Encoding.ASCII.GetString(file, entry, 4) != tag)
+                {
+                    continue;
+                }
+
+                long start = BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(entry + 8));
+                long length = BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(entry + 12));
+                long within = random.Next(2) == 0 ? Math.Min(length, 64) : length;
+                long at = start + (long)(random.NextDouble() * within);
+                damaged[at] = random.Next(4) switch
+                {
+                    0 => 0,
+                    1 => 0xFF,
+                    2 => (byte)(damaged[at] ^ (1 << random.Next(8))),
+                    _ => (byte)random.Next(256),
+                };
+            }
+        }
+
+        return damaged;
+    }
+
+    /// <summary>
+    /// Variable fonts damaged in their variation tables, the same damage each run: the same axes and instances or
+    /// the same error, coordinates set or refused alike, and every glyph loaded alike at two points.
+    /// </summary>
+    [Test]
+    public async Task DamagedVariationTablesReadAsFreeTypeReadsThem()
+    {
+        Oracle.Require();
+        var differences = new Differences("damaged variation tables, the port against FreeType", shown: 40);
+        var random = new Random(31);
+        int copies = 0;
+        int glyphs = 0;
+        int refused = 0;
+        int refusedGlyphs = 0;
+        var outline = new FontGlyphOutline();
+        var oracleOutline = new OracleOutline();
+        foreach (Font font in VariableFonts.Value.Where(font => font.Name is "bahnschrift.ttf" or "SitkaVF.ttf"))
+        {
+            for (int copy = 0; copy < 300; copy++)
+            {
+                byte[] damaged = DamageVariations(font.Data, random);
+                string name = $"{font.Name} damaged {copy}";
+                using FreeType.Face? oracle = FreeType.Face.Open(damaged, 0, out int oracleError);
+                FontFace? port = FontFace.Open(damaged, 0, out FontError error);
+                differences.Compare(
+                    $"{name} opened (port {error}, FreeType {oracleError})", port != null, oracle != null);
+                if (port == null || oracle == null)
+                {
+                    continue;
+                }
+
+                copies++;
+                FontVariations? variations = CompareVariations(differences, name, port, oracle);
+                if (variations == null)
+                {
+                    refused++;
+                    continue;
+                }
+
+                foreach (int thirds in (int[])[2, -1])
+                {
+                    long[] point = new long[variations.Axes.Count];
+                    for (int axis = 0; axis < point.Length; axis++)
+                    {
+                        FontVariationAxis range = variations.Axes[axis];
+                        long span = thirds > 0 ? range.Maximum - range.Default : range.Default - range.Minimum;
+                        point[axis] = range.Default + (span * thirds / 3);
+                    }
+
+                    string at = $"{name} at ({Point(point)})";
+                    error = port.SetDesignCoordinates(point);
+                    oracleError = oracle.SetDesign(point);
+                    differences.Compare($"{at} set (port {error}, FreeType 0x{oracleError:X2})",
+                        error == FontError.None, oracleError == 0);
+                    refused += oracleError != 0 ? 1 : 0;
+                    differences.Compare(
+                        $"{at} variation flag",
+                        (port.FaceFlags & FontFaceFlags.Variation) != 0,
+                        (oracle.FaceFlags & VariationFlag) != 0);
+                    CompareCoordinates(differences, at, port, oracle, variations.Axes.Count);
+                    for (uint glyph = 0; glyph <= port.GlyphCount; glyph++)
+                    {
+                        CompareGlyph(differences, at, port, oracle, glyph, outline, oracleOutline);
+                        glyphs++;
+                        bool loaded = outline.Points > 0 || port.LoadGlyph(glyph, outline) == FontError.None;
+                        refusedGlyphs += loaded ? 0 : 1;
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine($"Damaged variation tables: {copies} copies opened, {glyphs} glyphs; refused alike "
+            + $"{refused} variations or coordinates and {refusedGlyphs} glyphs");
+        differences.AssertNone();
+        await Assert.That(copies).IsGreaterThan(100);
+    }
+
+    /// <summary>
+    /// Any variable font, mutated, opens or is refused, and set to coordinates away from its default loads every
+    /// glyph or refuses it, without an exception, a hang or memory without limit.
+    /// </summary>
+    [Test]
+    public async Task AnyVariableFileVariesOrIsRefusedWithoutAnErrorOrALongWait()
+    {
+        List<byte[]> seeds = [.. VariableFonts.Value.Take(2).Select(font => font.Data)];
+        if (seeds.Count == 0)
+        {
+            return;
+        }
+
+        var outline = new FontGlyphOutline();
+        FuzzResult result = Fuzz.Run(
+            "variable fonts",
+            input =>
+            {
+                FontFace? face = FontFace.Open(input.ToArray(), 0, out _);
+                FontVariations? variations = face?.GetVariations(out _);
+                if (face == null || variations == null)
+                {
+                    return;
+                }
+
+                long[] point = new long[variations.Axes.Count];
+                for (int axis = 0; axis < point.Length; axis++)
+                {
+                    FontVariationAxis range = variations.Axes[axis];
+                    point[axis] = range.Default + ((range.Maximum - range.Default) * 2 / 3);
+                }
+
+                face.SetDesignCoordinates(point);
+                ReadAll(face, outline);
+            },
+            seeds,
+            TimeSpan.FromSeconds(5));
+
+        Console.WriteLine($"Variable fonts fuzzed: {result.Inputs} inputs");
+        result.AssertPassed();
+        await Assert.That(result.Inputs).IsGreaterThan(50);
     }
 }

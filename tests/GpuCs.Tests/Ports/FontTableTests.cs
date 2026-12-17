@@ -487,8 +487,7 @@ public partial class FontTableTests
         FreeType.Face oracle,
         uint glyph,
         FontGlyphOutline outline,
-        OracleOutline oracleOutline,
-        bool advances = true)
+        OracleOutline oracleOutline)
     {
         FontError error = port.LoadGlyph(glyph, outline);
         int oracleError = oracle.Load(glyph);
@@ -514,20 +513,13 @@ public partial class FontTableTests
         int contours = oracle.Contours;
         var metrics = (outline.HorizontalAdvance, outline.LinearHorizontalAdvance, outline.BearingX,
             outline.BearingY, outline.Width, outline.Height);
-        var oracleMetrics = oracle.Metrics;
-        if (!advances)
-        {
-            metrics = metrics with { HorizontalAdvance = 0, LinearHorizontalAdvance = 0 };
-            oracleMetrics = oracleMetrics with { Advance = 0, LinearAdvance = 0 };
-        }
-
         bool same = outline.Points == points
             && outline.Contours == contours
             && outline.X.SequenceEqual(oracleOutline.X.AsSpan(0, points))
             && outline.Y.SequenceEqual(oracleOutline.Y.AsSpan(0, points))
             && outline.Tags.SequenceEqual(oracleOutline.Tags.AsSpan(0, points))
             && outline.ContourEnds.SequenceEqual(oracleOutline.ContourEnds.AsSpan(0, contours))
-            && metrics == oracleMetrics;
+            && metrics == oracle.Metrics;
         if (same)
         {
             differences.Same();
@@ -535,7 +527,7 @@ public partial class FontTableTests
         }
 
         differences.Compare($"{at} points, contours", (outline.Points, outline.Contours), (points, contours));
-        differences.Compare($"{at} metrics", metrics, oracleMetrics);
+        differences.Compare($"{at} metrics", metrics, oracle.Metrics);
         differences.Compare<string, long>($"{at} x", outline.X, oracleOutline.X.AsSpan(0, points));
         differences.Compare<string, long>($"{at} y", outline.Y, oracleOutline.Y.AsSpan(0, points));
         differences.Compare<string, byte>($"{at} tags", outline.Tags, oracleOutline.Tags.AsSpan(0, points));
