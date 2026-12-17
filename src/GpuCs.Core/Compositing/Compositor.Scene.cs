@@ -74,16 +74,16 @@ public sealed partial class Compositor
     }
 
     // One visual: the group its opacity opens, then a span's pieces of its lines, or its box and what's in it.
-    private void EmitVisual(Scene.Scene scene, int i, float scale, double time, ref SceneCounts counts)
+    private void EmitVisual(Scene.Scene scene, int index, float scale, double time, ref SceneCounts counts)
     {
-        ref Frame frame = ref _frame[i];
-        ref Visual visual = ref _visuals[i];
-        CloseBefore(scene, i);
+        ref Frame frame = ref _frame[index];
+        ref Visual visual = ref _visuals[index];
+        CloseBefore(scene, index);
         // An element with an opacity of its own is drawn with what is under it as one group, faded once (CSS's
         // opacity): its fill doesn't show through its text, nor one child through another.
         if (visual.BaseOpacity < 1 && frame.Opacity > 0)
         {
-            BeginGroup(scene, i);
+            BeginGroup(scene, index);
         }
 
         // A loop keeps frames coming while it shows. A sweep's light rests outside its block between crossings,
@@ -116,7 +116,7 @@ public sealed partial class Compositor
 
         if (visual.ScrollbarSize > 0 && visual.Scrollable)
         {
-            PushBar(i);
+            PushBar(index);
         }
 
         if (looping)
@@ -134,7 +134,7 @@ public sealed partial class Compositor
 
         float width = MathF.Max(0, frame.Rect.Width);
         float height = MathF.Max(0, frame.Rect.Height);
-        EmitBox(scene, i, ref visual, ref frame, width, height, opacity, time);
+        EmitBox(scene, index, ref visual, ref frame, width, height, opacity, time);
         EmitPictures(scene, ref visual, ref frame, width > 0 && height > 0, opacity, scale, time, ref counts);
 
         counts.Glyphs += EmitText(scene, ref visual, ref frame, opacity, scale, time);
@@ -172,7 +172,7 @@ public sealed partial class Compositor
     // An element's box: a liquid group's shape, its shadow, then glass, a gradient or a fill with its border, and a
     // ring's arc over its track.
     private void EmitBox(
-        Scene.Scene scene, int i, ref Visual visual, ref Frame frame, float width, float height, float opacity,
+        Scene.Scene scene, int index, ref Visual visual, ref Frame frame, float width, float height, float opacity,
         double time)
     {
         ref Channels tracks = ref _tracks[visual.TrackSlot];
@@ -180,7 +180,7 @@ public sealed partial class Compositor
         // A liquid group draws its members' boxes as one shape; members then draw only their contents.
         if (extra.LiquidBlend > 0)
         {
-            EmitLiquid(scene, i, ref extra, ref frame, time);
+            EmitLiquid(scene, index, ref extra, ref frame, time);
             return;
         }
 

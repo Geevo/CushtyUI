@@ -52,47 +52,7 @@ internal static class MarkdownStreaming
 
             if (character is '*' or '_' or '~')
             {
-                int run = Run(text, at);
-                char before = at > 0 ? text[at - 1] : ' ';
-                char after = at + run < text.Length ? text[at + run] : ' ';
-                bool left = !char.IsWhiteSpace(after)
-                    && (!IsPunct(after) || char.IsWhiteSpace(before) || IsPunct(before));
-                bool right = !char.IsWhiteSpace(before)
-                    && (!IsPunct(before) || char.IsWhiteSpace(after) || IsPunct(after));
-                bool canOpen = character == '_' ? left && (!right || IsPunct(before)) : left;
-                bool canClose = character == '_' ? right && (!left || IsPunct(after)) : right;
-                int remaining = run;
-                while (canClose && remaining > 0)
-                {
-                    int match = openers.FindLastIndex(opener => opener.Mark == character);
-                    if (match < 0)
-                    {
-                        break;
-                    }
-
-                    openers.RemoveRange(match + 1, openers.Count - match - 1);
-                    int used = Math.Min(openers[match].Length, remaining);
-                    remaining -= used;
-                    if (openers[match].Length == used)
-                    {
-                        openers.RemoveAt(match);
-                    }
-                    else
-                    {
-                        openers[match] = (character, openers[match].Length - used);
-                    }
-                }
-
-                if (remaining > 0 && canOpen)
-                {
-                    openers.Add((character, remaining));
-                }
-                else if (remaining > 0 && at + run == text.Length)
-                {
-                    cutAt = at;
-                }
-
-                at += run;
+                at = EmphasisRun(text, at, openers, ref cutAt);
                 continue;
             }
 
@@ -140,6 +100,55 @@ internal static class MarkdownStreaming
         // A closer goes against the text it closes: after a space it would close nothing.
         string trimmed = kept.TrimEnd();
         return trimmed.Length <= block ? kept : trimmed + closers;
+    }
+
+    // A run of '*', '_' or '~' by CommonMark's flanking rules: what it closes of the openers, what it opens, and a run
+    // at the very end that does neither held back. Returns where reading goes on.
+    private static int EmphasisRun(
+        ReadOnlySpan<char> text, int at, List<(char Mark, int Length)> openers, ref int cutAt)
+    {
+        char character = text[at];
+        int run = Run(text, at);
+        char before = at > 0 ? text[at - 1] : ' ';
+        char after = at + run < text.Length ? text[at + run] : ' ';
+        bool left = !char.IsWhiteSpace(after)
+            && (!IsPunct(after) || char.IsWhiteSpace(before) || IsPunct(before));
+        bool right = !char.IsWhiteSpace(before)
+            && (!IsPunct(before) || char.IsWhiteSpace(after) || IsPunct(after));
+        bool canOpen = character == '_' ? left && (!right || IsPunct(before)) : left;
+        bool canClose = character == '_' ? right && (!left || IsPunct(after)) : right;
+        int remaining = run;
+        while (canClose && remaining > 0)
+        {
+            int match = openers.FindLastIndex(opener => opener.Mark == character);
+            if (match < 0)
+            {
+                break;
+            }
+
+            openers.RemoveRange(match + 1, openers.Count - match - 1);
+            int used = Math.Min(openers[match].Length, remaining);
+            remaining -= used;
+            if (openers[match].Length == used)
+            {
+                openers.RemoveAt(match);
+            }
+            else
+            {
+                openers[match] = (character, openers[match].Length - used);
+            }
+        }
+
+        if (remaining > 0 && canOpen)
+        {
+            openers.Add((character, remaining));
+        }
+        else if (remaining > 0 && at + run == text.Length)
+        {
+            cutAt = at;
+        }
+
+        return at + run;
     }
 
     // Where the last block starts, and its text past any list, heading or quote mark: after the last blank line, or

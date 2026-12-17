@@ -28,10 +28,19 @@ public sealed partial class Compositor
                 SetProperty(command, time);
                 break;
             case CommandKind.SetViewport:
-                SetViewport(in command);
+                ViewportPixelWidth = (int)command.Value.X;
+                ViewportPixelHeight = (int)command.Value.Y;
+                Scale = command.Value.Z;
+                Inset = (int)command.Value.W;
                 break;
             case CommandKind.SetOrder:
-                SetOrder(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int orderIndex)
+                    && _visuals[orderIndex].Order != (int)command.Value.X)
+                {
+                    _visuals[orderIndex].Order = (int)command.Value.X;
+                    _orderDirty = true;
+                }
+
                 break;
             case CommandKind.SetBackground:
                 SetWindowColor(0, command);
@@ -46,25 +55,63 @@ public sealed partial class Compositor
                 SetFrameActive(command.Value.X != 0, time);
                 break;
             case CommandKind.SetWindowHidden:
-                SetHidden(command.Value.X != 0);
+                _hidden = command.Value.X != 0;
+                if (!_hidden)
+                {
+                    NeedsRedraw = true;
+                }
+
                 break;
             case CommandKind.SetChromeColor:
-                SetWindowColor(1 + command.VisualId, command);
-                break;
+                {
+                    SetWindowColor(1 + command.VisualId, command);
+                    break;
+                }
             case CommandKind.SetClip:
-                SetClip(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int clippedIndex))
+                {
+                    _visuals[clippedIndex].ClipId = (int)command.Value.X;
+                    _visuals[clippedIndex].Unclipped = command.Value.Y != 0;
+                    _visuals[clippedIndex].PassThrough = command.Value.Z != 0;
+                    _visuals[clippedIndex].NoHit = command.Value.W != 0;
+                    _clipsDirty = true;
+                }
+
                 break;
             case CommandKind.SetScrollFollow:
-                SetScrollFollow(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int followIndex))
+                {
+                    _visuals[followIndex].ScrollXId = (int)command.Value.X;
+                    _visuals[followIndex].ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
+                    _visuals[followIndex].ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
+                    _clipsDirty = true;
+                    NeedsRedraw = true;
+                }
+
                 break;
             case CommandKind.SetText:
-                SetText(in command, time);
+                if (_indexById.TryGetValue(command.VisualId, out int textIndex))
+                {
+                    BeginText(
+                        ref _visuals[textIndex], (int)command.Value.X, (int)command.Value.Y, command.Value.Z, time);
+                    _visuals[textIndex].ClipText = command.Value.W != 0;
+                }
+
                 break;
             case CommandKind.SetImage:
-                SetImage(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int imageIndex))
+                {
+                    _visuals[imageIndex].ImageId = (int)command.Value.X;
+                    _visuals[imageIndex].ImageFit = (ImageFit)(int)command.Value.Y;
+                }
+
                 break;
             case CommandKind.SetPath:
-                SetPath(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int pathIndex))
+                {
+                    _visuals[pathIndex].PathId = (int)command.Value.X;
+                }
+
                 break;
             case CommandKind.SetCaret:
                 SetCaret(in command, time);
@@ -78,10 +125,28 @@ public sealed partial class Compositor
                 AddDecoration(in command);
                 break;
             case CommandKind.TextGlyph:
-                AddGlyph(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int glyphIndex))
+                {
+                    ref Visual glyphVisual = ref _visuals[glyphIndex];
+                    if (glyphVisual.GlyphFill < glyphVisual.GlyphCount)
+                    {
+                        _glyphs[glyphVisual.GlyphStart + glyphVisual.GlyphFill++] = new GlyphRef
+                        {
+                            Glyph = (uint)command.Value.X,
+                            X = command.Value.Y,
+                            Y = command.Value.Z,
+                            Ink = (uint)command.Value.W,
+                        };
+                    }
+                }
+
                 break;
             case CommandKind.SetRects:
-                SetRects(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int rectsIndex))
+                {
+                    BeginRects(ref _visuals[rectsIndex], (int)command.Value.X);
+                }
+
                 break;
             case CommandKind.BoxRect:
             case CommandKind.LineRect:
@@ -97,19 +162,53 @@ public sealed partial class Compositor
                 SetScrollExtent(in command, time);
                 break;
             case CommandKind.SetScrollRange:
-                SetScrollRange(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int rangeIndex))
+                {
+                    _visuals[rangeIndex].ScrollOrigin = command.Value.X;
+                    _visuals[rangeIndex].ScrollDocument = command.Value.Y;
+                }
+
                 break;
             case CommandKind.ScrollIntoView or CommandKind.ScrollIntoViewCentred:
-                ScrollIntoView(in command, time);
+                if (_indexById.TryGetValue(command.VisualId, out int revealIndex))
+                {
+                    bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
+                    _visuals[revealIndex].Live = true;
+                    Reveal(ref _visuals[revealIndex], command.Value, time, centred);
+                }
+
                 break;
             case CommandKind.ScrollBy:
-                ScrollBy(in command, time);
+                if (_indexById.TryGetValue(command.VisualId, out int scrollByIndex))
+                {
+                    _visuals[scrollByIndex].Live = true;
+                    if (command.Value.Z != 0)
+                    {
+                        ScrollWithin(scrollByIndex, command.Value.X, command.Value.Y, time);
+                    }
+                    else
+                    {
+                        ScrollChain(scrollByIndex, command.Value.X, command.Value.Y, time);
+                    }
+                }
+
                 break;
             case CommandKind.ScrollTo:
-                ScrollTo(in command, time);
+                if (_indexById.TryGetValue(command.VisualId, out int scrollToIndex))
+                {
+                    _visuals[scrollToIndex].Live = true;
+                    ScrollTo(ref _visuals[scrollToIndex], command.Value, time);
+                }
+
                 break;
             case CommandKind.BoundsShift:
-                ShiftBounds(in command);
+                if (_indexById.TryGetValue(command.VisualId, out int carriedIndex))
+                {
+                    ref Channels carried = ref _tracks[_visuals[carriedIndex].TrackSlot];
+                    carried[X].Shift(command.Value.X);
+                    carried[Y].Shift(command.Value.Y);
+                }
+
                 break;
             case CommandKind.BoundsFollow:
                 FollowBounds(in command);
@@ -128,179 +227,6 @@ public sealed partial class Compositor
                 or VisualProperty.GradientColor;
         _needsRedraw = true;
         _frameStale |= !colourOnly;
-    }
-
-    // The window's size in device pixels, its scale, and the inset of a frame it draws itself.
-    private void SetViewport(in CompositorCommand command)
-    {
-        ViewportPixelWidth = (int)command.Value.X;
-        ViewportPixelHeight = (int)command.Value.Y;
-        Scale = command.Value.Z;
-        Inset = (int)command.Value.W;
-    }
-
-    // Where a visual paints among those beside it.
-    private void SetOrder(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index) && _visuals[index].Order != (int)command.Value.X)
-        {
-            _visuals[index].Order = (int)command.Value.X;
-            _orderDirty = true;
-        }
-    }
-
-    // Minimised or hidden, nothing is drawn; shown again, it is redrawn.
-    private void SetHidden(bool hidden)
-    {
-        _hidden = hidden;
-        if (!_hidden)
-        {
-            NeedsRedraw = true;
-        }
-    }
-
-    // What clips a visual, and whether it is drawn past that, passes its clip on unchanged, or is hit.
-    private void SetClip(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            ref Visual visual = ref _visuals[index];
-            visual.ClipId = (int)command.Value.X;
-            visual.Unclipped = command.Value.Y != 0;
-            visual.PassThrough = command.Value.Z != 0;
-            visual.NoHit = command.Value.W != 0;
-            _clipsDirty = true;
-        }
-    }
-
-    // The scroller a visual follows rather than its parent's, how, and within what.
-    private void SetScrollFollow(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            ref Visual visual = ref _visuals[index];
-            visual.ScrollXId = (int)command.Value.X;
-            visual.ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
-            visual.ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
-            _clipsDirty = true;
-            NeedsRedraw = true;
-        }
-    }
-
-    // A visual's text begins: its glyphs follow, one command each (AddGlyph).
-    private void SetText(in CompositorCommand command, double time)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            BeginText(ref _visuals[index], (int)command.Value.X, (int)command.Value.Y, command.Value.Z, time);
-            _visuals[index].ClipText = command.Value.W != 0;
-        }
-    }
-
-    private void SetImage(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            _visuals[index].ImageId = (int)command.Value.X;
-            _visuals[index].ImageFit = (ImageFit)(int)command.Value.Y;
-        }
-    }
-
-    private void SetPath(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            _visuals[index].PathId = (int)command.Value.X;
-        }
-    }
-
-    // A glyph of the text SetText began, as long as there is room for the count it gave.
-    private void AddGlyph(in CompositorCommand command)
-    {
-        if (!_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            return;
-        }
-
-        ref Visual visual = ref _visuals[index];
-        if (visual.GlyphFill < visual.GlyphCount)
-        {
-            _glyphs[visual.GlyphStart + visual.GlyphFill++] = new GlyphRef
-            {
-                Glyph = (uint)command.Value.X,
-                X = command.Value.Y,
-                Y = command.Value.Z,
-                Ink = (uint)command.Value.W,
-            };
-        }
-    }
-
-    // A visual's rectangles begin: its marks, a span's pieces or a plot's points follow, one command each (AddRect).
-    private void SetRects(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            BeginRects(ref _visuals[index], (int)command.Value.X);
-        }
-    }
-
-    // Where a long document's scroll offset starts, and how far it goes: the part laid out is less than the whole.
-    private void SetScrollRange(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            _visuals[index].ScrollOrigin = command.Value.X;
-            _visuals[index].ScrollDocument = command.Value.Y;
-        }
-    }
-
-    private void ScrollIntoView(in CompositorCommand command, double time)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
-            _visuals[index].Live = true;
-            Reveal(ref _visuals[index], command.Value, time, centred);
-        }
-    }
-
-    // Scrolled by a step: within this scroller only, or passed on to the one around it at its end.
-    private void ScrollBy(in CompositorCommand command, double time)
-    {
-        if (!_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            return;
-        }
-
-        _visuals[index].Live = true;
-        if (command.Value.Z != 0)
-        {
-            ScrollWithin(index, command.Value.X, command.Value.Y, time);
-        }
-        else
-        {
-            ScrollChain(index, command.Value.X, command.Value.Y, time);
-        }
-    }
-
-    private void ScrollTo(in CompositorCommand command, double time)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            _visuals[index].Live = true;
-            ScrollTo(ref _visuals[index], command.Value, time);
-        }
-    }
-
-    // Where a visual is moves by so much, and its springs with it: what it was doing goes on from there.
-    private void ShiftBounds(in CompositorCommand command)
-    {
-        if (_indexById.TryGetValue(command.VisualId, out int index))
-        {
-            ref Channels carried = ref _tracks[_visuals[index].TrackSlot];
-            carried[X].Shift(command.Value.X);
-            carried[Y].Shift(command.Value.Y);
-        }
     }
 
     // A visual that turns, pulses or sweeps for as long as it's there.

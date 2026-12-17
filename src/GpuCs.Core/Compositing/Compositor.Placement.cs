@@ -284,9 +284,9 @@ public sealed partial class Compositor
 
     // The visual's frame: where it is, its fade, its clip and transform, and whether it shows. Whether its transform
     // loops with the clock.
-    private bool Place(int i, ref Visual visual, ref Placement placement, double time)
+    private bool Place(int index, ref Visual visual, ref Placement placement, double time)
     {
-        ref Frame frame = ref _frame[i];
+        ref Frame frame = ref _frame[index];
         frame.Opacity = visual.BaseOpacity * placement.Alpha;
         // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
         frame.ChildAlpha = frame.Opacity;
