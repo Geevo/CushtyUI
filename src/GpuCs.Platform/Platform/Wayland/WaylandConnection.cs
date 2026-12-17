@@ -369,8 +369,8 @@ internal static unsafe partial class WaylandConnection
                 return false;
             }
 
-            int wait = until == long.MaxValue ? -1 : (int)Math.Ceiling((until - now) / (double)TicksPerMs);
-            Read(Math.Max(0, wait));
+            int wait = until == long.MaxValue ? -1 : Math.Max(0, (int)Math.Ceiling((until - now) / (double)TicksPerMs));
+            Read(wait);
         }
     }
 
