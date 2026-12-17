@@ -246,7 +246,7 @@ internal static partial class Oracle
         public readonly record struct CharacterMap(ushort Platform, ushort Encoding, int Format, uint Kind);
 
         /// <summary>A FreeType face opened from a copy of a file, which it keeps until it is disposed.</summary>
-        public sealed class Face : IDisposable
+        public sealed partial class Face : IDisposable
         {
             private readonly nint _library;
             private readonly byte* _file;

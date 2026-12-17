@@ -1431,7 +1431,7 @@ internal sealed class BitmapStrikes
             return FontError.InvalidArgument;
         }
 
-        if (!ImageCodec.TryReadPngSize(pngData, out long pngWidth, out long pngHeight))
+        if (!ImageCodec.TryReadPngHeader(pngData, out long pngWidth, out long pngHeight))
         {
             return FontError.InvalidFileFormat;
         }

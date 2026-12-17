@@ -122,6 +122,15 @@ public static class ImageCodec
     }
 
     /// <summary>
+    /// Validates a PNG's signature, IHDR (with CRC) and pre-IDAT chunks, returning its dimensions without
+    /// decompressing image data or allocating.
+    /// </summary>
+    public static bool TryReadPngHeader(ReadOnlySpan<byte> data, out long width, out long height)
+    {
+        return PngDecoder.TryReadHeader(data, out width, out height);
+    }
+
+    /// <summary>
     /// Decodes a PNG from <paramref name="data"/> into <paramref name="rgba"/>, growing the buffer only when it is
     /// too small so repeated decodes allocate nothing. Straight-alpha RGBA, 8 bits a channel, rows top to bottom.
     /// </summary>
