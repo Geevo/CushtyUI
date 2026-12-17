@@ -513,7 +513,9 @@ public class RichEditorTests
             host.Settle();
         }
 
-        for (int i = 0; i < 30; i++)
+        // Rows come into view and go, and the text layouts they leave are taken by others: each grows to what it has
+        // held, which is over by about 110 rounds.
+        for (int i = 0; i < 150; i++)
         {
             Round();
         }
