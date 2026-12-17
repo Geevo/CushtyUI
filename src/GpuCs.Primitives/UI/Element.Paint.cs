@@ -1,0 +1,417 @@
+using System.Numerics;
+
+namespace GpuCs.UI;
+
+// How an element looks: its fill, border, corners, opacity, shadow, glass, gradients and stripes, its look while
+// hovered, pressed or dragged over, and a ring's arc.
+public readonly partial struct Element<TMsg> where TMsg : struct
+{
+    public Element<TMsg> Fill(ColorF color)
+    {
+        if (_ui.Controls[Desc.Control].KeepsSelection)
+        {
+            ControlPart.HeldFill = color;
+            ControlPart.HasHeldFill = true;
+            return this;
+        }
+
+        Desc.Paint.Fill = color;
+        return this;
+    }
+
+    public Element<TMsg> Radius(float radius)
+    {
+        Desc.Paint.Radius = radius;
+        return this;
+    }
+
+    public Element<TMsg> Border(float width, ColorF color)
+    {
+        Desc.Paint.BorderWidth = width;
+        Desc.Paint.BorderColor = color;
+        Desc.Paint.BorderSides = default;
+        return this;
+    }
+
+    /// <summary>
+    /// A border with its own width on each side, in one colour, as CSS's border-top and the rest: zero leaves a side
+    /// out. <c>Border(new Edges(0, 0, 0, 1), color)</c> is a line along the bottom. The widths animate together.
+    /// </summary>
+    public Element<TMsg> Border(Edges widths, ColorF color)
+    {
+        ref PaintStyle paint = ref Desc.Paint;
+        paint.BorderWidth = Widest(widths);
+        paint.BorderColor = color;
+        paint.BorderSides = SidesOf(widths);
+        return this;
+    }
+
+    // The widest side, which the border's width is, and each side's share of it (top, right, bottom, left); all
+    // zero when every side is the same.
+    private static float Widest(Edges widths) =>
+        MathF.Max(0, MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom)));
+
+    private static Vector4 SidesOf(Edges widths)
+    {
+        float max = Widest(widths);
+        if (max <= 0)
+        {
+            return default;
+        }
+
+        var sides = new Vector4(
+            MathF.Max(0, widths.Top) / max,
+            MathF.Max(0, widths.Right) / max,
+            MathF.Max(0, widths.Bottom) / max,
+            MathF.Max(0, widths.Left) / max);
+        return sides == Vector4.One ? default : sides;
+    }
+
+    /// <summary>The border an <see cref="Outline"/> holds, its widths and colour.</summary>
+    public Element<TMsg> Border(Outline outline) => Border(outline.Widths, outline.Color);
+
+    /// <summary>The border's line: solid (the default), dashed or dotted.</summary>
+    public Element<TMsg> BorderLine(BorderLine line)
+    {
+        Desc.Paint.BorderLine = line;
+        return this;
+    }
+
+    public Element<TMsg> Opacity(float opacity)
+    {
+        Desc.Paint.Opacity = opacity;
+        return this;
+    }
+
+    /// <summary>
+    /// Shows this element only while the pointer is over the row it belongs to (the nearest element above it with a
+    /// hover fill, a click, a drag or a double click), or the focus is inside that row: the actions on a chat message
+    /// or a mail row, the line down a sidebar's edge. It fades in and out, stays in the accessibility tree and can
+    /// still be reached with Tab.
+    /// </summary>
+    public Element<TMsg> ShowOnHover()
+    {
+        Desc.Paint.ShowOnHover = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Hides this element while the pointer is over its row or the focus is inside it, the other way round from
+    /// <see cref="ShowOnHover"/>: a row's time that its actions take the place of. It fades as they do.
+    /// </summary>
+    public Element<TMsg> HideOnHover()
+    {
+        Desc.Paint.HideOnHover = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Takes its hover and press from the nearest element above it that reacts to them (a button, a clickable row):
+    /// its <see cref="HoverFill"/> and <see cref="PressedFill"/> show while that one is hovered or pressed, and the
+    /// pointer over it is over that one. For a part of a control that changes with it, such as the circle inside a
+    /// caption button that is smaller than the button's box.
+    /// </summary>
+    public Element<TMsg> SharesHover()
+    {
+        Desc.Paint.SharesHover = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Hover and press feedback on this element changes in one frame, not on gpu-cs's feedback curves.
+    /// </summary>
+    public Element<TMsg> InstantFeedback()
+    {
+        Desc.Paint.Feedback = FeedbackMotion.Instant;
+        return this;
+    }
+
+    public Element<TMsg> HoverFill(ColorF color)
+    {
+        if (_ui.Controls[Desc.Control].KeepsSelection)
+        {
+            ControlPart.HeldHoverFill = color;
+            ControlPart.HasHeldHoverFill = true;
+            return this;
+        }
+
+        Desc.Paint.HoverFill = color;
+        Desc.Paint.HasHoverFill = true;
+        return this;
+    }
+
+    public Element<TMsg> PressedFill(ColorF color)
+    {
+        Desc.Paint.PressedFill = color;
+        Desc.Paint.HasPressedFill = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The text's colour while the pointer is over the element, as CSS's <c>:hover { color }</c>: a muted icon
+    /// button that comes up to the text's colour, a link that darkens. Drawn by the compositor, with no render. A
+    /// part of a row that changes with the row takes <see cref="SharesHover"/> too.
+    /// </summary>
+    public Element<TMsg> HoverTextColor(ColorF color)
+    {
+        ExtrasPart.HoverTextColor = color;
+        Desc.Paint.HasHoverTextColor = true;
+        // An icon button's label and icon change with the button, the pointer over either being over it.
+        foreach (int part in (ReadOnlySpan<int>)[_ui.Scopes[Desc.Scope].TextTo, _ui.Scopes[Desc.Scope].IconTo])
+        {
+            if (part != 0)
+            {
+                ref ElementDesc<TMsg> shares = ref _ui.Items[part - 1];
+                _ui.Extras.Of(ref shares.Extras, ref shares.Parts).HoverTextColor = color;
+                shares.Paint.HasHoverTextColor = true;
+                shares.Paint.SharesHover = true;
+            }
+        }
+
+        return this;
+    }
+
+    /// <summary>The text's colour while the element is pressed, in place of <see cref="HoverTextColor"/>.</summary>
+    public Element<TMsg> PressedTextColor(ColorF color)
+    {
+        ExtrasPart.PressedTextColor = color;
+        Desc.Paint.HasPressedTextColor = true;
+        foreach (int part in (ReadOnlySpan<int>)[_ui.Scopes[Desc.Scope].TextTo, _ui.Scopes[Desc.Scope].IconTo])
+        {
+            if (part != 0)
+            {
+                ref ElementDesc<TMsg> shares = ref _ui.Items[part - 1];
+                _ui.Extras.Of(ref shares.Extras, ref shares.Parts).PressedTextColor = color;
+                shares.Paint.HasPressedTextColor = true;
+                shares.Paint.SharesHover = true;
+            }
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// The border's colour while the pointer is over the element, at the width <see cref="Border(float, ColorF)"/>
+    /// gave: a field or card whose edge comes up on hover. The focus ring still wins while it has the focus.
+    /// </summary>
+    public Element<TMsg> HoverBorder(ColorF color) => HoverBorder(-1, color);
+
+    /// <summary>The border while the pointer is over the element, its width and colour.</summary>
+    public Element<TMsg> HoverBorder(float width, ColorF color)
+    {
+        ExtrasPart.HoverBorderColor = color;
+        ExtrasPart.HoverBorderWidth = width;
+        Desc.Paint.HasHoverBorder = true;
+        Desc.Paint.HasHoverBorderSides = false;
+        return this;
+    }
+
+    /// <summary>
+    /// The fill while a drag inside the app is over this drop target (<see cref="OnDrop"/>), in place of working out
+    /// <c>ui.IsDragOver(drop)</c> in the render: the target under the drag lights up and the one it left goes back.
+    /// Give it only while the drag is one the target takes, <c>.DragOverFill(takesFiles ? lit : null)</c>.
+    /// </summary>
+    public Element<TMsg> DragOverFill(ColorF color)
+    {
+        ExtrasPart.DragOverFill = color;
+        Desc.Paint.HasDragOverFill = true;
+        return this;
+    }
+
+    /// <summary>The border's colour while a drag is over this drop target, at the width it has.</summary>
+    public Element<TMsg> DragOverBorder(ColorF color) => DragOverBorder(-1, color);
+
+    /// <summary>
+    /// The border while a drag is over this drop target, as an <see cref="Outline"/>: <c>(2, t.Accent)</c>.
+    /// </summary>
+    public Element<TMsg> DragOverBorder(Outline outline)
+    {
+        DragOverBorder(Widest(outline.Widths), outline.Color);
+        ExtrasPart.DragOverBorderSides = SidesOf(outline.Widths);
+        Desc.Paint.HasDragOverBorderSides = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The border while the pointer is over the element, as an <see cref="Outline"/>: each side at its own width,
+    /// <c>(new Edges(0, 0, 0, 2), t.Accent)</c> a line along the bottom.
+    /// </summary>
+    public Element<TMsg> HoverBorder(Outline outline)
+    {
+        HoverBorder(Widest(outline.Widths), outline.Color);
+        ExtrasPart.HoverBorderSides = SidesOf(outline.Widths);
+        Desc.Paint.HasHoverBorderSides = true;
+        return this;
+    }
+
+    /// <summary>The border while a drag is over this drop target, its width and colour.</summary>
+    public Element<TMsg> DragOverBorder(float width, ColorF color)
+    {
+        ExtrasPart.DragOverBorderColor = color;
+        ExtrasPart.DragOverBorderWidth = width;
+        Desc.Paint.HasDragOverBorder = true;
+        Desc.Paint.HasDragOverBorderSides = false;
+        return this;
+    }
+
+    /// <summary>
+    /// A drop shadow (CSS box-shadow): offset, blur radius and colour in logical px, and a spread that grows the shape.
+    /// It follows the corner radius, animates with the element's spring, and isn't drawn under the element.
+    /// </summary>
+    public Element<TMsg> Shadow(float offsetX, float offsetY, float blur, ColorF color, float spread = 0)
+    {
+        Desc.Paint.Shadow = new BoxShadow(offsetX, offsetY, blur, color, spread);
+        return this;
+    }
+
+    public Element<TMsg> Shadow(in BoxShadow shadow)
+    {
+        Desc.Paint.Shadow = shadow;
+        return this;
+    }
+
+    /// <summary>
+    /// The look of something picked up, for what a <c>DragPreview</c> holds: a little larger, edged in the accent,
+    /// on a soft shadow. Flat: tilting makes edges and text jagged.
+    /// </summary>
+    public Element<TMsg> Lifted()
+    {
+        Theme theme = _ui.Theme;
+        return Scale(1.03f).Border(1, theme.Accent.WithAlpha(0.45f))
+            .Shadow(0, 14, 30, new ColorF(0, 0, 0, theme.IsDark ? 0.5f : 0.16f));
+    }
+
+    /// <summary>
+    /// Makes the element a liquid group: its children's boxes (the first
+    /// <see cref="Compositing.Compositor.MaxLiquidShapes"/>) are drawn as one shape. Where two come within
+    /// <paramref name="blend"/> logical px of each other they grow a neck and run together, and they come apart the
+    /// same way as they move away; each keeps its own springs. The shape is filled with the children's fills, shading
+    /// from one to the next across a neck, or drawn as glass when the group has <c>Glass()</c> (then the children's
+    /// fills are its tint). The group draws no box of its own, and the children's shadows and borders are not drawn;
+    /// their contents are, over the shape.
+    /// </summary>
+    public Element<TMsg> Liquid(float blend = 24)
+    {
+        Desc.Paint.LiquidBlend = MathF.Max(0.01f, blend);
+        return this;
+    }
+
+    /// <summary>
+    /// Draws the element as glass in the theme's look (<see cref="Theme.Glass"/>): what is behind it shows through,
+    /// blurred and bent at the edge. Its fill is the tint (a later <c>Fill</c> or <c>HoverFill</c> changes it), and
+    /// the theme's glass shadow applies unless the element sets one. With reduced transparency it is the theme's
+    /// solid surface instead.
+    /// </summary>
+    public Element<TMsg> Glass() => Glass(_ui.Theme.Glass);
+
+    /// <summary>
+    /// On a <see cref="Ui{TMsg}.Segmented"/> control: fills the sliding active pill with <see cref="Theme.AccentFill"/>
+    /// and its label with <see cref="Theme.OnAccent"/> instead of the neutral surface pill.
+    /// </summary>
+    public Element<TMsg> Accent(bool accent = true)
+    {
+        ControlPart.AccentPill = accent;
+        return this;
+    }
+
+    /// <summary>Draws the element as glass with its own look (see <see cref="Glass()"/>).</summary>
+    public Element<TMsg> Glass(in GlassStyle style)
+    {
+        if (_ui.ReducedTransparency)
+        {
+            Desc.Paint.Fill = _ui.Theme.Surface;
+            Desc.Paint.IsGlass = false;
+        }
+        else
+        {
+            Desc.Paint.Fill = style.Tint;
+            Desc.Paint.IsGlass = true;
+            ExtrasPart.Glass = style;
+            ExtrasPart.GlassText = _ui.Theme.Text;
+        }
+
+        if (Desc.Paint.Shadow.IsNone)
+        {
+            Desc.Paint.Shadow = style.Shadow;
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Draws a circular arc along the inside of the element's largest centred square over a round track border.
+    /// </summary>
+    public Element<TMsg> RingArc(
+        ColorF start, ColorF end, float angleDegrees, float thickness, ColorF track, float radius)
+    {
+        Desc.Paint.Radius = radius;
+        Desc.Paint.BorderWidth = thickness;
+        Desc.Paint.BorderColor = track;
+        Desc.Paint.Fill = start;
+        Desc.Paint.Gradient = GradientKind.Ring;
+        Desc.Paint.GradientTo = end;
+        Desc.Paint.GradientAngle = angleDegrees;
+        Desc.Paint.StripeWidth = thickness;
+        return this;
+    }
+
+    /// <summary>
+    /// Fills with a linear gradient from <paramref name="from"/> to <paramref name="to"/>. The angle is in degrees as
+    /// in CSS: 0 runs bottom to top, 90 left to right, 180 (the default) top to bottom; the ends reach the corners.
+    /// </summary>
+    public Element<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)
+    {
+        Desc.Paint.Fill = from;
+        Desc.Paint.Gradient = GradientKind.Linear;
+        Desc.Paint.GradientTo = to;
+        Desc.Paint.GradientAngle = angleDegrees;
+        return this;
+    }
+
+    /// <summary>Fills with a gradient or stripes: <c>.Gradient(GradientFill.Linear(from, to, 90))</c>.</summary>
+    public Element<TMsg> Gradient(GradientFill gradient)
+    {
+        Desc.Paint.Fill = gradient.From;
+        Desc.Paint.Gradient = gradient.Kind;
+        Desc.Paint.GradientTo = gradient.To;
+        Desc.Paint.GradientAngle = gradient.Angle;
+        Desc.Paint.StripeWidth = gradient.Width;
+        return this;
+    }
+
+    /// <summary>
+    /// Fills with a radial gradient from <paramref name="inner"/> at the centre to <paramref name="outer"/> at the
+    /// corners, or at the edges when <paramref name="toEdges"/> (a glow on a round element then fades out with no rim).
+    /// </summary>
+    public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, bool toEdges = false)
+    {
+        Desc.Paint.Fill = inner;
+        Desc.Paint.Gradient = toEdges ? GradientKind.RadialToEdges : GradientKind.Radial;
+        Desc.Paint.GradientTo = outer;
+        Desc.Paint.GradientAngle = 0;
+        return this;
+    }
+
+    /// <summary>
+    /// Fills with stripes: bands <paramref name="width"/> px wide, <paramref name="first"/> then
+    /// <paramref name="second"/> in turn, counted from the start edge along the angle (as in
+    /// <see cref="LinearGradient"/>: 180, the default, runs top to bottom, so the bands lie across). A CSS
+    /// repeating-linear-gradient with hard stops, as a diff's deleted-line bar is drawn.
+    /// </summary>
+    public Element<TMsg> Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180)
+    {
+        Desc.Paint.Fill = first;
+        Desc.Paint.Gradient = GradientKind.Stripes;
+        Desc.Paint.GradientTo = second;
+        Desc.Paint.GradientAngle = angleDegrees;
+        Desc.Paint.StripeWidth = width;
+        return this;
+    }
+
+    /// <summary>Clips descendants to this element's bounds.</summary>
+    public Element<TMsg> Clip()
+    {
+        Desc.Layout.Clip = true;
+        return this;
+    }
+}
