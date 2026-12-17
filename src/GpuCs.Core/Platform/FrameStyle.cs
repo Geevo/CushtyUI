@@ -157,8 +157,108 @@ public sealed class FrameStyle
     /// elsewhere, or as GPUCS_FRAME_STYLE (breeze, adwaita, windows) says.</summary>
     public static FrameStyle Current => s_current ??= Detect(
         Environment.GetEnvironmentVariable("GPUCS_FRAME_STYLE") ?? (OperatingSystem.IsWindows() ? "windows" : null),
-        Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+        Desktop());
     private static FrameStyle? s_current;
+
+    // The desktop as the session says it (XDG_CURRENT_DESKTOP, else XDG_SESSION_DESKTOP). An app started outside the
+    // session's environment (over ssh, from a service) has neither: then the window manager this user runs says.
+    private static string? Desktop()
+    {
+        string? desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
+        if (string.IsNullOrEmpty(desktop))
+        {
+            desktop = Environment.GetEnvironmentVariable("XDG_SESSION_DESKTOP");
+        }
+
+        if (string.IsNullOrEmpty(desktop) && OperatingSystem.IsLinux())
+        {
+            desktop = RunningDesktop("/proc", OwnUser("/proc"));
+        }
+
+        return string.IsNullOrEmpty(desktop) ? null : desktop;
+    }
+
+    /// <summary>
+    /// The desktop whose window manager <paramref name="user"/> (a uid) runs, from the processes under
+    /// <paramref name="proc"/>: KDE for KWin, GNOME for its shell, COSMIC for its compositor. Null for none.
+    /// </summary>
+    internal static string? RunningDesktop(string proc, string? user)
+    {
+        if (user == null || !Directory.Exists(proc))
+        {
+            return null;
+        }
+
+        foreach (string process in Directory.EnumerateDirectories(proc))
+        {
+            string name = Path.GetFileName(process);
+            if (name.Length == 0 || !char.IsAsciiDigit(name[0]))
+            {
+                continue;
+            }
+
+            string? desktop = DesktopOf(ReadFirstLine(Path.Combine(process, "comm")));
+            if (desktop != null && UserOf(process) == user)
+            {
+                return desktop;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? DesktopOf(string? command) => command switch
+    {
+        "kwin_wayland" or "kwin_x11" => "KDE",
+        "gnome-shell" => "GNOME",
+        "cosmic-comp" => "COSMIC",
+        _ => null,
+    };
+
+    private static string? OwnUser(string proc) => UserOf(Path.Combine(proc, "self"));
+
+    // The real uid on a process's "Uid:" line of its status.
+    private static string? UserOf(string process)
+    {
+        try
+        {
+            foreach (string line in File.ReadLines(Path.Combine(process, "status")))
+            {
+                if (line.StartsWith("Uid:", StringComparison.Ordinal))
+                {
+                    string[] ids = line[4..].Split('\t', ' ', StringSplitOptions.RemoveEmptyEntries);
+                    return ids.Length > 0 ? ids[0] : null;
+                }
+            }
+        }
+        catch (IOException)
+        {
+            // gone between the listing and the read
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // another user's, hidden
+        }
+
+        return null;
+    }
+
+    private static string? ReadFirstLine(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(path);
+            return reader.ReadLine();
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     internal static FrameStyle Detect(string? forced, string? desktop)
     {
