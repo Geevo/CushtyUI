@@ -373,4 +373,145 @@ public partial class FontTableTests
         differences.AssertNone();
         await Assert.That(moved).IsGreaterThan(10);
     }
+
+    /// <summary>A copy of a font whose directory misnames table <paramref name="tag"/>, so it isn't found.</summary>
+    private static byte[] WithoutTable(byte[] file, string tag)
+    {
+        byte[] changed = (byte[])file.Clone();
+        int tables = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(4));
+        for (int i = 0; i < tables; i++)
+        {
+            int entry = 12 + (16 * i);
+            if (System.Text.Encoding.ASCII.GetString(file, entry, 4) == tag)
+            {
+                changed[entry + 3] ^= 0x20;
+                return changed;
+            }
+        }
+
+        throw new InvalidOperationException($"no {tag} table");
+    }
+
+    /// <summary>
+    /// Every glyph of a variable font at every point <see cref="DesignPoints"/> gives, loaded by both after both
+    /// are set to it, compared as <see cref="OutlinesAreFreeTypes"/> compares them.
+    /// </summary>
+    private static void CompareVariedGlyphs(
+        Differences differences, Tally tally, string name, byte[] data, bool advances, ref int moved)
+    {
+        using FreeType.Face? oracle = FreeType.Face.Open(data, 0, out _);
+        FontFace? port = FontFace.Open(data, 0, out _);
+        FontVariations? variations = port?.GetVariations(out _);
+        if (oracle == null || port == null || variations == null)
+        {
+            differences.Compare($"{name} opened with variations", false, true);
+            return;
+        }
+
+        tally.Files.Add(name);
+        var outline = new FontGlyphOutline();
+        var oracleOutline = new OracleOutline();
+        FontFace unvaried = FontFace.Open(data, 0, out _)!;
+        var unvariedOutline = new FontGlyphOutline();
+        foreach (long[] point in DesignPoints(variations.Axes, variations))
+        {
+            string at = $"{name} at ({Point(point)})";
+            port.SetDesignCoordinates(point);
+            oracle.SetDesign(point);
+            tally.Faces++;
+            for (uint glyph = 0; glyph <= port.GlyphCount; glyph++)
+            {
+                CompareGlyph(differences, at, port, oracle, glyph, outline, oracleOutline, advances);
+                tally.Glyphs++;
+                unvaried.LoadGlyph(glyph, unvariedOutline);
+                bool same = outline.X.SequenceEqual(unvariedOutline.X) && outline.Y.SequenceEqual(unvariedOutline.Y)
+                    && outline.HorizontalAdvance == unvariedOutline.HorizontalAdvance;
+                moved += same ? 0 : 1;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every glyph of every variable font loads as FreeType loads it at points across the design space: the same
+    /// points, moved by gvar's deltas, and the same bearings and box. Their advances come from HVAR, not read yet.
+    /// </summary>
+    [Test]
+    public async Task VariedOutlinesAreFreeTypes()
+    {
+        Oracle.Require();
+        var differences = new Differences("varied outlines, the port against FreeType", shown: 40);
+        var tally = new Tally();
+        int moved = 0;
+        foreach (Font font in VariableFonts.Value)
+        {
+            CompareVariedGlyphs(differences, tally, font.Name, font.Data, advances: false, ref moved);
+        }
+
+        Console.WriteLine(
+            $"Varied outlines: {tally.Files.Count} fonts, {tally.Faces} points, {tally.Glyphs} glyphs, {moved} moved");
+        differences.AssertNone();
+        await Assert.That(moved).IsGreaterThan(1000);
+    }
+
+    /// <summary>
+    /// The variable fonts with HVAR hidden, so that gvar's phantom points give each glyph's advance and linear
+    /// advance, as FreeType then takes them: every glyph at every point compared whole.
+    /// </summary>
+    [Test]
+    public async Task PhantomPointsVaryAdvancesAsFreeTypesDo()
+    {
+        Oracle.Require();
+        var differences = new Differences("advances from phantom points, the port against FreeType", shown: 40);
+        var tally = new Tally();
+        int moved = 0;
+        foreach (Font font in VariableFonts.Value)
+        {
+            byte[] data = WithoutTable(font.Data, "HVAR");
+            CompareVariedGlyphs(differences, tally, $"{font.Name} without HVAR", data, advances: true, ref moved);
+        }
+
+        Console.WriteLine(
+            $"Phantom points: {tally.Files.Count} fonts, {tally.Faces} points, {tally.Glyphs} glyphs, {moved} moved");
+        differences.AssertNone();
+        await Assert.That(moved).IsGreaterThan(1000);
+    }
+
+    /// <summary>
+    /// Loading every glyph of a variable face set away from its default allocates nothing once the outline has
+    /// held each glyph once, its deltas and points included.
+    /// </summary>
+    [Test]
+    public async Task LoadingVariedGlyphsAllocatesNothingOnceWarm()
+    {
+        if (VariableFonts.Value.Length == 0)
+        {
+            return;
+        }
+
+        FontFace face = FontFace.Open(VariableFonts.Value[0].Data, 0, out _)!;
+        FontVariations variations = face.GetVariations(out _)!;
+        long[] point = new long[variations.Axes.Count];
+        for (int axis = 0; axis < point.Length; axis++)
+        {
+            FontVariationAxis range = variations.Axes[axis];
+            point[axis] = range.Default + ((range.Maximum - range.Default) * 2 / 3);
+        }
+
+        await Assert.That(face.SetDesignCoordinates(point)).IsEqualTo(FontError.None);
+        await Assert.That((face.FaceFlags & FontFaceFlags.Variation) != 0).IsTrue();
+        var outline = new FontGlyphOutline();
+        long warm = ReadAll(face, outline);
+
+        long sum;
+        long allocated;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            sum = ReadAll(face, outline);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(sum).IsEqualTo(warm);
+        await Allocations.AssertNone(allocated);
+    }
 }

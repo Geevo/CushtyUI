@@ -314,6 +314,7 @@ public sealed class FontFace
             Metrics = _metrics,
             GlyphCount = (uint)GlyphCount,
             Outline = outline,
+            Variations = (FaceFlags & FontFaceFlags.Variation) != 0 ? _variations : null,
         };
         return GlyphLoader.Load(ref load, glyph);
     }

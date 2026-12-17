@@ -1,3 +1,5 @@
+using GpuCs.Text.Fonts.Tables;
+
 namespace GpuCs.Text.Fonts;
 
 /// <summary>
@@ -23,6 +25,8 @@ public sealed class FontGlyphOutline
 
     // Components loaded for the glyph so far, against the port's own limit.
     internal int ComponentsLoaded;
+
+    private GlyphVariationScratch? _variationScratch;
 
     /// <summary>The points' x coordinates, in font units, the glyph's origin at 0.</summary>
     public ReadOnlySpan<long> X => _x.AsSpan(0, PointCount);
@@ -81,6 +85,9 @@ public sealed class FontGlyphOutline
     internal Span<byte> WritableTags => _tags;
 
     internal Span<ushort> WritableContourEnds => _contourEnds;
+
+    /// <summary>What varying a glyph works in, made the first time a glyph is loaded varied.</summary>
+    internal GlyphVariationScratch VariationScratch => _variationScratch ??= new GlyphVariationScratch();
 
     /// <summary>Room for <paramref name="points"/> points and <paramref name="contours"/> contours in all.</summary>
     internal void Reserve(int points, int contours)

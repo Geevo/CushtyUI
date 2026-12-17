@@ -12,6 +12,9 @@ internal ref struct GlyphLoad
     public uint GlyphCount;
     public FontGlyphOutline Outline;
 
+    // The face's variations where it is set away from its default instance, else null.
+    public FaceVariations? Variations;
+
     // The x of the phantom points FreeType calls pp1 and pp2: the origin and the advance.
     public long OriginX;
     public long AdvanceX;
@@ -65,6 +68,11 @@ internal static class GlyphLoader
     {
         FontGlyphOutline outline = load.Outline;
         outline.Clear();
+        if (load.Variations is not null)
+        {
+            outline.VariationScratch.ComponentTop = 0;
+        }
+
         if (glyph >= load.GlyphCount)
         {
             return FontError.InvalidArgument;
@@ -160,20 +168,46 @@ internal static class GlyphLoader
         load.AdvanceX = load.OriginX + advance;
         if (contours == 0)
         {
-            return FontError.None;
+            // An empty glyph's phantom points vary all the same.
+            return Vary(ref load, glyph, [], [], []);
         }
 
         long cursor = start + HeaderLength;
         long limit = start + length;
         return contours > 0
-            ? LoadSimple(file, outline, contours, cursor, limit)
+            ? LoadSimple(ref load, glyph, contours, cursor, limit)
             : LoadComposite(ref load, glyph, depth, cursor, limit);
     }
 
-    // FreeType's TT_Load_Simple_Glyph.
-    private static FontError LoadSimple(
-        ReadOnlySpan<byte> file, FontGlyphOutline outline, int contours, long cursor, long limit)
+    // FreeType's TT_Vary_Apply_Glyph_Deltas where the face is set away from its default instance: the points
+    // given, and the origin, advance and linear advance, moved.
+    private static FontError Vary(
+        ref GlyphLoad load, uint glyph, Span<long> x, Span<long> y, ReadOnlySpan<ushort> contourEnds)
     {
+        if (load.Variations is null)
+        {
+            return FontError.None;
+        }
+
+        var phantoms = new GlyphPhantoms
+        {
+            OriginX = load.OriginX,
+            AdvanceX = load.AdvanceX,
+            Linear = load.LinearAdvance,
+        };
+        FontError error = GlyphVariations.Apply(
+            load.File, load.Variations, load.Outline.VariationScratch, glyph, x, y, contourEnds, ref phantoms);
+        load.OriginX = phantoms.OriginX;
+        load.AdvanceX = phantoms.AdvanceX;
+        load.LinearAdvance = phantoms.Linear;
+        return error;
+    }
+
+    // FreeType's TT_Load_Simple_Glyph, then TT_Process_Simple_Glyph's variations.
+    private static FontError LoadSimple(ref GlyphLoad load, uint glyph, int contours, long cursor, long limit)
+    {
+        ReadOnlySpan<byte> file = load.File;
+        FontGlyphOutline outline = load.Outline;
         int basePoints = outline.PointCount;
         int baseContours = outline.ContourCount;
         if (baseContours + contours > MaximumContours)
@@ -263,6 +297,12 @@ internal static class GlyphLoader
         for (int i = 0; i < points; i++)
         {
             tags[i] &= OnCurve;
+        }
+
+        error = Vary(ref load, glyph, xs, ys, ends);
+        if (error != FontError.None)
+        {
+            return error;
         }
 
         for (int i = 0; i < contours; i++)
@@ -366,11 +406,49 @@ internal static class GlyphLoader
         }
         while ((flags & MoreComponents) != 0);
 
+        // FreeType varies the components' offsets as points, the first 65535 of them, as its count is 16-bit.
+        int varied = 0;
+        int componentBase = 0;
+        if (load.Variations is not null)
+        {
+            GlyphVariationScratch scratch = outline.VariationScratch;
+            varied = (ushort)components;
+            componentBase = scratch.ComponentTop;
+            scratch.ReserveComponents(varied);
+            at = cursor;
+            for (int i = 0; i < varied; i++)
+            {
+                Component component = Component.Read(file, ref at);
+                scratch.ComponentX[componentBase + i] = component.Argument1;
+                scratch.ComponentY[componentBase + i] = component.Argument2;
+            }
+
+            Span<long> x = scratch.ComponentX.AsSpan(componentBase, varied);
+            Span<long> y = scratch.ComponentY.AsSpan(componentBase, varied);
+            FontError error = Vary(ref load, glyph, x, y, []);
+            if (error != FontError.None)
+            {
+                return error;
+            }
+
+            scratch.ComponentTop = componentBase + varied;
+        }
+
         int startPoint = outline.PointCount;
         at = cursor;
         for (int i = 0; i < components; i++)
         {
             Component component = Component.Read(file, ref at);
+            if (i < varied && (component.Flags & ArgumentsAreOffsets) != 0)
+            {
+                GlyphVariationScratch scratch = outline.VariationScratch;
+                component = component with
+                {
+                    Argument1 = (short)scratch.ComponentX[componentBase + i],
+                    Argument2 = (short)scratch.ComponentY[componentBase + i],
+                };
+            }
+
             long originX = load.OriginX;
             long advanceX = load.AdvanceX;
             long linear = load.LinearAdvance;
@@ -398,6 +476,11 @@ internal static class GlyphLoader
             {
                 return error;
             }
+        }
+
+        if (varied > 0)
+        {
+            outline.VariationScratch.ComponentTop = componentBase;
         }
 
         return FontError.None;
