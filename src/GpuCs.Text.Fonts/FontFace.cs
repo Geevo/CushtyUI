@@ -1,0 +1,744 @@
+using GpuCs.Text.Fonts.Tables;
+
+namespace GpuCs.Text.Fonts;
+
+/// <summary>
+/// One face of a TrueType or OpenType font, read from the file's bytes: its metrics, names and flags, which code
+/// maps to which glyph, and each glyph's outline in font units. Opening a face is laid out as FreeType's sfnt and
+/// TrueType drivers (sfobjs.c, ttobjs.c and ftobjs.c, FreeType License) are where the format leaves a choice of how,
+/// so that a face FreeType opens is opened here with the same metrics, names and flags, and one FreeType refuses is
+/// refused here: the same tables are needed, the same damage is repaired and the same values are fallen back to.
+/// The horizontal extents, underline and strikeout are also given as HarfBuzz gives them, which reads the tables
+/// on its own terms. An OpenType face with CFF outlines opens for its metrics and code maps; its glyphs aren't
+/// read. A face reads its file only when asked, holds no handle and is safe to read from one thread at a time.
+/// </summary>
+public sealed class FontFace
+{
+    private const int SmallestUnitsPerEm = 16;
+    private const int LargestUnitsPerEm = 16384;
+    private const ushort SelectorPlatform = 0;
+    private const ushort SelectorEncoding = 5;
+    private const int SelectorFormat = 14;
+
+    private readonly ReadOnlyMemory<byte> _file;
+    private readonly GlyphLocations _locations;
+    private readonly MetricsTable _metrics;
+    private readonly CharacterMap[] _maps;
+    private readonly int _selected;
+    private readonly int _selectors;
+    private readonly HarfBuzzMetrics _harfBuzz;
+
+    private FontFace(ReadOnlyMemory<byte> file, in FaceData data)
+    {
+        _file = file;
+        _locations = data.Locations;
+        _metrics = data.Metrics;
+        _maps = data.Maps;
+        _selected = CharacterMap.FindUnicode(data.Maps);
+        _selectors = FindSelectors(data.Maps);
+        _harfBuzz = data.HarfBuzz;
+        GlyphCount = data.GlyphCount;
+        UnitsPerEm = data.UnitsPerEm;
+        XMin = data.XMin;
+        YMin = data.YMin;
+        XMax = data.XMax;
+        YMax = data.YMax;
+        Ascender = data.Ascender;
+        Descender = data.Descender;
+        Height = data.Height;
+        MaxAdvanceWidth = data.MaxAdvanceWidth;
+        MaxAdvanceHeight = data.MaxAdvanceHeight;
+        UnderlinePosition = data.UnderlinePosition;
+        UnderlineThickness = data.UnderlineThickness;
+        ItalicAngle = data.ItalicAngle;
+        FixedSizeCount = data.FixedSizeCount;
+        FaceFlags = data.FaceFlags;
+        StyleFlags = data.StyleFlags;
+        OutlineFormat = data.OutlineFormat;
+        FamilyName = data.FamilyName;
+        StyleName = data.StyleName;
+        FullName = data.FullName;
+        PostScriptName = data.PostScriptName;
+        var maps = new FontCharacterMap[data.Maps.Length];
+        for (int i = 0; i < maps.Length; i++)
+        {
+            CharacterMap map = data.Maps[i];
+            maps[i] = new FontCharacterMap(map.Platform, map.Encoding, map.Format, map.Kind);
+        }
+
+        CharacterMaps = maps;
+    }
+
+    /// <summary>How many glyphs the face has: maxp's count, cut down where loca has too few entries.</summary>
+    public int GlyphCount { get; }
+
+    /// <summary>The font units in an em, 16 to 16384; 0 for a face of bitmaps only.</summary>
+    public int UnitsPerEm { get; }
+
+    /// <summary>The left of the box every glyph fits in, from head, in font units.</summary>
+    public int XMin { get; }
+
+    /// <summary>The bottom of the box every glyph fits in.</summary>
+    public int YMin { get; }
+
+    /// <summary>The right of the box every glyph fits in.</summary>
+    public int XMax { get; }
+
+    /// <summary>The top of the box every glyph fits in.</summary>
+    public int YMax { get; }
+
+    /// <summary>How far above the baseline a line reaches, from OS/2 or hhea as FreeType chooses.</summary>
+    public int Ascender { get; }
+
+    /// <summary>How far below the baseline a line reaches, negative below it.</summary>
+    public int Descender { get; }
+
+    /// <summary>The distance from one baseline to the next.</summary>
+    public int Height { get; }
+
+    /// <summary>The widest advance of any glyph, from hhea.</summary>
+    public int MaxAdvanceWidth { get; }
+
+    /// <summary>The tallest vertical advance, from vhea, or the line's height for a face without one.</summary>
+    public int MaxAdvanceHeight { get; }
+
+    /// <summary>The middle of the underline, below the baseline when negative, as FreeType gives it.</summary>
+    public int UnderlinePosition { get; }
+
+    /// <summary>The underline's thickness.</summary>
+    public int UnderlineThickness { get; }
+
+    /// <summary>The italic angle from post, in degrees as 16.16 fixed point, counterclockwise from upright.</summary>
+    public int ItalicAngle { get; }
+
+    /// <summary>How many bitmap strikes the face has with a size.</summary>
+    public int FixedSizeCount { get; }
+
+    /// <summary>What the face has, as FreeType's face flags say.</summary>
+    public FontFaceFlags FaceFlags { get; }
+
+    /// <summary>Whether the face is bold or italic, as FreeType's style flags say.</summary>
+    public FontStyleFlags StyleFlags { get; }
+
+    /// <summary>Whether the glyphs are TrueType's quadratic outlines or CFF's cubic ones.</summary>
+    public FontOutlineFormat OutlineFormat { get; }
+
+    /// <summary>The family's name, as FreeType chooses it among the name table's, or null with none.</summary>
+    public string? FamilyName { get; }
+
+    /// <summary>The style's name within the family, or null.</summary>
+    public string? StyleName { get; }
+
+    /// <summary>The full name, family and style, or null.</summary>
+    public string? FullName { get; }
+
+    /// <summary>The PostScript name, as FreeType's FT_Get_Postscript_Name finds it, or null.</summary>
+    public string? PostScriptName { get; }
+
+    /// <summary>The cmap subtables read, in the table's order.</summary>
+    public IReadOnlyList<FontCharacterMap> CharacterMaps { get; }
+
+    /// <summary>The subtable codes are looked up in: the one FreeType selects, or -1 for none.</summary>
+    public int SelectedCharacterMap => _selected;
+
+    /// <summary>
+    /// Opens the face at <paramref name="faceIndex"/> of a font file, a collection's or 0 for a single font, or
+    /// gives null and says in <paramref name="error"/> why it can't be. The face reads the memory as it is asked
+    /// things, so it must not change while the face is used.
+    /// </summary>
+    public static FontFace? Open(ReadOnlyMemory<byte> file, int faceIndex, out FontError error)
+    {
+        error = Read(file.Span, faceIndex, out FaceData data);
+        return error == FontError.None ? new FontFace(file, data) : null;
+    }
+
+    /// <summary>The glyph a character code maps to in the selected subtable, or 0 for none.</summary>
+    public uint GlyphIndex(uint code)
+    {
+        if (_selected < 0)
+        {
+            return 0;
+        }
+
+        uint glyph = _maps[_selected].Index(_file.Span, code);
+        return glyph < (uint)GlyphCount ? glyph : 0;
+    }
+
+    /// <summary>
+    /// The glyph a character code takes with a variation selector after it, from the format 14 subtable, or 0
+    /// where it names none, as FreeType's FT_Face_GetCharVariantIndex does.
+    /// </summary>
+    public uint GlyphIndex(uint code, uint selector)
+    {
+        if (_selected < 0 || _selectors < 0 || _maps[_selected].Kind != FontEncoding.Unicode)
+        {
+            return 0;
+        }
+
+        uint glyph = _maps[_selectors].VariantIndex(_file.Span, _maps[_selected], code, selector);
+        return glyph < (uint)GlyphCount ? glyph : 0;
+    }
+
+    /// <summary>
+    /// The first code the selected subtable maps to a glyph, and the glyph in <paramref name="glyph"/>; a glyph
+    /// of 0 means there is none. Walks as FreeType's FT_Get_First_Char does.
+    /// </summary>
+    public uint FirstCharacter(out uint glyph)
+    {
+        glyph = 0;
+        if (_selected < 0 || GlyphCount == 0)
+        {
+            return 0;
+        }
+
+        glyph = GlyphIndex(0);
+        return glyph == 0 ? NextCharacter(0, out glyph) : 0;
+    }
+
+    /// <summary>
+    /// The next code after <paramref name="code"/> mapped to a glyph, as FreeType's FT_Get_Next_Char finds it; a
+    /// glyph of 0 means there is none.
+    /// </summary>
+    public uint NextCharacter(uint code, out uint glyph)
+    {
+        glyph = 0;
+        if (_selected < 0 || GlyphCount == 0)
+        {
+            return 0;
+        }
+
+        CharacterMap map = _maps[_selected];
+        ReadOnlySpan<byte> file = _file.Span;
+        do
+        {
+            glyph = map.Next(file, ref code);
+        }
+        while (glyph >= (uint)GlyphCount);
+
+        return glyph == 0 ? 0 : code;
+    }
+
+    /// <summary>
+    /// Loads a glyph's outline in font units into <paramref name="outline"/>, which keeps its arrays from one
+    /// glyph to the next, so a glyph loads without allocating once the outline has held one as big. On an error
+    /// the outline is left empty.
+    /// </summary>
+    public FontError LoadGlyph(uint glyph, FontGlyphOutline outline)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        if (OutlineFormat != FontOutlineFormat.TrueType)
+        {
+            outline.Clear();
+            return FontError.NotSupported;
+        }
+
+        var load = new GlyphLoad
+        {
+            File = _file.Span,
+            Locations = _locations,
+            Metrics = _metrics,
+            GlyphCount = (uint)GlyphCount,
+            Outline = outline,
+        };
+        return GlyphLoader.Load(ref load, glyph);
+    }
+
+    /// <summary>
+    /// The line's ascender, descender and line gap as HarfBuzz's hb_font_get_h_extents gives them at the face's
+    /// own units: OS/2's typographic ones when its flag says to use them, else hhea's; false where neither table
+    /// has them, the three then 0.
+    /// </summary>
+    public bool TryGetLineMetrics(out int ascender, out int descender, out int lineGap)
+    {
+        HarfBuzzMetrics hb = _harfBuzz;
+        if (hb.Os2Valid && (hb.Os2Selection & Os2Table.UseTypoMetricsBit) != 0)
+        {
+            ascender = Math.Abs((int)hb.TypoAscender);
+            descender = -Math.Abs((int)hb.TypoDescender);
+            lineGap = hb.TypoLineGap;
+            return true;
+        }
+
+        if (hb.HorizontalHeaderValid)
+        {
+            ascender = Math.Abs((int)hb.HorizontalAscender);
+            descender = -Math.Abs((int)hb.HorizontalDescender);
+            lineGap = hb.HorizontalLineGap;
+            return true;
+        }
+
+        ascender = 0;
+        descender = 0;
+        lineGap = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// The underline's offset from the baseline and its size, from post, as HarfBuzz's hb_ot_metrics_get_position
+    /// gives them for 'undo' and 'unds'; false where HarfBuzz finds no post table it takes.
+    /// </summary>
+    public bool TryGetUnderline(out int offset, out int size)
+    {
+        offset = _harfBuzz.PostValid ? _harfBuzz.UnderlinePosition : 0;
+        size = _harfBuzz.PostValid ? _harfBuzz.UnderlineThickness : 0;
+        return _harfBuzz.PostValid;
+    }
+
+    /// <summary>
+    /// The strikeout's offset from the baseline and its size, from OS/2, as HarfBuzz gives them for 'stro' and
+    /// 'strs'; false where HarfBuzz finds no OS/2 table it takes.
+    /// </summary>
+    public bool TryGetStrikeout(out int offset, out int size)
+    {
+        offset = _harfBuzz.Os2Valid ? _harfBuzz.StrikeoutPosition : 0;
+        size = _harfBuzz.Os2Valid ? _harfBuzz.StrikeoutSize : 0;
+        return _harfBuzz.Os2Valid;
+    }
+
+    // FreeType's find_variant_selector_charmap: the first Unicode-platform subtable of variation selectors.
+    private static int FindSelectors(CharacterMap[] maps)
+    {
+        for (int i = 0; i < maps.Length; i++)
+        {
+            CharacterMap map = maps[i];
+            if (map.Platform == SelectorPlatform && map.Encoding == SelectorEncoding && map.Format == SelectorFormat)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // sfnt_init_face and tt_face_init: the face's directory, then its tables.
+    private static FontError Read(ReadOnlySpan<byte> file, int faceIndex, out FaceData data)
+    {
+        data = default;
+        FontError error = SfntDirectory.ReadContainer(file, out long[] offsets);
+        if (error != FontError.None)
+        {
+            return error;
+        }
+
+        if (faceIndex < 0 || faceIndex >= offsets.Length)
+        {
+            return FontError.InvalidArgument;
+        }
+
+        error = SfntDirectory.Read(file, offsets[faceIndex], out SfntDirectory? found);
+        if (error != FontError.None || found is null)
+        {
+            return error;
+        }
+
+        SfntDirectory directory = found;
+        uint format = directory.FormatTag;
+        bool trueType = format is SfntTag.TrueType or SfntTag.TrueTypeWindows31 or SfntTag.AppleTrueType
+            or SfntTag.AppleKeyboard or SfntTag.AppleLastResort;
+        if (!trueType && format != SfntTag.OpenTypeCff)
+        {
+            return FontError.UnknownFileFormat;
+        }
+
+        error = LoadFace(file, directory, ref data);
+        if (error != FontError.None)
+        {
+            return error;
+        }
+
+        data.OutlineFormat = trueType ? FontOutlineFormat.TrueType : FontOutlineFormat.Cff;
+        data.HarfBuzz = HarfBuzzMetrics.Read(file, directory);
+        if (trueType)
+        {
+            error = LoadTrueType(file, directory, ref data);
+            if (error != FontError.None)
+            {
+                return error;
+            }
+        }
+
+        // FT_Open_Face's own checks of a scalable face.
+        if ((data.FaceFlags & FontFaceFlags.Scalable) != 0)
+        {
+            if (data.Height < 0)
+            {
+                data.Height = (short)-data.Height;
+            }
+
+            if ((data.FaceFlags & FontFaceFlags.Vertical) == 0)
+            {
+                data.MaxAdvanceHeight = (short)data.Height;
+            }
+        }
+
+        foreach (CharacterMap map in data.Maps)
+        {
+            map.GlyphCount = data.GlyphCount;
+        }
+
+        return FontError.None;
+    }
+
+    // tt_face_init past sfnt_load_face: loca, and whether a face of bitmaps with one outline is still scalable.
+    private static FontError LoadTrueType(ReadOnlySpan<byte> file, SfntDirectory directory, ref FaceData data)
+    {
+        if ((data.FaceFlags & (FontFaceFlags.Scalable | FontFaceFlags.Sbix)) == 0)
+        {
+            return FontError.None;
+        }
+
+        int glyphCount = data.GlyphCount;
+        FontError error = GlyphLocations.Read(
+            file, directory, data.IndexToLocFormat, ref glyphCount, out GlyphLocations loca);
+        if (error != FontError.None)
+        {
+            return error;
+        }
+
+        data.GlyphCount = glyphCount;
+        data.Locations = loca;
+        if (data.FixedSizeCount > 0 && loca.Count > 0 && loca.OnlyFirstGlyphHasOutline(file))
+        {
+            data.FaceFlags &= ~FontFaceFlags.Scalable;
+        }
+
+        return FontError.None;
+    }
+
+    // sfnt_load_face.
+    private static FontError LoadFace(ReadOnlySpan<byte> file, SfntDirectory directory, ref FaceData data)
+    {
+        bool hasOutline = directory.Has(SfntTag.Glyphs) || directory.Has(SfntTag.Cff) || directory.Has(SfntTag.Cff2);
+        bool hasColorLocations = directory.Has(SfntTag.ColorBitmapLocations);
+        bool hasColorData = directory.Has(SfntTag.ColorBitmapData);
+        bool hasBitmapLocations = directory.Has(SfntTag.BitmapLocations);
+        bool hasAppleLocations = directory.Has(SfntTag.AppleBitmapLocations);
+        bool hasSbix = directory.Has(SfntTag.StandardBitmapGraphics);
+
+        // A face without outlines may be an Apple bitmap font, whose bhed stands for head.
+        HeadTable head = default;
+        bool appleBitmaps = false;
+        if (!hasOutline)
+        {
+            appleBitmaps = HeadTable.Read(file, directory, SfntTag.AppleBitmapHead, out head) == FontError.None;
+        }
+
+        if (!appleBitmaps || hasSbix)
+        {
+            FontError headError = HeadTable.Read(file, directory, SfntTag.Head, out head);
+            if (headError != FontError.None)
+            {
+                return headError;
+            }
+        }
+
+        if (hasColorLocations || hasColorData)
+        {
+            hasOutline = false;
+        }
+
+        if (head.UnitsPerEm is < SmallestUnitsPerEm or > LargestUnitsPerEm)
+        {
+            return FontError.InvalidTable;
+        }
+
+        data.IndexToLocFormat = head.IndexToLocFormat;
+        data.GlyphCount = ReadGlyphCount(file, directory);
+        data.Maps = CharacterMap.ReadAll(file, directory, data.GlyphCount);
+        NameTable names = NameTable.Read(file, directory);
+        bool glyphNamesMissing = PostTable.Read(file, directory, out PostTable post) != FontError.None;
+
+        MetricsHeader horizontal = default;
+        MetricsHeader vertical = default;
+        bool hasVertical = false;
+        var os2 = default(Os2Table);
+        if (!appleBitmaps)
+        {
+            FontError error = LoadMetrics(file, directory, ref hasOutline, out horizontal, out MetricsTable metrics);
+            if (error != FontError.None)
+            {
+                return error;
+            }
+
+            data.Metrics = metrics;
+            FontError verticalError = MetricsHeader.Read(file, directory, SfntTag.VerticalHeader, out vertical);
+            if (verticalError == FontError.None)
+            {
+                hasVertical = directory.Has(SfntTag.VerticalMetrics);
+            }
+            else if (verticalError != FontError.MissingTable)
+            {
+                return verticalError;
+            }
+
+            if (Os2Table.Read(file, directory, out os2) != FontError.None)
+            {
+                os2 = default(Os2Table) with { Version = Os2Table.Missing };
+            }
+        }
+
+        bool hasOs2 = os2.Version != Os2Table.Missing;
+        StrikeTable strikes = StrikeTable.None;
+        int sizes = 0;
+        bool overlay = false;
+        if (hasColorLocations || hasBitmapLocations || hasAppleLocations || hasSbix)
+        {
+            strikes = SfntFaceChecks.CountStrikes(file, directory, out sizes, out overlay);
+        }
+
+        bool variable = SfntFaceChecks.HasVariations(file, directory);
+        bool palettes = SfntFaceChecks.HasPalettes(file, directory);
+        bool layers = SfntFaceChecks.HasColorLayers(file, directory, palettes, variable);
+        bool svg = SfntFaceChecks.HasSvg(file, directory);
+        bool kerning = SfntFaceChecks.HasKerning(file, directory);
+
+        ReadNames(file, names, hasOs2 && (os2.Selection & Os2Table.WeightWidthSlopeBit) != 0, ref data);
+        data.FullName = names.Get(file, NameTable.FullNameId);
+        data.PostScriptName = names.GetPostScriptName(file);
+
+        FontFaceFlags flags = FontFaceFlags.Sfnt | FontFaceFlags.Horizontal;
+        if (strikes is StrikeTable.ColorBitmapLocations or StrikeTable.StandardBitmapGraphics || layers || svg)
+        {
+            flags |= FontFaceFlags.Color;
+        }
+
+        if (hasOutline)
+        {
+            flags |= hasSbix ? FontFaceFlags.Sbix : FontFaceFlags.Scalable;
+        }
+
+        if (!glyphNamesMissing && post.Format != PostTable.NoGlyphNames)
+        {
+            flags |= FontFaceFlags.GlyphNames;
+        }
+
+        if (post.FixedPitch != 0)
+        {
+            flags |= FontFaceFlags.FixedWidth;
+        }
+
+        if (hasVertical)
+        {
+            flags |= FontFaceFlags.Vertical;
+        }
+
+        if (kerning)
+        {
+            flags |= FontFaceFlags.Kerning;
+        }
+
+        if (variable)
+        {
+            flags |= FontFaceFlags.MultipleMasters;
+        }
+
+        if (svg)
+        {
+            flags |= FontFaceFlags.Svg;
+        }
+
+        if (overlay)
+        {
+            flags |= FontFaceFlags.SbixOverlay;
+        }
+
+        if (sizes > 0)
+        {
+            flags |= FontFaceFlags.FixedSizes;
+            data.FixedSizeCount = sizes;
+        }
+
+        if ((flags & (FontFaceFlags.FixedSizes | FontFaceFlags.Scalable)) == 0)
+        {
+            flags |= FontFaceFlags.Scalable;
+        }
+
+        data.FaceFlags = flags;
+        data.StyleFlags = StyleOf(hasOutline && hasOs2, os2.Selection, head.MacStyle);
+        data.ItalicAngle = post.ItalicAngle;
+
+        // A face of bitmaps alone has none of these, as in FreeType: not even the underline from post.
+        if ((flags & (FontFaceFlags.Scalable | FontFaceFlags.Sbix)) != 0)
+        {
+            data.UnderlinePosition = (short)(post.UnderlinePosition - (post.UnderlineThickness / 2));
+            data.UnderlineThickness = post.UnderlineThickness;
+            data.UnitsPerEm = head.UnitsPerEm;
+            data.XMin = head.XMin;
+            data.YMin = head.YMin;
+            data.XMax = head.XMax;
+            data.YMax = head.YMax;
+            LineOf(horizontal, os2, ref data);
+            data.MaxAdvanceWidth = (short)horizontal.AdvanceMaximum;
+            data.MaxAdvanceHeight = hasVertical ? (short)vertical.AdvanceMaximum : (short)data.Height;
+        }
+
+        return FontError.None;
+    }
+
+    // hhea and hmtx, which a face needs but for an old Macintosh TrueType font without hhea.
+    private static FontError LoadMetrics(
+        ReadOnlySpan<byte> file,
+        SfntDirectory directory,
+        ref bool hasOutline,
+        out MetricsHeader horizontal,
+        out MetricsTable metrics)
+    {
+        metrics = default;
+        FontError error = MetricsHeader.Read(file, directory, SfntTag.HorizontalHeader, out horizontal);
+        if (error == FontError.None)
+        {
+            if (!directory.TryFind(SfntTag.HorizontalMetrics, out SfntTable hmtx))
+            {
+                return FontError.MissingTable;
+            }
+
+            metrics = new MetricsTable(hmtx.Offset, hmtx.Length, horizontal.MetricCount);
+            return FontError.None;
+        }
+
+        if (error == FontError.MissingTable && directory.FormatTag == SfntTag.AppleTrueType)
+        {
+            hasOutline = false;
+            return FontError.None;
+        }
+
+        return error;
+    }
+
+    // maxp's glyph count, 0 where the table is missing or too short for it.
+    private static int ReadGlyphCount(ReadOnlySpan<byte> file, SfntDirectory directory)
+    {
+        bool found = directory.TryFind(SfntTag.MaximumProfile, out SfntTable maxp);
+        if (!found || !BigEndian.Fits(file.Length, maxp.Offset, 6))
+        {
+            return 0;
+        }
+
+        return BigEndian.UInt16(file, (int)maxp.Offset + 4);
+    }
+
+    // The family and style names, by the ids FreeType tries in turn.
+    private static void ReadNames(ReadOnlySpan<byte> file, NameTable names, bool weightWidthSlope, ref FaceData data)
+    {
+        if (weightWidthSlope)
+        {
+            data.FamilyName = names.Get(file, NameTable.TypographicFamilyId) ?? names.Get(file, NameTable.FamilyId);
+            data.StyleName = names.Get(file, NameTable.TypographicStyleId) ?? names.Get(file, NameTable.StyleId);
+            return;
+        }
+
+        data.FamilyName = names.Get(file, NameTable.WwsFamilyId)
+            ?? names.Get(file, NameTable.TypographicFamilyId)
+            ?? names.Get(file, NameTable.FamilyId);
+        data.StyleName = names.Get(file, NameTable.WwsStyleId)
+            ?? names.Get(file, NameTable.TypographicStyleId)
+            ?? names.Get(file, NameTable.StyleId);
+    }
+
+    // Bold and italic from OS/2 for a face with outlines and the table, else from head's macStyle.
+    private static FontStyleFlags StyleOf(bool fromOs2, ushort selection, ushort macStyle)
+    {
+        FontStyleFlags style = 0;
+        if (fromOs2)
+        {
+            if ((selection & (Os2Table.ObliqueBit | Os2Table.ItalicBit)) != 0)
+            {
+                style |= FontStyleFlags.Italic;
+            }
+
+            if ((selection & Os2Table.BoldBit) != 0)
+            {
+                style |= FontStyleFlags.Bold;
+            }
+
+            return style;
+        }
+
+        if ((macStyle & 1) != 0)
+        {
+            style |= FontStyleFlags.Bold;
+        }
+
+        if ((macStyle & 2) != 0)
+        {
+            style |= FontStyleFlags.Italic;
+        }
+
+        return style;
+    }
+
+    // The ascender, descender and height FreeType gives a face: OS/2's typographic ones when its flag says to use
+    // them, else hhea's, else, where hhea has neither, OS/2's typographic or Windows ones.
+    private static void LineOf(MetricsHeader horizontal, Os2Table os2, ref FaceData data)
+    {
+        bool hasOs2 = os2.Version != Os2Table.Missing;
+        int ascender;
+        int descender;
+        int height;
+        if (hasOs2 && (os2.Selection & Os2Table.UseTypoMetricsBit) != 0)
+        {
+            ascender = os2.TypoAscender;
+            descender = os2.TypoDescender;
+            height = ascender - descender + os2.TypoLineGap;
+        }
+        else
+        {
+            ascender = horizontal.Ascender;
+            descender = horizontal.Descender;
+            height = ascender - descender + horizontal.LineGap;
+            if (ascender == 0 && descender == 0 && hasOs2)
+            {
+                if (os2.TypoAscender != 0 || os2.TypoDescender != 0)
+                {
+                    ascender = os2.TypoAscender;
+                    descender = os2.TypoDescender;
+                    height = ascender - descender + os2.TypoLineGap;
+                }
+                else
+                {
+                    // Each is kept as a short before the height is worked out from them.
+                    ascender = (short)os2.WinAscent;
+                    descender = (short)-(short)os2.WinDescent;
+                    height = ascender - descender;
+                }
+            }
+        }
+
+        // FreeType keeps the three as shorts.
+        data.Ascender = (short)ascender;
+        data.Descender = (short)descender;
+        data.Height = (short)height;
+    }
+
+    // What opening a face finds, gathered before the face is made.
+    private struct FaceData
+    {
+        public GlyphLocations Locations;
+        public MetricsTable Metrics;
+        public CharacterMap[] Maps;
+        public HarfBuzzMetrics HarfBuzz;
+        public short IndexToLocFormat;
+        public int GlyphCount;
+        public int UnitsPerEm;
+        public int XMin;
+        public int YMin;
+        public int XMax;
+        public int YMax;
+        public int Ascender;
+        public int Descender;
+        public int Height;
+        public int MaxAdvanceWidth;
+        public int MaxAdvanceHeight;
+        public int UnderlinePosition;
+        public int UnderlineThickness;
+        public int ItalicAngle;
+        public int FixedSizeCount;
+        public FontFaceFlags FaceFlags;
+        public FontStyleFlags StyleFlags;
+        public FontOutlineFormat OutlineFormat;
+        public string? FamilyName;
+        public string? StyleName;
+        public string? FullName;
+        public string? PostScriptName;
+    }
+}
