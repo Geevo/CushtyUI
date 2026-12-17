@@ -183,6 +183,22 @@ internal static partial class Oracle
             return Load(glyph, flags, into, out bool outline) == 0 && outline;
         }
 
+        /// <summary>
+        /// FT_Set_Var_Design_Coordinates: sets a variable face to the 16.16 design coordinates, one per axis;
+        /// FreeType's error, 0 for none. FreeType drops its auto-hinter's data for the face then, as a port's
+        /// <see cref="AutoHinter"/> must be made anew.
+        /// </summary>
+        public int SetDesignCoordinates(ReadOnlySpan<long> coordinates)
+        {
+            CLong* values = stackalloc CLong[Math.Max(coordinates.Length, 1)];
+            for (int i = 0; i < coordinates.Length; i++)
+            {
+                values[i] = new CLong(checked((int)coordinates[i]));
+            }
+
+            return SetVarDesignCoordinates(_face, (uint)coordinates.Length, values);
+        }
+
         public bool TryGetAdvance(uint glyph, out long advance)
         {
             CLong value;
@@ -355,6 +371,9 @@ internal static partial class Oracle
 
         [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Next_Char")]
         private static partial CULong GetNextChar(FaceRecord* face, CULong character, uint* glyph);
+
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Set_Var_Design_Coordinates")]
+        private static partial int SetVarDesignCoordinates(FaceRecord* face, uint count, CLong* coordinates);
 
         [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Advance")]
         private static partial int GetAdvance(FaceRecord* face, uint glyph, int flags, CLong* advance);

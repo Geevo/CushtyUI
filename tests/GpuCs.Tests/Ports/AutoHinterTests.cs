@@ -130,18 +130,29 @@ public partial class AutoHinterTests
         string path, int[] sizes, Differences differences, WritingSystem[]? only = null,
         FontTransform? transform = null)
     {
-        var loaded = new Dictionary<WritingSystem, int>();
         using Oracle.FreeTypeFace? face = Oracle.FreeTypeFace.Open(File.ReadAllBytes(path));
         if (face is null)
         {
             Assert.Fail($"FreeType can't open {path}");
-            return loaded;
+            return [];
         }
 
-        var hinter = new AutoHinter(face);
+        string name = Path.GetFileNameWithoutExtension(path);
+        return CompareFace(face, face, name, sizes, differences, only, transform);
+    }
+
+    /// <summary>
+    /// Every glyph of a face FreeType has open at each size, hinted by FreeType and by the port reading its
+    /// outlines from <paramref name="source"/>: how many glyphs of each writing system were compared.
+    /// </summary>
+    private static Dictionary<WritingSystem, int> CompareFace(
+        Oracle.FreeTypeFace face, IHintingFont source, string name, int[] sizes, Differences differences,
+        WritingSystem[]? only = null, FontTransform? transform = null)
+    {
+        var loaded = new Dictionary<WritingSystem, int>();
+        var hinter = new AutoHinter(source);
         var port = new GlyphOutline();
         var oracle = new GlyphOutline();
-        string name = Path.GetFileNameWithoutExtension(path);
         FontTransform applied = transform ?? FontTransform.Identity;
         face.SetTransform(applied.Xx, applied.Xy, applied.Yx, applied.Yy, applied.DeltaX, applied.DeltaY);
         foreach (int size in sizes)
