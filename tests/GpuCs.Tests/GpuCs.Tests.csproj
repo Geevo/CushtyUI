@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Platform\GpuCs.Platform.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Imaging.Codecs\GpuCs.Imaging.Codecs.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Text.Fonts\GpuCs.Text.Fonts.csproj" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
@@ -32,6 +33,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Images\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Images\jpeg\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Images\webp\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="AtSpiCheck.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="UiaCheck.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Fonts\CbdtTest.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
