@@ -100,6 +100,7 @@ internal readonly record struct MetricsHeader(
 /// </summary>
 internal readonly record struct Os2Table(
     ushort Version,
+    short AvgCharWidth,
     ushort WeightClass,
     ushort WidthClass,
     short StrikeoutSize,
@@ -140,6 +141,7 @@ internal readonly record struct Os2Table(
         int at = (int)table.Offset;
         os2 = new Os2Table(
             BigEndian.UInt16(file, at),
+            BigEndian.Int16(file, at + 2),
             BigEndian.UInt16(file, at + 4),
             BigEndian.UInt16(file, at + 6),
             BigEndian.Int16(file, at + 26),

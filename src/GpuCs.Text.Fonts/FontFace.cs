@@ -30,6 +30,7 @@ public sealed class FontFace
     private readonly HarfBuzzMetrics _harfBuzz;
     private readonly VariationTables _variationTables;
     private readonly CffFont? _cff;
+    private readonly BitmapStrikes? _bitmaps;
     private FaceVariations? _variations;
 
     private FontFace(ReadOnlyMemory<byte> file, in FaceData data)
@@ -43,6 +44,7 @@ public sealed class FontFace
         _harfBuzz = data.HarfBuzz;
         _variationTables = data.Variations;
         _cff = data.Cff;
+        _bitmaps = data.Bitmaps;
         _variations = data.FaceVariations;
         GlyphCount = data.GlyphCount;
         UnitsPerEm = data.UnitsPerEm;
@@ -59,6 +61,7 @@ public sealed class FontFace
         UnderlineThickness = data.UnderlineThickness;
         ItalicAngle = data.ItalicAngle;
         FixedSizeCount = data.FixedSizeCount;
+        FixedSizes = data.Bitmaps?.FixedSizes ?? [];
         FaceFlags = data.FaceFlags;
         StyleFlags = data.StyleFlags;
         OutlineFormat = data.OutlineFormat;
@@ -120,6 +123,9 @@ public sealed class FontFace
 
     /// <summary>How many bitmap strikes the face has with a size.</summary>
     public int FixedSizeCount { get; }
+
+    /// <summary>The bitmap strikes of the face, as FreeType's available_sizes gives them.</summary>
+    public IReadOnlyList<FontBitmapSize> FixedSizes { get; }
 
     /// <summary>
     /// What the face has, as FreeType's face flags say. <see cref="FontFaceFlags.Variation"/> comes and goes as
@@ -374,6 +380,61 @@ public sealed class FontFace
             Variations = (FaceFlags & FontFaceFlags.Variation) != 0 ? _variations : null,
         };
         return GlyphLoader.Load(ref load, glyph);
+    }
+
+    /// <summary>
+    /// Selects the bitmap strike at <paramref name="strikeIndex"/> and returns its size metrics, as FreeType's
+    /// FT_Select_Size does.
+    /// </summary>
+    public FontError SelectSize(int strikeIndex, out FontStrikeMetrics metrics)
+    {
+        metrics = default;
+        if (_bitmaps is null || FixedSizeCount == 0)
+        {
+            return FontError.InvalidArgument;
+        }
+
+        return _bitmaps.SelectSize(
+            _file.Span,
+            strikeIndex,
+            (FaceFlags & FontFaceFlags.Scalable) != 0,
+            Ascender,
+            Descender,
+            Height,
+            MaxAdvanceWidth,
+            UnitsPerEm,
+            out metrics);
+    }
+
+    /// <summary>
+    /// Loads a bitmap glyph from the strike at <paramref name="strikeIndex"/> into <paramref name="bitmap"/>,
+    /// matching FreeType's FT_Select_Size + FT_Load_Glyph(FT_LOAD_COLOR | FT_LOAD_RENDER). Reuses the bitmap's
+    /// buffers so warm loads allocate nothing.
+    /// </summary>
+    public FontError LoadBitmapGlyph(int strikeIndex, uint glyph, FontGlyphBitmap bitmap)
+    {
+        ArgumentNullException.ThrowIfNull(bitmap);
+        if (_bitmaps is null || FixedSizeCount == 0)
+        {
+            bitmap.Clear();
+            return FontError.InvalidArgument;
+        }
+
+        return _bitmaps.LoadGlyph(
+            _file.Span,
+            strikeIndex,
+            glyph,
+            GlyphCount,
+            (FaceFlags & FontFaceFlags.Scalable) != 0,
+            (FaceFlags & FontFaceFlags.Sbix) != 0,
+            Ascender,
+            Descender,
+            Height,
+            MaxAdvanceWidth,
+            UnitsPerEm,
+            _metrics,
+            _locations,
+            bitmap);
     }
 
     /// <summary>
@@ -699,6 +760,7 @@ public sealed class FontFace
 
         MetricsHeader horizontal = default;
         MetricsHeader vertical = default;
+        MetricsTable verticalMetrics = default;
         bool hasVertical = false;
         var os2 = default(Os2Table);
         if (!appleBitmaps)
@@ -713,7 +775,11 @@ public sealed class FontFace
             FontError verticalError = MetricsHeader.Read(file, directory, SfntTag.VerticalHeader, out vertical);
             if (verticalError == FontError.None)
             {
-                hasVertical = directory.Has(SfntTag.VerticalMetrics);
+                if (directory.TryFind(SfntTag.VerticalMetrics, out SfntTable vmtx))
+                {
+                    hasVertical = true;
+                    verticalMetrics = new MetricsTable(vmtx.Offset, vmtx.Length, vertical.MetricCount);
+                }
             }
             else if (verticalError != FontError.MissingTable)
             {
@@ -725,6 +791,10 @@ public sealed class FontFace
                 os2 = default(Os2Table) with { Version = Os2Table.Missing };
             }
         }
+        else
+        {
+            os2 = default(Os2Table) with { Version = Os2Table.Missing };
+        }
 
         bool hasOs2 = os2.Version != Os2Table.Missing;
         StrikeTable strikes = StrikeTable.None;
@@ -732,7 +802,15 @@ public sealed class FontFace
         bool overlay = false;
         if (hasColorLocations || hasBitmapLocations || hasAppleLocations || hasSbix)
         {
-            strikes = SfntFaceChecks.CountStrikes(file, directory, out sizes, out overlay);
+            BitmapStrikes? bitmaps = BitmapStrikes.Load(
+                file, directory, head.UnitsPerEm, horizontal, verticalMetrics, hasVertical, os2);
+            if (bitmaps is not null)
+            {
+                data.Bitmaps = bitmaps;
+                strikes = bitmaps.Kind;
+                sizes = bitmaps.FixedSizes.Length;
+                overlay = bitmaps.Overlay;
+            }
         }
 
         bool variable = SfntFaceChecks.HasVariations(file, directory);
@@ -970,6 +1048,7 @@ public sealed class FontFace
         public VariationTables Variations;
         public FaceVariations? FaceVariations;
         public CffFont? Cff;
+        public BitmapStrikes? Bitmaps;
         public short IndexToLocFormat;
         public int GlyphCount;
         public int UnitsPerEm;

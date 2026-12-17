@@ -55,4 +55,7 @@ public enum FontError
 
     /// <summary>A CFF glyph too big for the engine's numbers even unhinted (Glyph_Too_Big).</summary>
     GlyphTooBig,
+
+    /// <summary>A bitmap strike has no bitmap for the glyph requested (Missing_Bitmap).</summary>
+    MissingBitmap,
 }
