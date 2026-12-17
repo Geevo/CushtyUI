@@ -277,15 +277,6 @@ internal static unsafe partial class HB
     public static partial int hb_font_get_nominal_glyph(nint font, uint unicode, uint* glyph);
 
     [LibraryImport(Lib)]
-    public static partial nint hb_unicode_funcs_get_default();
-
-    [LibraryImport(Lib)]
-    public static partial int hb_unicode_general_category(nint ufuncs, uint unicode);
-
-    [LibraryImport(Lib)]
-    public static partial uint hb_unicode_script(nint ufuncs, uint unicode);
-
-    [LibraryImport(Lib)]
     public static partial nint hb_blob_create_from_file(byte* fileName);
 
     [LibraryImport(Lib)]
@@ -293,10 +284,6 @@ internal static unsafe partial class HB
 
     public const int DirectionLtr = 4;
     public const int DirectionRtl = 5;
-    public const int CategoryEnclosingMark = 11;
-    public const int CategoryNonSpacingMark = 12;
-    public const int CategorySpacingMark = 10;
-    public const int CategoryFormat = 1;
     public static readonly uint ScriptCommon = Tag('Z', 'y', 'y', 'y');
     public static readonly uint ScriptInherited = Tag('Z', 'i', 'n', 'h');
     public static readonly uint ScriptUnknown = Tag('Z', 'z', 'z', 'z');
@@ -304,80 +291,6 @@ internal static unsafe partial class HB
     // An OpenType tag: four characters packed big-endian into a uint.
     internal static uint Tag(char first, char second, char third, char fourth)
         => ((uint)first << 24) | ((uint)second << 16) | ((uint)third << 8) | fourth;
-}
-
-/// <summary>
-/// SheenBidi: the Unicode bidirectional algorithm (UAX #9). An algorithm object holds the text's bidi
-/// types; a paragraph object holds the resolved levels, one per code unit (codepoint, for UTF-32 input).
-/// </summary>
-internal static unsafe partial class SheenBidi
-{
-    private const string Lib = "sheenbidi";
-    public const uint EncodingUtf32 = 2;
-    public const byte LevelDefaultLtr = 0xFE; // base direction from the first strong character, else LTR
-
-    static SheenBidi()
-    {
-        NativeResolver.Ensure();
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct CodepointSequence
-    {
-        public uint Encoding; public void* Buffer; public nuint Length;
-    }
-
-    [LibraryImport(Lib, EntryPoint = "SBAlgorithmCreate")]
-    public static partial nint AlgorithmCreate(CodepointSequence* sequence);
-
-    [LibraryImport(Lib, EntryPoint = "SBAlgorithmRelease")]
-    public static partial void AlgorithmRelease(nint algorithm);
-    /// <summary>A paragraph from <paramref name="offset"/> up to and including its paragraph separator, or 0.</summary>
-    [LibraryImport(Lib, EntryPoint = "SBAlgorithmCreateParagraph")]
-    public static partial nint CreateParagraph(nint algorithm, nuint offset, nuint length, byte baseLevel);
-
-    [LibraryImport(Lib, EntryPoint = "SBParagraphRelease")]
-    public static partial void ParagraphRelease(nint paragraph);
-
-    [LibraryImport(Lib, EntryPoint = "SBParagraphGetLength")]
-    public static partial nuint ParagraphLength(nint paragraph);
-
-    [LibraryImport(Lib, EntryPoint = "SBParagraphGetBaseLevel")]
-    public static partial byte ParagraphBaseLevel(nint paragraph);
-
-    [LibraryImport(Lib, EntryPoint = "SBParagraphGetLevelsPtr")]
-    public static partial byte* ParagraphLevels(nint paragraph);
-}
-
-/// <summary>libunibreak: Unicode line breaking (UAX #14).</summary>
-internal static unsafe partial class UniBreak
-{
-    private const string Lib = "unibreak";
-    public const byte MustBreak = 0;
-    public const byte AllowBreak = 1;
-    public const byte NoBreak = 2;
-    public const byte InsideAChar = 3;
-
-    static UniBreak()
-    {
-        NativeResolver.Ensure();
-    }
-
-    [LibraryImport(Lib, EntryPoint = "init_linebreak")]
-    public static partial void InitLineBreak();
-
-    [LibraryImport(Lib, EntryPoint = "set_linebreaks_utf16")]
-    public static partial void SetLineBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
-
-    public const byte WordBreak = 0;
-    public const byte WordNoBreak = 1;
-    public const byte WordInsideAChar = 2;
-
-    [LibraryImport(Lib, EntryPoint = "init_wordbreak")]
-    public static partial void InitWordBreak();
-
-    [LibraryImport(Lib, EntryPoint = "set_wordbreaks_utf16")]
-    public static partial void SetWordBreaksUtf16(char* text, nuint length, byte* language, byte* breaks);
 }
 
 /// <summary>Fontconfig, for finding a fallback font that covers a character (Linux).</summary>
@@ -472,7 +385,7 @@ internal static class NativeResolver
     /// </summary>
     public static bool Linked => PlatformLibraries.Linked;
 
-    /// <summary>Whether an optional native library (sheenbidi, unibreak, fontconfig) can be loaded.</summary>
+    /// <summary>Whether an optional native library (fontconfig) can be loaded.</summary>
     public static bool Has(string name)
     {
         if (Linked && PlatformLibraries.Ours(name))

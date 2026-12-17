@@ -112,21 +112,21 @@
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" Condition="Exists('$(GpuCsNativeDir)SDL3.dll')" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)freetype.dll" Condition="Exists('$(GpuCsNativeDir)freetype.dll')" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)harfbuzz.dll" Condition="Exists('$(GpuCsNativeDir)harfbuzz.dll')" />
-    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SheenBidi.dll" Condition="Exists('$(GpuCsNativeDir)SheenBidi.dll')" />
-    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)unibreak.dll" Condition="Exists('$(GpuCsNativeDir)unibreak.dll')" />
   </ItemGroup>
   <!-- GpuCsNativeOracle=true, which only the tests set: the replaced libraries too, for the ports' comparisons. -->
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true' and '$(GpuCsNativeOracle)' == 'true'">
     <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)SDL3_image.dll" Condition="Exists('$(GpuCsNativeOracleDir)SDL3_image.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)SheenBidi.dll" Condition="Exists('$(GpuCsNativeOracleDir)SheenBidi.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)unibreak.dll" Condition="Exists('$(GpuCsNativeOracleDir)unibreak.dll')" />
   </ItemGroup>
 
-  <!-- Without native/out an app quietly runs on the system's SDL, FreeType and HarfBuzz, with no SheenBidi, so
-       right-to-left text is laid out left to right: a new worktree of gpu-cs has no native/out, and seven tests
-       failed there with nothing saying why. The build says so. GpuCsSystemLibraries=true says it's meant. -->
+  <!-- Without native/out an app quietly runs on the system's SDL, FreeType and HarfBuzz, whose versions differ from
+       gpu-cs's: a new worktree of gpu-cs has no native/out, and tests failed there with nothing saying why. The build
+       says so. GpuCsSystemLibraries=true says it's meant. -->
   <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL, FreeType and HarfBuzz, with right-to-left text laid out left to right unless SheenBidi is installed. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL, FreeType and HarfBuzz. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
@@ -168,7 +168,11 @@
   <!-- The tests' oracle, linked in before SDL3, which SDL_image needs. -->
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and '$(GpuCsNativeOracle)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <DirectPInvoke Include="SDL3_image" />
+    <DirectPInvoke Include="sheenbidi" />
+    <DirectPInvoke Include="unibreak" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libSDL3_image.a" />
+    <NativeLibrary Include="$(GpuCsNativeOracleDir)libSheenBidi.a" />
+    <NativeLibrary Include="$(GpuCsNativeOracleDir)libunibreak.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libwebpdemux.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libwebp.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libsharpyuv.a" />
@@ -178,14 +182,10 @@
     <DirectPInvoke Include="SDL3" />
     <DirectPInvoke Include="harfbuzz" />
     <DirectPInvoke Include="freetype" />
-    <DirectPInvoke Include="sheenbidi" />
-    <DirectPInvoke Include="unibreak" />
     <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz-raster.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libfreetype.a" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libSheenBidi.a" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libunibreak.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libpng16.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libz.a" />
   </ItemGroup>
@@ -244,14 +244,10 @@
     <DirectPInvoke Include="SDL3" />
     <DirectPInvoke Include="harfbuzz" />
     <DirectPInvoke Include="freetype" />
-    <DirectPInvoke Include="sheenbidi" />
-    <DirectPInvoke Include="unibreak" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)SDL3.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)harfbuzz-raster.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)harfbuzz.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)freetype.lib" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)SheenBidi.lib" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)unibreak.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)libpng16.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)zlib.lib" />
     <NativeLibrary Include="kernel32.lib" />
@@ -272,7 +268,11 @@
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and '$(GpuCsNativeOracle)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <DirectPInvoke Include="SDL3_image" />
+    <DirectPInvoke Include="sheenbidi" />
+    <DirectPInvoke Include="unibreak" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)SDL3_image.lib" />
+    <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)SheenBidi.lib" />
+    <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)unibreak.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)libwebpmux.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)libwebpdemux.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)libwebp.lib" />

@@ -128,7 +128,7 @@ public static class GlyphIds
     public static uint Glyph(uint packed) => packed & 0xFFFF;
 }
 
-/// <summary>Line-break opportunity after a UTF-16 code unit (UAX #14 classes, as libunibreak reports them).</summary>
+/// <summary>Line-break opportunity after a UTF-16 code unit (UAX #14, as the line breaker reports it).</summary>
 public static class LineBreak
 {
     public const byte Must = 0, Allow = 1, No = 2, InsideChar = 3;

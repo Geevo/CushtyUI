@@ -11,8 +11,6 @@ release `native/pins.sh` names.
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | The C# WebP decoder's tables, layout and colour arithmetic | BSD 3-Clause |
 | [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | Font loading and rasterizing | FreeType License (FTL) |
 | [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | Text shaping, colour emoji painting | MIT ("Old MIT") |
-| [SheenBidi](https://github.com/Tehreer/SheenBidi) | Bidirectional text (UAX #9) | Apache 2.0 |
-| [libunibreak](https://github.com/adah1972/libunibreak) | Line breaking (UAX #14) | zlib |
 | [zlib](https://github.com/madler/zlib) | Compression for PNG | zlib |
 | [libpng](https://github.com/pnggroup/libpng) | PNG for colour emoji fonts | libpng (PNG Reference Library License v2) |
 

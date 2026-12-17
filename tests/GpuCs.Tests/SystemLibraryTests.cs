@@ -12,8 +12,7 @@ public partial class SystemLibraryTests
     // gpu-cs's own libraries, which ship beside the app and are found by full path; every other .dll is Windows'.
     private static readonly string[] Shipped =
     [
-        "SDL3.dll", "SDL3_image.dll", "freetype.dll", "harfbuzz.dll", "SheenBidi.dll", "sheenbidi.dll",
-        "unibreak.dll", "libunibreak-6.dll", "fontconfig-1.dll", "fontconfig.dll",
+        "SDL3.dll", "freetype.dll", "harfbuzz.dll", "fontconfig-1.dll", "fontconfig.dll",
     ];
 
     private const string System32Only = "[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]";
@@ -77,5 +76,62 @@ public partial class SystemLibraryTests
             .And.Contains("dwmapi.dll")
             .And.Contains("uiautomationcore.dll");
         await Assert.That(wrong).IsEmpty().Because(string.Join("\n", wrong));
+    }
+
+    // The libraries the C# ports replaced (docs/ports): no source of gpu-cs's names one to load, and the app build
+    // copies or links one only for the tests, under GpuCsNativeOracle.
+    private static readonly string[] Replaced = ["SDL3_image", "sheenbidi", "unibreak", "libwebp", "sharpyuv"];
+
+    [Test]
+    public async Task NoAppLoadsOrLinksALibraryAPortReplaced()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "GpuCs.slnx")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+
+        var found = new List<string>();
+        string obj = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
+        foreach (string file in Directory.GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains(obj))
+            {
+                continue;
+            }
+
+            string text = File.ReadAllText(file);
+            foreach (string library in Replaced)
+            {
+                if (text.Contains($"\"{library}", StringComparison.OrdinalIgnoreCase))
+                {
+                    found.Add($"{Path.GetRelativePath(root, file)}: {library}");
+                }
+            }
+        }
+
+        var targets = System.Xml.Linq.XDocument.Load(Path.Combine(root, "build", "GpuCs.App.targets"));
+        foreach (System.Xml.Linq.XElement group in targets.Root!.Elements("ItemGroup"))
+        {
+            string condition = (string?)group.Attribute("Condition") ?? "";
+            if (condition.Contains("GpuCsNativeOracle", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (System.Xml.Linq.XElement item in group.Elements())
+            {
+                string include = (string?)item.Attribute("Include") ?? "";
+                foreach (string library in Replaced)
+                {
+                    if (include.Contains(library, StringComparison.OrdinalIgnoreCase))
+                    {
+                        found.Add($"GpuCs.App.targets: {item.Name.LocalName} {include}");
+                    }
+                }
+            }
+        }
+
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
     }
 }

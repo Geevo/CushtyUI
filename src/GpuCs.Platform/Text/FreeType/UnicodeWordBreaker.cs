@@ -1,9 +1,10 @@
 using GpuCs.Text;
+using GpuCs.Text.Unicode;
 
 namespace GpuCs.Text.FreeType;
 
 /// <summary>
-/// Word boundaries by UAX #29 through libunibreak's <c>set_wordbreaks_utf16</c>, so <c>don't</c> and <c>3.14</c>
+/// Word boundaries by UAX #29 through <see cref="WordBreaker"/>, so <c>don't</c> and <c>3.14</c>
 /// are one word and a Devanagari vowel sign stays in its word. The scripts written without spaces between words
 /// (Thai, Lao, Khmer, Myanmar, Chinese and Japanese) take their boundaries from ICU's dictionaries, which UAX #29
 /// leaves to an implementation: 東京タワー is 東京 and タワー. Installed as <see cref="WordBoundaries.Breaker"/> when
@@ -13,6 +14,9 @@ internal sealed unsafe class UnicodeWordBreaker : IWordBreaker
 {
     // Chinese and Japanese, one dictionary for both in ICU, after the line breaker's four.
     private const int ChineseJapanese = 5;
+
+    [ThreadStatic]
+    private static WordBreaker? s_breaker;
 
     [ThreadStatic]
     private static nint s_iterator;
@@ -32,17 +36,9 @@ internal sealed unsafe class UnicodeWordBreaker : IWordBreaker
             return;
         }
 
-        fixed (char* chars = text)
-        fixed (byte* breakBytes = breaks)
-        {
-            UniBreak.SetWordBreaksUtf16(chars, (nuint)text.Length, null, breakBytes);
-        }
-
-        for (int i = 0; i < text.Length; i++)
-        {
-            breaks[i] = (byte)(breaks[i] == UniBreak.WordBreak ? 1 : 0);
-        }
-
+        // A boundary is 1 and none 0, as IWordBreaker asks.
+        s_breaker ??= new WordBreaker();
+        s_breaker.FindBreaks(text, breaks);
         DictionaryBreaks(text, breaks);
     }
 
@@ -59,7 +55,7 @@ internal sealed unsafe class UnicodeWordBreaker : IWordBreaker
         return chineseJapanese ? ChineseJapanese : 0;
     }
 
-    // Each run of one of these scripts is given to ICU on its own, its boundaries taking the place of libunibreak's.
+    // Each run of one of these scripts is given to ICU on its own, its boundaries taking the place of UAX #29's.
     private static void DictionaryBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
     {
         for (int i = 0; i < text.Length;)
@@ -122,7 +118,7 @@ internal sealed unsafe class UnicodeWordBreaker : IWordBreaker
     }
 
     // Letters and marks of the other scripts written without spaces (UAX #14 class SA), by script; digits
-    // and punctuation end a run so ICU's boundaries next to them (which libunibreak already handles) are
+    // and punctuation end a run so ICU's boundaries next to them (which UAX #29 already handles) are
     // not taken as break opportunities. 0: not one of them.
     internal static int DictionaryScript(char character) => character switch
     {

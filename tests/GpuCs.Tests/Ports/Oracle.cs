@@ -54,7 +54,7 @@ internal static partial class Oracle
 
         // On Linux the replaced libraries are libgpucs-oracle.so, which no app ships, beside libgpucs-native.so;
         // a native build from before the ports had them in libgpucs-native.so.
-        bool replaced = name is SdlImageLibrary;
+        bool replaced = name is SdlImageLibrary or SheenBidiLibrary or UniBreakLibrary;
         bool inOracle = replaced && !OperatingSystem.IsWindows();
         if (inOracle && NativeLibrary.TryLoad(NextToTests(OracleLibrary), out nint oracle))
         {

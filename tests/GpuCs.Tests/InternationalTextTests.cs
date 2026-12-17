@@ -240,11 +240,6 @@ public class InternationalTextTests
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "日本語のテキストを折り返す", "CJK font");
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        if (!shaper.SupportsLineBreaking)
-        {
-            Skip.Test("this build has no line breaking");
-        }
-
         var layout = new TextLayout();
         layout.Layout(shaper, "日本語のテキストを折り返す", Style(wrap: true), 16 * 4.5f);
         // 13 ideographs/kana at 16 px each, 4 to a 72 px line; UAX #14 allows a break between any two here.

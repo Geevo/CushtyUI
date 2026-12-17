@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
+using GpuCs.Text.Unicode;
 
 namespace GpuCs.Text.FreeType;
 
@@ -616,12 +618,6 @@ public sealed unsafe class FontLibrary : IDisposable
     /// <summary>Creates a shaper for one thread (the application thread).</summary>
     public HarfBuzzShaper CreateShaper() => new(this);
 
-    /// <summary>
-    /// False when SheenBidi can't be loaded, as on the system's libraries without it: text is then laid out left to
-    /// right whatever its script.
-    /// </summary>
-    public static bool SupportsBidi => NativeResolver.Has("sheenbidi");
-
     /// <summary>Creates a rasterizer for one thread (the render thread).</summary>
     public FreeTypeRasterizer CreateRasterizer() => new(this);
 
@@ -643,16 +639,17 @@ public sealed unsafe class FontLibrary : IDisposable
 
 /// <summary>
 /// HarfBuzz shaping with HarfBuzz's built-in OpenType font functions, plus the steps around it: the
-/// bidi algorithm (SheenBidi), splitting a paragraph into runs of one direction, script and font (falling
-/// back to other fonts for characters the requested one lacks), and line-break opportunities
-/// (libunibreak). One instance per thread; allocates nothing once its buffers have grown.
+/// bidi algorithm (<see cref="BidiResolver"/>), splitting a paragraph into runs of one direction, script and font
+/// (falling back to other fonts for characters the requested one lacks), and line-break opportunities
+/// (<see cref="LineBreaker"/>). One instance per thread; allocates nothing once its buffers have grown.
 /// </summary>
 public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 {
     private readonly FontLibrary _library;
     private nint[] _blobs = [], _faces = [], _fonts = [];
     private readonly nint _buffer;
-    private readonly nint _unicode;
+    private readonly BidiResolver _bidi = new();
+    private readonly LineBreaker _lineBreaker = new();
     private nint _wordIterator;        // ICU, opened on the first Thai, Lao, Khmer or Myanmar run
     private bool _wordIteratorFailed;
 
@@ -668,48 +665,14 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
     // The library's generation the misses in _fallback were found in: a newer one looks for them again.
     private int _fallbackGeneration;
 
-    private static readonly Lock BreakInitLock = new();
-    private static bool s_breaksReady;
-
     internal HarfBuzzShaper(FontLibrary library)
     {
         HB.EnsureResolver();
         _library = library;
         _buffer = HB.hb_buffer_create();
-        _unicode = HB.hb_unicode_funcs_get_default();
-        SupportsBidi = NativeResolver.Has("sheenbidi");
-        SupportsLineBreaking = NativeResolver.Has("unibreak");
-        if (SupportsLineBreaking)
-        {
-            lock (BreakInitLock)
-            {
-                if (!s_breaksReady)
-                {
-                    UniBreak.InitLineBreak();
-                    InstallWordBreaker();
-                    s_breaksReady = true;
-                }
-            }
-        }
+        WordBoundaries.Breaker ??= new UnicodeWordBreaker();
     }
 
-    // A libunibreak built before it exported word breaking leaves words to WordBoundaries' own kinds.
-    private static void InstallWordBreaker()
-    {
-        try
-        {
-            UniBreak.InitWordBreak();
-            WordBoundaries.Breaker ??= new UnicodeWordBreaker();
-        }
-        catch (EntryPointNotFoundException)
-        {
-        }
-    }
-
-    /// <summary>False when SheenBidi could not be loaded: all text is then laid out left to right.</summary>
-    public bool SupportsBidi { get; }
-    /// <summary>False when libunibreak could not be loaded: lines then break at spaces only.</summary>
-    public bool SupportsLineBreaking { get; }
     /// <summary>False when ICU could not be loaded: Thai then breaks only at spaces.</summary>
     public bool SupportsThaiBreaking => Icu.Available;
     /// <summary>False when ICU could not be loaded: Thai, Lao, Khmer and Myanmar then break only at spaces.</summary>
@@ -749,51 +712,10 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         return font;
     }
 
-    // Per-codepoint caches for U+0000–U+2FFF (alphabets, Indic, Thai, general punctuation, arrows,
+    // Per-font coverage caches for U+0000–U+2FFF (alphabets, Indic, Thai, general punctuation, arrows,
     // dingbats). Most UI text lives here; each replaces a native call per character with an array read.
-    // Coverage per font: 0 unknown, 1 yes, 2 no. Script: 0 unknown. Category: -1 unknown.
+    // 0 unknown, 1 yes, 2 no.
     private const int CoverageCacheSize = 0x3000;
-    private readonly uint[] _scriptCache = new uint[CoverageCacheSize];
-    private readonly sbyte[] _categoryCache = CreateCategoryCache();
-
-    private static sbyte[] CreateCategoryCache()
-    {
-        sbyte[] cache = new sbyte[CoverageCacheSize];
-        cache.AsSpan().Fill(-1);
-        return cache;
-    }
-
-    private uint Script(uint codepoint)
-    {
-        if (codepoint >= CoverageCacheSize)
-        {
-            return HB.hb_unicode_script(_unicode, codepoint);
-        }
-
-        uint script = _scriptCache[codepoint];
-        if (script == 0)
-        {
-            _scriptCache[codepoint] = script = HB.hb_unicode_script(_unicode, codepoint);
-        }
-
-        return script;
-    }
-
-    private int Category(uint codepoint)
-    {
-        if (codepoint >= CoverageCacheSize)
-        {
-            return HB.hb_unicode_general_category(_unicode, codepoint);
-        }
-
-        int category = _categoryCache[codepoint];
-        if (category < 0)
-        {
-            _categoryCache[codepoint] = (sbyte)(category = HB.hb_unicode_general_category(_unicode, codepoint));
-        }
-
-        return category;
-    }
 
     private byte[][] _coverage = [];
 
@@ -1019,9 +941,9 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 
         // Bidi levels (skipped for text that can't contain right-to-left characters).
         // The text is one paragraph: its direction comes from the first strong character (left to right if
-        // none). SheenBidi ends a paragraph at a paragraph separator (bidi class B: line feed, U+2029); the
+        // none). The resolver ends a paragraph at a paragraph separator (bidi class B: line feed, U+2029); the
         // paragraphs after one keep the first one's direction.
-        if ((maybeRtl || direction == TextDirection.RightToLeft) && SupportsBidi)
+        if (maybeRtl || direction == TextDirection.RightToLeft)
         {
             BidiLevels(count, direction);
         }
@@ -1100,14 +1022,15 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
                 break;
             }
 
-            uint script = Script(codepoint);
+            uint script = UnicodeCharacter.Script(codepoint);
             bool neutral = script == HB.ScriptCommon || script == HB.ScriptInherited || script == HB.ScriptUnknown;
-            int category = Category(codepoint);
+            UnicodeCategory category = UnicodeCharacter.Category(codepoint);
             bool attaches = category
-                is HB.CategoryNonSpacingMark or HB.CategoryEnclosingMark or HB.CategorySpacingMark
+                is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark
+                    or UnicodeCategory.SpacingCombiningMark
                 || IsJoiner(codepoint);
             int chosen;
-            if (runFont >= 0 && (attaches || category == HB.CategoryFormat))
+            if (runFont >= 0 && (attaches || category == UnicodeCategory.Format))
             {
                 chosen = runFont;            // marks stay with their base
             }
@@ -1226,84 +1149,34 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
 
     private void BidiLevels(int count, TextDirection direction)
     {
-        fixed (uint* codePoints = _codePoints)
-        fixed (sbyte* levels = _levels)
+        BidiDirection paragraphDirection = direction switch
         {
-            var sequence = new SheenBidi.CodepointSequence
+            TextDirection.LeftToRight => BidiDirection.LeftToRight,
+            TextDirection.RightToLeft => BidiDirection.RightToLeft,
+            _ => BidiDirection.FirstStrong,
+        };
+        ReadOnlySpan<uint> codePoints = _codePoints.AsSpan(0, count);
+        Span<sbyte> levels = _levels.AsSpan(0, count);
+        int at = 0;
+        while (at < count)
+        {
+            int length = _bidi.ResolveParagraph(
+                codePoints[at..], paragraphDirection, levels[at..], out sbyte baseLevel);
+            if (at == 0)
             {
-                Encoding = SheenBidi.EncodingUtf32,
-                Buffer = codePoints,
-                Length = (nuint)count,
-            };
-            nint algorithm = SheenBidi.AlgorithmCreate(&sequence);
-            if (algorithm == 0)
-            {
-                new Span<sbyte>(levels, count).Clear();
-                return;
+                bool rightToLeft = (baseLevel & 1) != 0;
+                LastParagraphRtl = rightToLeft;
+                paragraphDirection = rightToLeft ? BidiDirection.RightToLeft : BidiDirection.LeftToRight;
             }
 
-            byte baseLevel = direction switch
-            {
-                TextDirection.LeftToRight => 0,
-                TextDirection.RightToLeft => 1,
-                _ => SheenBidi.LevelDefaultLtr,
-            };
-            int at = 0;
-            while (at < count)
-            {
-                nint paragraph = SheenBidi.CreateParagraph(algorithm, (nuint)at, (nuint)(count - at), baseLevel);
-                if (paragraph == 0)
-                {
-                    new Span<sbyte>(levels + at, count - at).Clear();
-                    break;
-                }
-
-                int length = (int)SheenBidi.ParagraphLength(paragraph);
-                if (at == 0)
-                {
-                    baseLevel = SheenBidi.ParagraphBaseLevel(paragraph);
-                    LastParagraphRtl = (baseLevel & 1) != 0;
-                }
-
-                var paragraphLevels = new ReadOnlySpan<sbyte>(SheenBidi.ParagraphLevels(paragraph), length);
-                paragraphLevels.CopyTo(new Span<sbyte>(levels + at, length));
-                SheenBidi.ParagraphRelease(paragraph);
-                if (length <= 0)
-                {
-                    break;
-                }
-
-                at += length;
-            }
-
-            SheenBidi.AlgorithmRelease(algorithm);
+            at += length;
         }
     }
 
     public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks)
     {
-        // libunibreak writes text.Length bytes through the pointer, whatever the span's length.
-        if (breaks.Length < text.Length)
-        {
-            throw new ArgumentException("Needs a byte for each character of the text.", nameof(breaks));
-        }
-
-        if (!SupportsLineBreaking || text.IsEmpty)
-        {
-            for (int i = 0; i < text.Length; i++)
-            {
-                breaks[i] = text[i] == ' ' ? LineBreak.Allow : LineBreak.No;
-            }
-        }
-        else
-        {
-            fixed (char* chars = text)
-            fixed (byte* breakBytes = breaks)
-            {
-                UniBreak.SetLineBreaksUtf16(chars, (nuint)text.Length, null, breakBytes);
-            }
-        }
-
+        // The breaker's answers are LineBreak's: must, allowed, not allowed, and inside a surrogate pair.
+        _lineBreaker.FindBreaks(text, breaks);
         DictionaryBreaks(text, breaks);
     }
 
