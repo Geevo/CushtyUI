@@ -79,7 +79,7 @@ internal static class Headless
     // no longer says where the goldens are.
     public static string GoldenDir() => Path.Combine(ProjectDir, "Goldens");
 
-    private static readonly string ProjectDir = FindProjectDir();
+    internal static readonly string ProjectDir = FindProjectDir();
 
     private static string FindProjectDir()
     {
