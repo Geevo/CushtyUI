@@ -62,7 +62,7 @@ internal sealed class ItemVariationStore
             return FontError.Truncated;
         }
 
-        if (storeAxes != axisCount)
+        if (axisCount >= 0 && storeAxes != axisCount)
         {
             return FontError.InvalidTable;
         }
@@ -214,6 +214,82 @@ internal sealed class ItemVariationStore
 
         // ft_round_and_shift16: the sum is cut to 32 bits before it is shifted.
         return unchecked((int)(sum + 0x8000)) >> 16;
+    }
+
+    /// <summary>
+    /// Evaluates the floating-point delta for an item (for COLR v1 variable paints, matching HarfBuzz's
+    /// ItemVarStoreInstancer).
+    /// </summary>
+    public float GetDeltaFloat(ReadOnlySpan<byte> file, int outer, int inner, ReadOnlySpan<long> coordinates)
+    {
+        if (outer == 0xFFFF && inner == 0xFFFF)
+        {
+            return 0f;
+        }
+
+        if (outer < 0 || outer >= _data.Length || coordinates.IsEmpty)
+        {
+            return 0f;
+        }
+
+        VariationData data = _data[outer];
+        if (inner < 0 || inner >= data.ItemCount || data.RegionIndices.Length == 0)
+        {
+            return 0f;
+        }
+
+        int shiftBase = data.LongWords ? 2 : 1;
+        long perItem = (long)(data.WordDeltaCount + data.RegionIndices.Length) * shiftBase;
+        long at = data.DeltaSets + (perItem * inner);
+        double sum = 0.0;
+        for (int master = 0; master < data.RegionIndices.Length; master++)
+        {
+            long scalar = ScalarClamped(data.RegionIndices[master], coordinates);
+            bool word = master < data.WordDeltaCount;
+            int size = word ? shiftBase * 2 : shiftBase;
+            if (scalar != 0)
+            {
+                int delta = size switch
+                {
+                    4 => BigEndian.Int32(file, (int)at),
+                    2 => BigEndian.Int16(file, (int)at),
+                    _ => (sbyte)file[(int)at],
+                };
+                sum += delta * (scalar / 65536.0);
+            }
+
+            at += size;
+        }
+
+        return (float)sum;
+    }
+
+    private long ScalarClamped(int region, ReadOnlySpan<long> coordinates)
+    {
+        long scalar = 0x10000;
+        int first = region * AxisCount * 3;
+        for (int axis = 0; axis < AxisCount; axis++)
+        {
+            long coordinate = axis < coordinates.Length ? coordinates[axis] : 0;
+            long start = _regions[first + (3 * axis)];
+            long peak = _regions[first + (3 * axis) + 1];
+            long end = _regions[first + (3 * axis) + 2];
+            if (peak == coordinate || peak == 0)
+            {
+                continue;
+            }
+
+            if (coordinate <= start || coordinate >= end)
+            {
+                return 0;
+            }
+
+            scalar = coordinate < peak
+                ? FixedMath.MulDiv(scalar, coordinate - start, peak - start)
+                : FixedMath.MulDiv(scalar, end - coordinate, end - peak);
+        }
+
+        return scalar;
     }
 
     // FreeType's tt_calculate_scalar: how far the coordinates lie within a region, the product of each axis's.

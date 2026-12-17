@@ -31,6 +31,8 @@ public sealed class FontFace
     private readonly VariationTables _variationTables;
     private readonly CffFont? _cff;
     private readonly BitmapStrikes? _bitmaps;
+    private readonly ColorPaletteTable? _palettes;
+    private readonly ColorGlyphTable? _colorGlyphs;
     private FaceVariations? _variations;
 
     private FontFace(ReadOnlyMemory<byte> file, in FaceData data)
@@ -45,6 +47,8 @@ public sealed class FontFace
         _variationTables = data.Variations;
         _cff = data.Cff;
         _bitmaps = data.Bitmaps;
+        _palettes = data.Palettes;
+        _colorGlyphs = data.ColorGlyphs;
         _variations = data.FaceVariations;
         GlyphCount = data.GlyphCount;
         UnitsPerEm = data.UnitsPerEm;
@@ -126,6 +130,29 @@ public sealed class FontFace
 
     /// <summary>The bitmap strikes of the face, as FreeType's available_sizes gives them.</summary>
     public IReadOnlyList<FontBitmapSize> FixedSizes { get; }
+
+    /// <summary>How many colour palettes the face's CPAL table defines, 0 without CPAL.</summary>
+    public int PaletteCount => _palettes?.PaletteCount ?? 0;
+
+    /// <summary>How many colour entries each CPAL palette has, 0 without CPAL.</summary>
+    public int PaletteEntryCount => _palettes?.EntryCount ?? 0;
+
+    /// <summary>Whether <paramref name="glyph"/> has a COLR v0 or v1 colour paint.</summary>
+    public bool HasColorPaint(uint glyph)
+    {
+        return _palettes is not null && _colorGlyphs is not null && _colorGlyphs.HasGlyph(_file.Span, glyph);
+    }
+
+    internal ReadOnlySpan<byte> FileSpan => _file.Span;
+
+    internal ColorPaletteTable? ColorPalettes => _palettes;
+
+    internal ColorGlyphTable? ColorGlyphs => _colorGlyphs;
+
+    internal ReadOnlySpan<long> NormalizedVariationCoordinates =>
+        (FaceFlags & FontFaceFlags.Variation) != 0 && _variations is not null
+            ? _variations.Normalized
+            : default;
 
     /// <summary>
     /// What the face has, as FreeType's face flags say. <see cref="FontFaceFlags.Variation"/> comes and goes as
@@ -818,6 +845,11 @@ public sealed class FontFace
         bool layers = SfntFaceChecks.HasColorLayers(file, directory, palettes, variable);
         bool svg = SfntFaceChecks.HasSvg(file, directory);
         bool kerning = SfntFaceChecks.HasKerning(file, directory);
+        data.Palettes = ColorPaletteTable.Load(file, directory);
+        if (data.Palettes is not null)
+        {
+            data.ColorGlyphs = ColorGlyphTable.Load(file, directory);
+        }
 
         ReadNames(file, names, hasOs2 && (os2.Selection & Os2Table.WeightWidthSlopeBit) != 0, ref data);
         data.FullName = names.Get(file, NameTable.FullNameId);
@@ -1049,6 +1081,8 @@ public sealed class FontFace
         public FaceVariations? FaceVariations;
         public CffFont? Cff;
         public BitmapStrikes? Bitmaps;
+        public ColorPaletteTable? Palettes;
+        public ColorGlyphTable? ColorGlyphs;
         public short IndexToLocFormat;
         public int GlyphCount;
         public int UnitsPerEm;
