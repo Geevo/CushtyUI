@@ -225,7 +225,7 @@ internal struct Node
     public TextDecoration Decoration;
     public bool Selectable;
     public bool HasSelectAll, HasCopy; // OnSelectAll(), OnCopy() on a Selectable() element
-    public int GridColumns, GridRows;  // a grid's tracks as described (in _gridTracks: columns, then rows)
+    public int GridColumns, GridRows;  // a grid's tracks as described (in Grids: columns, then rows)
     public int GridColumnsN, GridRowsN; // and as placed, with the implicit ones its children needed
     public int CellColumn, CellRow;     // a grid child's cell, 0-based, as placed
     public DocumentPart Part;           // a document (its state is in _tags) or a block of one

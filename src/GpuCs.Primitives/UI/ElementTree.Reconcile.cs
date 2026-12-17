@@ -214,7 +214,7 @@ public sealed partial class ElementTree<TMsg>
 
         if ((parts & Features.Grid) != 0)
         {
-            SyncGridTracks(ref node, index, ref desc);
+            SyncGridTracks(index, ref desc);
         }
 
         if ((parts & Features.Picture) != 0)
