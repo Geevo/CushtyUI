@@ -34,7 +34,10 @@ public sealed class FontGlyphOutline
     /// <summary>The points' y coordinates, in font units.</summary>
     public ReadOnlySpan<long> Y => _y.AsSpan(0, PointCount);
 
-    /// <summary>Each point's tag: bit 0 set for a point on the curve, clear for a quadratic control point.</summary>
+    /// <summary>
+    /// Each point's tag, as FreeType's: 1 for a point on the curve, 0 for a TrueType glyph's quadratic control
+    /// point, 2 for a CFF glyph's cubic one, which come in pairs.
+    /// </summary>
     public ReadOnlySpan<byte> Tags => _tags.AsSpan(0, PointCount);
 
     /// <summary>The index of each contour's last point.</summary>

@@ -28,6 +28,55 @@ public partial class FontTableTests
         return seeds;
     }
 
+    // Every OTTO font in the system's font folders: an OpenType file whose outlines are CFF or CFF2, or a
+    // collection of them.
+    private static List<string> InstalledCffFonts()
+    {
+        string folder = OperatingSystem.IsWindows()
+            ? Environment.GetFolderPath(Environment.SpecialFolder.Fonts)
+            : "/usr/share/fonts";
+        List<string> found = [];
+        byte[] magic = new byte[16];
+        if (!Directory.Exists(folder))
+        {
+            return found;
+        }
+
+        foreach (string path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            string extension = Path.GetExtension(path).ToLowerInvariant();
+            if (extension is not (".otf" or ".otc" or ".ttc"))
+            {
+                continue;
+            }
+
+            using (FileStream stream = File.OpenRead(path))
+            {
+                if (stream.Read(magic) < magic.Length)
+                {
+                    continue;
+                }
+
+                if (magic.AsSpan(0, 4).SequenceEqual("ttcf"u8))
+                {
+                    stream.Position = BinaryPrimitives.ReadUInt32BigEndian(magic.AsSpan(12));
+                    if (stream.Read(magic, 0, 4) < 4)
+                    {
+                        continue;
+                    }
+                }
+            }
+
+            if (magic.AsSpan(0, 4).SequenceEqual("OTTO"u8))
+            {
+                found.Add(path);
+            }
+        }
+
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+
     // Where the CFF or CFF2 table is and how long, or (0, 0) without one.
     private static (int Start, int Length) CffTable(byte[] file)
     {
@@ -45,6 +94,32 @@ public partial class FontTableTests
         }
 
         return (0, 0);
+    }
+
+    /// <summary>
+    /// Every glyph of every CFF and CFF2 face installed loads as FreeType loads it in font units, unhinted: the
+    /// same contours, points and cubic tags, the same advance and bearings, or an error from both.
+    /// </summary>
+    [Test]
+    public async Task EveryInstalledCffFontsOutlinesAreFreeTypes()
+    {
+        Oracle.Require();
+        List<string> fonts = InstalledCffFonts();
+        if (fonts.Count == 0)
+        {
+            Skip.Test("no OTTO font installed");
+        }
+
+        var differences = new Differences("installed CFF outlines, the port against FreeType", shown: 40);
+        var tally = new Tally();
+        foreach (string path in fonts)
+        {
+            CompareFile(differences, tally, Path.GetFileName(path), File.ReadAllBytes(path), Checks.Glyphs);
+        }
+
+        Console.WriteLine($"Installed CFF fonts: {tally}");
+        differences.AssertNone();
+        await Assert.That(tally.CffFaces).IsGreaterThan(0);
     }
 
     /// <summary>

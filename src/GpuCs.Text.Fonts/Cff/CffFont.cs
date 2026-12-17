@@ -58,10 +58,11 @@ internal sealed class CffFont
     private const int ExpertCount = 166;
     private const int ExpertSubsetCount = 87;
 
+    private CffInterpreter? _interpreter;
     private bool _hasFdSelect;
-    private byte _fdSelectFormat;
-    private long _fdSelectData;
-    private uint _fdSelectSize;
+    private byte _fontDictSelectFormat;
+    private long _fontDictSelectData;
+    private uint _fontDictSelectSize;
 
     // FreeType's small cache of the last range found in a format 3 FDSelect, which can give another answer than a
     // search where the ranges overlap, so it is kept as FreeType keeps it.
@@ -113,6 +114,9 @@ internal sealed class CffFont
     public readonly CffDictParser Parser = new();
 
     public bool IsCidKeyed => TopFont.FontDict.CidRegistry != CffFontDict.Missing;
+
+    /// <summary>The charstring interpreter and its state, made at the first glyph loaded.</summary>
+    public CffInterpreter Interpreter => _interpreter ??= new CffInterpreter(this);
 
     /// <summary>
     /// Finds CFF2, else CFF, as FreeType's cff_face_init does, and reads it; the units per em are the face's, for
@@ -524,7 +528,7 @@ internal sealed class CffFont
             return FontError.Truncated;
         }
 
-        _fdSelectFormat = format;
+        _fontDictSelectFormat = format;
         _cacheCount = 0;
         uint size;
         switch (format)
@@ -549,8 +553,8 @@ internal sealed class CffFont
                 return FontError.InvalidFileFormat;
         }
 
-        _fdSelectData = stream.Position;
-        _fdSelectSize = size;
+        _fontDictSelectData = stream.Position;
+        _fontDictSelectSize = size;
         if (!stream.EnterFrame(size, out _))
         {
             return FontError.Truncated;
@@ -568,12 +572,12 @@ internal sealed class CffFont
             return 0;
         }
 
-        if (_fdSelectFormat == 0)
+        if (_fontDictSelectFormat == 0)
         {
-            return file[(int)(_fdSelectData + glyph)];
+            return file[(int)(_fontDictSelectData + glyph)];
         }
 
-        if (_fdSelectFormat != 3)
+        if (_fontDictSelectFormat != 3)
         {
             return 0;
         }
@@ -583,10 +587,10 @@ internal sealed class CffFont
             return _cacheFd;
         }
 
-        int p = (int)_fdSelectData;
-        int end = p + (int)_fdSelectSize;
-        uint first = BigEndian.UInt16(file, p);
-        p += 2;
+        int cursor = (int)_fontDictSelectData;
+        int end = cursor + (int)_fontDictSelectSize;
+        uint first = BigEndian.UInt16(file, cursor);
+        cursor += 2;
         do
         {
             if (glyph < first)
@@ -594,9 +598,9 @@ internal sealed class CffFont
                 break;
             }
 
-            byte fd = file[p++];
-            uint limit = BigEndian.UInt16(file, p);
-            p += 2;
+            byte fd = file[cursor++];
+            uint limit = BigEndian.UInt16(file, cursor);
+            cursor += 2;
             if (glyph < limit)
             {
                 _cacheFirst = first;
@@ -607,7 +611,7 @@ internal sealed class CffFont
 
             first = limit;
         }
-        while (p < end);
+        while (cursor < end);
 
         return 0;
     }
@@ -698,8 +702,8 @@ internal sealed class CffFont
 
     private static FontError ReadCharsetRanges(ref SfntStream stream, byte format, ushort[] ids)
     {
-        uint j = 1;
-        while (j < ids.Length)
+        uint glyph = 1;
+        while (glyph < ids.Length)
         {
             if (!stream.ReadUInt16(out ushort id))
             {
@@ -732,9 +736,9 @@ internal sealed class CffFont
                 left = (uint)(0xFFFFL - id);
             }
 
-            for (uint i = 0; j < ids.Length && i <= left; i++, j++)
+            for (uint i = 0; glyph < ids.Length && i <= left; i++, glyph++)
             {
-                ids[j] = id;
+                ids[glyph] = id;
                 id = unchecked((ushort)(id + 1));
             }
         }
@@ -869,26 +873,26 @@ internal sealed class CffFont
 
     // FT_Matrix_Multiply_Scaled of the Top DICT's matrix into the Font DICT's, and FT_Vector_Transform_Scaled of
     // the Font DICT's offset by the Top DICT's matrix.
-    private static void MultiplyScaled(CffFontDict a, CffFontDict b, long scaling)
+    private static void MultiplyScaled(CffFontDict top, CffFontDict sub, long scaling)
     {
         long scale = unchecked(0x10000L * scaling);
-        long xx = unchecked(FixedMath.MulDiv(a.MatrixXx, b.MatrixXx, scale)
-            + FixedMath.MulDiv(a.MatrixXy, b.MatrixYx, scale));
-        long xy = unchecked(FixedMath.MulDiv(a.MatrixXx, b.MatrixXy, scale)
-            + FixedMath.MulDiv(a.MatrixXy, b.MatrixYy, scale));
-        long yx = unchecked(FixedMath.MulDiv(a.MatrixYx, b.MatrixXx, scale)
-            + FixedMath.MulDiv(a.MatrixYy, b.MatrixYx, scale));
-        long yy = unchecked(FixedMath.MulDiv(a.MatrixYx, b.MatrixXy, scale)
-            + FixedMath.MulDiv(a.MatrixYy, b.MatrixYy, scale));
-        b.MatrixXx = xx;
-        b.MatrixXy = xy;
-        b.MatrixYx = yx;
-        b.MatrixYy = yy;
-        long x = unchecked(FixedMath.MulDiv(b.OffsetX, a.MatrixXx, scale)
-            + FixedMath.MulDiv(b.OffsetY, a.MatrixXy, scale));
-        long y = unchecked(FixedMath.MulDiv(b.OffsetX, a.MatrixYx, scale)
-            + FixedMath.MulDiv(b.OffsetY, a.MatrixYy, scale));
-        b.OffsetX = x;
-        b.OffsetY = y;
+        long xx = unchecked(FixedMath.MulDiv(top.MatrixXx, sub.MatrixXx, scale)
+            + FixedMath.MulDiv(top.MatrixXy, sub.MatrixYx, scale));
+        long xy = unchecked(FixedMath.MulDiv(top.MatrixXx, sub.MatrixXy, scale)
+            + FixedMath.MulDiv(top.MatrixXy, sub.MatrixYy, scale));
+        long yx = unchecked(FixedMath.MulDiv(top.MatrixYx, sub.MatrixXx, scale)
+            + FixedMath.MulDiv(top.MatrixYy, sub.MatrixYx, scale));
+        long yy = unchecked(FixedMath.MulDiv(top.MatrixYx, sub.MatrixXy, scale)
+            + FixedMath.MulDiv(top.MatrixYy, sub.MatrixYy, scale));
+        sub.MatrixXx = xx;
+        sub.MatrixXy = xy;
+        sub.MatrixYx = yx;
+        sub.MatrixYy = yy;
+        long x = unchecked(FixedMath.MulDiv(sub.OffsetX, top.MatrixXx, scale)
+            + FixedMath.MulDiv(sub.OffsetY, top.MatrixXy, scale));
+        long y = unchecked(FixedMath.MulDiv(sub.OffsetX, top.MatrixYx, scale)
+            + FixedMath.MulDiv(sub.OffsetY, top.MatrixYy, scale));
+        sub.OffsetX = x;
+        sub.OffsetY = y;
     }
 }

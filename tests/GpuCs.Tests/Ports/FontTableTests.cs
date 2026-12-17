@@ -248,13 +248,6 @@ public partial class FontTableTests
             return;
         }
 
-        if (cff)
-        {
-            differences.Compare(
-                $"{face} glyph 0 of CFF", port.LoadGlyph(0, outline).ToString(), nameof(FontError.NotSupported));
-            return;
-        }
-
         int glyphs = Math.Max(port.GlyphCount, oracle.GlyphCount);
         for (uint glyph = 0; glyph <= glyphs; glyph++)
         {
@@ -557,9 +550,8 @@ public partial class FontTableTests
     }
 
     /// <summary>
-    /// Every glyph of every TrueType face loads as FreeType loads it in font units, unhinted: the same contours,
-    /// points and tags, the same advance and bearings, or an error from both; and a CFF face's glyphs are not
-    /// read yet.
+    /// Every glyph of every TrueType and CFF face loads as FreeType loads it in font units, unhinted: the same
+    /// contours, points and tags, the same advance and bearings, or an error from both.
     /// </summary>
     [Test]
     public async Task OutlinesAreFreeTypes()
@@ -787,6 +779,37 @@ public partial class FontTableTests
     }
 
     // Everything a face can be asked: its names, metrics, every glyph and its whole character map.
+    /// <summary>
+    /// The same of a CFF face: once the outline and the interpreter's arrays have grown, loading every glyph again
+    /// allocates nothing.
+    /// </summary>
+    [Test]
+    [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
+    public async Task LoadingCffGlyphsAllocatesNothingOnceWarm()
+    {
+        List<(string Name, byte[] Data)> seeds = CffDamageSeeds();
+        if (seeds.Count == 0)
+        {
+            Skip.Test("no OTTO font installed");
+        }
+
+        FontFace face = FontFace.Open(seeds[0].Data, 0, out _)!;
+        var outline = new FontGlyphOutline();
+        long warm = ReadAll(face, outline);
+
+        long sum;
+        long allocated;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            sum = ReadAll(face, outline);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(sum).IsEqualTo(warm);
+        await Allocations.AssertNone(allocated);
+    }
+
     private static long ReadAll(FontFace face, FontGlyphOutline outline)
     {
         long sum = face.FamilyName?.Length ?? 0;
@@ -880,23 +903,47 @@ public partial class FontTableTests
     }
 
     /// <summary>
-    /// An OTTO face opens with its metrics and character map, and says its CFF glyphs aren't read yet.
+    /// An OTTO face opens with its metrics and character map, and its glyphs load as cubic curves: tag 2 for a
+    /// control point, as FreeType's FT_CURVE_TAG_CUBIC.
     /// </summary>
     [Test]
-    public async Task ACffFaceOpensButItsGlyphsAreNotReadYet()
+    public async Task ACffFacesGlyphsLoadAsCubicCurves()
     {
-        string path = "/usr/share/fonts/aajohan-comfortaa-fonts/Comfortaa-Regular.otf";
-        if (!File.Exists(path))
+        List<(string Name, byte[] Data)> seeds = CffDamageSeeds();
+        if (seeds.Count == 0)
         {
             Skip.Test("no OTTO font installed");
         }
 
-        FontFace? face = FontFace.Open(File.ReadAllBytes(path), 0, out FontError error);
-        await Assert.That(error).IsEqualTo(FontError.None);
-        await Assert.That(face!.OutlineFormat).IsEqualTo(FontOutlineFormat.Cff);
-        await Assert.That(face.GlyphIndex('A')).IsNotEqualTo(0u);
-        FontError load = face.LoadGlyph(face.GlyphIndex('A'), new FontGlyphOutline());
-        await Assert.That(load).IsEqualTo(FontError.NotSupported);
+        var outline = new FontGlyphOutline();
+        int cubicGlyphs = 0;
+        foreach ((string name, byte[] data) in seeds)
+        {
+            FontFace? face = FontFace.Open(data, 0, out FontError error);
+            await Assert.That(error).IsEqualTo(FontError.None);
+            await Assert.That(face!.OutlineFormat).IsEqualTo(FontOutlineFormat.Cff);
+            uint glyph = face.GlyphIndex('A');
+            await Assert.That(glyph).IsNotEqualTo(0u);
+            await Assert.That(face.LoadGlyph(glyph, outline)).IsEqualTo(FontError.None);
+            await Assert.That(outline.Contours).IsGreaterThan(0);
+            await Assert.That(outline.HorizontalAdvance).IsGreaterThan(0);
+            int curved = 0;
+            for (uint each = 0; each < face.GlyphCount; each++)
+            {
+                if (face.LoadGlyph(each, outline) == FontError.None && outline.Tags.Contains((byte)2))
+                {
+                    curved++;
+                }
+            }
+
+            Console.WriteLine($"{name}: {curved} of {face.GlyphCount} glyphs have cubic control points");
+            cubicGlyphs += curved;
+        }
+
+        if (cubicGlyphs == 0)
+        {
+            Skip.Test("the OTTO fonts installed draw with straight lines alone");
+        }
     }
 
     /// <summary>

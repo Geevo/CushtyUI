@@ -307,28 +307,28 @@ public sealed partial class OutlineRasterizer
     private static void SplitCubic(Span<Vec> arc)
     {
         arc[6].X = arc[3].X;
-        int a = arc[0].X + arc[1].X;
-        int b = arc[1].X + arc[2].X;
-        int c = arc[2].X + arc[3].X;
-        arc[5].X = c >> 1;
-        c += b;
-        arc[4].X = c >> 2;
-        arc[1].X = a >> 1;
-        a += b;
-        arc[2].X = a >> 2;
-        arc[3].X = (a + c) >> 3;
+        int left = arc[0].X + arc[1].X;
+        int middle = arc[1].X + arc[2].X;
+        int right = arc[2].X + arc[3].X;
+        arc[5].X = right >> 1;
+        right += middle;
+        arc[4].X = right >> 2;
+        arc[1].X = left >> 1;
+        left += middle;
+        arc[2].X = left >> 2;
+        arc[3].X = (left + right) >> 3;
 
         arc[6].Y = arc[3].Y;
-        a = arc[0].Y + arc[1].Y;
-        b = arc[1].Y + arc[2].Y;
-        c = arc[2].Y + arc[3].Y;
-        arc[5].Y = c >> 1;
-        c += b;
-        arc[4].Y = c >> 2;
-        arc[1].Y = a >> 1;
-        a += b;
-        arc[2].Y = a >> 2;
-        arc[3].Y = (a + c) >> 3;
+        left = arc[0].Y + arc[1].Y;
+        middle = arc[1].Y + arc[2].Y;
+        right = arc[2].Y + arc[3].Y;
+        arc[5].Y = right >> 1;
+        right += middle;
+        arc[4].Y = right >> 2;
+        arc[1].Y = left >> 1;
+        left += middle;
+        arc[2].Y = left >> 2;
+        arc[3].Y = (left + right) >> 3;
     }
 
     // gray_render_cubic: binary splits until each piece's control points are within half a pixel of the chord's

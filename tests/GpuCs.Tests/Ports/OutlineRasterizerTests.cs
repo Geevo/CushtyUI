@@ -192,7 +192,7 @@ public class OutlineRasterizerTests
     private const byte On = OutlineTag.OnCurve;
     private const byte Cubic = OutlineTag.Cubic;
 
-    private static OutlinePoint P(int x, int y)
+    private static OutlinePoint At(int x, int y)
     {
         return new OutlinePoint(x * 64, y * 64);
     }
@@ -205,7 +205,7 @@ public class OutlineRasterizerTests
         {
             foreach ((int x, int y) in contour)
             {
-                points.Add(P(x, y));
+                points.Add(At(x, y));
             }
 
             ends.Add(points.Count - 1);
@@ -225,7 +225,7 @@ public class OutlineRasterizerTests
         {
             int at = clockwise ? 7 - step : step;
             bool control = (at & 1) != 0;
-            points.Add(P(centreX + (square[at, 0] * radius), centreY + (square[at, 1] * radius)));
+            points.Add(At(centreX + (square[at, 0] * radius), centreY + (square[at, 1] * radius)));
             tags.Add(control ? Conic : On);
         }
 
@@ -260,27 +260,27 @@ public class OutlineRasterizerTests
         // Off-curve points alone: the contour starts at the middle of two of them.
         yield return new Shape(
             "a contour of off-curve points only",
-            [P(5, 5), P(5, 60), P(60, 60), P(60, 5)],
+            [At(5, 5), At(5, 60), At(60, 60), At(60, 5)],
             [Conic, Conic, Conic, Conic],
             [3]);
         yield return new Shape(
             "a contour starting on an off-curve point",
-            [P(5, 40), P(5, 60), P(40, 60), P(60, 5), P(30, 2)],
+            [At(5, 40), At(5, 60), At(40, 60), At(60, 5), At(30, 2)],
             [Conic, On, Conic, On, Conic],
             [4]);
         yield return new Shape(
             "a contour starting on an off-curve point and ending on an on-curve one",
-            [P(5, 40), P(5, 60), P(40, 60), P(60, 5)],
+            [At(5, 40), At(5, 60), At(40, 60), At(60, 5)],
             [Conic, Conic, Conic, On],
             [3]);
         yield return new Shape(
             "a cubic contour",
-            [P(5, 5), P(5, 60), P(30, 80), P(60, 60), P(80, 5), P(40, 20)],
+            [At(5, 5), At(5, 60), At(30, 80), At(60, 60), At(80, 5), At(40, 20)],
             [On, Cubic, Cubic, On, Cubic, Cubic],
             [5]);
         yield return new Shape(
             "a cubic contour starting on a control point",
-            [P(5, 60), P(30, 80), P(60, 60), P(80, 5), P(40, 20), P(5, 5)],
+            [At(5, 60), At(30, 80), At(60, 60), At(80, 5), At(40, 20), At(5, 5)],
             [Cubic, Cubic, On, Cubic, Cubic, On],
             [5]);
         yield return Circle("circle, anticlockwise", 40, 50, 50, clockwise: false);
@@ -289,21 +289,21 @@ public class OutlineRasterizerTests
 
         // Degenerate and empty.
         yield return new Shape("no points and no contours", [], [], []);
-        yield return new Shape("one point", [P(7, 7)], [On], [0]);
-        yield return new Shape("two points", [P(7, 7), P(20, 30)], [On, On], [1]);
-        yield return new Shape("all on one line", [P(7, 7), P(20, 20), P(40, 40)], [On, On, On], [2]);
+        yield return new Shape("one point", [At(7, 7)], [On], [0]);
+        yield return new Shape("two points", [At(7, 7), At(20, 30)], [On, On], [1]);
+        yield return new Shape("all on one line", [At(7, 7), At(20, 20), At(40, 40)], [On, On, On], [2]);
         yield return new Shape(
             "the same point six times",
-            [.. Enumerable.Repeat(P(9, 9), 6)],
+            [.. Enumerable.Repeat(At(9, 9), 6)],
             [.. Enumerable.Repeat(On, 6)],
             [5]);
         yield return new Shape(
             "a contour of one point between two triangles",
-            [P(5, 5), P(40, 5), P(5, 40), P(20, 20), P(50, 50), P(80, 50), P(50, 80)],
+            [At(5, 5), At(40, 5), At(5, 40), At(20, 20), At(50, 50), At(80, 50), At(50, 80)],
             [On, On, On, On, On, On, On],
             [2, 3, 6]);
-        yield return new Shape("a conic of one control point alone", [P(3, 3), P(30, 60)], [On, Conic], [1]);
-        yield return new Shape("a flat sliver", [P(5, 5), P(60, 5), P(60, 6)], [On, On, On], [2]);
+        yield return new Shape("a conic of one control point alone", [At(3, 3), At(30, 60)], [On, Conic], [1]);
+        yield return new Shape("a flat sliver", [At(5, 5), At(60, 5), At(60, 6)], [On, On, On], [2]);
         yield return new Shape(
             "a thin sliver under a pixel wide",
             [new OutlinePoint(0, 0), new OutlinePoint(64 * 50, 3), new OutlinePoint(64 * 50, 0)],
@@ -311,20 +311,21 @@ public class OutlineRasterizerTests
             [2]);
 
         // Outlines FreeType turns down.
-        yield return new Shape("a lone cubic control point", [P(3, 3), P(30, 60), P(60, 3)], [On, Cubic, On], [2]);
+        yield return new Shape("a lone cubic control point", [At(3, 3), At(30, 60), At(60, 3)], [On, Cubic, On], [2]);
         yield return new Shape(
             "a cubic pair then an on point missing",
-            [P(3, 3), P(30, 60), P(40, 60)],
+            [At(3, 3), At(30, 60), At(40, 60)],
             [On, Cubic, Cubic],
             [2]);
-        yield return new Shape("a tag of 3", [P(3, 3), P(30, 60), P(60, 3)], [On, 3, On], [2]);
-        yield return new Shape("contours not covering the points", [P(3, 3), P(30, 60), P(60, 3)], [On, On, On], [1]);
+        yield return new Shape("a tag of 3", [At(3, 3), At(30, 60), At(60, 3)], [On, 3, On], [2]);
+        yield return new Shape(
+            "contours not covering the points", [At(3, 3), At(30, 60), At(60, 3)], [On, On, On], [1]);
         yield return new Shape(
             "contour ends going backwards",
-            [P(3, 3), P(30, 60), P(60, 3), P(60, 60)],
+            [At(3, 3), At(30, 60), At(60, 3), At(60, 60)],
             [On, On, On, On],
             [2, 1, 3]);
-        yield return new Shape("a contour end past the points", [P(3, 3), P(30, 60), P(60, 3)], [On, On, On], [5]);
+        yield return new Shape("a contour end past the points", [At(3, 3), At(30, 60), At(60, 3)], [On, On, On], [5]);
     }
 
     /// <summary>
@@ -336,7 +337,7 @@ public class OutlineRasterizerTests
     public async Task ContourEndsOutOfRangeAreRefused()
     {
         var rasterizer = new OutlineRasterizer();
-        OutlinePoint[] points = [P(3, 3), P(30, 60), P(60, 3)];
+        OutlinePoint[] points = [At(3, 3), At(30, 60), At(60, 3)];
         byte[] tags = [On, On, On];
         int[][] badEnds = [[-1, 2], [2, 1, 2], [-5], [1, 0], [int.MaxValue], [int.MinValue, 2]];
         foreach (int[] ends in badEnds)
@@ -355,7 +356,7 @@ public class OutlineRasterizerTests
     public async Task ARenderingLeavesNothingForTheNext()
     {
         var used = new OutlineRasterizer();
-        OutlinePoint[] slopes = [P(0, 0), P(70, 90), P(90, 10), P(5, 5), P(20, 80), P(60, 40)];
+        OutlinePoint[] slopes = [At(0, 0), At(70, 90), At(90, 10), At(5, 5), At(20, 80), At(60, 40)];
         byte[] refused = [On, On, On, On, Cubic, On];
         byte[] lines = [On, On, On, On, On, On];
         int[] ends = [2, 5];
@@ -363,7 +364,7 @@ public class OutlineRasterizerTests
         {
             RasterError error = used.Render(new OutlineSpans(slopes, refused, ends), 100, out _);
             await Assert.That(error).IsEqualTo(RasterError.InvalidOutline);
-            OutlinePoint[] triangle = [P(0, 0), P(size / 2, size), P(size, 0)];
+            OutlinePoint[] triangle = [At(0, 0), At(size / 2, size), At(size, 0)];
             byte[] fresh = Pixels(new OutlineRasterizer(), triangle);
             byte[] afterRefused = Pixels(used, triangle);
             used.RenderInto(new OutlineSpans(slopes, lines, ends), size, size, new byte[size * size], size);
@@ -473,7 +474,7 @@ public class OutlineRasterizerTests
         {
             double angle = point * 2 * Math.PI / points;
             double reach = (point & 1) == 0 ? radius : radius * 0.45;
-            list.Add(P((int)(radius + (reach * Math.Cos(angle))), (int)(radius + (reach * Math.Sin(angle)))));
+            list.Add(At((int)(radius + (reach * Math.Cos(angle))), (int)(radius + (reach * Math.Sin(angle)))));
         }
 
         return new Shape(name, [.. list], [.. list.Select(_ => On)], [list.Count - 1], flags, radius * 4);

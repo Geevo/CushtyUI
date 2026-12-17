@@ -307,8 +307,15 @@ public sealed class FontFace
         ArgumentNullException.ThrowIfNull(outline);
         if (_cff is not null)
         {
-            outline.Clear();
-            return FontError.NotSupported;
+            var cffLoad = new CffGlyphLoad
+            {
+                Outline = outline,
+                GlyphCount = (uint)GlyphCount,
+                Metrics = _metrics,
+                Variations = (FaceFlags & FontFaceFlags.Variation) != 0 ? _variations : null,
+                Normalized = _variations is null ? default : _variations.Normalized,
+            };
+            return _cff.Interpreter.Load(_file.Span, glyph, in cffLoad);
         }
 
         var load = new GlyphLoad

@@ -39,28 +39,28 @@ internal static class CffNumbers
     /// </summary>
     public static long Integer(ReadOnlySpan<byte> data, long start, long limit)
     {
-        long p = start + 1;
+        long cursor = start + 1;
         int first = data[(int)start];
         if (first == 28)
         {
-            if (p + 2 > limit && limit >= p)
+            if (cursor + 2 > limit && limit >= cursor)
             {
                 return 0;
             }
 
-            return (short)((data[(int)p] << 8) | data[(int)p + 1]);
+            return (short)((data[(int)cursor] << 8) | data[(int)cursor + 1]);
         }
 
         if (first == 29)
         {
-            if (p + 4 > limit && limit >= p)
+            if (cursor + 4 > limit && limit >= cursor)
             {
                 return 0;
             }
 
             // FreeType makes it a long from four bytes as unsigned: it isn't sign-extended in a 64-bit long.
-            return ((uint)data[(int)p] << 24) | ((uint)data[(int)p + 1] << 16)
-                | ((uint)data[(int)p + 2] << 8) | data[(int)p + 3];
+            return ((uint)data[(int)cursor] << 24) | ((uint)data[(int)cursor + 1] << 16)
+                | ((uint)data[(int)cursor + 2] << 8) | data[(int)cursor + 3];
         }
 
         if (first < 247)
@@ -68,17 +68,17 @@ internal static class CffNumbers
             return first - 139;
         }
 
-        if (p + 1 > limit && limit >= p)
+        if (cursor + 1 > limit && limit >= cursor)
         {
             return 0;
         }
 
         if (first < 251)
         {
-            return ((first - 247) * 256) + data[(int)p] + 108;
+            return ((first - 247) * 256) + data[(int)cursor] + 108;
         }
 
-        return (-(first - 251) * 256) - data[(int)p] - 108;
+        return (-(first - 251) * 256) - data[(int)cursor] - 108;
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ internal static class CffNumbers
         ReadOnlySpan<byte> data, long start, long limit, long powerTen, bool wantScaling, out long scaling)
     {
         scaling = 0;
-        long p = start;
+        long cursor = start;
         int nibble;
         int sign = 0;
         bool exponentNegative = false;
@@ -107,14 +107,14 @@ internal static class CffNumbers
         {
             if (phase != 0)
             {
-                p++;
-                if (p + 1 > limit && limit >= p)
+                cursor++;
+                if (cursor + 1 > limit && limit >= cursor)
                 {
                     return 0;
                 }
             }
 
-            nibble = (data[(int)p] >> phase) & 0xF;
+            nibble = (data[(int)cursor] >> phase) & 0xF;
             phase = 4 - phase;
             if (nibble == 0xE)
             {
@@ -142,14 +142,14 @@ internal static class CffNumbers
             {
                 if (phase != 0)
                 {
-                    p++;
-                    if (p + 1 > limit && limit >= p)
+                    cursor++;
+                    if (cursor + 1 > limit && limit >= cursor)
                     {
                         return 0;
                     }
                 }
 
-                nibble = (data[(int)p] >> phase) & 0xF;
+                nibble = (data[(int)cursor] >> phase) & 0xF;
                 phase = 4 - phase;
                 if (nibble >= 10)
                 {
@@ -180,14 +180,14 @@ internal static class CffNumbers
             {
                 if (phase != 0)
                 {
-                    p++;
-                    if (p + 1 > limit && limit >= p)
+                    cursor++;
+                    if (cursor + 1 > limit && limit >= cursor)
                     {
                         return 0;
                     }
                 }
 
-                nibble = (data[(int)p] >> phase) & 0xF;
+                nibble = (data[(int)cursor] >> phase) & 0xF;
                 phase = 4 - phase;
                 if (nibble >= 10)
                 {

@@ -89,10 +89,10 @@ internal sealed class CffDictParser
     {
         _top = 0;
         _limit = limit;
-        long p = start;
-        while (p < limit)
+        long cursor = start;
+        while (cursor < limit)
         {
-            int value = file[(int)p];
+            int value = file[(int)cursor];
 
             // 31 was an old multiple-master operator and 255 is reserved; FreeType takes both as operators.
             if (value >= 27 && value != 31 && value != 255)
@@ -102,8 +102,8 @@ internal sealed class CffDictParser
                     return FontError.InvalidArgument;
                 }
 
-                _stack[_top++] = p;
-                p = SkipNumber(file, p, limit, value, out bool unterminated);
+                _stack[_top++] = cursor;
+                cursor = SkipNumber(file, cursor, limit, value, out bool unterminated);
                 if (unterminated)
                 {
                     // An unfinished real at the DICT's end is invalid but harmless: FreeType stops there.
@@ -120,13 +120,13 @@ internal sealed class CffDictParser
                 int code = value;
                 if (value == TwoByteOperator)
                 {
-                    p++;
-                    if (p >= limit)
+                    cursor++;
+                    if (cursor >= limit)
                     {
                         return FontError.InvalidArgument;
                     }
 
-                    code = 0x100 | file[(int)p];
+                    code = 0x100 | file[(int)cursor];
                 }
 
                 FontError error = Operate(file, code | _objectCode, out Kind kind);
@@ -142,42 +142,42 @@ internal sealed class CffDictParser
                 }
             }
 
-            p++;
+            cursor++;
         }
 
         return FontError.None;
     }
 
-    // Where the number at p ends: its last byte, which the loop steps past.
-    private static long SkipNumber(ReadOnlySpan<byte> file, long p, long limit, int value, out bool unterminated)
+    // Where the number at cursor ends: its last byte, which the loop steps past.
+    private static long SkipNumber(ReadOnlySpan<byte> file, long cursor, long limit, int value, out bool unterminated)
     {
         unterminated = false;
         if (value == CffNumbers.RealStart)
         {
-            p++;
+            cursor++;
             for (; ; )
             {
-                if (p >= limit)
+                if (cursor >= limit)
                 {
                     unterminated = true;
-                    return p;
+                    return cursor;
                 }
 
-                if (file[(int)p] >> 4 == 15 || (file[(int)p] & 0xF) == 15)
+                if (file[(int)cursor] >> 4 == 15 || (file[(int)cursor] & 0xF) == 15)
                 {
-                    return p;
+                    return cursor;
                 }
 
-                p++;
+                cursor++;
             }
         }
 
         return value switch
         {
-            28 => p + 2,
-            29 => p + 4,
-            > 246 => p + 1,
-            _ => p,
+            28 => cursor + 2,
+            29 => cursor + 4,
+            > 246 => cursor + 1,
+            _ => cursor,
         };
     }
 

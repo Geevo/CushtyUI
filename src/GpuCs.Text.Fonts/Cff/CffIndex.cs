@@ -181,7 +181,7 @@ internal struct CffIndex
         int at = (int)(Start + HeaderSize);
         ulong current = 0;
         starts[0] = DataOffset;
-        for (uint n = 1; n <= Count; n++)
+        for (uint entry = 1; entry <= Count; entry++)
         {
             at += OffsetSize;
             ulong next = unchecked(OffsetAt(file, at) - 1UL);
@@ -194,7 +194,7 @@ internal struct CffIndex
                 next = (ulong)DataSize;
             }
 
-            starts[n] = DataOffset + (long)next;
+            starts[entry] = DataOffset + (long)next;
             current = next;
         }
 
