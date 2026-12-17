@@ -1,0 +1,122 @@
+using System.Runtime.InteropServices;
+using GpuCs.Platform;
+using GpuCs.Platform.Win32;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+// gpu-cs's own windows on user32 (GPUCS_PLATFORM=win32): a real window, sent the messages Windows sends, and what the
+// app is told of them read back from the queue.
+[NotInParallel("windows")]
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+public partial class Win32WindowTests
+{
+    private const uint KeyDownMessage = 0x0100, CharMessage = 0x0102, CloseMessage = 0x0010;
+    private const uint LeftDownMessage = 0x0201, LeftUpMessage = 0x0202, WheelMessage = 0x020A;
+    private const int VirtualKeyA = 0x41, VirtualKeyDown = 0x28;
+
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static partial nint SendMessage(nint window, uint message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetClientRect(nint window, out Rect rect);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ClientToScreen(nint window, ref Point point);
+
+    private static Win32Window Open(WindowFrame frame = WindowFrame.Custom)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+        }
+
+        var window = new Win32Window("win32 test", new WindowBounds(null, null, 640, 400), true, frame, false);
+        Drain();
+        return window;
+    }
+
+    private static List<PlatformEvent> Drain()
+    {
+        var events = new List<PlatformEvent>();
+        while (Win32Window.PollAny(out PlatformEvent platformEvent))
+        {
+            events.Add(platformEvent);
+        }
+
+        return events;
+    }
+
+    private static nint At(int x, int y) => (y << 16) | (x & 0xFFFF);
+
+    [Test]
+    [Arguments(WindowFrame.Custom)]
+    [Arguments(WindowFrame.System)]
+    public async Task TheClientAreaIsTheSizeAskedFor(WindowFrame frame)
+    {
+        using Win32Window window = Open(frame);
+        GetClientRect(window.NativeHandle, out Rect client);
+        int width = (int)MathF.Round(640 * window.Scale), height = (int)MathF.Round(400 * window.Scale);
+
+        await Assert.That((client.Right, client.Bottom)).IsEqualTo((width, height));
+        await Assert.That(window.PixelSize).IsEqualTo((width, height));
+    }
+
+    [Test]
+    public async Task AKeyIsItsUnshiftedKeycodeAndTextComesOnlyWhileAFieldTakesIt()
+    {
+        using Win32Window window = Open();
+        SendMessage(window.NativeHandle, KeyDownMessage, VirtualKeyA, 1);
+        SendMessage(window.NativeHandle, KeyDownMessage, VirtualKeyDown, 1 | (1 << 24));
+        SendMessage(window.NativeHandle, CharMessage, 'é', 1);
+        List<PlatformEvent> withoutField = Drain();
+        window.StartTextInput();
+        SendMessage(window.NativeHandle, CharMessage, 'é', 1);
+        List<PlatformEvent> withField = Drain();
+        window.StopTextInput();
+
+        string keys = string.Join(" ", withoutField.Select(e => $"{e.Kind}:{e.Key}"));
+        await Assert.That(keys).IsEqualTo($"KeyDown:{(int)'a'} KeyDown:{Keys.Down}");
+        PlatformEvent text = withField.Single(e => e.Kind == PlatformEventKind.TextInput);
+        await Assert.That(PlatformEvent.GetText(text).ToString()).IsEqualTo("é");
+    }
+
+    [Test]
+    public async Task APressAndTheWheelComeInLogicalPixelsWhereThePointerIs()
+    {
+        using Win32Window window = Open();
+        float scale = window.Scale;
+        nint hwnd = window.NativeHandle;
+        SendMessage(hwnd, LeftDownMessage, 1, At((int)(100 * scale), (int)(50 * scale)));
+        SendMessage(hwnd, LeftUpMessage, 0, At((int)(100 * scale), (int)(50 * scale)));
+        var screen = new Point { X = (int)(200 * scale), Y = (int)(120 * scale) };
+        ClientToScreen(hwnd, ref screen);
+        SendMessage(hwnd, WheelMessage, -120 << 16, At(screen.X, screen.Y));
+        List<PlatformEvent> events = Drain();
+
+        PlatformEvent down = events.Single(e => e.Kind == PlatformEventKind.PointerDown);
+        PlatformEvent up = events.Single(e => e.Kind == PlatformEventKind.PointerUp);
+        PlatformEvent wheel = events.Single(e => e.Kind == PlatformEventKind.Wheel);
+        await Assert.That((down.X, down.Y, down.Button, down.Clicks)).IsEqualTo((100f, 50f, PointerButton.Left, (byte)1));
+        await Assert.That((up.X, up.Y)).IsEqualTo((100f, 50f));
+        await Assert.That((wheel.X, wheel.Y)).IsEqualTo((200f, 120f));
+        await Assert.That(wheel.DeltaY).IsGreaterThan(0); // towards the user: the content moves up
+    }
+
+    [Test]
+    public async Task CloseAsksTheAppAndLeavesTheWindowOpen()
+    {
+        using Win32Window window = Open();
+        SendMessage(window.NativeHandle, CloseMessage, 0, 0);
+        List<PlatformEvent> events = Drain();
+
+        await Assert.That(events.Any(e => e.Kind == PlatformEventKind.CloseRequested && e.WindowId == window.Id))
+            .IsTrue();
+        await Assert.That(window.NativeHandle).IsNotEqualTo(0);
+    }
+}

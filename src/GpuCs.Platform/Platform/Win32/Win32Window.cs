@@ -127,6 +127,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
         Place(placement, style);
         UseDarkTitleBar();
         Win32.RegisterTouchWindow(_hwnd, 0);
+        Win32.ImmAssociateContextEx(_hwnd, 0, 0); // no IME until a field takes text (StartTextInput)
         if (frame == WindowFrame.Custom)
         {
             // An overlapped window to the system, all of it the client area but the sizing border: DWM draws the
@@ -412,8 +413,13 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
                 return "?";
             }
 
-            var device = new DisplayDevice { Size = (uint)sizeof(DisplayDevice) };
             char* name = (char*)&info.Device;
+            if (Win32DisplayNames.Friendly(new ReadOnlySpan<char>(name, 32)) is { } friendly)
+            {
+                return friendly;
+            }
+
+            var device = new DisplayDevice { Size = (uint)sizeof(DisplayDevice) };
             if (Win32.EnumDisplayDevicesW(name, 0, &device, 0) != 0)
             {
                 string monitor = new((char*)&device.Description);

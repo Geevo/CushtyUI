@@ -178,8 +178,8 @@ internal static unsafe class Win32Clipboard
     }
 
     /// <summary>
-    /// The clipboard's HTML into <paramref name="buffer"/>, the document from its header's StartHTML to EndHTML; 0 when
-    /// it holds none.
+    /// The clipboard's HTML into <paramref name="buffer"/>: the fragment its header marks (StartFragment to
+    /// EndFragment), or the document (StartHTML to EndHTML); 0 when it holds none.
     /// </summary>
     public static int GetHtml(nint owner, ref char[] buffer)
     {
@@ -200,8 +200,15 @@ internal static unsafe class Win32Clipboard
             var bytes = new ReadOnlySpan<byte>(data, (int)Win32.GlobalSize(memory));
             int end = bytes.IndexOf((byte)0);
             bytes = end < 0 ? bytes : bytes[..end];
-            int start = ReadOffset(bytes, "StartHTML:"u8);
-            int stop = ReadOffset(bytes, "EndHTML:"u8);
+            // The fragment copied, without the document the format wraps it in; the document where there's none.
+            int start = ReadOffset(bytes, "StartFragment:"u8);
+            int stop = ReadOffset(bytes, "EndFragment:"u8);
+            if (start <= 0 || stop <= start || stop > bytes.Length)
+            {
+                start = ReadOffset(bytes, "StartHTML:"u8);
+                stop = ReadOffset(bytes, "EndHTML:"u8);
+            }
+
             if (start > 0 && stop > start && stop <= bytes.Length)
             {
                 bytes = bytes[start..stop];
