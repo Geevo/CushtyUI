@@ -3,7 +3,7 @@
        nothing of gpu-cs, so it can leave for a repository of its own. -->
   <PropertyGroup>
     <!-- They read files from anywhere: every access stays bounds checked, so a bad file can only throw. No
-         pointers here, and CheckedCodecsTests keeps out the calls that skip the checks without them. -->
+         pointers here, and CheckedReadersTests keeps out the calls that skip the checks without them. -->
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
