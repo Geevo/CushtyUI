@@ -1,5 +1,6 @@
 using GpuCs.Text.Fonts.Tables;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace GpuCs.Text.Fonts;
 
@@ -26,8 +27,10 @@ internal static class OpenType
         return at >= 0 && at < data.Length - 1 ? BinaryPrimitives.ReadUInt16BigEndian(data[at..]) : (ushort)0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static short S16(ReadOnlySpan<byte> data, int at) => (short)U16(data, at);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint U32(ReadOnlySpan<byte> data, int at)
     {
         return at >= 0 && at <= data.Length - 4 ? BinaryPrimitives.ReadUInt32BigEndian(data.Slice(at, 4)) : 0u;
@@ -40,6 +43,7 @@ internal static class OpenType
             : 0u;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte U8(ReadOnlySpan<byte> data, int at)
     {
         return at >= 0 && at < data.Length ? data[at] : (byte)0;
@@ -48,6 +52,7 @@ internal static class OpenType
     /// <summary>
     /// The position a 16-bit offset at <paramref name="field"/> leads to from <paramref name="origin"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int Offset16(ReadOnlySpan<byte> data, int origin, int field)
     {
         return Resolve(origin, U16(data, field));
@@ -61,6 +66,7 @@ internal static class OpenType
         return Resolve(origin, U32(data, field));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int Resolve(int origin, uint offset)
     {
         if (offset == 0 || origin >= Null || offset >= Null)
@@ -353,6 +359,7 @@ internal struct GlyphDigest
         _high |= other._high;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly bool MayHave(uint glyph)
     {
         return (_low & (1UL << (int)(glyph & 63))) != 0 &&
@@ -461,6 +468,7 @@ internal sealed class ShapingCache
     }
 
     /// <summary>The answer for <paramref name="glyph"/> in the part starting at <paramref name="part"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGet(int part, uint glyph, out int value)
     {
         uint entry = _entries[part + (int)(glyph & 0xFF)];
@@ -469,6 +477,7 @@ internal sealed class ShapingCache
     }
 
     /// <summary>Keeps an answer from 0 to 0xFFFE for a glyph under 65536; any other is not kept.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Set(int part, uint glyph, int value)
     {
         if (glyph <= 0xFFFF && (uint)value < 0xFFFF)

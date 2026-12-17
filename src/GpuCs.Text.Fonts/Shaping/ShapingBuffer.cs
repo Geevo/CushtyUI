@@ -1,5 +1,6 @@
 using GpuCs.Text.Fonts.Tables;
 using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace GpuCs.Text.Fonts;
 
@@ -407,6 +408,7 @@ public sealed class ShapingBuffer
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool NextGlyph()
     {
         if (HaveOutput)

@@ -1,4 +1,5 @@
 using GpuCs.Text.Fonts.Tables;
+using System.Runtime.CompilerServices;
 namespace GpuCs.Text.Fonts;
 
 /// <summary>
@@ -62,7 +63,11 @@ internal struct GlyphInfo
 
     public readonly int GeneralCategory => UnicodeProps & UnicodeProperties.GeneralCategoryMask;
 
-    public readonly bool IsUnicodeMark => GeneralCategories.IsMark(GeneralCategory);
+    public readonly bool IsUnicodeMark
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => GeneralCategories.IsMark(GeneralCategory);
+    }
 
     public readonly bool IsUnicodeSpace => GeneralCategory == GeneralCategories.SpaceSeparator;
 
@@ -70,16 +75,27 @@ internal struct GlyphInfo
 
     public readonly int ModifiedCombiningClass => IsUnicodeMark ? UnicodeProps >> 8 : 0;
 
-    public readonly bool IsZwnj => IsUnicodeFormat && (UnicodeProps & UnicodeProperties.Zwnj) != 0;
+    public readonly bool IsZwnj
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IsUnicodeFormat && (UnicodeProps & UnicodeProperties.Zwnj) != 0;
+    }
 
-    public readonly bool IsZwj => IsUnicodeFormat && (UnicodeProps & UnicodeProperties.Zwj) != 0;
+    public readonly bool IsZwj
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IsUnicodeFormat && (UnicodeProps & UnicodeProperties.Zwj) != 0;
+    }
 
     public readonly bool IsHidden => (UnicodeProps & UnicodeProperties.Hidden) != 0;
 
     public readonly bool IsContinuation => (UnicodeProps & UnicodeProperties.Continuation) != 0;
 
-    public readonly bool IsDefaultIgnorable =>
-        (UnicodeProps & UnicodeProperties.Ignorable) != 0 && !Substituted;
+    public readonly bool IsDefaultIgnorable
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (UnicodeProps & UnicodeProperties.Ignorable) != 0 && !Substituted;
+    }
 
     public readonly bool IsVariationSelector =>
         IsUnicodeFormat && (UnicodeProps & UnicodeProperties.VariationSelector) != 0;
@@ -100,10 +116,17 @@ internal struct GlyphInfo
 
     public readonly bool LigatedInternal => (LigProps & LigatureProperties.IsLigatureBase) != 0;
 
-    public readonly int LigComp => LigatedInternal ? 0 : LigProps & 0x0F;
+    public readonly int LigComp
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => LigatedInternal ? 0 : LigProps & 0x0F;
+    }
 
-    public readonly int LigNumComps =>
-        (GlyphProps & GlyphProperties.Ligature) != 0 && LigatedInternal ? LigProps & 0x0F : 1;
+    public readonly int LigNumComps
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (GlyphProps & GlyphProperties.Ligature) != 0 && LigatedInternal ? LigProps & 0x0F : 1;
+    }
 
     public void SetGeneralCategory(int category)
     {
@@ -270,11 +293,13 @@ internal static class GeneralCategories
     ];
 
     /// <summary>A code point's general category, numbered as HarfBuzz numbers it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int Of(uint codePoint)
     {
         return FromUnicodeCategory[(int)Unicode.UnicodeCharacter.Category(codePoint)];
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsMark(int category) =>
         category is SpacingMark or EnclosingMark or NonSpacingMark;
 

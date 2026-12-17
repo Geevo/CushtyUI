@@ -1,4 +1,5 @@
 using GpuCs.Text.Fonts.Tables;
+using System.Runtime.CompilerServices;
 namespace GpuCs.Text.Fonts;
 
 /// <summary>What a skipping iterator compares each glyph it meets with.</summary>
@@ -91,6 +92,7 @@ internal struct SkippingIterator
         Index = start;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly int MaySkip(ref ApplyContext context, in GlyphInfo info)
     {
         if (!context.CheckGlyphProperty(info, LookupProps))
@@ -107,6 +109,7 @@ internal struct SkippingIterator
         return SkipNo;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private readonly int MayMatch(ref ApplyContext context, in GlyphInfo info)
     {
         if ((info.Mask & Mask) == 0 || (PerSyllable && Syllable != 0 && Syllable != info.Syllable))
@@ -254,8 +257,11 @@ internal ref struct ApplyContext
         InitIterators();
     }
 
-    public readonly byte CurrentSyllable =>
-        Buffer.Index < Buffer.Info.Length ? Buffer.Info[Buffer.Index].Syllable : (byte)0;
+    public readonly byte CurrentSyllable
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Buffer.Index < Buffer.Info.Length ? Buffer.Info[Buffer.Index].Syllable : (byte)0;
+    }
 
     public void InitIterators()
     {
@@ -278,6 +284,7 @@ internal ref struct ApplyContext
     }
 
     /// <summary>check_glyph_property: whether the lookup flags let the lookup see a glyph.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly bool CheckGlyphProperty(in GlyphInfo info, int matchProps)
     {
         int glyphProps = info.GlyphProps;

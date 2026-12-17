@@ -1,4 +1,5 @@
 using GpuCs.Text.Fonts.Tables;
+using System.Runtime.CompilerServices;
 namespace GpuCs.Text.Fonts;
 
 /// <summary>
@@ -119,8 +120,10 @@ public sealed partial class ShapingFont
     }
 
     // em_mult: a value in font units, taken as 16 bits as HarfBuzz takes it, to the scale.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int EmScaleX(int value) => (int)((((short)value * _xMultiplier) + 32768) >> 16);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int EmScaleY(int value) => (int)((((short)value * _yMultiplier) + 32768) >> 16);
 
     // em_scalef: rounded as HarfBuzz's roundf does, half up.
@@ -171,6 +174,7 @@ public sealed partial class ShapingFont
     }
 
     /// <summary>The glyph cmap gives a character, as hb_font_get_nominal_glyph: false where it gives none.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGetNominalGlyph(ReadOnlySpan<byte> data, uint unicode, out uint glyph)
     {
         uint entry = _characterCache[(int)(unicode & 0xFF)];
