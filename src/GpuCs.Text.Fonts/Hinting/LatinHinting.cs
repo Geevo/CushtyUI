@@ -31,6 +31,7 @@ internal sealed partial class LatinMetrics
     public override bool Apply(uint glyph, GlyphHints hints, GlyphOutline outline)
     {
         hints.Reload(outline);
+        uint adjustment = Globals.AdjustmentOf(glyph);
         long accentHeightLimit = 0;
         if (hints.DoHorizontal)
         {
@@ -40,7 +41,7 @@ internal sealed partial class LatinMetrics
 
         if (hints.DoVertical)
         {
-            accentHeightLimit = AnalyseVertical(glyph, hints);
+            accentHeightLimit = AnalyseVertical(glyph, adjustment, hints);
         }
 
         for (int dimension = 0; dimension < 2; dimension++)
@@ -57,7 +58,7 @@ internal sealed partial class LatinMetrics
             hints.AlignWeakPoints(dimension);
             if (dimension == GlyphHints.Vertical)
             {
-                ApplyVerticalSeparation(hints, AdjustmentOf(glyph), accentHeightLimit);
+                ApplyVerticalSeparation(hints, adjustment, accentHeightLimit);
             }
         }
 
@@ -66,9 +67,8 @@ internal sealed partial class LatinMetrics
     }
 
     /// <summary>The vertical half of af_latin_hints_apply's analysis; returns the accent height limit.</summary>
-    private long AnalyseVertical(uint glyph, GlyphHints hints)
+    private long AnalyseVertical(uint glyph, uint adjustment, GlyphHints hints)
     {
-        uint adjustment = AdjustmentOf(glyph);
         bool haveFlags = adjustment != 0;
         bool isTopTilde = (adjustment & AdjustTildeTop) != 0;
         bool isBottomTilde = (adjustment & AdjustTildeBottom) != 0;

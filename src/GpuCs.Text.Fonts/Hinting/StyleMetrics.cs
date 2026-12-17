@@ -78,12 +78,6 @@ internal abstract class StyleMetrics(FaceGlobals globals, int style)
     /// <summary>style_hints_apply: hints the outline in place; false where FreeType's returns an error.</summary>
     public abstract bool Apply(uint glyph, GlyphHints hints, GlyphOutline outline);
 
-    /// <summary>af_adjustment_database_lookup for the glyph's character, through the reverse map; 0 for none.</summary>
-    public uint AdjustmentOf(uint glyph)
-    {
-        return Globals.TryGetAdjustedCharacter(glyph, out uint character) ? AdjustmentLookup(character) : 0;
-    }
-
     /// <summary>
     /// af_adjustment_database_lookup: a binary search of a database that isn't quite sorted, so some of its
     /// characters are not found, as in FreeType.
@@ -211,9 +205,10 @@ internal sealed class FaceGlobals
 
     private readonly StyleMetrics?[] _metrics = new StyleMetrics?[AutoHinterTables.Styles.Length];
 
-    // The glyphs of the characters in the adjustment database, each to its character, made when first asked for.
-    // FreeType makes one for each style, all the same.
-    private Dictionary<uint, uint>? _adjustedCharacters;
+    // The glyphs of the characters in the adjustment database, each to its character's adjustment, made when first
+    // asked for. FreeType keeps a map to the characters for each style, all the same, and looks a glyph's character
+    // up in the database twice each time it hints the glyph.
+    private Dictionary<uint, uint>? _adjustments;
 
     public FaceGlobals(IHintingFont font)
     {
@@ -230,16 +225,19 @@ internal sealed class FaceGlobals
     /// <summary>Each glyph's style in its low 13 bits, with the flags above.</summary>
     public ushort[] GlyphStyles { get; }
 
-    /// <summary>The character of the adjustment database a glyph is drawn for, if it is one's.</summary>
-    public bool TryGetAdjustedCharacter(uint glyph, out uint character)
+    /// <summary>
+    /// The adjustment database's flags for the character a glyph is drawn for (af_adjustment_database_lookup
+    /// through the reverse map); 0 for a glyph of none of its characters.
+    /// </summary>
+    public uint AdjustmentOf(uint glyph)
     {
-        _adjustedCharacters ??= MapAdjustedCharacters();
-        return _adjustedCharacters.TryGetValue(glyph, out character);
+        _adjustments ??= MapAdjustments();
+        return _adjustments.GetValueOrDefault(glyph);
     }
 
     // af_reverse_character_map_new, without HarfBuzz: each glyph a character of the adjustment database maps to, to
-    // that character, a later one in the database's order taking the place of an earlier.
-    private Dictionary<uint, uint> MapAdjustedCharacters()
+    // that character's adjustment, a later one in the database's order taking the place of an earlier.
+    private Dictionary<uint, uint> MapAdjustments()
     {
         var map = new Dictionary<uint, uint>();
         if (!Font.HasUnicodeMap)
@@ -254,7 +252,7 @@ internal sealed class FaceGlobals
             uint glyph = Font.GlyphOf(character);
             if (glyph != 0)
             {
-                map[glyph] = character;
+                map[glyph] = StyleMetrics.AdjustmentLookup(character);
             }
         }
 
