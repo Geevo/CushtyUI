@@ -49,7 +49,8 @@ public class DocumentsTests
         }
 
         var marks = new Marks(nodes, sender) { Shaper = shaper };
-        var documents = new Documents(nodes, sender, marks, new Scrollers(nodes, sender));
+        var documents = new Documents(
+            nodes, sender, marks, new Scrollers(nodes, sender), new Sections(nodes, sender, new OnScreen(nodes)));
         documents.Take(root, script, script.ShapeVersion);
         return (documents, nodes, script, root, marks);
     }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using GpuCs.UI;
 
 namespace GpuCs.Text;
@@ -140,6 +141,74 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     public RichBlock Block(int block) => new(KindOf(_attr[_blockEnd[block]]), LevelOf(_attr[_blockEnd[block]]));
     /// <summary>A number that stays with a block while it is edited (for keys).</summary>
     public int BlockId(int block) => IdOf(_attr[_blockEnd[block]]);
+
+    /// <summary>Each block's <see cref="BlockId"/>, in order: what the rows of a long text are known by.</summary>
+    internal ReadOnlySpan<long> BlockKeys
+    {
+        get
+        {
+            if (_blockKeys.Length < _blockCount)
+            {
+                _blockKeys = new long[Math.Max(_blockCount, _blockKeys.Length * 2)];
+                _blockKeysStale = true;
+            }
+
+            if (_blockKeysStale)
+            {
+                _blockKeysStale = false;
+                for (int block = 0; block < _blockCount; block++)
+                {
+                    _blockKeys[block] = BlockId(block);
+                }
+            }
+
+            return _blockKeys.AsSpan(0, _blockCount);
+        }
+    }
+
+    private long[] _blockKeys = [];
+    private bool _blockKeysStale = true;
+
+    /// <summary>
+    /// What a read-only text is drawn in, a block each but for a list, which is one whole, and quotes that follow one
+    /// another: the <see cref="BlockId"/> each starts with.
+    /// </summary>
+    internal ReadOnlySpan<long> RowKeys
+    {
+        get
+        {
+            if (!_rowsStale)
+            {
+                return CollectionsMarshal.AsSpan(_rowKeys);
+            }
+
+            _rowsStale = false;
+            _rowKeys.Clear();
+            _rowStarts.Clear();
+            for (int block = 0; block < _blockCount; block++)
+            {
+                if (block == 0 || !ContinuesRow(Block(block - 1), Block(block)))
+                {
+                    _rowKeys.Add(BlockId(block));
+                    _rowStarts.Add(block);
+                }
+            }
+
+            return CollectionsMarshal.AsSpan(_rowKeys);
+        }
+    }
+
+    /// <summary>The block that row <paramref name="row"/> of <see cref="RowKeys"/> starts at, past the last its end.
+    /// </summary>
+    internal int RowStart(int row) => row < _rowStarts.Count ? _rowStarts[row] : _blockCount;
+
+    private static bool ContinuesRow(RichBlock before, RichBlock block) =>
+        (before.IsList && block.IsList) || (before.Kind == RichBlockKind.Quote && block.Kind == RichBlockKind.Quote);
+
+    private readonly List<long> _rowKeys = [];
+    private readonly List<int> _rowStarts = [];
+    private bool _rowsStale = true;
+
     /// <summary>Block <paramref name="block"/>'s text (line breaks are U+2028).</summary>
     public ReadOnlySpan<char> BlockText(int block) =>
         _text.AsSpan(BlockStart(block), _blockEnd[block] - BlockStart(block));
@@ -1064,6 +1133,8 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     private void RebuildBlocks()
     {
         _blockCount = 0;
+        _blockKeysStale = true;
+        _rowsStale = true;
         for (int i = 0; i < _length; i++)
         {
             if (_text[i] != BlockSeparator)

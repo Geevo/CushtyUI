@@ -13,18 +13,18 @@ public partial class TreeLayersTests
     private static readonly string[][] Levels =
     [
         ["Nodes", "Sender", "MiddleScroll", "LayoutRules", "RowPlaces"],
-        ["Marks", "Sections", "Scrollers", "KeyboardFocus", "Pointer", "OnScreen", "Popups", "WheelScroll",
+        ["Marks", "Scrollers", "KeyboardFocus", "Pointer", "OnScreen", "Popups", "WheelScroll",
             "RovingGroups", "ChildRoom", "PinnedCells", "StickyElements"],
-        ["Documents", "Fields", "PageSelection", "PopupBounds", "OpenMenus", "ScrollbarInput", "DragDrop",
+        ["Sections", "Fields", "PageSelection", "PopupBounds", "OpenMenus", "ScrollbarInput", "DragDrop",
             "DragScroll", "TabOrder", "ControlParts", "FocusAreas", "Grids", "WrappedLines", "ListPlace"],
-        ["Matches", "Misspellings", "FieldDrawing", "Controls", "ScrollExtents"],
-        ["ElementLayout"],
+        ["Documents", "FieldDrawing", "Controls", "ScrollExtents"],
+        ["Matches", "Misspellings", "ElementLayout"],
     ];
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]
     private static partial Regex Comments();
 
-    [GeneratedRegex(@"class \w+(<\w+>)?\([^)]*\bNodes \w+")]
+    [GeneratedRegex(@"(class \w+(<\w+>)?|public \w+)\([^)]*\bNodes \w+")]
     private static partial Regex TakesNodes();
 
     [Test]

@@ -45,6 +45,23 @@ internal sealed class Scrollers(Nodes nodes, Sender sender)
         sender.Send(CompositorCommand.Reveal(scroller + 1, inside, sender.Now, centred));
     }
 
+    /// <summary>
+    /// Puts <paramref name="area"/>, in window coordinates, in the middle of the nearest scroller down at or above
+    /// <paramref name="node"/> at once: what's on the way there isn't shown, or laid out where it wasn't yet.
+    /// </summary>
+    public void JumpTo(int node, RectF area)
+    {
+        int scroller = DownAbove(node);
+        if (scroller < 0)
+        {
+            return;
+        }
+
+        RectF view = nodes[scroller].Rect;
+        float y = area.Y - view.Y - (view.Height / 2);
+        sender.Send(CompositorCommand.ScrollTo(scroller + 1, float.NaN, y, ScrollToMode.Snap, sender.Now));
+    }
+
     /// <summary>The nearest element that scrolls down at or above <paramref name="node"/>, or -1.</summary>
     public int DownAbove(int node)
     {

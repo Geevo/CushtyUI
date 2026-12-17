@@ -258,7 +258,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _pageSelection = new PageSelection(_nodes, _marks);
         _focus = new KeyboardFocus(_nodes, HearsFocus);
         _pointer = new Pointer(_nodes);
-        _documents = new Documents(_nodes, _sender, _marks, _scrollers);
+        _sections = new Sections(_nodes, _sender, _onScreen);
+        _documents = new Documents(_nodes, _sender, _marks, _scrollers, _sections);
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
         _popups = new Popups(_nodes);
@@ -277,7 +278,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _heldDrag = new HeldDrag(_onScreen);
         _layout = new ElementLayout(_nodes, _sender, _fields, _popups, _popupBounds, _listPlace, this);
         _stickies = new StickyElements(_nodes, _sender);
-        _sections = new Sections(_nodes, _onScreen.ScrollOf);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
     }

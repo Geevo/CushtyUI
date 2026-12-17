@@ -132,9 +132,16 @@ internal sealed class Matches(Nodes nodes, Marks marks, Scrollers scrollers, Doc
             return;
         }
 
-        shown.Current = current;
         int block = document.BlockOf(start);
         int paragraph = documents.Paragraph(root, block);
+        if (paragraph < 0 && documents.TryPlaceOf(root, block, out RectF place))
+        {
+            // Not described yet, far from the view: to its block first, and to the match itself once that's there.
+            scrollers.JumpTo(root, place);
+            return;
+        }
+
+        shown.Current = current;
         if (paragraph < 0)
         {
             return;

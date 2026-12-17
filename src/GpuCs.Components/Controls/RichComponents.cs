@@ -66,14 +66,24 @@ public static partial class UiComponents
             .Direction(Axis.Column)
             .Selectable(selectable)
             .FillWidth();
-        using (ui.Open(root))
+        using (Container<TMsg> open = ui.Open(root))
         {
+            int first = 0;
+            int end = state.BlockCount;
+            if (end > DrawnWhole)
+            {
+                // Of a long text, what's near the view: the rest stands as space.
+                VirtualWindow rows = open.RowsNearView(state.RowKeys);
+                first = state.RowStart(rows.First);
+                end = state.RowStart(rows.End);
+            }
+
             var lists = new ElementStack<TMsg>();
             int listsOpen = 0;
             bool quoteOpen = false;
             Element<TMsg> quote = default;
-            RichBlockKind before = after;
-            for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
+            RichBlockKind before = first > 0 ? state.Block(first - 1).Kind : after;
+            for (int blockIndex = first; blockIndex < end; blockIndex++)
             {
                 RichBlock block = state.Block(blockIndex);
                 int id = state.BlockId(blockIndex);
@@ -512,11 +522,18 @@ public static partial class UiComponents
         }
 
         bool showPlaceholder = state.IsEmpty && state.Preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
-        using (ui.Open(root))
+        using (Container<TMsg> open = ui.Open(root))
         {
-            RichBlockKind before = NoBlock;
+            VirtualWindow blocks = new(0, state.BlockCount);
+            if (state.BlockCount > DrawnWhole)
+            {
+                // Of a long text, the blocks near the view: the rest stand as space.
+                blocks = open.RowsNearView(state.BlockKeys);
+            }
+
+            RichBlockKind before = blocks.First > 0 ? state.Block(blocks.First - 1).Kind : NoBlock;
             string? shownPlaceholder = showPlaceholder ? placeholder : null;
-            for (int blockIndex = 0; blockIndex < state.BlockCount; blockIndex++)
+            for (int blockIndex = blocks.First; blockIndex < blocks.End; blockIndex++)
             {
                 RichBlock block = state.Block(blockIndex);
                 RichBlockRow(

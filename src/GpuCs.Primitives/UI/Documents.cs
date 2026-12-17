@@ -29,8 +29,12 @@ internal readonly record struct DocumentAnswer(EditResult Result, DocumentNews N
 /// description laid out, one per block, so the caret, selection, pointer and keys work across them. The caret and the
 /// composition's underline go on the caret block's paragraph; each block shows its own part of the selection. It is
 /// told which document has the focus, and says what came of a press or a key for the tree to act on.
+/// <para>
+/// Of a long document only the blocks near the view are described, as rows of a section (<see cref="Sections"/>): one
+/// that isn't has no paragraph, and its place is asked of the section.
+/// </para>
 /// </summary>
-internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrollers scrollers)
+internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrollers scrollers, Sections sections)
 {
     private readonly Dictionary<int, Document> _documents = new(2);
     private int _generation;
@@ -47,6 +51,8 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         public int BlockCount;
         public int MappedAt = -1;        // the generation they were found in
         public SentCaret Sent;
+        public bool CaretLeft;           // the view was scrolled away from the caret, whose block isn't described
+        public RectF? Sought;            // where the caret's block, not described yet, was scrolled to
     }
 
     /// <summary>The document whose selection a held pointer is extending, or -1.</summary>
@@ -120,6 +126,28 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         return document.Paragraphs.AsSpan(0, document.BlockCount);
     }
 
+    /// <summary>
+    /// Where a block is in the window: its paragraph, or where the section has it if it isn't described. False if it's
+    /// in neither.
+    /// </summary>
+    public bool TryPlaceOf(int root, int block, out RectF place)
+    {
+        ReadOnlySpan<int> paragraphs = Paragraphs(root);
+        place = default;
+        if ((uint)block >= (uint)paragraphs.Length)
+        {
+            return false;
+        }
+
+        if (paragraphs[block] >= 0)
+        {
+            place = nodes[paragraphs[block]].Rect;
+            return true;
+        }
+
+        return sections.RowCount(root) == paragraphs.Length && sections.TryPlaceOf(root, block, out place);
+    }
+
     private void FindParagraphs(int root, Document document)
     {
         int count = document.State.BlockCount;
@@ -157,18 +185,15 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
 
     /// <summary>
     /// Scrolls the document <paramref name="root"/> (or the scroller around it) so block <paramref name="block"/> sits
-    /// at the top, as far as the scroll goes: for an outline that jumps to a heading. False if there is no such block
-    /// shown.
+    /// at the top, as far as the scroll goes: for an outline that jumps to a heading. False if there is no such block.
     /// </summary>
     public bool ScrollToBlock(int root, int block)
     {
-        ReadOnlySpan<int> paragraphs = Paragraphs(root);
-        if ((uint)block >= (uint)paragraphs.Length || paragraphs[block] < 0)
+        if (!TryPlaceOf(root, block, out RectF bounds))
         {
             return false;
         }
 
-        RectF bounds = nodes[paragraphs[block]].Rect;
         int scroller = scrollers.Above(root);
         if (scroller < 0)
         {
@@ -272,6 +297,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         int caretParagraph = Paragraph(root, caretBlock);
         if (caretParagraph < 0)
         {
+            SeekCaret(root, document, caretBlock);
             return;
         }
 
@@ -291,7 +317,12 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         }
 
         var caretRect = new Vector3(box.X + caretX, box.Y + offsetY + lineTop, lineHeight);
-        ref SentCaret sent = ref _documents[root].Sent;
+        Document known = _documents[root];
+        ref SentCaret sent = ref known.Sent;
+        // Scrolled back to a caret that was left where it is: it's drawn again, and the view isn't moved.
+        bool cameBack = known.CaretLeft && sent.Version == document.Version;
+        known.CaretLeft = false;
+        known.Sought = null;
         if (sent.Shown
             && _caretParagraph == caretParagraph
             && sent.Version == document.Version
@@ -319,7 +350,7 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
                 CommandKind.Underline);
         }
         // Keep the caret in view in the editor (it scrolls) or the scroller around it.
-        if (!sent.Shown || sent.Place != caretRect || _caretParagraph != caretParagraph)
+        if (!cameBack && (!sent.Shown || sent.Place != caretRect || _caretParagraph != caretParagraph))
         {
             float x = para.SentRect.X + caretRect.X;
             float y = para.SentRect.Y + caretRect.Y;
@@ -339,6 +370,36 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         sent.TextVersion = para.TextVersion;
         sent.Box = box;
         _caretParagraph = caretParagraph;
+    }
+
+    // The caret is in a block that isn't described. Moved there, the view goes to where the block is, near enough to
+    // have it described; scrolled away from, the view stays.
+    private void SeekCaret(int root, DocumentState document, int block)
+    {
+        if (!TryPlaceOf(root, block, out RectF place))
+        {
+            return;
+        }
+
+        Document known = _documents[root];
+        bool moved = !known.Sent.Shown || known.Sent.Version != document.Version;
+        _caretParagraph = -1;
+        if (!moved && known.Sought == null)
+        {
+            known.CaretLeft = true;
+            return;
+        }
+
+        // Again as the rows on the way are laid out and it turns out to be elsewhere.
+        if (moved || known.Sought != place)
+        {
+            scrollers.JumpTo(root, place);
+        }
+
+        known.CaretLeft = false;
+        known.Sought = place;
+        known.Sent.Shown = true;
+        known.Sent.Version = document.Version;
     }
 
     /// <summary>The focus went from <paramref name="root"/> into a menu: its caret goes, its selection stays.</summary>
@@ -365,7 +426,10 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
             }
         }
 
-        _documents[root].Sent.Shown = false; // all of it is sent again if the focus comes back
+        Document known = _documents[root];
+        known.Sent.Shown = false; // all of it is sent again if the focus comes back
+        known.CaretLeft = false;
+        known.Sought = null;
         _caretParagraph = -1;
         _stickyX = float.NaN;
         if (Dragged == root)
@@ -855,13 +919,21 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
     {
         int block = document.BlockOf(document.Caret);
         int paragraph = IsCurrent(root) ? Paragraph(root, block) : -1;
+        float page = MathF.Max(40, nodes[root].Rect.Height - 40);
         if (paragraph < 0)
         {
-            document.MoveTo(up ? 0 : document.Length, extend);
+            int to = up ? 0 : document.Length;
+            if (IsCurrent(root) && TryPlaceOf(root, block, out RectF place))
+            {
+                // Scrolled away from: a page from the caret's block, to the start of the one there.
+                int there = sections.RowAt(root, place.Y + (up ? -page : page));
+                to = there == block ? to : document.BlockStart(there);
+            }
+
+            document.MoveTo(to, extend);
             return;
         }
 
-        float page = MathF.Max(40, nodes[root].Rect.Height - 40);
         Vector3 caret = _documents[root].Sent is { Shown: true } sent ? sent.Place : default;
         float x = nodes[paragraph].SentRect.X + caret.X;
         float y = nodes[paragraph].SentRect.Y + caret.Y + (caret.Z / 2) + (up ? -page : page);
