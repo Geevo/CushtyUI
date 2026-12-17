@@ -16,6 +16,7 @@ internal static unsafe class WaylandProtocols
     public static readonly WlInterface* FractionalScaleManager, FractionalScale;
     public static readonly WlInterface* CursorShapeManager, CursorShapeDevice;
     public static readonly WlInterface* TextInputManager, TextInput;
+    public static readonly WlInterface* OutputManager, XdgOutput;
 
     static WaylandProtocols()
     {
@@ -57,6 +58,10 @@ internal static unsafe class WaylandProtocols
         CursorShapeManager = Wl.Interface("wp_cursor_shape_manager_v1", 1,
             ["destroy:", "get_pointer:no", "get_tablet_tool_v2:no"], []);
         CursorShapeDevice = Wl.Interface("wp_cursor_shape_device_v1", 1, ["destroy:", "set_shape:uu"], []);
+        OutputManager = Wl.Interface("zxdg_output_manager_v1", 3, ["destroy:", "get_xdg_output:no"], []);
+        XdgOutput = Wl.Interface("zxdg_output_v1", 3,
+            ["destroy:"],
+            ["logical_position:ii", "logical_size:ii", "done:", "name:2s", "description:2s"]);
         TextInputManager = Wl.Interface("zwp_text_input_manager_v3", 1, ["destroy:", "get_text_input:no"], []);
         TextInput = Wl.Interface("zwp_text_input_v3", 1,
             [
@@ -90,5 +95,6 @@ internal enum WaylandObject
     DataOffer,
     DataSource,
     TextInput,
+    XdgOutput,
     Ignored,
 }

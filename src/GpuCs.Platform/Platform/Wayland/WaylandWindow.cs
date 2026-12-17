@@ -76,6 +76,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         bool shadowOff = Environment.GetEnvironmentVariable("GPUCS_NO_SHADOW") == "1";
         _ownShadow = frame == WindowFrame.Custom && !shadowOff;
         _margin = _ownShadow ? Style.Margin : 0;
+        _scale = WaylandConnection.ScaleOf(0);
 
         _surface = Wl.Create(WaylandConnection.Compositor, 0, WaylandProtocols.Surface, [default]);
         WaylandConnection.Listen(_surface, WaylandObject.Surface, Id);
@@ -111,6 +112,12 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
                     [default, WlArgument.Of(_surface)]);
                 WaylandConnection.Listen(_fractionalScale, WaylandObject.FractionalScale, Id);
             }
+        }
+
+        if (_viewport == 0)
+        {
+            _scale = MathF.Max(1, MathF.Round(_scale)); // whole buffer scales only, without a viewport
+            Wl.Request(_surface, 8, [WlArgument.Of((int)_scale)]);
         }
 
         if (!resizable)

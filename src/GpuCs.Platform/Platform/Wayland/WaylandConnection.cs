@@ -12,7 +12,7 @@ internal static unsafe partial class WaylandConnection
 {
     public static nint Display { get; private set; }
     public static nint Compositor, WmBase, Seat, DataDeviceManager, DecorationManager, Viewporter;
-    public static nint FractionalScaleManager, CursorShapeManager, TextInputManager;
+    public static nint FractionalScaleManager, CursorShapeManager, TextInputManager, OutputManager;
     private static uint s_seatVersion;
     private static int s_displayFd = -1, s_wakeFd = -1;
     private static bool s_tried;
@@ -29,6 +29,7 @@ internal static unsafe partial class WaylandConnection
         public string Name = "", Description = "";
         public float RefreshRate;
         public int Scale = 1;
+        public int ModeWidth, LogicalWidth;
     }
 
     private static readonly Dictionary<nint, OutputInfo> Outputs = [];
@@ -143,6 +144,13 @@ internal static unsafe partial class WaylandConnection
                 case WaylandObject.Output:
                     OnOutput(proxy, opcode, args);
                     break;
+                case WaylandObject.XdgOutput when opcode == 1: // logical_size(width, height)
+                    if (Outputs.TryGetValue(Wl.wl_proxy_get_user_data(proxy), out OutputInfo? info))
+                    {
+                        info.LogicalWidth = args[0].Int;
+                    }
+
+                    break;
                 case WaylandObject.DataDevice:
                     OnDataDevice(opcode, args);
                     break;
@@ -197,6 +205,7 @@ internal static unsafe partial class WaylandConnection
             nint output = Bind(name, WaylandProtocols.Output, version, 4);
             Outputs[output] = new OutputInfo();
             Listen(output, WaylandObject.Output);
+            WatchLogicalSize(output);
         }
         else if (Wl.Is(interfaceName, "wl_data_device_manager"u8))
         {
@@ -217,6 +226,14 @@ internal static unsafe partial class WaylandConnection
         else if (Wl.Is(interfaceName, "wp_cursor_shape_manager_v1"u8))
         {
             CursorShapeManager = Bind(name, WaylandProtocols.CursorShapeManager, version, 1);
+        }
+        else if (Wl.Is(interfaceName, "zxdg_output_manager_v1"u8))
+        {
+            OutputManager = Bind(name, WaylandProtocols.OutputManager, version, 3);
+            foreach (nint output in Outputs.Keys)
+            {
+                WatchLogicalSize(output);
+            }
         }
         else if (Wl.Is(interfaceName, "zwp_text_input_manager_v3"u8))
         {
@@ -248,6 +265,7 @@ internal static unsafe partial class WaylandConnection
         switch (opcode)
         {
             case 1 when (args[0].Unsigned & 1) != 0: // mode, the current one
+                info.ModeWidth = args[1].Int;
                 info.RefreshRate = args[3].Int / 1000f;
                 break;
             case 3:
@@ -262,6 +280,45 @@ internal static unsafe partial class WaylandConnection
             default:
                 break;
         }
+    }
+
+    // xdg-output's logical size, from which the output's scale, fractional, is known before a window is on it.
+    private static readonly HashSet<nint> Watched = [];
+
+    private static void WatchLogicalSize(nint output)
+    {
+        if (OutputManager == 0 || !Watched.Add(output))
+        {
+            return;
+        }
+
+        nint xdgOutput = Wl.Create(OutputManager, 1, WaylandProtocols.XdgOutput, [default, WlArgument.Of(output)]);
+        Wl.wl_proxy_add_dispatcher(xdgOutput, &Dispatch, (nint)WaylandObject.XdgOutput, output);
+    }
+
+    /// <summary>
+    /// The scale of an output, or the first one's: its mode's width over its logical width (1.25 for 1920 px shown
+    /// as 1536), else its integer scale. What a window opens at until the compositor tells it its own.
+    /// </summary>
+    public static float ScaleOf(nint output)
+    {
+        if (!Outputs.TryGetValue(output, out OutputInfo? info))
+        {
+            foreach (OutputInfo first in Outputs.Values)
+            {
+                info = first;
+                break;
+            }
+        }
+
+        if (info == null)
+        {
+            return 1;
+        }
+
+        return info.LogicalWidth > 0 && info.ModeWidth > 0
+            ? MathF.Round(info.ModeWidth * 120f / info.LogicalWidth) / 120f
+            : info.Scale;
     }
 
     /// <summary>The output's name for people ("Dell U2723QE" rather than "DP-1"), its refresh rate and scale.</summary>
