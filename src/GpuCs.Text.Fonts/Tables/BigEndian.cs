@@ -58,6 +58,9 @@ internal static class SfntTag
     public const uint ColorPalettes = 0x4350414C;
     public const uint Svg = 0x53564720;
     public const uint FontVariations = 0x66766172;
+    public const uint AxisVariations = 0x61766172;
+    public const uint GlyphVariations = 0x67766172;
+    public const uint HorizontalMetricsVariations = 0x48564152;
     public const uint Sing = 0x53494E47;
     public const uint Meta = 0x4D455441;
 

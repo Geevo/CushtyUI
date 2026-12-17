@@ -10,16 +10,16 @@ namespace GpuCs.Tests.Ports;
 /// metrics, names and flags, their character maps and their glyphs' outlines in font units, over the tests' own
 /// fonts and a sample of the system's, whole and damaged; and HarfBuzz's line metrics of the same faces.
 /// </summary>
-public class FontTableTests
+public partial class FontTableTests
 {
     // FreeType's FT_FACE_FLAG_TRICKY: a face FreeType knows by name and loads its own way, which isn't ported.
     private const long TrickyFlag = 1 << 13;
 
-    // The bits of FreeType's face flags the port has; the rest are of hinting, variations and streams.
+    // The bits of FreeType's face flags the port has; the rest are of hinting and streams.
     private const long PortedFlags = (long)(FontFaceFlags.Scalable | FontFaceFlags.FixedSizes
         | FontFaceFlags.FixedWidth | FontFaceFlags.Sfnt | FontFaceFlags.Horizontal | FontFaceFlags.Vertical
         | FontFaceFlags.Kerning | FontFaceFlags.MultipleMasters | FontFaceFlags.GlyphNames | FontFaceFlags.Color
-        | FontFaceFlags.Svg | FontFaceFlags.Sbix | FontFaceFlags.SbixOverlay);
+        | FontFaceFlags.Svg | FontFaceFlags.Sbix | FontFaceFlags.SbixOverlay | FontFaceFlags.Variation);
 
     private const uint LastCodePoint = 0x10FFFF;
 

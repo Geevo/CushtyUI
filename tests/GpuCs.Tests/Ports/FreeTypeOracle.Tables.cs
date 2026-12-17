@@ -135,6 +135,35 @@ internal static partial class Oracle
             public uint Length;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MultipleMasterRecord
+        {
+            public uint AxisCount;
+            public uint DesignCount;
+            public uint NamedStyleCount;
+            public AxisRecord* Axes;
+            public NamedStyleRecord* NamedStyles;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AxisRecord
+        {
+            public byte* Name;
+            public CLong Minimum;
+            public CLong Default;
+            public CLong Maximum;
+            public CULong Tag;
+            public uint NameId;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NamedStyleRecord
+        {
+            public CLong* Coordinates;
+            public uint StyleNameId;
+            public uint PostScriptNameId;
+        }
+
         [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Init_FreeType")]
         private static partial int InitFreeType(out nint library);
 
@@ -183,11 +212,35 @@ internal static partial class Oracle
         [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Sfnt_Table")]
         private static partial void* SfntTable(nint face, int tag);
 
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_MM_Var")]
+        private static partial int GetMultipleMasters(nint face, out MultipleMasterRecord* master);
+
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Done_MM_Var")]
+        private static partial int DoneMultipleMasters(nint library, MultipleMasterRecord* master);
+
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Var_Axis_Flags")]
+        private static partial int AxisFlags(MultipleMasterRecord* master, uint axis, out uint flags);
+
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Set_Var_Design_Coordinates")]
+        private static partial int SetDesignCoordinates(nint face, uint count, CLong* coordinates);
+
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Var_Design_Coordinates")]
+        private static partial int GetDesignCoordinates(nint face, uint count, CLong* coordinates);
+
+        [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Var_Blend_Coordinates")]
+        private static partial int GetBlendCoordinates(nint face, uint count, CLong* coordinates);
+
         [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Sfnt_Name_Count")]
         private static partial uint SfntNameCount(nint face);
 
         [LibraryImport(FreeTypeLibrary, EntryPoint = "FT_Get_Sfnt_Name")]
         private static partial int GetSfntName(nint face, uint index, SfntName* name);
+
+        /// <summary>One axis as FT_Get_MM_Var gives it, with FT_Get_Var_Axis_Flags's flags.</summary>
+        public readonly record struct Axis(uint Tag, long Minimum, long Default, long Maximum, uint NameId, uint Flags);
+
+        /// <summary>One named instance as FT_Get_MM_Var gives it.</summary>
+        public sealed record NamedInstance(uint StyleNameId, uint PostScriptNameId, long[] Coordinates);
 
         /// <summary>One character map of a face as FreeType lists it; a format of -1 is one FreeType made.</summary>
         public readonly record struct CharacterMap(ushort Platform, ushort Encoding, int Format, uint Kind);
@@ -314,6 +367,86 @@ internal static partial class Oracle
                 }
 
                 return names;
+            }
+
+            /// <summary>FT_Get_MM_Var: FreeType's error, and the axes and named instances where it has none.</summary>
+            public int Variations(out Axis[] axes, out NamedInstance[] instances)
+            {
+                axes = [];
+                instances = [];
+                int error = GetMultipleMasters(_face, out MultipleMasterRecord* master);
+                if (error != 0)
+                {
+                    return error;
+                }
+
+                axes = new Axis[master->AxisCount];
+                for (uint i = 0; i < master->AxisCount; i++)
+                {
+                    AxisRecord axis = master->Axes[i];
+                    AxisFlags(master, i, out uint flags);
+                    axes[i] = new Axis(
+                        (uint)axis.Tag.Value,
+                        axis.Minimum.Value,
+                        axis.Default.Value,
+                        axis.Maximum.Value,
+                        axis.NameId,
+                        flags);
+                }
+
+                instances = new NamedInstance[master->NamedStyleCount];
+                for (int i = 0; i < instances.Length; i++)
+                {
+                    NamedStyleRecord style = master->NamedStyles[i];
+                    long[] coordinates = new long[master->AxisCount];
+                    for (int axis = 0; axis < coordinates.Length; axis++)
+                    {
+                        coordinates[axis] = style.Coordinates[axis].Value;
+                    }
+
+                    instances[i] = new NamedInstance(style.StyleNameId, style.PostScriptNameId, coordinates);
+                }
+
+                DoneMultipleMasters(_library, master);
+                return 0;
+            }
+
+            /// <summary>FT_Set_Var_Design_Coordinates, 16.16 values that must fit 32 bits, as on Windows.</summary>
+            public int SetDesign(ReadOnlySpan<long> coordinates)
+            {
+                CLong* values = stackalloc CLong[Math.Max(coordinates.Length, 1)];
+                for (int i = 0; i < coordinates.Length; i++)
+                {
+                    values[i] = new CLong(checked((int)coordinates[i]));
+                }
+
+                return SetDesignCoordinates(_face, (uint)coordinates.Length, values);
+            }
+
+            /// <summary>FT_Get_Var_Design_Coordinates into <paramref name="coordinates"/>.</summary>
+            public int GetDesign(Span<long> coordinates)
+            {
+                return GetCoordinates(coordinates, design: true);
+            }
+
+            /// <summary>FT_Get_Var_Blend_Coordinates into <paramref name="coordinates"/>.</summary>
+            public int GetNormalized(Span<long> coordinates)
+            {
+                return GetCoordinates(coordinates, design: false);
+            }
+
+            private int GetCoordinates(Span<long> coordinates, bool design)
+            {
+                CLong* values = stackalloc CLong[Math.Max(coordinates.Length, 1)];
+                int error = design
+                    ? GetDesignCoordinates(_face, (uint)coordinates.Length, values)
+                    : GetBlendCoordinates(_face, (uint)coordinates.Length, values);
+                for (int i = 0; i < coordinates.Length; i++)
+                {
+                    coordinates[i] = error == 0 ? values[i].Value : 0;
+                }
+
+                return error;
             }
 
             public uint GlyphIndex(uint code)

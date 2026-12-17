@@ -2,7 +2,7 @@ namespace GpuCs.Text.Fonts;
 
 /// <summary>
 /// What a face has, numbered as FreeType's FT_FACE_FLAG_ bits are so the two can be compared. FreeType's
-/// HINTER, TRICKY and VARIATION bits are not here: the port neither hints nor varies a font yet.
+/// HINTER and TRICKY bits are not here: the port doesn't hint a font with its bytecode.
 /// </summary>
 [Flags]
 public enum FontFaceFlags
@@ -39,6 +39,11 @@ public enum FontFaceFlags
 
     /// <summary>Colour glyphs: CBDT, sbix, COLR or SVG (FT_FACE_FLAG_COLOR).</summary>
     Color = 1 << 14,
+
+    /// <summary>
+    /// Design coordinates set away from the defaults, so glyphs load varied (FT_FACE_FLAG_VARIATION).
+    /// </summary>
+    Variation = 1 << 15,
 
     /// <summary>An SVG table (FT_FACE_FLAG_SVG).</summary>
     Svg = 1 << 16,

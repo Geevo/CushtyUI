@@ -194,6 +194,25 @@ internal sealed class NameTable
     }
 
     /// <summary>
+    /// Whether a Windows Unicode or Macintosh Roman record has the name, not empty, as FreeType's sfnt_get_name_id
+    /// finds one.
+    /// </summary>
+    public bool Has(ushort nameId)
+    {
+        foreach (NameRecord record in _records)
+        {
+            bool windows = record.Platform == 3 && record.Encoding is 0 or 1;
+            bool apple = record.Platform == 1 && record.Encoding == 0;
+            if (record.NameId == nameId && record.Length > 0 && (windows || apple))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The PostScript name as FreeType's sfnt_get_ps_name finds it for a face that isn't a variation: the
     /// Windows record, else the Macintosh one, with every character a PostScript name can't hold left out, or null.
     /// </summary>

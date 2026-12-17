@@ -27,6 +27,8 @@ public sealed class FontFace
     private readonly int _selected;
     private readonly int _selectors;
     private readonly HarfBuzzMetrics _harfBuzz;
+    private readonly VariationTables _variationTables;
+    private FaceVariations? _variations;
 
     private FontFace(ReadOnlyMemory<byte> file, in FaceData data)
     {
@@ -37,6 +39,7 @@ public sealed class FontFace
         _selected = CharacterMap.FindUnicode(data.Maps);
         _selectors = FindSelectors(data.Maps);
         _harfBuzz = data.HarfBuzz;
+        _variationTables = data.Variations;
         GlyphCount = data.GlyphCount;
         UnitsPerEm = data.UnitsPerEm;
         XMin = data.XMin;
@@ -114,8 +117,11 @@ public sealed class FontFace
     /// <summary>How many bitmap strikes the face has with a size.</summary>
     public int FixedSizeCount { get; }
 
-    /// <summary>What the face has, as FreeType's face flags say.</summary>
-    public FontFaceFlags FaceFlags { get; }
+    /// <summary>
+    /// What the face has, as FreeType's face flags say. <see cref="FontFaceFlags.Variation"/> comes and goes as
+    /// design coordinates are set.
+    /// </summary>
+    public FontFaceFlags FaceFlags { get; private set; }
 
     /// <summary>Whether the face is bold or italic, as FreeType's style flags say.</summary>
     public FontStyleFlags StyleFlags { get; }
@@ -219,6 +225,75 @@ public sealed class FontFace
     }
 
     /// <summary>
+    /// The axes of a variable face and its named instances, as FreeType's FT_Get_MM_Var gives them, or null and
+    /// the reason in <paramref name="error"/>: <see cref="FontError.InvalidArgument"/> for a face without
+    /// <see cref="FontFaceFlags.MultipleMasters"/>.
+    /// </summary>
+    public FontVariations? GetVariations(out FontError error)
+    {
+        error = EnsureVariations();
+        return _variations?.Public;
+    }
+
+    /// <summary>
+    /// Sets a variable face's design coordinates, one for each axis in 16.16, as FreeType's
+    /// FT_Set_Var_Design_Coordinates does: axes past those given take their defaults, values past an axis's range
+    /// are clamped to it, and glyphs then load at that point of the design space. The face has
+    /// <see cref="FontFaceFlags.Variation"/> while any coordinate given is away from its default. No coordinates
+    /// on a face that isn't a variation does nothing.
+    /// </summary>
+    public FontError SetDesignCoordinates(ReadOnlySpan<long> coordinates)
+    {
+        if (coordinates.Length == 0 && (FaceFlags & FontFaceFlags.Variation) == 0)
+        {
+            return FontError.None;
+        }
+
+        FontError error = EnsureVariations();
+        if (error != FontError.None)
+        {
+            return error;
+        }
+
+        error = _variations!.SetDesign(_file.Span, coordinates, out bool variable, out bool unchanged);
+        if (error != FontError.None || unchanged)
+        {
+            return error;
+        }
+
+        if (variable)
+        {
+            FaceFlags |= FontFaceFlags.Variation;
+        }
+        else
+        {
+            FaceFlags &= ~FontFaceFlags.Variation;
+        }
+
+        return FontError.None;
+    }
+
+    /// <summary>
+    /// The design coordinates the face is at, as FreeType's FT_Get_Var_Design_Coordinates gives them: every
+    /// axis's default where the face isn't a variation, and those past the axes 0.
+    /// </summary>
+    public FontError GetDesignCoordinates(Span<long> coordinates)
+    {
+        FontError error = EnsureVariations();
+        return error == FontError.None ? _variations!.GetDesign(_file.Span, coordinates) : error;
+    }
+
+    /// <summary>
+    /// The coordinates normalised to -1 to 1 in 16.16, through avar, as FreeType's FT_Get_Var_Blend_Coordinates
+    /// gives them: 0 where the face isn't a variation.
+    /// </summary>
+    public FontError GetNormalizedCoordinates(Span<long> coordinates)
+    {
+        FontError error = EnsureVariations();
+        return error == FontError.None ? _variations!.GetNormalized(_file.Span, coordinates) : error;
+    }
+
+    /// <summary>
     /// Loads a glyph's outline in font units into <paramref name="outline"/>, which keeps its arrays from one
     /// glyph to the next, so a glyph loads without allocating once the outline has held one as big. On an error
     /// the outline is left empty.
@@ -308,6 +383,22 @@ public sealed class FontFace
         }
 
         return -1;
+    }
+
+    // FreeType's ft_face_get_mm_service, then TT_Get_MM_Var as it first reads fvar and avar.
+    private FontError EnsureVariations()
+    {
+        if ((FaceFlags & FontFaceFlags.MultipleMasters) == 0)
+        {
+            return FontError.InvalidArgument;
+        }
+
+        if (_variations is not null)
+        {
+            return FontError.None;
+        }
+
+        return FaceVariations.Create(_file.Span, _variationTables, out _variations);
     }
 
     // sfnt_init_face and tt_face_init: the face's directory, then its tables.
@@ -530,6 +621,7 @@ public sealed class FontFace
         if (variable)
         {
             flags |= FontFaceFlags.MultipleMasters;
+            data.Variations = VariationTables.Find(file, directory, names);
         }
 
         if (svg)
@@ -717,6 +809,7 @@ public sealed class FontFace
         public MetricsTable Metrics;
         public CharacterMap[] Maps;
         public HarfBuzzMetrics HarfBuzz;
+        public VariationTables Variations;
         public short IndexToLocFormat;
         public int GlyphCount;
         public int UnitsPerEm;
