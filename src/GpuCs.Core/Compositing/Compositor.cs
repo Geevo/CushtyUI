@@ -743,19 +743,10 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 SetProperty(command, time);
                 break;
             case CommandKind.SetViewport:
-                ViewportPixelWidth = (int)command.Value.X;
-                ViewportPixelHeight = (int)command.Value.Y;
-                Scale = command.Value.Z;
-                Inset = (int)command.Value.W;
+                SetViewport(in command);
                 break;
             case CommandKind.SetOrder:
-                if (_indexById.TryGetValue(command.VisualId, out int orderIndex)
-                    && _visuals[orderIndex].Order != (int)command.Value.X)
-                {
-                    _visuals[orderIndex].Order = (int)command.Value.X;
-                    _orderDirty = true;
-                }
-
+                SetOrder(in command);
                 break;
             case CommandKind.SetBackground:
                 SetWindowColor(0, command);
@@ -770,63 +761,25 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 SetFrameActive(command.Value.X != 0, time);
                 break;
             case CommandKind.SetWindowHidden:
-                _hidden = command.Value.X != 0;
-                if (!_hidden)
-                {
-                    NeedsRedraw = true;
-                }
-
+                SetHidden(command.Value.X != 0);
                 break;
             case CommandKind.SetChromeColor:
-                {
-                    SetWindowColor(1 + command.VisualId, command);
-                    break;
-                }
+                SetWindowColor(1 + command.VisualId, command);
+                break;
             case CommandKind.SetClip:
-                if (_indexById.TryGetValue(command.VisualId, out int clippedIndex))
-                {
-                    _visuals[clippedIndex].ClipId = (int)command.Value.X;
-                    _visuals[clippedIndex].Unclipped = command.Value.Y != 0;
-                    _visuals[clippedIndex].PassThrough = command.Value.Z != 0;
-                    _visuals[clippedIndex].NoHit = command.Value.W != 0;
-                    _clipsDirty = true;
-                }
-
+                SetClip(in command);
                 break;
             case CommandKind.SetScrollFollow:
-                if (_indexById.TryGetValue(command.VisualId, out int followIndex))
-                {
-                    _visuals[followIndex].ScrollXId = (int)command.Value.X;
-                    _visuals[followIndex].ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
-                    _visuals[followIndex].ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
-                    _clipsDirty = true;
-                    NeedsRedraw = true;
-                }
-
+                SetScrollFollow(in command);
                 break;
             case CommandKind.SetText:
-                if (_indexById.TryGetValue(command.VisualId, out int textIndex))
-                {
-                    BeginText(
-                        ref _visuals[textIndex], (int)command.Value.X, (int)command.Value.Y, command.Value.Z, time);
-                    _visuals[textIndex].ClipText = command.Value.W != 0;
-                }
-
+                SetText(in command, time);
                 break;
             case CommandKind.SetImage:
-                if (_indexById.TryGetValue(command.VisualId, out int imageIndex))
-                {
-                    _visuals[imageIndex].ImageId = (int)command.Value.X;
-                    _visuals[imageIndex].ImageFit = (ImageFit)(int)command.Value.Y;
-                }
-
+                SetImage(in command);
                 break;
             case CommandKind.SetPath:
-                if (_indexById.TryGetValue(command.VisualId, out int pathIndex))
-                {
-                    _visuals[pathIndex].PathId = (int)command.Value.X;
-                }
-
+                SetPath(in command);
                 break;
             case CommandKind.SetCaret:
                 SetCaret(in command, time);
@@ -840,28 +793,10 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 AddDecoration(in command);
                 break;
             case CommandKind.TextGlyph:
-                if (_indexById.TryGetValue(command.VisualId, out int glyphIndex))
-                {
-                    ref Visual glyphVisual = ref _visuals[glyphIndex];
-                    if (glyphVisual.GlyphFill < glyphVisual.GlyphCount)
-                    {
-                        _glyphs[glyphVisual.GlyphStart + glyphVisual.GlyphFill++] = new GlyphRef
-                        {
-                            Glyph = (uint)command.Value.X,
-                            X = command.Value.Y,
-                            Y = command.Value.Z,
-                            Ink = (uint)command.Value.W,
-                        };
-                    }
-                }
-
+                AddGlyph(in command);
                 break;
             case CommandKind.SetRects:
-                if (_indexById.TryGetValue(command.VisualId, out int rectsIndex))
-                {
-                    BeginRects(ref _visuals[rectsIndex], (int)command.Value.X);
-                }
-
+                SetRects(in command);
                 break;
             case CommandKind.BoxRect:
             case CommandKind.LineRect:
@@ -877,53 +812,19 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 SetScrollExtent(in command, time);
                 break;
             case CommandKind.SetScrollRange:
-                if (_indexById.TryGetValue(command.VisualId, out int rangeIndex))
-                {
-                    _visuals[rangeIndex].ScrollOrigin = command.Value.X;
-                    _visuals[rangeIndex].ScrollDocument = command.Value.Y;
-                }
-
+                SetScrollRange(in command);
                 break;
             case CommandKind.ScrollIntoView or CommandKind.ScrollIntoViewCentred:
-                if (_indexById.TryGetValue(command.VisualId, out int revealIndex))
-                {
-                    bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
-                    _visuals[revealIndex].Live = true;
-                    Reveal(ref _visuals[revealIndex], command.Value, time, centred);
-                }
-
+                ScrollIntoView(in command, time);
                 break;
             case CommandKind.ScrollBy:
-                if (_indexById.TryGetValue(command.VisualId, out int scrollByIndex))
-                {
-                    _visuals[scrollByIndex].Live = true;
-                    if (command.Value.Z != 0)
-                    {
-                        ScrollWithin(scrollByIndex, command.Value.X, command.Value.Y, time);
-                    }
-                    else
-                    {
-                        ScrollChain(scrollByIndex, command.Value.X, command.Value.Y, time);
-                    }
-                }
-
+                ScrollBy(in command, time);
                 break;
             case CommandKind.ScrollTo:
-                if (_indexById.TryGetValue(command.VisualId, out int scrollToIndex))
-                {
-                    _visuals[scrollToIndex].Live = true;
-                    ScrollTo(ref _visuals[scrollToIndex], command.Value, time);
-                }
-
+                ScrollTo(in command, time);
                 break;
             case CommandKind.BoundsShift:
-                if (_indexById.TryGetValue(command.VisualId, out int carriedIndex))
-                {
-                    ref Channels carried = ref _tracks[_visuals[carriedIndex].TrackSlot];
-                    carried[X].Shift(command.Value.X);
-                    carried[Y].Shift(command.Value.Y);
-                }
-
+                ShiftBounds(in command);
                 break;
             case CommandKind.BoundsFollow:
                 FollowBounds(in command);
@@ -942,6 +843,179 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
                 or VisualProperty.GradientColor;
         _needsRedraw = true;
         _frameStale |= !colourOnly;
+    }
+
+    // The window's size in device pixels, its scale, and the inset of a frame it draws itself.
+    private void SetViewport(in CompositorCommand command)
+    {
+        ViewportPixelWidth = (int)command.Value.X;
+        ViewportPixelHeight = (int)command.Value.Y;
+        Scale = command.Value.Z;
+        Inset = (int)command.Value.W;
+    }
+
+    // Where a visual paints among those beside it.
+    private void SetOrder(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index) && _visuals[index].Order != (int)command.Value.X)
+        {
+            _visuals[index].Order = (int)command.Value.X;
+            _orderDirty = true;
+        }
+    }
+
+    // Minimised or hidden, nothing is drawn; shown again, it is redrawn.
+    private void SetHidden(bool hidden)
+    {
+        _hidden = hidden;
+        if (!_hidden)
+        {
+            NeedsRedraw = true;
+        }
+    }
+
+    // What clips a visual, and whether it is drawn past that, passes its clip on unchanged, or is hit.
+    private void SetClip(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            ref Visual visual = ref _visuals[index];
+            visual.ClipId = (int)command.Value.X;
+            visual.Unclipped = command.Value.Y != 0;
+            visual.PassThrough = command.Value.Z != 0;
+            visual.NoHit = command.Value.W != 0;
+            _clipsDirty = true;
+        }
+    }
+
+    // The scroller a visual follows rather than its parent's, how, and within what.
+    private void SetScrollFollow(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            ref Visual visual = ref _visuals[index];
+            visual.ScrollXId = (int)command.Value.X;
+            visual.ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
+            visual.ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
+            _clipsDirty = true;
+            NeedsRedraw = true;
+        }
+    }
+
+    // A visual's text begins: its glyphs follow, one command each (AddGlyph).
+    private void SetText(in CompositorCommand command, double time)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            BeginText(ref _visuals[index], (int)command.Value.X, (int)command.Value.Y, command.Value.Z, time);
+            _visuals[index].ClipText = command.Value.W != 0;
+        }
+    }
+
+    private void SetImage(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            _visuals[index].ImageId = (int)command.Value.X;
+            _visuals[index].ImageFit = (ImageFit)(int)command.Value.Y;
+        }
+    }
+
+    private void SetPath(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            _visuals[index].PathId = (int)command.Value.X;
+        }
+    }
+
+    // A glyph of the text SetText began, as long as there is room for the count it gave.
+    private void AddGlyph(in CompositorCommand command)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            return;
+        }
+
+        ref Visual visual = ref _visuals[index];
+        if (visual.GlyphFill < visual.GlyphCount)
+        {
+            _glyphs[visual.GlyphStart + visual.GlyphFill++] = new GlyphRef
+            {
+                Glyph = (uint)command.Value.X,
+                X = command.Value.Y,
+                Y = command.Value.Z,
+                Ink = (uint)command.Value.W,
+            };
+        }
+    }
+
+    // A visual's rectangles begin: its marks, a span's pieces or a plot's points follow, one command each (AddRect).
+    private void SetRects(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            BeginRects(ref _visuals[index], (int)command.Value.X);
+        }
+    }
+
+    // Where a long document's scroll offset starts, and how far it goes: the part laid out is less than the whole.
+    private void SetScrollRange(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            _visuals[index].ScrollOrigin = command.Value.X;
+            _visuals[index].ScrollDocument = command.Value.Y;
+        }
+    }
+
+    private void ScrollIntoView(in CompositorCommand command, double time)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
+            _visuals[index].Live = true;
+            Reveal(ref _visuals[index], command.Value, time, centred);
+        }
+    }
+
+    // Scrolled by a step: within this scroller only, or passed on to the one around it at its end.
+    private void ScrollBy(in CompositorCommand command, double time)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            return;
+        }
+
+        _visuals[index].Live = true;
+        if (command.Value.Z != 0)
+        {
+            ScrollWithin(index, command.Value.X, command.Value.Y, time);
+        }
+        else
+        {
+            ScrollChain(index, command.Value.X, command.Value.Y, time);
+        }
+    }
+
+    private void ScrollTo(in CompositorCommand command, double time)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            _visuals[index].Live = true;
+            ScrollTo(ref _visuals[index], command.Value, time);
+        }
+    }
+
+    // Where a visual is moves by so much, and its springs with it: what it was doing goes on from there.
+    private void ShiftBounds(in CompositorCommand command)
+    {
+        if (_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            ref Channels carried = ref _tracks[_visuals[index].TrackSlot];
+            carried[X].Shift(command.Value.X);
+            carried[Y].Shift(command.Value.Y);
+        }
     }
 
     // A visual that turns, pulses or sweeps for as long as it's there.
@@ -2707,188 +2781,16 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             ref Visual visual = ref _visuals[i];
             if (visual.Live || visual.Resample)
             {
-                ref Channels tracks = ref _tracks[visual.TrackSlot];
-                moving |= visual.Live && PlacingActive(ref visual, ref tracks);
-                visual.Base = new Vector4(
-                    (float)tracks[X].Value(time),
-                    (float)tracks[Y].Value(time),
-                    (float)tracks[Width].Value(time),
-                    (float)tracks[Height].Value(time));
-                if (visual.Extra != 0 && _extras[visual.Extra - 1].Trail)
-                {
-                    visual.Base = WithTrail(visual.Base, ref _extras[visual.Extra - 1].Tracks, time);
-                }
-
-                visual.BaseOpacity = Math.Clamp((float)tracks[Opacity].Value(time), 0, 1);
-                if (visual.Scrollable)
-                {
-                    // At rest, whole device pixels, where text snaps. Moving, exact: snapped every frame the whole page
-                    // stepped a pixel at a time in a slow spring (the bounce back from overscroll), so its content is
-                    // drawn where it is and its text carried there from where it will rest (Frame.Carry).
-                    double scrolledX = PresentedScroll(ref tracks[ScrollX], time, out float carryX);
-                    double scrolledY = PresentedScroll(ref tracks[ScrollY], time, out float carryY);
-
-                    if (scrolledX != visual.BaseScrollX || scrolledY != visual.BaseScrollY)
-                    {
-                        scrollMoved = true;
-                    }
-
-                    visual.BaseScrollX = scrolledX;
-                    visual.BaseScrollY = scrolledY;
-                    visual.BaseScroll = new Vector2((float)scrolledX, (float)scrolledY);
-                    visual.ScrollCarry = new Vector2(carryX, carryY);
-                }
-
-                visual.Resample = false;
+                moving |= SampleBase(ref visual, time, ref scrollMoved);
             }
 
-            double ox = 0, oy = 0;
-            RectF clip = root;
-            Vector4 clipRadii = rootRadii;
-            float alpha = 1, hitAlpha = 1;
-            int world = 0;
-            Vector2 carry = default;
-            if (visual.ClipIndex >= 0)
+            Placement placement = Inherit(ref visual, root, rootRadii);
+            if (visual.ScrollXIndex >= 0)
             {
-                ref Frame parent = ref _frame[visual.ClipIndex];
-                carry = parent.ChildCarry;
-                ox = parent.ChildOffsetX;
-                oy = parent.ChildOffsetY;
-                clip = visual.Unclipped ? root : parent.ChildClip;
-                clipRadii = visual.Unclipped ? rootRadii : parent.ChildClipRadii;
-                alpha = parent.ChildAlpha;
-                hitAlpha = parent.HitAlpha;
-                world = parent.ChildWorld;
+                FollowScroller(ref visual, ref placement, time);
             }
 
-            if (visual.ScrollXIndex >= 0
-                && visual.ScrollXMode == ScrollFollowMode.Sticky
-                && _visuals[visual.ScrollXIndex].Scrollable)
-            {
-                // Held at the scroller's top once scrolled to it, until its section's end pushes it on.
-                ref Visual scroller = ref _visuals[visual.ScrollXIndex];
-                ref SpringTrack down = ref _tracks[scroller.TrackSlot][ScrollY];
-                double scrolled = PresentedScroll(ref down, time, out float scrollCarry);
-                double held = Math.Clamp(scrolled - visual.ScrollXLimits.X, 0, visual.ScrollXLimits.Y);
-                oy += held;
-                if (held > 0 && held < visual.ScrollXLimits.Y)
-                {
-                    carry.Y -= scrollCarry;
-                }
-            }
-            else if (visual.ScrollXIndex >= 0
-                && visual.ScrollXMode != ScrollFollowMode.Children
-                && _visuals[visual.ScrollXIndex].Scrollable)
-            {
-                ref Visual scroller = ref _visuals[visual.ScrollXIndex];
-                ref SpringTrack scrollerX = ref _tracks[scroller.TrackSlot][ScrollX];
-                double scrolled = PresentedScroll(ref scrollerX, time, out float scrollCarry);
-                switch (visual.ScrollXMode)
-                {
-                    case ScrollFollowMode.PinStart:
-                        // Put back by as far as the scroller has gone: still at its start.
-                        ox += scrolled;
-                        carry.X -= scrollCarry;
-                        break;
-                    case ScrollFollowMode.PinEnd:
-                        // Laid out at the content's end: held there as the box's own end.
-                        ox += scrolled - MaxScroll(ref scroller, 0);
-                        carry.X -= scrollCarry;
-                        break;
-                    case ScrollFollowMode.Under:
-                        // The pinned columns' edges, laid out where this is, moved as the pinned ones are moved.
-                        double unscrolled = ox + scrolled;
-                        float left = MathF.Max(clip.X, (float)(unscrolled + visual.ScrollXLimits.X));
-                        float end = (float)(unscrolled - MaxScroll(ref scroller, 0) + visual.ScrollXLimits.Y);
-                        float right = MathF.Max(left, MathF.Min(clip.Right, end));
-                        clip = new RectF(left, clip.Y, right - left, clip.Height);
-                        break;
-                }
-            }
-
-            ref Frame frame = ref _frame[i];
-            frame.Opacity = visual.BaseOpacity * alpha;
-            // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
-            frame.ChildAlpha = frame.Opacity;
-            frame.HitAlpha = hitAlpha * (float)Math.Clamp(_tracks[visual.TrackSlot][Opacity].Target, 0, 1);
-            frame.Rect = new RectF(
-                (float)(visual.Base.X + ox), (float)(visual.Base.Y + oy), visual.Base.Z, visual.Base.W);
-            if (visual.Reveal)
-            {
-                // Growing into its place (or shrinking out of it): its text and what it holds are uncovered with its
-                // box, as what follows it moves on the same spring, rather than drawn whole under what follows.
-                ref Channels placing = ref _tracks[visual.TrackSlot];
-                if (placing[Height].IsActive || placing[Width].IsActive || placing[Y].IsActive)
-                {
-                    clip = clip.Intersect(frame.Rect);
-                }
-                else
-                {
-                    visual.Reveal = false;
-                }
-            }
-
-            bool singular = false;
-            if (visual.Xf != 0)
-            {
-                int outer = world;
-                world = PushWorld(ref visual, frame.Rect, world, ref clip, time, out singular);
-                // The clip moved into the transform's space. Moved only, its rounded corners are where they were;
-                // scaled or turned, it is square.
-                Matrix3x2 matrix = _worlds[world].Matrix;
-                bool moved = matrix.M11 == 1 && matrix.M22 == 1 && matrix.M12 == 0 && matrix.M21 == 0;
-                if (world != outer && !moved)
-                {
-                    clipRadii = default;
-                }
-            }
-
-            looping |= visual.Xf != 0 && _xforms[visual.Xf - 1].Loop != LoopKind.None;
-            frame.World = world;
-            frame.Clip = clip;
-            frame.ClipRadii = clipRadii;
-            RectF shown = visual.BoxRects > 0 ? PiecesOf(ref visual, frame.Rect) : frame.Rect;
-            frame.Visible = !singular && shown.Intersects(clip)
-                && (world == 0 || Bounds(_worlds[world].Matrix, shown).Intersects(_worlds[world].ScreenClip));
-            frame.ChildWorld = world;
-            frame.Carry = carry;
-            frame.ChildCarry = visual.Scrollable ? carry + visual.ScrollCarry : carry;
-            frame.ChildOffsetX = ox - visual.BaseScrollX;
-            if (visual.ScrollXIndex >= 0
-                && visual.ScrollXMode == ScrollFollowMode.Children
-                && _visuals[visual.ScrollXIndex].Scrollable)
-            {
-                // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
-                // a frame behind its table's columns would shear at every step of a scroll.
-                ref Visual source = ref _visuals[visual.ScrollXIndex];
-                ref SpringTrack sourceScroll = ref _tracks[source.TrackSlot][ScrollX];
-                frame.ChildOffsetX -= PresentedScroll(ref sourceScroll, time, out float sourceCarry);
-                frame.ChildCarry.X += sourceCarry;
-            }
-
-            frame.ChildOffsetY = oy - visual.BaseScrollY;
-            if (singular)
-            {
-                frame.ChildClip = default;
-            }
-            else
-            {
-                frame.ChildClip = visual.PassThrough ? clip : clip.Intersect(ContentBox(ref visual, frame.Rect));
-            }
-
-            frame.TextClip = visual.ClipText ? InsideBorder(ref visual, frame.Rect, frame.ChildClip, time) : default;
-
-            frame.ChildClipRadii = clipRadii;
-            if (!singular && !visual.PassThrough)
-            {
-                ref SpringTrack radius = ref _tracks[visual.TrackSlot][Radius];
-                float cornerRadius = radius.IsActive ? (float)radius.Value(time) : (float)radius.Target;
-                if (cornerRadius > 0 || clipRadii != default)
-                {
-                    RectF box = ContentBox(ref visual, frame.Rect);
-                    frame.ChildClipRadii = ClipCorners(clip, clipRadii, box, cornerRadius, frame.ChildClip);
-                }
-            }
+            looping |= Place(i, ref visual, ref placement, time);
         }
 
         _frameTime = time;
@@ -2906,6 +2808,236 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         _xformMovedLastFrame = xformMoving;
         _xformMoved = false;
         _frameStale = moving || xformMoving || looping;
+    }
+
+    // What a visual takes from what clips it, and what moves it within that: the offset scrolling and pinning move it
+    // by, the clip and its corners, the fade, the transform it is drawn in, and how far its text is carried from where
+    // it will rest.
+    private struct Placement
+    {
+        public double OffsetX;
+        public double OffsetY;
+        public RectF Clip;
+        public Vector4 ClipRadii;
+        public float Alpha;
+        public float HitAlpha;
+        public int World;
+        public Vector2 Carry;
+    }
+
+    // Samples where a visual is, its opacity and its scroll offsets from its springs. Whether a spring that places it
+    // is still going; scrollMoved is set when its scroll offset changed.
+    private bool SampleBase(ref Visual visual, double time, ref bool scrollMoved)
+    {
+        ref Channels tracks = ref _tracks[visual.TrackSlot];
+        bool moving = visual.Live && PlacingActive(ref visual, ref tracks);
+        visual.Base = new Vector4(
+            (float)tracks[X].Value(time),
+            (float)tracks[Y].Value(time),
+            (float)tracks[Width].Value(time),
+            (float)tracks[Height].Value(time));
+        if (visual.Extra != 0 && _extras[visual.Extra - 1].Trail)
+        {
+            visual.Base = WithTrail(visual.Base, ref _extras[visual.Extra - 1].Tracks, time);
+        }
+
+        visual.BaseOpacity = Math.Clamp((float)tracks[Opacity].Value(time), 0, 1);
+        if (visual.Scrollable)
+        {
+            // At rest, whole device pixels, where text snaps. Moving, exact: snapped every frame the whole page
+            // stepped a pixel at a time in a slow spring (the bounce back from overscroll), so its content is
+            // drawn where it is and its text carried there from where it will rest (Frame.Carry).
+            double scrolledX = PresentedScroll(ref tracks[ScrollX], time, out float carryX);
+            double scrolledY = PresentedScroll(ref tracks[ScrollY], time, out float carryY);
+
+            if (scrolledX != visual.BaseScrollX || scrolledY != visual.BaseScrollY)
+            {
+                scrollMoved = true;
+            }
+
+            visual.BaseScrollX = scrolledX;
+            visual.BaseScrollY = scrolledY;
+            visual.BaseScroll = new Vector2((float)scrolledX, (float)scrolledY);
+            visual.ScrollCarry = new Vector2(carryX, carryY);
+        }
+
+        visual.Resample = false;
+        return moving;
+    }
+
+    // What the visual's clipping ancestor passes its children, or the window's for one with none.
+    private Placement Inherit(ref Visual visual, RectF root, Vector4 rootRadii)
+    {
+        if (visual.ClipIndex < 0)
+        {
+            return new Placement { Clip = root, ClipRadii = rootRadii, Alpha = 1, HitAlpha = 1 };
+        }
+
+        ref Frame parent = ref _frame[visual.ClipIndex];
+        return new Placement
+        {
+            OffsetX = parent.ChildOffsetX,
+            OffsetY = parent.ChildOffsetY,
+            Clip = visual.Unclipped ? root : parent.ChildClip,
+            ClipRadii = visual.Unclipped ? rootRadii : parent.ChildClipRadii,
+            Alpha = parent.ChildAlpha,
+            HitAlpha = parent.HitAlpha,
+            World = parent.ChildWorld,
+            Carry = parent.ChildCarry,
+        };
+    }
+
+    // A visual that follows another's scrolling rather than its parent's: sticky down it, pinned at a start or end
+    // across it, or under pinned columns. One whose children follow is placed with them (PlaceChildren).
+    private void FollowScroller(ref Visual visual, ref Placement placement, double time)
+    {
+        ref Visual scroller = ref _visuals[visual.ScrollXIndex];
+        if (!scroller.Scrollable || visual.ScrollXMode == ScrollFollowMode.Children)
+        {
+            return;
+        }
+
+        if (visual.ScrollXMode == ScrollFollowMode.Sticky)
+        {
+            // Held at the scroller's top once scrolled to it, until its section's end pushes it on.
+            ref SpringTrack down = ref _tracks[scroller.TrackSlot][ScrollY];
+            double scrolledDown = PresentedScroll(ref down, time, out float carryDown);
+            double held = Math.Clamp(scrolledDown - visual.ScrollXLimits.X, 0, visual.ScrollXLimits.Y);
+            placement.OffsetY += held;
+            if (held > 0 && held < visual.ScrollXLimits.Y)
+            {
+                placement.Carry.Y -= carryDown;
+            }
+
+            return;
+        }
+
+        ref SpringTrack scrollerX = ref _tracks[scroller.TrackSlot][ScrollX];
+        double scrolled = PresentedScroll(ref scrollerX, time, out float scrollCarry);
+        switch (visual.ScrollXMode)
+        {
+            case ScrollFollowMode.PinStart:
+                // Put back by as far as the scroller has gone: still at its start.
+                placement.OffsetX += scrolled;
+                placement.Carry.X -= scrollCarry;
+                break;
+            case ScrollFollowMode.PinEnd:
+                // Laid out at the content's end: held there as the box's own end.
+                placement.OffsetX += scrolled - MaxScroll(ref scroller, 0);
+                placement.Carry.X -= scrollCarry;
+                break;
+            case ScrollFollowMode.Under:
+                // The pinned columns' edges, laid out where this is, moved as the pinned ones are moved.
+                RectF clip = placement.Clip;
+                double unscrolled = placement.OffsetX + scrolled;
+                float left = MathF.Max(clip.X, (float)(unscrolled + visual.ScrollXLimits.X));
+                float end = (float)(unscrolled - MaxScroll(ref scroller, 0) + visual.ScrollXLimits.Y);
+                float right = MathF.Max(left, MathF.Min(clip.Right, end));
+                placement.Clip = new RectF(left, clip.Y, right - left, clip.Height);
+                break;
+        }
+    }
+
+    // The visual's frame: where it is, its fade, its clip and transform, and whether it shows. Whether its transform
+    // loops with the clock.
+    private bool Place(int i, ref Visual visual, ref Placement placement, double time)
+    {
+        ref Frame frame = ref _frame[i];
+        frame.Opacity = visual.BaseOpacity * placement.Alpha;
+        // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
+        frame.ChildAlpha = frame.Opacity;
+        frame.HitAlpha = placement.HitAlpha * (float)Math.Clamp(_tracks[visual.TrackSlot][Opacity].Target, 0, 1);
+        frame.Rect = new RectF(
+            (float)(visual.Base.X + placement.OffsetX),
+            (float)(visual.Base.Y + placement.OffsetY),
+            visual.Base.Z,
+            visual.Base.W);
+        if (visual.Reveal)
+        {
+            // Growing into its place (or shrinking out of it): its text and what it holds are uncovered with its
+            // box, as what follows it moves on the same spring, rather than drawn whole under what follows.
+            ref Channels placing = ref _tracks[visual.TrackSlot];
+            if (placing[Height].IsActive || placing[Width].IsActive || placing[Y].IsActive)
+            {
+                placement.Clip = placement.Clip.Intersect(frame.Rect);
+            }
+            else
+            {
+                visual.Reveal = false;
+            }
+        }
+
+        bool singular = false;
+        if (visual.Xf != 0)
+        {
+            int outer = placement.World;
+            placement.World = PushWorld(ref visual, frame.Rect, outer, ref placement.Clip, time, out singular);
+            // The clip moved into the transform's space. Moved only, its rounded corners are where they were;
+            // scaled or turned, it is square.
+            Matrix3x2 matrix = _worlds[placement.World].Matrix;
+            bool moved = matrix.M11 == 1 && matrix.M22 == 1 && matrix.M12 == 0 && matrix.M21 == 0;
+            if (placement.World != outer && !moved)
+            {
+                placement.ClipRadii = default;
+            }
+        }
+
+        int world = placement.World;
+        RectF clip = placement.Clip;
+        frame.World = world;
+        frame.Clip = clip;
+        frame.ClipRadii = placement.ClipRadii;
+        RectF shown = visual.BoxRects > 0 ? PiecesOf(ref visual, frame.Rect) : frame.Rect;
+        frame.Visible = !singular && shown.Intersects(clip)
+            && (world == 0 || Bounds(_worlds[world].Matrix, shown).Intersects(_worlds[world].ScreenClip));
+        PlaceChildren(ref visual, ref frame, in placement, singular, time);
+        return visual.Xf != 0 && _xforms[visual.Xf - 1].Loop != LoopKind.None;
+    }
+
+    // What the visual passes its children: their transform, offset, carry, clip and its corners, and its text's clip.
+    private void PlaceChildren(ref Visual visual, ref Frame frame, in Placement placement, bool singular, double time)
+    {
+        RectF clip = placement.Clip;
+        Vector4 clipRadii = placement.ClipRadii;
+        frame.ChildWorld = placement.World;
+        frame.Carry = placement.Carry;
+        frame.ChildCarry = visual.Scrollable ? placement.Carry + visual.ScrollCarry : placement.Carry;
+        frame.ChildOffsetX = placement.OffsetX - visual.BaseScrollX;
+        if (visual.ScrollXIndex >= 0
+            && visual.ScrollXMode == ScrollFollowMode.Children
+            && _visuals[visual.ScrollXIndex].Scrollable)
+        {
+            // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
+            // a frame behind its table's columns would shear at every step of a scroll.
+            ref Visual source = ref _visuals[visual.ScrollXIndex];
+            ref SpringTrack sourceScroll = ref _tracks[source.TrackSlot][ScrollX];
+            frame.ChildOffsetX -= PresentedScroll(ref sourceScroll, time, out float sourceCarry);
+            frame.ChildCarry.X += sourceCarry;
+        }
+
+        frame.ChildOffsetY = placement.OffsetY - visual.BaseScrollY;
+        if (singular)
+        {
+            frame.ChildClip = default;
+        }
+        else
+        {
+            frame.ChildClip = visual.PassThrough ? clip : clip.Intersect(ContentBox(ref visual, frame.Rect));
+        }
+
+        frame.TextClip = visual.ClipText ? InsideBorder(ref visual, frame.Rect, frame.ChildClip, time) : default;
+
+        frame.ChildClipRadii = clipRadii;
+        if (!singular && !visual.PassThrough)
+        {
+            ref SpringTrack radius = ref _tracks[visual.TrackSlot][Radius];
+            float cornerRadius = radius.IsActive ? (float)radius.Value(time) : (float)radius.Target;
+            if (cornerRadius > 0 || clipRadii != default)
+            {
+                RectF box = ContentBox(ref visual, frame.Rect);
+                frame.ChildClipRadii = ClipCorners(clip, clipRadii, box, cornerRadius, frame.ChildClip);
+            }
+        }
     }
 
     // Whether a channel moves where a visual is, or what it clips or hides (ComputeFrame's inputs), not its look.
@@ -3187,7 +3319,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             scene.AddTransform(TransformPrimitive.From(_worlds[world].Matrix, _worlds[world].ScreenClip));
         }
 
-        int glyphs = 0, culled = 0, images = 0;
+        var counts = new SceneCounts();
         float scale = Scale;
         if (Inset > 0)
         {
@@ -3201,270 +3333,7 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
         _barDepth = 0;
         for (int i = 0; i < _count; i++)
         {
-            ref Frame frame = ref _frame[i];
-            ref Visual visual = ref _visuals[i];
-            CloseBefore(scene, i);
-            // An element with an opacity of its own is drawn with what is under it as one group, faded once (CSS's
-            // opacity): its fill doesn't show through its text, nor one child through another.
-            if (visual.BaseOpacity < 1 && frame.Opacity > 0)
-            {
-                BeginGroup(scene, i);
-            }
-            // A loop keeps frames coming while it shows. A sweep's light rests outside its block between crossings,
-            // not drawn, and comes back: it keeps them coming while what clips it shows. Any other loop moves where
-            // it is, so one culled is out of sight (scrolled off) and asks for none.
-            bool looping = visual.Xf != 0
-                && _xforms[visual.Xf - 1].Loop != LoopKind.None
-                && !_xforms[visual.Xf - 1].SpinHeld;
-            bool sweeping = looping && _xforms[visual.Xf - 1].Loop == LoopKind.Sweep;
-            if (sweeping
-                && !frame.Visible
-                && visual.ClipIndex >= 0
-                && _frame[visual.ClipIndex].Visible
-                && frame.Opacity > 0)
-            {
-                _loopsDrawn = true;
-            }
-
-            if (!frame.Visible)
-            {
-                culled++;
-                continue;
-            }
-
-            float opacity = frame.Opacity / GroupAlpha;
-            if (opacity <= 0)
-            {
-                continue;
-            }
-
-            if (visual.ScrollbarSize > 0 && visual.Scrollable)
-            {
-                PushBar(i);
-            }
-
-            if (looping)
-            {
-                _loopsDrawn = true;
-            }
-
-            scene.CurrentTransform = frame.World;
-            scene.CurrentClipRadii = frame.ClipRadii;
-            ref Channels tracks = ref _tracks[visual.TrackSlot];
-            float width = MathF.Max(0, frame.Rect.Width), height = MathF.Max(0, frame.Rect.Height);
-
-            ref Extra extra = ref visual.Extra != 0 ? ref _extras[visual.Extra - 1] : ref s_noExtra;
-            if (visual.BoxRects > 0)
-            {
-                // A span: its fill and border are drawn in its pieces of each line, not over the paragraph.
-                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.BoxRect, time);
-                if (visual.RectFill > visual.BoxRects)
-                {
-                    EmitRects(scene, ref visual, ref frame, opacity, CommandKind.MatchRect, time);
-                }
-
-                if (visual.RectFill > visual.BoxRects)
-                {
-                    EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SelectRect, time);
-                }
-
-                if (visual.GlyphFill > 0 && Glyphs != null)
-                {
-                    glyphs += EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time);
-                }
-
-                if (visual.RectFill > visual.BoxRects)
-                {
-                    EmitRects(scene, ref visual, ref frame, opacity, CommandKind.LineRect, time);
-                }
-
-                if (visual.RectFill > visual.BoxRects)
-                {
-                    EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SpellRect, time);
-                }
-
-                continue;
-            }
-            // A liquid group draws its members' boxes as one shape; members then draw only their contents.
-            bool boxless = false;
-            if (extra.LiquidBlend > 0)
-            {
-                EmitLiquid(scene, i, ref extra, ref frame, time);
-                boxless = true;
-            }
-            else if (frame.InLiquid)
-            {
-                frame.InLiquid = false;
-                boxless = true;
-            }
-
-            if (visual.Extra != 0 && !boxless)
-            {
-                EmitShadow(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
-            }
-
-            // Invisible containers (no fill, no border) exist for layout and hit testing only.
-            // Glass under an opaque tint shows nothing through: drawn as a plain fill, it costs no backdrop.
-            bool glass = !boxless && extra.Glass && width > 0 && height > 0 && tracks[Alpha].Value(time) < 0.999;
-            if (glass)
-            {
-                ref QuadPrimitive quad = ref scene.AddQuad();
-                quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
-                float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
-                quad.CornerRadii = new Vector4(radius);
-                quad.Background = Straight(ref tracks, Red, time);
-                quad.BorderColor = Straight(ref tracks, BorderRed, time);
-                quad.BorderWidth = MathF.Max(0, (float)tracks[BorderWidth].Value(time));
-                quad.Opacity = opacity;
-                quad.Clip = ToVector(frame.Clip);
-                quad.Kind = QuadPrimitive.KindGlass;
-                quad.Glass = scene.AddGlass(extra.GlassLook);
-            }
-
-            bool gradient = !boxless && !glass && extra.Gradient != UI.GradientKind.None && width > 0 && height > 0
-                && (tracks[Alpha].Value(time) > 0 || extra.Tracks[GradientRed + 3].Value(time) > 0);
-            // A ring's arc goes over its border, the track: drawn after it, below.
-            bool ring = gradient && extra.Gradient == UI.GradientKind.Ring;
-            if (gradient && !ring)
-            {
-                ref QuadPrimitive quad = ref scene.AddQuad();
-                quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
-                float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
-                quad.CornerRadii = new Vector4(radius);
-                quad.Background = Straight(ref tracks, Red, time);
-                quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
-                quad.BorderWidth = (float)extra.Tracks[GradientAngle].Value(time);
-                quad.GlyphScale = extra.Gradient switch
-                {
-                    UI.GradientKind.Radial => 1,
-                    UI.GradientKind.RadialToEdges => 2,
-                    // Stripes: 3 and up, the band's width in logical px above 2.
-                    UI.GradientKind.Stripes => 2 + MathF.Max(extra.StripeWidth, 0.25f),
-                    // A checker: below 0, the square's width in logical px.
-                    UI.GradientKind.Checker => -MathF.Max(extra.StripeWidth, 0.25f),
-                    _ => 0,
-                };
-                quad.Opacity = opacity;
-                quad.Clip = ToVector(frame.Clip);
-                quad.Kind = QuadPrimitive.KindGradient;
-            }
-
-            bool hasFill = !boxless
-                && !glass
-                && ((!gradient && tracks[Alpha].Value(time) > 0)
-                    || (tracks[BorderAlpha].Value(time) > 0 && tracks[BorderWidth].Value(time) > 0));
-            if (hasFill && width > 0 && height > 0)
-            {
-                ref QuadPrimitive quad = ref scene.AddQuad();
-                quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
-                float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
-                quad.CornerRadii = new Vector4(radius);
-                quad.Background = gradient ? default : Straight(ref tracks, Red, time);
-                quad.BorderColor = Straight(ref tracks, BorderRed, time);
-                quad.BorderWidth = MathF.Max(0, (float)tracks[BorderWidth].Value(time));
-                quad.GlyphScale = 0;
-                quad.Opacity = opacity;
-                quad.Clip = ToVector(frame.Clip);
-                quad.Kind = QuadPrimitive.KindRect;
-                if (visual.Extra != 0 && (extra.BorderSides != Vector4.Zero || extra.BorderLine != 0))
-                {
-                    SidedBorder(ref quad, ref extra);
-                }
-            }
-
-            if (ring)
-            {
-                EmitRing(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
-            }
-
-            if (visual.ImageId != 0
-                && width > 0
-                && height > 0
-                && EmitImage(scene, ref visual, ref frame, opacity, scale, time))
-            {
-                images++;
-            }
-
-            if (visual.PathId != 0 && width > 0 && height > 0 && Glyphs != null)
-            {
-                glyphs += EmitPath(scene, ref visual, ref frame, opacity, scale, time);
-            }
-
-            if (visual.RectFill > 2 && _rects[visual.RectStart].Kind == CommandKind.PlotStyle)
-            {
-                EmitPlot(scene, ref visual, ref frame, opacity, time);
-            }
-
-            // A multi-line field scrolls its own text, caret and marks, not children: they move by its offset, clipped
-            // to it as they always are, while its box and bar stay put.
-            RectF box = frame.Rect;
-            RectF textClip = frame.TextClip, childClip = frame.ChildClip;
-            // Its run is in two parts then, each going down: the text, and the numbers after it.
-            bool pinned = visual.ClipText && visual.PinnedGlyphs > 0;
-            if (visual.ClipText && visual.Scrollable)
-            {
-                frame.Rect = new RectF(
-                    box.X - (float)visual.BaseScrollX, box.Y - (float)visual.BaseScrollY, box.Width, box.Height);
-            }
-
-            if (pinned)
-            {
-                // Line numbers at its left: what scrolls across goes under the gutter they stay in.
-                float edge = box.X + visual.PinnedEdge;
-                frame.TextClip = ClipLeft(textClip, edge);
-                frame.ChildClip = ClipLeft(childClip, edge);
-            }
-
-            bool decorated = visual.Id == _decoVisual && _decoCount > 0;
-            if (decorated)
-            {
-                EmitDecorations(scene, ref frame, opacity, underlines: false, time);
-            }
-
-            if (visual.RectFill > 0)
-            {
-                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.MatchRect, time);
-            }
-
-            if (visual.RectFill > 0)
-            {
-                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SelectRect, time);
-                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.InactiveSelectRect, time);
-            }
-
-            if (visual.GlyphFill > 0 && Glyphs != null)
-            {
-                int scrolls = pinned ? Math.Max(0, visual.GlyphFill - visual.PinnedGlyphs) : visual.GlyphFill;
-                glyphs += EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time, 0, scrolls);
-                if (scrolls < visual.GlyphFill)
-                {
-                    glyphs += EmitPinnedGlyphs(scene, ref visual, ref frame, opacity, scale, time, box, textClip);
-                }
-            }
-
-            if (visual.RectFill > 0)
-            {
-                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.LineRect, time);
-            }
-
-            if (visual.RectFill > 0)
-            {
-                EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SpellRect, time);
-            }
-
-            if (decorated)
-            {
-                EmitDecorations(scene, ref frame, opacity, underlines: true, time);
-            }
-
-            if (visual.Id == _caretVisual)
-            {
-                EmitCaret(scene, ref frame, opacity, scale, time);
-            }
-
-            frame.Rect = box;
-            frame.TextClip = textClip;
-            frame.ChildClip = childClip;
+            EmitVisual(scene, i, scale, time, ref counts);
         }
 
         CloseBefore(scene, _count);
@@ -3475,9 +3344,303 @@ public sealed class Compositor(GlyphCache? glyphCache = null, ImageCache? imageC
             EmitInnerOutline(scene, scale);
         }
 
-        LastGlyphCount = glyphs;
-        LastImageCount = images;
-        LastCulledCount = culled;
+        LastGlyphCount = counts.Glyphs;
+        LastImageCount = counts.Images;
+        LastCulledCount = counts.Culled;
+    }
+
+    // What a scene drew, for the frame's statistics.
+    private struct SceneCounts
+    {
+        public int Glyphs;
+        public int Images;
+        public int Culled;
+    }
+
+    // One visual: the group its opacity opens, then a span's pieces of its lines, or its box and what's in it.
+    private void EmitVisual(Scene.Scene scene, int i, float scale, double time, ref SceneCounts counts)
+    {
+        ref Frame frame = ref _frame[i];
+        ref Visual visual = ref _visuals[i];
+        CloseBefore(scene, i);
+        // An element with an opacity of its own is drawn with what is under it as one group, faded once (CSS's
+        // opacity): its fill doesn't show through its text, nor one child through another.
+        if (visual.BaseOpacity < 1 && frame.Opacity > 0)
+        {
+            BeginGroup(scene, i);
+        }
+
+        // A loop keeps frames coming while it shows. A sweep's light rests outside its block between crossings,
+        // not drawn, and comes back: it keeps them coming while what clips it shows. Any other loop moves where
+        // it is, so one culled is out of sight (scrolled off) and asks for none.
+        bool looping = visual.Xf != 0
+            && _xforms[visual.Xf - 1].Loop != LoopKind.None
+            && !_xforms[visual.Xf - 1].SpinHeld;
+        bool sweeping = looping && _xforms[visual.Xf - 1].Loop == LoopKind.Sweep;
+        if (sweeping
+            && !frame.Visible
+            && visual.ClipIndex >= 0
+            && _frame[visual.ClipIndex].Visible
+            && frame.Opacity > 0)
+        {
+            _loopsDrawn = true;
+        }
+
+        if (!frame.Visible)
+        {
+            counts.Culled++;
+            return;
+        }
+
+        float opacity = frame.Opacity / GroupAlpha;
+        if (opacity <= 0)
+        {
+            return;
+        }
+
+        if (visual.ScrollbarSize > 0 && visual.Scrollable)
+        {
+            PushBar(i);
+        }
+
+        if (looping)
+        {
+            _loopsDrawn = true;
+        }
+
+        scene.CurrentTransform = frame.World;
+        scene.CurrentClipRadii = frame.ClipRadii;
+        if (visual.BoxRects > 0)
+        {
+            counts.Glyphs += EmitSpan(scene, ref visual, ref frame, opacity, scale, time);
+            return;
+        }
+
+        float width = MathF.Max(0, frame.Rect.Width);
+        float height = MathF.Max(0, frame.Rect.Height);
+        EmitBox(scene, i, ref visual, ref frame, width, height, opacity, time);
+        EmitPictures(scene, ref visual, ref frame, width > 0 && height > 0, opacity, scale, time, ref counts);
+
+        counts.Glyphs += EmitText(scene, ref visual, ref frame, opacity, scale, time);
+    }
+
+    // A span: its fill and border are drawn in its pieces of each line, not over the paragraph, then its marks and
+    // text in the order a box's are. The glyphs drawn.
+    private int EmitSpan(Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
+    {
+        EmitRects(scene, ref visual, ref frame, opacity, CommandKind.BoxRect, time);
+        bool marks = visual.RectFill > visual.BoxRects;
+        if (marks)
+        {
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.MatchRect, time);
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SelectRect, time);
+        }
+
+        int glyphs = 0;
+        if (visual.GlyphFill > 0 && Glyphs != null)
+        {
+            glyphs = EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time);
+        }
+
+        if (marks)
+        {
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.LineRect, time);
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SpellRect, time);
+        }
+
+        return glyphs;
+    }
+
+    // An element's box: a liquid group's shape, its shadow, then glass, a gradient or a fill with its border, and a
+    // ring's arc over its track.
+    private void EmitBox(
+        Scene.Scene scene, int i, ref Visual visual, ref Frame frame, float width, float height, float opacity,
+        double time)
+    {
+        ref Channels tracks = ref _tracks[visual.TrackSlot];
+        ref Extra extra = ref visual.Extra != 0 ? ref _extras[visual.Extra - 1] : ref s_noExtra;
+        // A liquid group draws its members' boxes as one shape; members then draw only their contents.
+        if (extra.LiquidBlend > 0)
+        {
+            EmitLiquid(scene, i, ref extra, ref frame, time);
+            return;
+        }
+
+        if (frame.InLiquid)
+        {
+            frame.InLiquid = false;
+            return;
+        }
+
+        if (visual.Extra != 0)
+        {
+            EmitShadow(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
+        }
+
+        // Invisible containers (no fill, no border) exist for layout and hit testing only.
+        // Glass under an opaque tint shows nothing through: drawn as a plain fill, it costs no backdrop.
+        bool sized = width > 0 && height > 0;
+        bool glass = extra.Glass && sized && tracks[Alpha].Value(time) < 0.999;
+        if (glass)
+        {
+            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
+            quad.Background = Straight(ref tracks, Red, time);
+            quad.BorderColor = Straight(ref tracks, BorderRed, time);
+            quad.BorderWidth = MathF.Max(0, (float)tracks[BorderWidth].Value(time));
+            quad.Kind = QuadPrimitive.KindGlass;
+            quad.Glass = scene.AddGlass(extra.GlassLook);
+        }
+
+        bool gradient = !glass && extra.Gradient != UI.GradientKind.None && sized
+            && (tracks[Alpha].Value(time) > 0 || extra.Tracks[GradientRed + 3].Value(time) > 0);
+        // A ring's arc goes over its border, the track: drawn after it, below.
+        bool ring = gradient && extra.Gradient == UI.GradientKind.Ring;
+        if (gradient && !ring)
+        {
+            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
+            quad.Background = Straight(ref tracks, Red, time);
+            quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
+            quad.BorderWidth = (float)extra.Tracks[GradientAngle].Value(time);
+            quad.GlyphScale = extra.Gradient switch
+            {
+                UI.GradientKind.Radial => 1,
+                UI.GradientKind.RadialToEdges => 2,
+                // Stripes: 3 and up, the band's width in logical px above 2.
+                UI.GradientKind.Stripes => 2 + MathF.Max(extra.StripeWidth, 0.25f),
+                // A checker: below 0, the square's width in logical px.
+                UI.GradientKind.Checker => -MathF.Max(extra.StripeWidth, 0.25f),
+                _ => 0,
+            };
+            quad.Kind = QuadPrimitive.KindGradient;
+        }
+
+        bool hasFill = !glass
+            && ((!gradient && tracks[Alpha].Value(time) > 0)
+                || (tracks[BorderAlpha].Value(time) > 0 && tracks[BorderWidth].Value(time) > 0));
+        if (hasFill && sized)
+        {
+            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
+            quad.Background = gradient ? default : Straight(ref tracks, Red, time);
+            quad.BorderColor = Straight(ref tracks, BorderRed, time);
+            quad.BorderWidth = MathF.Max(0, (float)tracks[BorderWidth].Value(time));
+            quad.GlyphScale = 0;
+            quad.Kind = QuadPrimitive.KindRect;
+            if (visual.Extra != 0 && (extra.BorderSides != Vector4.Zero || extra.BorderLine != 0))
+            {
+                SidedBorder(ref quad, ref extra);
+            }
+        }
+
+        if (ring)
+        {
+            EmitRing(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
+        }
+    }
+
+    // A quad over the element's box with its corners, fade and clip; what fills it is the caller's.
+    private static ref QuadPrimitive AddBoxQuad(
+        Scene.Scene scene, ref Frame frame, ref Channels tracks, float width, float height, float opacity, double time)
+    {
+        ref QuadPrimitive quad = ref scene.AddQuad();
+        quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
+        float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
+        quad.CornerRadii = new Vector4(radius);
+        quad.Opacity = opacity;
+        quad.Clip = ToVector(frame.Clip);
+        return ref quad;
+    }
+
+    // What an element draws in its box besides text: an image and a path when it has a size, and a plot.
+    private void EmitPictures(
+        Scene.Scene scene, ref Visual visual, ref Frame frame, bool sized, float opacity, float scale, double time,
+        ref SceneCounts counts)
+    {
+        if (visual.ImageId != 0 && sized && EmitImage(scene, ref visual, ref frame, opacity, scale, time))
+        {
+            counts.Images++;
+        }
+
+        if (visual.PathId != 0 && sized && Glyphs != null)
+        {
+            counts.Glyphs += EmitPath(scene, ref visual, ref frame, opacity, scale, time);
+        }
+
+        if (visual.RectFill > 2 && _rects[visual.RectStart].Kind == CommandKind.PlotStyle)
+        {
+            EmitPlot(scene, ref visual, ref frame, opacity, time);
+        }
+    }
+
+    // An element's text and what goes with it, in order: highlights, matches and the selection under the glyphs,
+    // lines and misspellings over them, then underlines and the caret. The glyphs drawn.
+    private int EmitText(Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
+    {
+        // A multi-line field scrolls its own text, caret and marks, not children: they move by its offset, clipped
+        // to it as they always are, while its box and bar stay put.
+        RectF box = frame.Rect;
+        RectF textClip = frame.TextClip;
+        RectF childClip = frame.ChildClip;
+        // Its run is in two parts then, each going down: the text, and the numbers after it.
+        bool pinned = visual.ClipText && visual.PinnedGlyphs > 0;
+        if (visual.ClipText && visual.Scrollable)
+        {
+            frame.Rect = new RectF(
+                box.X - (float)visual.BaseScrollX, box.Y - (float)visual.BaseScrollY, box.Width, box.Height);
+        }
+
+        if (pinned)
+        {
+            // Line numbers at its left: what scrolls across goes under the gutter they stay in.
+            float edge = box.X + visual.PinnedEdge;
+            frame.TextClip = ClipLeft(textClip, edge);
+            frame.ChildClip = ClipLeft(childClip, edge);
+        }
+
+        bool decorated = visual.Id == _decoVisual && _decoCount > 0;
+        if (decorated)
+        {
+            EmitDecorations(scene, ref frame, opacity, underlines: false, time);
+        }
+
+        bool marks = visual.RectFill > 0;
+        if (marks)
+        {
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.MatchRect, time);
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SelectRect, time);
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.InactiveSelectRect, time);
+        }
+
+        int glyphs = 0;
+        if (visual.GlyphFill > 0 && Glyphs != null)
+        {
+            int scrolls = pinned ? Math.Max(0, visual.GlyphFill - visual.PinnedGlyphs) : visual.GlyphFill;
+            glyphs = EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time, 0, scrolls);
+            if (scrolls < visual.GlyphFill)
+            {
+                glyphs += EmitPinnedGlyphs(scene, ref visual, ref frame, opacity, scale, time, box, textClip);
+            }
+        }
+
+        if (marks)
+        {
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.LineRect, time);
+            EmitRects(scene, ref visual, ref frame, opacity, CommandKind.SpellRect, time);
+        }
+
+        if (decorated)
+        {
+            EmitDecorations(scene, ref frame, opacity, underlines: true, time);
+        }
+
+        if (visual.Id == _caretVisual)
+        {
+            EmitCaret(scene, ref frame, opacity, scale, time);
+        }
+
+        frame.Rect = box;
+        frame.TextClip = textClip;
+        frame.ChildClip = childClip;
+        return glyphs;
     }
 
     private struct Group
