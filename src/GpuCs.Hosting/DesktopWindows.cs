@@ -254,7 +254,19 @@ internal sealed class DesktopWindows(
         handle.App.OnStart(ui);
         LaunchTimeline.Mark("app start");
         ui.Commit();
-        render.WaitUntilReady();
+        try
+        {
+            render.WaitUntilReady();
+        }
+        catch (RendererUnavailableException)
+        {
+            render.Stop(TimeSpan.FromSeconds(2));
+            window.Dispose();
+            queue.Dispose();
+            rasterizer?.Dispose();
+            throw;
+        }
+
         if (!handle.IsMain && _options.LiveStats)
         {
             // Each window makes its own device: after the first went to software, this says where a new one is.

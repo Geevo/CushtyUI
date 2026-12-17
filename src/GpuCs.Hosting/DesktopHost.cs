@@ -57,6 +57,9 @@ public static class DesktopHost
         return exit;
     }
 
+    // The exit code of an app no renderer could draw for: 1, as any failure to start.
+    private const int NoRendererExit = 1;
+
     private static int RunApp(AppBase app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
@@ -92,7 +95,17 @@ public static class DesktopHost
 
         using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
         var mainHandle = new AppWindow(app, MainWindowOf(options), null, windows) { IsOpen = true };
-        DesktopWindow main = windows.Create(mainHandle, show: false);
+        DesktopWindow main;
+        try
+        {
+            main = windows.Create(mainHandle, show: false);
+        }
+        catch (RendererUnavailableException error)
+        {
+            Console.Error.WriteLine("[gpu-cs] " + error.Message);
+            return NoRendererExit;
+        }
+
         LaunchTimeline.Mark("window");
         IPlatformWindow window = main.Window;
         Volatile.Write(ref wakeOnPreferences, window);

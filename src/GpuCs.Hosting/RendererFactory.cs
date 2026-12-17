@@ -93,13 +93,42 @@ internal static class RendererFactory
         RendererBackend backend = Choose(requested, out bool isDefault);
         try
         {
-            return MakeWindowed(backend, surface, pixelWidth, pixelHeight, pacing);
+            try
+            {
+                return MakeWindowed(backend, surface, pixelWidth, pixelHeight, pacing);
+            }
+            catch (Exception error) when (isDefault)
+            {
+                GiveUpOnDefault(error);
+                return MakeWindowed(Fallback, surface, pixelWidth, pixelHeight, pacing);
+            }
         }
-        catch (Exception error) when (isDefault)
+        catch (Exception error) when (OwnWindows && error is not RendererUnavailableException)
         {
-            GiveUpOnDefault(error);
-            return MakeWindowed(Fallback, surface, pixelWidth, pixelHeight, pacing);
+            // Nothing else draws into gpu-cs's own windows: say what to install rather than crash.
+            string reason = error.Message.Split('\n')[0];
+            throw new RendererUnavailableException(
+                CannotDraw(reason, OperatingSystem.IsLinux(), DesktopPlatform.SdlLinked), error);
         }
+    }
+
+    /// <summary>
+    /// What an app says when no renderer can draw into its window: why, and what to install. On Linux, the way to
+    /// SDL's window and SDL_GPU when the app has SDL in it (<paramref name="sdlLinked"/>).
+    /// </summary>
+    internal static string CannotDraw(string reason, bool linux, bool sdlLinked)
+    {
+        if (!linux)
+        {
+            return $"gpu-cs couldn't start Direct3D 11 or Vulkan to draw its window ({reason}). Install or update "
+                + "the graphics driver for this PC's GPU.";
+        }
+
+        string message = $"gpu-cs couldn't start Vulkan to draw its window ({reason}). Install a Vulkan driver: "
+            + "mesa-vulkan-drivers on Debian, Ubuntu and Fedora (vulkan-intel or vulkan-radeon on Arch), or your "
+            + "GPU vendor's. With no GPU, Mesa's lavapipe draws on the CPU (in mesa-vulkan-drivers; vulkan-swrast "
+            + "on Arch).";
+        return sdlLinked ? message + " Or run with GPUCS_PLATFORM=sdl to draw with SDL_GPU in SDL's window." : message;
     }
 
     private static IRenderer MakeWindowed(
@@ -156,3 +185,9 @@ internal static class RendererFactory
         Console.Error.WriteLine($"[gpu-cs] {tried} can't start ({reason}); drawing with {instead} instead");
     }
 }
+
+/// <summary>
+/// No renderer could draw into the app's window (no driver for its GPU API): the message says what to install.
+/// </summary>
+public sealed class RendererUnavailableException(string message, Exception inner)
+    : InvalidOperationException(message, inner);

@@ -35,6 +35,9 @@ internal static class DesktopPlatform
     public static bool UsesWayland => OperatingSystem.IsLinux() && WaylandChosen && (WaylandOnly || WaylandAnswered);
 
     // Published with GpuCsPlatform=wayland: no SDL to fall back to.
+    /// <summary>SDL is in the app: it can open SDL's window (not when published with only gpu-cs's own).</summary>
+    public static bool SdlLinked => !WaylandOnly && !(OperatingSystem.IsWindows() && Win32Chosen);
+
     [FeatureSwitchDefinition(WaylandOnlySwitch)]
     private static bool WaylandOnly => AppContext.TryGetSwitch(WaylandOnlySwitch, out bool on) && on;
 

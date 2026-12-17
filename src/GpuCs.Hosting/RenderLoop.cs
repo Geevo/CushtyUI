@@ -260,6 +260,11 @@ internal sealed class RenderLoop
     public void WaitUntilReady()
     {
         _ready.Wait();
+        if (Error is RendererUnavailableException unavailable)
+        {
+            throw new RendererUnavailableException(unavailable.Message, unavailable);
+        }
+
         if (Error != null)
         {
             throw new InvalidOperationException("Renderer initialisation failed: " + Error.Message, Error);
