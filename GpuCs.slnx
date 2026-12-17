@@ -13,6 +13,7 @@
     <Project Path="src/GpuCs.Components/GpuCs.Components.csproj" />
     <Project Path="src/GpuCs.Hosting/GpuCs.Hosting.csproj" />
     <Project Path="src/GpuCs.Platform/GpuCs.Platform.csproj" />
+    <Project Path="src/GpuCs.DesktopBus/GpuCs.DesktopBus.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GpuCs.Analyzers.Tests/GpuCs.Analyzers.Tests.csproj" />
