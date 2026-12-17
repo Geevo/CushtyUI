@@ -19,9 +19,11 @@ internal static class DesktopPlatform
     public static bool UsesWin32 => OperatingSystem.IsWindows() && Win32Chosen;
 
     [FeatureSwitchDefinition(Switch)]
-    private static bool Win32Chosen => AppContext.TryGetSwitch(Switch, out bool on)
-        ? on
-        : Environment.GetEnvironmentVariable("GPUCS_PLATFORM") is "win32" or "windows";
+    private static bool Win32Chosen => AppContext.TryGetSwitch(Switch, out bool on) ? on : Win32Asked;
+
+    // Read once: the loop asks each time it waits.
+    private static readonly bool Win32Asked =
+        Environment.GetEnvironmentVariable("GPUCS_PLATFORM") is "win32" or "windows";
 
     /// <summary>Opens a window, hidden (<see cref="IPlatformWindow.Show"/>).</summary>
     public static IPlatformWindow Open(
