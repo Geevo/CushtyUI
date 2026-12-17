@@ -68,6 +68,7 @@ public sealed class FontColorPainter
     private int _visitedGlyphCount;
 
     private ColorStop[] _stops = new ColorStop[16];
+    private PreparedStop[] _prepared = new PreparedStop[16];
     private readonly uint[] _lut = new uint[GradientLutSize];
     private byte[] _outputBytes = [];
 
@@ -1183,56 +1184,63 @@ public sealed class FontColorPainter
                 _stops[i] = new ColorStop((_stops[i].Offset - minOffset) / span, _stops[i].Bgra);
             }
         }
+
+        if (_prepared.Length < count)
+        {
+            _prepared = new PreparedStop[count];
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            uint bgra = _stops[i].Bgra;
+            float alpha = (bgra >> 24) / 255f;
+            _prepared[i] = new PreparedStop(
+                _stops[i].Offset,
+                alpha,
+                ((bgra >> 16) & 0xFF) / 255f * alpha,
+                ((bgra >> 8) & 0xFF) / 255f * alpha,
+                (bgra & 0xFF) / 255f * alpha,
+                ColorCompositor.ColorToPremulPixel(bgra));
+        }
     }
 
+    // evaluate_color_line, from the stops NormalizeColorLine prepared.
     private uint EvaluateColorLine(int count, float position, ColorExtendMode extend)
     {
+        PreparedStop[] stops = _prepared;
         if (count == 1)
         {
-            return ColorCompositor.ColorToPremulPixel(_stops[0].Bgra);
+            return stops[0].Premul;
         }
 
         float normalized = NormalizeGradientT(position, extend);
-        if (normalized <= _stops[0].Offset)
+        if (normalized <= stops[0].Offset)
         {
-            return ColorCompositor.ColorToPremulPixel(_stops[0].Bgra);
+            return stops[0].Premul;
         }
 
-        if (normalized >= _stops[count - 1].Offset)
+        if (normalized >= stops[count - 1].Offset)
         {
-            return ColorCompositor.ColorToPremulPixel(_stops[count - 1].Bgra);
+            return stops[count - 1].Premul;
         }
 
         int index = 0;
         for (; index < count - 1; index++)
         {
-            if (normalized < _stops[index + 1].Offset)
+            if (normalized < stops[index + 1].Offset)
             {
                 break;
             }
         }
 
-        float range = _stops[index + 1].Offset - _stops[index].Offset;
-        float factor = range > 0f ? (normalized - _stops[index].Offset) / range : 0f;
-
-        uint c0 = _stops[index].Bgra;
-        uint c1 = _stops[index + 1].Bgra;
-
-        float a0 = (c0 >> 24) / 255f;
-        float r0 = ((c0 >> 16) & 0xFF) / 255f * a0;
-        float g0 = ((c0 >> 8) & 0xFF) / 255f * a0;
-        float b0 = (c0 & 0xFF) / 255f * a0;
-
-        float a1 = (c1 >> 24) / 255f;
-        float r1 = ((c1 >> 16) & 0xFF) / 255f * a1;
-        float g1 = ((c1 >> 8) & 0xFF) / 255f * a1;
-        float b1 = (c1 & 0xFF) / 255f * a1;
-
-        float alpha = a0 + (factor * (a1 - a0));
-        float red = r0 + (factor * (r1 - r0));
-        float green = g0 + (factor * (g1 - g0));
-        float blue = b0 + (factor * (b1 - b0));
-
+        PreparedStop first = stops[index];
+        PreparedStop second = stops[index + 1];
+        float range = second.Offset - first.Offset;
+        float factor = range > 0f ? (normalized - first.Offset) / range : 0f;
+        float alpha = first.A + (factor * (second.A - first.A));
+        float red = first.R + (factor * (second.R - first.R));
+        float green = first.G + (factor * (second.G - first.G));
+        float blue = first.B + (factor * (second.B - first.B));
         return ColorCompositor.PackPixel(
             (byte)((blue * 255f) + 0.5f),
             (byte)((green * 255f) + 0.5f),
@@ -1335,21 +1343,28 @@ public sealed class FontColorPainter
 
         float invDenom = 1f / denom;
         uint[] surf = _surfaceStack[_surfaceDepth - 1]!;
+        bool isRect = clip.IsRect;
+        byte[] coverage = clip.Alpha;
+        int stride = clip.Stride;
+        int minX = clip.MinX;
+        int maxX = clip.MaxX;
+        int minY = clip.MinY;
+        int maxY = clip.MaxY;
         int width = _surfaceWidth;
         int ox = _surfaceXOrigin;
         int oy = _surfaceYOrigin;
 
-        for (int py = clip.MinY; py < clip.MaxY; py++)
+        for (int py = minY; py < maxY; py++)
         {
             int rowStart = py * width;
-            int clipRowStart = py * clip.Stride;
-            float gx = (inv.Xx * (clip.MinX + ox + 0.5f)) + (inv.Xy * (py + oy + 0.5f)) + inv.X0;
-            float gy = (inv.Yx * (clip.MinX + ox + 0.5f)) + (inv.Yy * (py + oy + 0.5f)) + inv.Y0;
-            for (int px = clip.MinX; px < clip.MaxX; px++)
+            int clipRowStart = py * stride;
+            float gx = (inv.Xx * (minX + ox + 0.5f)) + (inv.Xy * (py + oy + 0.5f)) + inv.X0;
+            float gy = (inv.Yx * (minX + ox + 0.5f)) + (inv.Yy * (py + oy + 0.5f)) + inv.Y0;
+            for (int px = minX; px < maxX; px++)
             {
-                if (!clip.IsRect)
+                if (!isRect)
                 {
-                    byte clipAlpha = clip.Alpha[clipRowStart + px];
+                    byte clipAlpha = coverage[clipRowStart + px];
                     if (clipAlpha != 0)
                     {
                         float projT = (((gx - gx0) * dx) + ((gy - gy0) * dy)) * invDenom;
@@ -1409,19 +1424,26 @@ public sealed class FontColorPainter
         float quadA = (cdx * cdx) + (cdy * cdy) - (dr * dr);
 
         uint[] surf = _surfaceStack[_surfaceDepth - 1]!;
+        bool isRect = clip.IsRect;
+        byte[] coverage = clip.Alpha;
+        int stride = clip.Stride;
+        int minX = clip.MinX;
+        int maxX = clip.MaxX;
+        int minY = clip.MinY;
+        int maxY = clip.MaxY;
         int width = _surfaceWidth;
         int ox = _surfaceXOrigin;
         int oy = _surfaceYOrigin;
 
-        for (int py = clip.MinY; py < clip.MaxY; py++)
+        for (int py = minY; py < maxY; py++)
         {
             int rowStart = py * width;
-            int clipRowStart = py * clip.Stride;
-            float gx = (inv.Xx * (clip.MinX + ox + 0.5f)) + (inv.Xy * (py + oy + 0.5f)) + inv.X0;
-            float gy = (inv.Yx * (clip.MinX + ox + 0.5f)) + (inv.Yy * (py + oy + 0.5f)) + inv.Y0;
-            for (int px = clip.MinX; px < clip.MaxX; px++)
+            int clipRowStart = py * stride;
+            float gx = (inv.Xx * (minX + ox + 0.5f)) + (inv.Xy * (py + oy + 0.5f)) + inv.X0;
+            float gy = (inv.Yx * (minX + ox + 0.5f)) + (inv.Yy * (py + oy + 0.5f)) + inv.Y0;
+            for (int px = minX; px < maxX; px++)
             {
-                byte clipAlpha = clip.IsRect ? (byte)255 : clip.Alpha[clipRowStart + px];
+                byte clipAlpha = isRect ? (byte)255 : coverage[clipRowStart + px];
                 if (clipAlpha != 0)
                 {
                     float dpx = gx - cx0;
@@ -1440,10 +1462,13 @@ public sealed class FontColorPainter
                         }
                         else
                         {
+                            // The larger root, the one nearer the outer circle, unless its radius is negative.
                             float root = MathF.Sqrt(disc);
-                            float t1 = (-quadB + root) / (2f * quadA);
-                            float t2 = (-quadB - root) / (2f * quadA);
-                            gradT = cr0 + (t1 * dr) >= 0f ? t1 : t2;
+                            gradT = (-quadB + root) / (2f * quadA);
+                            if (cr0 + (gradT * dr) < 0f)
+                            {
+                                gradT = (-quadB - root) / (2f * quadA);
+                            }
                         }
                     }
                     else
@@ -1463,7 +1488,7 @@ public sealed class FontColorPainter
                         uint src = useLut
                             ? LookupGradientLut(gradT, extend)
                             : EvaluateColorLine(stopCount, gradT, extend);
-                        if (!clip.IsRect)
+                        if (!isRect)
                         {
                             src = ColorCompositor.AlphaMul(src, clipAlpha);
                         }
@@ -1504,19 +1529,26 @@ public sealed class FontColorPainter
 
         float invAngleRange = 1f / angleRange;
         uint[] surf = _surfaceStack[_surfaceDepth - 1]!;
+        bool isRect = clip.IsRect;
+        byte[] coverage = clip.Alpha;
+        int stride = clip.Stride;
+        int minX = clip.MinX;
+        int maxX = clip.MaxX;
+        int minY = clip.MinY;
+        int maxY = clip.MaxY;
         int width = _surfaceWidth;
         int ox = _surfaceXOrigin;
         int oy = _surfaceYOrigin;
 
-        for (int py = clip.MinY; py < clip.MaxY; py++)
+        for (int py = minY; py < maxY; py++)
         {
             int rowStart = py * width;
-            int clipRowStart = py * clip.Stride;
-            float gx = (inv.Xx * (clip.MinX + ox + 0.5f)) + (inv.Xy * (py + oy + 0.5f)) + inv.X0;
-            float gy = (inv.Yx * (clip.MinX + ox + 0.5f)) + (inv.Yy * (py + oy + 0.5f)) + inv.Y0;
-            for (int px = clip.MinX; px < clip.MaxX; px++)
+            int clipRowStart = py * stride;
+            float gx = (inv.Xx * (minX + ox + 0.5f)) + (inv.Xy * (py + oy + 0.5f)) + inv.X0;
+            float gy = (inv.Yx * (minX + ox + 0.5f)) + (inv.Yy * (py + oy + 0.5f)) + inv.Y0;
+            for (int px = minX; px < maxX; px++)
             {
-                byte clipAlpha = clip.IsRect ? (byte)255 : clip.Alpha[clipRowStart + px];
+                byte clipAlpha = isRect ? (byte)255 : coverage[clipRowStart + px];
                 if (clipAlpha != 0)
                 {
                     float angle = MathF.Atan2(gy - cy, gx - cx);
@@ -1529,7 +1561,7 @@ public sealed class FontColorPainter
                     uint src = useLut
                         ? LookupGradientLut(gradT, extend)
                         : EvaluateColorLine(stopCount, gradT, extend);
-                    if (!clip.IsRect)
+                    if (!isRect)
                     {
                         src = ColorCompositor.AlphaMul(src, clipAlpha);
                     }
@@ -1556,16 +1588,23 @@ public sealed class FontColorPainter
         }
 
         uint[] surf = _surfaceStack[_surfaceDepth - 1]!;
+        bool isRect = clip.IsRect;
+        byte[] coverage = clip.Alpha;
+        int stride = clip.Stride;
+        int minX = clip.MinX;
+        int maxX = clip.MaxX;
+        int minY = clip.MinY;
+        int maxY = clip.MaxY;
         int width = _surfaceWidth;
-        if (!clip.IsRect)
+        if (!isRect)
         {
-            for (int py = clip.MinY; py < clip.MaxY; py++)
+            for (int py = minY; py < maxY; py++)
             {
                 int rowStart = py * width;
-                int clipRowStart = py * clip.Stride;
-                for (int px = clip.MinX; px < clip.MaxX; px++)
+                int clipRowStart = py * stride;
+                for (int px = minX; px < maxX; px++)
                 {
-                    byte clipAlpha = clip.Alpha[clipRowStart + px];
+                    byte clipAlpha = coverage[clipRowStart + px];
                     if (clipAlpha == 0)
                     {
                         continue;
@@ -1587,10 +1626,10 @@ public sealed class FontColorPainter
         }
         else
         {
-            for (int py = clip.MinY; py < clip.MaxY; py++)
+            for (int py = minY; py < maxY; py++)
             {
                 int rowStart = py * width;
-                for (int px = clip.MinX; px < clip.MaxX; px++)
+                for (int px = minX; px < maxX; px++)
                 {
                     surf[rowStart + px] = ColorCompositor.SrcOver(premul, surf[rowStart + px]);
                 }
@@ -1684,29 +1723,14 @@ public sealed class FontColorPainter
                 int my = mask.Top - 1 - (_surfaceYOrigin + sy);
                 int maskRow = my * mask.Width;
                 int outRow = sy * next.Stride;
-                int rowMin = ix1;
-                int rowMax = ix0;
-                int mx = ix0 - maskX0;
-                for (int sx = ix0; sx < ix1; sx++)
+                ReadOnlySpan<byte> source = maskPixels.Slice(maskRow + ix0 - maskX0, ix1 - ix0);
+                source.CopyTo(next.Alpha.AsSpan(outRow + ix0, ix1 - ix0));
+                int first = source.IndexOfAnyExcept((byte)0);
+                if (first >= 0)
                 {
-                    byte alpha = maskPixels[maskRow + mx++];
-                    next.Alpha[outRow + sx] = alpha;
-                    if (alpha != 0)
-                    {
-                        if (rowMin == ix1)
-                        {
-                            rowMin = sx;
-                        }
-
-                        rowMax = sx + 1;
-                    }
-                }
-
-                if (rowMin < rowMax)
-                {
-                    minX = Math.Min(minX, rowMin);
+                    minX = Math.Min(minX, ix0 + first);
                     minY = Math.Min(minY, sy);
-                    maxX = Math.Max(maxX, rowMax);
+                    maxX = Math.Max(maxX, ix0 + source.LastIndexOfAnyExcept((byte)0) + 1);
                     maxY = Math.Max(maxY, sy + 1);
                 }
             }
@@ -1719,29 +1743,20 @@ public sealed class FontColorPainter
                 int maskRow = my * mask.Width;
                 int oldRow = sy * oldClip.Stride;
                 int outRow = sy * next.Stride;
-                int rowMin = ix1;
-                int rowMax = ix0;
                 int mx = ix0 - maskX0;
                 for (int sx = ix0; sx < ix1; sx++)
                 {
-                    byte alpha = ColorCompositor.Div255((uint)maskPixels[maskRow + mx++] * oldClip.Alpha[oldRow + sx]);
-                    next.Alpha[outRow + sx] = alpha;
-                    if (alpha != 0)
-                    {
-                        if (rowMin == ix1)
-                        {
-                            rowMin = sx;
-                        }
-
-                        rowMax = sx + 1;
-                    }
+                    next.Alpha[outRow + sx] =
+                        ColorCompositor.Div255((uint)maskPixels[maskRow + mx++] * oldClip.Alpha[oldRow + sx]);
                 }
 
-                if (rowMin < rowMax)
+                ReadOnlySpan<byte> written = next.Alpha.AsSpan(outRow + ix0, ix1 - ix0);
+                int first = written.IndexOfAnyExcept((byte)0);
+                if (first >= 0)
                 {
-                    minX = Math.Min(minX, rowMin);
+                    minX = Math.Min(minX, ix0 + first);
                     minY = Math.Min(minY, sy);
-                    maxX = Math.Max(maxX, rowMax);
+                    maxX = Math.Max(maxX, ix0 + written.LastIndexOfAnyExcept((byte)0) + 1);
                     maxY = Math.Max(maxY, sy + 1);
                 }
             }
@@ -2077,6 +2092,10 @@ public sealed class FontColorPainter
     }
 
     private readonly record struct ColorStop(float Offset, uint Bgra);
+
+    // A stop as evaluate_color_line reads it, its premultiplied channels in [0, 1] worked out once per colour line
+    // by the same steps evaluate_color_line takes for every pixel, so each pixel's colour comes out the same.
+    private readonly record struct PreparedStop(float Offset, float A, float R, float G, float B, uint Premul);
 
     private readonly struct Affine2x3(float xx, float yx, float xy, float yy, float x0, float y0)
     {
