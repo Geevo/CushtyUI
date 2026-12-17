@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
+using GpuCs.Platform.Portal;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Wayland;
 using GpuCs.Platform.Win32;
@@ -61,7 +62,10 @@ internal static class DesktopPlatform
 
         if (UsesWayland)
         {
-            return new WaylandWindow(title, placement, resizable, frame, maximized);
+            var wayland = new WaylandWindow(title, placement, resizable, frame, maximized);
+            // The desktop's file dialog, from its portal, over this window where the compositor lets it be named.
+            wayland.FileDialogs = new PortalFileDialogs(wayland.PortalParent);
+            return wayland;
         }
 
         return new Sdl3Window(title, placement, resizable, frame, maximized);

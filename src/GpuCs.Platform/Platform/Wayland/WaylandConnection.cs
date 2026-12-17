@@ -11,7 +11,7 @@ namespace GpuCs.Platform.Wayland;
 internal static unsafe partial class WaylandConnection
 {
     public static nint Display { get; private set; }
-    public static nint Compositor, WmBase, Seat, DataDeviceManager, DecorationManager, Viewporter;
+    public static nint Compositor, WmBase, Seat, DataDeviceManager, DecorationManager, Viewporter, Exporter;
     public static nint FractionalScaleManager, CursorShapeManager, TextInputManager, OutputManager;
     private static uint s_seatVersion;
     private static int s_displayFd = -1, s_wakeFd = -1;
@@ -123,6 +123,7 @@ internal static unsafe partial class WaylandConnection
                 case WaylandObject.XdgToplevel:
                 case WaylandObject.Surface:
                 case WaylandObject.FractionalScale:
+                case WaylandObject.Exported:
                     if (Windows.TryGetValue(window, out WaylandWindow? target))
                     {
                         target.OnEvent((WaylandObject)kind, opcode, args);
@@ -234,6 +235,10 @@ internal static unsafe partial class WaylandConnection
             {
                 WatchLogicalSize(output);
             }
+        }
+        else if (Wl.Is(interfaceName, "zxdg_exporter_v2"u8))
+        {
+            Exporter = Bind(name, WaylandProtocols.Exporter, version, 1);
         }
         else if (Wl.Is(interfaceName, "zwp_text_input_manager_v3"u8))
         {

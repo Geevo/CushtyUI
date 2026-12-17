@@ -21,6 +21,7 @@ public partial class PlatformFoldersTests
         ("GpuCs.Platform/Text/FreeType", "GpuCs.Text.FreeType"),
         ("GpuCs.Hosting/Platform/Uia", "GpuCs.Platform.Uia"),
         ("GpuCs.Hosting/Platform/AtSpi", "GpuCs.Platform.AtSpi"),
+        ("GpuCs.Hosting/Platform/Portal", "GpuCs.Platform.Portal"),
     ];
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]

@@ -145,6 +145,9 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
             case WaylandObject.FractionalScale when opcode == 0:
                 SetScale(args[0].Unsigned / 120f);
                 break;
+            case WaylandObject.Exported when opcode == 0: // handle
+                _exportedHandle = Wl.Text((byte*)args[0].Pointer);
+                break;
             default:
                 break;
         }
@@ -649,6 +652,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         lock (_frameLock)
         {
             WaylandConnection.RemoveWindow(this, _surface);
+            Wl.Destroy(_exported);
             Wl.Destroy(_fractionalScale);
             Wl.Destroy(_viewport);
             Wl.Destroy(_decoration);
@@ -658,6 +662,36 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
             Wl.wl_display_flush(WaylandConnection.Display);
         }
     }
+
+    /// <summary>
+    /// The window as another client names it to put a dialog over it (an xdg-desktop-portal's parent_window):
+    /// "wayland:" and the handle xdg-foreign exports it by, made the first time; "" where the compositor has no
+    /// xdg-foreign. On the app's thread.
+    /// </summary>
+    public string PortalParent()
+    {
+        if (WaylandConnection.Exporter == 0 || _closed)
+        {
+            return "";
+        }
+
+        if (_exported == 0)
+        {
+            const int ExportToplevel = 1;
+            WlArgument[] arguments = [default, WlArgument.Of(_surface)];
+            _exported = Wl.Create(WaylandConnection.Exporter, ExportToplevel, WaylandProtocols.Exported, arguments);
+            WaylandConnection.Listen(_exported, WaylandObject.Exported, Id);
+            for (int round = 0; round < 5 && _exportedHandle == null; round++)
+            {
+                Wl.wl_display_roundtrip(WaylandConnection.Display);
+            }
+        }
+
+        return _exportedHandle == null ? "" : "wayland:" + _exportedHandle;
+    }
+
+    private nint _exported;
+    private string? _exportedHandle;
 
     /// <summary>Opens a window if a Wayland compositor is there to show it; null if not.</summary>
     public static WaylandWindow? TryOpen(

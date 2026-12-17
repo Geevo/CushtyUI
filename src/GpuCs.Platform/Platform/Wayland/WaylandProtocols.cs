@@ -17,6 +17,7 @@ internal static unsafe class WaylandProtocols
     public static readonly WlInterface* CursorShapeManager, CursorShapeDevice;
     public static readonly WlInterface* TextInputManager, TextInput;
     public static readonly WlInterface* OutputManager, XdgOutput;
+    public static readonly WlInterface* Exporter, Exported;
 
     static WaylandProtocols()
     {
@@ -62,6 +63,8 @@ internal static unsafe class WaylandProtocols
         XdgOutput = Wl.Interface("zxdg_output_v1", 3,
             ["destroy:"],
             ["logical_position:ii", "logical_size:ii", "done:", "name:2s", "description:2s"]);
+        Exporter = Wl.Interface("zxdg_exporter_v2", 1, ["destroy:", "export_toplevel:no"], []);
+        Exported = Wl.Interface("zxdg_exported_v2", 1, ["destroy:"], ["handle:s"]);
         TextInputManager = Wl.Interface("zwp_text_input_manager_v3", 1, ["destroy:", "get_text_input:no"], []);
         TextInput = Wl.Interface("zwp_text_input_v3", 1,
             [
@@ -97,4 +100,5 @@ internal enum WaylandObject
     TextInput,
     XdgOutput,
     Ignored,
+    Exported,
 }
