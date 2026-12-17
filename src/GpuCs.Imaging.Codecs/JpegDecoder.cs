@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -768,8 +767,7 @@ internal static class JpegDecoder
         {
             if (!_noMoreBits && _bitCount <= 24 && _position <= _data.Length - 4)
             {
-                uint raw = Unsafe.ReadUnaligned<uint>(
-                    ref Unsafe.Add(ref MemoryMarshal.GetReference(_data), _position));
+                uint raw = BinaryPrimitives.ReadUInt32LittleEndian(_data[_position..]);
                 uint notFf = ~raw;
                 if (((notFf - 0x01010101u) & ~notFf & 0x80808080u) == 0)
                 {
@@ -1566,26 +1564,20 @@ internal static class JpegDecoder
             Vector128<short> coeffGreenCb = Vector128.Create(0, -1410, 0, -1410, 0, -1410, 0, -1410);
             Vector128<byte> opaque = Vector128.Create((byte)255);
 
-            ref byte yRef = ref MemoryMarshal.GetReference(luma);
-            ref byte cbRef = ref MemoryMarshal.GetReference(blueDifference);
-            ref byte crRef = ref MemoryMarshal.GetReference(redDifference);
-            ref byte outRef = ref MemoryMarshal.GetReference(rgba);
-            int limit = count - 7;
-            for (; index < limit; index += 8)
+            // Eight pixels a step: eight bytes of each plane in, two vectors of RGBA out.
+            int groups = count / 8;
+            ReadOnlySpan<ulong> lumaGroups = MemoryMarshal.Cast<byte, ulong>(luma[..count])[..groups];
+            ReadOnlySpan<ulong> blueGroups = MemoryMarshal.Cast<byte, ulong>(blueDifference[..count]);
+            ReadOnlySpan<ulong> redGroups = MemoryMarshal.Cast<byte, ulong>(redDifference[..count]);
+            Span<Vector128<byte>> outVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(rgba[..(count * 4)]);
+            for (int group = 0; group < lumaGroups.Length; group++)
             {
                 Vector128<short> y16 = Sse2.UnpackLow(
-                    Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref yRef, index))).AsByte(),
-                    zero).AsInt16();
+                    Vector128.CreateScalar(lumaGroups[group]).AsByte(), zero).AsInt16();
                 Vector128<short> cb16 = Sse2.Subtract(
-                    Sse2.UnpackLow(
-                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref cbRef, index))).AsByte(),
-                        zero).AsInt16(),
-                    bias128);
+                    Sse2.UnpackLow(Vector128.CreateScalar(blueGroups[group]).AsByte(), zero).AsInt16(), bias128);
                 Vector128<short> cr16 = Sse2.Subtract(
-                    Sse2.UnpackLow(
-                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref crRef, index))).AsByte(),
-                        zero).AsInt16(),
-                    bias128);
+                    Sse2.UnpackLow(Vector128.CreateScalar(redGroups[group]).AsByte(), zero).AsInt16(), bias128);
 
                 Vector128<short> yCrLo = Sse2.UnpackLow(y16, cr16);
                 Vector128<short> yCrHi = Sse2.UnpackHigh(y16, cr16);
@@ -1622,9 +1614,11 @@ internal static class JpegDecoder
                 Vector128<byte> ba = Sse2.UnpackLow(b8, opaque);
                 Vector128<byte> rgba0 = Sse2.UnpackLow(rg.AsInt16(), ba.AsInt16()).AsByte();
                 Vector128<byte> rgba1 = Sse2.UnpackHigh(rg.AsInt16(), ba.AsInt16()).AsByte();
-                rgba0.StoreUnsafe(ref outRef, (nuint)(index * 4));
-                rgba1.StoreUnsafe(ref outRef, (nuint)((index * 4) + 16));
+                outVectors[group * 2] = rgba0;
+                outVectors[(group * 2) + 1] = rgba1;
             }
+
+            index = groups * 8;
         }
 
         const int RedFromCr = 5743 << 8;
@@ -1711,15 +1705,16 @@ internal static class JpegDecoder
 
     private static void InverseTransformSse2(byte[] samples, int offset, int stride, ReadOnlySpan<short> block)
     {
-        ref short blockRef = ref MemoryMarshal.GetReference(block);
-        Vector128<short> r0 = Vector128.LoadUnsafe(ref blockRef, 0);
-        Vector128<short> r1 = Vector128.LoadUnsafe(ref blockRef, 8);
-        Vector128<short> r2 = Vector128.LoadUnsafe(ref blockRef, 16);
-        Vector128<short> r3 = Vector128.LoadUnsafe(ref blockRef, 24);
-        Vector128<short> r4 = Vector128.LoadUnsafe(ref blockRef, 32);
-        Vector128<short> r5 = Vector128.LoadUnsafe(ref blockRef, 40);
-        Vector128<short> r6 = Vector128.LoadUnsafe(ref blockRef, 48);
-        Vector128<short> r7 = Vector128.LoadUnsafe(ref blockRef, 56);
+        // The block's eight rows of eight; the last read first, so one check covers the rest.
+        ReadOnlySpan<Vector128<short>> rows = MemoryMarshal.Cast<short, Vector128<short>>(block);
+        Vector128<short> r7 = rows[7];
+        Vector128<short> r0 = rows[0];
+        Vector128<short> r1 = rows[1];
+        Vector128<short> r2 = rows[2];
+        Vector128<short> r3 = rows[3];
+        Vector128<short> r4 = rows[4];
+        Vector128<short> r5 = rows[5];
+        Vector128<short> r6 = rows[6];
 
         // Column pass: 12-bit fixed point >> 10 with rounding 512.
         Transform8(
@@ -1742,15 +1737,16 @@ internal static class JpegDecoder
         Vector128<ulong> row45 = Sse2.PackUnsignedSaturate(p4, p5).AsUInt64();
         Vector128<ulong> row67 = Sse2.PackUnsignedSaturate(p6, p7).AsUInt64();
 
-        ref byte dst = ref MemoryMarshal.GetArrayDataReference(samples);
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset), row01.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + stride), row01.GetElement(1));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 2)), row23.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 3)), row23.GetElement(1));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 4)), row45.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 5)), row45.GetElement(1));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 6)), row67.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (stride * 7)), row67.GetElement(1));
+        // Eight rows of eight bytes, a stride apart.
+        Span<byte> output = samples.AsSpan(offset, (stride * 7) + 8);
+        BinaryPrimitives.WriteUInt64LittleEndian(output, row01.GetElement(0));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[stride..], row01.GetElement(1));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[(stride * 2)..], row23.GetElement(0));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[(stride * 3)..], row23.GetElement(1));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[(stride * 4)..], row45.GetElement(0));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[(stride * 5)..], row45.GetElement(1));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[(stride * 6)..], row67.GetElement(0));
+        BinaryPrimitives.WriteUInt64LittleEndian(output[(stride * 7)..], row67.GetElement(1));
     }
 
     private static void Transform8(
