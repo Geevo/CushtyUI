@@ -1,0 +1,132 @@
+# gpu-cs
+
+A GPU-drawn UI framework for C# and .NET 10, built for NativeAOT: one small executable, little memory, and frames
+that allocate nothing.
+
+![The Gallery's home page](tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
+
+## The numbers
+
+The Gallery, 24 pages including a 100,000-message inbox, a rich-text editor and live charts, published with
+NativeAOT and measured on Windows 11 with an RTX 5080:
+
+| | |
+|---|---|
+| Executable | 13.3 MB, one file, nothing to install |
+| Memory | 40 MB at start, 53 MB scrolling the inbox; pushed hard by hand, it stayed under 100 MB |
+| First frame | about 250 ms after launch |
+| Frame CPU time | 0.2 ms typical, 0.5 ms at the 99th percentile |
+| Allocations | 0 bytes in a steady frame |
+| Input to screen | 1 ms typical, 5 ms at the 99th percentile |
+
+That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
+can measure them yourself.
+
+## What a page looks like
+
+Plain C#: no markup, no bindings, no reflection. `Render()` describes the window from your state, a container's
+children nest in its `using` block, and a `[Command]` method changes state, after which the window renders again.
+
+```csharp
+public sealed partial class NotesApp : ComponentApp
+{
+    private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
+    private int _nextId = 2;
+
+    protected override void Render()
+    {
+        using (Column().Grow().Pad(24).Gap(12))
+        {
+            Text("Notes").Title().Bold();
+            Text($"{_notes.Count} to do").Muted();
+            foreach ((int id, string text) in _notes)
+            {
+                using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
+                {
+                    Text(text).Grow();
+                    Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {text}");
+                }
+            }
+
+            Button("Add note", AddCommand, ButtonKind.Primary);
+        }
+    }
+
+    [Command]
+    private void Add()
+    {
+        _notes.Add((_nextId, $"Note {_nextId}"));
+        _nextId++;
+    }
+
+    [Command]
+    private void Remove(int id) => _notes.RemoveAll(note => note.Id == id);
+}
+```
+
+```csharp
+// Program.cs
+return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600 });
+```
+
+`Text($"{_notes.Count} to do")` allocates nothing, as no render does. Light and dark themes, keyboard focus,
+screen readers and hot reload come with it.
+
+## Made for people and for AI agents
+
+- **It reads top to bottom.** What an element is goes in the call, how it looks chains after it, and nesting
+  follows the window.
+- **Mistakes show as you type.** Fifteen analyzers catch a string built every frame, a hard-coded colour, a row
+  in a loop with no id or a button with no name, and say how to fix each one.
+- **Every app runs without a window.** `--headless -c "check; sweep; shot page.png"` finds problems with their
+  file and line (text cut off, poor contrast, unnamed controls), checks each size and theme, and takes
+  screenshots. An agent can see, drive and check its own work. [llms.txt](llms.txt) is a whole app and the API on
+  one page, and [AGENTS.md](AGENTS.md) is the working loop.
+- **Accessible from the start.** Screen readers get the tree through UI Automation on Windows and AT-SPI on
+  Linux.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Inbox](tests/GpuCs.Tests/Goldens/page-inbox-dark@1x.png) | ![Rich editor](tests/GpuCs.Tests/Goldens/page-rich-light@1x.png) |
+| ![Stocks](tests/GpuCs.Tests/Goldens/page-stocks-dark@1x.png) | ![Board](tests/GpuCs.Tests/Goldens/page-board-light@1x.png) |
+
+## C# all the way down
+
+The layout, text layout, compositor, animation springs, accessibility bridges and renderers are C#. The D3D11
+renderer (the Windows default) and the Vulkan renderer are our own. Underneath sit SDL3 for windows and input,
+and FreeType and HarfBuzz for fonts, linked into the one executable.
+
+| Platform | Status |
+|---|---|
+| Windows | D3D11, the default |
+| Linux | Vulkan, Wayland and X11 |
+| macOS | Metal through SDL3's GPU API; untested, as we have no Mac |
+
+Tested on NVIDIA and Intel GPUs, not yet AMD.
+
+## Try it
+
+You need the .NET 10 SDK.
+
+```bash
+dotnet run --project samples/Gallery
+```
+
+One file, everything linked in:
+
+```bash
+dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery
+```
+
+It isn't on NuGet yet: an app references the projects, as [llms.txt](llms.txt) shows.
+
+## More
+
+- [docs/reference.md](docs/reference.md): the whole API, controls, text, layout, the scripts and analyzers
+- [llms.txt](llms.txt): one page for an AI agent writing an app
+- [AGENTS.md](AGENTS.md): working on gpu-cs, and the check loop for a page
+- [docs/architecture.md](docs/architecture.md): how it's built
+
+gpu-cs is young: the API still changes, and there are no outside users yet.

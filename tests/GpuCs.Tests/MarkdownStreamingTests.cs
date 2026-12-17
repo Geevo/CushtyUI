@@ -72,8 +72,8 @@ public class MarkdownStreamingTests
         yield return Everything.Replace("\n", "\r\n");
         yield return Read("llms.txt");
         yield return Read("docs/rune-pitfalls.md");
-        string readme = Read("README.md");
-        yield return readme[..Math.Min(readme.Length, 40_000)];
+        string reference = Read("docs/reference.md");
+        yield return reference[..Math.Min(reference.Length, 40_000)];
     }
 
     private static string Read(string path)

@@ -1,12 +1,12 @@
 # Working on gpu-cs, and building apps with it
 
-Notes for a coding agent (and anyone new). The README is the reference; this is what to do and in what order.
+Notes for a coding agent (and anyone new). docs/reference.md is the reference; this is what to do and in what order.
 Each command here exists in the tree; if one doesn't work, that's a bug to report or fix.
 
 ## A new app
 
 llms.txt has a whole app in three files (csproj, Program.cs, a page) and a one-screen list of the layout calls,
-controls and theme colours. Start from it rather than from the README or a sample.
+controls and theme colours. Start from it rather than from the reference or a sample.
 
 ## You can't see the window, so ask the app
 
@@ -54,14 +54,14 @@ The loop for a page you wrote:
 8. On a real desktop, `--live "<script>"` drives the real window at real speed through the same input
    path as a person, and `quit` prints frame times, input to present, what the app's thread allocated
    and the slowest command and Render, named, since `measure`: `Gallery --live 'click "Inbox" tab; wait 1; wheel "Inbox" list 3; measure; wheel "Inbox" list 10; quit'`.
-   `--live help` lists its commands. The benchmarks in the README are such scripts.
+   `--live help` lists its commands. The benchmarks in docs/reference.md are such scripts.
 
 `help` in the script lists every command. From C#, `HeadlessHost` does the same (`host.Check()`,
 `host.Click("Save", Role.Button)`, `host.Capture()`).
 
 ## The compiler finds the rest
 
-The analyzers (GPUCS001 to 015, in the README) run in every app's build. Fix what they report rather than
+The analyzers (GPUCS001 to 015, in docs/reference.md) run in every app's build. Fix what they report rather than
 silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an element in a
 loop with no id, an icon button with no name, a lambda capturing a local in a render, a container with no `using`,
 an `if` round a setter that takes a bool or a nullable, page state named as a call (`Table`), a container kept as

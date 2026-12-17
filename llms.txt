@@ -57,7 +57,7 @@ public sealed partial class NotesApp : ComponentApp
                 using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
                 {
                     Text(text).Grow();
-                    Button("Remove", RemoveCommand(id), ButtonKind.Link);
+                    Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {text}");
                 }
             }
 
@@ -305,7 +305,7 @@ means the dialog's element (`click "Refund" button`).
 
 ## Docs
 
-- [README](README.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
+- [Reference](docs/reference.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
 - [AGENTS.md](AGENTS.md): how to build and check a page without seeing it, and how to change the framework
 - [Architecture](docs/architecture.md): design, threads, measurements and known risks
 
