@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace GpuCs.Imaging.Codecs;
@@ -200,7 +199,6 @@ internal static class TgaDecoder
             return;
         }
 
-        ref uint pal = ref MemoryMarshal.GetReference(palette);
         for (int y = 0; y < height; y++)
         {
             int storedRow = topDown ? y : height - 1 - y;
@@ -214,7 +212,7 @@ internal static class TgaDecoder
                     throw new InvalidDataException("A TGA pixel is past its colour map's end.");
                 }
 
-                destRow[x] = Unsafe.Add(ref pal, index);
+                destRow[x] = palette[index];
             }
         }
     }

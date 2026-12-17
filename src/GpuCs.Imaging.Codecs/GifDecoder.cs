@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace GpuCs.Imaging.Codecs;
@@ -125,7 +124,6 @@ internal static class GifDecoder
             }
 
             Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba.AsSpan());
-            ref uint pal = ref MemoryMarshal.GetReference(palette);
             bool interlaced = (imageFlags & InterlacedRows) != 0;
             int copyWidth = Math.Min(width, Math.Max(0, screenWidth - left));
             if (copyWidth > 0)
@@ -145,7 +143,7 @@ internal static class GifDecoder
                         int index = srcRow[column];
                         if (index < coloursCount)
                         {
-                            dstRow[column] = Unsafe.Add(ref pal, index);
+                            dstRow[column] = palette[index];
                         }
                     }
                 }

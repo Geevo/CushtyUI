@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -270,38 +269,27 @@ internal static class BmpDecoder
     private static void MapIndices(
         ReadOnlySpan<byte> indices, ReadOnlySpan<uint> palette, int colours, Span<uint> destination)
     {
-        ref byte source = ref MemoryMarshal.GetReference(indices);
-        ref uint pal = ref MemoryMarshal.GetReference(palette);
-        ref uint dest = ref MemoryMarshal.GetReference(destination);
+        // One length for both, so the loops below index them without a check each.
+        destination = destination[..indices.Length];
         if (colours == 256)
         {
-            int pixel = 0;
-            int limit = indices.Length - 3;
-            for (; pixel < limit; pixel += 4)
+            for (int pixel = 0; pixel < destination.Length; pixel++)
             {
-                Unsafe.Add(ref dest, pixel) = Unsafe.Add(ref pal, Unsafe.Add(ref source, pixel));
-                Unsafe.Add(ref dest, pixel + 1) = Unsafe.Add(ref pal, Unsafe.Add(ref source, pixel + 1));
-                Unsafe.Add(ref dest, pixel + 2) = Unsafe.Add(ref pal, Unsafe.Add(ref source, pixel + 2));
-                Unsafe.Add(ref dest, pixel + 3) = Unsafe.Add(ref pal, Unsafe.Add(ref source, pixel + 3));
-            }
-
-            for (; pixel < indices.Length; pixel++)
-            {
-                Unsafe.Add(ref dest, pixel) = Unsafe.Add(ref pal, Unsafe.Add(ref source, pixel));
+                destination[pixel] = palette[indices[pixel]];
             }
 
             return;
         }
 
-        for (int pixel = 0; pixel < indices.Length; pixel++)
+        for (int pixel = 0; pixel < destination.Length; pixel++)
         {
-            int index = Unsafe.Add(ref source, pixel);
+            int index = indices[pixel];
             if (index >= colours)
             {
                 throw new InvalidDataException("A BMP pixel is past its palette's end.");
             }
 
-            Unsafe.Add(ref dest, pixel) = Unsafe.Add(ref pal, index);
+            destination[pixel] = palette[index];
         }
     }
 
@@ -316,7 +304,6 @@ internal static class BmpDecoder
         }
 
         Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba);
-        ref uint pal = ref MemoryMarshal.GetReference(palette);
         if (bitCount == 8)
         {
             for (int y = 0; y < height; y++)
@@ -346,7 +333,7 @@ internal static class BmpDecoder
                     throw new InvalidDataException("A BMP pixel is past its palette's end.");
                 }
 
-                destRow[x] = Unsafe.Add(ref pal, index);
+                destRow[x] = palette[index];
             }
         }
     }
@@ -493,34 +480,32 @@ internal static class BmpDecoder
         Vector128<byte> shuffle = Vector128.Create(
             2, 1, 0, 0x80, 5, 4, 3, 0x80, 8, 7, 6, 0x80, 11, 10, 9, 0x80);
         Vector128<byte> alphaMask = Vector128.Create(0xFF000000u).AsByte();
-        ref byte srcBase = ref MemoryMarshal.GetReference(pixels);
-        ref byte dstBase = ref MemoryMarshal.GetReference(rgba);
+        Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba);
         for (int y = 0; y < height; y++)
         {
             int stored = topDown ? y : height - 1 - y;
-            ref byte src = ref Unsafe.Add(ref srcBase, (nint)stored * rowLength);
-            ref byte dst = ref Unsafe.Add(ref dstBase, (nint)y * width * 4);
+            ReadOnlySpan<byte> src = pixels.Slice(stored * rowLength, width * 3);
+            Span<uint> dst = rgbaPixels.Slice(y * width, width);
             int x = 0;
             if (Ssse3.IsSupported)
             {
-                // Read 16 bytes safely: stop when fewer than 16 source bytes remain (6 pixels = 18 bytes).
+                // Each load takes 16 bytes for 4 pixels' 12: stop while 6 pixels (18 bytes) are left.
                 int limit = width - 5;
                 for (; x < limit; x += 4)
                 {
-                    Vector128<byte> loaded = Vector128.LoadUnsafe(ref src, (nuint)(x * 3));
+                    Vector128<byte> loaded = Vector128.Create(src.Slice(x * 3, Vector128<byte>.Count));
                     Vector128<byte> swapped = Sse2.Or(Ssse3.Shuffle(loaded, shuffle), alphaMask);
-                    swapped.StoreUnsafe(ref dst, (nuint)(x * 4));
+                    swapped.AsUInt32().CopyTo(dst.Slice(x, Vector128<uint>.Count));
                 }
             }
 
-            for (; x < width; x++)
+            for (; x < dst.Length; x++)
             {
                 int srcOffset = x * 3;
-                uint pixel = Unsafe.Add(ref src, srcOffset + 2)
-                    | ((uint)Unsafe.Add(ref src, srcOffset + 1) << 8)
-                    | ((uint)Unsafe.Add(ref src, srcOffset) << 16)
+                dst[x] = src[srcOffset + 2]
+                    | ((uint)src[srcOffset + 1] << 8)
+                    | ((uint)src[srcOffset] << 16)
                     | 0xFF000000u;
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, x * 4), pixel);
             }
         }
     }
@@ -538,21 +523,23 @@ internal static class BmpDecoder
         Vector128<byte> alphaSeen = Vector128<byte>.Zero;
         uint scalarAlphaSeen = 0;
 
-        ref byte srcBase = ref MemoryMarshal.GetReference(pixels);
-        ref byte dstBase = ref MemoryMarshal.GetReference(rgba);
+        Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba);
         for (int y = 0; y < height; y++)
         {
             int stored = topDown ? y : height - 1 - y;
-            ref byte src = ref Unsafe.Add(ref srcBase, (nint)stored * rowLength);
-            ref byte dst = ref Unsafe.Add(ref dstBase, (nint)y * width * 4);
-            int x = 0;
+            ReadOnlySpan<byte> srcBytes = pixels.Slice(stored * rowLength, width * 4);
+            Span<uint> dst = rgbaPixels.Slice(y * width, width);
+
+            // Four pixels a vector, read and written through spans of vectors so no index needs a check.
+            ReadOnlySpan<Vector128<byte>> srcVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(srcBytes);
+            Span<Vector128<byte>> dstVectors = MemoryMarshal.Cast<uint, Vector128<byte>>(dst);
+            dstVectors = dstVectors[..srcVectors.Length];
+            int vectors = 0;
             if (Ssse3.IsSupported)
             {
-                int limit = width - 3;
-                for (; x < limit; x += 4)
+                for (; vectors < dstVectors.Length; vectors++)
                 {
-                    Vector128<byte> loaded = Vector128.LoadUnsafe(ref src, (nuint)(x * 4));
-                    Vector128<byte> swapped = Ssse3.Shuffle(loaded, shuffle);
+                    Vector128<byte> swapped = Ssse3.Shuffle(srcVectors[vectors], shuffle);
                     if (forceOpaque)
                     {
                         swapped = Sse2.Or(swapped, alphaMask);
@@ -562,15 +549,14 @@ internal static class BmpDecoder
                         alphaSeen = Sse2.Or(alphaSeen, swapped);
                     }
 
-                    swapped.StoreUnsafe(ref dst, (nuint)(x * 4));
+                    dstVectors[vectors] = swapped;
                 }
             }
             else if (Sse2.IsSupported)
             {
-                int limit = width - 3;
-                for (; x < limit; x += 4)
+                for (; vectors < dstVectors.Length; vectors++)
                 {
-                    Vector128<uint> loaded = Vector128.LoadUnsafe(ref src, (nuint)(x * 4)).AsUInt32();
+                    Vector128<uint> loaded = srcVectors[vectors].AsUInt32();
                     Vector128<uint> greenAlpha = Sse2.And(loaded, greenAlphaMask);
                     Vector128<uint> blue = Sse2.ShiftLeftLogical(Sse2.And(loaded, blueMask), 16);
                     Vector128<uint> red = Sse2.ShiftRightLogical(Sse2.And(loaded, redMask), 16);
@@ -584,20 +570,22 @@ internal static class BmpDecoder
                         alphaSeen = Sse2.Or(alphaSeen, swapped);
                     }
 
-                    swapped.StoreUnsafe(ref dst, (nuint)(x * 4));
+                    dstVectors[vectors] = swapped;
                 }
             }
 
-            for (; x < width; x++)
+            ReadOnlySpan<uint> src = MemoryMarshal.Cast<byte, uint>(srcBytes);
+            src = src[..dst.Length];
+            for (int x = vectors * Vector128<uint>.Count; x < dst.Length; x++)
             {
-                uint bgra = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, x * 4));
+                uint bgra = src[x];
                 uint alpha = forceOpaque ? 0xFF000000u : (bgra & 0xFF000000u);
                 scalarAlphaSeen |= alpha;
                 uint swapped = (bgra & 0x0000FF00u)
                     | ((bgra & 0x00FF0000u) >> 16)
                     | ((bgra & 0x000000FFu) << 16)
                     | alpha;
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, x * 4), swapped);
+                dst[x] = swapped;
             }
         }
 
@@ -619,19 +607,14 @@ internal static class BmpDecoder
 
     private static void FillOpaqueAlpha(Span<byte> rgba)
     {
-        int index = 0;
-        if (Sse2.IsSupported)
+        Span<Vector128<byte>> vectors = MemoryMarshal.Cast<byte, Vector128<byte>>(rgba);
+        Vector128<byte> alphaMask = Vector128.Create(0xFF000000u).AsByte();
+        for (int vector = 0; vector < vectors.Length; vector++)
         {
-            Vector128<byte> alphaMask = Vector128.Create(0xFF000000u).AsByte();
-            ref byte dst = ref MemoryMarshal.GetReference(rgba);
-            int limit = rgba.Length - 15;
-            for (; index < limit; index += 16)
-            {
-                Vector128<byte> loaded = Vector128.LoadUnsafe(ref dst, (nuint)index);
-                Sse2.Or(loaded, alphaMask).StoreUnsafe(ref dst, (nuint)index);
-            }
+            vectors[vector] |= alphaMask;
         }
 
+        int index = vectors.Length * Vector128<byte>.Count;
         for (int alpha = index + 3; alpha < rgba.Length; alpha += 4)
         {
             rgba[alpha] = 255;
