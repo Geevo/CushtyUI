@@ -397,13 +397,13 @@ internal sealed class LayoutLookup(
     // As HarfBuzz gives the first 8 subtables of a lookup their own caches, made when first applied.
     private const int CachedSubtables = 8;
 
-    private readonly GlyphCache?[] _caches = new GlyphCache?[Math.Min(subtables.Length, CachedSubtables)];
+    private readonly ShapingCache?[] _caches = new ShapingCache?[Math.Min(subtables.Length, CachedSubtables)];
 
     /// <summary>
     /// The cache of subtable <paramref name="index"/> where it is a kind that keeps one, GPOS's pair adjustment and
     /// GSUB's ligatures; null for others.
     /// </summary>
-    public GlyphCache? Cache(int index, bool isPositioning)
+    public ShapingCache? Cache(int index, bool isPositioning)
     {
         if (index >= _caches.Length)
         {
@@ -412,7 +412,7 @@ internal sealed class LayoutLookup(
 
         int type = Types[index];
         bool caches = isPositioning ? type == 2 : type == 4;
-        return caches ? _caches[index] ??= new GlyphCache(3) : null;
+        return caches ? _caches[index] ??= new ShapingCache(3) : null;
     }
 }
 
@@ -421,7 +421,7 @@ internal sealed class LayoutLookup(
 /// over the answer. A cache changes no result, only how often a table is searched. A subtable's has a part for its
 /// coverage and for its first and second class definitions, as hb_ot_layout_mapping_cache_t.
 /// </summary>
-internal sealed class GlyphCache
+internal sealed class ShapingCache
 {
     public const int Coverage = 0;
     public const int FirstClass = 256;
@@ -431,7 +431,7 @@ internal sealed class GlyphCache
 
     private readonly uint[] _entries;
 
-    public GlyphCache(int parts)
+    public ShapingCache(int parts)
     {
         _entries = new uint[parts * 256];
         Array.Fill(_entries, Empty);
@@ -897,7 +897,7 @@ internal sealed class GlyphDefinitions
     // GDEF's accelerator: the last glyphs' properties, in a cache of one part, and the glyphs each mark filtering
     // set may cover.
     private const int PropertiesPart = 0;
-    private readonly GlyphCache _properties = new(1);
+    private readonly ShapingCache _properties = new(1);
     private readonly GlyphDigest[] _markSetDigests;
 
     private GlyphDefinitions(ReadOnlyMemory<byte> table, int axisCount)

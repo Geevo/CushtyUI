@@ -300,8 +300,8 @@ internal static class PositioningLookups
         int class2;
         if (context.Cache is { } cache)
         {
-            class1 = cache.Class(data, GlyphCache.FirstClass, classes1, first);
-            class2 = cache.Class(data, GlyphCache.SecondClass, classes2, second);
+            class1 = cache.Class(data, ShapingCache.FirstClass, classes1, first);
+            class2 = cache.Class(data, ShapingCache.SecondClass, classes2, second);
         }
         else
         {

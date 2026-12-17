@@ -212,7 +212,7 @@ internal ref struct ApplyContext
     public GlyphDefinitions Definitions;
 
     /// <summary>The cache of the subtable being applied, where it keeps one.</summary>
-    public GlyphCache? Cache;
+    public ShapingCache? Cache;
     public LayoutTable? Table;
     public bool IsPositioning;
     public ShapingDirection Direction;
