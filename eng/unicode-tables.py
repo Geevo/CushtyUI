@@ -331,7 +331,99 @@ def scripts_and_categories():
     return listed
 
 
+HANGUL_FIRST = 0xAC00
+HANGUL_COUNT = 11172
+
+
+def unicode_data():
+    """Canonical_Combining_Class and the canonical decompositions of UnicodeData.txt, ranges filled in."""
+    combining = [0] * CODE_POINTS
+    decompositions = {}
+    with open(os.path.join(UCD, "UnicodeData.txt"), encoding="utf-8") as lines:
+        for line in lines:
+            fields = line.split(";")
+            code_point = int(fields[0], 16)
+            combining[code_point] = int(fields[3])
+            mapping = fields[5].strip()
+            if mapping and not mapping.startswith("<"):
+                decompositions[code_point] = tuple(int(part, 16) for part in mapping.split())
+    return combining, decompositions
+
+
+def shaping():
+    """What a shaper asks of a character beyond its script and category, as HarfBuzz's gen-ucd-table.py takes it:
+    the combining class, the mirrored character and the canonical one- and two-character decompositions, Hangul
+    syllables left to arithmetic, with the pairs that compose back (neither excluded nor a non-starter)."""
+    combining, decompositions = unicode_data()
+    syllables = [code_point for code_point in decompositions
+                  if HANGUL_FIRST <= code_point < HANGUL_FIRST + HANGUL_COUNT]
+    for code_point in syllables:
+        del decompositions[code_point]
+    assert all(len(parts) in (1, 2) for parts in decompositions.values())
+    excluded = property_set("DerivedNormalizationProps.txt", "Full_Composition_Exclusion")
+    mirrors = []
+    with open(os.path.join(UCD, "BidiMirroring.txt"), encoding="utf-8") as lines:
+        for line in lines:
+            line = line.split("#")[0].strip()
+            if line:
+                code_point, mirror = [int(field.strip(), 16) for field in line.split(";")]
+                mirrors.append((code_point, mirror))
+    mirrors.sort()
+    decomposed = sorted(decompositions)
+    compositions = sorted(
+        ((parts[0] << 21) | parts[1], code_point) for code_point, parts in decompositions.items()
+        if len(parts) == 2 and code_point not in excluded and combining[code_point] == 0)
+    hex_form = lambda number: f"0x{number:04X}"
+    write("UnicodeTables.Shaping.g.cs", f"""internal static partial class UnicodeTables
+{{
+{table("CombiningClassOf", "byte", "A code point's Canonical_Combining_Class.", combining)}
+    /// <summary>The characters with a Bidi_Mirroring_Glyph, in code point order.</summary>
+    internal static ReadOnlySpan<uint> Mirrored =>
+    [
+{literal([row[0] for row in mirrors], hex_form)}
+    ];
+
+    /// <summary>Each mirrored character's Bidi_Mirroring_Glyph, in the order of <see cref="Mirrored"/>.</summary>
+    internal static ReadOnlySpan<uint> MirrorGlyphs =>
+    [
+{literal([row[1] for row in mirrors], hex_form)}
+    ];
+
+    /// <summary>The characters with a canonical decomposition, Hangul syllables apart, in code point order.</summary>
+    internal static ReadOnlySpan<uint> Decomposed =>
+    [
+{literal(decomposed, hex_form)}
+    ];
+
+    /// <summary>The first character each of <see cref="Decomposed"/> decomposes to.</summary>
+    internal static ReadOnlySpan<uint> DecompositionFirsts =>
+    [
+{literal([decompositions[code_point][0] for code_point in decomposed], hex_form)}
+    ];
+
+    /// <summary>The second character each of <see cref="Decomposed"/> decomposes to, or 0 for one alone.</summary>
+    internal static ReadOnlySpan<uint> DecompositionSeconds =>
+    [
+{literal([(decompositions[code_point] + (0,))[1] for code_point in decomposed], hex_form)}
+    ];
+
+    /// <summary>The pairs that compose, the first character shifted 21 bits over the second, in order.</summary>
+    internal static ReadOnlySpan<ulong> ComposedPairs =>
+    [
+{literal([row[0] for row in compositions], lambda number: f"0x{number:X}")}
+    ];
+
+    /// <summary>What each of <see cref="ComposedPairs"/> composes to.</summary>
+    internal static ReadOnlySpan<uint> Compositions =>
+    [
+{literal([row[1] for row in compositions], hex_form)}
+    ];
+}}
+""")
+
+
 def main():
+    shaping()
     scripts_and_categories()
     line_break()
     word_break()

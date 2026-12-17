@@ -383,6 +383,35 @@ internal sealed class FaceVariations
         return unchecked((ushort)(advance + delta));
     }
 
+    /// <summary>
+    /// HarfBuzz's HVAR::get_advance_delta_unscaled (hb-ot-var-hvar-table.hh, Old MIT License): the advance delta
+    /// at the HarfBuzz coordinates, summed in single floats, a glyph without a map entry its own index; 0 and false
+    /// where there is no HVAR.
+    /// </summary>
+    public bool TryGetHarfBuzzAdvanceDelta(ReadOnlySpan<byte> file, uint glyph, out float delta)
+    {
+        if (!_hvarLoaded)
+        {
+            LoadHvar(file);
+        }
+
+        delta = 0f;
+        if (_hvarStore is null)
+        {
+            return false;
+        }
+
+        int outer = (int)(glyph >> 16);
+        int inner = (int)(glyph & 0xFFFF);
+        if (_hvarMap is not null && _hvarMap.Present)
+        {
+            _hvarMap.Get((int)Math.Min(glyph, int.MaxValue), out outer, out inner);
+        }
+
+        delta = _hvarStore.GetDeltaFloat(file, outer, inner, _harfBuzzCoordinates);
+        return true;
+    }
+
     // TT_Get_Var_Design and TT_Get_MM_Blend select the default instance where no coordinates have been set.
     private FontError SelectDefault(ReadOnlySpan<byte> file)
     {

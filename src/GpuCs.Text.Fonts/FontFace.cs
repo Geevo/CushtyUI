@@ -52,6 +52,7 @@ public sealed class FontFace
         _palettes = data.Palettes;
         _colorGlyphs = data.ColorGlyphs;
         _variations = data.FaceVariations;
+        Directory = data.Directory;
         GlyphCount = data.GlyphCount;
         UnitsPerEm = data.UnitsPerEm;
         XMin = data.XMin;
@@ -146,6 +147,18 @@ public sealed class FontFace
     }
 
     internal ReadOnlySpan<byte> FileSpan => _file.Span;
+
+    internal ReadOnlyMemory<byte> FileMemory => _file;
+
+    internal SfntDirectory? Directory { get; }
+
+    internal CharacterMap[] CharacterMapTables => _maps;
+
+    internal FaceVariations? HarfBuzzVariations =>
+        (FaceFlags & FontFaceFlags.Variation) != 0 ? _variations : null;
+
+    /// <summary>Counts the changes to the face's variation coordinates, for what caches results at them.</summary>
+    internal int VariationSerial { get; private set; }
 
     internal ColorPaletteTable? ColorPalettes => _palettes;
 
@@ -305,6 +318,8 @@ public sealed class FontFace
         {
             return error;
         }
+
+        VariationSerial++;
 
         if (variable)
         {
@@ -604,6 +619,7 @@ public sealed class FontFace
         }
 
         SfntDirectory directory = found;
+        data.Directory = directory;
         uint format = directory.FormatTag;
         bool trueType = format is SfntTag.TrueType or SfntTag.TrueTypeWindows31 or SfntTag.AppleTrueType
             or SfntTag.AppleKeyboard or SfntTag.AppleLastResort;
@@ -1108,6 +1124,7 @@ public sealed class FontFace
     // What opening a face finds, gathered before the face is made.
     private struct FaceData
     {
+        public SfntDirectory? Directory;
         public GlyphLocations Locations;
         public MetricsTable Metrics;
         public CharacterMap[] Maps;

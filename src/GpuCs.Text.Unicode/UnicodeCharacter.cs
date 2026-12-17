@@ -17,6 +17,16 @@ public static class UnicodeCharacter
     /// <summary>Zzzz: unassigned, private use and other code points of no script.</summary>
     public const uint ScriptUnknown = 0x5A7A7A7A;
 
+    private const uint HangulFirst = 0xAC00;
+    private const uint LeadingFirst = 0x1100;
+    private const uint VowelFirst = 0x1161;
+    private const uint TrailingFirst = 0x11A7;
+    private const uint LeadingCount = 19;
+    private const uint VowelCount = 21;
+    private const uint TrailingCount = 28;
+    private const uint VowelTrailingCount = VowelCount * TrailingCount;
+    private const uint HangulCount = LeadingCount * VowelTrailingCount;
+
     /// <summary>The version of the Unicode Character Database the tables were written from.</summary>
     public static string Version => UnicodeTables.Version;
 
@@ -33,5 +43,103 @@ public static class UnicodeCharacter
     public static UnicodeCategory Category(uint codePoint)
     {
         return UnicodeTables.Category(codePoint);
+    }
+
+    /// <summary>A code point's Canonical_Combining_Class, 0 for a starter.</summary>
+    public static byte CombiningClass(uint codePoint)
+    {
+        return UnicodeTables.CombiningClassOf(codePoint);
+    }
+
+    /// <summary>The character's Bidi_Mirroring_Glyph, or the character itself where it has none.</summary>
+    public static uint Mirror(uint codePoint)
+    {
+        int found = UnicodeTables.Mirrored.BinarySearch(codePoint);
+        return found >= 0 ? UnicodeTables.MirrorGlyphs[found] : codePoint;
+    }
+
+    /// <summary>Whether a code point is Extended_Pictographic, as emoji sequences are told by.</summary>
+    public static bool IsExtendedPictographic(uint codePoint)
+    {
+        return (UnicodeTables.WordBreakData(codePoint) & UnicodeTables.WordBreakPictographic) != 0;
+    }
+
+    /// <summary>
+    /// One step of a character's canonical decomposition: to <paramref name="first"/> and <paramref name="second"/>,
+    /// or to <paramref name="first"/> alone with a <paramref name="second"/> of 0. False, with the character in
+    /// <paramref name="first"/>, where it has none. A Hangul syllable decomposes by arithmetic, as LV,T or L,V.
+    /// </summary>
+    public static bool TryDecompose(uint codePoint, out uint first, out uint second)
+    {
+        first = codePoint;
+        second = 0;
+        uint syllable = codePoint - HangulFirst;
+        if (syllable < HangulCount)
+        {
+            if (syllable % TrailingCount != 0)
+            {
+                first = HangulFirst + (syllable / TrailingCount * TrailingCount);
+                second = TrailingFirst + (syllable % TrailingCount);
+            }
+            else
+            {
+                first = LeadingFirst + (syllable / VowelTrailingCount);
+                second = VowelFirst + (syllable % VowelTrailingCount / TrailingCount);
+            }
+
+            return true;
+        }
+
+        int found = UnicodeTables.Decomposed.BinarySearch(codePoint);
+        if (found < 0)
+        {
+            return false;
+        }
+
+        first = UnicodeTables.DecompositionFirsts[found];
+        second = UnicodeTables.DecompositionSeconds[found];
+        return true;
+    }
+
+    /// <summary>
+    /// The primary composite of two characters, Hangul by arithmetic, or false where they don't compose.
+    /// </summary>
+    public static bool TryCompose(uint first, uint second, out uint composed)
+    {
+        composed = 0;
+        if (first == 0 || second == 0)
+        {
+            return false;
+        }
+
+        bool trailingAfterSyllable = first - HangulFirst < HangulCount
+            && second - TrailingFirst - 1 < TrailingCount - 1
+            && (first - HangulFirst) % TrailingCount == 0;
+        if (trailingAfterSyllable)
+        {
+            composed = first + (second - TrailingFirst);
+            return true;
+        }
+
+        if (first - LeadingFirst < LeadingCount && second - VowelFirst < VowelCount)
+        {
+            composed = HangulFirst + ((first - LeadingFirst) * VowelTrailingCount)
+                + ((second - VowelFirst) * TrailingCount);
+            return true;
+        }
+
+        if (first >= 0x200000 || second >= 0x200000)
+        {
+            return false;
+        }
+
+        int found = UnicodeTables.ComposedPairs.BinarySearch(((ulong)first << 21) | second);
+        if (found < 0)
+        {
+            return false;
+        }
+
+        composed = UnicodeTables.Compositions[found];
+        return true;
     }
 }
