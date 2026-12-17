@@ -350,6 +350,22 @@ internal ref struct WebpLosslessDecoder
                 }
             }
 
+            if (!rgba.IsEmpty && (seen & (1 << PaletteTransform)) == 0)
+            {
+                // No palette: a pixel is as big coded as in RGBA, so the image is decoded in the RGBA bytes
+                // themselves, its transforms undone there and its channels put in order in place.
+                Span<uint> inPixels = MemoryMarshal.Cast<byte, uint>(rgba)[..(width * height)];
+                ReadPixels(inPixels, width, codeStart, groupMap, groupMapLength, groupBits, groupMapWidth, cacheBits);
+                for (int index = transformCount - 1; index >= 0; index--)
+                {
+                    UndoInPlace(transforms[index], inPixels, height);
+                }
+
+                BmpDecoder.ReadBgra32(
+                    rgba, rgba, width, height, width * 4, topDown: true, forceOpaque: opaque, alphaIfUsed: false);
+                return null;
+            }
+
             pixels = ReadPixels(
                 codedWidth, height, codeStart, groupMap, groupMapLength, groupBits, groupMapWidth, cacheBits);
             for (int index = transformCount - 1; index >= 0; index--)
@@ -404,43 +420,51 @@ internal ref struct WebpLosslessDecoder
         uint[] pixels = ArrayPool<uint>.Shared.Rent(total);
         try
         {
-            Span<uint> cache = _arena.Cache.AsSpan(0, cacheBits > 0 ? 1 << cacheBits : 0);
-            cache.Clear();
-            var colours = new ColourCache(cache, 32 - cacheBits);
-            Span<uint> decoded = pixels.AsSpan(0, total);
-            if (groupMapLength == 0)
-            {
-                ReadRun(decoded, 0, total, codeStart, width, ref colours);
-                return pixels;
-            }
-
-            // A run of pixels to each block's end in its row, with the block's group of codes. A copy can take a
-            // run past its end, and the next run starts where it stopped.
-            int groupMask = (1 << groupBits) - 1;
-            int position = 0;
-            int x = 0;
-            int y = 0;
-            while (position < total)
-            {
-                int group = codeStart
-                    + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)] * CodesInAGroup);
-                int end = Math.Min(total, position + Math.Min(width, (x | groupMask) + 1) - x);
-                int next = ReadRun(decoded, position, end, group, width, ref colours);
-                x += next - position;
-                position = next;
-                while (x >= width)
-                {
-                    x -= width;
-                    y++;
-                }
-            }
-
+            ReadPixels(
+                pixels.AsSpan(0, total), width, codeStart, groupMap, groupMapLength, groupBits, groupMapWidth,
+                cacheBits);
             return pixels;
         }
         catch
         {
             ArrayPool<uint>.Shared.Return(pixels);
             throw;
+        }
+    }
+
+    private void ReadPixels(
+        Span<uint> decoded, int width, int codeStart, uint[]? groupMap, int groupMapLength, int groupBits,
+        int groupMapWidth, int cacheBits)
+    {
+        int total = decoded.Length;
+        Span<uint> cache = _arena.Cache.AsSpan(0, cacheBits > 0 ? 1 << cacheBits : 0);
+        cache.Clear();
+        var colours = new ColourCache(cache, 32 - cacheBits);
+        if (groupMapLength == 0)
+        {
+            ReadRun(decoded, 0, total, codeStart, width, ref colours);
+            return;
+        }
+
+        // A run of pixels to each block's end in its row, with the block's group of codes. A copy can take a
+        // run past its end, and the next run starts where it stopped.
+        int groupMask = (1 << groupBits) - 1;
+        int position = 0;
+        int x = 0;
+        int y = 0;
+        while (position < total)
+        {
+            int group = codeStart
+                + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)] * CodesInAGroup);
+            int end = Math.Min(total, position + Math.Min(width, (x | groupMask) + 1) - x);
+            int next = ReadRun(decoded, position, end, group, width, ref colours);
+            x += next - position;
+            position = next;
+            while (x >= width)
+            {
+                x -= width;
+                y++;
+            }
         }
     }
 
@@ -934,31 +958,38 @@ internal ref struct WebpLosslessDecoder
 
     private static uint[] Undo(Transform transform, uint[] pixels, int height)
     {
-        int total = transform.Width * height;
+        if (transform.Kind != PaletteTransform)
+        {
+            UndoInPlace(transform, pixels.AsSpan(0, transform.Width * height), height);
+            return pixels;
+        }
+
+        uint[] expanded = UndoPalette(transform, pixels, height);
+        ArrayPool<uint>.Shared.Return(pixels);
+        return expanded;
+    }
+
+    // A transform other than the palette, which leaves each pixel where it is.
+    private static void UndoInPlace(Transform transform, Span<uint> pixels, int height)
+    {
         switch (transform.Kind)
         {
             case PredictorTransform:
                 UndoPredictor(transform, pixels, height);
-                return pixels;
+                break;
 
             case ColourTransform:
                 UndoColourTransform(transform, pixels, height);
-                return pixels;
-
-            case SubtractGreenTransform:
-                UndoSubtractGreen(pixels, total);
-                return pixels;
+                break;
 
             default:
-                uint[] expanded = UndoPalette(transform, pixels, height);
-                ArrayPool<uint>.Shared.Return(pixels);
-                return expanded;
+                UndoSubtractGreen(pixels);
+                break;
         }
     }
 
-    private static void UndoSubtractGreen(uint[] pixels, int total)
+    private static void UndoSubtractGreen(Span<uint> px)
     {
-        Span<uint> px = pixels.AsSpan(0, total);
         int index = 0;
         if (Ssse3.IsSupported)
         {
@@ -986,7 +1017,7 @@ internal ref struct WebpLosslessDecoder
 
     // Each pixel was sent as its difference from a prediction made from the pixels to its left and above, by
     // one of fourteen rules chosen block by block.
-    private static void UndoPredictor(Transform transform, uint[] pixels, int height)
+    private static void UndoPredictor(Transform transform, Span<uint> pixels, int height)
     {
         const uint OpaqueBlack = 0xFF000000;
         int width = transform.Width;
@@ -994,7 +1025,7 @@ internal ref struct WebpLosslessDecoder
         int blockSize = 1 << bits;
         int blocksAcross = Subsampled(width, bits);
         uint[] data = transform.Data!;
-        Span<uint> px = pixels.AsSpan(0, width * height);
+        Span<uint> px = pixels[..(width * height)];
 
         // The first row: the first pixel from opaque black, the rest from the pixel to the left.
         px[0] = AddPixels(px[0], OpaqueBlack);
@@ -1334,13 +1365,13 @@ internal ref struct WebpLosslessDecoder
     }
 
     // Red had a multiple of green taken from it, and blue multiples of green and of red, block by block.
-    private static void UndoColourTransform(Transform transform, uint[] pixels, int height)
+    private static void UndoColourTransform(Transform transform, Span<uint> pixels, int height)
     {
         int width = transform.Width;
         int bits = transform.Bits;
         int blockSize = 1 << bits;
         int blocksAcross = Subsampled(width, bits);
-        Span<uint> px = pixels.AsSpan(0, width * height);
+        Span<uint> px = pixels[..(width * height)];
         uint[] data = transform.Data!;
         for (int y = 0; y < height; y++)
         {
