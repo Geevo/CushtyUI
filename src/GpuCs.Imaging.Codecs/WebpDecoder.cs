@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -199,9 +198,9 @@ internal static class WebpDecoder
         int reserved = chunk[0] >> 6;
         ReadOnlySpan<byte> stored = chunk[1..];
         int count = width * height;
+        Span<uint> rgbaPixels = MemoryMarshal.Cast<byte, uint>(rgba.AsSpan(0, count * 4));
         if (filter == 0)
         {
-            ref byte rgbaRef = ref MemoryMarshal.GetArrayDataReference(rgba);
             if (method == Raw && reserved == 0)
             {
                 if (stored.Length < count)
@@ -209,12 +208,7 @@ internal static class WebpDecoder
                     throw new InvalidDataException("The WebP image's alpha plane is cut short.");
                 }
 
-                ref byte srcRef = ref MemoryMarshal.GetReference(stored);
-                for (int index = 0; index < count; index++)
-                {
-                    Unsafe.Add(ref rgbaRef, (index * 4) + 3) = Unsafe.Add(ref srcRef, index);
-                }
-
+                SetAlpha(rgbaPixels, stored[..count]);
                 return;
             }
 
@@ -223,10 +217,12 @@ internal static class WebpDecoder
                 uint[] pixels = WebpLosslessDecoder.DecodeHeaderlessRented(stored, width, height);
                 try
                 {
-                    ref uint src = ref MemoryMarshal.GetArrayDataReference(pixels);
-                    for (int index = 0; index < count; index++)
+                    // The alpha is the green of each pixel.
+                    ReadOnlySpan<uint> green = pixels.AsSpan(0, count);
+                    for (int index = 0; index < rgbaPixels.Length; index++)
                     {
-                        Unsafe.Add(ref rgbaRef, (index * 4) + 3) = (byte)(Unsafe.Add(ref src, index) >> 8);
+                        uint alpha = (green[index] >> 8) & 0xFF;
+                        rgbaPixels[index] = (rgbaPixels[index] & 0x00FFFFFFu) | (alpha << 24);
                     }
                 }
                 finally
@@ -256,11 +252,10 @@ internal static class WebpDecoder
                 uint[] pixels = WebpLosslessDecoder.DecodeHeaderlessRented(stored, width, height);
                 try
                 {
-                    ref uint src = ref MemoryMarshal.GetArrayDataReference(pixels);
-                    ref byte dst = ref MemoryMarshal.GetReference(values);
-                    for (int index = 0; index < count; index++)
+                    ReadOnlySpan<uint> green = pixels.AsSpan(0, count);
+                    for (int index = 0; index < values.Length; index++)
                     {
-                        Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) >> 8);
+                        values[index] = (byte)(green[index] >> 8);
                     }
                 }
                 finally
@@ -274,16 +269,20 @@ internal static class WebpDecoder
             }
 
             Unfilter(values, width, height, filter);
-            ref byte alphaRef = ref MemoryMarshal.GetReference(values);
-            ref byte rgbaRef = ref MemoryMarshal.GetArrayDataReference(rgba);
-            for (int index = 0; index < count; index++)
-            {
-                Unsafe.Add(ref rgbaRef, (index * 4) + 3) = Unsafe.Add(ref alphaRef, index);
-            }
+            SetAlpha(rgbaPixels, values);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
+
+    // Each value as the fourth byte of its pixel.
+    private static void SetAlpha(Span<uint> rgbaPixels, ReadOnlySpan<byte> alpha)
+    {
+        for (int index = 0; index < rgbaPixels.Length; index++)
+        {
+            rgbaPixels[index] = (rgbaPixels[index] & 0x00FFFFFFu) | ((uint)alpha[index] << 24);
         }
     }
 
@@ -317,21 +316,14 @@ internal static class WebpDecoder
             ReadOnlySpan<byte> above = values.Slice((y - 1) * width, width);
             if (filter == Vertical)
             {
-                int x = 0;
-                if (Sse2.IsSupported)
+                Span<Vector128<byte>> rowVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(row);
+                ReadOnlySpan<Vector128<byte>> aboveVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(above);
+                for (int vector = 0; vector < rowVectors.Length; vector++)
                 {
-                    ref byte dst = ref MemoryMarshal.GetReference(row);
-                    ref byte src = ref MemoryMarshal.GetReference(above);
-                    int limit = width - 15;
-                    for (; x < limit; x += 16)
-                    {
-                        Sse2.Add(
-                            Vector128.LoadUnsafe(ref dst, (nuint)x),
-                            Vector128.LoadUnsafe(ref src, (nuint)x)).StoreUnsafe(ref dst, (nuint)x);
-                    }
+                    rowVectors[vector] += aboveVectors[vector];
                 }
 
-                for (; x < width; x++)
+                for (int x = rowVectors.Length * Vector128<byte>.Count; x < width; x++)
                 {
                     row[x] = (byte)(above[x] + row[x]);
                 }
@@ -413,31 +405,27 @@ internal static class WebpDecoder
         const uint Round2 = 0x00020002;
         const uint Round8 = 0x00080008;
         int lastPair = (width - 1) >> 1;
-        ref byte tbIn = ref MemoryMarshal.GetReference(topBlue);
-        ref byte trIn = ref MemoryMarshal.GetReference(topRed);
-        ref byte bbIn = ref MemoryMarshal.GetReference(bottomBlue);
-        ref byte brIn = ref MemoryMarshal.GetReference(bottomRed);
-        ref byte tbOut = ref MemoryMarshal.GetReference(topBlueOut);
-        ref byte trOut = ref MemoryMarshal.GetReference(topRedOut);
-        ref byte bbOut = ref MemoryMarshal.GetReference(bottomBlueOut);
-        ref byte brOut = ref MemoryMarshal.GetReference(bottomRedOut);
+        topBlueOut = topBlueOut[..width];
+        topRedOut = topRedOut[..width];
+        bottomBlueOut = bottomBlueOut[..width];
+        bottomRedOut = bottomRedOut[..width];
 
-        uint topLeft = Pack(tbIn, trIn);
-        uint left = Pack(bbIn, brIn);
+        uint topLeft = Pack(topBlue[0], topRed[0]);
+        uint left = Pack(bottomBlue[0], bottomRed[0]);
         uint c0 = ((3 * topLeft) + left + Round2) >> 2;
-        tbOut = (byte)c0;
-        trOut = (byte)(c0 >> 16);
+        topBlueOut[0] = (byte)c0;
+        topRedOut[0] = (byte)(c0 >> 16);
         if (two)
         {
             uint b0 = ((3 * left) + topLeft + Round2) >> 2;
-            bbOut = (byte)b0;
-            brOut = (byte)(b0 >> 16);
+            bottomBlueOut[0] = (byte)b0;
+            bottomRedOut[0] = (byte)(b0 >> 16);
         }
 
         for (int x = 1; x <= lastPair; x++)
         {
-            uint top = Pack(Unsafe.Add(ref tbIn, x), Unsafe.Add(ref trIn, x));
-            uint current = Pack(Unsafe.Add(ref bbIn, x), Unsafe.Add(ref brIn, x));
+            uint top = Pack(topBlue[x], topRed[x]);
+            uint current = Pack(bottomBlue[x], bottomRed[x]);
             uint sum = topLeft + top + left + current + Round8;
             uint diagonal12 = (sum + (2 * (top + left))) >> 3;
             uint diagonal03 = (sum + (2 * (topLeft + current))) >> 3;
@@ -446,19 +434,19 @@ internal static class WebpDecoder
 
             uint tOdd = (diagonal12 + topLeft) >> 1;
             uint tEven = (diagonal03 + top) >> 1;
-            Unsafe.Add(ref tbOut, odd) = (byte)tOdd;
-            Unsafe.Add(ref trOut, odd) = (byte)(tOdd >> 16);
-            Unsafe.Add(ref tbOut, even) = (byte)tEven;
-            Unsafe.Add(ref trOut, even) = (byte)(tEven >> 16);
+            topBlueOut[odd] = (byte)tOdd;
+            topRedOut[odd] = (byte)(tOdd >> 16);
+            topBlueOut[even] = (byte)tEven;
+            topRedOut[even] = (byte)(tEven >> 16);
 
             if (two)
             {
                 uint bOdd = (diagonal03 + left) >> 1;
                 uint bEven = (diagonal12 + current) >> 1;
-                Unsafe.Add(ref bbOut, odd) = (byte)bOdd;
-                Unsafe.Add(ref brOut, odd) = (byte)(bOdd >> 16);
-                Unsafe.Add(ref bbOut, even) = (byte)bEven;
-                Unsafe.Add(ref brOut, even) = (byte)(bEven >> 16);
+                bottomBlueOut[odd] = (byte)bOdd;
+                bottomRedOut[odd] = (byte)(bOdd >> 16);
+                bottomBlueOut[even] = (byte)bEven;
+                bottomRedOut[even] = (byte)(bEven >> 16);
             }
 
             topLeft = top;
@@ -468,13 +456,13 @@ internal static class WebpDecoder
         if ((width & 1) == 0)
         {
             uint tLast = ((3 * topLeft) + left + Round2) >> 2;
-            Unsafe.Add(ref tbOut, width - 1) = (byte)tLast;
-            Unsafe.Add(ref trOut, width - 1) = (byte)(tLast >> 16);
+            topBlueOut[width - 1] = (byte)tLast;
+            topRedOut[width - 1] = (byte)(tLast >> 16);
             if (two)
             {
                 uint bLast = ((3 * left) + topLeft + Round2) >> 2;
-                Unsafe.Add(ref bbOut, width - 1) = (byte)bLast;
-                Unsafe.Add(ref brOut, width - 1) = (byte)(bLast >> 16);
+                bottomBlueOut[width - 1] = (byte)bLast;
+                bottomRedOut[width - 1] = (byte)(bLast >> 16);
             }
         }
 
@@ -507,28 +495,20 @@ internal static class WebpDecoder
             Vector128<ushort> kBlueTermOffset = Vector128.Create((ushort)16384);
             Vector128<byte> opaque = Vector128.Create((byte)255);
 
-            ref byte yRef = ref MemoryMarshal.GetReference(luma);
-            ref byte uRef = ref MemoryMarshal.GetReference(blue);
-            ref byte vRef = ref MemoryMarshal.GetReference(red);
-            ref byte outRef = ref MemoryMarshal.GetReference(destination);
-            int limit = width - 7;
-            for (; x < limit; x += 8)
+            // Eight pixels a step: eight bytes of each plane in, two vectors of RGBA out.
+            int groups = width / 8;
+            ReadOnlySpan<ulong> lumaGroups = MemoryMarshal.Cast<byte, ulong>(luma[..width])[..groups];
+            ReadOnlySpan<ulong> blueGroups = MemoryMarshal.Cast<byte, ulong>(blue[..width]);
+            ReadOnlySpan<ulong> redGroups = MemoryMarshal.Cast<byte, ulong>(red[..width]);
+            Span<Vector128<byte>> outVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(destination[..(width * 4)]);
+            for (int group = 0; group < lumaGroups.Length; group++)
             {
                 Vector128<ushort> y16 = Sse2.ShiftLeftLogical(
-                    Sse2.UnpackLow(
-                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref yRef, x))).AsByte(),
-                        zero).AsUInt16(),
-                    8);
+                    Sse2.UnpackLow(Vector128.CreateScalar(lumaGroups[group]).AsByte(), zero).AsUInt16(), 8);
                 Vector128<ushort> u16 = Sse2.ShiftLeftLogical(
-                    Sse2.UnpackLow(
-                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref uRef, x))).AsByte(),
-                        zero).AsUInt16(),
-                    8);
+                    Sse2.UnpackLow(Vector128.CreateScalar(blueGroups[group]).AsByte(), zero).AsUInt16(), 8);
                 Vector128<ushort> v16 = Sse2.ShiftLeftLogical(
-                    Sse2.UnpackLow(
-                        Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref vRef, x))).AsByte(),
-                        zero).AsUInt16(),
-                    8);
+                    Sse2.UnpackLow(Vector128.CreateScalar(redGroups[group]).AsByte(), zero).AsUInt16(), 8);
 
                 Vector128<short> scaled = Sse2.MultiplyHigh(y16, kY).AsInt16();
                 Vector128<short> rTerm = Sse2.MultiplyHigh(v16, kRV).AsInt16();
@@ -552,9 +532,11 @@ internal static class WebpDecoder
 
                 Vector128<byte> rg = Sse2.UnpackLow(r8, g8);
                 Vector128<byte> ba = Sse2.UnpackLow(b8, opaque);
-                Sse2.UnpackLow(rg.AsInt16(), ba.AsInt16()).AsByte().StoreUnsafe(ref outRef, (nuint)(x * 4));
-                Sse2.UnpackHigh(rg.AsInt16(), ba.AsInt16()).AsByte().StoreUnsafe(ref outRef, (nuint)((x * 4) + 16));
+                outVectors[group * 2] = Sse2.UnpackLow(rg.AsInt16(), ba.AsInt16()).AsByte();
+                outVectors[(group * 2) + 1] = Sse2.UnpackHigh(rg.AsInt16(), ba.AsInt16()).AsByte();
             }
+
+            x = groups * 8;
         }
 
         for (; x < width; x++)

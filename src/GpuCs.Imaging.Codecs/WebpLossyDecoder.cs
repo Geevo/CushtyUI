@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -279,9 +278,8 @@ internal ref struct WebpLossyDecoder
     {
         if (reader.Position <= reader.End - 4)
         {
-            uint raw = Unsafe.ReadUnaligned<uint>(
-                ref Unsafe.Add(ref MemoryMarshal.GetReference(_data), reader.Position));
-            reader.Value = (reader.Value << 32) | BinaryPrimitives.ReverseEndianness(raw);
+            uint raw = BinaryPrimitives.ReadUInt32BigEndian(_data.Slice(reader.Position, sizeof(uint)));
+            reader.Value = (reader.Value << 32) | raw;
             reader.Bits += 32;
             reader.Position += 4;
             return;
@@ -486,10 +484,9 @@ internal ref struct WebpLossyDecoder
         int pos = _header.Position;
         int end = _header.End;
         bool pastEnd = _header.PastEnd;
-        ref byte dataRef = ref MemoryMarshal.GetReference(_data);
-        ref byte probsRef = ref MemoryMarshal.GetArrayDataReference(_probabilities);
+        ReadOnlySpan<byte> data = _data;
+        Span<byte> probabilities = _probabilities;
         ReadOnlySpan<byte> updates = Vp8Tables.CoefficientUpdateProbabilities;
-        ref byte updRef = ref MemoryMarshal.GetReference(updates);
 
         for (int index = 0; index < _probabilities.Length; index++)
         {
@@ -497,14 +494,13 @@ internal ref struct WebpLossyDecoder
             {
                 if (pos <= end - 4)
                 {
-                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
-                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    val = (val << 32) | BinaryPrimitives.ReadUInt32BigEndian(data.Slice(pos, sizeof(uint)));
                     bits += 32;
                     pos += 4;
                 }
                 else if (pos < end)
                 {
-                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    val = (val << 8) | data[pos++];
                     bits += 8;
                 }
                 else if (!pastEnd)
@@ -519,7 +515,7 @@ internal ref struct WebpLossyDecoder
                 }
             }
 
-            uint split = (range * Unsafe.Add(ref updRef, index)) >> 8;
+            uint split = (range * updates[index]) >> 8;
             uint v = (uint)(val >> bits);
             if (v > split)
             {
@@ -536,14 +532,13 @@ internal ref struct WebpLossyDecoder
                     {
                         if (pos <= end - 4)
                         {
-                            val = (val << 32) | BinaryPrimitives.ReverseEndianness(
-                                Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                            val = (val << 32) | BinaryPrimitives.ReadUInt32BigEndian(data.Slice(pos, sizeof(uint)));
                             bits += 32;
                             pos += 4;
                         }
                         else if (pos < end)
                         {
-                            val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                            val = (val << 8) | data[pos++];
                             bits += 8;
                         }
                         else if (!pastEnd)
@@ -576,7 +571,7 @@ internal ref struct WebpLossyDecoder
                     bits -= bShift;
                 }
 
-                Unsafe.Add(ref probsRef, index) = (byte)prob;
+                probabilities[index] = (byte)prob;
             }
             else
             {
@@ -785,23 +780,9 @@ internal ref struct WebpLossyDecoder
 
     private readonly void CopyOut(byte[] plane, int offset, int planeStride, int start, int size)
     {
-        ref byte src = ref MemoryMarshal.GetArrayDataReference(_work);
-        ref byte dst = ref MemoryMarshal.GetArrayDataReference(plane);
-        if (size == 16)
+        for (int row = 0; row < size; row++)
         {
-            for (int row = 0; row < 16; row++)
-            {
-                Vector128.LoadUnsafe(ref src, (nuint)(start + (row * Stride)))
-                    .StoreUnsafe(ref dst, (nuint)(offset + (row * planeStride)));
-            }
-
-            return;
-        }
-
-        for (int row = 0; row < 8; row++)
-        {
-            ulong eight = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref src, start + (row * Stride)));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (row * planeStride)), eight);
+            _work.AsSpan(start + (row * Stride), size).CopyTo(plane.AsSpan(offset + (row * planeStride), size));
         }
     }
 
@@ -871,9 +852,8 @@ internal ref struct WebpLossyDecoder
         int end = tokens.End;
         bool pastEnd = tokens.PastEnd;
 
-        ref byte dataRef = ref MemoryMarshal.GetReference(_data);
-        ref byte probs = ref MemoryMarshal.GetArrayDataReference(_probabilities);
-        ref short blk = ref MemoryMarshal.GetReference(block);
+        ReadOnlySpan<byte> data = _data;
+        ReadOnlySpan<byte> probs = _probabilities;
         ReadOnlySpan<byte> bandOf = BandOf;
         ReadOnlySpan<byte> zigzag = Zigzag;
 
@@ -887,14 +867,13 @@ internal ref struct WebpLossyDecoder
             {
                 if (pos <= end - 4)
                 {
-                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
-                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    val = (val << 32) | BinaryPrimitives.ReadUInt32BigEndian(data.Slice(pos, sizeof(uint)));
                     bits += 32;
                     pos += 4;
                 }
                 else if (pos < end)
                 {
-                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    val = (val << 8) | data[pos++];
                     bits += 8;
                 }
                 else if (!pastEnd)
@@ -909,7 +888,7 @@ internal ref struct WebpLossyDecoder
                 }
             }
 
-            uint split = (range * Unsafe.Add(ref probs, nodes)) >> 8;
+            uint split = (range * probs[nodes]) >> 8;
             uint v = (uint)(val >> bits);
             if (v <= split)
             {
@@ -938,14 +917,13 @@ internal ref struct WebpLossyDecoder
                 {
                     if (pos <= end - 4)
                     {
-                        val = (val << 32) | BinaryPrimitives.ReverseEndianness(
-                            Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                        val = (val << 32) | BinaryPrimitives.ReadUInt32BigEndian(data.Slice(pos, sizeof(uint)));
                         bits += 32;
                         pos += 4;
                     }
                     else if (pos < end)
                     {
-                        val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                        val = (val << 8) | data[pos++];
                         bits += 8;
                     }
                     else if (!pastEnd)
@@ -960,7 +938,7 @@ internal ref struct WebpLossyDecoder
                     }
                 }
 
-                uint zSplit = (range * Unsafe.Add(ref probs, nodes + 1)) >> 8;
+                uint zSplit = (range * probs[nodes + 1]) >> 8;
                 uint zv = (uint)(val >> bits);
                 if (zv > zSplit)
                 {
@@ -996,14 +974,13 @@ internal ref struct WebpLossyDecoder
             {
                 if (pos <= end - 4)
                 {
-                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
-                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    val = (val << 32) | BinaryPrimitives.ReadUInt32BigEndian(data.Slice(pos, sizeof(uint)));
                     bits += 32;
                     pos += 4;
                 }
                 else if (pos < end)
                 {
-                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    val = (val << 8) | data[pos++];
                     bits += 8;
                 }
                 else if (!pastEnd)
@@ -1018,7 +995,7 @@ internal ref struct WebpLossyDecoder
                 }
             }
 
-            uint mSplit = (range * Unsafe.Add(ref probs, nodes + 2)) >> 8;
+            uint mSplit = (range * probs[nodes + 2]) >> 8;
             uint mv = (uint)(val >> bits);
             int value;
             if (mv <= mSplit)
@@ -1056,14 +1033,13 @@ internal ref struct WebpLossyDecoder
             {
                 if (pos <= end - 4)
                 {
-                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
-                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    val = (val << 32) | BinaryPrimitives.ReadUInt32BigEndian(data.Slice(pos, sizeof(uint)));
                     bits += 32;
                     pos += 4;
                 }
                 else if (pos < end)
                 {
-                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    val = (val << 8) | data[pos++];
                     bits += 8;
                 }
                 else if (!pastEnd)
@@ -1085,7 +1061,7 @@ internal ref struct WebpLossyDecoder
             bits -= 1;
             range = (range + (uint)sMask) | 1;
             int signedValue = (value ^ sMask) - sMask;
-            Unsafe.Add(ref blk, zigzag[position]) = (short)(signedValue * (position > 0 ? acStep : dcStep));
+            block[zigzag[position]] = (short)(signedValue * (position > 0 ? acStep : dcStep));
         }
 
         tokens.Value = val;
@@ -1287,23 +1263,18 @@ internal ref struct WebpLossyDecoder
         // The last columns of the macroblock to the left become this one's left edge, the corner above included.
         if (blockX > 0)
         {
-            ref byte workRef = ref MemoryMarshal.GetReference(work);
             for (int row = -1; row < 16; row++)
             {
                 int rowBase = LumaStart + (row * Stride);
-                uint edge = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref workRef, rowBase + 12));
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, rowBase - 4), edge);
+                work.Slice(rowBase + 12, 4).CopyTo(work.Slice(rowBase - 4, 4));
             }
 
             for (int row = -1; row < 8; row++)
             {
                 int blueBase = BlueStart + (row * Stride);
-                uint blueEdge = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref workRef, blueBase + 4));
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, blueBase - 4), blueEdge);
-
+                work.Slice(blueBase + 4, 4).CopyTo(work.Slice(blueBase - 4, 4));
                 int redBase = RedStart + (row * Stride);
-                uint redEdge = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref workRef, redBase + 4));
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, redBase - 4), redEdge);
+                work.Slice(redBase + 4, 4).CopyTo(work.Slice(redBase - 4, 4));
             }
         }
 
@@ -1458,36 +1429,34 @@ internal ref struct WebpLossyDecoder
     {
         if (Sse2.IsSupported && size >= 8)
         {
-            ref byte workRef = ref MemoryMarshal.GetReference(work);
             Vector128<byte> zero = Vector128<byte>.Zero;
-            Vector128<short> corner = Vector128.Create((short)Unsafe.Add(ref workRef, start - Stride - 1));
+            Vector128<short> corner = Vector128.Create((short)work[start - Stride - 1]);
             if (size == 16)
             {
-                Vector128<byte> top = Vector128.LoadUnsafe(ref workRef, (nuint)(start - Stride));
+                Vector128<byte> top = Load16(work, start - Stride);
                 Vector128<short> topLo = Sse2.Subtract(Sse2.UnpackLow(top, zero).AsInt16(), corner);
                 Vector128<short> topHi = Sse2.Subtract(Sse2.UnpackHigh(top, zero).AsInt16(), corner);
                 for (int row = 0; row < 16; row++)
                 {
                     int rowStart = start + (row * Stride);
-                    Vector128<short> left = Vector128.Create((short)Unsafe.Add(ref workRef, rowStart - 1));
+                    Vector128<short> left = Vector128.Create((short)work[rowStart - 1]);
                     Vector128<byte> packed = Sse2.PackUnsignedSaturate(
                         Sse2.Add(topLo, left), Sse2.Add(topHi, left));
-                    packed.StoreUnsafe(ref workRef, (nuint)rowStart);
+                    packed.CopyTo(work.Slice(rowStart, Vector128<byte>.Count));
                 }
 
                 return;
             }
 
-            Vector128<byte> top8 = Vector128.CreateScalar(
-                Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref workRef, start - Stride))).AsByte();
+            Vector128<byte> top8 = Load8(work, start - Stride);
             Vector128<short> topDiff = Sse2.Subtract(Sse2.UnpackLow(top8, zero).AsInt16(), corner);
             for (int row = 0; row < 8; row++)
             {
                 int rowStart = start + (row * Stride);
-                Vector128<short> left = Vector128.Create((short)Unsafe.Add(ref workRef, rowStart - 1));
+                Vector128<short> left = Vector128.Create((short)work[rowStart - 1]);
                 Vector128<ulong> packed = Sse2.PackUnsignedSaturate(Sse2.Add(topDiff, left), Vector128<short>.Zero)
                     .AsUInt64();
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, rowStart), packed.ToScalar());
+                BinaryPrimitives.WriteUInt64LittleEndian(work.Slice(rowStart, sizeof(ulong)), packed.ToScalar());
             }
 
             return;
@@ -1680,42 +1649,40 @@ internal ref struct WebpLossyDecoder
 
     private static void AddFullTransform(ReadOnlySpan<short> block, Span<byte> work, int start)
     {
-        ref short blk = ref MemoryMarshal.GetReference(block);
-        ref byte dst = ref MemoryMarshal.GetReference(work);
+        block = block[..16];
         Span<int> columns = stackalloc int[16];
-        ref int col = ref MemoryMarshal.GetReference(columns);
         for (int index = 0; index < 4; index++)
         {
-            int b0 = Unsafe.Add(ref blk, index);
-            int b4 = Unsafe.Add(ref blk, index + 4);
-            int b8 = Unsafe.Add(ref blk, index + 8);
-            int b12 = Unsafe.Add(ref blk, index + 12);
+            int b0 = block[index];
+            int b4 = block[index + 4];
+            int b8 = block[index + 8];
+            int b12 = block[index + 12];
             int sum = b0 + b8;
             int difference = b0 - b8;
             int odd1 = ((b4 * 35468) >> 16) - (((b12 * 20091) >> 16) + b12);
             int odd2 = (((b4 * 20091) >> 16) + b4) + ((b12 * 35468) >> 16);
             int dstCol = index * 4;
-            Unsafe.Add(ref col, dstCol) = sum + odd2;
-            Unsafe.Add(ref col, dstCol + 1) = difference + odd1;
-            Unsafe.Add(ref col, dstCol + 2) = difference - odd1;
-            Unsafe.Add(ref col, dstCol + 3) = sum - odd2;
+            columns[dstCol] = sum + odd2;
+            columns[dstCol + 1] = difference + odd1;
+            columns[dstCol + 2] = difference - odd1;
+            columns[dstCol + 3] = sum - odd2;
         }
 
         for (int row = 0; row < 4; row++)
         {
-            int c0 = Unsafe.Add(ref col, row) + 4;
-            int c4 = Unsafe.Add(ref col, row + 4);
-            int c8 = Unsafe.Add(ref col, row + 8);
-            int c12 = Unsafe.Add(ref col, row + 12);
+            int c0 = columns[row] + 4;
+            int c4 = columns[row + 4];
+            int c8 = columns[row + 8];
+            int c12 = columns[row + 12];
             int sum = c0 + c8;
             int difference = c0 - c8;
             int odd1 = ((c4 * 35468) >> 16) - (((c12 * 20091) >> 16) + c12);
             int odd2 = (((c4 * 20091) >> 16) + c4) + ((c12 * 35468) >> 16);
-            int at = start + (row * Stride);
-            Unsafe.Add(ref dst, at) = ClampPixel(Unsafe.Add(ref dst, at) + ((sum + odd2) >> 3));
-            Unsafe.Add(ref dst, at + 1) = ClampPixel(Unsafe.Add(ref dst, at + 1) + ((difference + odd1) >> 3));
-            Unsafe.Add(ref dst, at + 2) = ClampPixel(Unsafe.Add(ref dst, at + 2) + ((difference - odd1) >> 3));
-            Unsafe.Add(ref dst, at + 3) = ClampPixel(Unsafe.Add(ref dst, at + 3) + ((sum - odd2) >> 3));
+            Span<byte> pixels = work.Slice(start + (row * Stride), 4);
+            pixels[0] = ClampPixel(pixels[0] + ((sum + odd2) >> 3));
+            pixels[1] = ClampPixel(pixels[1] + ((difference + odd1) >> 3));
+            pixels[2] = ClampPixel(pixels[2] + ((difference - odd1) >> 3));
+            pixels[3] = ClampPixel(pixels[3] + ((sum - odd2) >> 3));
         }
     }
 
@@ -1894,6 +1861,31 @@ internal ref struct WebpLossyDecoder
         return Math.Clamp(value, -16, 15);
     }
 
+    private static Vector128<byte> Load16(ReadOnlySpan<byte> data, int at)
+    {
+        return Vector128.Create(data.Slice(at, Vector128<byte>.Count));
+    }
+
+    private static Vector128<byte> Load8(ReadOnlySpan<byte> data, int at)
+    {
+        return Vector128.CreateScalar(BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(at, sizeof(ulong)))).AsByte();
+    }
+
+    private static void Store16(Span<byte> data, int at, Vector128<byte> value)
+    {
+        value.CopyTo(data.Slice(at, Vector128<byte>.Count));
+    }
+
+    private static void Store8(Span<byte> data, int at, ulong value)
+    {
+        BinaryPrimitives.WriteUInt64LittleEndian(data.Slice(at, sizeof(ulong)), value);
+    }
+
+    private static void Store4(Span<byte> data, int at, uint value)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(data.Slice(at, sizeof(uint)), value);
+    }
+
     private static byte ClampPixel(int value)
     {
         return (byte)Math.Clamp(value, 0, 255);
@@ -1908,18 +1900,18 @@ internal ref struct WebpLossyDecoder
     // from one pixel of it to the next.
     private static void SimpleFilter(byte[] plane, int start, int across, int along, int limit)
     {
-        ref byte data = ref MemoryMarshal.GetArrayDataReference(plane);
+        Span<byte> data = plane;
         int threshold = (2 * limit) + 1;
         for (int index = 0; index < 16; index++)
         {
             int at = start + (index * along);
-            int p1 = Unsafe.Add(ref data, at - (2 * across));
-            int p0 = Unsafe.Add(ref data, at - across);
-            int q0 = Unsafe.Add(ref data, at);
-            int q1 = Unsafe.Add(ref data, at + across);
+            int p1 = data[at - (2 * across)];
+            int p0 = data[at - across];
+            int q0 = data[at];
+            int q1 = data[at + across];
             if ((4 * Math.Abs(p0 - q0)) + Math.Abs(p1 - q1) <= threshold)
             {
-                FilterTwo(ref data, at, across, p1, p0, q0, q1);
+                FilterTwo(data, at, across, p1, p0, q0, q1);
             }
         }
     }
@@ -1930,7 +1922,7 @@ internal ref struct WebpLossyDecoder
         byte[] plane, int start, int across, int along, int size, int limit, int interior, int variance,
         bool macroblockEdge)
     {
-        ref byte data = ref MemoryMarshal.GetArrayDataReference(plane);
+        Span<byte> data = plane;
         if (Sse2.IsSupported && along == 1 && (size == 16 || size == 8))
         {
             Vector128<byte> p3;
@@ -1943,33 +1935,25 @@ internal ref struct WebpLossyDecoder
             Vector128<byte> q3;
             if (size == 16)
             {
-                p3 = Vector128.LoadUnsafe(ref data, (nuint)(start - (4 * across)));
-                p2 = Vector128.LoadUnsafe(ref data, (nuint)(start - (3 * across)));
-                p1 = Vector128.LoadUnsafe(ref data, (nuint)(start - (2 * across)));
-                p0 = Vector128.LoadUnsafe(ref data, (nuint)(start - across));
-                q0 = Vector128.LoadUnsafe(ref data, (nuint)start);
-                q1 = Vector128.LoadUnsafe(ref data, (nuint)(start + across));
-                q2 = Vector128.LoadUnsafe(ref data, (nuint)(start + (2 * across)));
-                q3 = Vector128.LoadUnsafe(ref data, (nuint)(start + (3 * across)));
+                p3 = Load16(data, start - (4 * across));
+                p2 = Load16(data, start - (3 * across));
+                p1 = Load16(data, start - (2 * across));
+                p0 = Load16(data, start - across);
+                q0 = Load16(data, start);
+                q1 = Load16(data, start + across);
+                q2 = Load16(data, start + (2 * across));
+                q3 = Load16(data, start + (3 * across));
             }
             else
             {
-                p3 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - (4 * across)))).AsByte();
-                p2 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - (3 * across)))).AsByte();
-                p1 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - (2 * across)))).AsByte();
-                p0 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - across))).AsByte();
-                q0 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start))).AsByte();
-                q1 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start + across))).AsByte();
-                q2 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start + (2 * across)))).AsByte();
-                q3 = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start + (3 * across)))).AsByte();
+                p3 = Load8(data, start - (4 * across));
+                p2 = Load8(data, start - (3 * across));
+                p1 = Load8(data, start - (2 * across));
+                p0 = Load8(data, start - across);
+                q0 = Load8(data, start);
+                q1 = Load8(data, start + across);
+                q2 = Load8(data, start + (2 * across));
+                q3 = Load8(data, start + (3 * across));
             }
 
             int active = ComputeFilterMask(p3, p2, p1, p0, q0, q1, q2, q3, limit, interior, out Vector128<byte> mask);
@@ -1994,12 +1978,12 @@ internal ref struct WebpLossyDecoder
             if (size == 16)
             {
                 FilterHorizontal16Sse2(
-                    ref data, start, across, p2, p1, p0, q0, q1, q2, mask, sharpMask, macroblockEdge);
+                    data, start, across, p2, p1, p0, q0, q1, q2, mask, sharpMask, macroblockEdge);
             }
             else
             {
                 FilterHorizontal8Sse2(
-                    ref data, start, across, p2, p1, p0, q0, q1, q2, mask, sharpMask, macroblockEdge);
+                    data, start, across, p2, p1, p0, q0, q1, q2, mask, sharpMask, macroblockEdge);
             }
 
             return;
@@ -2007,7 +1991,7 @@ internal ref struct WebpLossyDecoder
 
         if (Sse2.IsSupported && across == 1 && (size == 16 || size == 8))
         {
-            FilterVerticalEdgeSse2(ref data, start, along, size, limit, interior, variance, macroblockEdge);
+            FilterVerticalEdgeSse2(data, start, along, size, limit, interior, variance, macroblockEdge);
             return;
         }
 
@@ -2015,19 +1999,19 @@ internal ref struct WebpLossyDecoder
         for (int index = 0; index < size; index++)
         {
             int at = start + (index * along);
-            int p0 = Unsafe.Add(ref data, at - across);
-            int q0 = Unsafe.Add(ref data, at);
-            int p1 = Unsafe.Add(ref data, at - (2 * across));
-            int q1 = Unsafe.Add(ref data, at + across);
+            int p0 = data[at - across];
+            int q0 = data[at];
+            int p1 = data[at - (2 * across)];
+            int q1 = data[at + across];
             if ((4 * Math.Abs(p0 - q0)) + Math.Abs(p1 - q1) > threshold)
             {
                 continue;
             }
 
-            int p3 = Unsafe.Add(ref data, at - (4 * across));
-            int p2 = Unsafe.Add(ref data, at - (3 * across));
-            int q2 = Unsafe.Add(ref data, at + (2 * across));
-            int q3 = Unsafe.Add(ref data, at + (3 * across));
+            int p3 = data[at - (4 * across)];
+            int p2 = data[at - (3 * across)];
+            int q2 = data[at + (2 * across)];
+            int q3 = data[at + (3 * across)];
             bool smooth = Math.Abs(p3 - p2) <= interior && Math.Abs(p2 - p1) <= interior
                 && Math.Abs(p1 - p0) <= interior && Math.Abs(q3 - q2) <= interior
                 && Math.Abs(q2 - q1) <= interior && Math.Abs(q1 - q0) <= interior;
@@ -2038,15 +2022,15 @@ internal ref struct WebpLossyDecoder
 
             if (Math.Abs(p1 - p0) > variance || Math.Abs(q1 - q0) > variance)
             {
-                FilterTwo(ref data, at, across, p1, p0, q0, q1);
+                FilterTwo(data, at, across, p1, p0, q0, q1);
             }
             else if (macroblockEdge)
             {
-                FilterSix(ref data, at, across, p2, p1, p0, q0, q1, q2);
+                FilterSix(data, at, across, p2, p1, p0, q0, q1, q2);
             }
             else
             {
-                FilterFour(ref data, at, across, p1, p0, q0, q1);
+                FilterFour(data, at, across, p1, p0, q0, q1);
             }
         }
     }
@@ -2146,7 +2130,7 @@ internal ref struct WebpLossyDecoder
     }
 
     private static void FilterHorizontal16Sse2(
-        ref byte data, int start, int across,
+        Span<byte> data, int start, int across,
         Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
         Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2,
         Vector128<byte> mask, Vector128<byte> sharpMask, bool macroblockEdge)
@@ -2169,18 +2153,18 @@ internal ref struct WebpLossyDecoder
 
         if (macroblockEdge)
         {
-            Sse2.PackUnsignedSaturate(lp2, hp2).StoreUnsafe(ref data, (nuint)(start - (3 * across)));
-            Sse2.PackUnsignedSaturate(lq2, hq2).StoreUnsafe(ref data, (nuint)(start + (2 * across)));
+            Store16(data, start - (3 * across), Sse2.PackUnsignedSaturate(lp2, hp2));
+            Store16(data, start + (2 * across), Sse2.PackUnsignedSaturate(lq2, hq2));
         }
 
-        Sse2.PackUnsignedSaturate(lp1, hp1).StoreUnsafe(ref data, (nuint)(start - (2 * across)));
-        Sse2.PackUnsignedSaturate(lp0, hp0).StoreUnsafe(ref data, (nuint)(start - across));
-        Sse2.PackUnsignedSaturate(lq0, hq0).StoreUnsafe(ref data, (nuint)start);
-        Sse2.PackUnsignedSaturate(lq1, hq1).StoreUnsafe(ref data, (nuint)(start + across));
+        Store16(data, start - (2 * across), Sse2.PackUnsignedSaturate(lp1, hp1));
+        Store16(data, start - across, Sse2.PackUnsignedSaturate(lp0, hp0));
+        Store16(data, start, Sse2.PackUnsignedSaturate(lq0, hq0));
+        Store16(data, start + across, Sse2.PackUnsignedSaturate(lq1, hq1));
     }
 
     private static void FilterHorizontal8Sse2(
-        ref byte data, int start, int across,
+        Span<byte> data, int start, int across,
         Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
         Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2,
         Vector128<byte> mask, Vector128<byte> sharpMask, bool macroblockEdge)
@@ -2197,49 +2181,29 @@ internal ref struct WebpLossyDecoder
 
         if (macroblockEdge)
         {
-            Unsafe.WriteUnaligned(
-                ref Unsafe.Add(ref data, start - (3 * across)),
-                Sse2.PackUnsignedSaturate(lp2, zeroShort).AsUInt64().ToScalar());
-            Unsafe.WriteUnaligned(
-                ref Unsafe.Add(ref data, start + (2 * across)),
-                Sse2.PackUnsignedSaturate(lq2, zeroShort).AsUInt64().ToScalar());
+            Store8(data, start - (3 * across), Sse2.PackUnsignedSaturate(lp2, zeroShort).AsUInt64().ToScalar());
+            Store8(data, start + (2 * across), Sse2.PackUnsignedSaturate(lq2, zeroShort).AsUInt64().ToScalar());
         }
 
-        Unsafe.WriteUnaligned(
-            ref Unsafe.Add(ref data, start - (2 * across)),
-            Sse2.PackUnsignedSaturate(lp1, zeroShort).AsUInt64().ToScalar());
-        Unsafe.WriteUnaligned(
-            ref Unsafe.Add(ref data, start - across),
-            Sse2.PackUnsignedSaturate(lp0, zeroShort).AsUInt64().ToScalar());
-        Unsafe.WriteUnaligned(
-            ref Unsafe.Add(ref data, start),
-            Sse2.PackUnsignedSaturate(lq0, zeroShort).AsUInt64().ToScalar());
-        Unsafe.WriteUnaligned(
-            ref Unsafe.Add(ref data, start + across),
-            Sse2.PackUnsignedSaturate(lq1, zeroShort).AsUInt64().ToScalar());
+        Store8(data, start - (2 * across), Sse2.PackUnsignedSaturate(lp1, zeroShort).AsUInt64().ToScalar());
+        Store8(data, start - across, Sse2.PackUnsignedSaturate(lp0, zeroShort).AsUInt64().ToScalar());
+        Store8(data, start, Sse2.PackUnsignedSaturate(lq0, zeroShort).AsUInt64().ToScalar());
+        Store8(data, start + across, Sse2.PackUnsignedSaturate(lq1, zeroShort).AsUInt64().ToScalar());
     }
 
     private static void LoadTranspose8x8(
-        ref byte data, int start, int along,
+        Span<byte> data, int start, int along,
         out Vector128<ulong> c01, out Vector128<ulong> c23, out Vector128<ulong> c45, out Vector128<ulong> c67)
     {
         int rowStart = start - 4;
-        Vector128<byte> r0 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart))).AsByte();
-        Vector128<byte> r1 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + along))).AsByte();
-        Vector128<byte> r2 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (2 * along)))).AsByte();
-        Vector128<byte> r3 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (3 * along)))).AsByte();
-        Vector128<byte> r4 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (4 * along)))).AsByte();
-        Vector128<byte> r5 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (5 * along)))).AsByte();
-        Vector128<byte> r6 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (6 * along)))).AsByte();
-        Vector128<byte> r7 = Vector128.CreateScalar(
-            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (7 * along)))).AsByte();
+        Vector128<byte> r0 = Load8(data, rowStart);
+        Vector128<byte> r1 = Load8(data, rowStart + along);
+        Vector128<byte> r2 = Load8(data, rowStart + (2 * along));
+        Vector128<byte> r3 = Load8(data, rowStart + (3 * along));
+        Vector128<byte> r4 = Load8(data, rowStart + (4 * along));
+        Vector128<byte> r5 = Load8(data, rowStart + (5 * along));
+        Vector128<byte> r6 = Load8(data, rowStart + (6 * along));
+        Vector128<byte> r7 = Load8(data, rowStart + (7 * along));
 
         Vector128<short> a0 = Sse2.UnpackLow(r0, r1).AsInt16();
         Vector128<short> a1 = Sse2.UnpackLow(r2, r3).AsInt16();
@@ -2258,7 +2222,7 @@ internal ref struct WebpLossyDecoder
     }
 
     private static void StoreVertical8(
-        ref byte data, int start, int along,
+        Span<byte> data, int start, int along,
         Vector128<byte> p3, Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
         Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2, Vector128<byte> q3,
         bool macroblockEdge)
@@ -2271,14 +2235,14 @@ internal ref struct WebpLossyDecoder
             Vector128<uint> rows03 = Sse2.UnpackLow(p10, q01).AsUInt32();
             Vector128<uint> rows47 = Sse2.UnpackHigh(p10, q01).AsUInt32();
             int rowStart = start - 2;
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart), rows03.GetElement(0));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + along), rows03.GetElement(1));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (2 * along)), rows03.GetElement(2));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (3 * along)), rows03.GetElement(3));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (4 * along)), rows47.GetElement(0));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (5 * along)), rows47.GetElement(1));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (6 * along)), rows47.GetElement(2));
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (7 * along)), rows47.GetElement(3));
+            Store4(data, rowStart, rows03.GetElement(0));
+            Store4(data, rowStart + along, rows03.GetElement(1));
+            Store4(data, rowStart + (2 * along), rows03.GetElement(2));
+            Store4(data, rowStart + (3 * along), rows03.GetElement(3));
+            Store4(data, rowStart + (4 * along), rows47.GetElement(0));
+            Store4(data, rowStart + (5 * along), rows47.GetElement(1));
+            Store4(data, rowStart + (6 * along), rows47.GetElement(2));
+            Store4(data, rowStart + (7 * along), rows47.GetElement(3));
             return;
         }
 
@@ -2299,21 +2263,21 @@ internal ref struct WebpLossyDecoder
         Vector128<ulong> r67 = Sse2.UnpackHigh(left47, right47).AsUInt64();
 
         int dst = start - 4;
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst), r01.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + along), r01.GetElement(1));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (2 * along)), r23.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (3 * along)), r23.GetElement(1));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (4 * along)), r45.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (5 * along)), r45.GetElement(1));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (6 * along)), r67.GetElement(0));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (7 * along)), r67.GetElement(1));
+        Store8(data, dst, r01.GetElement(0));
+        Store8(data, dst + along, r01.GetElement(1));
+        Store8(data, dst + (2 * along), r23.GetElement(0));
+        Store8(data, dst + (3 * along), r23.GetElement(1));
+        Store8(data, dst + (4 * along), r45.GetElement(0));
+        Store8(data, dst + (5 * along), r45.GetElement(1));
+        Store8(data, dst + (6 * along), r67.GetElement(0));
+        Store8(data, dst + (7 * along), r67.GetElement(1));
     }
 
     private static void FilterVerticalEdgeSse2(
-        ref byte data, int start, int along, int size, int limit, int interior, int variance, bool macroblockEdge)
+        Span<byte> data, int start, int along, int size, int limit, int interior, int variance, bool macroblockEdge)
     {
         LoadTranspose8x8(
-            ref data, start, along,
+            data, start, along,
             out Vector128<ulong> lo01, out Vector128<ulong> lo23, out Vector128<ulong> lo45, out Vector128<ulong> lo67);
         Vector128<byte> zero = Vector128<byte>.Zero;
         Vector128<byte> varianceVec = Vector128.Create((byte)variance);
@@ -2322,7 +2286,7 @@ internal ref struct WebpLossyDecoder
         if (size == 16)
         {
             LoadTranspose8x8(
-                ref data, start + (8 * along), along,
+                data, start + (8 * along), along,
                 out Vector128<ulong> hi01, out Vector128<ulong> hi23, out Vector128<ulong> hi45,
                 out Vector128<ulong> hi67);
             Vector128<byte> p3 = Sse2.UnpackLow(lo01, hi01).AsByte();
@@ -2357,7 +2321,7 @@ internal ref struct WebpLossyDecoder
                     out Vector128<short> lq0, out Vector128<short> lq1, out Vector128<short> lq2);
                 Vector128<short> zeroShort = Vector128<short>.Zero;
                 StoreVertical8(
-                    ref data, start, along,
+                    data, start, along,
                     p3, Sse2.PackUnsignedSaturate(lp2, zeroShort), Sse2.PackUnsignedSaturate(lp1, zeroShort),
                     Sse2.PackUnsignedSaturate(lp0, zeroShort), Sse2.PackUnsignedSaturate(lq0, zeroShort),
                     Sse2.PackUnsignedSaturate(lq1, zeroShort), Sse2.PackUnsignedSaturate(lq2, zeroShort), q3,
@@ -2376,7 +2340,7 @@ internal ref struct WebpLossyDecoder
                     out Vector128<short> hq0, out Vector128<short> hq1, out Vector128<short> hq2);
                 Vector128<short> zeroShort = Vector128<short>.Zero;
                 StoreVertical8(
-                    ref data, start + (8 * along), along,
+                    data, start + (8 * along), along,
                     Sse2.ShiftRightLogical128BitLane(p3, 8), Sse2.PackUnsignedSaturate(hp2, zeroShort),
                     Sse2.PackUnsignedSaturate(hp1, zeroShort), Sse2.PackUnsignedSaturate(hp0, zeroShort),
                     Sse2.PackUnsignedSaturate(hq0, zeroShort), Sse2.PackUnsignedSaturate(hq1, zeroShort),
@@ -2417,45 +2381,45 @@ internal ref struct WebpLossyDecoder
             out Vector128<short> oq0, out Vector128<short> oq1, out Vector128<short> oq2);
         Vector128<short> zShort = Vector128<short>.Zero;
         StoreVertical8(
-            ref data, start, along,
+            data, start, along,
             cp3, Sse2.PackUnsignedSaturate(op2, zShort), Sse2.PackUnsignedSaturate(op1, zShort),
             Sse2.PackUnsignedSaturate(op0, zShort), Sse2.PackUnsignedSaturate(oq0, zShort),
             Sse2.PackUnsignedSaturate(oq1, zShort), Sse2.PackUnsignedSaturate(oq2, zShort), cq3,
             macroblockEdge);
     }
 
-    private static void FilterTwo(ref byte plane, int at, int across, int p1, int p0, int q0, int q1)
+    private static void FilterTwo(Span<byte> plane, int at, int across, int p1, int p0, int q0, int q1)
     {
         int change = (3 * (q0 - p0)) + ClampSigned(p1 - q1);
         int towardsQ = ClampFilter((change + 4) >> 3);
         int towardsP = ClampFilter((change + 3) >> 3);
-        Unsafe.Add(ref plane, at - across) = ClampPixel(p0 + towardsP);
-        Unsafe.Add(ref plane, at) = ClampPixel(q0 - towardsQ);
+        plane[at - across] = ClampPixel(p0 + towardsP);
+        plane[at] = ClampPixel(q0 - towardsQ);
     }
 
-    private static void FilterFour(ref byte plane, int at, int across, int p1, int p0, int q0, int q1)
+    private static void FilterFour(Span<byte> plane, int at, int across, int p1, int p0, int q0, int q1)
     {
         int change = 3 * (q0 - p0);
         int towardsQ = ClampFilter((change + 4) >> 3);
         int towardsP = ClampFilter((change + 3) >> 3);
         int outer = (towardsQ + 1) >> 1;
-        Unsafe.Add(ref plane, at - (2 * across)) = ClampPixel(p1 + outer);
-        Unsafe.Add(ref plane, at - across) = ClampPixel(p0 + towardsP);
-        Unsafe.Add(ref plane, at) = ClampPixel(q0 - towardsQ);
-        Unsafe.Add(ref plane, at + across) = ClampPixel(q1 - outer);
+        plane[at - (2 * across)] = ClampPixel(p1 + outer);
+        plane[at - across] = ClampPixel(p0 + towardsP);
+        plane[at] = ClampPixel(q0 - towardsQ);
+        plane[at + across] = ClampPixel(q1 - outer);
     }
 
-    private static void FilterSix(ref byte plane, int at, int across, int p2, int p1, int p0, int q0, int q1, int q2)
+    private static void FilterSix(Span<byte> plane, int at, int across, int p2, int p1, int p0, int q0, int q1, int q2)
     {
         int change = ClampSigned((3 * (q0 - p0)) + ClampSigned(p1 - q1));
         int near = ((27 * change) + 63) >> 7;
         int middle = ((18 * change) + 63) >> 7;
         int far = ((9 * change) + 63) >> 7;
-        Unsafe.Add(ref plane, at - (3 * across)) = ClampPixel(p2 + far);
-        Unsafe.Add(ref plane, at - (2 * across)) = ClampPixel(p1 + middle);
-        Unsafe.Add(ref plane, at - across) = ClampPixel(p0 + near);
-        Unsafe.Add(ref plane, at) = ClampPixel(q0 - near);
-        Unsafe.Add(ref plane, at + across) = ClampPixel(q1 - middle);
-        Unsafe.Add(ref plane, at + (2 * across)) = ClampPixel(q2 - far);
+        plane[at - (3 * across)] = ClampPixel(p2 + far);
+        plane[at - (2 * across)] = ClampPixel(p1 + middle);
+        plane[at - across] = ClampPixel(p0 + near);
+        plane[at] = ClampPixel(q0 - near);
+        plane[at + across] = ClampPixel(q1 - middle);
+        plane[at + (2 * across)] = ClampPixel(q2 - far);
     }
 }
