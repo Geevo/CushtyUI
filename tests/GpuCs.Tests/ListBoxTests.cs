@@ -28,6 +28,10 @@ public class ListBoxTests
             {
                 list.Virtualize(count, 32).Scrollbars();
             }
+            else
+            {
+                list.ScrollY();
+            }
 
             using (Container<PickMsg> open = Within(list))
             {
@@ -36,7 +40,7 @@ public class ListBoxTests
                 {
                     using (ListItem(i == Selected, new PickMsg(i))
                         .Id(i)
-                        .Height(virtualize ? 32 : float.NaN))
+                        .Height(virtualize ? 32 : Length.Auto))
                     {
                         Text($"Order {i}");
                     }

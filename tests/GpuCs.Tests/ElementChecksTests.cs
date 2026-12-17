@@ -103,6 +103,10 @@ public class ElementChecksTests
                 NextLine("squeezed");
                 Text("Kofi Park").Id(2).Ellipsis();
             }
+
+            // No size given as NaN, meant as none: a fixed size of NaN, which places it nowhere.
+            NextLine("not-a-number");
+            Box().Id(12).Absolute(10, 340).Size(40, _broken ? float.NaN : 40).Role(Role.Decoration);
         }
 
         protected override void Update(UiContext ui, SubMsg message) { }

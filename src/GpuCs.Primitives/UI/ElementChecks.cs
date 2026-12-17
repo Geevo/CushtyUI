@@ -368,6 +368,18 @@ public static class ElementChecks
 
         private void VisitOne(in ElementInfo element, in Surroundings around)
         {
+            if (!IsNumber(element.Bounds))
+            {
+                // What's in it is placed from it: the first is the one to fix.
+                problems.Add(Problem(
+                    tree,
+                    element,
+                    "not-a-number",
+                    "has a size or place that isn't a number (NaN), so it can't be laid out or seen.",
+                    "give Length.Auto for no size rather than float.NaN, or keep a size worked out from 0 / 0."));
+                return;
+            }
+
             float opacity = around.Opacity * element.Paint.Opacity;
             if (opacity <= 0.01f || element.Bounds.Width <= 0 || element.Bounds.Height <= 0)
             {
@@ -1298,6 +1310,9 @@ public static class ElementChecks
         element.Role is not (Role.Link or Role.Image or Role.Dialog or Role.Alert) && !IsEditor(element.Role)
         && (Semantics.NeedsName(element.Role)
             || ((element.Flags & ElementFlags.Clickable) != 0 && element.Role != Role.None));
+
+    private static bool IsNumber(RectF rect) =>
+        !float.IsNaN(rect.X) && !float.IsNaN(rect.Y) && !float.IsNaN(rect.Width) && !float.IsNaN(rect.Height);
 
     private static string At(in ElementInfo box) =>
         box.SourceFile != null ? $" ({ElementInspection.ShortPath(box.SourceFile)}:{box.SourceLine})" : "";
