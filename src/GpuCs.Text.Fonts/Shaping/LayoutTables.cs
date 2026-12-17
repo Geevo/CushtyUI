@@ -1,6 +1,7 @@
 using GpuCs.Text.Fonts.Tables;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace GpuCs.Text.Fonts;
 
@@ -111,6 +112,38 @@ internal static class OpenType
     /// <summary>hb_bsearch over sorted 16-bit glyph ids: the index found, or -1.</summary>
     public static int SearchGlyphs(ReadOnlySpan<byte> data, int array, int count, uint glyph)
     {
+        if (array < 0 || count < 0 || array + (count * 2L) > data.Length)
+        {
+            return SearchGlyphsPastEnd(data, array, count, glyph);
+        }
+
+        ReadOnlySpan<ushort> glyphs = MemoryMarshal.Cast<byte, ushort>(data.Slice(array, count * 2));
+        int min = 0;
+        int max = count - 1;
+        while (min <= max)
+        {
+            int middle = (int)(((uint)min + (uint)max) / 2);
+            uint value = BigEndian(glyphs[middle]);
+            if (glyph < value)
+            {
+                max = middle - 1;
+            }
+            else if (glyph > value)
+            {
+                min = middle + 1;
+            }
+            else
+            {
+                return middle;
+            }
+        }
+
+        return -1;
+    }
+
+    // The same search over an array that runs past the end of the data, where each value there reads as 0.
+    private static int SearchGlyphsPastEnd(ReadOnlySpan<byte> data, int array, int count, uint glyph)
+    {
         int min = 0;
         int max = count - 1;
         while (min <= max)
@@ -139,6 +172,36 @@ internal static class OpenType
     /// </summary>
     public static int SearchRanges(ReadOnlySpan<byte> data, int array, int count, uint glyph)
     {
+        if (array < 0 || count < 0 || array + (count * 6L) > data.Length)
+        {
+            return SearchRangesPastEnd(data, array, count, glyph);
+        }
+
+        ReadOnlySpan<ushort> ranges = MemoryMarshal.Cast<byte, ushort>(data.Slice(array, count * 6));
+        int min = 0;
+        int max = count - 1;
+        while (min <= max)
+        {
+            int middle = (int)(((uint)min + (uint)max) / 2);
+            if (glyph < BigEndian(ranges[middle * 3]))
+            {
+                max = middle - 1;
+            }
+            else if (glyph > BigEndian(ranges[(middle * 3) + 1]))
+            {
+                min = middle + 1;
+            }
+            else
+            {
+                return array + (middle * 6);
+            }
+        }
+
+        return -1;
+    }
+
+    private static int SearchRangesPastEnd(ReadOnlySpan<byte> data, int array, int count, uint glyph)
+    {
         int min = 0;
         int max = count - 1;
         while (min <= max)
@@ -160,6 +223,13 @@ internal static class OpenType
         }
 
         return -1;
+    }
+
+    /// <summary>A 16-bit value as the font stores it, big-endian, in the machine's order.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ushort BigEndian(ushort stored)
+    {
+        return BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(stored) : stored;
     }
 
     /// <summary>
