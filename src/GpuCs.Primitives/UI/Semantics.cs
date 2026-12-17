@@ -588,6 +588,22 @@ public static class Semantics
         }
 
         builder.Append(RoleName(node.Role));
+        AppendNameAndValue(builder, node, longest);
+        AppendRoleState(builder, node);
+        AppendStates(builder, node);
+        if (node.Key is int key)
+        {
+            builder.Append(" id=").Append(key.ToString(CultureInfo.InvariantCulture));
+        }
+
+        builder.Append(" #").Append(node.VisualId.ToString(CultureInfo.InvariantCulture));
+        RectF bounds = node.Bounds;
+        builder.Append(" [").Append(Num(bounds.X)).Append(',').Append(Num(bounds.Y)).Append(' ')
+          .Append(Num(bounds.Width)).Append('x').Append(Num(bounds.Height)).Append(']').Append('\n');
+    }
+
+    private static void AppendNameAndValue(StringBuilder builder, SemanticNode node, int longest)
+    {
         if (node.Name.Length > 0)
         {
             builder.Append(' ').Append(Quote(node.Name, longest));
@@ -602,43 +618,45 @@ public static class Semantics
             builder.Append(" description=").Append(Quote(node.Description, longest));
         }
 
-        if (node.Value != null)
+        if (node.Value == null)
         {
-            builder.Append(" value=");
-            if (node.Role == Role.Slider)
-            {
-                builder.Append(node.Value).Append(" range=").Append(Num(node.Min)).Append("..").Append(Num(node.Max));
-            }
-            else
-            {
-                builder.Append(Quote(node.Value, longest));
-            }
+            return;
         }
 
+        builder.Append(" value=");
+        if (node.Role == Role.Slider)
+        {
+            builder.Append(node.Value).Append(" range=").Append(Num(node.Min)).Append("..").Append(Num(node.Max));
+        }
+        else
+        {
+            builder.Append(Quote(node.Value, longest));
+        }
+    }
+
+    // What a checkbox, switch, menu item, tree item, heading or radio button is in, by its role.
+    private static void AppendRoleState(StringBuilder builder, SemanticNode node)
+    {
+        bool isChecked = node.Is(SemanticState.Checked);
         if (node.Role is Role.Checkbox)
         {
-            if (node.Is(SemanticState.Checked))
+            string state = isChecked switch
             {
-                builder.Append(" checked");
-            }
-            else if (node.Is(SemanticState.Mixed))
-            {
-                builder.Append(" mixed");
-            }
-            else
-            {
-                builder.Append(" unchecked");
-            }
+                true => " checked",
+                false when node.Is(SemanticState.Mixed) => " mixed",
+                false => " unchecked",
+            };
+            builder.Append(state);
         }
 
         if (node.Role is Role.Switch)
         {
-            builder.Append(node.Is(SemanticState.Checked) ? " on" : " off");
+            builder.Append(isChecked ? " on" : " off");
         }
 
         if (node.Role is Role.CheckMenuItem)
         {
-            builder.Append(node.Is(SemanticState.Checked) ? " checked" : " unchecked");
+            builder.Append(isChecked ? " checked" : " unchecked");
         }
 
         if (node.Role is (Role.TreeItem or Role.Heading) && node.Level > 0)
@@ -653,84 +671,40 @@ public static class Semantics
 
         if (node.Role is Role.RadioButton)
         {
-            builder.Append(node.Is(SemanticState.Checked) ? " checked" : " unchecked");
+            builder.Append(isChecked ? " checked" : " unchecked");
         }
+    }
 
-        if (node.Is(SemanticState.Selected))
-        {
-            builder.Append(" selected");
-        }
-
+    // The states any element can be in, in the order a line has always given them.
+    private static void AppendStates(StringBuilder builder, SemanticNode node)
+    {
+        Flag(builder, node, SemanticState.Selected, " selected");
         if (node.Role is Role.ComboBox)
         {
             builder.Append(node.Is(SemanticState.Expanded) ? " expanded" : " collapsed");
         }
 
-        if (node.Is(SemanticState.Default))
-        {
-            builder.Append(" default");
-        }
-
-        if (node.Is(SemanticState.Placeholder))
-        {
-            builder.Append(" placeholder");
-        }
-
-        if (node.Is(SemanticState.Disabled))
-        {
-            builder.Append(" disabled");
-        }
-
-        if (node.Is(SemanticState.Busy))
-        {
-            builder.Append(" loading");
-        }
-
-        if (node.Is(SemanticState.Invalid))
-        {
-            builder.Append(node.Role == Role.Image ? " failed" : " invalid");
-        }
-
+        Flag(builder, node, SemanticState.Default, " default");
+        Flag(builder, node, SemanticState.Placeholder, " placeholder");
+        Flag(builder, node, SemanticState.Disabled, " disabled");
+        Flag(builder, node, SemanticState.Busy, " loading");
+        Flag(builder, node, SemanticState.Invalid, node.Role == Role.Image ? " failed" : " invalid");
         if (!node.Shortcut.IsNone)
         {
             builder.Append(" shortcut=").Append(node.Shortcut.ToString());
         }
 
-        if (node.Is(SemanticState.ContextMenu))
-        {
-            builder.Append(" menu");
-        }
-
-        if (node.Is(SemanticState.Draggable))
-        {
-            builder.Append(" draggable");
-        }
-
-        if (node.Is(SemanticState.DropTarget))
-        {
-            builder.Append(" drop");
-        }
-
-        if (node.Is(SemanticState.Focused))
-        {
-            builder.Append(" focused");
-        }
-
+        Flag(builder, node, SemanticState.ContextMenu, " menu");
+        Flag(builder, node, SemanticState.Draggable, " draggable");
+        Flag(builder, node, SemanticState.DropTarget, " drop");
+        Flag(builder, node, SemanticState.Focused, " focused");
         if (node.Is(SemanticState.Focusable) && !node.Is(SemanticState.Focused))
         {
             builder.Append(" focusable");
         }
 
-        if (node.Is(SemanticState.Hovered))
-        {
-            builder.Append(" hovered");
-        }
-
-        if (node.Is(SemanticState.Pressed))
-        {
-            builder.Append(" pressed");
-        }
-
+        Flag(builder, node, SemanticState.Hovered, " hovered");
+        Flag(builder, node, SemanticState.Pressed, " pressed");
         if (!node.Is(SemanticState.Visible))
         {
             builder.Append(" hidden");
@@ -739,16 +713,14 @@ public static class Semantics
         {
             builder.Append(" opacity=").Append(Num(node.Opacity));
         }
+    }
 
-        if (node.Key is int key)
+    private static void Flag(StringBuilder builder, SemanticNode node, SemanticState state, string word)
+    {
+        if (node.Is(state))
         {
-            builder.Append(" id=").Append(key.ToString(CultureInfo.InvariantCulture));
+            builder.Append(word);
         }
-
-        builder.Append(" #").Append(node.VisualId.ToString(CultureInfo.InvariantCulture));
-        RectF bounds = node.Bounds;
-        builder.Append(" [").Append(Num(bounds.X)).Append(',').Append(Num(bounds.Y)).Append(' ')
-          .Append(Num(bounds.Width)).Append('x').Append(Num(bounds.Height)).Append(']').Append('\n');
     }
 
     private static string Num(float value) => MathF.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);

@@ -694,63 +694,12 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         {
             case Keys.Left:
             case Keys.Right:
-                {
-                    bool forward = input.Key == Keys.Right;
-                    int block = document.BlockOf(document.Caret);
-                    int paragraph = IsCurrent(root) ? Paragraph(root, block) : -1;
-                    if (paragraph >= 0
-                        && nodes[paragraph].TextLayout is { LineCount: > 0 } bidi
-                        && bidi.Lines[bidi.LineOf(DisplayCaret(document, block, paragraph))].Rtl)
-                    {
-                        forward = !forward;
-                    }
-
-                    CaretMove move = (forward, ctrl) switch
-                    {
-                        (true, true) => CaretMove.WordRight,
-                        (true, false) => CaretMove.Right,
-                        (false, true) => CaretMove.WordLeft,
-                        (false, false) => CaretMove.Left,
-                    };
-                    document.Move(move, shift);
-                    break;
-                }
+                MoveAcross(root, document, input.Key == Keys.Right, ctrl, shift);
+                break;
             case Keys.Home:
             case Keys.End:
-                {
-                    bool home = input.Key == Keys.Home;
-                    int block = document.BlockOf(document.Caret);
-                    int paragraph = ctrl || !IsCurrent(root) ? -1 : Paragraph(root, block);
-                    if (paragraph < 0)
-                    {
-                        if (ctrl)
-                        {
-                            document.Move(home ? CaretMove.Start : CaretMove.End, shift);
-                        }
-                        else
-                        {
-                            document.MoveTo(home ? document.BlockStart(block) : document.BlockEnd(block), shift);
-                        }
-
-                        break;
-                    }
-
-                    TextLayout layout = nodes[paragraph].TextLayout!;
-                    TextLine line = layout.Lines[layout.LineOf(DisplayCaret(document, block, paragraph))];
-                    int to = FromDisplay(document, block, paragraph, home ? line.CharStart : line.CharEnd);
-                    // A line ending in a line break: End stops before it.
-                    if (!home
-                        && to > document.BlockStart(block)
-                        && to <= document.BlockEnd(block)
-                        && document.Text[to - 1] == DocumentState.LineBreak
-                        && to - 1 >= FromDisplay(document, block, paragraph, line.CharStart))
-                    {
-                        to--;
-                    }
-
-                    document.MoveTo(to, shift);
-                    break;
-                }
+                MoveToLineEdge(root, document, input.Key == Keys.Home, ctrl, shift);
+                break;
             case Keys.Up:
             case Keys.Down:
                 Vertical(root, document, input.Key == Keys.Up, shift);
@@ -790,30 +739,10 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
                 break;
             case 'c' when ctrl:
             case 'x' when ctrl:
-                if (document.HasSelection && host != null)
-                {
-                    host.SetClipboard(document.SelectedText(), document.SelectedHtml());
-                    if (input.Key == 'x')
-                    {
-                        document.DeleteBackward();
-                    }
-                }
-
+                CopyOrCut(document, host, cut: input.Key == 'x');
                 break;
             case 'v' when ctrl:
-                if (host != null)
-                {
-                    int html = shift ? 0 : host.GetClipboardHtml(ref _clipboardHtml);
-                    if (html == 0 || !document.FirePasteHtml(new string(_clipboardHtml, 0, html)))
-                    {
-                        int length = host.GetClipboardText(ref _clipboard);
-                        if (length > 0)
-                        {
-                            document.Paste(_clipboard.AsSpan(0, length));
-                        }
-                    }
-                }
-
+                PasteFrom(document, host, plain: shift);
                 break;
             default:
                 if (ctrl || alt || (input.Key & (1 << 30)) != 0)
@@ -825,6 +754,102 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         }
 
         return Done(root, document, version, shape, vertical);
+    }
+
+    // Left and Right move the caret back and on in reading order, so the other way on a right-to-left line; with Ctrl
+    // a word at a time.
+    private void MoveAcross(int root, DocumentState document, bool right, bool ctrl, bool shift)
+    {
+        bool forward = right;
+        int block = document.BlockOf(document.Caret);
+        int paragraph = IsCurrent(root) ? Paragraph(root, block) : -1;
+        if (paragraph >= 0
+            && nodes[paragraph].TextLayout is { LineCount: > 0 } bidi
+            && bidi.Lines[bidi.LineOf(DisplayCaret(document, block, paragraph))].Rtl)
+        {
+            forward = !forward;
+        }
+
+        CaretMove move = (forward, ctrl) switch
+        {
+            (true, true) => CaretMove.WordRight,
+            (true, false) => CaretMove.Right,
+            (false, true) => CaretMove.WordLeft,
+            (false, false) => CaretMove.Left,
+        };
+        document.Move(move, shift);
+    }
+
+    // Home and End go to the start or end of the line on screen, the block's when it isn't laid out, and with Ctrl
+    // the document's.
+    private void MoveToLineEdge(int root, DocumentState document, bool home, bool ctrl, bool shift)
+    {
+        int block = document.BlockOf(document.Caret);
+        int paragraph = ctrl || !IsCurrent(root) ? -1 : Paragraph(root, block);
+        if (paragraph < 0)
+        {
+            if (ctrl)
+            {
+                document.Move(home ? CaretMove.Start : CaretMove.End, shift);
+            }
+            else
+            {
+                document.MoveTo(home ? document.BlockStart(block) : document.BlockEnd(block), shift);
+            }
+
+            return;
+        }
+
+        TextLayout layout = nodes[paragraph].TextLayout!;
+        TextLine line = layout.Lines[layout.LineOf(DisplayCaret(document, block, paragraph))];
+        int to = FromDisplay(document, block, paragraph, home ? line.CharStart : line.CharEnd);
+        // A line ending in a line break: End stops before it.
+        if (!home
+            && to > document.BlockStart(block)
+            && to <= document.BlockEnd(block)
+            && document.Text[to - 1] == DocumentState.LineBreak
+            && to - 1 >= FromDisplay(document, block, paragraph, line.CharStart))
+        {
+            to--;
+        }
+
+        document.MoveTo(to, shift);
+    }
+
+    // The selection on the clipboard as text and as HTML, and taken out of the document for a cut.
+    private static void CopyOrCut(DocumentState document, ITextInputHost? host, bool cut)
+    {
+        if (!document.HasSelection || host == null)
+        {
+            return;
+        }
+
+        host.SetClipboard(document.SelectedText(), document.SelectedHtml());
+        if (cut)
+        {
+            document.DeleteBackward();
+        }
+    }
+
+    // The clipboard's HTML if the document takes it, else its text; Shift pastes the text alone.
+    private void PasteFrom(DocumentState document, ITextInputHost? host, bool plain)
+    {
+        if (host == null)
+        {
+            return;
+        }
+
+        int html = plain ? 0 : host.GetClipboardHtml(ref _clipboardHtml);
+        if (html > 0 && document.FirePasteHtml(new string(_clipboardHtml, 0, html)))
+        {
+            return;
+        }
+
+        int length = host.GetClipboardText(ref _clipboard);
+        if (length > 0)
+        {
+            document.Paste(_clipboard.AsSpan(0, length));
+        }
     }
 
     // After an edit or a key: the caret is shown where it is now, unless a render is to come.

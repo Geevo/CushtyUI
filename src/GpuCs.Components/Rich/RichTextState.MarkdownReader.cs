@@ -268,14 +268,7 @@ public sealed partial class RichTextState
             ReadOnlySpan<char> rest = line[at..];
             if (rest.IsEmpty)
             {
-                if (_indented)
-                {
-                    _pendingBlanks++;
-                    return;
-                }
-
-                Flush();
-                _blank = true;
+                BlankLine();
                 return;
             }
 
@@ -283,12 +276,7 @@ public sealed partial class RichTextState
             {
                 if (indent >= 4)
                 {
-                    for (; _pendingBlanks > 0; _pendingBlanks--)
-                    {
-                        _raw.Append('\n');
-                    }
-
-                    _raw.Append('\n').Append(Unindent(line, 4));
+                    CodeLine(line);
                     return;
                 }
 
@@ -297,193 +285,31 @@ public sealed partial class RichTextState
 
             bool blankBefore = _blank;
             _blank = false;
-            // The deepest open item the line reaches into, and how far past where its text starts the line is.
-            int inside = 0;
-            bool inItem = false;
-            for (int item = _items.Count - 1; item >= 0; item--)
-            {
-                if (indent >= _items[item])
-                {
-                    inside = _items[item];
-                    inItem = true;
-                    break;
-                }
-            }
-
+            int inside = InnermostItem(indent, out bool inItem);
             int relative = indent - inside;
 
             // An indented code block: four columns in, not continuing a paragraph.
             if (relative >= 4 && !(_open && !blankBefore))
             {
                 Flush();
-                if (!inItem)
-                {
-                    _items.Clear();
-                }
-
+                EndListsUnless(inItem);
                 StartCode(indented: true);
                 _raw.Append(Unindent(line, (inItem ? inside : 0) + 4));
                 return;
             }
 
-            if (relative < 4)
+            bool block = relative < 4
+                && (TryFence(rest, indent, inItem)
+                    || TryQuote(rest, inItem)
+                    || TrySetextUnderline(rest, blankBefore)
+                    || TryRule(rest, inItem)
+                    || TryHeading(rest, inItem)
+                    || TryListItem(rest, indent, blankBefore));
+            if (block)
             {
-                // A fence.
-                if (rest.Length >= 3 && rest[0] is '`' or '~')
-                {
-                    char fenceChar = rest[0];
-                    int fenceLength = 0;
-                    while (fenceLength < rest.Length && rest[fenceLength] == fenceChar)
-                    {
-                        fenceLength++;
-                    }
-
-                    if (fenceLength >= 3 && (fenceChar == '~' || !rest[fenceLength..].Contains('`')))
-                    {
-                        Flush();
-                        if (!inItem)
-                        {
-                            _items.Clear();
-                        }
-
-                        StartCode(indented: false);
-                        _fence = fenceChar;
-                        _fenceLength = fenceLength;
-                        _fenceIndent = indent;
-                        return;
-                    }
-                }
-                // A quote.
-                if (rest[0] == '>')
-                {
-                    if (!inItem)
-                    {
-                        _items.Clear();
-                    }
-
-                    ReadOnlySpan<char> quoted = rest;
-                    while (!quoted.IsEmpty && quoted[0] == '>')
-                    {
-                        quoted = quoted[1..];
-                        if (!quoted.IsEmpty && quoted[0] is ' ' or '\t')
-                        {
-                            quoted = quoted[1..];
-                        }
-
-                        quoted = quoted.TrimStart();
-                    }
-
-                    if (quoted.IsEmpty)
-                    {
-                        // ">" alone ends the quote's paragraph
-                        Flush();
-                        return;
-                    }
-
-                    if (_open && _kind == RichBlockKind.Quote)
-                    {
-                        _raw.Append('\n');
-                    }
-                    else
-                    {
-                        Flush();
-                        Start(RichBlockKind.Quote, 0);
-                    }
-
-                    Append(quoted);
-                    return;
-                }
-                // A setext heading's underline: the paragraph above is a heading.
-                if (_open && !blankBefore && _kind == RichBlockKind.Paragraph && _items.Count == 0 && IsUnderline(rest))
-                {
-                    _kind = rest[0] == '=' ? RichBlockKind.Heading1 : RichBlockKind.Heading2;
-                    Flush();
-                    return;
-                }
-                // A rule.
-                if (IsRule(rest))
-                {
-                    Flush();
-                    if (!inItem)
-                    {
-                        _items.Clear();
-                    }
-
-                    Start(RichBlockKind.Rule, 0);
-                    Flush();
-                    return;
-                }
-                // A heading.
-                int hashes = 0;
-                while (hashes < rest.Length && rest[hashes] == '#')
-                {
-                    hashes++;
-                }
-
-                if (hashes is >= 1 and <= 6 && (hashes == rest.Length || rest[hashes] is ' ' or '\t'))
-                {
-                    Flush();
-                    if (!inItem)
-                    {
-                        _items.Clear();
-                    }
-
-                    ReadOnlySpan<char> text = rest[hashes..].Trim();
-                    int close = text.Length;
-                    while (close > 0 && text[close - 1] == '#')
-                    {
-                        close--;
-                    }
-
-                    if (close == 0 || text[close - 1] is ' ' or '\t')
-                    {
-                        text = text[..close].TrimEnd();
-                    }
-
-                    Start(RichBlock.Heading(hashes), 0);
-                    Append(text);
-                    Flush();
-                    return;
-                }
-                // A list item.
-                if (ListMarker(rest, out RichBlockKind kind, out int marker, out bool one))
-                {
-                    ReadOnlySpan<char> text = rest[marker..];
-                    int gap = Indent(text, out int textAt);
-                    bool empty = textAt == text.Length;
-                    // An item breaks into a paragraph only if it has text, and a numbered one only from 1.
-                    bool interrupts = !(_open && !blankBefore && _kind == RichBlockKind.Paragraph)
-                        || (!empty && (kind == RichBlockKind.Bullet || one));
-                    if (interrupts)
-                    {
-                        Flush();
-                        while (_items.Count > 0 && indent < _items[^1])
-                        {
-                            _items.RemoveAt(_items.Count - 1);
-                        }
-
-                        int content = indent + marker + (empty || gap > 4 ? 1 : gap);
-                        // More than four spaces after the marker: the item's text is code, one space in.
-                        ReadOnlySpan<char> itemText = empty switch
-                        {
-                            true => default,
-                            false when gap > 4 => Unindent(text, 1),
-                            false => text[textAt..],
-                        };
-                        // "[ ] " or "[x] " first in a bulleted item: a task, its box in place of the bullet.
-                        if (kind == RichBlockKind.Bullet && gap <= 4 && TaskBox(itemText, out bool done, out int box))
-                        {
-                            kind = done ? RichBlockKind.TaskDone : RichBlockKind.Task;
-                            itemText = itemText[box..];
-                        }
-
-                        Start(kind, Math.Min(_items.Count, MaxLevel));
-                        _items.Add(content);
-                        Append(itemText);
-                        return;
-                    }
-                }
+                return;
             }
+
             // Text: it carries on the open block, unless a blank line came before.
             if (_open && !blankBefore && _kind != RichBlockKind.Code)
             {
@@ -493,13 +319,244 @@ public sealed partial class RichTextState
             }
 
             Flush();
-            if (!inItem)
-            {
-                _items.Clear(); // a paragraph in an item (after a blank line) is a paragraph, and the list goes on
-            }
-
+            // A paragraph in an item (after a blank line) is a paragraph, and the list goes on.
+            EndListsUnless(inItem);
             Start(RichBlockKind.Paragraph, 0);
             Append(rest);
+        }
+
+        // A blank line ends the block, but within indented code it is held: code that follows keeps it, code that
+        // doesn't leaves it out.
+        private void BlankLine()
+        {
+            if (_indented)
+            {
+                _pendingBlanks++;
+                return;
+            }
+
+            Flush();
+            _blank = true;
+        }
+
+        // A line of indented code, after the blank lines held before it.
+        private void CodeLine(ReadOnlySpan<char> line)
+        {
+            for (; _pendingBlanks > 0; _pendingBlanks--)
+            {
+                _raw.Append('\n');
+            }
+
+            _raw.Append('\n').Append(Unindent(line, 4));
+        }
+
+        // The column where the text of the deepest open item the line reaches into starts, 0 for none.
+        private int InnermostItem(int indent, out bool inItem)
+        {
+            for (int item = _items.Count - 1; item >= 0; item--)
+            {
+                if (indent >= _items[item])
+                {
+                    inItem = true;
+                    return _items[item];
+                }
+            }
+
+            inItem = false;
+            return 0;
+        }
+
+        // A block that is not in a list item ends the lists open.
+        private void EndListsUnless(bool inItem)
+        {
+            if (!inItem)
+            {
+                _items.Clear();
+            }
+        }
+
+        // Three or more backticks or tildes open a fenced code block; a backtick fence's info has no backtick.
+        private bool TryFence(ReadOnlySpan<char> rest, int indent, bool inItem)
+        {
+            if (rest.Length < 3 || rest[0] is not ('`' or '~'))
+            {
+                return false;
+            }
+
+            char fenceChar = rest[0];
+            int fenceLength = 0;
+            while (fenceLength < rest.Length && rest[fenceLength] == fenceChar)
+            {
+                fenceLength++;
+            }
+
+            if (fenceLength < 3 || (fenceChar == '`' && rest[fenceLength..].Contains('`')))
+            {
+                return false;
+            }
+
+            Flush();
+            EndListsUnless(inItem);
+            StartCode(indented: false);
+            _fence = fenceChar;
+            _fenceLength = fenceLength;
+            _fenceIndent = indent;
+            return true;
+        }
+
+        // A quote: its markers taken off, the text carries on the quote open or starts one. ">" alone ends the
+        // quote's paragraph.
+        private bool TryQuote(ReadOnlySpan<char> rest, bool inItem)
+        {
+            if (rest[0] != '>')
+            {
+                return false;
+            }
+
+            EndListsUnless(inItem);
+            ReadOnlySpan<char> quoted = rest;
+            while (!quoted.IsEmpty && quoted[0] == '>')
+            {
+                quoted = quoted[1..];
+                if (!quoted.IsEmpty && quoted[0] is ' ' or '\t')
+                {
+                    quoted = quoted[1..];
+                }
+
+                quoted = quoted.TrimStart();
+            }
+
+            if (quoted.IsEmpty)
+            {
+                Flush();
+                return true;
+            }
+
+            if (_open && _kind == RichBlockKind.Quote)
+            {
+                _raw.Append('\n');
+            }
+            else
+            {
+                Flush();
+                Start(RichBlockKind.Quote, 0);
+            }
+
+            Append(quoted);
+            return true;
+        }
+
+        // A setext heading's underline: the paragraph above is a heading.
+        private bool TrySetextUnderline(ReadOnlySpan<char> rest, bool blankBefore)
+        {
+            bool underline = _open
+                && !blankBefore
+                && _kind == RichBlockKind.Paragraph
+                && _items.Count == 0
+                && IsUnderline(rest);
+            if (!underline)
+            {
+                return false;
+            }
+
+            _kind = rest[0] == '=' ? RichBlockKind.Heading1 : RichBlockKind.Heading2;
+            Flush();
+            return true;
+        }
+
+        private bool TryRule(ReadOnlySpan<char> rest, bool inItem)
+        {
+            if (!IsRule(rest))
+            {
+                return false;
+            }
+
+            Flush();
+            EndListsUnless(inItem);
+            Start(RichBlockKind.Rule, 0);
+            Flush();
+            return true;
+        }
+
+        // One to six #s and a space: a heading, its closing #s left off.
+        private bool TryHeading(ReadOnlySpan<char> rest, bool inItem)
+        {
+            int hashes = 0;
+            while (hashes < rest.Length && rest[hashes] == '#')
+            {
+                hashes++;
+            }
+
+            bool heading = hashes is >= 1 and <= 6 && (hashes == rest.Length || rest[hashes] is ' ' or '\t');
+            if (!heading)
+            {
+                return false;
+            }
+
+            Flush();
+            EndListsUnless(inItem);
+            ReadOnlySpan<char> text = rest[hashes..].Trim();
+            int close = text.Length;
+            while (close > 0 && text[close - 1] == '#')
+            {
+                close--;
+            }
+
+            if (close == 0 || text[close - 1] is ' ' or '\t')
+            {
+                text = text[..close].TrimEnd();
+            }
+
+            Start(RichBlock.Heading(hashes), 0);
+            Append(text);
+            Flush();
+            return true;
+        }
+
+        // A list item, at the depth its indent reaches, its text starting where the marker's gap ends. An item breaks
+        // into a paragraph only if it has text, and a numbered one only from 1.
+        private bool TryListItem(ReadOnlySpan<char> rest, int indent, bool blankBefore)
+        {
+            if (!ListMarker(rest, out RichBlockKind kind, out int marker, out bool one))
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> text = rest[marker..];
+            int gap = Indent(text, out int textAt);
+            bool empty = textAt == text.Length;
+            bool interrupts = !(_open && !blankBefore && _kind == RichBlockKind.Paragraph)
+                || (!empty && (kind == RichBlockKind.Bullet || one));
+            if (!interrupts)
+            {
+                return false;
+            }
+
+            Flush();
+            while (_items.Count > 0 && indent < _items[^1])
+            {
+                _items.RemoveAt(_items.Count - 1);
+            }
+
+            int content = indent + marker + (empty || gap > 4 ? 1 : gap);
+            // More than four spaces after the marker: the item's text is code, one space in.
+            ReadOnlySpan<char> itemText = empty switch
+            {
+                true => default,
+                false when gap > 4 => Unindent(text, 1),
+                false => text[textAt..],
+            };
+            // "[ ] " or "[x] " first in a bulleted item: a task, its box in place of the bullet.
+            if (kind == RichBlockKind.Bullet && gap <= 4 && TaskBox(itemText, out bool done, out int box))
+            {
+                kind = done ? RichBlockKind.TaskDone : RichBlockKind.Task;
+                itemText = itemText[box..];
+            }
+
+            Start(kind, Math.Min(_items.Count, MaxLevel));
+            _items.Add(content);
+            Append(itemText);
+            return true;
         }
 
         private void FenceLine(ReadOnlySpan<char> line)
@@ -768,130 +825,21 @@ public sealed partial class RichTextState
             while (position < text.Length)
             {
                 char character = text[position];
-                switch (character)
+                bool imageOpens = character == '!' && position + 1 < text.Length && text[position + 1] == '[';
+                position = character switch
                 {
-                    case '\\':
-                        if (position + 1 < text.Length && text[position + 1] == '\n')
-                        {
-                            Break();
-                            position += 2;
-                            continue;
-                        }
-
-                        if (position + 1 < text.Length && IsAsciiPunctuation(text[position + 1]))
-                        {
-                            Emit(text[position + 1]);
-                            position += 2;
-                            continue;
-                        }
-
-                        Emit('\\');
-                        position++;
-                        continue;
-                    case '`':
-                        position = CodeSpan(text, position);
-                        continue;
-                    case '*' or '_' or '~':
-                        position = Run(text, position);
-                        continue;
-                    case '[':
-                        _brackets.Add(new Bracket
-                        {
-                            Pos = _chars.Count,
-                            Delimiters = _delims.Count,
-                            Source = position + 1,
-                            Active = true,
-                        });
-                        Emit('[');
-                        position++;
-                        continue;
-                    case '!' when position + 1 < text.Length && text[position + 1] == '[':
-                        // An image: its text, linked to it.
-                        Emit('!');
-                        _brackets.Add(new Bracket
-                        {
-                            Pos = _chars.Count,
-                            Delimiters = _delims.Count,
-                            Source = position + 2,
-                            Active = true,
-                            Image = true
-                        });
-                        Emit('[');
-                        position += 2;
-                        continue;
-                    case ']':
-                        position = CloseBracket(text, position);
-                        continue;
-                    case '<':
-                        position = Angle(text, position);
-                        continue;
-                    case '&':
-                        {
-                            string? entity = HtmlReader.Entity(text.AsSpan(position), out int entityLength);
-                            if (entity == null)
-                            {
-                                Emit('&');
-                                position++;
-                                continue;
-                            }
-                            // "&#10;" is a character, not the end of a block: a newline among the text's own would
-                            // split the block it's in, and the marks running over it, from what the reader knows.
-                            foreach (char decoded in entity)
-                            {
-                                Emit(char.IsControl(decoded) ? ' ' : decoded);
-                            }
-
-                            position += entityLength;
-                            continue;
-                        }
-                    case '\n':
-                        {
-                            // Two spaces before a newline break the line; otherwise it reads as a space.
-                            int spaces = 0;
-                            while (_chars.Count > 0 && _chars[^1] == ' ' && !_dead[^1])
-                            {
-                                spaces++;
-                                Pop();
-                            }
-
-                            if (spaces >= 2)
-                            {
-                                Break();
-                            }
-                            else if (_chars.Count > 0)
-                            {
-                                Emit(' ');
-                            }
-
-                            position++;
-                            while (position < text.Length && text[position] is ' ' or '\t')
-                            {
-                                position++;
-                            }
-
-                            continue;
-                        }
-                    case 'h' or 'w' or 'H' or 'W':
-                        if (Bare(text, position, out int after))
-                        {
-                            position = after;
-                            continue;
-                        }
-
-                        Emit(character);
-                        position++;
-                        continue;
-                    default:
-                        // A tab and a no-break space are written as spaces.
-                        char written = character switch
-                        {
-                            '\t' or '\u00a0' => ' ',
-                            _ => character,
-                        };
-                        Emit(written);
-                        position++;
-                        continue;
-                }
+                    '\\' => Escape(text, position),
+                    '`' => CodeSpan(text, position),
+                    '*' or '_' or '~' => Run(text, position),
+                    '[' => OpenBracket(position, image: false),
+                    '!' when imageOpens => OpenBracket(position, image: true),
+                    ']' => CloseBracket(text, position),
+                    '<' => Angle(text, position),
+                    '&' => EntityAt(text, position),
+                    '\n' => LineEnd(text, position),
+                    'h' or 'w' or 'H' or 'W' => BareOrLetter(text, position),
+                    _ => Character(character, position),
+                };
             }
 
             Emphasis(0);
@@ -903,6 +851,118 @@ public sealed partial class RichTextState
                     _document.AppendRaw(_chars[index], _attrs[index]);
                 }
             }
+        }
+
+        // A backslash: before a newline a line break, before punctuation that character as itself, else itself.
+        private int Escape(string text, int position)
+        {
+            if (position + 1 < text.Length && text[position + 1] == '\n')
+            {
+                Break();
+                return position + 2;
+            }
+
+            if (position + 1 < text.Length && IsAsciiPunctuation(text[position + 1]))
+            {
+                Emit(text[position + 1]);
+                return position + 2;
+            }
+
+            Emit('\\');
+            return position + 1;
+        }
+
+        // "[" or an image's "![": a bracket that a "]" may close as a link.
+        private int OpenBracket(int position, bool image)
+        {
+            if (image)
+            {
+                Emit('!');
+            }
+
+            int length = image ? 2 : 1;
+            _brackets.Add(new Bracket
+            {
+                Pos = _chars.Count,
+                Delimiters = _delims.Count,
+                Source = position + length,
+                Active = true,
+                Image = image,
+            });
+            Emit('[');
+            return position + length;
+        }
+
+        // "&amp;" and the like as the character it stands for, "&" alone as itself.
+        private int EntityAt(string text, int position)
+        {
+            string? entity = HtmlReader.Entity(text.AsSpan(position), out int entityLength);
+            if (entity == null)
+            {
+                Emit('&');
+                return position + 1;
+            }
+
+            // "&#10;" is a character, not the end of a block: a newline among the text's own would split the block
+            // it's in, and the marks running over it, from what the reader knows.
+            foreach (char decoded in entity)
+            {
+                Emit(char.IsControl(decoded) ? ' ' : decoded);
+            }
+
+            return position + entityLength;
+        }
+
+        // A newline: after two spaces a line break, otherwise a space; the next line's indent goes.
+        private int LineEnd(string text, int position)
+        {
+            int spaces = 0;
+            while (_chars.Count > 0 && _chars[^1] == ' ' && !_dead[^1])
+            {
+                spaces++;
+                Pop();
+            }
+
+            if (spaces >= 2)
+            {
+                Break();
+            }
+            else if (_chars.Count > 0)
+            {
+                Emit(' ');
+            }
+
+            position++;
+            while (position < text.Length && text[position] is ' ' or '\t')
+            {
+                position++;
+            }
+
+            return position;
+        }
+
+        // An address with no brackets (http, www), or the letter it starts with.
+        private int BareOrLetter(string text, int position)
+        {
+            if (Bare(text, position, out int after))
+            {
+                return after;
+            }
+
+            Emit(text[position]);
+            return position + 1;
+        }
+
+        // Any other character; a tab and a no-break space are written as spaces.
+        private int Character(char character, int position)
+        {
+            char written = character switch
+            {
+                '\t' or ' ' => ' ',
+                _ => character,
+            };
+            Emit(written);
+            return position + 1;
         }
 
         // Emphasis by how many of its spans each character is in, counted at the spans' ends; then the links, the
@@ -1603,6 +1663,15 @@ public sealed partial class RichTextState
                 return position + 1;
             }
 
+            return InlineTag(text, inner, name, closing, angleClose);
+        }
+
+        // A mark's HTML tag: bold, italic, underline, struck and code counted open, a line break, a link, an image, a
+        // block's alignment; what a script or style holds is passed over, and any other tag goes, leaving its text, as
+        // a forge's renderer does. Returns where reading goes on.
+        private int InlineTag(
+            string text, ReadOnlySpan<char> inner, ReadOnlySpan<char> name, bool closing, int angleClose)
+        {
             int step = closing ? -1 : 1;
             if (Is(name, "u") || Is(name, "ins"))
             {
@@ -1630,40 +1699,11 @@ public sealed partial class RichTextState
             }
             else if (Is(name, "a"))
             {
-                if (!closing)
-                {
-                    _htmlLinks.Add((_chars.Count, Attribute(inner, "href")));
-                }
-                else if (_htmlLinks.Count > 0)
-                {
-                    (int from, string? href) = _htmlLinks[^1];
-                    _htmlLinks.RemoveAt(_htmlLinks.Count - 1);
-                    if (!string.IsNullOrEmpty(href))
-                    {
-                        AddLinkSpan(from, _document.InternLink(href), image: false);
-                    }
-                }
+                Anchor(inner, closing);
             }
             else if (Is(name, "img") && !closing && Attribute(inner, "src") is { Length: > 0 } source)
             {
-                // Its text, or with none the file's name, as an image of its own.
-                string? alt = Attribute(inner, "alt");
-                ReadOnlySpan<char> shown = string.IsNullOrWhiteSpace(alt)
-                    ? source.AsSpan(source.LastIndexOf('/') + 1)
-                    : alt;
-                int from = _chars.Count;
-                foreach (char character in shown)
-                {
-                    Emit(character);
-                }
-
-                int image = _document.AddLink(source);
-                AddLinkSpan(from, image, image: true);
-                float width = Pixels(Attribute(inner, "width")), height = Pixels(Attribute(inner, "height"));
-                if (width > 0 || height > 0)
-                {
-                    _document.SetImageSize(image, width, height);
-                }
+                InlineImage(inner, source);
             }
             else if (!closing && (Is(name, "script") || Is(name, "style") || Is(name, "textarea")))
             {
@@ -1688,9 +1728,52 @@ public sealed partial class RichTextState
                 };
                 HeadingLevel = HeadingTag(name);
             }
-            // Any other tag goes, leaving its text, as a forge's renderer does.
 
             return angleClose + 1;
+        }
+
+        // <a href> opens a link, and </a> makes what it held one.
+        private void Anchor(ReadOnlySpan<char> inner, bool closing)
+        {
+            if (!closing)
+            {
+                _htmlLinks.Add((_chars.Count, Attribute(inner, "href")));
+                return;
+            }
+
+            if (_htmlLinks.Count == 0)
+            {
+                return;
+            }
+
+            (int from, string? href) = _htmlLinks[^1];
+            _htmlLinks.RemoveAt(_htmlLinks.Count - 1);
+            if (!string.IsNullOrEmpty(href))
+            {
+                AddLinkSpan(from, _document.InternLink(href), image: false);
+            }
+        }
+
+        // An <img>: its text, or with none the file's name, as an image of its own, at the size it gives.
+        private void InlineImage(ReadOnlySpan<char> inner, string source)
+        {
+            string? alt = Attribute(inner, "alt");
+            ReadOnlySpan<char> shown = string.IsNullOrWhiteSpace(alt)
+                ? source.AsSpan(source.LastIndexOf('/') + 1)
+                : alt;
+            int from = _chars.Count;
+            foreach (char character in shown)
+            {
+                Emit(character);
+            }
+
+            int image = _document.AddLink(source);
+            AddLinkSpan(from, image, image: true);
+            float width = Pixels(Attribute(inner, "width")), height = Pixels(Attribute(inner, "height"));
+            if (width > 0 || height > 0)
+            {
+                _document.SetImageSize(image, width, height);
+            }
         }
 
         // h1 to h6's level, or 0.

@@ -45,9 +45,46 @@ public sealed partial class HunspellDictionary
             return list;
         }
 
-        bool good = false, capWords = false;
         _ngramToo = false;
         CapType capType = CapTypeOf(word);
+        bool good = SuggestByCase(list, word, capType, dots);
+        if (!good && _maxNgramSuggestions != 0 && (list.Count == 0 || _ngramToo))
+        {
+            string target = capType == CapType.No ? word : word.ToLowerInvariant();
+            int before = list.Count;
+            NgramSuggest(list, target, capType == CapType.No);
+            if (capType == CapType.All)
+            {
+                ToUpper(list, before);
+            }
+        }
+
+        // Afo-American -> Afro-American: suggest for the wrong piece of a hyphenated word
+        int dash = word.IndexOf('-');
+        if (dash >= 0 && !list.Exists(suggestion => suggestion.Contains('-')))
+        {
+            SuggestForPiece(list, word, dash);
+        }
+
+        if (capType is CapType.Init or CapType.HuhInit)
+        {
+            CapitaliseFirst(list);
+        }
+
+        if (capType is CapType.Init or CapType.All)
+        {
+            KeepRightCase(list);
+        }
+
+        RemoveDuplicates(list);
+        return list;
+    }
+
+    // Suggestions for the word as written and in the other cases its capitals allow: a word in capitals as its lower
+    // and title case, a word of mixed case (iPhone, McDonald) lowered too, the forms that are words first.
+    private bool SuggestByCase(List<string> list, string word, CapType capType, int dots)
+    {
+        bool good = false;
         switch (capType)
         {
             case CapType.No:
@@ -59,18 +96,12 @@ public sealed partial class HunspellDictionary
 
                 break;
             case CapType.Init:
-                capWords = true;
                 good |= SuggestCore(list, word);
                 good |= SuggestCore(list, word.ToLowerInvariant());
                 break;
             case CapType.HuhInit:
             case CapType.Huh:
                 {
-                    if (capType == CapType.HuhInit)
-                    {
-                        capWords = true;
-                    }
-
                     good |= SuggestCore(list, word);
                     if (capType == CapType.HuhInit)
                     {
@@ -107,127 +138,107 @@ public sealed partial class HunspellDictionary
                     }
 
                     good |= SuggestCore(list, Title(lower));
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        list[i] = list[i].ToUpperInvariant();
-                    }
-
+                    ToUpper(list, 0);
                     break;
                 }
         }
 
-        if (!good && _maxNgramSuggestions != 0 && (list.Count == 0 || _ngramToo))
+        return good;
+    }
+
+    // The first piece between hyphens that isn't a word, suggested for alone and put back with the rest of the word,
+    // first in the list.
+    private void SuggestForPiece(List<string> list, string word, int dash)
+    {
+        int prev = 0;
+        bool last = false;
+        while (!last)
         {
-            string target = capType == CapType.No ? word : word.ToLowerInvariant();
-            if (capType is CapType.Init or CapType.HuhInit)
+            if (dash == word.Length)
             {
-                capWords = true;
+                last = true;
             }
 
-            int before = list.Count;
-            NgramSuggest(list, target, capType == CapType.No);
-            if (capType == CapType.All)
+            string chunk = word[prev..dash];
+            if (chunk.Length > 0 && !Check(chunk))
             {
-                for (int i = before; i < list.Count; i++)
+                List<string> inner = SuggestAll(chunk);
+                for (int i = inner.Count - 1; i >= 0; i--)
                 {
-                    list[i] = list[i].ToUpperInvariant();
+                    string split = word[..prev] + inner[i] + (last ? "" : "-" + word[(dash + 1)..]);
+                    list.Insert(0, split);
                 }
+
+                return;
+            }
+
+            if (!last)
+            {
+                prev = dash + 1;
+                dash = word.IndexOf('-', prev);
+            }
+
+            if (dash < 0)
+            {
+                dash = word.Length;
+            }
+        }
+    }
+
+    private static void ToUpper(List<string> list, int from)
+    {
+        for (int i = from; i < list.Count; i++)
+        {
+            list[i] = list[i].ToUpperInvariant();
+        }
+    }
+
+    // A word written with a capital first is offered with one.
+    private static void CapitaliseFirst(List<string> list)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].Length > 0)
+            {
+                list[i] = char.ToUpperInvariant(list[i][0]) + list[i][1..];
+            }
+        }
+    }
+
+    // Drops wrongly capitalised and forbidden forms: one that isn't a word as it is goes as its lower or title case
+    // if that is, or goes.
+    private void KeepRightCase(List<string> list)
+    {
+        int rightCase = 0;
+        for (int j = 0; j < list.Count; j++)
+        {
+            string suggestion = list[j];
+            if (suggestion.Contains(' ') || Check(suggestion))
+            {
+                list[rightCase++] = suggestion;
+                continue;
+            }
+
+            string low = suggestion.ToLowerInvariant();
+            if (Check(low))
+            {
+                list[rightCase++] = low;
+                continue;
+            }
+
+            string title = Title(low);
+            if (Check(title))
+            {
+                list[rightCase++] = title;
             }
         }
 
-        // Afo-American -> Afro-American: suggest for the wrong piece of a hyphenated word
-        int dash = word.IndexOf('-');
-        if (dash >= 0)
-        {
-            bool noDash = true;
-            foreach (string suggestion in list)
-            {
-                if (suggestion.Contains('-'))
-                {
-                    noDash = false;
-                    break;
-                }
-            }
+        list.RemoveRange(rightCase, list.Count - rightCase);
+    }
 
-            int prev = 0;
-            bool last = false;
-            while (noDash && !last)
-            {
-                if (dash == word.Length)
-                {
-                    last = true;
-                }
-
-                string chunk = word[prev..dash];
-                if (chunk.Length > 0 && !Check(chunk))
-                {
-                    List<string> inner = SuggestAll(chunk);
-                    for (int i = inner.Count - 1; i >= 0; i--)
-                    {
-                        string split = word[..prev] + inner[i] + (last ? "" : "-" + word[(dash + 1)..]);
-                        list.Insert(0, split);
-                    }
-
-                    noDash = false;
-                }
-
-                if (!last)
-                {
-                    prev = dash + 1;
-                    dash = word.IndexOf('-', prev);
-                }
-
-                if (dash < 0)
-                {
-                    dash = word.Length;
-                }
-            }
-        }
-
-        if (capWords)
-        {
-            for (int i = 0; i < list.Count; i++)
-            {
-                if (list[i].Length > 0)
-                {
-                    list[i] = char.ToUpperInvariant(list[i][0]) + list[i][1..];
-                }
-            }
-        }
-
-        // drop wrongly capitalised and forbidden forms
-        if (capType is CapType.Init or CapType.All)
-        {
-            int rightCase = 0;
-            for (int j = 0; j < list.Count; j++)
-            {
-                string suggestion = list[j];
-                if (!suggestion.Contains(' ') && !Check(suggestion))
-                {
-                    string low = suggestion.ToLowerInvariant();
-                    if (Check(low))
-                    {
-                        list[rightCase++] = low;
-                    }
-                    else
-                    {
-                        string title = Title(low);
-                        if (Check(title))
-                        {
-                            list[rightCase++] = title;
-                        }
-                    }
-                }
-                else
-                {
-                    list[rightCase++] = suggestion;
-                }
-            }
-
-            list.RemoveRange(rightCase, list.Count - rightCase);
-        }
-
-        // duplicates, keeping the first
+    // Duplicates, keeping the first.
+    private static void RemoveDuplicates(List<string> list)
+    {
         var seen = new HashSet<string>();
         int unique = 0;
         for (int j = 0; j < list.Count; j++)
@@ -239,7 +250,6 @@ public sealed partial class HunspellDictionary
         }
 
         list.RemoveRange(unique, list.Count - unique);
-        return list;
     }
 
     private static string Title(string lower) =>

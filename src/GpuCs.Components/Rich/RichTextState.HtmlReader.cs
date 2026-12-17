@@ -87,8 +87,46 @@ public sealed partial class RichTextState
             }
 
             string name = rest[nameStart..position].ToString().ToLowerInvariant();
-            string? href = null, style = null, cls = null;
-            bool selfClosing = false, checkbox = false, isChecked = false;
+            var attributes = new TagAttributes();
+            position = ReadAttributes(rest, position, ref attributes);
+            int next = position < rest.Length ? at + position + 1 : html.Length;
+            if (closing)
+            {
+                Close(name);
+                return next;
+            }
+
+            // Elements whose content is not text: jump past their end.
+            if (name is "script" or "style" or "head" or "title" or "xml" or "template" or "noscript" or "object")
+            {
+                if (attributes.SelfClosing)
+                {
+                    return next;
+                }
+
+                int close = IndexOfClose(html, next, name);
+                return close < 0 ? html.Length : close;
+            }
+
+            OpenElement(name, in attributes);
+            return next;
+        }
+
+        // What of a tag's attributes the reader uses, and whether it closes itself.
+        private struct TagAttributes
+        {
+            public string? Href;
+            public string? Style;
+            public string? Class;
+            public bool Checkbox;
+            public bool Checked;
+            public bool SelfClosing;
+        }
+
+        // Reads a tag's attributes from rest[position], after its name, up to its '>' (or the end); returns where that
+        // is.
+        private static int ReadAttributes(ReadOnlySpan<char> rest, int position, ref TagAttributes attributes)
+        {
             while (position < rest.Length && rest[position] != '>')
             {
                 char character = rest[position];
@@ -100,7 +138,7 @@ public sealed partial class RichTextState
 
                 if (character == '/')
                 {
-                    selfClosing = true;
+                    attributes.SelfClosing = true;
                     position++;
                     continue;
                 }
@@ -128,79 +166,73 @@ public sealed partial class RichTextState
                 string? value = null;
                 if (position < rest.Length && rest[position] == '=')
                 {
+                    position = ReadValue(rest, position + 1, out value);
+                }
+
+                Take(attr, value, ref attributes);
+            }
+
+            return position;
+        }
+
+        // An attribute's value from rest[position], after its '=': quoted, or up to a space or the tag's end.
+        private static int ReadValue(ReadOnlySpan<char> rest, int position, out string value)
+        {
+            while (position < rest.Length && char.IsWhiteSpace(rest[position]))
+            {
+                position++;
+            }
+
+            if (position < rest.Length && rest[position] is '"' or '\'')
+            {
+                char quote = rest[position++];
+                int valueStart = position;
+                while (position < rest.Length && rest[position] != quote)
+                {
                     position++;
-                    while (position < rest.Length && char.IsWhiteSpace(rest[position]))
-                    {
-                        position++;
-                    }
-
-                    if (position < rest.Length && rest[position] is '"' or '\'')
-                    {
-                        char quote = rest[position++];
-                        int valueStart = position;
-                        while (position < rest.Length && rest[position] != quote)
-                        {
-                            position++;
-                        }
-
-                        value = Decode(rest[valueStart..position]);
-                        if (position < rest.Length)
-                        {
-                            position++;
-                        }
-                    }
-                    else
-                    {
-                        int valueStart = position;
-                        while (position < rest.Length && !char.IsWhiteSpace(rest[position]) && rest[position] != '>')
-                        {
-                            position++;
-                        }
-
-                        value = Decode(rest[valueStart..position]);
-                    }
                 }
 
-                if (attr.Equals("href", StringComparison.OrdinalIgnoreCase))
-                {
-                    href = value;
-                }
-                else if (attr.Equals("style", StringComparison.OrdinalIgnoreCase))
-                {
-                    style = value;
-                }
-                else if (attr.Equals("class", StringComparison.OrdinalIgnoreCase))
-                {
-                    cls = value;
-                }
-                else if (attr.Equals("type", StringComparison.OrdinalIgnoreCase))
-                {
-                    checkbox = string.Equals(value, "checkbox", StringComparison.OrdinalIgnoreCase);
-                }
-                else if (attr.Equals("checked", StringComparison.OrdinalIgnoreCase))
-                {
-                    isChecked = true;
-                }
+                value = Decode(rest[valueStart..position]);
+                return position < rest.Length ? position + 1 : position;
             }
 
-            int next = position < rest.Length ? at + position + 1 : html.Length;
-            if (closing)
+            int start = position;
+            while (position < rest.Length && !char.IsWhiteSpace(rest[position]) && rest[position] != '>')
             {
-                Close(name);
-                return next;
+                position++;
             }
-            // Elements whose content is not text: jump past their end.
-            if (name is "script" or "style" or "head" or "title" or "xml" or "template" or "noscript" or "object")
+
+            value = Decode(rest[start..position]);
+            return position;
+        }
+
+        private static void Take(ReadOnlySpan<char> attr, string? value, ref TagAttributes attributes)
+        {
+            if (attr.Equals("href", StringComparison.OrdinalIgnoreCase))
             {
-                if (selfClosing)
-                {
-                    return next;
-                }
-
-                int close = IndexOfClose(html, next, name);
-                return close < 0 ? html.Length : close;
+                attributes.Href = value;
             }
+            else if (attr.Equals("style", StringComparison.OrdinalIgnoreCase))
+            {
+                attributes.Style = value;
+            }
+            else if (attr.Equals("class", StringComparison.OrdinalIgnoreCase))
+            {
+                attributes.Class = value;
+            }
+            else if (attr.Equals("type", StringComparison.OrdinalIgnoreCase))
+            {
+                attributes.Checkbox = string.Equals(value, "checkbox", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (attr.Equals("checked", StringComparison.OrdinalIgnoreCase))
+            {
+                attributes.Checked = true;
+            }
+        }
 
+        // An opening tag: a line break, a rule, a task's checkbox, an empty element, or one that holds what follows.
+        private void OpenElement(string name, in TagAttributes attributes)
+        {
             switch (name)
             {
                 case "br":
@@ -209,7 +241,7 @@ public sealed partial class RichTextState
                         Emit(LineBreak);
                     }
 
-                    return next;
+                    return;
                 case "hr":
                     Break();
                     if (_skip == 0)
@@ -217,15 +249,15 @@ public sealed partial class RichTextState
                         _document.AppendRaw(BlockSeparator, _document.NewTerminator(RichBlockKind.Rule, 0));
                     }
 
-                    return next;
+                    return;
                 // A checkbox first in a bulleted item makes it a task.
-                case "input" when checkbox && _li > 0 && !_hasContent && _lists.Count > 0
+                case "input" when attributes.Checkbox && _li > 0 && !_hasContent && _lists.Count > 0
                     && _lists[^1] == RichBlockKind.Bullet:
-                    _task = isChecked ? RichBlockKind.TaskDone : RichBlockKind.Task;
-                    return next;
+                    _task = attributes.Checked ? RichBlockKind.TaskDone : RichBlockKind.Task;
+                    return;
                 case "img" or "meta" or "link" or "input" or "wbr" or "col" or "area" or "base" or "source" or "param"
                     or "embed":
-                    return next;
+                    return;
                 case "td" or "th":
                     if (_hasContent && !_pendingSpace)
                     {
@@ -236,13 +268,10 @@ public sealed partial class RichTextState
                     break;
             }
 
-            if (selfClosing)
+            if (!attributes.SelfClosing)
             {
-                return next;
+                OpenTag(name, attributes.Href, attributes.Style, attributes.Class);
             }
-
-            OpenTag(name, href, style, cls);
-            return next;
         }
 
         // Just past "</name ... >" from html[from], or -1.

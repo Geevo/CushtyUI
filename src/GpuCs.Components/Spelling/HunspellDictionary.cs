@@ -217,168 +217,208 @@ public sealed partial class HunspellDictionary
             }
 
             string argument = fields.Length > 1 ? fields[1] : "";
-            switch (fields[0])
+            if (fields[0] is "PFX" or "SFX")
             {
-                case "FLAG":
-                    _flagMode = argument switch
-                    {
-                        "long" => FlagMode.Long,
-                        "num" => FlagMode.Num,
-                        "UTF-8" => FlagMode.Utf8,
-                        _ => FlagMode.Char,
-                    };
-                    break;
-                case "AF":
-                    if (_aliasesExpected < 0 && int.TryParse(argument, out int count))
-                    {
-                        _aliasesExpected = count;
-                        break;
-                    }
+                lineIndex = ReadAffixGroup(lines, lineIndex, fields, fields[0] == "PFX");
+                continue;
+            }
 
-                    _aliases.Add(Sorted(ParseFlags(argument)));
-                    break;
-                case "TRY":
-                    _tryCharacters = argument;
-                    break;
-                case "KEY":
-                    _key = argument;
-                    break;
-                case "WORDCHARS":
-                    WordChars = argument;
-                    break;
-                case "NOSUGGEST":
-                    _noSuggest = OneFlag(argument);
-                    break;
-                case "FORBIDDENWORD":
-                    _forbidden = OneFlag(argument);
-                    break;
-                case "NEEDAFFIX" or "PSEUDOROOT":
-                    _needAffix = OneFlag(argument);
-                    break;
-                case "KEEPCASE":
-                    _keepCase = OneFlag(argument);
-                    break;
-                case "ONLYINCOMPOUND":
-                    _onlyInCompound = OneFlag(argument);
-                    break;
-                case "COMPOUNDFLAG":
-                    _compoundFlag = OneFlag(argument);
-                    break;
-                case "COMPOUNDBEGIN":
-                    _compoundBegin = OneFlag(argument);
-                    break;
-                case "COMPOUNDMIDDLE":
-                    _compoundMiddle = OneFlag(argument);
-                    break;
-                case "COMPOUNDEND" or "COMPOUNDLAST":
-                    _compoundEnd = OneFlag(argument);
-                    break;
-                case "COMPOUNDPERMITFLAG":
-                    _compoundPermit = OneFlag(argument);
-                    break;
-                case "COMPOUNDMIN":
-                    if (int.TryParse(argument, out int minimum))
-                    {
-                        _compoundMin = Math.Max(1, minimum);
-                    }
-
-                    break;
-                case "COMPOUNDWORDMAX":
-                    if (int.TryParse(argument, out int maximum))
-                    {
-                        _compoundWordMax = maximum;
-                    }
-
-                    break;
-                case "CHECKCOMPOUNDDUP":
-                    _checkCompoundDup = true;
-                    break;
-                case "CHECKCOMPOUNDCASE":
-                    _checkCompoundCase = true;
-                    break;
-                case "CHECKCOMPOUNDTRIPLE":
-                    _checkCompoundTriple = true;
-                    break;
-                case "FULLSTRIP":
-                    _fullStrip = true;
-                    break;
-                case "MAXNGRAMSUGS":
-                    if (int.TryParse(argument, out int suggestions))
-                    {
-                        _maxNgramSuggestions = suggestions;
-                    }
-
-                    break;
-                case "NOSPLITSUGS":
-                    _noSplitSuggestions = true;
-                    break;
-                case "COMPOUNDRULE":
-                    if (fields.Length > 1 && int.TryParse(argument, out _) && !_compoundRuleCountSeen)
-                    {
-                        _compoundRuleCountSeen = true;
-                        break;
-                    }
-
-                    ParseCompoundRule(argument);
-                    break;
-                case "ICONV":
-                    if (fields.Length > 2)
-                    {
-                        _iconv.Add((fields[1], fields[2].Replace('_', ' ')));
-                    }
-
-                    break;
-                case "BREAK":
-                    if (!_breakSeen)
-                    {
-                        _breakSeen = true;
-                        _breaks.Clear();
-                        if (int.TryParse(argument, out _))
-                        {
-                            break;
-                        }
-                    }
-
-                    _breaks.Add(argument);
-                    break;
-                case "REP":
-                    if (fields.Length > 2)
-                    {
-                        string pattern = fields[1], replacement = fields[2].Replace('_', ' ');
-                        bool start = pattern.StartsWith('^'), end = pattern.EndsWith('$') && pattern.Length > 1;
-                        if (start)
-                        {
-                            pattern = pattern[1..];
-                        }
-
-                        if (end)
-                        {
-                            pattern = pattern[..^1];
-                        }
-
-                        if (pattern.Length > 0)
-                        {
-                            _reps.Add(new Rep(pattern.Replace('_', ' '), replacement, start, end));
-                        }
-                    }
-
-                    break;
-                case "MAP":
-                    if (fields.Length > 1 && !int.TryParse(argument, out _))
-                    {
-                        _maps.Add(argument);
-                    }
-
-                    break;
-                case "PFX" or "SFX":
-                    lineIndex = ReadAffixGroup(lines, lineIndex, fields, fields[0] == "PFX");
-                    break;
+            bool taken = TakeFlag(fields[0], argument) || TakeSetting(fields[0], argument);
+            if (!taken)
+            {
+                TakeListEntry(fields, argument);
             }
         }
+
         // a few dictionaries list ICONV pairs longest-first; match longest first regardless
         _iconv.Sort((first, second) => second.From.Length.CompareTo(first.From.Length));
         _pfxLookup = _prefixByAppend.GetAlternateLookup<ReadOnlySpan<char>>();
         _sfxLookup = _suffixByAppend.GetAlternateLookup<ReadOnlySpan<char>>();
+    }
+
+    // A directive naming the flag that marks words for something: forbidden, kept in case, only in compounds.
+    private bool TakeFlag(string directive, string argument)
+    {
+        switch (directive)
+        {
+            case "NOSUGGEST":
+                _noSuggest = OneFlag(argument);
+                return true;
+            case "FORBIDDENWORD":
+                _forbidden = OneFlag(argument);
+                return true;
+            case "NEEDAFFIX" or "PSEUDOROOT":
+                _needAffix = OneFlag(argument);
+                return true;
+            case "KEEPCASE":
+                _keepCase = OneFlag(argument);
+                return true;
+            case "ONLYINCOMPOUND":
+                _onlyInCompound = OneFlag(argument);
+                return true;
+            case "COMPOUNDFLAG":
+                _compoundFlag = OneFlag(argument);
+                return true;
+            case "COMPOUNDBEGIN":
+                _compoundBegin = OneFlag(argument);
+                return true;
+            case "COMPOUNDMIDDLE":
+                _compoundMiddle = OneFlag(argument);
+                return true;
+            case "COMPOUNDEND" or "COMPOUNDLAST":
+                _compoundEnd = OneFlag(argument);
+                return true;
+            case "COMPOUNDPERMITFLAG":
+                _compoundPermit = OneFlag(argument);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // A directive of one value: how flags are written, the letters suggestions try, a number, or a switch.
+    private bool TakeSetting(string directive, string argument)
+    {
+        switch (directive)
+        {
+            case "FLAG":
+                _flagMode = argument switch
+                {
+                    "long" => FlagMode.Long,
+                    "num" => FlagMode.Num,
+                    "UTF-8" => FlagMode.Utf8,
+                    _ => FlagMode.Char,
+                };
+                return true;
+            case "TRY":
+                _tryCharacters = argument;
+                return true;
+            case "KEY":
+                _key = argument;
+                return true;
+            case "WORDCHARS":
+                WordChars = argument;
+                return true;
+            case "COMPOUNDMIN":
+                if (int.TryParse(argument, out int minimum))
+                {
+                    _compoundMin = Math.Max(1, minimum);
+                }
+
+                return true;
+            case "COMPOUNDWORDMAX":
+                if (int.TryParse(argument, out int maximum))
+                {
+                    _compoundWordMax = maximum;
+                }
+
+                return true;
+            case "MAXNGRAMSUGS":
+                if (int.TryParse(argument, out int suggestions))
+                {
+                    _maxNgramSuggestions = suggestions;
+                }
+
+                return true;
+            case "CHECKCOMPOUNDDUP":
+                _checkCompoundDup = true;
+                return true;
+            case "CHECKCOMPOUNDCASE":
+                _checkCompoundCase = true;
+                return true;
+            case "CHECKCOMPOUNDTRIPLE":
+                _checkCompoundTriple = true;
+                return true;
+            case "FULLSTRIP":
+                _fullStrip = true;
+                return true;
+            case "NOSPLITSUGS":
+                _noSplitSuggestions = true;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // One line of a table: a flag alias, a compound rule, an input conversion, a word break, a replacement or a map
+    // of related letters. A table's first line, its count, is passed over.
+    private void TakeListEntry(string[] fields, string argument)
+    {
+        switch (fields[0])
+        {
+            case "AF":
+                if (_aliasesExpected < 0 && int.TryParse(argument, out int count))
+                {
+                    _aliasesExpected = count;
+                    return;
+                }
+
+                _aliases.Add(Sorted(ParseFlags(argument)));
+                return;
+            case "COMPOUNDRULE":
+                if (fields.Length > 1 && int.TryParse(argument, out _) && !_compoundRuleCountSeen)
+                {
+                    _compoundRuleCountSeen = true;
+                    return;
+                }
+
+                ParseCompoundRule(argument);
+                return;
+            case "ICONV":
+                if (fields.Length > 2)
+                {
+                    _iconv.Add((fields[1], fields[2].Replace('_', ' ')));
+                }
+
+                return;
+            case "BREAK":
+                if (!_breakSeen)
+                {
+                    _breakSeen = true;
+                    _breaks.Clear();
+                    if (int.TryParse(argument, out _))
+                    {
+                        return;
+                    }
+                }
+
+                _breaks.Add(argument);
+                return;
+            case "REP":
+                if (fields.Length > 2)
+                {
+                    AddRep(fields[1], fields[2].Replace('_', ' '));
+                }
+
+                return;
+            case "MAP":
+                if (fields.Length > 1 && !int.TryParse(argument, out _))
+                {
+                    _maps.Add(argument);
+                }
+
+                return;
+        }
+    }
+
+    // A replacement, '^' and '$' tying it to the word's start or end.
+    private void AddRep(string pattern, string replacement)
+    {
+        bool start = pattern.StartsWith('^'), end = pattern.EndsWith('$') && pattern.Length > 1;
+        if (start)
+        {
+            pattern = pattern[1..];
+        }
+
+        if (end)
+        {
+            pattern = pattern[..^1];
+        }
+
+        if (pattern.Length > 0)
+        {
+            _reps.Add(new Rep(pattern.Replace('_', ' '), replacement, start, end));
+        }
     }
 
     private int _aliasesExpected = -1;
