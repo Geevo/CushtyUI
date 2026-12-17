@@ -119,7 +119,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true'">
-    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" Condition="Exists('$(GpuCsNativeDir)SDL3.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" Condition="Exists('$(GpuCsNativeDir)SDL3.dll') and '$(GpuCsPlatform)' != 'win32'" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)freetype.dll" Condition="Exists('$(GpuCsNativeDir)freetype.dll')" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)harfbuzz.dll" Condition="Exists('$(GpuCsNativeDir)harfbuzz.dll')" />
   </ItemGroup>
@@ -251,10 +251,8 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <RuntimeHostConfigurationOption Include="GpuCs.NativeLinked" Value="true" Trim="true" />
-    <DirectPInvoke Include="SDL3" />
     <DirectPInvoke Include="harfbuzz" />
     <DirectPInvoke Include="freetype" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)SDL3.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)harfbuzz-raster.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)harfbuzz.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)freetype.lib" />
@@ -275,6 +273,12 @@
     <NativeLibrary Include="shell32.lib" />
     <NativeLibrary Include="cfgmgr32.lib" />
     <NativeLibrary Include="uuid.lib" />
+  </ItemGroup>
+  <!-- SDL, but for an app whose windows are gpu-cs's own (GpuCsPlatform=win32): with D3D11 or Vulkan it calls nothing
+       of SDL's. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows')) and '$(GpuCsPlatform)' != 'win32'">
+    <DirectPInvoke Include="SDL3" />
+    <NativeLibrary Include="$(GpuCsNativeStaticDir)SDL3.lib" />
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and '$(GpuCsNativeOracle)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <DirectPInvoke Include="SDL3_image" />
