@@ -1,14 +1,17 @@
 using System.Runtime.InteropServices;
 using GpuCs.Imaging;
+using GpuCs.Platform.Sdl3;
 
-namespace GpuCs.Platform.Sdl3;
+namespace GpuCs.Tests.Ports;
 
 /// <summary>
-/// Image decoding through SDL3_image (C): PNG, JPEG, WebP, GIF (first frame), AVIF, JPEG XL, BMP, TGA, QOI and
-/// SVG, whichever formats the installed build was compiled with. Thread-safe: each call decodes into its own
-/// surface, and SDL keeps its error string per thread. Needs no <c>SDL_Init</c>, so it works headless.
+/// Image decoding through SDL3_image (C, with libpng, stb_image, libwebp and nanosvg), the oracle the C# decoders
+/// are compared with. No product assembly calls it: gpu-cs decodes every format itself. It is found as the other
+/// oracles are (<see cref="Oracle"/>): in gpu-cs's own native build, or linked into a NativeAOT test build by
+/// <c>GpuCsImageOracle</c>. Thread-safe: each call decodes into its own surface, and SDL keeps its error string
+/// per thread. Needs no <c>SDL_Init</c>, so it works headless.
 /// </summary>
-public sealed unsafe partial class SdlImage : IImageDecoder
+internal sealed unsafe partial class SdlImage
 {
     internal const string Lib = "SDL3_image";
     // The size a browser gives an SVG that states none: nanosvg would size it by its drawing, unbounded.
@@ -22,7 +25,7 @@ public sealed unsafe partial class SdlImage : IImageDecoder
 
     public string Name { get; }
 
-    /// <summary>The decoder, or null when SDL3_image isn't installed (the built-in PNG reader stays in use).</summary>
+    /// <summary>The oracle, or null when SDL3_image isn't there to call.</summary>
     public static SdlImage? TryCreate()
     {
         Sdl.EnsureResolver();
@@ -40,16 +43,13 @@ public sealed unsafe partial class SdlImage : IImageDecoder
         }
     }
 
-    public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error) =>
-        TryDecode(data, drawnWidth: 0, drawnHeight: 0, out width, out height, out rgba, out error);
-
     /// <summary>
-    /// Decodes <paramref name="data"/> as <see cref="TryDecode(ReadOnlySpan{byte}, out int, out int, out byte[], out
-    /// string?)"/> does, but an SVG is drawn <paramref name="drawnWidth"/> × <paramref name="drawnHeight"/> px rather
-    /// than at the size it states, as a window's icon is; other images come at their own size. 0 for the stated size.
+    /// SDL_image's answer, whatever the format: what the tests compare the C# decoders with.
+    /// <paramref name="tga"/> asks for its TGA loader, which it uses only when told the file is one.
     /// </summary>
-    public bool TryDecode(ReadOnlySpan<byte> data, int drawnWidth, int drawnHeight, out int width, out int height,
-        out byte[] rgba, out string? error)
+    public bool TryDecodeWithSdl(
+        ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error,
+        bool tga = false)
     {
         (width, height, rgba, error) = (0, 0, [], null);
         bool sized = ImageHeader.TryReadSize(data, out long statedWidth, out long statedHeight);
@@ -58,20 +58,10 @@ public sealed unsafe partial class SdlImage : IImageDecoder
             return false;
         }
 
-        if (drawnWidth > 0 && drawnHeight > 0 && ImageHeader.TooLarge(drawnWidth, drawnHeight, out error))
-        {
-            return false;
-        }
-
-        // An SVG is drawn into the size its header states, or the size asked for, so nanosvg can't be asked for more
-        // whatever it reads.
+        // An SVG is drawn into the size its header states, so nanosvg can't be asked for more whatever it reads.
         bool svg = ImageHeader.IsSvg(data);
         int svgWidth = sized ? (int)statedWidth : SvgDefaultWidth;
         int svgHeight = sized ? (int)statedHeight : SvgDefaultHeight;
-        if (drawnWidth > 0 && drawnHeight > 0)
-        {
-            (svgWidth, svgHeight) = (drawnWidth, drawnHeight);
-        }
 
         if (svg && SvgViewBox.Add(data) is { } boxed)
         {
@@ -92,6 +82,13 @@ public sealed unsafe partial class SdlImage : IImageDecoder
             {
                 decoded = IMG_LoadSizedSVG_IO(stream, svgWidth, svgHeight);
                 Sdl.SDL_CloseIO(stream);
+            }
+            else if (tga)
+            {
+                fixed (byte* type = "TGA\0"u8)
+                {
+                    decoded = IMG_LoadTyped_IO(stream, 1, type);
+                }
             }
             else
             {
@@ -157,6 +154,9 @@ public sealed unsafe partial class SdlImage : IImageDecoder
 
     [LibraryImport(Lib)]
     private static partial SdlSurface* IMG_Load_IO(nint src, byte closeio);
+
+    [LibraryImport(Lib)]
+    private static partial SdlSurface* IMG_LoadTyped_IO(nint src, byte closeio, byte* type);
 
     [LibraryImport(Lib)]
     private static partial SdlSurface* IMG_LoadSizedSVG_IO(nint src, int width, int height);

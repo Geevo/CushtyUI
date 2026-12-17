@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using GpuCs.DesktopBus;
 using GpuCs.UI;
 
 namespace GpuCs.Platform.AtSpi;
@@ -33,9 +33,7 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
     private readonly Thread? _watcher;
     private readonly DBusWriter _writer = new();
     private readonly DBusReader _reader = new();
-    private GCHandle _self;
-
-    private nint _connection;
+    private DBusConnection? _connection;
     private string _desktopBus = RegistryBus, _desktopPath = RootPath;
     private int _wakeFd = -1;
     private volatile int _state; // Connecting, Ready, Stopped
@@ -85,7 +83,6 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         _force = force;
         WindowActive = windowActive;
         _trace = Environment.GetEnvironmentVariable("GPUCS_ACCESSIBILITY_TRACE") == "1";
-        _self = GCHandle.Alloc(this);
         _watcher = new Thread(Watch) { IsBackground = true, Name = "gpu-cs AT-SPI" };
         _watcher.Start();
     }
@@ -93,7 +90,7 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
     /// <summary>True once the app is on the accessibility bus and embedded under the desktop.</summary>
     public bool Connected => _state == Ready;
 
-    /// <summary>Why the bridge isn't connected, if it gave up (no bus, accessibility off, no libdbus).</summary>
+    /// <summary>Why the bridge isn't connected, if it gave up (no bus, accessibility off).</summary>
     public string? Problem { get; private set; }
 
     /// <summary>The app's unique name on the accessibility bus ("" until connected).</summary>
@@ -130,11 +127,6 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
                 return;
             }
         }
-        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException)
-        {
-            Fail($"libdbus-1 is not available ({error.Message})");
-            return;
-        }
         catch (Exception error)
         {
             Fail(error.Message);
@@ -142,8 +134,7 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         }
 
         _state = Ready;
-        int fd = 0;
-        DBus.dbus_connection_get_unix_fd(_connection, &fd);
+        int fd = _connection!.Handle;
         // Messages that arrived while connecting are already queued: hand them over first.
         Signal();
         Libc.PollFd* fds = stackalloc Libc.PollFd[2];
@@ -198,40 +189,30 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         }
     }
 
+    // How long a call to the bus or the registry may take while connecting.
+    private const int CallTimeoutMs = 3000;
+
     private bool Connect()
     {
-        DBus.dbus_threads_init_default();
-        DBus.Error dbusError;
-        DBus.dbus_error_init(&dbusError);
         // As in libatspi: an explicit bus address wins over asking the session bus.
         string? address = Environment.GetEnvironmentVariable("AT_SPI_BUS_ADDRESS");
-        if (string.IsNullOrEmpty(address) && !AskSessionBus(&dbusError, out address))
+        if (string.IsNullOrEmpty(address) && !AskSessionBus(out address))
         {
             return false;
         }
 
-        byte* addressText = DBus.Utf8(address!);
-        _connection = DBus.dbus_connection_open_private(addressText, &dbusError);
-        DBus.Free(addressText);
-        if (_connection == 0)
+        _connection = DBusConnection.Open(address!, out string? problem);
+        if (_connection == null)
         {
-            Fail($"can't open the accessibility bus at {address}: {ErrorText(&dbusError)}");
+            Fail($"can't open the accessibility bus at {address}: {problem}");
             return false;
         }
 
-        DBus.dbus_connection_set_exit_on_disconnect(_connection, 0);
-        if (DBus.dbus_bus_register(_connection, &dbusError) == 0)
-        {
-            Fail("can't register on the accessibility bus: " + ErrorText(&dbusError));
-            return false;
-        }
-
-        BusName = DBus.Str(DBus.dbus_bus_get_unique_name(_connection)) ?? "";
+        BusName = _connection.UniqueName;
         _wakeFd = Libc.eventfd(0, 0x80000 /* EFD_CLOEXEC */);
 
-        DBus.dbus_connection_add_filter(_connection, &Filter, GCHandle.ToIntPtr(_self), 0);
-        AddMatch("type='signal',interface='org.a11y.atspi.Registry',member='EventListenerRegistered'");
-        AddMatch("type='signal',interface='org.a11y.atspi.Registry',member='EventListenerDeregistered'");
+        _connection.AddMatch("type='signal',interface='org.a11y.atspi.Registry',member='EventListenerRegistered'");
+        _connection.AddMatch("type='signal',interface='org.a11y.atspi.Registry',member='EventListenerDeregistered'");
         ReadRegisteredEvents();
         Embed();
         if (_trace)
@@ -243,100 +224,41 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         return true;
     }
 
-    private static string ErrorText(DBus.Error* dbusError)
+    private string? CallForString(
+        DBusConnection connection, string destination, string path, string interfaceName, string method)
     {
-        string text = DBus.dbus_error_is_set(dbusError) != 0
-            ? $"{DBus.Str(dbusError->Name)}: {DBus.Str(dbusError->Message)}"
-            : "unknown error";
-        DBus.dbus_error_free(dbusError);
-        return text;
-    }
-
-    private void AddMatch(string rule)
-    {
-        DBus.Error dbusError;
-        DBus.dbus_error_init(&dbusError);
-        byte* ruleText = DBus.Utf8(rule);
-        DBus.dbus_bus_add_match(_connection, ruleText, &dbusError);
-        DBus.Free(ruleText);
-        if (DBus.dbus_error_is_set(&dbusError) != 0)
-        {
-            DBus.dbus_error_free(&dbusError);
-        }
-    }
-
-    private static nint NewCall(string destination, string path, string interfaceName, string method)
-    {
-        byte* destinationText = DBus.Utf8(destination);
-        byte* pathText = DBus.Utf8(path);
-        byte* interfaceText = DBus.Utf8(interfaceName);
-        byte* methodText = DBus.Utf8(method);
-        nint message = DBus.dbus_message_new_method_call(destinationText, pathText, interfaceText, methodText);
-        DBus.Free(destinationText);
-        DBus.Free(pathText);
-        DBus.Free(interfaceText);
-        DBus.Free(methodText);
-        return message;
-    }
-
-    // Blocking call; returns the reply (caller unrefs) or 0.
-    private static nint CallBlocking(nint connection, nint message, out string? error)
-    {
-        DBus.Error dbusError;
-        DBus.dbus_error_init(&dbusError);
-        nint reply = DBus.dbus_connection_send_with_reply_and_block(connection, message, 3000, &dbusError);
-        DBus.dbus_message_unref(message);
-        error = reply == 0 ? ErrorText(&dbusError) : null;
-        return reply;
-    }
-
-    private string? CallForString(nint connection, string destination, string path, string interfaceName, string method)
-    {
-        nint reply = CallBlocking(connection, NewCall(destination, path, interfaceName, method), out _);
-        if (reply == 0)
+        DBusMessage call = DBusMessage.MethodCall(destination, path, interfaceName, method);
+        DBusMessage? reply = connection.Call(call, CallTimeoutMs, out _);
+        if (reply == null)
         {
             return null;
         }
 
-        try
-        {
-            _reader.Begin(reply);
-            return _reader.Type == DBus.TypeString ? _reader.String() : null;
-        }
-        finally
-        {
-            DBus.dbus_message_unref(reply);
-        }
+        _reader.Begin(reply);
+        return _reader.Type == DBusType.String ? _reader.String() : null;
     }
 
-    private bool AskSessionBus(DBus.Error* dbusError, out string? address)
+    private bool AskSessionBus(out string? address)
     {
         address = null;
-        nint session = DBus.dbus_bus_get_private(DBus.BusSession, dbusError);
-        if (session == 0)
+        string? sessionAddress = DBusConnection.SessionAddress;
+        string? problem = "no DBUS_SESSION_BUS_ADDRESS or XDG_RUNTIME_DIR";
+        using DBusConnection? session =
+            sessionAddress == null ? null : DBusConnection.Open(sessionAddress, out problem);
+        if (session == null)
         {
-            Fail("no session bus: " + ErrorText(dbusError));
+            Fail("no session bus: " + problem);
             return false;
         }
 
-        DBus.dbus_connection_set_exit_on_disconnect(session, 0);
-        try
+        // Toolkits connect only while accessibility is on (it is whenever an AT has asked for it).
+        if (!_force && !StatusEnabled(session))
         {
-            // Toolkits connect only while accessibility is on (it is whenever an AT has asked for it).
-            if (!_force && !StatusEnabled(session))
-            {
-                Fail("accessibility is off (org.a11y.Status); GPUCS_ACCESSIBILITY=1 forces it");
-                return false;
-            }
-
-            address = CallForString(session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress");
-        }
-        finally
-        {
-            DBus.dbus_connection_close(session);
-            DBus.dbus_connection_unref(session);
+            Fail("accessibility is off (org.a11y.Status); GPUCS_ACCESSIBILITY=1 forces it");
+            return false;
         }
 
+        address = CallForString(session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress");
         if (string.IsNullOrEmpty(address))
         {
             Fail("no accessibility bus (org.a11y.Bus.GetAddress failed)");
@@ -346,33 +268,27 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         return true;
     }
 
-    private bool StatusEnabled(nint session)
+    private bool StatusEnabled(DBusConnection session)
     {
         bool enabled = false;
         foreach (string property in (ReadOnlySpan<string>)["IsEnabled", "ScreenReaderEnabled"])
         {
-            nint message = NewCall("org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "Get");
-            _writer.Begin(message);
+            DBusMessage call = DBusMessage.MethodCall(
+                "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "Get");
+            _writer.Begin(call);
             _writer.String("org.a11y.Status");
             _writer.String(property);
-            nint reply = CallBlocking(session, message, out _);
-            if (reply == 0)
+            DBusMessage? reply = session.Call(call, CallTimeoutMs, out _);
+            if (reply == null)
             {
                 return true; // no status to go by: connect anyway
             }
 
-            try
+            _reader.Begin(reply);
+            _reader.Enter();
+            if (_reader.Type == DBusType.Boolean && _reader.Bool())
             {
-                _reader.Begin(reply);
-                _reader.Enter();
-                if (_reader.Type == DBus.TypeBoolean && _reader.Bool())
-                {
-                    enabled = true;
-                }
-            }
-            finally
-            {
-                DBus.dbus_message_unref(reply);
+                enabled = true;
             }
         }
 
@@ -381,33 +297,27 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
 
     private void ReadRegisteredEvents()
     {
-        nint call = NewCall(RegistryBus, "/org/a11y/atspi/registry", "org.a11y.atspi.Registry", "GetRegisteredEvents");
-        nint reply = CallBlocking(_connection, call, out _);
-        if (reply == 0)
+        DBusMessage call = DBusMessage.MethodCall(
+            RegistryBus, "/org/a11y/atspi/registry", "org.a11y.atspi.Registry", "GetRegisteredEvents");
+        DBusMessage? reply = _connection!.Call(call, CallTimeoutMs, out _);
+        if (reply == null)
         {
             return;
         }
 
-        try
+        _reader.Begin(reply);
+        if (_reader.Type != DBusType.Array)
         {
-            _reader.Begin(reply);
-            if (_reader.Type != DBus.TypeArray)
-            {
-                return;
-            }
-
-            _reader.Enter();
-            while (_reader.Type == DBus.TypeStruct)
-            {
-                _reader.Enter();
-                string bus = _reader.String(), ev = _reader.String();
-                _reader.Leave();
-                _listeners.Add((bus, ev));
-            }
+            return;
         }
-        finally
+
+        _reader.Enter();
+        while (_reader.Type == DBusType.Struct)
         {
-            DBus.dbus_message_unref(reply);
+            _reader.Enter();
+            string bus = _reader.String(), ev = _reader.String();
+            _reader.Leave();
+            _listeners.Add((bus, ev));
         }
 
         Listening = _listeners.Count > 0;
@@ -415,29 +325,22 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
 
     private void Embed()
     {
-        nint message = NewCall(RegistryBus, RootPath, "org.a11y.atspi.Socket", "Embed");
-        _writer.Begin(message);
+        DBusMessage call = DBusMessage.MethodCall(RegistryBus, RootPath, "org.a11y.atspi.Socket", "Embed");
+        _writer.Begin(call);
         _writer.Reference(BusName, RootPath);
-        nint reply = CallBlocking(_connection, message, out string? error);
-        if (reply == 0)
+        DBusMessage? reply = _connection!.Call(call, CallTimeoutMs, out string? error);
+        if (reply == null)
         {
             throw new InvalidOperationException("the registry refused to embed the app: " + error);
         }
 
-        try
+        _reader.Begin(reply);
+        if (_reader.Type == DBusType.Struct)
         {
-            _reader.Begin(reply);
-            if (_reader.Type == DBus.TypeStruct)
-            {
-                _reader.Enter();
-                _desktopBus = _reader.String();
-                _desktopPath = _reader.String();
-                _reader.Leave();
-            }
-        }
-        finally
-        {
-            DBus.dbus_message_unref(reply);
+            _reader.Enter();
+            _desktopBus = _reader.String();
+            _desktopPath = _reader.String();
+            _reader.Leave();
         }
     }
 
@@ -457,15 +360,23 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         _pending = false;
         try
         {
-            if (_state == Ready)
+            if (_state == Ready && _connection != null)
             {
-                DBus.dbus_connection_read_write(_connection, 0);
-                while (DBus.dbus_connection_dispatch(_connection) == DBus.DispatchDataRemains)
+                bool connected = _connection.ReadAvailable();
+                while (_connection.TryTake(out DBusMessage? message))
                 {
+                    try
+                    {
+                        OnMessage(message);
+                    }
+                    catch (Exception error)
+                    {
+                        // A message this can't answer must not stop the ones behind it.
+                        Console.Error.WriteLine($"[gpu-cs] accessibility: {error}");
+                    }
                 }
 
-                DBus.dbus_connection_flush(_connection);
-                if (DBus.dbus_connection_get_is_connected(_connection) == 0)
+                if (!connected)
                 {
                     Problem ??= "the accessibility bus closed the connection";
                     _state = Stopped;
@@ -510,22 +421,6 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         }
 
         _published = now;
-        DBus.dbus_connection_flush(_connection);
-    }
-
-    [UnmanagedCallersOnly]
-    private static int Filter(nint connection, nint message, nint userData)
-    {
-        // Native callback: nothing may escape.
-        try
-        {
-            return ((AtSpiBridge)GCHandle.FromIntPtr(userData).Target!).OnMessage(message);
-        }
-        catch (Exception error)
-        {
-            Console.Error.WriteLine($"[gpu-cs] accessibility: {error}");
-            return DBus.HandlerNotYetHandled;
-        }
     }
 
     public void Dispose()
@@ -543,12 +438,8 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
             return; // stuck connecting: leave it be
         }
 
-        if (_connection != 0)
-        {
-            DBus.dbus_connection_close(_connection);
-            DBus.dbus_connection_unref(_connection);
-            _connection = 0;
-        }
+        _connection?.Dispose();
+        _connection = null;
 
         if (_wakeFd >= 0)
         {
@@ -556,11 +447,5 @@ public sealed unsafe partial class AtSpiBridge : IDisposable
         }
 
         _wakeFd = -1;
-        _writer.Dispose();
-        _reader.Dispose();
-        if (_self.IsAllocated)
-        {
-            _self.Free();
-        }
     }
 }

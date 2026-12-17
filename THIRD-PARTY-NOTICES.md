@@ -7,14 +7,10 @@ release `native/pins.sh` names.
 | Library | Used for | Licence |
 |---|---|---|
 | [SDL3](https://github.com/libsdl-org/SDL) | Windows, input, the `SDL_GPU` renderer | zlib |
-| [SDL_image](https://github.com/libsdl-org/SDL_image) | Decoding images | zlib |
-| — stb_image (in SDL_image) | JPEG, PNG, GIF, BMP, TGA | MIT or public domain |
-| — libwebp (in SDL_image) | WebP | BSD 3-Clause |
-| — nanosvg (in SDL_image) | SVG | zlib |
+| [stb_image](https://github.com/nothings/stb) | The C# JPEG decoder's transform, upsampling and colour arithmetic | MIT or public domain |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) | The C# WebP decoder's tables, layout and colour arithmetic | BSD 3-Clause |
 | [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | Font loading and rasterizing | FreeType License (FTL) |
 | [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | Text shaping, colour emoji painting | MIT ("Old MIT") |
-| [SheenBidi](https://github.com/Tehreer/SheenBidi) | Bidirectional text (UAX #9) | Apache 2.0 |
-| [libunibreak](https://github.com/adah1972/libunibreak) | Line breaking (UAX #14) | zlib |
 | [zlib](https://github.com/madler/zlib) | Compression for PNG | zlib |
 | [libpng](https://github.com/pnggroup/libpng) | PNG for colour emoji fonts | libpng (PNG Reference Library License v2) |
 

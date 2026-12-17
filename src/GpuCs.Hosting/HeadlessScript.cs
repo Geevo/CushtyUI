@@ -219,14 +219,6 @@ public static partial class HeadlessScript
         Console.WriteLine(
             $"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x, {host.ThemeDescription} | "
                 + $"{host.RendererDescription}{prompt}");
-        // On the system's text libraries without SheenBidi, right-to-left text lays out left to right and nothing
-        // else says so: a new worktree of gpu-cs has no native/out, and seven tests failed for it with no clue why.
-        if (fonts != null && !FontLibrary.SupportsBidi)
-        {
-            Console.WriteLine(
-                "[gpu-cs] no right-to-left text: SheenBidi isn't loaded, so this build is on the system's text "
-                    + "libraries (gpu-cs's native/out missing?)");
-        }
         // Piped in (tail -f cmds.txt | app --headless, a session kept open), each command is echoed as a script's is,
         // so the log reads as one, and a failed line doesn't end it, as at a terminal.
         try

@@ -4,7 +4,7 @@ namespace GpuCs.Interop;
 
 /// <summary>
 /// gpu-cs's own native build as one shared library next to the app (the JIT dev loop and tests):
-/// HarfBuzz with harfbuzz-raster, FreeType, SDL3 and SDL3_image. NativeAOT links the same code in instead.
+/// HarfBuzz with harfbuzz-raster, FreeType and SDL3. NativeAOT links the same code in instead.
 /// </summary>
 public static class GpuCsNative
 {

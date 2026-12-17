@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using GpuCs.DesktopBus;
 using GpuCs.Hosting;
 using GpuCs.Platform.AtSpi;
 using GpuCs.Text;
@@ -82,7 +83,7 @@ public class SystemPreferencesTests
         using FakePortal? portal = FakePortal.Start();
         if (portal == null)
         {
-            Skip.Test("needs dbus-daemon and libdbus");
+            Skip.Test("needs dbus-daemon");
             return;
         }
 
@@ -123,7 +124,7 @@ public class SystemPreferencesTests
         using FakePortal? portal = FakePortal.Start();
         if (portal == null)
         {
-            Skip.Test("needs dbus-daemon and libdbus");
+            Skip.Test("needs dbus-daemon");
             return;
         }
 
@@ -157,35 +158,34 @@ public class SystemPreferencesTests
     /// A session bus of the test's own (<c>dbus-daemon</c>) with an <c>org.freedesktop.portal.Desktop</c> that answers
     /// <c>Settings.ReadOne</c> from a table and signals <c>SettingChanged</c>.
     /// </summary>
-    private sealed unsafe class FakePortal : IDisposable
+    private sealed class FakePortal : IDisposable
     {
         private const uint DoNotQueue = 4; // DBUS_NAME_FLAG_DO_NOT_QUEUE
+        private const uint PrimaryOwner = 1; // DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER
         private readonly Process _daemon;
-        private readonly nint _bus;
+        private readonly DBusConnection _bus;
         private readonly Dictionary<(string, string), object> _values = [];
         private readonly Lock _gate = new();
-        private readonly GCHandle _self;
         private readonly Thread _thread;
         private readonly System.Collections.Concurrent.ConcurrentQueue<(string, string, object)> _changes = new();
+        private readonly DBusWriter _writer = new();
+        private readonly DBusReader _reader = new();
         private volatile bool _stopped;
 
         public string Address { get; }
 
-        private FakePortal(Process daemon, string address, nint bus)
+        private FakePortal(Process daemon, string address, DBusConnection bus)
         {
             _daemon = daemon;
             Address = address;
             _bus = bus;
-            _self = GCHandle.Alloc(this);
-            DBus.dbus_connection_add_filter(_bus, &Filter, GCHandle.ToIntPtr(_self), 0);
             _thread = new Thread(Serve) { IsBackground = true, Name = "fake portal" };
             _thread.Start();
         }
 
         public static FakePortal? Start()
         {
-            if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/dbus-daemon")
-                || !NativeLibrary.TryLoad("libdbus-1.so.3", out _))
+            if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/dbus-daemon"))
             {
                 return null;
             }
@@ -196,34 +196,35 @@ public class SystemPreferencesTests
             };
             Process daemon = Process.Start(start)!;
             string? address = daemon.StandardOutput.ReadLine();
-            if (string.IsNullOrEmpty(address))
+            DBusConnection? bus = string.IsNullOrEmpty(address) ? null : DBusConnection.Open(address, out _);
+            if (bus == null || !OwnsThePortalsName(bus))
             {
+                bus?.Dispose();
                 daemon.Kill();
                 daemon.Dispose();
                 return null;
             }
 
-            DBus.dbus_threads_init_default();
-            DBus.Error dbusError;
-            DBus.dbus_error_init(&dbusError);
-            byte* addressText = DBus.Utf8(address);
-            nint bus = DBus.dbus_connection_open_private(addressText, &dbusError);
-            DBus.Free(addressText);
-            byte* name = DBus.Utf8("org.freedesktop.portal.Desktop");
-            bool ready = bus != 0
-                && DBus.dbus_bus_register(bus, &dbusError) != 0
-                && DBus.dbus_bus_request_name(bus, name, DoNotQueue, &dbusError) == 1; // primary owner
-            DBus.Free(name);
-            if (!ready)
+            return new FakePortal(daemon, address!, bus);
+        }
+
+        private static bool OwnsThePortalsName(DBusConnection bus)
+        {
+            DBusMessage request = DBusMessage.MethodCall(
+                "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName");
+            var writer = new DBusWriter();
+            writer.Begin(request);
+            writer.String("org.freedesktop.portal.Desktop");
+            writer.UInt32(DoNotQueue);
+            DBusMessage? reply = bus.Call(request, 3000, out _);
+            if (reply == null)
             {
-                DBus.dbus_error_free(&dbusError);
-                daemon.Kill();
-                daemon.Dispose();
-                return null;
+                return false;
             }
 
-            DBus.dbus_connection_set_exit_on_disconnect(bus, 0);
-            return new FakePortal(daemon, address, bus);
+            var reader = new DBusReader();
+            reader.Begin(reply);
+            return reader.Type == DBusType.UInt32 && reader.UInt32() == PrimaryOwner;
         }
 
         public void Set(string settingsNamespace, string key, object value)
@@ -235,7 +236,7 @@ public class SystemPreferencesTests
         }
 
         /// <summary>
-        /// Changes a value and signals it, as a desktop's portal does, from the portal's own thread: libdbus's
+        /// Changes a value and signals it, as a desktop's portal does, from the portal's own thread: the
         /// connection is used by one thread only.
         /// </summary>
         public void Change(string settingsNamespace, string key, object value)
@@ -246,23 +247,13 @@ public class SystemPreferencesTests
 
         private void Signal(string settingsNamespace, string key, object value)
         {
-            byte* path = DBus.Utf8("/org/freedesktop/portal/desktop");
-            byte* interfaceName = DBus.Utf8("org.freedesktop.portal.Settings");
-            byte* member = DBus.Utf8("SettingChanged");
-            nint signal = DBus.dbus_message_new_signal(path, interfaceName, member);
-            DBus.Free(path);
-            DBus.Free(interfaceName);
-            DBus.Free(member);
-            using (var writer = new DBusWriter())
-            {
-                writer.Begin(signal);
-                writer.String(settingsNamespace);
-                writer.String(key);
-                WriteValue(writer, value);
-            }
-
-            DBus.dbus_connection_send(_bus, signal, null);
-            DBus.dbus_message_unref(signal);
+            DBusMessage signal = DBusMessage.Signal(
+                "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings", "SettingChanged");
+            _writer.Begin(signal);
+            _writer.String(settingsNamespace);
+            _writer.String(key);
+            WriteValue(_writer, value);
+            _bus.Send(signal);
         }
 
         private static void WriteValue(DBusWriter writer, object value)
@@ -286,82 +277,60 @@ public class SystemPreferencesTests
 
         private void Serve()
         {
-            while (!_stopped && DBus.dbus_connection_read_write(_bus, 10) != 0)
+            const int WakeEveryMs = 10;
+            while (!_stopped && _bus.IsConnected)
             {
+                _bus.Wait(WakeEveryMs);
                 while (_changes.TryDequeue(out (string Namespace, string Key, object Value) change))
                 {
                     Signal(change.Namespace, change.Key, change.Value);
                 }
 
-                while (DBus.dbus_connection_dispatch(_bus) == DBus.DispatchDataRemains)
+                _bus.ReadAvailable();
+                while (_bus.TryTake(out DBusMessage message))
                 {
+                    OnMessage(message);
                 }
             }
         }
 
-        [UnmanagedCallersOnly]
-        private static int Filter(nint connection, nint message, nint userData)
+        private void OnMessage(DBusMessage message)
         {
-            try
+            if (message.Kind != DBusMessageKind.MethodCall || message.Member != "ReadOne")
             {
-                return ((FakePortal)GCHandle.FromIntPtr(userData).Target!).OnMessage(message);
-            }
-            catch (Exception)
-            {
-                return DBus.HandlerNotYetHandled;
-            }
-        }
-
-        private int OnMessage(nint message)
-        {
-            if (DBus.dbus_message_get_type(message) != DBus.MessageMethodCall
-                || DBus.Str(DBus.dbus_message_get_member(message)) != "ReadOne")
-            {
-                return DBus.HandlerNotYetHandled;
+                return;
             }
 
-            string settingsNamespace, key;
-            using (var reader = new DBusReader())
-            {
-                reader.Begin(message);
-                settingsNamespace = reader.String();
-                key = reader.String();
-            }
-
+            _reader.Begin(message);
+            string settingsNamespace = _reader.String();
+            string key = _reader.String();
             object? value;
             lock (_gate)
             {
                 _values.TryGetValue((settingsNamespace, key), out value);
             }
 
-            nint reply;
+            DBusMessage reply;
             if (value == null)
             {
-                byte* errorName = DBus.Utf8("org.freedesktop.portal.Error.NotFound");
-                byte* errorText = DBus.Utf8("Requested setting not found");
-                reply = DBus.dbus_message_new_error(message, errorName, errorText);
-                DBus.Free(errorName);
-                DBus.Free(errorText);
+                reply = DBusMessage.Error(
+                    message, "org.freedesktop.portal.Error.NotFound", "Requested setting not found");
             }
             else
             {
-                reply = DBus.dbus_message_new_method_return(message);
-                using var writer = new DBusWriter();
-                writer.Begin(reply);
-                WriteValue(writer, value);
+                reply = DBusMessage.MethodReturn(message);
+                _writer.Begin(reply);
+                WriteValue(_writer, value);
             }
 
-            DBus.dbus_connection_send(_bus, reply, null);
-            DBus.dbus_message_unref(reply);
-            return DBus.HandlerHandled;
+            _bus.Send(reply);
         }
 
         public void Dispose()
         {
             _stopped = true;
             _thread.Join();
-            DBus.dbus_connection_close(_bus);
-            DBus.dbus_connection_unref(_bus);
+            _bus.Dispose();
             _daemon.Kill();
             _daemon.WaitForExit();
             _daemon.Dispose();

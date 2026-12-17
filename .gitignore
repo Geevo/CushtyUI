@@ -11,3 +11,6 @@ native/src/
 native/out
 native/build/
 native/.cache/
+
+# test data for the ports, fetched by tests/corpus/fetch.sh
+tests/corpus/data

@@ -17,7 +17,7 @@ public class WindowIconTests
     [Test]
     public async Task AnSvgIconIsDrawnAtTheSizeAskedFor()
     {
-        IImageDecoder decoder = SdlImage.TryCreate()!;
+        IImageDecoder decoder = BuiltInDecoder.Instance;
         WindowIcon? icon = WindowIcon.Decode(Disc, 128, decoder, out string? error);
         await Assert.That(icon).IsNotNull().Because(error ?? "");
         await Assert.That((icon!.Width, icon.Height)).IsEqualTo((128, 128));
@@ -32,7 +32,7 @@ public class WindowIconTests
     [Test]
     public async Task ABitmapIconKeepsItsSizeAndAnUnreadableOneIsNone()
     {
-        IImageDecoder decoder = SdlImage.TryCreate()!;
+        IImageDecoder decoder = BuiltInDecoder.Instance;
         var drawn = new GpuCs.Diagnostics.RgbaImage(48, 32);
         using var stream = new MemoryStream();
         GpuCs.Diagnostics.Png.Write(drawn, stream);

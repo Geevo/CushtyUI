@@ -8,12 +8,17 @@
     <!-- Its pages are written wrong on purpose, for the checks to find. -->
     <GpuCsAnalyzers>false</GpuCsAnalyzers>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <!-- The native libraries the C# ports replaced, next to the tests or linked in, to compare the ports with. -->
+    <GpuCsNativeOracle>true</GpuCsNativeOracle>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Platform\GpuCs.Platform.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Imaging.Codecs\GpuCs.Imaging.Codecs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Text.Unicode\GpuCs.Text.Unicode.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.DesktopBus\GpuCs.DesktopBus.csproj" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
@@ -31,6 +36,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Images\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Images\jpeg\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Images\webp\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="AtSpiCheck.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="UiaCheck.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Fonts\CbdtTest.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

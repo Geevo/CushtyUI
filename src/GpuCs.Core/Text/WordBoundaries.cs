@@ -5,7 +5,7 @@ namespace GpuCs.Text;
 
 /// <summary>
 /// Finds the word boundaries of a piece of text by Unicode's rules (UAX #29), for Ctrl+arrows, Ctrl+Backspace
-/// and a double-click. gpu-cs's text library installs one through libunibreak, with ICU's dictionaries for Thai,
+/// and a double-click. gpu-cs's text library installs one by UAX #29, with ICU's dictionaries for Thai,
 /// Lao, Khmer, Myanmar, Chinese and Japanese; without one, <see cref="WordBoundaries"/> breaks where a
 /// character's kind changes.
 /// </summary>

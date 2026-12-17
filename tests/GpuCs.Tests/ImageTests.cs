@@ -3,7 +3,6 @@ using GpuCs.Diagnostics;
 using GpuCs.Hosting;
 using GpuCs.Imaging;
 using GpuCs.Platform;
-using GpuCs.Platform.Sdl3;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -26,7 +25,7 @@ internal static class TestImages
     /// <summary>64×64 PNG with soft, partly transparent edges.</summary>
     public static ImageSource Badge => LazyBadge.Value;
 
-    public static void InstallDecoder() => ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+    public static void InstallDecoder() => ImageSource.InstallDefaultDecoder();
 
     private static ImageSource Ready(ImageSource source)
     {
@@ -50,9 +49,8 @@ public class ImageTests
     [Test]
     public async Task JpegAndPngDecodeOffThreadWithAMipChain()
     {
-        await Assert.That(SdlImage.TryCreate()).IsNotNull();
         ImageSource photo = TestImages.Photo;
-        await Assert.That(ImageSource.Decoder.Name).StartsWith("SDL3_image");
+        await Assert.That(ImageSource.Decoder).IsEqualTo(BuiltInDecoder.Instance);
         await Assert.That(photo.PixelWidth).IsEqualTo(600);
         await Assert.That(photo.PixelHeight).IsEqualTo(400);
         // 600 → 300 → 150 → 75 → 38 → 19 → 10 → 5 → 3 → 2 → 1
@@ -85,14 +83,14 @@ public class ImageTests
         await Assert.That(premultipliedOk).IsEqualTo(partial);
     }
 
-    // An SVG file decodes, as one with only a viewBox did not while SDL3_image was built without its nanosvg: a red
-    // circle on nothing, the size its viewBox gives, red in the middle and clear in the corners.
+    // An SVG file decodes, with a viewBox or with only a size: a red circle on nothing, the size the file gives, red
+    // in the middle and clear in the corners.
     [Test]
     [Arguments("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\">")]
     [Arguments("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">")]
     public async Task AnSvgDecodesAtItsOwnSize(string open)
     {
-        IImageDecoder decoder = SdlImage.TryCreate()!;
+        IImageDecoder decoder = BuiltInDecoder.Instance;
         string circle = "<circle cx=\"50\" cy=\"50\" r=\"40\" fill=\"#f00\"/></svg>";
         byte[] svg = System.Text.Encoding.UTF8.GetBytes(open + circle);
         bool decoded = decoder.TryDecode(svg, out int width, out int height, out byte[] rgba, out string? error);
@@ -369,6 +367,22 @@ public class ImageTests
         await Assert.That(WithViewBox("<svg width=\"50%\" height=\"20\"></svg>")).IsNull();
         await Assert.That(WithViewBox("<svg></svg>")).IsNull();
         await Assert.That(WithViewBox("\u0089PNG")).IsNull();
+    }
+
+    // A background drawn as a percentage of an SVG that states its size and no viewBox, as mail often draws one,
+    // fills the picture, as in a browser.
+    [Test]
+    public async Task AnSvgWithNoViewBoxDrawsPercentagesOfItsStatedSize()
+    {
+        byte[] svg = System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" "
+            + "height=\"20\"><rect width=\"100%\" height=\"100%\" fill=\"#00f\"/></svg>");
+        bool decoded = BuiltInDecoder.Instance.TryDecode(
+            svg, out int width, out int height, out byte[] rgba, out string? error);
+        await Assert.That(decoded).IsTrue().Because(error ?? "");
+        await Assert.That((width, height)).IsEqualTo((40, 20));
+        int lastPixel = rgba.Length - 4;
+        await Assert.That((rgba[2], rgba[3], rgba[lastPixel + 2], rgba[lastPixel + 3]))
+            .IsEqualTo(((byte)255, (byte)255, (byte)255, (byte)255));
     }
 
     // ---- SVG without a viewBox --------------------------------------------------------------------------------------

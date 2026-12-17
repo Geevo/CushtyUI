@@ -365,6 +365,9 @@ public class TextFieldTests
             harness.Key(Keys.Backspace);
         }
 
+        // The word breaker's buffers grow to the text's length the first time a word is selected.
+        harness.Key(Keys.Left, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        harness.Key(Keys.Right);
         ed.SetText(Lorem(1000)); // forgets the undo history but keeps every buffer
         harness.Render();
         harness.Key(Keys.End, KeyModifiers.Ctrl);
