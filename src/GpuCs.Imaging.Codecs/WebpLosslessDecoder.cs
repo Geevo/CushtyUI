@@ -62,6 +62,7 @@ internal ref struct WebpLosslessDecoder
         // Each code's place in the tables.
         public int[] Codes = new int[64];
         public ushort[] Tables = new ushort[64 * TableSize * 2];
+        public uint[] Cache = new uint[1 << MaxCacheBits];
         public int CodeCount;
         public int TablesUsed;
 
@@ -385,228 +386,34 @@ internal ref struct WebpLosslessDecoder
         uint[] pixels = ArrayPool<uint>.Shared.Rent(total);
         try
         {
-            int cacheSize = cacheBits > 0 ? 1 << cacheBits : 0;
-            Span<uint> cache = cacheBits > 0 ? stackalloc uint[cacheSize] : default;
+            Span<uint> cache = _arena.Cache.AsSpan(0, cacheBits > 0 ? 1 << cacheBits : 0);
             cache.Clear();
-            int cacheShift = 32 - cacheBits;
+            var colours = new ColourCache(cache, 32 - cacheBits);
+            Span<uint> decoded = pixels.AsSpan(0, total);
+            if (groupMapLength == 0)
+            {
+                ReadRun(decoded, 0, total, codeStart, width, ref colours);
+                return pixels;
+            }
 
-            // The colour cache takes in every pixel in order, but only needs those before one read from it: they
-            // go in then, from the first not yet in.
-            int cached = 0;
-            int[] codes = _arena.Codes;
-            ushort[] tables = _arena.Tables;
-            ReadOnlySpan<byte> data = _data;
-            int group = codeStart;
-            int groupMask = groupMapLength > 0 ? (1 << groupBits) - 1 : 0;
-            int nextGroupChange = groupMapLength > 0 ? Math.Min(width, 1 << groupBits) : int.MaxValue;
+            // A run of pixels to each block's end in its row, with the block's group of codes. A copy can take a
+            // run past its end, and the next run starts where it stopped.
+            int groupMask = (1 << groupBits) - 1;
             int position = 0;
             int x = 0;
             int y = 0;
-            if (groupMapLength > 0)
-            {
-                group = codeStart + ((int)groupMap![0] * CodesInAGroup);
-            }
-
-            // Bits kept in locals while 16 bytes are left ahead, enough for the two refills a pixel can take.
-            int fastLimit = _data.Length - (2 * sizeof(ulong));
-            if (_padding == 0 && _position <= fastLimit)
-            {
-                ulong bits = _bits;
-                int bitCount = _bitCount;
-                int dataPos = _position;
-                while (position < total && dataPos <= fastLimit)
-                {
-                    if (x >= nextGroupChange)
-                    {
-                        group = codeStart
-                            + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)] * CodesInAGroup);
-                        nextGroupChange = (x | groupMask) + 1;
-                    }
-
-                    // Enough for green and a length's extra bits.
-                    if (bitCount < 48)
-                    {
-                        bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong))) << bitCount;
-                        int read = (63 - bitCount) >> 3;
-                        dataPos += read;
-                        bitCount += read << 3;
-                    }
-
-                    int entry = ReadEntry(tables, codes[group + Green], bits);
-                    bits >>= entry & 0xF;
-                    bitCount -= entry & 0xF;
-                    int symbol = entry >> 4;
-                    if (symbol < LiteralCodes)
-                    {
-                        // Enough for red, blue and alpha.
-                        if (bitCount < 3 * MaxCodeLength)
-                        {
-                            bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)))
-                                << bitCount;
-                            int read = (63 - bitCount) >> 3;
-                            dataPos += read;
-                            bitCount += read << 3;
-                        }
-
-                        entry = ReadEntry(tables, codes[group + Red], bits);
-                        bits >>= entry & 0xF;
-                        bitCount -= entry & 0xF;
-                        uint red = (uint)(entry >> 4);
-                        entry = ReadEntry(tables, codes[group + Blue], bits);
-                        bits >>= entry & 0xF;
-                        bitCount -= entry & 0xF;
-                        uint blue = (uint)(entry >> 4);
-                        entry = ReadEntry(tables, codes[group + Alpha], bits);
-                        bits >>= entry & 0xF;
-                        bitCount -= entry & 0xF;
-                        uint alpha = (uint)(entry >> 4);
-                        pixels[position++] = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
-                        x++;
-                    }
-                    else if (symbol < LiteralCodes + LengthCodes)
-                    {
-                        int lengthCode = symbol - LiteralCodes;
-                        int length = lengthCode + 1;
-                        if (lengthCode >= 4)
-                        {
-                            int extraBits = (lengthCode - 2) >> 1;
-                            int offset = (2 + (lengthCode & 1)) << extraBits;
-                            length = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
-                            bits >>= extraBits;
-                            bitCount -= extraBits;
-                        }
-
-                        // Enough for the distance and its extra bits.
-                        if (bitCount < 33)
-                        {
-                            bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)))
-                                << bitCount;
-                            int read = (63 - bitCount) >> 3;
-                            dataPos += read;
-                            bitCount += read << 3;
-                        }
-
-                        entry = ReadEntry(tables, codes[group + Distance], bits);
-                        bits >>= entry & 0xF;
-                        bitCount -= entry & 0xF;
-                        int distanceCode = entry >> 4;
-                        int code = distanceCode + 1;
-                        if (distanceCode >= 4)
-                        {
-                            int extraBits = (distanceCode - 2) >> 1;
-                            int offset = (2 + (distanceCode & 1)) << extraBits;
-                            code = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
-                            bits >>= extraBits;
-                            bitCount -= extraBits;
-                        }
-
-                        int distance = PlaneDistance(code, width);
-                        if (distance > position || length > total - position)
-                        {
-                            throw new InvalidDataException("The WebP image copies from outside itself.");
-                        }
-
-                        CopyMatch(pixels, position, distance, length);
-                        position += length;
-                        x += length;
-                    }
-                    else
-                    {
-                        int index = symbol - LiteralCodes - LengthCodes;
-                        if (index >= cacheSize)
-                        {
-                            throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
-                        }
-
-                        AddToCache(pixels.AsSpan(cached, position - cached), cache, cacheShift);
-                        cached = position;
-                        pixels[position++] = cache[index];
-                        x++;
-                    }
-
-                    if (x >= width)
-                    {
-                        while (x >= width)
-                        {
-                            x -= width;
-                            y++;
-                        }
-
-                        if (groupMapLength > 0 && position < total)
-                        {
-                            group = codeStart
-                                + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)]
-                                    * CodesInAGroup);
-                            nextGroupChange = (x | groupMask) + 1;
-                        }
-                    }
-                }
-
-                _bits = bits;
-                _bitCount = bitCount;
-                _position = dataPos;
-            }
-
             while (position < total)
             {
-                if (x >= nextGroupChange)
+                int group = codeStart
+                    + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)] * CodesInAGroup);
+                int end = Math.Min(total, position + Math.Min(width, (x | groupMask) + 1) - x);
+                int next = ReadRun(decoded, position, end, group, width, ref colours);
+                x += next - position;
+                position = next;
+                while (x >= width)
                 {
-                    group = codeStart
-                        + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)] * CodesInAGroup);
-                    nextGroupChange = (x | groupMask) + 1;
-                }
-
-                int symbol = DecodeSymbol(codes[group + Green]);
-                if (symbol < LiteralCodes)
-                {
-                    uint red = (uint)DecodeSymbol(codes[group + Red]);
-                    uint blue = (uint)DecodeSymbol(codes[group + Blue]);
-                    uint alpha = (uint)DecodeSymbol(codes[group + Alpha]);
-                    pixels[position++] = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
-                    x++;
-                }
-                else if (symbol < LiteralCodes + LengthCodes)
-                {
-                    int length = ReadExtended(symbol - LiteralCodes);
-                    int distanceCode = DecodeSymbol(codes[group + Distance]);
-                    int distance = PlaneDistance(ReadExtended(distanceCode), width);
-                    if (distance > position || length > total - position)
-                    {
-                        throw new InvalidDataException("The WebP image copies from outside itself.");
-                    }
-
-                    CopyMatch(pixels, position, distance, length);
-                    position += length;
-                    x += length;
-                }
-                else
-                {
-                    int index = symbol - LiteralCodes - LengthCodes;
-                    if (index >= cacheSize)
-                    {
-                        throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
-                    }
-
-                    AddToCache(pixels.AsSpan(cached, position - cached), cache, cacheShift);
-                    cached = position;
-                    pixels[position++] = cache[index];
-                    x++;
-                }
-
-                if (x >= width)
-                {
-                    while (x >= width)
-                    {
-                        x -= width;
-                        y++;
-                    }
-
-                    if (groupMapLength > 0 && position < total)
-                    {
-                        group = codeStart
-                            + ((int)groupMap![((y >> groupBits) * groupMapWidth) + (x >> groupBits)] * CodesInAGroup);
-                        nextGroupChange = (x | groupMask) + 1;
-                    }
+                    x -= width;
+                    y++;
                 }
             }
 
@@ -619,20 +426,191 @@ internal ref struct WebpLosslessDecoder
         }
     }
 
-    private static void AddToCache(ReadOnlySpan<uint> pixels, Span<uint> cache, int cacheShift)
+    // The colour cache takes in every pixel in order, but only needs those before one read from it: they go in
+    // then, from the first not yet in.
+    private ref struct ColourCache(Span<uint> colours, int shift)
     {
-        foreach (uint pixel in pixels)
+        public readonly Span<uint> Colours = colours;
+        public readonly int Shift = shift;
+        public int Filled;
+
+        public void Fill(ReadOnlySpan<uint> pixels, int position)
         {
-            cache[(int)((pixel * 0x1E35A7BD) >> cacheShift)] = pixel;
+            Span<uint> colours = Colours;
+            int shift = Shift;
+            foreach (uint pixel in pixels[Filled..position])
+            {
+                colours[(int)((pixel * 0x1E35A7BD) >> shift)] = pixel;
+            }
+
+            Filled = position;
         }
     }
 
-    // Copies length pixels from distance back. Closer than its length, the copy repeats what it has copied.
-    private static void CopyMatch(uint[] pixels, int position, int distance, int length)
+    // Pixels with one group's codes from position until end or past it, if a copy goes past; returns where it
+    // stopped.
+    private int ReadRun(Span<uint> pixels, int position, int end, int group, int width, ref ColourCache cache)
     {
+        int[] codes = _arena.Codes;
+        ushort[] tables = _arena.Tables;
+        int greenCode = codes[group + Green];
+        int redCode = codes[group + Red];
+        int blueCode = codes[group + Blue];
+        int alphaCode = codes[group + Alpha];
+        int distanceCode = codes[group + Distance];
+
+        // Bits kept in locals while 16 bytes are left ahead, enough for the two refills a pixel can take.
+        ReadOnlySpan<byte> data = _data;
+        int fastLimit = data.Length - (2 * sizeof(ulong));
+        if (_padding == 0 && _position <= fastLimit)
+        {
+            ulong bits = _bits;
+            int bitCount = _bitCount;
+            int dataPos = _position;
+            while (position < end && dataPos <= fastLimit)
+            {
+                // Enough for green and a length's extra bits.
+                if (bitCount < 48)
+                {
+                    bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong))) << bitCount;
+                    int read = (63 - bitCount) >> 3;
+                    dataPos += read;
+                    bitCount += read << 3;
+                }
+
+                int entry = ReadEntry(tables, greenCode, bits);
+                bits >>= entry & 0xF;
+                bitCount -= entry & 0xF;
+                int symbol = entry >> 4;
+                if (symbol < LiteralCodes)
+                {
+                    // Enough for red, blue and alpha.
+                    if (bitCount < 3 * MaxCodeLength)
+                    {
+                        bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)))
+                            << bitCount;
+                        int read = (63 - bitCount) >> 3;
+                        dataPos += read;
+                        bitCount += read << 3;
+                    }
+
+                    entry = ReadEntry(tables, redCode, bits);
+                    bits >>= entry & 0xF;
+                    bitCount -= entry & 0xF;
+                    uint red = (uint)(entry >> 4);
+                    entry = ReadEntry(tables, blueCode, bits);
+                    bits >>= entry & 0xF;
+                    bitCount -= entry & 0xF;
+                    uint blue = (uint)(entry >> 4);
+                    entry = ReadEntry(tables, alphaCode, bits);
+                    bits >>= entry & 0xF;
+                    bitCount -= entry & 0xF;
+                    uint alpha = (uint)(entry >> 4);
+                    pixels[position++] = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
+                }
+                else if (symbol < LiteralCodes + LengthCodes)
+                {
+                    int lengthCode = symbol - LiteralCodes;
+                    int length = lengthCode + 1;
+                    if (lengthCode >= 4)
+                    {
+                        int extraBits = (lengthCode - 2) >> 1;
+                        int offset = (2 + (lengthCode & 1)) << extraBits;
+                        length = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
+                        bits >>= extraBits;
+                        bitCount -= extraBits;
+                    }
+
+                    // Enough for the distance and its extra bits.
+                    if (bitCount < 33)
+                    {
+                        bits |= BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(dataPos, sizeof(ulong)))
+                            << bitCount;
+                        int read = (63 - bitCount) >> 3;
+                        dataPos += read;
+                        bitCount += read << 3;
+                    }
+
+                    entry = ReadEntry(tables, distanceCode, bits);
+                    bits >>= entry & 0xF;
+                    bitCount -= entry & 0xF;
+                    int distanceSymbol = entry >> 4;
+                    int code = distanceSymbol + 1;
+                    if (distanceSymbol >= 4)
+                    {
+                        int extraBits = (distanceSymbol - 2) >> 1;
+                        int offset = (2 + (distanceSymbol & 1)) << extraBits;
+                        code = offset + (int)(bits & ((1UL << extraBits) - 1)) + 1;
+                        bits >>= extraBits;
+                        bitCount -= extraBits;
+                    }
+
+                    CopyMatch(pixels, position, PlaneDistance(code, width), length);
+                    position += length;
+                }
+                else
+                {
+                    ReadFromCache(pixels, position, symbol, ref cache);
+                    position++;
+                }
+            }
+
+            _bits = bits;
+            _bitCount = bitCount;
+            _position = dataPos;
+        }
+
+        // The last bytes, with their end checked at each read.
+        while (position < end)
+        {
+            int symbol = DecodeSymbol(greenCode);
+            if (symbol < LiteralCodes)
+            {
+                uint red = (uint)DecodeSymbol(redCode);
+                uint blue = (uint)DecodeSymbol(blueCode);
+                uint alpha = (uint)DecodeSymbol(alphaCode);
+                pixels[position++] = (alpha << 24) | (red << 16) | ((uint)symbol << 8) | blue;
+            }
+            else if (symbol < LiteralCodes + LengthCodes)
+            {
+                int length = ReadExtended(symbol - LiteralCodes);
+                int distance = PlaneDistance(ReadExtended(DecodeSymbol(distanceCode)), width);
+                CopyMatch(pixels, position, distance, length);
+                position += length;
+            }
+            else
+            {
+                ReadFromCache(pixels, position, symbol, ref cache);
+                position++;
+            }
+        }
+
+        return position;
+    }
+
+    private static void ReadFromCache(Span<uint> pixels, int position, int symbol, ref ColourCache cache)
+    {
+        int index = symbol - LiteralCodes - LengthCodes;
+        if (index >= cache.Colours.Length)
+        {
+            throw new InvalidDataException("The WebP image uses a colour cache it hasn't.");
+        }
+
+        cache.Fill(pixels, position);
+        pixels[position] = cache.Colours[index];
+    }
+
+    // Copies length pixels from distance back. Closer than its length, the copy repeats what it has copied.
+    private static void CopyMatch(Span<uint> pixels, int position, int distance, int length)
+    {
+        if (distance > position || length > pixels.Length - position)
+        {
+            throw new InvalidDataException("The WebP image copies from outside itself.");
+        }
+
         if (distance == 1)
         {
-            pixels.AsSpan(position, length).Fill(pixels[position - 1]);
+            pixels.Slice(position, length).Fill(pixels[position - 1]);
             return;
         }
 
@@ -642,7 +620,7 @@ internal ref struct WebpLosslessDecoder
         while (copied < length)
         {
             int step = Math.Min(copied + distance, length - copied);
-            pixels.AsSpan(start, step).CopyTo(pixels.AsSpan(position + copied, step));
+            pixels.Slice(start, step).CopyTo(pixels.Slice(position + copied, step));
             copied += step;
         }
     }
