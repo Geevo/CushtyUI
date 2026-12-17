@@ -1,9 +1,15 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace GpuCs.Imaging.Codecs;
 
 /// <summary>The planes a lossy WebP decodes to: luma at full size, the two chroma planes at half each way.</summary>
-internal sealed class YuvImage(
+internal readonly struct YuvImage(
     int width, int height, int lumaStride, int chromaStride, byte[] luma, byte[] blue, byte[] red)
 {
     public int Width { get; } = width;
@@ -13,6 +19,24 @@ internal sealed class YuvImage(
     public byte[] Luma { get; } = luma;
     public byte[] BlueDifference { get; } = blue;
     public byte[] RedDifference { get; } = red;
+
+    public void ReturnBuffers()
+    {
+        if (Luma != null)
+        {
+            ArrayPool<byte>.Shared.Return(Luma);
+        }
+
+        if (BlueDifference != null)
+        {
+            ArrayPool<byte>.Shared.Return(BlueDifference);
+        }
+
+        if (RedDifference != null)
+        {
+            ArrayPool<byte>.Shared.Return(RedDifference);
+        }
+    }
 }
 
 /// <summary>
@@ -91,22 +115,56 @@ internal ref struct WebpLossyDecoder
         public bool InnerEdges;
     }
 
+    private sealed class Workspace
+    {
+        public readonly byte[] Probabilities = new byte[CoefficientTypes * Bands * Contexts * TokenNodes];
+        public readonly byte[] SegmentProbabilities = [255, 255, 255];
+        public readonly int[] SegmentQuantizers = new int[Segments];
+        public readonly int[] SegmentFilterStrengths = new int[Segments];
+        public readonly int[] ReferenceFilterDeltas = new int[4];
+        public readonly int[] ModeFilterDeltas = new int[4];
+        public readonly int[] Quantizers = new int[Segments * 6];
+        public readonly FilterStrength[] Strengths = new FilterStrength[Segments * 2];
+        public readonly BoolReader[] TokenPartitions = new BoolReader[8];
+        public readonly byte[] Work = new byte[WorkSize];
+        public readonly short[] Coefficients = new short[384];
+        public readonly byte[] Modes = new byte[16];
+        public readonly byte[] LeftModes = new byte[4];
+
+        public void Reset()
+        {
+            SegmentProbabilities[0] = 255;
+            SegmentProbabilities[1] = 255;
+            SegmentProbabilities[2] = 255;
+            Array.Clear(SegmentQuantizers);
+            Array.Clear(SegmentFilterStrengths);
+            Array.Clear(ReferenceFilterDeltas);
+            Array.Clear(ModeFilterDeltas);
+            Array.Clear(Quantizers);
+            Array.Clear(Strengths);
+            Array.Clear(TokenPartitions);
+        }
+    }
+
+    [ThreadStatic]
+    private static Workspace? s_workspace;
+
     private readonly ReadOnlySpan<byte> _data;
-    private readonly byte[] _probabilities = new byte[CoefficientTypes * Bands * Contexts * TokenNodes];
-    private readonly byte[] _segmentProbabilities = [255, 255, 255];
-    private readonly int[] _segmentQuantizers = new int[Segments];
-    private readonly int[] _segmentFilterStrengths = new int[Segments];
-    private readonly int[] _referenceFilterDeltas = new int[4];
-    private readonly int[] _modeFilterDeltas = new int[4];
+    private readonly byte[] _probabilities;
+    private readonly byte[] _segmentProbabilities;
+    private readonly int[] _segmentQuantizers;
+    private readonly int[] _segmentFilterStrengths;
+    private readonly int[] _referenceFilterDeltas;
+    private readonly int[] _modeFilterDeltas;
 
     // For each segment: the DC and AC steps for luma, the second-order luma block, and chroma.
-    private readonly int[] _quantizers = new int[Segments * 6];
-    private readonly FilterStrength[] _strengths = new FilterStrength[Segments * 2];
-    private readonly BoolReader[] _tokenPartitions = new BoolReader[8];
-    private readonly byte[] _work = new byte[WorkSize];
-    private readonly short[] _coefficients = new short[384];
-    private readonly byte[] _modes = new byte[16];
-    private readonly byte[] _leftModes = new byte[4];
+    private readonly int[] _quantizers;
+    private readonly FilterStrength[] _strengths;
+    private readonly BoolReader[] _tokenPartitions;
+    private readonly byte[] _work;
+    private readonly short[] _coefficients;
+    private readonly byte[] _modes;
+    private readonly byte[] _leftModes;
     private BoolReader _header;
     private int _width;
     private int _height;
@@ -124,9 +182,22 @@ internal ref struct WebpLossyDecoder
     private bool _useSkipProbability;
     private byte _skipProbability;
 
-    private WebpLossyDecoder(ReadOnlySpan<byte> data)
+    private WebpLossyDecoder(ReadOnlySpan<byte> data, Workspace workspace)
     {
         _data = data;
+        _probabilities = workspace.Probabilities;
+        _segmentProbabilities = workspace.SegmentProbabilities;
+        _segmentQuantizers = workspace.SegmentQuantizers;
+        _segmentFilterStrengths = workspace.SegmentFilterStrengths;
+        _referenceFilterDeltas = workspace.ReferenceFilterDeltas;
+        _modeFilterDeltas = workspace.ModeFilterDeltas;
+        _quantizers = workspace.Quantizers;
+        _strengths = workspace.Strengths;
+        _tokenPartitions = workspace.TokenPartitions;
+        _work = workspace.Work;
+        _coefficients = workspace.Coefficients;
+        _modes = workspace.Modes;
+        _leftModes = workspace.LeftModes;
     }
 
     /// <summary>The size a VP8 chunk states, from the ten bytes a key frame starts with.</summary>
@@ -147,7 +218,9 @@ internal ref struct WebpLossyDecoder
 
     public static YuvImage Decode(ReadOnlySpan<byte> data, long maxPixels)
     {
-        var decoder = new WebpLossyDecoder(data);
+        Workspace workspace = s_workspace ??= new Workspace();
+        workspace.Reset();
+        var decoder = new WebpLossyDecoder(data, workspace);
         return decoder.DecodeFrame(maxPixels);
     }
 
@@ -204,6 +277,16 @@ internal ref struct WebpLossyDecoder
 
     private readonly void Load(ref BoolReader reader)
     {
+        if (reader.Position <= reader.End - 4)
+        {
+            uint raw = Unsafe.ReadUnaligned<uint>(
+                ref Unsafe.Add(ref MemoryMarshal.GetReference(_data), reader.Position));
+            reader.Value = (reader.Value << 32) | BinaryPrimitives.ReverseEndianness(raw);
+            reader.Bits += 32;
+            reader.Position += 4;
+            return;
+        }
+
         if (reader.Position < reader.End)
         {
             reader.Bits += 8;
@@ -248,25 +331,6 @@ internal ref struct WebpLossyDecoder
         reader.Bits -= shift;
         reader.Range = range - 1;
         return bit;
-    }
-
-    // A value's sign, at even odds, applied to it.
-    private readonly int ReadSigned(ref BoolReader reader, int magnitude)
-    {
-        if (reader.Bits < 0)
-        {
-            Load(ref reader);
-        }
-
-        int position = reader.Bits;
-        uint split = reader.Range >> 1;
-        uint value = (uint)(reader.Value >> position);
-        int mask = (int)(split - value) >> 31;
-        reader.Bits -= 1;
-        reader.Range += (uint)mask;
-        reader.Range |= 1;
-        reader.Value -= (ulong)((split + 1) & (uint)mask) << position;
-        return (magnitude ^ mask) - mask;
     }
 
     private readonly int ReadValue(ref BoolReader reader, int bits)
@@ -416,14 +480,118 @@ internal ref struct WebpLossyDecoder
 
     private void ReadProbabilities()
     {
+        ulong val = _header.Value;
+        uint range = _header.Range;
+        int bits = _header.Bits;
+        int pos = _header.Position;
+        int end = _header.End;
+        bool pastEnd = _header.PastEnd;
+        ref byte dataRef = ref MemoryMarshal.GetReference(_data);
+        ref byte probsRef = ref MemoryMarshal.GetArrayDataReference(_probabilities);
         ReadOnlySpan<byte> updates = Vp8Tables.CoefficientUpdateProbabilities;
+        ref byte updRef = ref MemoryMarshal.GetReference(updates);
+
         for (int index = 0; index < _probabilities.Length; index++)
         {
-            if (ReadBit(ref _header, updates[index]) != 0)
+            if (bits < 0)
             {
-                _probabilities[index] = (byte)ReadValue(ref _header, 8);
+                if (pos <= end - 4)
+                {
+                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
+                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    bits += 32;
+                    pos += 4;
+                }
+                else if (pos < end)
+                {
+                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    bits += 8;
+                }
+                else if (!pastEnd)
+                {
+                    val <<= 8;
+                    bits += 8;
+                    pastEnd = true;
+                }
+                else
+                {
+                    bits = 0;
+                }
+            }
+
+            uint split = (range * Unsafe.Add(ref updRef, index)) >> 8;
+            uint v = (uint)(val >> bits);
+            if (v > split)
+            {
+                range -= split;
+                val -= (ulong)(split + 1) << bits;
+                int shift = 7 ^ BitOperations.Log2(range);
+                range = (range << shift) - 1;
+                bits -= shift;
+
+                int prob = 0;
+                for (int bit = 7; bit >= 0; bit--)
+                {
+                    if (bits < 0)
+                    {
+                        if (pos <= end - 4)
+                        {
+                            val = (val << 32) | BinaryPrimitives.ReverseEndianness(
+                                Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                            bits += 32;
+                            pos += 4;
+                        }
+                        else if (pos < end)
+                        {
+                            val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                            bits += 8;
+                        }
+                        else if (!pastEnd)
+                        {
+                            val <<= 8;
+                            bits += 8;
+                            pastEnd = true;
+                        }
+                        else
+                        {
+                            bits = 0;
+                        }
+                    }
+
+                    uint bSplit = (range * 0x80u) >> 8;
+                    uint bv = (uint)(val >> bits);
+                    if (bv > bSplit)
+                    {
+                        range -= bSplit;
+                        val -= (ulong)(bSplit + 1) << bits;
+                        prob |= 1 << bit;
+                    }
+                    else
+                    {
+                        range = bSplit + 1;
+                    }
+
+                    int bShift = 7 ^ BitOperations.Log2(range);
+                    range = (range << bShift) - 1;
+                    bits -= bShift;
+                }
+
+                Unsafe.Add(ref probsRef, index) = (byte)prob;
+            }
+            else
+            {
+                range = split + 1;
+                int shift = 7 ^ BitOperations.Log2(range);
+                range = (range << shift) - 1;
+                bits -= shift;
             }
         }
+
+        _header.Value = val;
+        _header.Range = range;
+        _header.Bits = bits;
+        _header.Position = pos;
+        _header.PastEnd = pastEnd;
 
         _useSkipProbability = ReadFlag(ref _header);
         if (_useSkipProbability)
@@ -484,108 +652,156 @@ internal ref struct WebpLossyDecoder
     {
         int lumaStride = _blocksAcross * 16;
         int chromaStride = _blocksAcross * 8;
-        byte[] luma = new byte[lumaStride * _blocksDown * 16];
-        byte[] blue = new byte[chromaStride * _blocksDown * 8];
-        byte[] red = new byte[chromaStride * _blocksDown * 8];
+        int lumaSize = lumaStride * _blocksDown * 16;
+        int chromaSize = chromaStride * _blocksDown * 8;
+        byte[] luma = ArrayPool<byte>.Shared.Rent(lumaSize);
+        byte[] blue = ArrayPool<byte>.Shared.Rent(chromaSize);
+        byte[] red = ArrayPool<byte>.Shared.Rent(chromaSize);
 
         // What each macroblock passes to the one below: its modes, which of its blocks had coefficients, and
-        // its bottom rows before any filtering.
-        byte[] topModes = new byte[_blocksAcross * 4];
-        byte[] topNonZero = new byte[_blocksAcross];
-        byte[] topNonZeroDc = new byte[_blocksAcross];
-        byte[] topLuma = new byte[_blocksAcross * 16];
-        byte[] topBlue = new byte[_blocksAcross * 8];
-        byte[] topRed = new byte[_blocksAcross * 8];
-        var filters = new FilterStrength[_blocksAcross * _blocksDown];
-        for (int blockY = 0; blockY < _blocksDown; blockY++)
+        // its bottom rows before any filtering, packed into one rented scratch buffer.
+        int topModesLen = _blocksAcross * 4;
+        int topNonZeroOffset = topModesLen;
+        int topNonZeroDcOffset = topNonZeroOffset + _blocksAcross;
+        int topLumaOffset = topNonZeroDcOffset + _blocksAcross;
+        int topBlueOffset = topLumaOffset + (_blocksAcross * 16);
+        int topRedOffset = topBlueOffset + (_blocksAcross * 8);
+        int scratchLen = topRedOffset + (_blocksAcross * 8);
+        byte[] scratch = ArrayPool<byte>.Shared.Rent(scratchLen);
+        FilterStrength[]? filters = _filterKind > 0
+            ? ArrayPool<FilterStrength>.Shared.Rent(_blocksAcross * _blocksDown)
+            : null;
+        bool returned = false;
+        try
         {
-            ref BoolReader tokens = ref _tokenPartitions[blockY & _partitionMask];
-            byte leftNonZero = 0;
-            byte leftNonZeroDc = 0;
-            _leftModes.AsSpan().Clear();
-            PrepareRow(blockY);
-            for (int blockX = 0; blockX < _blocksAcross; blockX++)
+            scratch.AsSpan(0, topLumaOffset).Clear();
+            Span<byte> topModes = scratch.AsSpan(0, topModesLen);
+            Span<byte> topNonZero = scratch.AsSpan(topNonZeroOffset, _blocksAcross);
+            Span<byte> topNonZeroDc = scratch.AsSpan(topNonZeroDcOffset, _blocksAcross);
+            Span<byte> topLuma = scratch.AsSpan(topLumaOffset, _blocksAcross * 16);
+            Span<byte> topBlue = scratch.AsSpan(topBlueOffset, _blocksAcross * 8);
+            Span<byte> topRed = scratch.AsSpan(topRedOffset, _blocksAcross * 8);
+
+            for (int blockY = 0; blockY < _blocksDown; blockY++)
             {
-                int segment = 0;
-                if (_updateSegmentMap)
+                ref BoolReader tokens = ref _tokenPartitions[blockY & _partitionMask];
+                byte leftNonZero = 0;
+                byte leftNonZeroDc = 0;
+                _leftModes.AsSpan().Clear();
+                PrepareRow(blockY);
+                for (int blockX = 0; blockX < _blocksAcross; blockX++)
                 {
-                    segment = ReadBit(ref _header, _segmentProbabilities[0]) == 0
-                        ? ReadBit(ref _header, _segmentProbabilities[1])
-                        : ReadBit(ref _header, _segmentProbabilities[2]) + 2;
-                }
-
-                bool skip = _useSkipProbability && ReadBit(ref _header, _skipProbability) != 0;
-                bool subblocks = ReadBit(ref _header, 145) == 0;
-                Span<byte> above = topModes.AsSpan(blockX * 4, 4);
-                ReadLumaModes(subblocks, above);
-                int chromaMode = ReadChromaMode();
-
-                uint nonZeroLuma = 0;
-                uint nonZeroChroma = 0;
-                if (!skip)
-                {
-                    bool none = ReadResiduals(
-                        ref tokens, subblocks, segment, ref topNonZero[blockX], ref leftNonZero,
-                        ref topNonZeroDc[blockX], ref leftNonZeroDc, out nonZeroLuma, out nonZeroChroma);
-                    skip = none;
-                }
-                else
-                {
-                    topNonZero[blockX] = 0;
-                    leftNonZero = 0;
-                    if (!subblocks)
+                    int segment = 0;
+                    if (_updateSegmentMap)
                     {
-                        topNonZeroDc[blockX] = 0;
-                        leftNonZeroDc = 0;
+                        segment = ReadBit(ref _header, _segmentProbabilities[0]) == 0
+                            ? ReadBit(ref _header, _segmentProbabilities[1])
+                            : ReadBit(ref _header, _segmentProbabilities[2]) + 2;
                     }
+
+                    bool skip = _useSkipProbability && ReadBit(ref _header, _skipProbability) != 0;
+                    bool subblocks = ReadBit(ref _header, 145) == 0;
+                    Span<byte> above = topModes.Slice(blockX * 4, 4);
+                    ReadLumaModes(subblocks, above);
+                    int chromaMode = ReadChromaMode();
+
+                    uint nonZeroLuma = 0;
+                    uint nonZeroChroma = 0;
+                    if (!skip)
+                    {
+                        bool none = ReadResiduals(
+                            ref tokens, subblocks, segment, ref topNonZero[blockX], ref leftNonZero,
+                            ref topNonZeroDc[blockX], ref leftNonZeroDc, out nonZeroLuma, out nonZeroChroma);
+                        skip = none;
+                    }
+                    else
+                    {
+                        topNonZero[blockX] = 0;
+                        leftNonZero = 0;
+                        if (!subblocks)
+                        {
+                            topNonZeroDc[blockX] = 0;
+                            leftNonZeroDc = 0;
+                        }
+                    }
+
+                    if (_filterKind > 0)
+                    {
+                        FilterStrength strength = _strengths[(segment * 2) + (subblocks ? 1 : 0)];
+                        strength.InnerEdges |= !skip;
+                        filters![(blockY * _blocksAcross) + blockX] = strength;
+                    }
+
+                    if (tokens.PastEnd)
+                    {
+                        throw new InvalidDataException("The WebP image is cut short.");
+                    }
+
+                    Reconstruct(
+                        blockX, blockY, subblocks, chromaMode, nonZeroLuma, nonZeroChroma, topLuma, topBlue, topRed);
+                    CopyOut(luma, (blockY * 16 * lumaStride) + (blockX * 16), lumaStride, LumaStart, 16);
+                    CopyOut(blue, (blockY * 8 * chromaStride) + (blockX * 8), chromaStride, BlueStart, 8);
+                    CopyOut(red, (blockY * 8 * chromaStride) + (blockX * 8), chromaStride, RedStart, 8);
                 }
 
-                if (_filterKind > 0)
-                {
-                    FilterStrength strength = _strengths[(segment * 2) + (subblocks ? 1 : 0)];
-                    strength.InnerEdges |= !skip;
-                    filters[(blockY * _blocksAcross) + blockX] = strength;
-                }
-
-                if (tokens.PastEnd)
+                if (_header.PastEnd)
                 {
                     throw new InvalidDataException("The WebP image is cut short.");
                 }
-
-                Reconstruct(
-                    blockX, blockY, subblocks, chromaMode, nonZeroLuma, nonZeroChroma, topLuma, topBlue, topRed);
-                CopyOut(luma, (blockY * 16 * lumaStride) + (blockX * 16), lumaStride, LumaStart, 16);
-                CopyOut(blue, (blockY * 8 * chromaStride) + (blockX * 8), chromaStride, BlueStart, 8);
-                CopyOut(red, (blockY * 8 * chromaStride) + (blockX * 8), chromaStride, RedStart, 8);
             }
 
-            if (_header.PastEnd)
+            if (_filterKind > 0)
             {
-                throw new InvalidDataException("The WebP image is cut short.");
-            }
-        }
-
-        if (_filterKind > 0)
-        {
-            for (int blockY = 0; blockY < _blocksDown; blockY++)
-            {
-                for (int blockX = 0; blockX < _blocksAcross; blockX++)
+                for (int blockY = 0; blockY < _blocksDown; blockY++)
                 {
-                    FilterBlock(
-                        filters[(blockY * _blocksAcross) + blockX], blockX, blockY, luma, blue, red, lumaStride,
-                        chromaStride);
+                    for (int blockX = 0; blockX < _blocksAcross; blockX++)
+                    {
+                        FilterBlock(
+                            filters![(blockY * _blocksAcross) + blockX], blockX, blockY, luma, blue, red, lumaStride,
+                            chromaStride);
+                    }
                 }
             }
-        }
 
-        return new YuvImage(_width, _height, lumaStride, chromaStride, luma, blue, red);
+            returned = true;
+            return new YuvImage(_width, _height, lumaStride, chromaStride, luma, blue, red);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+            if (filters != null)
+            {
+                ArrayPool<FilterStrength>.Shared.Return(filters);
+            }
+
+            if (!returned)
+            {
+                ArrayPool<byte>.Shared.Return(luma);
+                ArrayPool<byte>.Shared.Return(blue);
+                ArrayPool<byte>.Shared.Return(red);
+            }
+        }
     }
 
     private readonly void CopyOut(byte[] plane, int offset, int planeStride, int start, int size)
     {
-        for (int row = 0; row < size; row++)
+        ref byte src = ref MemoryMarshal.GetArrayDataReference(_work);
+        ref byte dst = ref MemoryMarshal.GetArrayDataReference(plane);
+        if (size == 16)
         {
-            _work.AsSpan(start + (row * Stride), size).CopyTo(plane.AsSpan(offset + (row * planeStride)));
+            for (int row = 0; row < 16; row++)
+            {
+                Vector128.LoadUnsafe(ref src, (nuint)(start + (row * Stride)))
+                    .StoreUnsafe(ref dst, (nuint)(offset + (row * planeStride)));
+            }
+
+            return;
+        }
+
+        for (int row = 0; row < 8; row++)
+        {
+            ulong eight = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref src, start + (row * Stride)));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, offset + (row * planeStride)), eight);
         }
     }
 
@@ -643,50 +859,240 @@ internal ref struct WebpLossyDecoder
 
     // Coefficients (RFC 6386 section 13) -------------------------------------------------------------
 
-    private static int ProbabilityOffset(int type, int band, int context)
-    {
-        return ((((type * Bands) + band) * Contexts) + context) * TokenNodes;
-    }
-
     // One block's coefficients from position first on, dequantized into zigzag order. Returns one past the last
     // position that held one.
     private readonly int ReadCoefficients(
         ref BoolReader tokens, int type, int context, int dcStep, int acStep, int first, Span<short> block)
     {
+        ulong val = tokens.Value;
+        uint range = tokens.Range;
+        int bits = tokens.Bits;
+        int pos = tokens.Position;
+        int end = tokens.End;
+        bool pastEnd = tokens.PastEnd;
+
+        ref byte dataRef = ref MemoryMarshal.GetReference(_data);
+        ref byte probs = ref MemoryMarshal.GetArrayDataReference(_probabilities);
+        ref short blk = ref MemoryMarshal.GetReference(block);
+        ReadOnlySpan<byte> bandOf = BandOf;
+        ReadOnlySpan<byte> zigzag = Zigzag;
+
+        int typeBase = type * (Bands * Contexts * TokenNodes);
         int position = first;
-        int nodes = ProbabilityOffset(type, BandOf[position], context);
+        int nodes = typeBase + (((bandOf[position] * Contexts) + context) * TokenNodes);
         for (; position < 16; position++)
         {
-            if (ReadBit(ref tokens, _probabilities[nodes]) == 0)
+            // EOB bit (node 0).
+            if (bits < 0)
             {
-                return position;
-            }
-
-            while (ReadBit(ref tokens, _probabilities[nodes + 1]) == 0)
-            {
-                nodes = ProbabilityOffset(type, BandOf[++position], 0);
-                if (position == 16)
+                if (pos <= end - 4)
                 {
-                    return 16;
+                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
+                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    bits += 32;
+                    pos += 4;
+                }
+                else if (pos < end)
+                {
+                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    bits += 8;
+                }
+                else if (!pastEnd)
+                {
+                    val <<= 8;
+                    bits += 8;
+                    pastEnd = true;
+                }
+                else
+                {
+                    bits = 0;
                 }
             }
 
-            int nextBand = BandOf[position + 1];
-            int value;
-            if (ReadBit(ref tokens, _probabilities[nodes + 2]) == 0)
+            uint split = (range * Unsafe.Add(ref probs, nodes)) >> 8;
+            uint v = (uint)(val >> bits);
+            if (v <= split)
             {
+                range = split + 1;
+                int shift = 7 ^ BitOperations.Log2(range);
+                range = (range << shift) - 1;
+                bits -= shift;
+                tokens.Value = val;
+                tokens.Range = range;
+                tokens.Bits = bits;
+                tokens.Position = pos;
+                tokens.PastEnd = pastEnd;
+                return position;
+            }
+
+            range -= split;
+            val -= (ulong)(split + 1) << bits;
+            int shift1 = 7 ^ BitOperations.Log2(range);
+            range = (range << shift1) - 1;
+            bits -= shift1;
+
+            // Zero-run loop (node 1).
+            while (true)
+            {
+                if (bits < 0)
+                {
+                    if (pos <= end - 4)
+                    {
+                        val = (val << 32) | BinaryPrimitives.ReverseEndianness(
+                            Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                        bits += 32;
+                        pos += 4;
+                    }
+                    else if (pos < end)
+                    {
+                        val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                        bits += 8;
+                    }
+                    else if (!pastEnd)
+                    {
+                        val <<= 8;
+                        bits += 8;
+                        pastEnd = true;
+                    }
+                    else
+                    {
+                        bits = 0;
+                    }
+                }
+
+                uint zSplit = (range * Unsafe.Add(ref probs, nodes + 1)) >> 8;
+                uint zv = (uint)(val >> bits);
+                if (zv > zSplit)
+                {
+                    range -= zSplit;
+                    val -= (ulong)(zSplit + 1) << bits;
+                    int zShift = 7 ^ BitOperations.Log2(range);
+                    range = (range << zShift) - 1;
+                    bits -= zShift;
+                    break;
+                }
+
+                range = zSplit + 1;
+                int zShift0 = 7 ^ BitOperations.Log2(range);
+                range = (range << zShift0) - 1;
+                bits -= zShift0;
+                position++;
+                if (position == 16)
+                {
+                    tokens.Value = val;
+                    tokens.Range = range;
+                    tokens.Bits = bits;
+                    tokens.Position = pos;
+                    tokens.PastEnd = pastEnd;
+                    return 16;
+                }
+
+                nodes = typeBase + (bandOf[position] * (Contexts * TokenNodes));
+            }
+
+            // Magnitude == 1 vs > 1 (node 2).
+            int nextBand = bandOf[position + 1];
+            if (bits < 0)
+            {
+                if (pos <= end - 4)
+                {
+                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
+                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    bits += 32;
+                    pos += 4;
+                }
+                else if (pos < end)
+                {
+                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    bits += 8;
+                }
+                else if (!pastEnd)
+                {
+                    val <<= 8;
+                    bits += 8;
+                    pastEnd = true;
+                }
+                else
+                {
+                    bits = 0;
+                }
+            }
+
+            uint mSplit = (range * Unsafe.Add(ref probs, nodes + 2)) >> 8;
+            uint mv = (uint)(val >> bits);
+            int value;
+            if (mv <= mSplit)
+            {
+                range = mSplit + 1;
+                int mShift = 7 ^ BitOperations.Log2(range);
+                range = (range << mShift) - 1;
+                bits -= mShift;
                 value = 1;
-                nodes = ProbabilityOffset(type, nextBand, 1);
+                nodes = typeBase + (((nextBand * Contexts) + 1) * TokenNodes);
             }
             else
             {
+                range -= mSplit;
+                val -= (ulong)(mSplit + 1) << bits;
+                int mShift = 7 ^ BitOperations.Log2(range);
+                range = (range << mShift) - 1;
+                bits -= mShift;
+                tokens.Value = val;
+                tokens.Range = range;
+                tokens.Bits = bits;
+                tokens.Position = pos;
+                tokens.PastEnd = pastEnd;
                 value = ReadLargeValue(ref tokens, nodes);
-                nodes = ProbabilityOffset(type, nextBand, 2);
+                val = tokens.Value;
+                range = tokens.Range;
+                bits = tokens.Bits;
+                pos = tokens.Position;
+                pastEnd = tokens.PastEnd;
+                nodes = typeBase + (((nextBand * Contexts) + 2) * TokenNodes);
             }
 
-            block[Zigzag[position]] = (short)(ReadSigned(ref tokens, value) * (position > 0 ? acStep : dcStep));
+            // Sign bit (even odds).
+            if (bits < 0)
+            {
+                if (pos <= end - 4)
+                {
+                    val = (val << 32) | BinaryPrimitives.ReverseEndianness(
+                        Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataRef, pos)));
+                    bits += 32;
+                    pos += 4;
+                }
+                else if (pos < end)
+                {
+                    val = (val << 8) | Unsafe.Add(ref dataRef, pos++);
+                    bits += 8;
+                }
+                else if (!pastEnd)
+                {
+                    val <<= 8;
+                    bits += 8;
+                    pastEnd = true;
+                }
+                else
+                {
+                    bits = 0;
+                }
+            }
+
+            uint sSplit = range >> 1;
+            uint sv = (uint)(val >> bits);
+            int sMask = (int)(sSplit - sv) >> 31;
+            val -= (ulong)((sSplit + 1) & (uint)sMask) << bits;
+            bits -= 1;
+            range = (range + (uint)sMask) | 1;
+            int signedValue = (value ^ sMask) - sMask;
+            Unsafe.Add(ref blk, zigzag[position]) = (short)(signedValue * (position > 0 ? acStep : dcStep));
         }
 
+        tokens.Value = val;
+        tokens.Range = range;
+        tokens.Bits = bits;
+        tokens.Position = pos;
+        tokens.PastEnd = pastEnd;
         return 16;
     }
 
@@ -873,31 +1279,39 @@ internal ref struct WebpLossyDecoder
     }
 
     private readonly void Reconstruct(
-        int blockX, int blockY, bool subblocks, int chromaMode, uint nonZeroLuma, uint nonZeroChroma, byte[] topLuma,
-        byte[] topBlue, byte[] topRed)
+        int blockX, int blockY, bool subblocks, int chromaMode, uint nonZeroLuma, uint nonZeroChroma,
+        Span<byte> topLuma, Span<byte> topBlue, Span<byte> topRed)
     {
         Span<byte> work = _work;
 
         // The last columns of the macroblock to the left become this one's left edge, the corner above included.
         if (blockX > 0)
         {
+            ref byte workRef = ref MemoryMarshal.GetReference(work);
             for (int row = -1; row < 16; row++)
             {
-                work.Slice(LumaStart + (row * Stride) + 12, 4).CopyTo(work[(LumaStart + (row * Stride) - 4)..]);
+                int rowBase = LumaStart + (row * Stride);
+                uint edge = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref workRef, rowBase + 12));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, rowBase - 4), edge);
             }
 
             for (int row = -1; row < 8; row++)
             {
-                work.Slice(BlueStart + (row * Stride) + 4, 4).CopyTo(work[(BlueStart + (row * Stride) - 4)..]);
-                work.Slice(RedStart + (row * Stride) + 4, 4).CopyTo(work[(RedStart + (row * Stride) - 4)..]);
+                int blueBase = BlueStart + (row * Stride);
+                uint blueEdge = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref workRef, blueBase + 4));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, blueBase - 4), blueEdge);
+
+                int redBase = RedStart + (row * Stride);
+                uint redEdge = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref workRef, redBase + 4));
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, redBase - 4), redEdge);
             }
         }
 
         if (blockY > 0)
         {
-            topLuma.AsSpan(blockX * 16, 16).CopyTo(work[(LumaStart - Stride)..]);
-            topBlue.AsSpan(blockX * 8, 8).CopyTo(work[(BlueStart - Stride)..]);
-            topRed.AsSpan(blockX * 8, 8).CopyTo(work[(RedStart - Stride)..]);
+            topLuma.Slice(blockX * 16, 16).CopyTo(work[(LumaStart - Stride)..]);
+            topBlue.Slice(blockX * 8, 8).CopyTo(work[(BlueStart - Stride)..]);
+            topRed.Slice(blockX * 8, 8).CopyTo(work[(RedStart - Stride)..]);
         }
 
         ReadOnlySpan<short> coefficients = _coefficients;
@@ -915,7 +1329,7 @@ internal ref struct WebpLossyDecoder
                 }
                 else
                 {
-                    topLuma.AsSpan((blockX + 1) * 16, 4).CopyTo(topRight);
+                    topLuma.Slice((blockX + 1) * 16, 4).CopyTo(topRight);
                 }
             }
 
@@ -952,9 +1366,9 @@ internal ref struct WebpLossyDecoder
 
         if (blockY < _blocksDown - 1)
         {
-            work.Slice(LumaStart + (15 * Stride), 16).CopyTo(topLuma.AsSpan(blockX * 16));
-            work.Slice(BlueStart + (7 * Stride), 8).CopyTo(topBlue.AsSpan(blockX * 8));
-            work.Slice(RedStart + (7 * Stride), 8).CopyTo(topRed.AsSpan(blockX * 8));
+            work.Slice(LumaStart + (15 * Stride), 16).CopyTo(topLuma[(blockX * 16)..]);
+            work.Slice(BlueStart + (7 * Stride), 8).CopyTo(topBlue[(blockX * 8)..]);
+            work.Slice(RedStart + (7 * Stride), 8).CopyTo(topRed[(blockX * 8)..]);
         }
     }
 
@@ -1042,13 +1456,50 @@ internal ref struct WebpLossyDecoder
     // Each pixel is the one above plus the one to the left less the corner, clamped.
     private static void TrueMotion(Span<byte> work, int start, int size)
     {
-        int corner = work[start - Stride - 1];
+        if (Sse2.IsSupported && size >= 8)
+        {
+            ref byte workRef = ref MemoryMarshal.GetReference(work);
+            Vector128<byte> zero = Vector128<byte>.Zero;
+            Vector128<short> corner = Vector128.Create((short)Unsafe.Add(ref workRef, start - Stride - 1));
+            if (size == 16)
+            {
+                Vector128<byte> top = Vector128.LoadUnsafe(ref workRef, (nuint)(start - Stride));
+                Vector128<short> topLo = Sse2.Subtract(Sse2.UnpackLow(top, zero).AsInt16(), corner);
+                Vector128<short> topHi = Sse2.Subtract(Sse2.UnpackHigh(top, zero).AsInt16(), corner);
+                for (int row = 0; row < 16; row++)
+                {
+                    int rowStart = start + (row * Stride);
+                    Vector128<short> left = Vector128.Create((short)Unsafe.Add(ref workRef, rowStart - 1));
+                    Vector128<byte> packed = Sse2.PackUnsignedSaturate(
+                        Sse2.Add(topLo, left), Sse2.Add(topHi, left));
+                    packed.StoreUnsafe(ref workRef, (nuint)rowStart);
+                }
+
+                return;
+            }
+
+            Vector128<byte> top8 = Vector128.CreateScalar(
+                Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref workRef, start - Stride))).AsByte();
+            Vector128<short> topDiff = Sse2.Subtract(Sse2.UnpackLow(top8, zero).AsInt16(), corner);
+            for (int row = 0; row < 8; row++)
+            {
+                int rowStart = start + (row * Stride);
+                Vector128<short> left = Vector128.Create((short)Unsafe.Add(ref workRef, rowStart - 1));
+                Vector128<ulong> packed = Sse2.PackUnsignedSaturate(Sse2.Add(topDiff, left), Vector128<short>.Zero)
+                    .AsUInt64();
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref workRef, rowStart), packed.ToScalar());
+            }
+
+            return;
+        }
+
+        int cornerScalar = work[start - Stride - 1];
         for (int row = 0; row < size; row++)
         {
             int left = work[start + (row * Stride) - 1];
             for (int column = 0; column < size; column++)
             {
-                int value = work[start - Stride + column] + left - corner;
+                int value = work[start - Stride + column] + left - cornerScalar;
                 work[start + (row * Stride) + column] = (byte)Math.Clamp(value, 0, 255);
             }
         }
@@ -1229,31 +1680,42 @@ internal ref struct WebpLossyDecoder
 
     private static void AddFullTransform(ReadOnlySpan<short> block, Span<byte> work, int start)
     {
+        ref short blk = ref MemoryMarshal.GetReference(block);
+        ref byte dst = ref MemoryMarshal.GetReference(work);
         Span<int> columns = stackalloc int[16];
+        ref int col = ref MemoryMarshal.GetReference(columns);
         for (int index = 0; index < 4; index++)
         {
-            int sum = block[index] + block[index + 8];
-            int difference = block[index] - block[index + 8];
-            int odd1 = Multiply2(block[index + 4]) - Multiply1(block[index + 12]);
-            int odd2 = Multiply1(block[index + 4]) + Multiply2(block[index + 12]);
-            columns[index * 4] = sum + odd2;
-            columns[(index * 4) + 1] = difference + odd1;
-            columns[(index * 4) + 2] = difference - odd1;
-            columns[(index * 4) + 3] = sum - odd2;
+            int b0 = Unsafe.Add(ref blk, index);
+            int b4 = Unsafe.Add(ref blk, index + 4);
+            int b8 = Unsafe.Add(ref blk, index + 8);
+            int b12 = Unsafe.Add(ref blk, index + 12);
+            int sum = b0 + b8;
+            int difference = b0 - b8;
+            int odd1 = ((b4 * 35468) >> 16) - (((b12 * 20091) >> 16) + b12);
+            int odd2 = (((b4 * 20091) >> 16) + b4) + ((b12 * 35468) >> 16);
+            int dstCol = index * 4;
+            Unsafe.Add(ref col, dstCol) = sum + odd2;
+            Unsafe.Add(ref col, dstCol + 1) = difference + odd1;
+            Unsafe.Add(ref col, dstCol + 2) = difference - odd1;
+            Unsafe.Add(ref col, dstCol + 3) = sum - odd2;
         }
 
         for (int row = 0; row < 4; row++)
         {
-            int dc = columns[row] + 4;
-            int sum = dc + columns[row + 8];
-            int difference = dc - columns[row + 8];
-            int odd1 = Multiply2(columns[row + 4]) - Multiply1(columns[row + 12]);
-            int odd2 = Multiply1(columns[row + 4]) + Multiply2(columns[row + 12]);
+            int c0 = Unsafe.Add(ref col, row) + 4;
+            int c4 = Unsafe.Add(ref col, row + 4);
+            int c8 = Unsafe.Add(ref col, row + 8);
+            int c12 = Unsafe.Add(ref col, row + 12);
+            int sum = c0 + c8;
+            int difference = c0 - c8;
+            int odd1 = ((c4 * 35468) >> 16) - (((c12 * 20091) >> 16) + c12);
+            int odd2 = (((c4 * 20091) >> 16) + c4) + ((c12 * 35468) >> 16);
             int at = start + (row * Stride);
-            Store(work, at, sum + odd2);
-            Store(work, at + 1, difference + odd1);
-            Store(work, at + 2, difference - odd1);
-            Store(work, at + 3, sum - odd2);
+            Unsafe.Add(ref dst, at) = ClampPixel(Unsafe.Add(ref dst, at) + ((sum + odd2) >> 3));
+            Unsafe.Add(ref dst, at + 1) = ClampPixel(Unsafe.Add(ref dst, at + 1) + ((difference + odd1) >> 3));
+            Unsafe.Add(ref dst, at + 2) = ClampPixel(Unsafe.Add(ref dst, at + 2) + ((difference - odd1) >> 3));
+            Unsafe.Add(ref dst, at + 3) = ClampPixel(Unsafe.Add(ref dst, at + 3) + ((sum - odd2) >> 3));
         }
     }
 
@@ -1287,8 +1749,7 @@ internal ref struct WebpLossyDecoder
         }
     }
 
-    // A chroma plane's four blocks: all transformed in full if any has more than a DC, else each DC that isn't
-    // zero.
+    // A chroma plane's four blocks, each transformed according to its 2-bit non-zero code.
     private static void AddChromaTransforms(uint bits, ReadOnlySpan<short> blocks, Span<byte> work, int start)
     {
         if ((bits & 0xFF) == 0)
@@ -1296,19 +1757,16 @@ internal ref struct WebpLossyDecoder
             return;
         }
 
-        bool anyAc = (bits & 0xAA) != 0;
         for (int block = 0; block < 4; block++)
         {
+            uint kind = (bits >> (6 - (block * 2))) & 3;
+            if (kind == 0)
+            {
+                continue;
+            }
+
             int at = start + ((block & 1) * 4) + ((block >> 1) * 4 * Stride);
-            ReadOnlySpan<short> coefficients = blocks.Slice(block * 16, 16);
-            if (anyAc)
-            {
-                AddFullTransform(coefficients, work, at);
-            }
-            else if (coefficients[0] != 0)
-            {
-                AddDcTransform(coefficients, work, at);
-            }
+            AddTransform(kind, blocks.Slice(block * 16, 16), work, at);
         }
     }
 
@@ -1441,21 +1899,27 @@ internal ref struct WebpLossyDecoder
         return (byte)Math.Clamp(value, 0, 255);
     }
 
+    private static Vector128<byte> AbsDiff(Vector128<byte> first, Vector128<byte> second)
+    {
+        return Sse2.Or(Sse2.SubtractSaturate(first, second), Sse2.SubtractSaturate(second, first));
+    }
+
     // The simple filter along one edge of sixteen pixels. across is the step over the edge, along the step
     // from one pixel of it to the next.
     private static void SimpleFilter(byte[] plane, int start, int across, int along, int limit)
     {
+        ref byte data = ref MemoryMarshal.GetArrayDataReference(plane);
         int threshold = (2 * limit) + 1;
         for (int index = 0; index < 16; index++)
         {
             int at = start + (index * along);
-            int p1 = plane[at - (2 * across)];
-            int p0 = plane[at - across];
-            int q0 = plane[at];
-            int q1 = plane[at + across];
+            int p1 = Unsafe.Add(ref data, at - (2 * across));
+            int p0 = Unsafe.Add(ref data, at - across);
+            int q0 = Unsafe.Add(ref data, at);
+            int q1 = Unsafe.Add(ref data, at + across);
             if ((4 * Math.Abs(p0 - q0)) + Math.Abs(p1 - q1) <= threshold)
             {
-                FilterTwo(plane, at, across);
+                FilterTwo(ref data, at, across, p1, p0, q0, q1);
             }
         }
     }
@@ -1466,23 +1930,104 @@ internal ref struct WebpLossyDecoder
         byte[] plane, int start, int across, int along, int size, int limit, int interior, int variance,
         bool macroblockEdge)
     {
+        ref byte data = ref MemoryMarshal.GetArrayDataReference(plane);
+        if (Sse2.IsSupported && along == 1 && (size == 16 || size == 8))
+        {
+            Vector128<byte> p3;
+            Vector128<byte> p2;
+            Vector128<byte> p1;
+            Vector128<byte> p0;
+            Vector128<byte> q0;
+            Vector128<byte> q1;
+            Vector128<byte> q2;
+            Vector128<byte> q3;
+            if (size == 16)
+            {
+                p3 = Vector128.LoadUnsafe(ref data, (nuint)(start - (4 * across)));
+                p2 = Vector128.LoadUnsafe(ref data, (nuint)(start - (3 * across)));
+                p1 = Vector128.LoadUnsafe(ref data, (nuint)(start - (2 * across)));
+                p0 = Vector128.LoadUnsafe(ref data, (nuint)(start - across));
+                q0 = Vector128.LoadUnsafe(ref data, (nuint)start);
+                q1 = Vector128.LoadUnsafe(ref data, (nuint)(start + across));
+                q2 = Vector128.LoadUnsafe(ref data, (nuint)(start + (2 * across)));
+                q3 = Vector128.LoadUnsafe(ref data, (nuint)(start + (3 * across)));
+            }
+            else
+            {
+                p3 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - (4 * across)))).AsByte();
+                p2 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - (3 * across)))).AsByte();
+                p1 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - (2 * across)))).AsByte();
+                p0 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start - across))).AsByte();
+                q0 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start))).AsByte();
+                q1 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start + across))).AsByte();
+                q2 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start + (2 * across)))).AsByte();
+                q3 = Vector128.CreateScalar(
+                    Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, start + (3 * across)))).AsByte();
+            }
+
+            int active = ComputeFilterMask(p3, p2, p1, p0, q0, q1, q2, q3, limit, interior, out Vector128<byte> mask);
+            if (size == 8)
+            {
+                active &= 0xFF;
+            }
+
+            if (active == 0)
+            {
+                return;
+            }
+
+            Vector128<byte> varianceVec = Vector128.Create((byte)variance);
+            Vector128<byte> zero = Vector128<byte>.Zero;
+            Vector128<byte> sharpMask = Sse2.AndNot(
+                Sse2.And(
+                    Sse2.CompareEqual(Sse2.SubtractSaturate(AbsDiff(p1, p0), varianceVec), zero),
+                    Sse2.CompareEqual(Sse2.SubtractSaturate(AbsDiff(q1, q0), varianceVec), zero)),
+                Vector128.Create((byte)0xFF));
+
+            if (size == 16)
+            {
+                FilterHorizontal16Sse2(
+                    ref data, start, across, p2, p1, p0, q0, q1, q2, mask, sharpMask, macroblockEdge);
+            }
+            else
+            {
+                FilterHorizontal8Sse2(
+                    ref data, start, across, p2, p1, p0, q0, q1, q2, mask, sharpMask, macroblockEdge);
+            }
+
+            return;
+        }
+
+        if (Sse2.IsSupported && across == 1 && (size == 16 || size == 8))
+        {
+            FilterVerticalEdgeSse2(ref data, start, along, size, limit, interior, variance, macroblockEdge);
+            return;
+        }
+
         int threshold = (2 * limit) + 1;
         for (int index = 0; index < size; index++)
         {
             int at = start + (index * along);
-            int p3 = plane[at - (4 * across)];
-            int p2 = plane[at - (3 * across)];
-            int p1 = plane[at - (2 * across)];
-            int p0 = plane[at - across];
-            int q0 = plane[at];
-            int q1 = plane[at + across];
-            int q2 = plane[at + (2 * across)];
-            int q3 = plane[at + (3 * across)];
+            int p0 = Unsafe.Add(ref data, at - across);
+            int q0 = Unsafe.Add(ref data, at);
+            int p1 = Unsafe.Add(ref data, at - (2 * across));
+            int q1 = Unsafe.Add(ref data, at + across);
             if ((4 * Math.Abs(p0 - q0)) + Math.Abs(p1 - q1) > threshold)
             {
                 continue;
             }
 
+            int p3 = Unsafe.Add(ref data, at - (4 * across));
+            int p2 = Unsafe.Add(ref data, at - (3 * across));
+            int q2 = Unsafe.Add(ref data, at + (2 * across));
+            int q3 = Unsafe.Add(ref data, at + (3 * across));
             bool smooth = Math.Abs(p3 - p2) <= interior && Math.Abs(p2 - p1) <= interior
                 && Math.Abs(p1 - p0) <= interior && Math.Abs(q3 - q2) <= interior
                 && Math.Abs(q2 - q1) <= interior && Math.Abs(q1 - q0) <= interior;
@@ -1491,68 +2036,426 @@ internal ref struct WebpLossyDecoder
                 continue;
             }
 
-            bool sharp = Math.Abs(p1 - p0) > variance || Math.Abs(q1 - q0) > variance;
-            if (sharp)
+            if (Math.Abs(p1 - p0) > variance || Math.Abs(q1 - q0) > variance)
             {
-                FilterTwo(plane, at, across);
+                FilterTwo(ref data, at, across, p1, p0, q0, q1);
             }
             else if (macroblockEdge)
             {
-                FilterSix(plane, at, across);
+                FilterSix(ref data, at, across, p2, p1, p0, q0, q1, q2);
             }
             else
             {
-                FilterFour(plane, at, across);
+                FilterFour(ref data, at, across, p1, p0, q0, q1);
             }
         }
     }
 
-    private static void FilterTwo(byte[] plane, int at, int across)
+    private static int ComputeFilterMask(
+        Vector128<byte> p3, Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
+        Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2, Vector128<byte> q3,
+        int limit, int interior, out Vector128<byte> mask)
     {
-        int p1 = plane[at - (2 * across)];
-        int p0 = plane[at - across];
-        int q0 = plane[at];
-        int q1 = plane[at + across];
+        Vector128<byte> d0 = AbsDiff(p0, q0);
+        Vector128<byte> d1 = AbsDiff(p1, q1);
+        Vector128<byte> halfD1 = Sse2.And(
+            Sse2.ShiftRightLogical(d1.AsUInt16(), 1).AsByte(), Vector128.Create((byte)0x7F));
+        Vector128<byte> edgeDiff = Sse2.AddSaturate(Sse2.AddSaturate(d0, d0), halfD1);
+        Vector128<byte> limitVec = Vector128.Create((byte)Math.Min(limit, 255));
+        Vector128<byte> interiorVec = Vector128.Create((byte)interior);
+        Vector128<byte> zero = Vector128<byte>.Zero;
+
+        Vector128<byte> maxInt = Sse2.Max(
+            Sse2.Max(AbsDiff(p3, p2), AbsDiff(p2, p1)),
+            Sse2.Max(
+                Sse2.Max(AbsDiff(p1, p0), AbsDiff(q1, q0)),
+                Sse2.Max(AbsDiff(q3, q2), AbsDiff(q2, q1))));
+        mask = Sse2.And(
+            Sse2.CompareEqual(Sse2.SubtractSaturate(edgeDiff, limitVec), zero),
+            Sse2.CompareEqual(Sse2.SubtractSaturate(maxInt, interiorVec), zero));
+        return Sse2.MoveMask(mask);
+    }
+
+    private static void Filter8Shorts(
+        Vector128<short> p2, Vector128<short> p1, Vector128<short> p0,
+        Vector128<short> q0, Vector128<short> q1, Vector128<short> q2,
+        Vector128<short> activeMask, Vector128<short> sharpMask, bool macroblockEdge,
+        out Vector128<short> outP2, out Vector128<short> outP1, out Vector128<short> outP0,
+        out Vector128<short> outQ0, out Vector128<short> outQ1, out Vector128<short> outQ2)
+    {
+        Vector128<short> diff0 = Sse2.Subtract(q0, p0);
+        Vector128<short> threeDiff = Sse2.Add(diff0, Sse2.ShiftLeftLogical(diff0, 1));
+        Vector128<short> p1MinusQ1 = Sse2.Min(
+            Sse2.Max(Sse2.Subtract(p1, q1), Vector128.Create((short)-128)),
+            Vector128.Create((short)127));
+        Vector128<short> min16 = Vector128.Create((short)-16);
+        Vector128<short> max15 = Vector128.Create((short)15);
+        Vector128<short> c3 = Vector128.Create((short)3);
+        Vector128<short> c4 = Vector128.Create((short)4);
+        Vector128<short> notSharp = Sse2.AndNot(sharpMask, activeMask);
+
+        if (!macroblockEdge)
+        {
+            Vector128<short> change = Sse2.Add(threeDiff, Sse2.And(p1MinusQ1, sharpMask));
+            Vector128<short> towardsQ = Sse2.And(
+                Sse2.Min(Sse2.Max(Sse2.ShiftRightArithmetic(Sse2.Add(change, c4), 3), min16), max15),
+                activeMask);
+            Vector128<short> towardsP = Sse2.And(
+                Sse2.Min(Sse2.Max(Sse2.ShiftRightArithmetic(Sse2.Add(change, c3), 3), min16), max15),
+                activeMask);
+            Vector128<short> outer = Sse2.And(
+                Sse2.ShiftRightArithmetic(Sse2.Add(towardsQ, Vector128.Create((short)1)), 1),
+                notSharp);
+            outP2 = p2;
+            outP1 = Sse2.Add(p1, outer);
+            outP0 = Sse2.Add(p0, towardsP);
+            outQ0 = Sse2.Subtract(q0, towardsQ);
+            outQ1 = Sse2.Subtract(q1, outer);
+            outQ2 = q2;
+            return;
+        }
+
+        Vector128<short> rawChange = Sse2.Add(threeDiff, p1MinusQ1);
+        Vector128<short> towardsQ2 = Sse2.Min(
+            Sse2.Max(Sse2.ShiftRightArithmetic(Sse2.Add(rawChange, c4), 3), min16), max15);
+        Vector128<short> towardsP2 = Sse2.Min(
+            Sse2.Max(Sse2.ShiftRightArithmetic(Sse2.Add(rawChange, c3), 3), min16), max15);
+
+        Vector128<short> clamped = Sse2.Min(
+            Sse2.Max(rawChange, Vector128.Create((short)-128)), Vector128.Create((short)127));
+        Vector128<short> c63 = Vector128.Create((short)63);
+        Vector128<short> near = Sse2.ShiftRightArithmetic(
+            Sse2.Add(Sse2.MultiplyLow(clamped, Vector128.Create((short)27)), c63), 7);
+        Vector128<short> middle = Sse2.ShiftRightArithmetic(
+            Sse2.Add(Sse2.MultiplyLow(clamped, Vector128.Create((short)18)), c63), 7);
+        Vector128<short> far = Sse2.ShiftRightArithmetic(
+            Sse2.Add(Sse2.MultiplyLow(clamped, Vector128.Create((short)9)), c63), 7);
+
+        Vector128<short> activeSharp = Sse2.And(activeMask, sharpMask);
+        Vector128<short> deltaP0 = Sse2.Or(Sse2.And(towardsP2, activeSharp), Sse2.And(near, notSharp));
+        Vector128<short> deltaQ0 = Sse2.Or(Sse2.And(towardsQ2, activeSharp), Sse2.And(near, notSharp));
+        Vector128<short> delta1 = Sse2.And(middle, notSharp);
+        Vector128<short> delta2 = Sse2.And(far, notSharp);
+
+        outP2 = Sse2.Add(p2, delta2);
+        outP1 = Sse2.Add(p1, delta1);
+        outP0 = Sse2.Add(p0, deltaP0);
+        outQ0 = Sse2.Subtract(q0, deltaQ0);
+        outQ1 = Sse2.Subtract(q1, delta1);
+        outQ2 = Sse2.Subtract(q2, delta2);
+    }
+
+    private static void FilterHorizontal16Sse2(
+        ref byte data, int start, int across,
+        Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
+        Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2,
+        Vector128<byte> mask, Vector128<byte> sharpMask, bool macroblockEdge)
+    {
+        Vector128<byte> zero = Vector128<byte>.Zero;
+        Filter8Shorts(
+            Sse2.UnpackLow(p2, zero).AsInt16(), Sse2.UnpackLow(p1, zero).AsInt16(),
+            Sse2.UnpackLow(p0, zero).AsInt16(), Sse2.UnpackLow(q0, zero).AsInt16(),
+            Sse2.UnpackLow(q1, zero).AsInt16(), Sse2.UnpackLow(q2, zero).AsInt16(),
+            Sse2.UnpackLow(mask, mask).AsInt16(), Sse2.UnpackLow(sharpMask, sharpMask).AsInt16(), macroblockEdge,
+            out Vector128<short> lp2, out Vector128<short> lp1, out Vector128<short> lp0,
+            out Vector128<short> lq0, out Vector128<short> lq1, out Vector128<short> lq2);
+        Filter8Shorts(
+            Sse2.UnpackHigh(p2, zero).AsInt16(), Sse2.UnpackHigh(p1, zero).AsInt16(),
+            Sse2.UnpackHigh(p0, zero).AsInt16(), Sse2.UnpackHigh(q0, zero).AsInt16(),
+            Sse2.UnpackHigh(q1, zero).AsInt16(), Sse2.UnpackHigh(q2, zero).AsInt16(),
+            Sse2.UnpackHigh(mask, mask).AsInt16(), Sse2.UnpackHigh(sharpMask, sharpMask).AsInt16(), macroblockEdge,
+            out Vector128<short> hp2, out Vector128<short> hp1, out Vector128<short> hp0,
+            out Vector128<short> hq0, out Vector128<short> hq1, out Vector128<short> hq2);
+
+        if (macroblockEdge)
+        {
+            Sse2.PackUnsignedSaturate(lp2, hp2).StoreUnsafe(ref data, (nuint)(start - (3 * across)));
+            Sse2.PackUnsignedSaturate(lq2, hq2).StoreUnsafe(ref data, (nuint)(start + (2 * across)));
+        }
+
+        Sse2.PackUnsignedSaturate(lp1, hp1).StoreUnsafe(ref data, (nuint)(start - (2 * across)));
+        Sse2.PackUnsignedSaturate(lp0, hp0).StoreUnsafe(ref data, (nuint)(start - across));
+        Sse2.PackUnsignedSaturate(lq0, hq0).StoreUnsafe(ref data, (nuint)start);
+        Sse2.PackUnsignedSaturate(lq1, hq1).StoreUnsafe(ref data, (nuint)(start + across));
+    }
+
+    private static void FilterHorizontal8Sse2(
+        ref byte data, int start, int across,
+        Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
+        Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2,
+        Vector128<byte> mask, Vector128<byte> sharpMask, bool macroblockEdge)
+    {
+        Vector128<byte> zero = Vector128<byte>.Zero;
+        Vector128<short> zeroShort = Vector128<short>.Zero;
+        Filter8Shorts(
+            Sse2.UnpackLow(p2, zero).AsInt16(), Sse2.UnpackLow(p1, zero).AsInt16(),
+            Sse2.UnpackLow(p0, zero).AsInt16(), Sse2.UnpackLow(q0, zero).AsInt16(),
+            Sse2.UnpackLow(q1, zero).AsInt16(), Sse2.UnpackLow(q2, zero).AsInt16(),
+            Sse2.UnpackLow(mask, mask).AsInt16(), Sse2.UnpackLow(sharpMask, sharpMask).AsInt16(), macroblockEdge,
+            out Vector128<short> lp2, out Vector128<short> lp1, out Vector128<short> lp0,
+            out Vector128<short> lq0, out Vector128<short> lq1, out Vector128<short> lq2);
+
+        if (macroblockEdge)
+        {
+            Unsafe.WriteUnaligned(
+                ref Unsafe.Add(ref data, start - (3 * across)),
+                Sse2.PackUnsignedSaturate(lp2, zeroShort).AsUInt64().ToScalar());
+            Unsafe.WriteUnaligned(
+                ref Unsafe.Add(ref data, start + (2 * across)),
+                Sse2.PackUnsignedSaturate(lq2, zeroShort).AsUInt64().ToScalar());
+        }
+
+        Unsafe.WriteUnaligned(
+            ref Unsafe.Add(ref data, start - (2 * across)),
+            Sse2.PackUnsignedSaturate(lp1, zeroShort).AsUInt64().ToScalar());
+        Unsafe.WriteUnaligned(
+            ref Unsafe.Add(ref data, start - across),
+            Sse2.PackUnsignedSaturate(lp0, zeroShort).AsUInt64().ToScalar());
+        Unsafe.WriteUnaligned(
+            ref Unsafe.Add(ref data, start),
+            Sse2.PackUnsignedSaturate(lq0, zeroShort).AsUInt64().ToScalar());
+        Unsafe.WriteUnaligned(
+            ref Unsafe.Add(ref data, start + across),
+            Sse2.PackUnsignedSaturate(lq1, zeroShort).AsUInt64().ToScalar());
+    }
+
+    private static void LoadTranspose8x8(
+        ref byte data, int start, int along,
+        out Vector128<ulong> c01, out Vector128<ulong> c23, out Vector128<ulong> c45, out Vector128<ulong> c67)
+    {
+        int rowStart = start - 4;
+        Vector128<byte> r0 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart))).AsByte();
+        Vector128<byte> r1 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + along))).AsByte();
+        Vector128<byte> r2 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (2 * along)))).AsByte();
+        Vector128<byte> r3 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (3 * along)))).AsByte();
+        Vector128<byte> r4 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (4 * along)))).AsByte();
+        Vector128<byte> r5 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (5 * along)))).AsByte();
+        Vector128<byte> r6 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (6 * along)))).AsByte();
+        Vector128<byte> r7 = Vector128.CreateScalar(
+            Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref data, rowStart + (7 * along)))).AsByte();
+
+        Vector128<short> a0 = Sse2.UnpackLow(r0, r1).AsInt16();
+        Vector128<short> a1 = Sse2.UnpackLow(r2, r3).AsInt16();
+        Vector128<short> a2 = Sse2.UnpackLow(r4, r5).AsInt16();
+        Vector128<short> a3 = Sse2.UnpackLow(r6, r7).AsInt16();
+
+        Vector128<int> b0 = Sse2.UnpackLow(a0, a1).AsInt32();
+        Vector128<int> b1 = Sse2.UnpackHigh(a0, a1).AsInt32();
+        Vector128<int> b2 = Sse2.UnpackLow(a2, a3).AsInt32();
+        Vector128<int> b3 = Sse2.UnpackHigh(a2, a3).AsInt32();
+
+        c01 = Sse2.UnpackLow(b0, b2).AsUInt64();
+        c23 = Sse2.UnpackHigh(b0, b2).AsUInt64();
+        c45 = Sse2.UnpackLow(b1, b3).AsUInt64();
+        c67 = Sse2.UnpackHigh(b1, b3).AsUInt64();
+    }
+
+    private static void StoreVertical8(
+        ref byte data, int start, int along,
+        Vector128<byte> p3, Vector128<byte> p2, Vector128<byte> p1, Vector128<byte> p0,
+        Vector128<byte> q0, Vector128<byte> q1, Vector128<byte> q2, Vector128<byte> q3,
+        bool macroblockEdge)
+    {
+        if (!macroblockEdge)
+        {
+            // Only p1, p0, q0, q1 (4 contiguous bytes at start - 2) changed.
+            Vector128<short> p10 = Sse2.UnpackLow(p1, p0).AsInt16();
+            Vector128<short> q01 = Sse2.UnpackLow(q0, q1).AsInt16();
+            Vector128<uint> rows03 = Sse2.UnpackLow(p10, q01).AsUInt32();
+            Vector128<uint> rows47 = Sse2.UnpackHigh(p10, q01).AsUInt32();
+            int rowStart = start - 2;
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart), rows03.GetElement(0));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + along), rows03.GetElement(1));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (2 * along)), rows03.GetElement(2));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (3 * along)), rows03.GetElement(3));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (4 * along)), rows47.GetElement(0));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (5 * along)), rows47.GetElement(1));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (6 * along)), rows47.GetElement(2));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, rowStart + (7 * along)), rows47.GetElement(3));
+            return;
+        }
+
+        // Write all 8 bytes (p3..q3) at start - 4 as 8 ulongs.
+        Vector128<short> p32 = Sse2.UnpackLow(p3, p2).AsInt16();
+        Vector128<short> p10m = Sse2.UnpackLow(p1, p0).AsInt16();
+        Vector128<short> q01m = Sse2.UnpackLow(q0, q1).AsInt16();
+        Vector128<short> q23 = Sse2.UnpackLow(q2, q3).AsInt16();
+
+        Vector128<int> left03 = Sse2.UnpackLow(p32, p10m).AsInt32();
+        Vector128<int> left47 = Sse2.UnpackHigh(p32, p10m).AsInt32();
+        Vector128<int> right03 = Sse2.UnpackLow(q01m, q23).AsInt32();
+        Vector128<int> right47 = Sse2.UnpackHigh(q01m, q23).AsInt32();
+
+        Vector128<ulong> r01 = Sse2.UnpackLow(left03, right03).AsUInt64();
+        Vector128<ulong> r23 = Sse2.UnpackHigh(left03, right03).AsUInt64();
+        Vector128<ulong> r45 = Sse2.UnpackLow(left47, right47).AsUInt64();
+        Vector128<ulong> r67 = Sse2.UnpackHigh(left47, right47).AsUInt64();
+
+        int dst = start - 4;
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst), r01.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + along), r01.GetElement(1));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (2 * along)), r23.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (3 * along)), r23.GetElement(1));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (4 * along)), r45.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (5 * along)), r45.GetElement(1));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (6 * along)), r67.GetElement(0));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref data, dst + (7 * along)), r67.GetElement(1));
+    }
+
+    private static void FilterVerticalEdgeSse2(
+        ref byte data, int start, int along, int size, int limit, int interior, int variance, bool macroblockEdge)
+    {
+        LoadTranspose8x8(
+            ref data, start, along,
+            out Vector128<ulong> lo01, out Vector128<ulong> lo23, out Vector128<ulong> lo45, out Vector128<ulong> lo67);
+        Vector128<byte> zero = Vector128<byte>.Zero;
+        Vector128<byte> varianceVec = Vector128.Create((byte)variance);
+        Vector128<byte> allOnes = Vector128.Create((byte)0xFF);
+
+        if (size == 16)
+        {
+            LoadTranspose8x8(
+                ref data, start + (8 * along), along,
+                out Vector128<ulong> hi01, out Vector128<ulong> hi23, out Vector128<ulong> hi45,
+                out Vector128<ulong> hi67);
+            Vector128<byte> p3 = Sse2.UnpackLow(lo01, hi01).AsByte();
+            Vector128<byte> p2 = Sse2.UnpackHigh(lo01, hi01).AsByte();
+            Vector128<byte> p1 = Sse2.UnpackLow(lo23, hi23).AsByte();
+            Vector128<byte> p0 = Sse2.UnpackHigh(lo23, hi23).AsByte();
+            Vector128<byte> q0 = Sse2.UnpackLow(lo45, hi45).AsByte();
+            Vector128<byte> q1 = Sse2.UnpackHigh(lo45, hi45).AsByte();
+            Vector128<byte> q2 = Sse2.UnpackLow(lo67, hi67).AsByte();
+            Vector128<byte> q3 = Sse2.UnpackHigh(lo67, hi67).AsByte();
+            int active = ComputeFilterMask(p3, p2, p1, p0, q0, q1, q2, q3, limit, interior, out Vector128<byte> mask);
+            if (active == 0)
+            {
+                return;
+            }
+
+            Vector128<byte> sharpMask = Sse2.AndNot(
+                Sse2.And(
+                    Sse2.CompareEqual(Sse2.SubtractSaturate(AbsDiff(p1, p0), varianceVec), zero),
+                    Sse2.CompareEqual(Sse2.SubtractSaturate(AbsDiff(q1, q0), varianceVec), zero)),
+                allOnes);
+
+            if ((active & 0xFF) != 0)
+            {
+                Filter8Shorts(
+                    Sse2.UnpackLow(p2, zero).AsInt16(), Sse2.UnpackLow(p1, zero).AsInt16(),
+                    Sse2.UnpackLow(p0, zero).AsInt16(), Sse2.UnpackLow(q0, zero).AsInt16(),
+                    Sse2.UnpackLow(q1, zero).AsInt16(), Sse2.UnpackLow(q2, zero).AsInt16(),
+                    Sse2.UnpackLow(mask, mask).AsInt16(), Sse2.UnpackLow(sharpMask, sharpMask).AsInt16(),
+                    macroblockEdge,
+                    out Vector128<short> lp2, out Vector128<short> lp1, out Vector128<short> lp0,
+                    out Vector128<short> lq0, out Vector128<short> lq1, out Vector128<short> lq2);
+                Vector128<short> zeroShort = Vector128<short>.Zero;
+                StoreVertical8(
+                    ref data, start, along,
+                    p3, Sse2.PackUnsignedSaturate(lp2, zeroShort), Sse2.PackUnsignedSaturate(lp1, zeroShort),
+                    Sse2.PackUnsignedSaturate(lp0, zeroShort), Sse2.PackUnsignedSaturate(lq0, zeroShort),
+                    Sse2.PackUnsignedSaturate(lq1, zeroShort), Sse2.PackUnsignedSaturate(lq2, zeroShort), q3,
+                    macroblockEdge);
+            }
+
+            if ((active & 0xFF00) != 0)
+            {
+                Filter8Shorts(
+                    Sse2.UnpackHigh(p2, zero).AsInt16(), Sse2.UnpackHigh(p1, zero).AsInt16(),
+                    Sse2.UnpackHigh(p0, zero).AsInt16(), Sse2.UnpackHigh(q0, zero).AsInt16(),
+                    Sse2.UnpackHigh(q1, zero).AsInt16(), Sse2.UnpackHigh(q2, zero).AsInt16(),
+                    Sse2.UnpackHigh(mask, mask).AsInt16(), Sse2.UnpackHigh(sharpMask, sharpMask).AsInt16(),
+                    macroblockEdge,
+                    out Vector128<short> hp2, out Vector128<short> hp1, out Vector128<short> hp0,
+                    out Vector128<short> hq0, out Vector128<short> hq1, out Vector128<short> hq2);
+                Vector128<short> zeroShort = Vector128<short>.Zero;
+                StoreVertical8(
+                    ref data, start + (8 * along), along,
+                    Sse2.ShiftRightLogical128BitLane(p3, 8), Sse2.PackUnsignedSaturate(hp2, zeroShort),
+                    Sse2.PackUnsignedSaturate(hp1, zeroShort), Sse2.PackUnsignedSaturate(hp0, zeroShort),
+                    Sse2.PackUnsignedSaturate(hq0, zeroShort), Sse2.PackUnsignedSaturate(hq1, zeroShort),
+                    Sse2.PackUnsignedSaturate(hq2, zeroShort), Sse2.ShiftRightLogical128BitLane(q3, 8),
+                    macroblockEdge);
+            }
+
+            return;
+        }
+
+        Vector128<byte> cp3 = lo01.AsByte();
+        Vector128<byte> cp2 = Sse2.ShiftRightLogical128BitLane(lo01, 8).AsByte();
+        Vector128<byte> cp1 = lo23.AsByte();
+        Vector128<byte> cp0 = Sse2.ShiftRightLogical128BitLane(lo23, 8).AsByte();
+        Vector128<byte> cq0 = lo45.AsByte();
+        Vector128<byte> cq1 = Sse2.ShiftRightLogical128BitLane(lo45, 8).AsByte();
+        Vector128<byte> cq2 = lo67.AsByte();
+        Vector128<byte> cq3 = Sse2.ShiftRightLogical128BitLane(lo67, 8).AsByte();
+        int chromaActive = ComputeFilterMask(
+            cp3, cp2, cp1, cp0, cq0, cq1, cq2, cq3, limit, interior, out Vector128<byte> chromaMask) & 0xFF;
+        if (chromaActive == 0)
+        {
+            return;
+        }
+
+        Vector128<byte> chromaSharp = Sse2.AndNot(
+            Sse2.And(
+                Sse2.CompareEqual(Sse2.SubtractSaturate(AbsDiff(cp1, cp0), varianceVec), zero),
+                Sse2.CompareEqual(Sse2.SubtractSaturate(AbsDiff(cq1, cq0), varianceVec), zero)),
+            allOnes);
+        Filter8Shorts(
+            Sse2.UnpackLow(cp2, zero).AsInt16(), Sse2.UnpackLow(cp1, zero).AsInt16(),
+            Sse2.UnpackLow(cp0, zero).AsInt16(), Sse2.UnpackLow(cq0, zero).AsInt16(),
+            Sse2.UnpackLow(cq1, zero).AsInt16(), Sse2.UnpackLow(cq2, zero).AsInt16(),
+            Sse2.UnpackLow(chromaMask, chromaMask).AsInt16(), Sse2.UnpackLow(chromaSharp, chromaSharp).AsInt16(),
+            macroblockEdge,
+            out Vector128<short> op2, out Vector128<short> op1, out Vector128<short> op0,
+            out Vector128<short> oq0, out Vector128<short> oq1, out Vector128<short> oq2);
+        Vector128<short> zShort = Vector128<short>.Zero;
+        StoreVertical8(
+            ref data, start, along,
+            cp3, Sse2.PackUnsignedSaturate(op2, zShort), Sse2.PackUnsignedSaturate(op1, zShort),
+            Sse2.PackUnsignedSaturate(op0, zShort), Sse2.PackUnsignedSaturate(oq0, zShort),
+            Sse2.PackUnsignedSaturate(oq1, zShort), Sse2.PackUnsignedSaturate(oq2, zShort), cq3,
+            macroblockEdge);
+    }
+
+    private static void FilterTwo(ref byte plane, int at, int across, int p1, int p0, int q0, int q1)
+    {
         int change = (3 * (q0 - p0)) + ClampSigned(p1 - q1);
         int towardsQ = ClampFilter((change + 4) >> 3);
         int towardsP = ClampFilter((change + 3) >> 3);
-        plane[at - across] = ClampPixel(p0 + towardsP);
-        plane[at] = ClampPixel(q0 - towardsQ);
+        Unsafe.Add(ref plane, at - across) = ClampPixel(p0 + towardsP);
+        Unsafe.Add(ref plane, at) = ClampPixel(q0 - towardsQ);
     }
 
-    private static void FilterFour(byte[] plane, int at, int across)
+    private static void FilterFour(ref byte plane, int at, int across, int p1, int p0, int q0, int q1)
     {
-        int p1 = plane[at - (2 * across)];
-        int p0 = plane[at - across];
-        int q0 = plane[at];
-        int q1 = plane[at + across];
         int change = 3 * (q0 - p0);
         int towardsQ = ClampFilter((change + 4) >> 3);
         int towardsP = ClampFilter((change + 3) >> 3);
         int outer = (towardsQ + 1) >> 1;
-        plane[at - (2 * across)] = ClampPixel(p1 + outer);
-        plane[at - across] = ClampPixel(p0 + towardsP);
-        plane[at] = ClampPixel(q0 - towardsQ);
-        plane[at + across] = ClampPixel(q1 - outer);
+        Unsafe.Add(ref plane, at - (2 * across)) = ClampPixel(p1 + outer);
+        Unsafe.Add(ref plane, at - across) = ClampPixel(p0 + towardsP);
+        Unsafe.Add(ref plane, at) = ClampPixel(q0 - towardsQ);
+        Unsafe.Add(ref plane, at + across) = ClampPixel(q1 - outer);
     }
 
-    private static void FilterSix(byte[] plane, int at, int across)
+    private static void FilterSix(ref byte plane, int at, int across, int p2, int p1, int p0, int q0, int q1, int q2)
     {
-        int p2 = plane[at - (3 * across)];
-        int p1 = plane[at - (2 * across)];
-        int p0 = plane[at - across];
-        int q0 = plane[at];
-        int q1 = plane[at + across];
-        int q2 = plane[at + (2 * across)];
         int change = ClampSigned((3 * (q0 - p0)) + ClampSigned(p1 - q1));
         int near = ((27 * change) + 63) >> 7;
         int middle = ((18 * change) + 63) >> 7;
         int far = ((9 * change) + 63) >> 7;
-        plane[at - (3 * across)] = ClampPixel(p2 + far);
-        plane[at - (2 * across)] = ClampPixel(p1 + middle);
-        plane[at - across] = ClampPixel(p0 + near);
-        plane[at] = ClampPixel(q0 - near);
-        plane[at + across] = ClampPixel(q1 - middle);
-        plane[at + (2 * across)] = ClampPixel(q2 - far);
+        Unsafe.Add(ref plane, at - (3 * across)) = ClampPixel(p2 + far);
+        Unsafe.Add(ref plane, at - (2 * across)) = ClampPixel(p1 + middle);
+        Unsafe.Add(ref plane, at - across) = ClampPixel(p0 + near);
+        Unsafe.Add(ref plane, at) = ClampPixel(q0 - near);
+        Unsafe.Add(ref plane, at + across) = ClampPixel(q1 - middle);
+        Unsafe.Add(ref plane, at + (2 * across)) = ClampPixel(q2 - far);
     }
 }
