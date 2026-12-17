@@ -4,7 +4,7 @@ using System.Globalization;
 namespace GpuCs.Tests.Ports;
 
 /// <summary>
-/// The harness the ports are tested with (docs/ports/fonts.md): a comparison with a native library as
+/// The harness the ports are tested with (docs/ports): a comparison with a native library as
 /// the oracle, and a fuzzer that finds a reader's mistakes.
 /// </summary>
 public partial class PortHarnessTests

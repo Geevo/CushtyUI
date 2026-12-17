@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unicode's text algorithms in C#, in place of SheenBidi and libunibreak (docs/ports/text-breaking.md). It references
+       nothing of gpu-cs, so it can leave for a repository of its own. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="GpuCs.Tests" />
+  </ItemGroup>
+</Project>
