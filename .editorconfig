@@ -166,3 +166,7 @@ dotnet_diagnostic.IDE0130.severity = none
 
 [src/GpuCs.Components/**.cs]
 dotnet_diagnostic.IDE0130.severity = none
+
+# The screen-reader bridges are the platform's, GpuCs.Platform.Uia and .AtSpi, kept in Hosting as they read the UI.
+[src/GpuCs.Hosting/Platform/**.cs]
+dotnet_diagnostic.IDE0130.severity = none

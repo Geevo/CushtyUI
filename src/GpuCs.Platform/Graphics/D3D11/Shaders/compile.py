@@ -1,7 +1,7 @@
 """Compiles the SdlGpu renderer's shaders for D3D11 (shader model 5.0) with the Windows SDK's fxc.
 
 The sources are shared. SM 5.0 has no register spaces and no select(), so both are rewritten on the way in.
-Usage, on Windows: python src/GpuCs.Graphics.D3D11/Shaders/compile.py
+Usage, on Windows: python src/GpuCs.Platform/Graphics/D3D11/Shaders/compile.py
 """
 import glob
 import pathlib
@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 here = pathlib.Path(__file__).parent
-sources = here.parent.parent / "GpuCs.Graphics.SdlGpu" / "Shaders"
+sources = here.parent.parent / "SdlGpu" / "Shaders"
 fxc = sorted(glob.glob(r"C:/Program Files (x86)/Windows Kits/10/bin/*/x64/fxc.exe"))[-1]
 with tempfile.TemporaryDirectory() as work:
     for name in ("quad", "blur", "clear"):

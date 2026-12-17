@@ -505,55 +505,12 @@ internal static unsafe partial class SdlGpu
 
     static SdlGpu()
     {
-        NativeLibrary.SetDllImportResolver(typeof(SdlGpu).Assembly, Resolve);
+        PlatformLibraries.Ensure();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void EnsureResolver()
     {
-    }
-
-    private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
-    {
-        if (name != Lib)
-        {
-            return 0;
-        }
-
-        if (Interop.GpuCsNative.TryLoad(out nint bundled))
-        {
-            return bundled;
-        }
-
-        string[] candidates;
-        if (OperatingSystem.IsWindows())
-        {
-            candidates = ["SDL3.dll"];
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            candidates = ["libSDL3.dylib", "libSDL3.0.dylib"];
-        }
-        else
-        {
-            candidates = ["libSDL3.so.0", "libSDL3.so"];
-        }
-
-        foreach (string candidate in candidates)
-        {
-            string local = Path.Combine(AppContext.BaseDirectory, candidate);
-            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint handle))
-            {
-                return handle;
-            }
-
-            if (NativeLibrary.TryLoad(candidate, out handle))
-            {
-                return handle;
-            }
-        }
-
-        return 0;
     }
 
     public static string GetError() => Marshal.PtrToStringUTF8((nint)SDL_GetError()) ?? "unknown SDL error";

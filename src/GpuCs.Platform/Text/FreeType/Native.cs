@@ -461,16 +461,8 @@ internal static unsafe partial class Fc
 
 internal static class NativeResolver
 {
-    // An assembly can register only one resolver; both binding classes share this one.
-    static NativeResolver()
-    {
-        NativeLibrary.SetDllImportResolver(typeof(NativeResolver).Assembly, Resolve);
-    }
-
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void Ensure()
-    {
-    }
+    public static void Ensure() => PlatformLibraries.Ensure();
 
     private static readonly Dictionary<string, bool> Availability = [];
 
@@ -478,15 +470,12 @@ internal static class NativeResolver
     /// Whether gpu-cs's own native build is linked into the executable (NativeAOT with
     /// <c>GpuCsStaticNative</c>): its libraries are then called directly and never loaded from the system.
     /// </summary>
-    public static bool Linked => Interop.GpuCsNative.Linked;
-
-    // The libraries gpu-cs's native build provides: linked in, or in gpucs-native next to the app.
-    private static bool Ours(string name) => name is "harfbuzz" or "freetype" or "sheenbidi" or "unibreak";
+    public static bool Linked => PlatformLibraries.Linked;
 
     /// <summary>Whether an optional native library (sheenbidi, unibreak, fontconfig) can be loaded.</summary>
     public static bool Has(string name)
     {
-        if (Linked && Ours(name))
+        if (Linked && PlatformLibraries.Ours(name))
         {
             return true;
         }
@@ -495,7 +484,7 @@ internal static class NativeResolver
         {
             if (!Availability.TryGetValue(name, out bool ok))
             {
-                Availability[name] = ok = Resolve(name, typeof(NativeResolver).Assembly, null) != 0;
+                Availability[name] = ok = PlatformLibraries.Resolve(name, typeof(NativeResolver).Assembly, null) != 0;
             }
 
             return ok;
@@ -505,82 +494,13 @@ internal static class NativeResolver
     /// <summary>Whether a native library loads and exports <paramref name="symbol"/>.</summary>
     public static bool HasExport(string name, string symbol)
     {
-        if (Linked && Ours(name))
+        if (Linked && PlatformLibraries.Ours(name))
         {
             return true; // linked in: the build has every symbol gpu-cs binds
         }
 
-        nint handle = Resolve(name, typeof(NativeResolver).Assembly, null);
+        nint handle = PlatformLibraries.Resolve(name, typeof(NativeResolver).Assembly, null);
         return handle != 0 && NativeLibrary.TryGetExport(handle, symbol, out _);
-    }
-
-    // The file names each library goes by, on each system.
-    private static string[] WindowsCandidates(string name) => name switch
-    {
-        "freetype" => ["freetype.dll"],
-        "harfbuzz" => ["harfbuzz.dll"],
-        "sheenbidi" => ["SheenBidi.dll", "sheenbidi.dll"],
-        "unibreak" => ["unibreak.dll", "libunibreak-6.dll"],
-        "fontconfig" => ["fontconfig-1.dll", "fontconfig.dll"],
-        _ => [],
-    };
-
-    private static string[] MacCandidates(string name) => name switch
-    {
-        "freetype" => ["libfreetype.6.dylib", "libfreetype.dylib"],
-        "harfbuzz" => ["libharfbuzz.0.dylib", "libharfbuzz.dylib"],
-        "sheenbidi" => ["libSheenBidi.dylib"],
-        "unibreak" => ["libunibreak.6.dylib", "libunibreak.dylib"],
-        "fontconfig" => ["libfontconfig.1.dylib", "libfontconfig.dylib"],
-        _ => [],
-    };
-
-    private static string[] LinuxCandidates(string name) => name switch
-    {
-        "freetype" => ["libfreetype.so.6", "libfreetype.so"],
-        "harfbuzz" => ["libharfbuzz.so.0", "libharfbuzz.so"],
-        "sheenbidi" => ["libSheenBidi.so", "libsheenbidi.so"],
-        "unibreak" => ["libunibreak.so.6", "libunibreak.so.5", "libunibreak.so"],
-        "fontconfig" => ["libfontconfig.so.1", "libfontconfig.so"],
-        _ => [],
-    };
-
-    public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
-    {
-        if (Ours(name) && Interop.GpuCsNative.TryLoad(out nint bundled))
-        {
-            return bundled;
-        }
-
-        string[] candidates;
-        if (OperatingSystem.IsWindows())
-        {
-            candidates = WindowsCandidates(name);
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            candidates = MacCandidates(name);
-        }
-        else
-        {
-            candidates = LinuxCandidates(name);
-        }
-
-        foreach (string candidate in candidates)
-        {
-            string local = Path.Combine(AppContext.BaseDirectory, candidate);
-            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint handle))
-            {
-                return handle;
-            }
-
-            if (NativeLibrary.TryLoad(candidate, out handle))
-            {
-                return handle;
-            }
-        }
-
-        return 0;
     }
 }
 

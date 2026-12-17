@@ -4,12 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Primitives\GpuCs.Primitives.csproj" />
-    <ProjectReference Include="..\GpuCs.Platform.Sdl3\GpuCs.Platform.Sdl3.csproj" />
-    <ProjectReference Include="..\GpuCs.Platform.AtSpi\GpuCs.Platform.AtSpi.csproj" />
-    <ProjectReference Include="..\GpuCs.Platform.Uia\GpuCs.Platform.Uia.csproj" />
-    <ProjectReference Include="..\GpuCs.Graphics.D3D11\GpuCs.Graphics.D3D11.csproj" />
-    <ProjectReference Include="..\GpuCs.Graphics.SdlGpu\GpuCs.Graphics.SdlGpu.csproj" />
-    <ProjectReference Include="..\GpuCs.Graphics.Vulkan\GpuCs.Graphics.Vulkan.csproj" />
-    <ProjectReference Include="..\GpuCs.Text.FreeType\GpuCs.Text.FreeType.csproj" />
+    <ProjectReference Include="..\GpuCs.Platform\GpuCs.Platform.csproj" />
   </ItemGroup>
 </Project>

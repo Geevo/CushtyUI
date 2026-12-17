@@ -23,7 +23,7 @@
     <Using Include="GpuCs.UI.Container&lt;GpuCs.UI.Command&gt;" Alias="Container" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web.NetWasm\GpuCs.Web.NetWasm.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

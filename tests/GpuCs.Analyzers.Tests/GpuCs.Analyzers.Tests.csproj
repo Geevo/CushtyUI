@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="TUnit" />

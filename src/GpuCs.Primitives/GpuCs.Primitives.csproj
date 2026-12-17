@@ -8,8 +8,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GpuCs.Hosting" />
     <InternalsVisibleTo Include="GpuCs.Web" />
-    <InternalsVisibleTo Include="GpuCs.Platform.Uia" />
-    <InternalsVisibleTo Include="GpuCs.Platform.AtSpi" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
 </Project>

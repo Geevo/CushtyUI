@@ -1,6 +1,6 @@
 # Compiles quad.hlsl, blur.hlsl, and clear.hlsl offline. Each OS builds only its own outputs: Windows DXIL (D3D12),
 # the others SPIR-V (Vulkan) and MSL (Metal). After a shader change, run it on Windows and on Linux.
-# Usage: pwsh src/GpuCs.Graphics.SdlGpu/Shaders/compile.ps1
+# Usage: pwsh src/GpuCs.Platform/Graphics/SdlGpu/Shaders/compile.ps1
 $ErrorActionPreference = 'Stop'
 $dir = $PSScriptRoot
 $out = Join-Path $dir "Compiled"

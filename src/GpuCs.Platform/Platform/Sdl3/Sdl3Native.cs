@@ -238,58 +238,13 @@ internal static unsafe partial class Sdl
 
     static Sdl()
     {
-        NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
+        PlatformLibraries.Ensure();
     }
 
     // Forces the static constructor (and thus the resolver) before the first P/Invoke.
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void EnsureResolver()
     {
-    }
-
-    private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
-    {
-        if ((name == Lib || name == SdlImage.Lib) && Interop.GpuCsNative.TryLoad(out nint bundled))
-        {
-            return bundled;
-        }
-
-        string[] candidates;
-        if (name == Lib)
-        {
-            candidates =
-                OperatingSystem.IsWindows() ? ["SDL3.dll"] :
-                OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"] :
-                ["libSDL3.so.0", "libSDL3.so"];
-        }
-        else if (name == SdlImage.Lib)
-        {
-            candidates =
-                OperatingSystem.IsWindows() ? ["SDL3_image.dll"] :
-                OperatingSystem.IsMacOS() ? ["libSDL3_image.dylib", "libSDL3_image.0.dylib"] :
-                ["libSDL3_image.so.0", "libSDL3_image.so"];
-        }
-        else
-        {
-            return 0;
-        }
-
-        foreach (string candidate in candidates)
-        {
-            // Prefer a copy shipped next to the executable, then the system loader path.
-            string local = Path.Combine(AppContext.BaseDirectory, candidate);
-            if (File.Exists(local) && NativeLibrary.TryLoad(local, out nint handle))
-            {
-                return handle;
-            }
-
-            if (NativeLibrary.TryLoad(candidate, out handle))
-            {
-                return handle;
-            }
-        }
-
-        return 0;
     }
 
     [LibraryImport(Lib)]

@@ -8,7 +8,7 @@
     <WasmMainJSPath>wwwroot\main.mjs</WasmMainJSPath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs\GpuCs.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
     <ProjectReference Include="..\..\src\GpuCs.Web.BrowserWasm\GpuCs.Web.BrowserWasm.csproj" />
   </ItemGroup>

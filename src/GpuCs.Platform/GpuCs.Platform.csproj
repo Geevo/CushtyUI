@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What gpu-cs asks of the system and the GPU: a folder each for the renderers (Graphics/D3D11, Vulkan and SdlGpu),
+       the window and input (Platform/Sdl3) and the fonts (Text/FreeType). It knows Core only, never the UI built on it,
+       and no folder names another's namespace (PlatformFoldersTests). -->
+  <PropertyGroup>
+    <RootNamespace>GpuCs</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GpuCs.Hosting" />
+    <InternalsVisibleTo Include="GpuCs.Tests" />
+    <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The shaders, by file name: D3D11's own, and those SDL_GPU's compile.ps1 makes, which Vulkan uses as well. -->
+    <EmbeddedResource Include="Graphics\D3D11\Shaders\*.dxbc" LogicalName="Shaders/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.dxil;Graphics\SdlGpu\Shaders\Compiled\*.spv"
+                      LogicalName="Shaders/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.msl" LogicalName="Shaders/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

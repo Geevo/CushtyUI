@@ -1683,7 +1683,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     private static string FrameworkFolder([CallerFilePath] string file = "")
     {
-        // .../src/GpuCs/UI/Ui.cs: three folders up, with the separator the compiler used.
+        // .../src/GpuCs.Primitives/UI/Ui.cs: three folders up, with the separator the compiler used.
         int end = file.Length;
         for (int i = 0; i < 3 && end > 0; i++)
         {
