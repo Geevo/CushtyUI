@@ -115,6 +115,7 @@ internal sealed class FaceVariations
     // blend->coords and blend->normalizedcoords, made when coordinates are first set.
     private long[]? _design;
     private long[]? _normalized;
+    private int[]? _harfBuzzCoordinates;
     private readonly long[] _next;
     private readonly long[] _scaled;
 
@@ -137,6 +138,12 @@ internal sealed class FaceVariations
 
     /// <summary>The normalised coordinates, 16.16 in [-1, 1].</summary>
     public ReadOnlySpan<long> Normalized => _normalized;
+
+    /// <summary>
+    /// The normalised coordinates as HarfBuzz keeps them, 2.14, which hb_ot_var_normalize_variations rounds its
+    /// 16.16 ones to by (x + 2) >> 2.
+    /// </summary>
+    public ReadOnlySpan<int> HarfBuzzCoordinates => _harfBuzzCoordinates;
 
     /// <summary>
     /// Whether HVAR loaded, FreeType's TT_FACE_FLAG_VAR_HADVANCE: advances then vary by it, and gvar's deltas for
@@ -439,6 +446,12 @@ internal sealed class FaceVariations
         }
 
         coordinates[..count].CopyTo(_normalized);
+        _harfBuzzCoordinates ??= new int[_axes.Length];
+        for (int i = 0; i < _axes.Length; i++)
+        {
+            _harfBuzzCoordinates[i] = (int)((_normalized[i] + 2) >> 2);
+        }
+
         if (setDesign)
         {
             ToDesign(allDesign ? _axes.Length : count);

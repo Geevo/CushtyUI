@@ -109,7 +109,7 @@ public sealed class FontColorPainter
 
         ReadOnlySpan<byte> file = face.FileSpan;
         ColorGlyphTable colr = face.ColorGlyphs!;
-        ReadOnlySpan<long> coords = face.NormalizedVariationCoordinates;
+        ReadOnlySpan<int> coords = face.HarfBuzzVariationCoordinates;
         if (colr.TryGetClipBox(file, glyph, coords, out float clipX0, out float clipY0, out float clipX1,
             out float clipY1))
         {
@@ -224,7 +224,7 @@ public sealed class FontColorPainter
         _clipStack[_clipDepth++] = rootClip;
 
         ReadOnlySpan<byte> file = face.FileSpan;
-        ReadOnlySpan<long> coords = face.NormalizedVariationCoordinates;
+        ReadOnlySpan<int> coords = face.HarfBuzzVariationCoordinates;
 
         try
         {
@@ -374,7 +374,7 @@ public sealed class FontColorPainter
         ReadOnlySpan<byte> file,
         ColorGlyphTable colr,
         ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords,
+        ReadOnlySpan<int> coords,
         int paletteIndex,
         uint foregroundBgra,
         long offset,
@@ -512,7 +512,7 @@ public sealed class FontColorPainter
 
     private void PaintColrLayers(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
     {
         if (offset + 6 > limit)
         {
@@ -533,7 +533,7 @@ public sealed class FontColorPainter
 
     private void PaintSolid(
         ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
     {
         int size = variable ? 9 : 5;
         if (offset + size > limit)
@@ -556,7 +556,7 @@ public sealed class FontColorPainter
 
     private void PaintLinearGradient(
         ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
     {
         int size = variable ? 20 : 16;
         if (offset + size > limit)
@@ -594,7 +594,7 @@ public sealed class FontColorPainter
 
     private void PaintRadialGradient(
         ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
     {
         int size = variable ? 20 : 16;
         if (offset + size > limit)
@@ -632,7 +632,7 @@ public sealed class FontColorPainter
 
     private void PaintSweepGradient(
         ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, bool variable)
     {
         int size = variable ? 16 : 12;
         if (offset + size > limit)
@@ -666,7 +666,7 @@ public sealed class FontColorPainter
 
     private void PaintGlyph(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
     {
         if (offset + 6 > limit)
         {
@@ -687,7 +687,7 @@ public sealed class FontColorPainter
 
     private void PaintColrGlyph(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
     {
         if (offset + 3 > limit || _visitedGlyphCount >= MaxDepth)
         {
@@ -733,7 +733,7 @@ public sealed class FontColorPainter
 
     private void PaintTransform(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         if (offset + 7 > limit)
@@ -780,7 +780,7 @@ public sealed class FontColorPainter
 
     private void PaintTranslate(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 12 : 8;
@@ -811,7 +811,7 @@ public sealed class FontColorPainter
 
     private void PaintScale(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 12 : 8;
@@ -842,7 +842,7 @@ public sealed class FontColorPainter
 
     private void PaintScaleAroundCenter(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 16 : 12;
@@ -877,7 +877,7 @@ public sealed class FontColorPainter
 
     private void PaintScaleUniform(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 10 : 6;
@@ -906,7 +906,7 @@ public sealed class FontColorPainter
 
     private void PaintScaleUniformAroundCenter(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 14 : 10;
@@ -939,7 +939,7 @@ public sealed class FontColorPainter
 
     private void PaintRotate(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 10 : 6;
@@ -968,7 +968,7 @@ public sealed class FontColorPainter
 
     private void PaintRotateAroundCenter(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 14 : 10;
@@ -1001,7 +1001,7 @@ public sealed class FontColorPainter
 
     private void PaintSkew(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 12 : 8;
@@ -1032,7 +1032,7 @@ public sealed class FontColorPainter
 
     private void PaintSkewAroundCenter(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth,
         bool variable)
     {
         int size = variable ? 16 : 12;
@@ -1067,7 +1067,7 @@ public sealed class FontColorPainter
 
     private void PaintComposite(
         FontFace face, ReadOnlySpan<byte> file, ColorGlyphTable colr, ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
+        ReadOnlySpan<int> coords, int paletteIndex, uint foregroundBgra, long offset, long limit, int depth)
     {
         if (offset + 8 > limit)
         {
@@ -1104,7 +1104,7 @@ public sealed class FontColorPainter
         ReadOnlySpan<byte> file,
         ColorGlyphTable colr,
         ColorPaletteTable cpal,
-        ReadOnlySpan<long> coords,
+        ReadOnlySpan<int> coords,
         int paletteIndex,
         uint foregroundBgra,
         long offset,

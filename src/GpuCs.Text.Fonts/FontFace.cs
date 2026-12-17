@@ -34,6 +34,8 @@ public sealed class FontFace
     private readonly ColorPaletteTable? _palettes;
     private readonly ColorGlyphTable? _colorGlyphs;
     private FaceVariations? _variations;
+    private MetricsVariations? _metricsVariations;
+    private bool _metricsVariationsRead;
 
     private FontFace(ReadOnlyMemory<byte> file, in FaceData data)
     {
@@ -148,6 +150,12 @@ public sealed class FontFace
     internal ColorPaletteTable? ColorPalettes => _palettes;
 
     internal ColorGlyphTable? ColorGlyphs => _colorGlyphs;
+
+    /// <summary>The normalised coordinates as HarfBuzz keeps them, 2.14; empty at the default instance.</summary>
+    internal ReadOnlySpan<int> HarfBuzzVariationCoordinates =>
+        (FaceFlags & FontFaceFlags.Variation) != 0 && _variations is not null
+            ? _variations.HarfBuzzCoordinates
+            : default;
 
     internal ReadOnlySpan<long> NormalizedVariationCoordinates =>
         (FaceFlags & FontFaceFlags.Variation) != 0 && _variations is not null
@@ -465,26 +473,27 @@ public sealed class FontFace
     }
 
     /// <summary>
-    /// The line's ascender, descender and line gap as HarfBuzz's hb_font_get_h_extents gives them at the face's
-    /// own units: OS/2's typographic ones when its flag says to use them, else hhea's; false where neither table
-    /// has them, the three then 0.
+    /// HarfBuzz's line extents, hb_font_get_h_extents with its own functions, in the face's units: OS/2's
+    /// typographic ones when its flag says to use them, else hhea's, each varied by MVAR at the face's coordinates;
+    /// false where neither table has them, the three then 0. HarfBuzz gives a size as roundf(value * scale / units
+    /// per em), the scale over the units worked out first, in floats.
     /// </summary>
-    public bool TryGetLineMetrics(out int ascender, out int descender, out int lineGap)
+    public bool TryGetLineMetrics(out float ascender, out float descender, out float lineGap)
     {
         HarfBuzzMetrics hb = _harfBuzz;
         if (hb.Os2Valid && (hb.Os2Selection & Os2Table.UseTypoMetricsBit) != 0)
         {
-            ascender = Math.Abs((int)hb.TypoAscender);
-            descender = -Math.Abs((int)hb.TypoDescender);
-            lineGap = hb.TypoLineGap;
+            ascender = MathF.Abs(hb.TypoAscender + MetricDelta(AscenderTag));
+            descender = -MathF.Abs(hb.TypoDescender + MetricDelta(DescenderTag));
+            lineGap = hb.TypoLineGap + MetricDelta(LineGapTag);
             return true;
         }
 
         if (hb.HorizontalHeaderValid)
         {
-            ascender = Math.Abs((int)hb.HorizontalAscender);
-            descender = -Math.Abs((int)hb.HorizontalDescender);
-            lineGap = hb.HorizontalLineGap;
+            ascender = MathF.Abs(hb.HorizontalAscender + MetricDelta(AscenderTag));
+            descender = -MathF.Abs(hb.HorizontalDescender + MetricDelta(DescenderTag));
+            lineGap = hb.HorizontalLineGap + MetricDelta(LineGapTag);
             return true;
         }
 
@@ -495,25 +504,51 @@ public sealed class FontFace
     }
 
     /// <summary>
-    /// The underline's offset from the baseline and its size, from post, as HarfBuzz's hb_ot_metrics_get_position
-    /// gives them for 'undo' and 'unds'; false where HarfBuzz finds no post table it takes.
+    /// The underline's offset from the baseline and its size, from post and varied by MVAR, as HarfBuzz's
+    /// hb_ot_metrics_get_position gives them for 'undo' and 'unds' before scaling; false where HarfBuzz finds no
+    /// post table it takes.
     /// </summary>
-    public bool TryGetUnderline(out int offset, out int size)
+    public bool TryGetUnderline(out float offset, out float size)
     {
-        offset = _harfBuzz.PostValid ? _harfBuzz.UnderlinePosition : 0;
-        size = _harfBuzz.PostValid ? _harfBuzz.UnderlineThickness : 0;
-        return _harfBuzz.PostValid;
+        bool found = _harfBuzz.PostValid;
+        offset = found ? _harfBuzz.UnderlinePosition + MetricDelta(UnderlineOffsetTag) : 0;
+        size = found ? _harfBuzz.UnderlineThickness + MetricDelta(UnderlineSizeTag) : 0;
+        return found;
     }
 
     /// <summary>
-    /// The strikeout's offset from the baseline and its size, from OS/2, as HarfBuzz gives them for 'stro' and
-    /// 'strs'; false where HarfBuzz finds no OS/2 table it takes.
+    /// The strikeout's offset from the baseline and its size, from OS/2 and varied by MVAR, as HarfBuzz gives them
+    /// for 'stro' and 'strs' before scaling; false where HarfBuzz finds no OS/2 table it takes.
     /// </summary>
-    public bool TryGetStrikeout(out int offset, out int size)
+    public bool TryGetStrikeout(out float offset, out float size)
     {
-        offset = _harfBuzz.Os2Valid ? _harfBuzz.StrikeoutPosition : 0;
-        size = _harfBuzz.Os2Valid ? _harfBuzz.StrikeoutSize : 0;
-        return _harfBuzz.Os2Valid;
+        bool found = _harfBuzz.Os2Valid;
+        offset = found ? _harfBuzz.StrikeoutPosition + MetricDelta(StrikeoutOffsetTag) : 0;
+        size = found ? _harfBuzz.StrikeoutSize + MetricDelta(StrikeoutSizeTag) : 0;
+        return found;
+    }
+
+    // MVAR's tags for the metrics above.
+    private const uint AscenderTag = 0x68617363;
+    private const uint DescenderTag = 0x68647363;
+    private const uint LineGapTag = 0x686C6770;
+    private const uint UnderlineOffsetTag = 0x756E646F;
+    private const uint UnderlineSizeTag = 0x756E6473;
+    private const uint StrikeoutOffsetTag = 0x7374726F;
+    private const uint StrikeoutSizeTag = 0x73747273;
+
+    // hb_ot_metrics_get_variation: a metric's MVAR delta at the face's coordinates, MVAR read when first asked.
+    private float MetricDelta(uint tag)
+    {
+        if (!_metricsVariationsRead)
+        {
+            _metricsVariationsRead = true;
+            _metricsVariations = MetricsVariations.Read(_file.Span, _harfBuzz.MetricsVariations);
+        }
+
+        return _metricsVariations is null
+            ? 0f
+            : _metricsVariations.Delta(_file.Span, tag, HarfBuzzVariationCoordinates);
     }
 
     // FreeType's find_variant_selector_charmap: the first Unicode-platform subtable of variation selectors.

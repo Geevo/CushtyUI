@@ -61,6 +61,7 @@ internal static class SfntTag
     public const uint AxisVariations = 0x61766172;
     public const uint GlyphVariations = 0x67766172;
     public const uint HorizontalMetricsVariations = 0x48564152;
+    public const uint MetricsVariations = 0x4D564152;
     public const uint Sing = 0x53494E47;
     public const uint Meta = 0x4D455441;
 

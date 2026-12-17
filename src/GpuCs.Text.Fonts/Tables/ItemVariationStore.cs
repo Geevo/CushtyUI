@@ -11,6 +11,7 @@ internal sealed class ItemVariationStore
     private const int MostRegions = 32768;
 
     private long[] _regions = [];
+    private short[] _tableRegions = [];
     private int _regionCount;
     private VariationData[] _data = [];
 
@@ -80,11 +81,15 @@ internal sealed class ItemVariationStore
 
         _regionCount = regionCount;
         _regions = new long[regionCount * storeAxes * 3];
+        _tableRegions = new short[regionCount * storeAxes * 3];
         for (int i = 0; i < regionCount * storeAxes; i++)
         {
             int start = regions.NextInt16();
             int peak = regions.NextInt16();
             int end = regions.NextInt16();
+            _tableRegions[3 * i] = (short)start;
+            _tableRegions[(3 * i) + 1] = (short)peak;
+            _tableRegions[(3 * i) + 2] = (short)end;
 
             // FreeType tags an invalid range at once with a peak of 0, which leaves its axis out of the scalar.
             if ((start < 0 && end > 0) || start > peak || peak > end)
@@ -217,17 +222,13 @@ internal sealed class ItemVariationStore
     }
 
     /// <summary>
-    /// Evaluates the floating-point delta for an item (for COLR v1 variable paints, matching HarfBuzz's
-    /// ItemVarStoreInstancer).
+    /// HarfBuzz's ItemVariationStore::get_delta (hb-ot-layout-common.hh, Old MIT License), the delta COLR's and
+    /// MVAR's values vary by: summed in single floats, each region's scalar worked out from 2.14 coordinates and the
+    /// regions as the table has them. An axis past the coordinates is at 0.
     /// </summary>
-    public float GetDeltaFloat(ReadOnlySpan<byte> file, int outer, int inner, ReadOnlySpan<long> coordinates)
+    public float GetDeltaFloat(ReadOnlySpan<byte> file, int outer, int inner, ReadOnlySpan<int> coordinates)
     {
-        if (outer == 0xFFFF && inner == 0xFFFF)
-        {
-            return 0f;
-        }
-
-        if (outer < 0 || outer >= _data.Length || coordinates.IsEmpty)
+        if (outer < 0 || outer >= _data.Length)
         {
             return 0f;
         }
@@ -241,13 +242,13 @@ internal sealed class ItemVariationStore
         int shiftBase = data.LongWords ? 2 : 1;
         long perItem = (long)(data.WordDeltaCount + data.RegionIndices.Length) * shiftBase;
         long at = data.DeltaSets + (perItem * inner);
-        double sum = 0.0;
+        float sum = 0f;
         for (int master = 0; master < data.RegionIndices.Length; master++)
         {
-            long scalar = ScalarClamped(data.RegionIndices[master], coordinates);
+            float scalar = RegionScalar(data.RegionIndices[master], coordinates);
             bool word = master < data.WordDeltaCount;
             int size = word ? shiftBase * 2 : shiftBase;
-            if (scalar != 0)
+            if (scalar != 0f)
             {
                 int delta = size switch
                 {
@@ -255,38 +256,51 @@ internal sealed class ItemVariationStore
                     2 => BigEndian.Int16(file, (int)at),
                     _ => (sbyte)file[(int)at],
                 };
-                sum += delta * (scalar / 65536.0);
+                sum += scalar * delta;
             }
 
             at += size;
         }
 
-        return (float)sum;
+        return sum;
     }
 
-    private long ScalarClamped(int region, ReadOnlySpan<long> coordinates)
+    // VarRegionList::evaluate: the product of each axis's VarRegionAxis::evaluate, 0 at the first axis outside.
+    private float RegionScalar(int region, ReadOnlySpan<int> coordinates)
     {
-        long scalar = 0x10000;
+        float scalar = 1f;
         int first = region * AxisCount * 3;
         for (int axis = 0; axis < AxisCount; axis++)
         {
-            long coordinate = axis < coordinates.Length ? coordinates[axis] : 0;
-            long start = _regions[first + (3 * axis)];
-            long peak = _regions[first + (3 * axis) + 1];
-            long end = _regions[first + (3 * axis) + 2];
-            if (peak == coordinate || peak == 0)
+            int coordinate = axis < coordinates.Length ? coordinates[axis] : 0;
+            int start = _tableRegions[first + (3 * axis)];
+            int peak = _tableRegions[first + (3 * axis) + 1];
+            int end = _tableRegions[first + (3 * axis) + 2];
+            if (peak == 0 || coordinate == peak)
             {
                 continue;
             }
 
-            if (coordinate <= start || coordinate >= end)
+            if (coordinate == 0)
             {
-                return 0;
+                return 0f;
             }
 
-            scalar = coordinate < peak
-                ? FixedMath.MulDiv(scalar, coordinate - start, peak - start)
-                : FixedMath.MulDiv(scalar, end - coordinate, end - peak);
+            // A range out of order, or one across 0, counts as the whole axis.
+            if (start > peak || peak > end || (start < 0 && end > 0))
+            {
+                continue;
+            }
+
+            if (coordinate <= start || end <= coordinate)
+            {
+                return 0f;
+            }
+
+            float factor = coordinate < peak
+                ? (float)(coordinate - start) / (peak - start)
+                : (float)(end - coordinate) / (end - peak);
+            scalar *= factor;
         }
 
         return scalar;

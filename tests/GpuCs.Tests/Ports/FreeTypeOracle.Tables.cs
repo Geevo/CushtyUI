@@ -648,6 +648,19 @@ internal static partial class Oracle
         [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_ot_metrics_get_position")]
         private static partial int Position(nint font, uint tag, int* position);
 
+        [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_font_set_scale")]
+        private static partial void SetScale(nint font, int xScale, int yScale);
+
+        [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_font_set_variations")]
+        private static partial void SetVariations(nint font, Variation* variations, uint count);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Variation
+        {
+            public uint Tag;
+            public float Value;
+        }
+
         /// <summary>What HarfBuzz gives a face: each answer's bool and its values, a position left at a sentinel
         /// where HarfBuzz writes none.</summary>
         public readonly record struct Answer(
@@ -669,6 +682,15 @@ internal static partial class Oracle
 
         public static Answer Read(byte[] file, int index)
         {
+            return Read(file, index, 0, [], []);
+        }
+
+        /// <summary>
+        /// HarfBuzz's answer at a scale, 0 leaving HarfBuzz's own of the face's units, and at design coordinates
+        /// set by hb_font_set_variations.
+        /// </summary>
+        public static Answer Read(byte[] file, int index, int scale, uint[] axisTags, float[] axisValues)
+        {
             fixed (byte* data = file)
             {
                 nint blob = BlobCreate(data, (uint)file.Length, ReadOnly, 0, 0);
@@ -676,6 +698,22 @@ internal static partial class Oracle
                 nint font = FontCreate(face);
                 byte* ot = stackalloc byte[] { (byte)'o', (byte)'t', 0 };
                 SetFunctionsUsing(font, ot);
+                if (scale != 0)
+                {
+                    SetScale(font, scale, scale);
+                }
+
+                if (axisTags.Length > 0)
+                {
+                    Variation* variations = stackalloc Variation[axisTags.Length];
+                    for (int axis = 0; axis < axisTags.Length; axis++)
+                    {
+                        variations[axis] = new Variation { Tag = axisTags[axis], Value = axisValues[axis] };
+                    }
+
+                    SetVariations(font, variations, (uint)axisTags.Length);
+                }
+
                 FontExtents extents;
                 bool hasExtents = HorizontalExtents(font, &extents) != 0;
                 int underlineSize = Untouched;

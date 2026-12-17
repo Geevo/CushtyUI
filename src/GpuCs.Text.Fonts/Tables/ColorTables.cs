@@ -465,7 +465,7 @@ internal sealed class ColorGlyphTable
     public bool TryGetClipBox(
         ReadOnlySpan<byte> file,
         uint glyph,
-        ReadOnlySpan<long> coords,
+        ReadOnlySpan<int> coords,
         out float xMin,
         out float yMin,
         out float xMax,
@@ -542,7 +542,7 @@ internal sealed class ColorGlyphTable
     /// <summary>
     /// Evaluates a COLR v1 variation delta for <paramref name="varIndexBase"/> + <paramref name="offset"/>.
     /// </summary>
-    public float GetVarDelta(ReadOnlySpan<byte> file, uint varIndexBase, uint offset, ReadOnlySpan<long> coords)
+    public float GetVarDelta(ReadOnlySpan<byte> file, uint varIndexBase, uint offset, ReadOnlySpan<int> coords)
     {
         if (varIndexBase == NoVariationIndex || _varStoreOffset == 0 || coords.IsEmpty)
         {

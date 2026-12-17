@@ -613,7 +613,7 @@ public partial class FontTableTests
 
                 faces++;
                 Oracle.HarfBuzzMetrics.Answer expected = Oracle.HarfBuzzMetrics.Read(font.Data, index);
-                differences.Compare($"{font.Name}#{index}", PortAnswer(port), expected);
+                differences.Compare($"{font.Name}#{index}", PortAnswer(port, 0), expected);
             }
         }
 
@@ -621,25 +621,85 @@ public partial class FontTableTests
         await Assert.That(faces).IsGreaterThan(20);
     }
 
-    private static Oracle.HarfBuzzMetrics.Answer PortAnswer(FontFace port)
+    /// <summary>
+    /// The line metrics of each variable face at points across its design space, MVAR varying them, against
+    /// HarfBuzz's with the same variations set: at 64 times the face's units, which shows a delta to 1/64 of a unit,
+    /// and at 16 and 13 px in 26.6, as text is drawn.
+    /// </summary>
+    [Test]
+    public async Task VariedLineMetricsAreHarfBuzzs()
+    {
+        Oracle.Require();
+        var differences = new Differences("varied line metrics, the port against HarfBuzz", shown: 40);
+        int pointsCompared = 0;
+        int moved = 0;
+        foreach (Font font in VariableFonts.Value)
+        {
+            FontFace? port = FontFace.Open(font.Data, 0, out _);
+            FontVariations? variations = port?.GetVariations(out _);
+            if (port == null || variations == null)
+            {
+                continue;
+            }
+
+            uint[] tags = [.. variations.Axes.Select(axis => axis.Tag)];
+            Oracle.HarfBuzzMetrics.Answer atDefault = PortAnswer(port, port.UnitsPerEm * 64);
+            foreach (long[] point in DesignPoints(variations.Axes, variations))
+            {
+                if (port.SetDesignCoordinates(point) != FontError.None)
+                {
+                    continue;
+                }
+
+                float[] values = [.. point.Select(value => value / 65536f)];
+                foreach (int scale in (int[])[port.UnitsPerEm * 64, 16 * 64, 13 * 64])
+                {
+                    Oracle.HarfBuzzMetrics.Answer expected =
+                        Oracle.HarfBuzzMetrics.Read(font.Data, 0, scale, tags, values);
+                    Oracle.HarfBuzzMetrics.Answer answer = PortAnswer(port, scale);
+                    differences.Compare($"{font.Name} at ({Point(point)}), scale {scale}", answer, expected);
+                    if (scale == port.UnitsPerEm * 64 && answer != atDefault)
+                    {
+                        moved++;
+                    }
+                }
+
+                pointsCompared++;
+            }
+        }
+
+        Console.WriteLine($"Varied line metrics: {pointsCompared} points, {moved} moved by MVAR");
+        differences.AssertNone();
+        await Assert.That(pointsCompared).IsGreaterThan(0);
+    }
+
+    // The port's metrics scaled as HarfBuzz scales a position: roundf(value * (scale / units per em)), in floats;
+    // a scale of 0 for HarfBuzz's own, its units.
+    private static Oracle.HarfBuzzMetrics.Answer PortAnswer(FontFace port, int scale)
     {
         const int Untouched = Oracle.HarfBuzzMetrics.Untouched;
-        bool extents = port.TryGetLineMetrics(out int ascender, out int descender, out int lineGap);
-        bool underline = port.TryGetUnderline(out int underlineOffset, out int underlineSize);
-        bool strikeout = port.TryGetStrikeout(out int strikeoutOffset, out int strikeoutSize);
+        float multiplier = scale == 0 ? 1f : scale / (float)port.UnitsPerEm;
+        bool extents = port.TryGetLineMetrics(out float ascender, out float descender, out float lineGap);
+        bool underline = port.TryGetUnderline(out float underlineOffset, out float underlineSize);
+        bool strikeout = port.TryGetStrikeout(out float strikeoutOffset, out float strikeoutSize);
         return new Oracle.HarfBuzzMetrics.Answer(
             extents,
-            ascender,
-            descender,
-            lineGap,
+            Scale(ascender, multiplier),
+            Scale(descender, multiplier),
+            Scale(lineGap, multiplier),
             underline,
-            underline ? underlineSize : Untouched,
+            underline ? Scale(underlineSize, multiplier) : Untouched,
             underline,
-            underline ? underlineOffset : Untouched,
+            underline ? Scale(underlineOffset, multiplier) : Untouched,
             strikeout,
-            strikeout ? strikeoutSize : Untouched,
+            strikeout ? Scale(strikeoutSize, multiplier) : Untouched,
             strikeout,
-            strikeout ? strikeoutOffset : Untouched);
+            strikeout ? Scale(strikeoutOffset, multiplier) : Untouched);
+    }
+
+    private static int Scale(float value, float multiplier)
+    {
+        return (int)MathF.Round(value * multiplier, MidpointRounding.AwayFromZero);
     }
 
     // Small fonts, damaged below: the tests' Hebrew, a variable font read at its default, and colour bitmap fonts
@@ -826,8 +886,8 @@ public partial class FontTableTests
     {
         long sum = face.FamilyName?.Length ?? 0;
         sum += face.UnitsPerEm + face.Ascender + face.CharacterMaps.Count;
-        face.TryGetLineMetrics(out int ascender, out _, out _);
-        sum += ascender;
+        face.TryGetLineMetrics(out float ascender, out _, out _);
+        sum += (long)ascender;
         for (uint glyph = 0; glyph <= face.GlyphCount; glyph++)
         {
             if (face.LoadGlyph(glyph, outline) == FontError.None)
@@ -890,7 +950,7 @@ public partial class FontTableTests
         {
             FontFace face = FontFace.Open(file, 0, out _)!;
             Oracle.HarfBuzzMetrics.Answer expected = Oracle.HarfBuzzMetrics.Read(file, 0);
-            await Assert.That(PortAnswer(face)).IsEqualTo(expected);
+            await Assert.That(PortAnswer(face, 0)).IsEqualTo(expected);
             await Assert.That(expected.Ascender).IsEqualTo(32_768);
         }
     }

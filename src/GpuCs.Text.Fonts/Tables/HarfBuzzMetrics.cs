@@ -1,7 +1,8 @@
 namespace GpuCs.Text.Fonts.Tables;
 
 /// <summary>
-/// The fields of OS/2, hhea and post that HarfBuzz's line extents, underline and strikeout come from, read as
+/// The fields of OS/2, hhea and post that HarfBuzz's line extents, underline and strikeout come from, and where MVAR
+/// is, which varies them, read as
 /// HarfBuzz reads them (hb-ot-os2-table.hh, hb-ot-hhea-table.hh and hb-ot-post-table.hh, Old MIT License): a table
 /// counts only when it is long enough for what its version holds, hhea only at major version 1, post only at
 /// versions 1, 2 with its glyph name index whole, or 3, and OS/2 only when its weight, width or character range
@@ -21,7 +22,8 @@ internal readonly record struct HarfBuzzMetrics(
     short HorizontalLineGap,
     bool PostValid,
     short UnderlinePosition,
-    short UnderlineThickness)
+    short UnderlineThickness,
+    SfntTable MetricsVariations)
 {
     private const long HorizontalHeaderLength = 36;
     private const long PostLength = 32;
@@ -94,6 +96,7 @@ internal readonly record struct HarfBuzzMetrics(
             }
         }
 
+        directory.TryFind(SfntTag.MetricsVariations, out SfntTable mvar);
         return new HarfBuzzMetrics(
             os2Valid,
             selection,
@@ -108,6 +111,7 @@ internal readonly record struct HarfBuzzMetrics(
             lineGap,
             postValid,
             underlinePosition,
-            underlineThickness);
+            underlineThickness,
+            mvar);
     }
 }
