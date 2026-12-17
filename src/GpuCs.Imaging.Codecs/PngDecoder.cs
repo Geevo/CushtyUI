@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -295,31 +294,32 @@ internal static class PngDecoder
 
     private static void ExpandRgb24(ReadOnlySpan<byte> row, Span<byte> destination, int width)
     {
-        ref byte src = ref MemoryMarshal.GetReference(row);
-        ref byte dst = ref MemoryMarshal.GetReference(destination);
+        ReadOnlySpan<byte> src = row[..(width * 3)];
+        Span<uint> dst = MemoryMarshal.Cast<byte, uint>(destination)[..width];
         int x = 0;
         if (Ssse3.IsSupported)
         {
             Vector128<byte> shuffle = Vector128.Create(
                 0, 1, 2, 0x80, 3, 4, 5, 0x80, 6, 7, 8, 0x80, 9, 10, 11, 0x80);
             Vector128<byte> alphaMask = Vector128.Create(0xFF000000u).AsByte();
+
+            // Each load takes 16 bytes for 4 pixels' 12: stop while 6 pixels (18 bytes) are left.
             int limit = width - 5;
             for (; x < limit; x += 4)
             {
-                Vector128<byte> loaded = Vector128.LoadUnsafe(ref src, (nuint)(x * 3));
+                Vector128<byte> loaded = Vector128.Create(src.Slice(x * 3, Vector128<byte>.Count));
                 Vector128<byte> expanded = Sse2.Or(Ssse3.Shuffle(loaded, shuffle), alphaMask);
-                expanded.StoreUnsafe(ref dst, (nuint)(x * 4));
+                expanded.AsUInt32().CopyTo(dst.Slice(x, Vector128<uint>.Count));
             }
         }
 
-        for (; x < width; x++)
+        for (; x < dst.Length; x++)
         {
             int srcOffset = x * 3;
-            uint pixel = Unsafe.Add(ref src, srcOffset)
-                | ((uint)Unsafe.Add(ref src, srcOffset + 1) << 8)
-                | ((uint)Unsafe.Add(ref src, srcOffset + 2) << 16)
+            dst[x] = src[srcOffset]
+                | ((uint)src[srcOffset + 1] << 8)
+                | ((uint)src[srcOffset + 2] << 16)
                 | 0xFF000000u;
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, x * 4), pixel);
         }
     }
 
@@ -398,15 +398,19 @@ internal static class PngDecoder
         const byte Up = 2;
         const byte Average = 3;
         const byte Paeth = 4;
-        int length = destination.Length;
         bool first = above.IsEmpty;
-        ref byte src = ref MemoryMarshal.GetReference(source);
-        ref byte dst = ref MemoryMarshal.GetReference(destination);
+
+        // The source is the destination itself or a row as long, and the row above is as long too.
+        source = source[..destination.Length];
+        if (!first)
+        {
+            above = above[..destination.Length];
+        }
 
         switch (filter)
         {
             case None:
-                if (!Unsafe.AreSame(ref src, ref dst))
+                if (!source.Overlaps(destination))
                 {
                     source.CopyTo(destination);
                 }
@@ -414,20 +418,20 @@ internal static class PngDecoder
                 break;
 
             case Sub:
-                UnfilterSub(ref src, ref dst, length, stride);
+                UnfilterSub(source, destination, stride);
                 break;
 
             case Up:
                 if (first)
                 {
-                    if (!Unsafe.AreSame(ref src, ref dst))
+                    if (!source.Overlaps(destination))
                     {
                         source.CopyTo(destination);
                     }
                 }
                 else
                 {
-                    UnfilterUp(ref src, ref dst, ref MemoryMarshal.GetReference(above), length);
+                    UnfilterUp(source, destination, above);
                 }
 
                 break;
@@ -437,18 +441,17 @@ internal static class PngDecoder
                 {
                     for (int index = 0; index < stride; index++)
                     {
-                        Unsafe.Add(ref dst, index) = Unsafe.Add(ref src, index);
+                        destination[index] = source[index];
                     }
 
-                    for (int index = stride; index < length; index++)
+                    for (int index = stride; index < destination.Length; index++)
                     {
-                        Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index)
-                            + (Unsafe.Add(ref dst, index - stride) >> 1));
+                        destination[index] = (byte)(source[index] + (destination[index - stride] >> 1));
                     }
                 }
                 else
                 {
-                    UnfilterAverage(ref src, ref dst, ref MemoryMarshal.GetReference(above), length, stride);
+                    UnfilterAverage(source, destination, above, stride);
                 }
 
                 break;
@@ -456,11 +459,11 @@ internal static class PngDecoder
             case Paeth:
                 if (first)
                 {
-                    UnfilterSub(ref src, ref dst, length, stride);
+                    UnfilterSub(source, destination, stride);
                 }
                 else
                 {
-                    UnfilterPaeth(ref src, ref dst, ref MemoryMarshal.GetReference(above), length, stride);
+                    UnfilterPaeth(source, destination, above, stride);
                 }
 
                 break;
@@ -470,38 +473,37 @@ internal static class PngDecoder
         }
     }
 
-    private static void UnfilterUp(ref byte src, ref byte dst, ref byte above, int length)
+    private static void UnfilterUp(ReadOnlySpan<byte> src, Span<byte> dst, ReadOnlySpan<byte> above)
     {
-        int index = 0;
-        if (Sse2.IsSupported)
+        // Sixteen bytes a vector through spans of vectors, then the rest a byte at a time.
+        ReadOnlySpan<Vector128<byte>> srcVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(src);
+        ReadOnlySpan<Vector128<byte>> aboveVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(above);
+        Span<Vector128<byte>> dstVectors = MemoryMarshal.Cast<byte, Vector128<byte>>(dst);
+        for (int vector = 0; vector < dstVectors.Length; vector++)
         {
-            int limit = length - 15;
-            for (; index < limit; index += 16)
-            {
-                Vector128<byte> current = Vector128.LoadUnsafe(ref src, (nuint)index);
-                Vector128<byte> prev = Vector128.LoadUnsafe(ref above, (nuint)index);
-                Sse2.Add(current, prev).StoreUnsafe(ref dst, (nuint)index);
-            }
+            dstVectors[vector] = srcVectors[vector] + aboveVectors[vector];
         }
 
-        for (; index < length; index++)
+        for (int index = dstVectors.Length * Vector128<byte>.Count; index < dst.Length; index++)
         {
-            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + Unsafe.Add(ref above, index));
+            dst[index] = (byte)(src[index] + above[index]);
         }
     }
 
-    private static void UnfilterSub(ref byte src, ref byte dst, int length, int stride)
+    private static void UnfilterSub(ReadOnlySpan<byte> src, Span<byte> dst, int stride)
     {
-        if (Sse2.IsSupported && stride == 4 && length >= 4)
+        if (Sse2.IsSupported && stride == 4 && dst.Length >= 4)
         {
-            Vector128<byte> prev = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref src)).AsByte();
-            Unsafe.WriteUnaligned(ref dst, prev.AsUInt32().ToScalar());
-            for (int index = 4; index < length; index += 4)
+            // Four bytes a pixel: a row of 32-bit pixels.
+            ReadOnlySpan<uint> srcPixels = MemoryMarshal.Cast<byte, uint>(src);
+            Span<uint> dstPixels = MemoryMarshal.Cast<byte, uint>(dst);
+            Vector128<byte> prev = Vector128.CreateScalar(srcPixels[0]).AsByte();
+            dstPixels[0] = prev.AsUInt32().ToScalar();
+            for (int pixel = 1; pixel < dstPixels.Length; pixel++)
             {
-                Vector128<byte> current = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index))).AsByte();
+                Vector128<byte> current = Vector128.CreateScalar(srcPixels[pixel]).AsByte();
                 prev = Sse2.Add(current, prev);
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, index), prev.AsUInt32().ToScalar());
+                dstPixels[pixel] = prev.AsUInt32().ToScalar();
             }
 
             return;
@@ -509,38 +511,38 @@ internal static class PngDecoder
 
         for (int index = 0; index < stride; index++)
         {
-            Unsafe.Add(ref dst, index) = Unsafe.Add(ref src, index);
+            dst[index] = src[index];
         }
 
-        for (int index = stride; index < length; index++)
+        for (int index = stride; index < dst.Length; index++)
         {
-            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + Unsafe.Add(ref dst, index - stride));
+            dst[index] = (byte)(src[index] + dst[index - stride]);
         }
     }
 
-    private static void UnfilterAverage(ref byte src, ref byte dst, ref byte above, int length, int stride)
+    private static void UnfilterAverage(ReadOnlySpan<byte> src, Span<byte> dst, ReadOnlySpan<byte> above, int stride)
     {
-        if (Sse2.IsSupported && stride == 4 && length >= 4)
+        if (Sse2.IsSupported && stride == 4 && dst.Length >= 4)
         {
+            ReadOnlySpan<uint> srcPixels = MemoryMarshal.Cast<byte, uint>(src);
+            ReadOnlySpan<uint> abovePixels = MemoryMarshal.Cast<byte, uint>(above);
+            Span<uint> dstPixels = MemoryMarshal.Cast<byte, uint>(dst);
             Vector128<byte> zero = Vector128<byte>.Zero;
-            Vector128<ushort> up0 = Sse2.UnpackLow(
-                Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref above)).AsByte(), zero).AsUInt16();
-            Vector128<byte> raw0 = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref src)).AsByte();
+            Vector128<ushort> up0 = Sse2.UnpackLow(Vector128.CreateScalar(abovePixels[0]).AsByte(), zero).AsUInt16();
+            Vector128<byte> raw0 = Vector128.CreateScalar(srcPixels[0]).AsByte();
             Vector128<byte> prev = Sse2.Add(
                 raw0, Sse2.PackUnsignedSaturate(Sse2.ShiftRightLogical(up0, 1).AsInt16(), zero.AsInt16()));
-            Unsafe.WriteUnaligned(ref dst, prev.AsUInt32().ToScalar());
+            dstPixels[0] = prev.AsUInt32().ToScalar();
 
-            for (int index = 4; index < length; index += 4)
+            for (int pixel = 1; pixel < dstPixels.Length; pixel++)
             {
-                Vector128<byte> raw = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index))).AsByte();
+                Vector128<byte> raw = Vector128.CreateScalar(srcPixels[pixel]).AsByte();
                 Vector128<ushort> up = Sse2.UnpackLow(
-                    Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref above, index))).AsByte(),
-                    zero).AsUInt16();
+                    Vector128.CreateScalar(abovePixels[pixel]).AsByte(), zero).AsUInt16();
                 Vector128<ushort> left = Sse2.UnpackLow(prev, zero).AsUInt16();
                 Vector128<ushort> avg = Sse2.ShiftRightLogical(Sse2.Add(left, up), 1);
                 prev = Sse2.Add(raw, Sse2.PackUnsignedSaturate(avg.AsInt16(), zero.AsInt16()));
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, index), prev.AsUInt32().ToScalar());
+                dstPixels[pixel] = prev.AsUInt32().ToScalar();
             }
 
             return;
@@ -548,38 +550,39 @@ internal static class PngDecoder
 
         for (int index = 0; index < stride; index++)
         {
-            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + (Unsafe.Add(ref above, index) >> 1));
+            dst[index] = (byte)(src[index] + (above[index] >> 1));
         }
 
-        for (int index = stride; index < length; index++)
+        for (int index = stride; index < dst.Length; index++)
         {
-            int left = Unsafe.Add(ref dst, index - stride);
-            int up = Unsafe.Add(ref above, index);
-            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + ((left + up) >> 1));
+            int left = dst[index - stride];
+            int up = above[index];
+            dst[index] = (byte)(src[index] + ((left + up) >> 1));
         }
     }
 
-    private static void UnfilterPaeth(ref byte src, ref byte dst, ref byte above, int length, int stride)
+    private static void UnfilterPaeth(ReadOnlySpan<byte> src, Span<byte> dst, ReadOnlySpan<byte> above, int stride)
     {
-        if (Sse2.IsSupported && stride == 4 && length >= 4)
+        if (Sse2.IsSupported && stride == 4 && dst.Length >= 4)
         {
+            ReadOnlySpan<uint> srcPixels = MemoryMarshal.Cast<byte, uint>(src);
+            ReadOnlySpan<uint> abovePixels = MemoryMarshal.Cast<byte, uint>(above);
+            Span<uint> dstPixels = MemoryMarshal.Cast<byte, uint>(dst);
             Vector128<byte> zero = Vector128<byte>.Zero;
             Vector128<short> zeroShort = Vector128<short>.Zero;
-            Vector128<byte> upBytes = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref above)).AsByte();
-            Vector128<byte> raw0 = Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref src)).AsByte();
+            Vector128<byte> upBytes = Vector128.CreateScalar(abovePixels[0]).AsByte();
+            Vector128<byte> raw0 = Vector128.CreateScalar(srcPixels[0]).AsByte();
             Vector128<byte> leftBytes = Sse2.Add(raw0, upBytes);
-            Unsafe.WriteUnaligned(ref dst, leftBytes.AsUInt32().ToScalar());
+            dstPixels[0] = leftBytes.AsUInt32().ToScalar();
 
             Vector128<short> left = Sse2.UnpackLow(leftBytes, zero).AsInt16();
             Vector128<short> upLeft = Sse2.UnpackLow(upBytes, zero).AsInt16();
 
-            for (int index = 4; index < length; index += 4)
+            for (int pixel = 1; pixel < dstPixels.Length; pixel++)
             {
-                Vector128<byte> raw = Vector128.CreateScalar(
-                    Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index))).AsByte();
+                Vector128<byte> raw = Vector128.CreateScalar(srcPixels[pixel]).AsByte();
                 Vector128<short> up = Sse2.UnpackLow(
-                    Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref above, index))).AsByte(),
-                    zero).AsInt16();
+                    Vector128.CreateScalar(abovePixels[pixel]).AsByte(), zero).AsInt16();
 
                 Vector128<short> diffA = Sse2.Subtract(up, upLeft);
                 Vector128<short> diffB = Sse2.Subtract(left, upLeft);
@@ -598,7 +601,7 @@ internal static class PngDecoder
                     Sse2.Or(Sse2.And(useB, up), Sse2.And(useC, upLeft)));
 
                 leftBytes = Sse2.Add(raw, Sse2.PackUnsignedSaturate(pred, zeroShort));
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, index), leftBytes.AsUInt32().ToScalar());
+                dstPixels[pixel] = leftBytes.AsUInt32().ToScalar();
                 left = Sse2.UnpackLow(leftBytes, zero).AsInt16();
                 upLeft = up;
             }
@@ -608,15 +611,15 @@ internal static class PngDecoder
 
         for (int index = 0; index < stride; index++)
         {
-            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + Unsafe.Add(ref above, index));
+            dst[index] = (byte)(src[index] + above[index]);
         }
 
-        for (int index = stride; index < length; index++)
+        for (int index = stride; index < dst.Length; index++)
         {
-            int left = Unsafe.Add(ref dst, index - stride);
-            int up = Unsafe.Add(ref above, index);
-            int upLeft = Unsafe.Add(ref above, index - stride);
-            Unsafe.Add(ref dst, index) = (byte)(Unsafe.Add(ref src, index) + PaethPredictor(left, up, upLeft));
+            int left = dst[index - stride];
+            int up = above[index];
+            int upLeft = above[index - stride];
+            dst[index] = (byte)(src[index] + PaethPredictor(left, up, upLeft));
         }
     }
 
@@ -815,31 +818,42 @@ internal static class Crc32
     public static uint Of(ReadOnlySpan<byte> data)
     {
         uint crc = 0xFFFFFFFF;
-        ref byte src = ref MemoryMarshal.GetReference(data);
         int index = 0;
         if (data.Length >= 64)
         {
-            ref uint tables = ref MemoryMarshal.GetArrayDataReference(GetSliceTables());
-            int limit = data.Length - 7;
-            for (; index < limit; index += 8)
+            // Eight bytes a step as two 32-bit words, each byte through its own table of 256.
+            uint[] tables = GetSliceTables();
+            ReadOnlySpan<uint> table0 = tables.AsSpan(0, 256);
+            ReadOnlySpan<uint> table1 = tables.AsSpan(256, 256);
+            ReadOnlySpan<uint> table2 = tables.AsSpan(2 * 256, 256);
+            ReadOnlySpan<uint> table3 = tables.AsSpan(3 * 256, 256);
+            ReadOnlySpan<uint> table4 = tables.AsSpan(4 * 256, 256);
+            ReadOnlySpan<uint> table5 = tables.AsSpan(5 * 256, 256);
+            ReadOnlySpan<uint> table6 = tables.AsSpan(6 * 256, 256);
+            ReadOnlySpan<uint> table7 = tables.AsSpan(7 * 256, 256);
+            ReadOnlySpan<uint> words = MemoryMarshal.Cast<byte, uint>(data);
+            int pairs = words.Length / 2;
+            for (int pair = 0; pair < pairs; pair++)
             {
-                uint lo = crc ^ Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index));
-                uint hi = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref src, index + 4));
-                crc = Unsafe.Add(ref tables, (7 * 256) + (int)(lo & 0xFF))
-                    ^ Unsafe.Add(ref tables, (6 * 256) + (int)((lo >> 8) & 0xFF))
-                    ^ Unsafe.Add(ref tables, (5 * 256) + (int)((lo >> 16) & 0xFF))
-                    ^ Unsafe.Add(ref tables, (4 * 256) + (int)(lo >> 24))
-                    ^ Unsafe.Add(ref tables, (3 * 256) + (int)(hi & 0xFF))
-                    ^ Unsafe.Add(ref tables, (2 * 256) + (int)((hi >> 8) & 0xFF))
-                    ^ Unsafe.Add(ref tables, 256 + (int)((hi >> 16) & 0xFF))
-                    ^ Unsafe.Add(ref tables, (int)(hi >> 24));
+                uint lo = crc ^ words[pair * 2];
+                uint hi = words[(pair * 2) + 1];
+                crc = table7[(int)(lo & 0xFF)]
+                    ^ table6[(int)((lo >> 8) & 0xFF)]
+                    ^ table5[(int)((lo >> 16) & 0xFF)]
+                    ^ table4[(int)(lo >> 24)]
+                    ^ table3[(int)(hi & 0xFF)]
+                    ^ table2[(int)((hi >> 8) & 0xFF)]
+                    ^ table1[(int)((hi >> 16) & 0xFF)]
+                    ^ table0[(int)(hi >> 24)];
             }
+
+            index = pairs * 8;
         }
 
-        ref uint single = ref MemoryMarshal.GetArrayDataReference(SingleTable);
+        ReadOnlySpan<uint> single = SingleTable;
         for (; index < data.Length; index++)
         {
-            crc = Unsafe.Add(ref single, (int)((crc ^ Unsafe.Add(ref src, index)) & 0xFF)) ^ (crc >> 8);
+            crc = single[(int)((crc ^ data[index]) & 0xFF)] ^ (crc >> 8);
         }
 
         return ~crc;

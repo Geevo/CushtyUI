@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -129,7 +129,7 @@ internal static class Inflate
             Vector128<short> weightsLo = Vector128.Create(16, 15, 14, 13, 12, 11, 10, 9);
             Vector128<short> weightsHi = Vector128.Create(8, 7, 6, 5, 4, 3, 2, 1);
 
-            ref byte src = ref MemoryMarshal.GetReference(data);
+            ReadOnlySpan<Vector128<byte>> vectors = MemoryMarshal.Cast<byte, Vector128<byte>>(data);
             int offset = 0;
             int remaining = data.Length;
             while (remaining >= 16)
@@ -139,12 +139,12 @@ internal static class Inflate
                 Vector128<uint> vecHighPrev = Vector128<uint>.Zero;
                 Vector128<int> vecWeighted = Vector128<int>.Zero;
 
-                int end = offset + batchBytes;
+                ReadOnlySpan<Vector128<byte>> batch = vectors.Slice(offset / 16, batchBytes / 16);
+                offset += batchBytes;
                 if (Ssse3.IsSupported)
                 {
-                    for (; offset < end; offset += 16)
+                    foreach (Vector128<byte> bytes in batch)
                     {
-                        Vector128<byte> bytes = Vector128.LoadUnsafe(ref src, (nuint)offset);
                         vecHighPrev = Sse2.Add(vecHighPrev, vecLow);
                         vecLow = Sse2.Add(vecLow, Sse2.SumAbsoluteDifferences(bytes, zero).AsUInt32());
                         Vector128<short> paired = Ssse3.MultiplyAddAdjacent(bytes, weightsByte);
@@ -153,9 +153,8 @@ internal static class Inflate
                 }
                 else
                 {
-                    for (; offset < end; offset += 16)
+                    foreach (Vector128<byte> bytes in batch)
                     {
-                        Vector128<byte> bytes = Vector128.LoadUnsafe(ref src, (nuint)offset);
                         vecHighPrev = Sse2.Add(vecHighPrev, vecLow);
                         vecLow = Sse2.Add(vecLow, Sse2.SumAbsoluteDifferences(bytes, zero).AsUInt32());
                         Vector128<short> lo = Sse2.UnpackLow(bytes, zero).AsInt16();
@@ -309,11 +308,9 @@ internal static class Inflate
         {
             ulong bits = reader.Bits;
             int bitCount = reader.Count;
-            ref byte dataRef = ref MemoryMarshal.GetReference(data);
-            ref byte outRef = ref MemoryMarshal.GetReference(output);
             int outLen = output.Length;
-            ref ushort litFast = ref MemoryMarshal.GetReference(literals.Fast);
-            ref ushort distFast = ref MemoryMarshal.GetReference(distances.Fast);
+            ReadOnlySpan<ushort> litFast = literals.Fast;
+            ReadOnlySpan<ushort> distFast = distances.Fast;
             ReadOnlySpan<ushort> lengthBase = LengthBase;
             ReadOnlySpan<byte> lengthExtra = LengthExtra;
             ReadOnlySpan<ushort> distanceBase = DistanceBase;
@@ -324,13 +321,13 @@ internal static class Inflate
                 // Refill up to 56-63 bits in one unaligned load.
                 if (bitCount < 48)
                 {
-                    bits |= Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref dataRef, position)) << bitCount;
+                    bits |= BinaryPrimitives.ReadUInt64LittleEndian(data[position..]) << bitCount;
                     int bytesRead = (63 - bitCount) >> 3;
                     position += bytesRead;
                     bitCount += bytesRead << 3;
                 }
 
-                int entry = Unsafe.Add(ref litFast, (int)bits & TableMask);
+                int entry = litFast[(int)bits & TableMask];
                 int symbol;
                 if (entry != 0)
                 {
@@ -348,14 +345,14 @@ internal static class Inflate
 
                 if (symbol < EndOfBlock)
                 {
-                    if (written == outLen)
+                    if ((uint)written >= (uint)output.Length)
                     {
                         reader.SetState(position, bits, bitCount);
                         whole = false;
                         return written;
                     }
 
-                    Unsafe.Add(ref outRef, written++) = (byte)symbol;
+                    output[written++] = (byte)symbol;
                     continue;
                 }
 
@@ -376,7 +373,7 @@ internal static class Inflate
                 bits >>= extraLenBits;
                 bitCount -= extraLenBits;
 
-                int distEntry = Unsafe.Add(ref distFast, (int)bits & TableMask);
+                int distEntry = distFast[(int)bits & TableMask];
                 int distanceCode;
                 if (distEntry != 0)
                 {
@@ -408,7 +405,7 @@ internal static class Inflate
                 }
 
                 int copied = Math.Min(length, outLen - written);
-                CopyMatch(output, ref outRef, written, distance, copied);
+                CopyMatch(output, written, distance, copied);
                 written += copied;
                 if (copied < length)
                 {
@@ -422,7 +419,6 @@ internal static class Inflate
         }
 
         // Tail path: near the end of the input stream, with full padding checks.
-        ref byte tailOutRef = ref MemoryMarshal.GetReference(output);
         while (true)
         {
             int symbol = HuffmanTable.Decode(literals, ref reader);
@@ -463,7 +459,7 @@ internal static class Inflate
             }
 
             int copied = Math.Min(length, output.Length - written);
-            CopyMatch(output, ref tailOutRef, written, distance, copied);
+            CopyMatch(output, written, distance, copied);
             written += copied;
             if (copied < length)
             {
@@ -473,11 +469,11 @@ internal static class Inflate
         }
     }
 
-    private static void CopyMatch(Span<byte> output, ref byte outRef, int written, int distance, int copied)
+    private static void CopyMatch(Span<byte> output, int written, int distance, int copied)
     {
         if (distance == 1)
         {
-            output.Slice(written, copied).Fill(Unsafe.Add(ref outRef, written - 1));
+            output.Slice(written, copied).Fill(output[written - 1]);
             return;
         }
 
@@ -492,10 +488,11 @@ internal static class Inflate
         int end = written + copied;
         if (distance >= 8)
         {
+            // Eight bytes at a time, each eight already written: the match is at least that far back.
             while (dst + 8 <= end)
             {
-                ulong chunk = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref outRef, src));
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref outRef, dst), chunk);
+                ulong chunk = BinaryPrimitives.ReadUInt64LittleEndian(output[src..]);
+                BinaryPrimitives.WriteUInt64LittleEndian(output[dst..], chunk);
                 src += 8;
                 dst += 8;
             }
@@ -503,7 +500,7 @@ internal static class Inflate
 
         while (dst < end)
         {
-            Unsafe.Add(ref outRef, dst++) = Unsafe.Add(ref outRef, src++);
+            output[dst++] = output[src++];
         }
     }
 
