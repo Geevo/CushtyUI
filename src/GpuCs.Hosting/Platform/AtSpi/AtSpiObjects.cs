@@ -585,52 +585,26 @@ public sealed unsafe partial class AtSpiBridge
         }
 
         SemanticNode node = view.Nodes[index];
-        ulong states = node.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive);
-        if (node.Is(SemanticState.ReadOnly))
-        {
-            states |= Bit(ReadOnly);
-        }
+        return CommonStates(node) | RoleStates(node) | OwnStates(node);
+    }
 
-        if (node.Is(SemanticState.Busy))
-        {
-            states |= Bit(Busy);
-        }
+    // The states any element may have.
+    private static ulong CommonStates(SemanticNode node) =>
+        (node.Is(SemanticState.Disabled) ? 0 : Bit(Enabled) | Bit(Sensitive))
+        | When(node.Is(SemanticState.ReadOnly), Bit(ReadOnly))
+        | When(node.Is(SemanticState.Busy), Bit(Busy))
+        | When(node.Is(SemanticState.Invalid) && node.Role != Role.Image, Bit(InvalidEntry))
+        | When(node.Is(SemanticState.Visible), Bit(Visible) | Bit(Showing))
+        | When(node.Is(SemanticState.Focusable), Bit(Focusable))
+        | When(node.Is(SemanticState.Focused), Bit(Focused))
+        | When(node.Is(SemanticState.Pressed), Bit(Pressed))
+        | When(node.Is(SemanticState.SelectableText), Bit(SelectableText))
+        | When(node.Is(SemanticState.Default), Bit(IsDefault));
 
-        if (node.Is(SemanticState.Invalid) && node.Role != Role.Image)
-        {
-            states |= Bit(InvalidEntry);
-        }
-
-        if (node.Is(SemanticState.Visible))
-        {
-            states |= Bit(Visible) | Bit(Showing);
-        }
-
-        if (node.Is(SemanticState.Focusable))
-        {
-            states |= Bit(Focusable);
-        }
-
-        if (node.Is(SemanticState.Focused))
-        {
-            states |= Bit(Focused);
-        }
-
-        if (node.Is(SemanticState.Pressed))
-        {
-            states |= Bit(Pressed);
-        }
-
-        if (node.Is(SemanticState.SelectableText))
-        {
-            states |= Bit(SelectableText);
-        }
-
-        if (node.Is(SemanticState.Default))
-        {
-            states |= Bit(IsDefault);
-        }
-
+    // The states an element's role gives it: a checkbox can be checked, a field edited.
+    private ulong RoleStates(SemanticNode node)
+    {
+        ulong states = 0;
         switch (node.Role)
         {
             case Role.Window:
@@ -699,29 +673,18 @@ public sealed unsafe partial class AtSpiBridge
                 break;
         }
 
-        // An app's own control says these itself (Checked(null), Expanded, Selected).
-        if (node.Is(SemanticState.Mixed))
-        {
-            states |= Bit(Checkable) | Bit(Indeterminate);
-        }
-
-        if (node.Is(SemanticState.Expandable))
-        {
-            states |= Bit(Expandable) | Bit(node.Is(SemanticState.Expanded) ? Expanded : Collapsed);
-        }
-
-        if (node.Is(SemanticState.Selected))
-        {
-            states |= Bit(Selectable) | Bit(Selected);
-        }
-
-        if (node.Is(SemanticState.Modal))
-        {
-            states |= Bit(Modal);
-        }
-
         return states;
     }
+
+    // What an app's own control says itself (Checked(null), Expanded, Selected), whatever its role.
+    private static ulong OwnStates(SemanticNode node) =>
+        When(node.Is(SemanticState.Mixed), Bit(Checkable) | Bit(Indeterminate))
+        | When(node.Is(SemanticState.Expandable),
+            Bit(Expandable) | Bit(node.Is(SemanticState.Expanded) ? Expanded : Collapsed))
+        | When(node.Is(SemanticState.Selected), Bit(Selectable) | Bit(Selected))
+        | When(node.Is(SemanticState.Modal), Bit(Modal));
+
+    private static ulong When(bool condition, ulong bits) => condition ? bits : 0;
 
     private static ulong Bit(int state) => 1UL << state;
 
@@ -1231,27 +1194,7 @@ public sealed unsafe partial class AtSpiBridge
             case "GetAccessibleAtPoint":
                 {
                     int x = _reader.Int32(), y = _reader.Int32();
-                    uint coords = _reader.UInt32();
-                    int hit = -2;
-                    for (int other = index + 1; other < view.Nodes.Count; other++)
-                    {
-                        if (!IsInside(view, other, index))
-                        {
-                            break; // pre-order: the subtree ends at the first non-descendant
-                        }
-
-                        if (!view.Nodes[other].Is(SemanticState.Visible))
-                        {
-                            continue;
-                        }
-
-                        (int left, int top, int width, int height) = Extents(view, other, coords);
-                        if (x >= left && y >= top && x < left + width && y < top + height)
-                        {
-                            hit = other; // deepest, topmost last
-                        }
-                    }
-
+                    int hit = AccessibleAtPoint(view, index, x, y, _reader.UInt32());
                     nint reply = NewReply(message);
                     WriteRef(view, hit);
                     return reply;
@@ -1296,6 +1239,32 @@ public sealed unsafe partial class AtSpiBridge
             default:
                 return 0;
         }
+    }
+
+    // The deepest visible element inside index that the point is in, the topmost of those last; -2 for none.
+    private int AccessibleAtPoint(View view, int index, int x, int y, uint coords)
+    {
+        int hit = -2;
+        for (int other = index + 1; other < view.Nodes.Count; other++)
+        {
+            if (!IsInside(view, other, index))
+            {
+                break; // pre-order: the subtree ends at the first non-descendant
+            }
+
+            if (!view.Nodes[other].Is(SemanticState.Visible))
+            {
+                continue;
+            }
+
+            (int left, int top, int width, int height) = Extents(view, other, coords);
+            if (x >= left && y >= top && x < left + width && y < top + height)
+            {
+                hit = other; // deepest, topmost last
+            }
+        }
+
+        return hit;
     }
 
     private static bool IsInside(View view, int index, int ancestor)
@@ -1678,7 +1647,6 @@ public sealed unsafe partial class AtSpiBridge
     {
         SemanticNode node = view.Nodes[index];
         string text = TextOf(node);
-        int id = node.VisualId;
         switch (member)
         {
             case "GetText":
@@ -1719,6 +1687,35 @@ public sealed unsafe partial class AtSpiBridge
                     };
                     return TextRangeReply(message, text, start, end);
                 }
+            case "SetCaretOffset" or "GetNSelections" or "GetSelection" or "AddSelection" or "SetSelection"
+                or "RemoveSelection":
+                return HandleSelection(message, node, text, member);
+            case "GetAttributeValue" or "GetAttributes" or "GetAttributeRun" or "GetDefaultAttributes"
+                or "GetDefaultAttributeSet":
+                return HandleTextAttributes(message, node, text, member);
+            case "GetCharacterExtents" or "GetRangeExtents":
+                return CharacterExtents(message, view, index, member);
+            case "GetOffsetAtPoint":
+                return IntReply(message, -1);
+            case "GetBoundedRanges":
+                {
+                    nint reply = NewReply(message);
+                    _writer.EmptyArray("(iisv)");
+                    return reply;
+                }
+            case "ScrollSubstringTo" or "ScrollSubstringToPoint":
+                return BoolReply(message, false);
+            default:
+                return 0;
+        }
+    }
+
+    // The caret and the selection in a text: where they are, and moving them in a field.
+    private nint HandleSelection(nint message, SemanticNode node, string text, string member)
+    {
+        int id = node.VisualId;
+        switch (member)
+        {
             case "SetCaretOffset":
                 {
                     int at = Utf16(text, _reader.Int32());
@@ -1757,6 +1754,16 @@ public sealed unsafe partial class AtSpiBridge
                     _view = null;
                     return BoolReply(message, ok);
                 }
+            default:
+                return 0;
+        }
+    }
+
+    // A text's formatting: the run of it around an offset, or one attribute there.
+    private nint HandleTextAttributes(nint message, SemanticNode node, string text, string member)
+    {
+        switch (member)
+        {
             case "GetAttributeValue":
                 {
                     int at = Utf16(text, _reader.Int32());
@@ -1789,46 +1796,37 @@ public sealed unsafe partial class AtSpiBridge
                     _writer.EmptyArray("{ss}");
                     return reply;
                 }
-            case "GetCharacterExtents" or "GetRangeExtents":
-                {
-                    // The element's box: per-character boxes aren't exposed yet.
-                    _reader.Int32();
-                    if (member == "GetRangeExtents")
-                    {
-                        _reader.Int32();
-                    }
-
-                    (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
-                    nint reply = NewReply(message);
-                    if (member == "GetRangeExtents")
-                    {
-                        _writer.Open(DBus.TypeStruct);
-                    }
-
-                    _writer.Int32(left);
-                    _writer.Int32(top);
-                    _writer.Int32(width);
-                    _writer.Int32(height);
-                    if (member == "GetRangeExtents")
-                    {
-                        _writer.Close();
-                    }
-
-                    return reply;
-                }
-            case "GetOffsetAtPoint":
-                return IntReply(message, -1);
-            case "GetBoundedRanges":
-                {
-                    nint reply = NewReply(message);
-                    _writer.EmptyArray("(iisv)");
-                    return reply;
-                }
-            case "ScrollSubstringTo" or "ScrollSubstringToPoint":
-                return BoolReply(message, false);
             default:
                 return 0;
         }
+    }
+
+    private nint CharacterExtents(nint message, View view, int index, string member)
+    {
+        // The element's box: per-character boxes aren't exposed yet.
+        _reader.Int32();
+        if (member == "GetRangeExtents")
+        {
+            _reader.Int32();
+        }
+
+        (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
+        nint reply = NewReply(message);
+        if (member == "GetRangeExtents")
+        {
+            _writer.Open(DBus.TypeStruct);
+        }
+
+        _writer.Int32(left);
+        _writer.Int32(top);
+        _writer.Int32(width);
+        _writer.Int32(height);
+        if (member == "GetRangeExtents")
+        {
+            _writer.Close();
+        }
+
+        return reply;
     }
 
     // The formatted run holding a UTF-16 offset, or the plain stretch between runs (rich-text editors, and fields
@@ -2061,7 +2059,16 @@ public sealed unsafe partial class AtSpiBridge
     // Everything that differs between two reads of the tree, as the events a screen reader follows.
     private void Announce(View old, View now)
     {
-        // Removed and added subtrees, reported at their top (a closed menu is one removal, not one per item).
+        AnnounceRemoved(old, now);
+        AnnounceAdded(old, now);
+        AnnounceFocus(old, now);
+        AnnounceActiveOption(old, now);
+        AnnounceChanged(old, now);
+    }
+
+    // Removed subtrees, reported at their top (a closed menu is one removal, not one per item).
+    private void AnnounceRemoved(View old, View now)
+    {
         for (int j = 0; j < old.Nodes.Count; j++)
         {
             SemanticNode removed = old.Nodes[j];
@@ -2086,7 +2093,11 @@ public sealed unsafe partial class AtSpiBridge
             Emit(PathOf(now, now.Index[old.Nodes[removed.Parent].VisualId]), EventObject, "ChildrenChanged", "remove",
                 old.IndexInParent[j], 0, 'r', (BusName, PathOf(old, j)));
         }
+    }
 
+    // Added subtrees, reported at their top, and what is said of a live region added.
+    private void AnnounceAdded(View old, View now)
+    {
         for (int index = 0; index < now.Nodes.Count; index++)
         {
             SemanticNode node = now.Nodes[index];
@@ -2114,8 +2125,10 @@ public sealed unsafe partial class AtSpiBridge
                 AnnounceLive(now, index);
             }
         }
+    }
 
-        // Focus.
+    private void AnnounceFocus(View old, View now)
+    {
         int oldFocus = old.Focused >= 0 ? old.Nodes[old.Focused].VisualId : -1;
         int newFocus = now.Focused >= 0 ? now.Nodes[now.Focused].VisualId : -1;
         if (oldFocus != newFocus)
@@ -2130,16 +2143,22 @@ public sealed unsafe partial class AtSpiBridge
                 State(now, now.Focused, "focused", true);
             }
         }
+    }
 
-        // The suggestion the keyboard is on, in a combo box whose text keeps the focus: announced from the combo box.
+    // The suggestion the keyboard is on, in a combo box whose text keeps the focus: announced from the combo box.
+    private void AnnounceActiveOption(View old, View now)
+    {
         int oldActive = ActiveOption(old, out _), newActive = ActiveOption(now, out int combo);
         if (newActive >= 0 && (oldActive < 0 || old.Nodes[oldActive].VisualId != now.Nodes[newActive].VisualId))
         {
             Emit(PathOf(now, combo), EventObject, "ActiveDescendantChanged", "",
                 0, 0, 'r', (BusName, PathOf(now, newActive)));
         }
+    }
 
-        // Changes to elements in both.
+    // Changes to elements in both: names, states, values and text.
+    private void AnnounceChanged(View old, View now)
+    {
         for (int index = 0; index < now.Nodes.Count; index++)
         {
             SemanticNode node = now.Nodes[index];
@@ -2165,77 +2184,91 @@ public sealed unsafe partial class AtSpiBridge
                 Emit(path, EventObject, "PropertyChange", "accessible-description", 0, 0, 's', node.Description);
             }
 
-            if (before.Is(SemanticState.Checked) != node.Is(SemanticState.Checked))
+            AnnounceStates(now, index, before, node);
+            AnnounceValue(path, before, node);
+            AnnounceText(path, before, node);
+        }
+    }
+
+    private void AnnounceStates(View now, int index, SemanticNode before, SemanticNode node)
+    {
+        if (before.Is(SemanticState.Checked) != node.Is(SemanticState.Checked))
+        {
+            State(now, index, "checked", node.Is(SemanticState.Checked));
+        }
+
+        if (before.Is(SemanticState.Selected) != node.Is(SemanticState.Selected))
+        {
+            State(now, index, "selected", node.Is(SemanticState.Selected));
+        }
+
+        if (before.Is(SemanticState.Expanded) != node.Is(SemanticState.Expanded))
+        {
+            State(now, index, "expanded", node.Is(SemanticState.Expanded));
+            State(now, index, "collapsed", !node.Is(SemanticState.Expanded));
+        }
+
+        if (before.Is(SemanticState.Visible) != node.Is(SemanticState.Visible))
+        {
+            State(now, index, "showing", node.Is(SemanticState.Visible));
+        }
+
+        if (before.Is(SemanticState.Disabled) != node.Is(SemanticState.Disabled))
+        {
+            State(now, index, "enabled", !node.Is(SemanticState.Disabled));
+            State(now, index, "sensitive", !node.Is(SemanticState.Disabled));
+        }
+
+        if (before.Is(SemanticState.Busy) != node.Is(SemanticState.Busy))
+        {
+            State(now, index, "busy", node.Is(SemanticState.Busy));
+        }
+
+        if (before.Is(SemanticState.Invalid) != node.Is(SemanticState.Invalid))
+        {
+            State(now, index, "invalid-entry", node.Is(SemanticState.Invalid));
+        }
+    }
+
+    private void AnnounceValue(string path, SemanticNode before, SemanticNode node)
+    {
+        bool hasValue = node.Role is Role.Slider or Role.ProgressBar or Role.Separator or Role.SpinButton;
+        if (hasValue && before.Value != node.Value)
+        {
+            bool parsed = double.TryParse(
+                node.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
+            double value = parsed ? number : 0.0;
+            Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd', value);
+        }
+    }
+
+    // An edit to a field's text, its caret moved, its selection changed, or a selection in static text.
+    private void AnnounceText(string path, SemanticNode before, SemanticNode node)
+    {
+        if (IsEntry(node.Role))
+        {
+            string oldText = before.Value ?? "", newText = node.Value ?? "";
+            if (oldText != newText)
             {
-                State(now, index, "checked", node.Is(SemanticState.Checked));
+                AnnounceEdit(path, oldText, newText);
             }
 
-            if (before.Is(SemanticState.Selected) != node.Is(SemanticState.Selected))
+            if (before.Caret != node.Caret || oldText != newText)
             {
-                State(now, index, "selected", node.Is(SemanticState.Selected));
-            }
-
-            if (before.Is(SemanticState.Expanded) != node.Is(SemanticState.Expanded))
-            {
-                State(now, index, "expanded", node.Is(SemanticState.Expanded));
-                State(now, index, "collapsed", !node.Is(SemanticState.Expanded));
-            }
-
-            if (before.Is(SemanticState.Visible) != node.Is(SemanticState.Visible))
-            {
-                State(now, index, "showing", node.Is(SemanticState.Visible));
-            }
-
-            if (before.Is(SemanticState.Disabled) != node.Is(SemanticState.Disabled))
-            {
-                State(now, index, "enabled", !node.Is(SemanticState.Disabled));
-                State(now, index, "sensitive", !node.Is(SemanticState.Disabled));
-            }
-
-            if (before.Is(SemanticState.Busy) != node.Is(SemanticState.Busy))
-            {
-                State(now, index, "busy", node.Is(SemanticState.Busy));
-            }
-
-            if (before.Is(SemanticState.Invalid) != node.Is(SemanticState.Invalid))
-            {
-                State(now, index, "invalid-entry", node.Is(SemanticState.Invalid));
-            }
-
-            bool hasValue = node.Role is Role.Slider or Role.ProgressBar or Role.Separator or Role.SpinButton;
-            if (hasValue && before.Value != node.Value)
-            {
-                bool parsed = double.TryParse(
-                    node.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
-                double value = parsed ? number : 0.0;
-                Emit(path, EventObject, "PropertyChange", "accessible-value", 0, 0, 'd', value);
-            }
-
-            if (IsEntry(node.Role))
-            {
-                string oldText = before.Value ?? "", newText = node.Value ?? "";
-                if (oldText != newText)
+                if (node.Caret >= 0)
                 {
-                    AnnounceEdit(path, oldText, newText);
-                }
-
-                if (before.Caret != node.Caret || oldText != newText)
-                {
-                    if (node.Caret >= 0)
-                    {
-                        Emit(path, EventObject, "TextCaretMoved", "", CodePoints(newText, node.Caret), 0, 'i', null);
-                    }
-                }
-
-                if (before.Anchor != node.Anchor || (before.Caret != node.Caret && node.Caret != node.Anchor))
-                {
-                    Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
+                    Emit(path, EventObject, "TextCaretMoved", "", CodePoints(newText, node.Caret), 0, 'i', null);
                 }
             }
-            else if (node.Role == Role.Text && (before.Anchor != node.Anchor || before.Caret != node.Caret))
+
+            if (before.Anchor != node.Anchor || (before.Caret != node.Caret && node.Caret != node.Anchor))
             {
                 Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
             }
+        }
+        else if (node.Role == Role.Text && (before.Anchor != node.Anchor || before.Caret != node.Caret))
+        {
+            Emit(path, EventObject, "TextSelectionChanged", "", 0, 0, 'i', null);
         }
     }
 
