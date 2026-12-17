@@ -2,9 +2,6 @@
 // grid fitting of edges and the tilde and accent adjustments, as light hinting runs them (FreeType License; David
 // Turner, Robert Wilhelm and Werner Lemberg).
 
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-
 namespace GpuCs.Text.Fonts;
 
 internal sealed partial class LatinMetrics
@@ -264,9 +261,7 @@ internal sealed partial class LatinMetrics
     /// </summary>
     /// <remarks>
     /// The current run's bounds are locals, which stay in registers, and are put in a SegmentBounds only when the
-    /// run ends. The points are reached without bounds checks: every index here is a contour's first point, checked
-    /// once, or a point's Prev or Next, which LinkPoints only ever sets to an index of hints.Points, an array that
-    /// only grows. Together these took the function from 10.4 to 9.0 million instructions a pass of NotoSans-Regular.
+    /// run ends.
     /// </remarks>
     private static bool ComputeContourSegments(
         GlyphHints hints,
@@ -276,27 +271,22 @@ internal sealed partial class LatinMetrics
         int flatThreshold)
     {
         HintPoint[] pointArray = hints.Points;
-        if ((uint)contourFirst >= (uint)pointArray.Length)
-        {
-            throw new IndexOutOfRangeException();
-        }
-
-        ref HintPoint points = ref MemoryMarshal.GetArrayDataReference(pointArray);
+        Span<HintPoint> points = pointArray;
         int point = contourFirst;
-        ref HintPoint start = ref Unsafe.Add(ref points, point);
+        ref HintPoint start = ref points[point];
         int last = start.Prev;
         if ((start.Flags & PointIgnore) == 0
-            && FixedMath.Abs(Unsafe.Add(ref points, last).OutDir) == majorDirection
+            && FixedMath.Abs(points[last].OutDir) == majorDirection
             && FixedMath.Abs(start.OutDir) == majorDirection)
         {
             // Already on an edge: find where it starts.
             last = point;
             for (; ; )
             {
-                point = Unsafe.Add(ref points, point).Prev;
-                if (FixedMath.Abs(Unsafe.Add(ref points, point).OutDir) != majorDirection)
+                point = points[point].Prev;
+                if (FixedMath.Abs(points[point].OutDir) != majorDirection)
                 {
-                    point = Unsafe.Add(ref points, point).Next;
+                    point = points[point].Next;
                     break;
                 }
 
@@ -318,7 +308,7 @@ internal sealed partial class LatinMetrics
         // a segment there; here that is a return wherever the walk comes to last again.
         for (; ; )
         {
-            ref HintPoint current = ref Unsafe.Add(ref points, point);
+            ref HintPoint current = ref points[point];
             ushort flags = current.Flags;
             if ((flags & PointIgnore) != 0
                 || (FixedMath.Abs(current.OutDir) != majorDirection && point != current.Prev))
@@ -390,7 +380,7 @@ internal sealed partial class LatinMetrics
             for (; ; )
             {
                 point = current.Next;
-                current = ref Unsafe.Add(ref points, point);
+                current = ref points[point];
                 flags = current.Flags;
                 position = (int)current.ScratchU;
                 if (position < minPos)
@@ -572,21 +562,18 @@ internal sealed partial class LatinMetrics
     /// outline goes, a segment is as likely to go one way as the other, so those branches mispredict. Here the
     /// differences are turned round for a segment going down, by a mask of its sign, and what isn't past is masked
     /// to 0, so nothing branches: half of each overshoot, 0 where there is none, which FreeType adds one at a time
-    /// and a short's wrap makes the same. The points are read without bounds checks: a segment's first and last are
-    /// points ComputeContourSegments reached through Next and Prev, as are their Prev and Next, all indices of
-    /// Points, as LinkPoints set them.
+    /// and a short's wrap makes the same.
     /// </remarks>
-    private static void ExtendSegmentHeights(AxisHints axis, HintPoint[] pointArray)
+    private static void ExtendSegmentHeights(AxisHints axis, HintPoint[] points)
     {
-        ref HintPoint points = ref MemoryMarshal.GetArrayDataReference(pointArray);
         foreach (ref HintSegment segment in axis.Segments.AsSpan(0, axis.SegmentCount))
         {
-            ref HintPoint first = ref Unsafe.Add(ref points, segment.First);
-            ref HintPoint last = ref Unsafe.Add(ref points, segment.Last);
+            ref HintPoint first = ref points[segment.First];
+            ref HintPoint last = ref points[segment.Last];
             long firstV = first.ScratchV;
             long lastV = last.ScratchV;
-            long before = Unsafe.Add(ref points, first.Prev).ScratchV;
-            long after = Unsafe.Add(ref points, last.Next).ScratchV;
+            long before = points[first.Prev].ScratchV;
+            long after = points[last.Next].ScratchV;
 
             // All ones for a segment whose v doesn't grow from first to last, to turn the differences round.
             long goingDown = ~((firstV - lastV) >> 63);
