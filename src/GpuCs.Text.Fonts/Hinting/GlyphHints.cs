@@ -1,7 +1,6 @@
 // Follows FreeType 2.14.3's src/autofit/afhints.c and afhints.h, with FT_Outline_Get_Orientation from
 // src/base/ftoutln.c (FreeType License; David Turner, Robert Wilhelm and Werner Lemberg).
 
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -162,9 +161,10 @@ internal sealed class AxisHints
     /// edges after it moved up one. Its fields are left as the moved edge's.
     /// </summary>
     /// <remarks>
-    /// The place is found first, then the edges after it are moved up one by one in four vectors each: assigned,
-    /// each 64-byte edge went through a copy on the stack, as the compiler can't tell that two edges of one array
-    /// don't overlap, and a single copy of them all by Span.CopyTo cost more in its call than it saved.
+    /// The place is found first, then the edges after it are moved up one, a 16-byte quarter at a time from the
+    /// end: assigned, each 64-byte edge went through a copy on the stack, as the compiler can't tell that two edges
+    /// of one array don't overlap, and a single copy of them all by Span.CopyTo cost more in its call than it saved.
+    /// An edge is four quarters; were it not, they would be assigned.
     /// </remarks>
     public int NewEdge(int fpos, sbyte direction, bool topToBottom)
     {
@@ -203,38 +203,24 @@ internal sealed class AxisHints
             }
         }
 
-        for (int moved = EdgeCount; moved > edge; moved--)
+        Span<Vector128<byte>> quarters = MemoryMarshal.Cast<HintEdge, Vector128<byte>>(edges);
+        if (quarters.Length == 4 * edges.Length)
         {
-            CopyEdge(ref edges[moved - 1], ref edges[moved]);
+            for (int quarter = quarters.Length - 1; quarter >= 4 * (edge + 1); quarter--)
+            {
+                quarters[quarter] = quarters[quarter - 4];
+            }
+        }
+        else
+        {
+            for (int moved = EdgeCount; moved > edge; moved--)
+            {
+                edges[moved] = edges[moved - 1];
+            }
         }
 
         EdgeCount++;
         return edge;
-    }
-
-    /// <summary>Copies one edge over another, both in Edges, by its four 16-byte quarters.</summary>
-    /// <remarks>
-    /// The loads and stores stay inside the two edges, each a whole element of the array: a HintEdge is 64 bytes,
-    /// and where it isn't the copy is a plain assignment, chosen when the method is compiled.
-    /// </remarks>
-    private static void CopyEdge(ref HintEdge from, ref HintEdge to)
-    {
-        if (Unsafe.SizeOf<HintEdge>() != 4 * Vector128<byte>.Count)
-        {
-            to = from;
-            return;
-        }
-
-        ref byte source = ref Unsafe.As<HintEdge, byte>(ref from);
-        ref byte destination = ref Unsafe.As<HintEdge, byte>(ref to);
-        Vector128<byte> first = Vector128.LoadUnsafe(ref source);
-        Vector128<byte> second = Vector128.LoadUnsafe(ref source, 16);
-        Vector128<byte> third = Vector128.LoadUnsafe(ref source, 32);
-        Vector128<byte> fourth = Vector128.LoadUnsafe(ref source, 48);
-        first.StoreUnsafe(ref destination);
-        second.StoreUnsafe(ref destination, 16);
-        third.StoreUnsafe(ref destination, 32);
-        fourth.StoreUnsafe(ref destination, 48);
     }
 }
 
@@ -349,36 +335,34 @@ internal sealed class GlyphHints
     /// linked round their contours, and a point marked near where the step from it to the next is short.
     /// </summary>
     /// <remarks>
-    /// The outline's arrays are sliced to the point count once and read through references, the points too, with
-    /// no bounds check in the loop: every index is the loop's point, under the count, a point before it, or a
-    /// contour's end, which is checked against the count where it is read. Reload has grown Points past the count.
-    /// These took the function from 10.8 to 9.0 million instructions a pass of NotoSans-Regular.
+    /// The outline's arrays and the points are spans of the point count. The point before is kept as a reference,
+    /// the one the loop was last at or the contour's last, whose index is a contour end as FreeType reads it, an
+    /// unsigned short, checked where its font units are read; those units are kept in locals, which the loop
+    /// needn't read back from the point.
     /// </remarks>
     private void LinkPoints(GlyphOutline outline, int nearLimit)
     {
         int count = PointCount;
-        ref HintPoint points = ref MemoryMarshal.GetArrayDataReference(Points);
-        ref long xs = ref MemoryMarshal.GetReference(outline.X.AsSpan(0, count));
-        ref long ys = ref MemoryMarshal.GetReference(outline.Y.AsSpan(0, count));
-        ref byte tags = ref MemoryMarshal.GetReference(outline.Tags.AsSpan(0, count));
+        Span<HintPoint> points = Points.AsSpan(0, count);
+        ReadOnlySpan<long> xs = outline.X.AsSpan(0, count);
+        ReadOnlySpan<long> ys = outline.Y.AsSpan(0, count);
+        ReadOnlySpan<byte> tags = outline.Tags.AsSpan(0, count);
         ReadOnlySpan<int> ends = outline.ContourEnds.AsSpan(0, outline.ContourCount);
         long xScale = XScale;
         long xDelta = XDelta;
         long yScale = YScale;
         long yDelta = YDelta;
         int contourIndex = 0;
-        int end = ContourEnd(ends[0], count);
+        int end = (ushort)ends[0];
         int previous = end;
-
-        // The point before a contour's first is its last, whose font units are read before the loop reaches it;
-        // the point before's units are kept in locals, which the loop needn't read back from the point.
-        short previousX = unchecked((short)Unsafe.Add(ref xs, end));
-        short previousY = unchecked((short)Unsafe.Add(ref ys, end));
-        for (int point = 0; point < count; point++)
+        short previousX = unchecked((short)xs[end]);
+        short previousY = unchecked((short)ys[end]);
+        ref HintPoint before = ref points[end];
+        for (int point = 0; point < points.Length; point++)
         {
-            ref HintPoint current = ref Unsafe.Add(ref points, point);
-            long x = Unsafe.Add(ref xs, point);
-            long y = Unsafe.Add(ref ys, point);
+            ref HintPoint current = ref points[point];
+            long x = xs[point];
+            long y = ys[point];
             short unitsX = unchecked((short)x);
             short unitsY = unchecked((short)y);
             long scaledX = unchecked(FixedMath.MulFix(x, xScale) + xDelta);
@@ -391,8 +375,7 @@ internal sealed class GlyphHints
             current.X = scaledX;
             current.Oy = scaledY;
             current.Y = scaledY;
-            current.Flags = TagFlags[Unsafe.Add(ref tags, point) & 3];
-            ref HintPoint before = ref Unsafe.Add(ref points, previous);
+            current.Flags = TagFlags[tags[point] & 3];
             int outX = unitsX - previousX;
             int outY = unitsY - previousY;
             if (FixedMath.Abs(outX) + FixedMath.Abs(outY) < nearLimit)
@@ -402,29 +385,19 @@ internal sealed class GlyphHints
 
             current.Prev = previous;
             before.Next = point;
+            before = ref current;
             previous = point;
             previousX = unitsX;
             previousY = unitsY;
             if (point == end && ++contourIndex < ends.Length)
             {
-                end = ContourEnd(ends[contourIndex], count);
+                end = (ushort)ends[contourIndex];
                 previous = end;
-                previousX = unchecked((short)Unsafe.Add(ref xs, end));
-                previousY = unchecked((short)Unsafe.Add(ref ys, end));
+                previousX = unchecked((short)xs[end]);
+                previousY = unchecked((short)ys[end]);
+                before = ref points[end];
             }
         }
-    }
-
-    /// <summary>A contour's end as FreeType reads it, an unsigned short, which must be one of the points.</summary>
-    private static int ContourEnd(int end, int count)
-    {
-        int point = (ushort)end;
-        if (point >= count)
-        {
-            throw new IndexOutOfRangeException();
-        }
-
-        return point;
     }
 
     /// <summary>
@@ -434,29 +407,21 @@ internal sealed class GlyphHints
     /// <remarks>
     /// FreeType adds up each step's difference until the run from the last point with a direction is long enough;
     /// the sum is the run's end less its start, which is what is taken here, in an int, as font units are shorts.
-    /// The points are reached without bounds checks: a contour's first is checked once, and every other index is a
-    /// point's Prev or Next, which LinkPoints only ever sets to an index of Points, an array that only grows. These
-    /// took the function from 13.4 to 9.8 million instructions a pass of NotoSans-Regular.
+    /// The points are kept as references where the walk is at them, so each is indexed once.
     /// </remarks>
     private void ComputeDirections(int nearLimit)
     {
-        HintPoint[] pointArray = Points;
-        ref HintPoint points = ref MemoryMarshal.GetArrayDataReference(pointArray);
+        Span<HintPoint> points = Points;
         int nearLimit2 = (2 * nearLimit) - 1;
         foreach (int contourFirst in Contours.AsSpan(0, ContourCount))
         {
-            if ((uint)contourFirst >= (uint)pointArray.Length)
-            {
-                throw new IndexOutOfRangeException();
-            }
-
             // Back from the contour's first point while the step to it is short: the first point with a direction.
             int first = contourFirst;
-            ref HintPoint firstPoint = ref Unsafe.Add(ref points, first);
+            ref HintPoint firstPoint = ref points[first];
             int previous = firstPoint.Prev;
             while (previous != contourFirst)
             {
-                ref HintPoint previousPoint = ref Unsafe.Add(ref points, previous);
+                ref HintPoint previousPoint = ref points[previous];
                 int stepX = firstPoint.Fx - previousPoint.Fx;
                 int stepY = firstPoint.Fy - previousPoint.Fy;
                 if (FixedMath.Abs(stepX) + FixedMath.Abs(stepY) >= nearLimit2)
@@ -476,8 +441,8 @@ internal sealed class GlyphHints
             int next = first;
             do
             {
-                next = Unsafe.Add(ref points, next).Next;
-                ref HintPoint nextPoint = ref Unsafe.Add(ref points, next);
+                next = points[next].Next;
+                ref HintPoint nextPoint = ref points[next];
                 int outX = nextPoint.Fx - currentPoint.Fx;
                 int outY = nextPoint.Fy - currentPoint.Fy;
                 int lengthX = FixedMath.Abs(outX);
@@ -507,7 +472,7 @@ internal sealed class GlyphHints
                 currentPoint.OutDir = outDirection;
                 for (current = currentPoint.Next; current != next; current = currentPoint.Next)
                 {
-                    currentPoint = ref Unsafe.Add(ref points, current);
+                    currentPoint = ref points[current];
                     currentPoint.InDir = outDirection;
                     currentPoint.OutDir = outDirection;
                 }
@@ -983,79 +948,69 @@ internal sealed class GlyphHints
 
     /// <summary>The contour loop of af_glyph_hints_align_weak_points.</summary>
     /// <remarks>
-    /// The touched flags are read without bounds checks: every index is from the contour's first point, checked
-    /// where its Prev is read, to that Prev, its last point, which LinkPoints set to an index under the point count.
+    /// The contour, from its first point to its last (the first's Prev), is sliced once and walked by indices into
+    /// that, as are the runs interpolated in it. A contour whose last point comes before its first has none walked,
+    /// as in FreeType.
     /// </remarks>
     private static void AlignWeakContour(Span<HintPoint> points, int firstPoint, ushort touchFlag)
     {
-        int point = firstPoint;
-        int endPoint = points[point].Prev;
-        ref HintPoint start = ref MemoryMarshal.GetReference(points);
-        for (; ; )
+        int endPoint = points[firstPoint].Prev;
+        if (endPoint < firstPoint)
         {
-            if (point > endPoint)
-            {
-                return;
-            }
+            return;
+        }
 
-            if ((Unsafe.Add(ref start, point).Flags & touchFlag) != 0)
-            {
-                break;
-            }
-
+        Span<HintPoint> contour = points[firstPoint..(endPoint + 1)];
+        int point = 0;
+        while (point < contour.Length && (contour[point].Flags & touchFlag) == 0)
+        {
             point++;
+        }
+
+        if (point == contour.Length)
+        {
+            return;
         }
 
         int firstTouched = point;
         int lastTouched;
         for (; ; )
         {
-            while (point < endPoint && (Unsafe.Add(ref start, point + 1).Flags & touchFlag) != 0)
+            while (point + 1 < contour.Length && (contour[point + 1].Flags & touchFlag) != 0)
             {
                 point++;
             }
 
             lastTouched = point;
             point++;
-            bool ended = false;
-            for (; ; )
+            while (point < contour.Length && (contour[point].Flags & touchFlag) == 0)
             {
-                if (point > endPoint)
-                {
-                    ended = true;
-                    break;
-                }
-
-                if ((Unsafe.Add(ref start, point).Flags & touchFlag) != 0)
-                {
-                    break;
-                }
-
                 point++;
             }
 
-            if (ended)
+            if (point == contour.Length)
             {
                 break;
             }
 
-            Interpolate(points, lastTouched + 1, point - 1, lastTouched, point);
+            Interpolate(contour, lastTouched + 1, point - 1, lastTouched, point);
         }
 
+        int last = contour.Length - 1;
         if (lastTouched == firstTouched)
         {
-            Shift(points, firstPoint, endPoint, firstTouched);
+            Shift(contour, 0, last, firstTouched);
         }
         else
         {
-            if (lastTouched < endPoint)
+            if (lastTouched < last)
             {
-                Interpolate(points, lastTouched + 1, endPoint, lastTouched, firstTouched);
+                Interpolate(contour, lastTouched + 1, last, lastTouched, firstTouched);
             }
 
             if (firstTouched > 0)
             {
-                Interpolate(points, firstPoint, firstTouched - 1, lastTouched, firstTouched);
+                Interpolate(contour, 0, firstTouched - 1, lastTouched, firstTouched);
             }
         }
     }
