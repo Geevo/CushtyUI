@@ -258,36 +258,14 @@ internal static class GlyphLoader
         cursor += instructions;
         outline.Reserve(basePoints + points, baseContours + contours);
         Span<byte> tags = outline.WritableTags.Slice(basePoints, points);
-        int flag = 0;
-        while (flag < points)
+        FontError error = ReadFlags(file, tags, ref cursor, limit);
+        if (error != FontError.None)
         {
-            if (cursor + 1 > limit)
-            {
-                return FontError.InvalidOutline;
-            }
-
-            byte value = file[(int)cursor++];
-            tags[flag++] = value;
-            if ((value & Repeat) != 0)
-            {
-                if (cursor + 1 > limit)
-                {
-                    return FontError.InvalidOutline;
-                }
-
-                int count = file[(int)cursor++];
-                if (flag + count > points)
-                {
-                    return FontError.InvalidOutline;
-                }
-
-                tags.Slice(flag, count).Fill(value);
-                flag += count;
-            }
+            return error;
         }
 
         Span<long> xs = outline.WritableX.Slice(basePoints, points);
-        FontError error = ReadCoordinates(file, tags, xs, XShort, XSameOrPositive, ref cursor, limit);
+        error = ReadCoordinates(file, tags, xs, XShort, XSameOrPositive, ref cursor, limit);
         if (error != FontError.None)
         {
             return error;
@@ -300,7 +278,7 @@ internal static class GlyphLoader
             return error;
         }
 
-        for (int i = 0; i < points; i++)
+        for (int i = 0; i < tags.Length; i++)
         {
             tags[i] &= OnCurve;
         }
@@ -311,13 +289,58 @@ internal static class GlyphLoader
             return error;
         }
 
-        for (int i = 0; i < contours; i++)
+        for (int i = 0; i < ends.Length; i++)
         {
             ends[i] = unchecked((ushort)(ends[i] + basePoints));
         }
 
         outline.PointCount = basePoints + points;
         outline.ContourCount = baseContours + contours;
+        return FontError.None;
+    }
+
+    // A simple glyph's point flags, each a byte that may say to repeat it, and how many times, in the next. The
+    // glyph's bytes are read as its coordinates are, below.
+    private static FontError ReadFlags(ReadOnlySpan<byte> file, Span<byte> tags, ref long cursor, long limit)
+    {
+        ReadOnlySpan<byte> glyph = file[..(int)limit];
+        int at = (int)cursor;
+        int flag = 0;
+        while (flag < tags.Length)
+        {
+            if ((uint)at >= (uint)glyph.Length)
+            {
+                return FontError.InvalidOutline;
+            }
+
+            byte value = glyph[at];
+            at++;
+            tags[flag] = value;
+            flag++;
+            if ((value & Repeat) != 0)
+            {
+                if ((uint)at >= (uint)glyph.Length)
+                {
+                    return FontError.InvalidOutline;
+                }
+
+                int count = glyph[at];
+                at++;
+                if (flag + count > tags.Length)
+                {
+                    return FontError.InvalidOutline;
+                }
+
+                for (int repeated = 0; repeated < count; repeated++)
+                {
+                    tags[flag + repeated] = value;
+                }
+
+                flag += count;
+            }
+        }
+
+        cursor = at;
         return FontError.None;
     }
 
