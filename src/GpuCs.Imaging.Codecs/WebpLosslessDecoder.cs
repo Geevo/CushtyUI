@@ -1043,12 +1043,7 @@ internal ref struct WebpLosslessDecoder
         switch (mode)
         {
             case 1:
-                for (int i = 0; i < current.Length; i++)
-                {
-                    left = AddPixels(current[i], left);
-                    current[i] = left;
-                }
-
+                AddLeft(current, left);
                 break;
 
             case 2:
@@ -1124,6 +1119,10 @@ internal ref struct WebpLosslessDecoder
 
                 break;
 
+            case 11 when Sse2.IsSupported:
+                AddSelected(current, above, left);
+                break;
+
             case 11:
                 for (int i = 0; i < current.Length; i++)
                 {
@@ -1133,6 +1132,10 @@ internal ref struct WebpLosslessDecoder
                     topLeft = top;
                 }
 
+                break;
+
+            case 12 when Sse2.IsSupported:
+                AddClamped(current, above, left);
                 break;
 
             case 12:
@@ -1165,6 +1168,68 @@ internal ref struct WebpLosslessDecoder
                 }
 
                 break;
+        }
+    }
+
+    // Adds the pixel to the left to each, four a step: each vector's own sums across it, then the last pixel
+    // before it added to all four.
+    private static void AddLeft(Span<uint> current, uint left)
+    {
+        int start = 0;
+        if (Sse2.IsSupported)
+        {
+            var carried = Vector128.Create(left).AsByte();
+            Span<Vector128<byte>> vectors = MemoryMarshal.Cast<uint, Vector128<byte>>(current);
+            for (int vector = 0; vector < vectors.Length; vector++)
+            {
+                Vector128<byte> sums = vectors[vector];
+                sums += Sse2.ShiftLeftLogical128BitLane(sums, sizeof(uint));
+                sums += Sse2.ShiftLeftLogical128BitLane(sums, 2 * sizeof(uint));
+                sums += carried;
+                vectors[vector] = sums;
+                carried = Sse2.Shuffle(sums.AsUInt32(), 0xFF).AsByte();
+            }
+
+            start = vectors.Length * Vector128<uint>.Count;
+            left = carried.AsUInt32().ToScalar();
+        }
+
+        for (int i = start; i < current.Length; i++)
+        {
+            left = AddPixels(current[i], left);
+            current[i] = left;
+        }
+    }
+
+    // Select (mode 11) with the pixel to the left kept in a vector from step to step, as each depends on the last.
+    private static void AddSelected(Span<uint> current, ReadOnlySpan<uint> above, uint left)
+    {
+        var carried = Vector128.CreateScalar(left).AsByte();
+        for (int i = 0; i < current.Length; i++)
+        {
+            var topLeft = Vector128.CreateScalar(above[i]).AsByte();
+            var top = Vector128.CreateScalar(above[i + 1]).AsByte();
+            Vector128<int> towardsLeft = Sse2.SumAbsoluteDifferences(top, topLeft).AsInt32();
+            Vector128<int> towardsTop = Sse2.SumAbsoluteDifferences(carried, topLeft).AsInt32();
+            Vector128<byte> pickLeft = Sse2.CompareGreaterThan(towardsTop, towardsLeft).AsByte();
+            Vector128<byte> predicted = (carried & pickLeft) | Vector128.AndNot(top, pickLeft);
+            carried = Vector128.CreateScalar(current[i]).AsByte() + predicted;
+            current[i] = carried.AsUInt32().ToScalar();
+        }
+    }
+
+    // Left + above - above left, clamped (mode 12), the pixel to the left kept in a vector from step to step.
+    private static void AddClamped(Span<uint> current, ReadOnlySpan<uint> above, uint left)
+    {
+        Vector128<byte> zero = Vector128<byte>.Zero;
+        var carried = Vector128.CreateScalar(left).AsByte();
+        for (int i = 0; i < current.Length; i++)
+        {
+            Vector128<short> topLeft = Sse2.UnpackLow(Vector128.CreateScalar(above[i]).AsByte(), zero).AsInt16();
+            Vector128<short> top = Sse2.UnpackLow(Vector128.CreateScalar(above[i + 1]).AsByte(), zero).AsInt16();
+            Vector128<short> sum = Sse2.UnpackLow(carried, zero).AsInt16() + (top - topLeft);
+            carried = Vector128.CreateScalar(current[i]).AsByte() + Sse2.PackUnsignedSaturate(sum, sum);
+            current[i] = carried.AsUInt32().ToScalar();
         }
     }
 
