@@ -2,9 +2,6 @@
 // edges, blue edges and the grid fitting of edges, as light hinting runs them (FreeType License; David Turner,
 // Robert Wilhelm and Werner Lemberg).
 
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-
 namespace GpuCs.Text.Fonts;
 
 internal sealed partial class CjkMetrics
@@ -120,6 +117,7 @@ internal sealed partial class CjkMetrics
         AxisHints axis = hints.Axis[dimension];
         HintSegment[] segments = axis.Segments;
         int count = axis.SegmentCount;
+        Span<HintSegment> used = segments.AsSpan(0, count);
         sbyte majorDirection = axis.MajorDir;
         long lengthThreshold = Constant(8);
         long scale = dimension == GlyphHints.Horizontal ? hints.XScale : hints.YScale;
@@ -129,12 +127,10 @@ internal sealed partial class CjkMetrics
         // seg2->dir == 0); the second ones are visited in the same order, those going any other way left out.
         ReadOnlySpan<int> opposites = axis.SegmentsGoing(unchecked((sbyte)-majorDirection));
 
-        // The second segments are reached without a bounds check: SegmentsGoing gives indices under the count.
         // The first's position and extent are locals, as writing the second's link can't change them.
-        ref HintSegment start = ref MemoryMarshal.GetArrayDataReference(segments);
-        for (int first = 0; first < count; first++)
+        for (int first = 0; first < used.Length; first++)
         {
-            ref HintSegment segment1 = ref segments[first];
+            ref HintSegment segment1 = ref used[first];
             if (segment1.Dir != majorDirection)
             {
                 continue;
@@ -145,7 +141,7 @@ internal sealed partial class CjkMetrics
             long maxCoord1 = segment1.MaxCoord;
             foreach (int second in opposites)
             {
-                ref HintSegment segment2 = ref Unsafe.Add(ref start, second);
+                ref HintSegment segment2 = ref used[second];
                 if (second == first)
                 {
                     continue;
