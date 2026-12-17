@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Imaging.Codecs;
@@ -155,11 +158,7 @@ public class ImageCodecTests
     [Test]
     public async Task DamagedPngsAreRefusedWithoutAnErrorOrALongWait()
     {
-        List<byte[]> seeds = [];
-        foreach (string file in PngSuiteFiles())
-        {
-            seeds.Add(File.ReadAllBytes(file));
-        }
+        List<byte[]> seeds = BuildPngFuzzSeeds();
 
         // A megapixel is the most a mutated header may ask for, so the run isn't spent clearing memory.
         const long MostPixels = 1 << 20;
@@ -167,22 +166,161 @@ public class ImageCodecTests
             "png",
             input =>
             {
-                if (!ImageCodec.TryDecode(input, MostPixels, out DecodedImage image, out string? error))
-                {
-                    GC.KeepAlive(error!.Length);
-                    return;
-                }
+                DecodeFuzzedPng(input, MostPixels);
 
-                if (image.Rgba.Length != image.Width * image.Height * 4)
-                {
-                    throw new InvalidOperationException("the pixels are not the size stated");
-                }
+                // Repair chunk CRCs on a copy so mutations inside IHDR/PLTE/IDAT reach Inflate and unfiltering.
+                byte[] repaired = input.ToArray();
+                RepairPngChunkCrcs(repaired);
+                DecodeFuzzedPng(repaired, MostPixels);
             },
             seeds,
             TimeSpan.FromSeconds(4));
 
         result.AssertPassed();
         await Assert.That(result.Inputs).IsGreaterThan(1_000);
+    }
+
+    private static void DecodeFuzzedPng(ReadOnlySpan<byte> input, long maxPixels)
+    {
+        if (!ImageCodec.TryDecode(input, maxPixels, out DecodedImage image, out string? error))
+        {
+            GC.KeepAlive(error!.Length);
+            return;
+        }
+
+        if (image.Rgba.Length != image.Width * image.Height * 4)
+        {
+            throw new InvalidOperationException("the pixels are not the size stated");
+        }
+    }
+
+    private static List<byte[]> BuildPngFuzzSeeds()
+    {
+        List<byte[]> seeds = [];
+        var random = new Random(5);
+        (int Type, int[] Depths)[] kinds =
+        [
+            (0, [1, 2, 4, 8, 16]),
+            (2, [8, 16]),
+            (3, [1, 2, 4, 8]),
+            (4, [8, 16]),
+            (6, [8, 16]),
+        ];
+        foreach ((int colourType, int[] depths) in kinds)
+        {
+            foreach (int depth in depths)
+            {
+                foreach (bool splitData in (bool[])[false, true])
+                {
+                    int width = 3 + random.Next(30);
+                    int height = 2 + random.Next(20);
+                    seeds.Add(WriteSyntheticPng(random, width, height, colourType, depth, splitData));
+                }
+            }
+        }
+
+        string images = Path.Combine(AppContext.BaseDirectory, "Images");
+        foreach (string file in Directory.GetFiles(images, "*.png"))
+        {
+            seeds.Add(File.ReadAllBytes(file));
+        }
+
+        return seeds;
+    }
+
+    private static byte[] WriteSyntheticPng(
+        Random random, int width, int height, int colourType, int depth, bool splitData)
+    {
+        int channels = colourType switch
+        {
+            0 => 1,
+            2 => 3,
+            3 => 1,
+            4 => 2,
+            _ => 4,
+        };
+        int rowBytes = ((width * channels * depth) + 7) / 8;
+        using var raw = new MemoryStream();
+        byte[] row = new byte[rowBytes];
+        for (int y = 0; y < height; y++)
+        {
+            raw.WriteByte((byte)random.Next(5));
+            random.NextBytes(row);
+            if (colourType == 3 && depth == 8)
+            {
+                for (int index = 0; index < row.Length; index++)
+                {
+                    row[index] &= 0x0F;
+                }
+            }
+
+            raw.Write(row);
+        }
+
+        using var packed = new MemoryStream();
+        using (var zlib = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            zlib.Write(raw.ToArray());
+        }
+
+        using var file = new MemoryStream();
+        file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, (uint)width);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), (uint)height);
+        header[8] = (byte)depth;
+        header[9] = (byte)colourType;
+        WritePngChunk(file, "IHDR", header);
+        if (colourType == 3)
+        {
+            byte[] palette = new byte[16 * 3];
+            random.NextBytes(palette);
+            WritePngChunk(file, "PLTE", palette);
+            WritePngChunk(file, "tRNS", [0, 128, 255, 7]);
+        }
+
+        byte[] compressed = packed.ToArray();
+        if (splitData)
+        {
+            int half = compressed.Length / 2;
+            WritePngChunk(file, "IDAT", compressed[..half]);
+            WritePngChunk(file, "IDAT", compressed[half..]);
+        }
+        else
+        {
+            WritePngChunk(file, "IDAT", compressed);
+        }
+
+        WritePngChunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
+    private static void WritePngChunk(MemoryStream file, string kind, byte[] data)
+    {
+        Span<byte> word = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(word, (uint)data.Length);
+        file.Write(word);
+        byte[] body = [.. Encoding.ASCII.GetBytes(kind), .. data];
+        file.Write(body);
+        BinaryPrimitives.WriteUInt32BigEndian(word, Crc32.Of(body));
+        file.Write(word);
+    }
+
+    private static void RepairPngChunkCrcs(byte[] file)
+    {
+        int position = 8;
+        while (position + 12 <= file.Length)
+        {
+            uint length = BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(position));
+            if (length > file.Length - position - 12)
+            {
+                return;
+            }
+
+            uint crc = Crc32.Of(file.AsSpan(position + 4, 4 + (int)length));
+            BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(position + 8 + (int)length), crc);
+            position += 12 + (int)length;
+        }
     }
 
     private static string[] JpegFiles()
@@ -290,6 +428,45 @@ public class ImageCodecTests
 
         result.AssertPassed();
         await Assert.That(result.Inputs).IsGreaterThan(1_000);
+    }
+
+    /// <summary>
+    /// Pooled and thread-static JPEG buffers must not carry state between decodes: a damaged file decoded before
+    /// and after another JPEG must give the exact same result and pixels.
+    /// </summary>
+    [Test]
+    public async Task DamagedJpegDecodesIdenticallyAfterAnotherImage()
+    {
+        string[] files = JpegFiles();
+        byte[] other = File.ReadAllBytes(files[0]);
+        List<byte[]> seeds = [];
+        foreach (string file in files)
+        {
+            seeds.Add(File.ReadAllBytes(file));
+        }
+
+        var random = new Random(17);
+        const long MostPixels = 1 << 20;
+        for (int sample = 0; sample < 200; sample++)
+        {
+            byte[] damaged = [.. seeds[random.Next(seeds.Count)]];
+            int edits = 1 + random.Next(8);
+            for (int edit = 0; edit < edits && damaged.Length > 2; edit++)
+            {
+                int at = 2 + random.Next(damaged.Length - 2);
+                damaged[at] = (byte)random.Next(256);
+            }
+
+            bool firstRead = ImageCodec.TryDecode(damaged, MostPixels, out DecodedImage first, out _);
+            ImageCodec.TryDecode(other, MostPixels, out _, out _);
+            bool secondRead = ImageCodec.TryDecode(damaged, MostPixels, out DecodedImage second, out _);
+            await Assert.That(secondRead).IsEqualTo(firstRead);
+            if (firstRead)
+            {
+                await Assert.That((second.Width, second.Height)).IsEqualTo((first.Width, first.Height));
+                await Assert.That(second.Rgba.AsSpan().SequenceEqual(first.Rgba)).IsTrue();
+            }
+        }
     }
 
     private static string[] WebpFiles(string kind)

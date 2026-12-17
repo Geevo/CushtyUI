@@ -78,7 +78,10 @@ internal static class JpegDecoder
                 Components[index].Reset();
                 DcTables[index].Defined = false;
                 AcTables[index].Defined = false;
+                Array.Clear(Quantization[index]);
             }
+
+            Array.Clear(ScanOrder);
         }
     }
 
@@ -763,15 +766,15 @@ internal static class JpegDecoder
         // a marker, which ends the scan's bits: zeros stand in from there.
         private void FillBits()
         {
-            if (!_noMoreBits && _bitCount <= 55 && _position <= _data.Length - 8)
+            if (!_noMoreBits && _bitCount <= 24 && _position <= _data.Length - 4)
             {
-                ulong raw = Unsafe.ReadUnaligned<ulong>(
+                uint raw = Unsafe.ReadUnaligned<uint>(
                     ref Unsafe.Add(ref MemoryMarshal.GetReference(_data), _position));
-                ulong notFf = ~raw;
-                if (((notFf - 0x0101010101010101UL) & ~notFf & 0x8080808080808080UL) == 0)
+                uint notFf = ~raw;
+                if (((notFf - 0x01010101u) & ~notFf & 0x80808080u) == 0)
                 {
-                    int bytes = (63 - _bitCount) >> 3;
-                    ulong bigEndian = BinaryPrimitives.ReverseEndianness(raw);
+                    int bytes = (32 - _bitCount) >> 3;
+                    ulong bigEndian = (ulong)BinaryPrimitives.ReverseEndianness(raw) << 32;
                     ulong masked = bigEndian & (~0UL << (64 - (bytes << 3)));
                     _bits |= masked >> _bitCount;
                     _position += bytes;
@@ -780,7 +783,7 @@ internal static class JpegDecoder
                 }
             }
 
-            while (_bitCount <= 56)
+            do
             {
                 uint next = _noMoreBits ? 0u : Get8();
                 if (next == 0xFF)
@@ -802,6 +805,7 @@ internal static class JpegDecoder
                 _bits |= (ulong)next << (56 - _bitCount);
                 _bitCount += 8;
             }
+            while (_bitCount <= 24);
         }
 
         private int DecodeSymbol(HuffmanTable table)
@@ -922,7 +926,7 @@ internal static class JpegDecoder
                 return true;
             }
 
-            if (_marker == NoMarker && _bitCount < 8)
+            if (_bitCount < 24)
             {
                 FillBits();
             }
@@ -1034,6 +1038,11 @@ internal static class JpegDecoder
 
             component.DcPrediction = (int)dc;
             block[0] = (short)(dc * quantization[0]);
+
+            if (!acTable.Defined)
+            {
+                throw new InvalidDataException("The JPEG uses a Huffman table it never defines.");
+            }
 
             int position = 1;
             do
@@ -1150,6 +1159,11 @@ internal static class JpegDecoder
                 {
                     _endOfBandRun--;
                     return;
+                }
+
+                if (!table.Defined)
+                {
+                    throw new InvalidDataException("The JPEG uses a Huffman table it never defines.");
                 }
 
                 int position = _spectralStart;
@@ -1321,6 +1335,7 @@ internal static class JpegDecoder
             byte[] rentedLines = ArrayPool<byte>.Shared.Rent(_componentCount * lineStride);
             try
             {
+                rentedLines.AsSpan(0, _componentCount * lineStride).Clear();
                 for (int index = 0; index < _componentCount; index++)
                 {
                     Component component = _components[index];
