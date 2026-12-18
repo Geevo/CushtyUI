@@ -83,7 +83,7 @@ for a leaf and `using (Column()) { ... }` for a box with children. A call takes 
 its own content (a text, a command and a label) and its
 `id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
 input: `Row(id: note.Id).Gap(8).PadX(12).PadY(8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
-A value that may be absent stays in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Danger : null)`),
+A value that may be absent can stay in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Danger : null)`),
 and one that takes nothing takes a bool (`.Center(centred)`). A `[Command]` method in a partial
 class becomes `AddCommand`, `RemoveCommand(id)` for one taking a value and `MoveCommand(card, -1)` for one taking
 two; the window renders again after each.

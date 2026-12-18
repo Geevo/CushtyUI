@@ -65,9 +65,8 @@ The loop for a page you wrote:
 The analyzers (GPUCS001 to 015, in docs/reference.md) run in every app's build. Fix what they report rather than
 silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an element in a
 loop with no id, an icon button with no name, a lambda capturing a local in a render, a container with no `using`,
-an `if` round a setter that takes a bool or a nullable, page state named as a call (`Table`), a container kept as
-an `Element`, a command taking a `UiContext`, async work begun in a constructor, a wait on a task (`.Result`,
-`.Wait()`). A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a
+page state named as a call (`Table`), a container kept as an `Element`, a command taking a `UiContext`, async work
+begun in a constructor, a wait on a task (`.Result`, `.Wait()`). A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a
 `Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. A GPUCS100 warning means the build isn't on
 gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
 

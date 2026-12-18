@@ -61,11 +61,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "whose block is what goes in it",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS009");
 
-    public static readonly DiagnosticDescriptor SetterInAnIf = new(
-        "GPUCS010", "A setting that can stay in the chain",
-        "{0} in an if can stay in the element's chain as {1}, which does nothing for {2}",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS010");
-
     public static readonly DiagnosticDescriptor MemberHidesCall = new(
         "GPUCS011", "A page member named as one of the page's calls",
         "This {1} hides the page's {0}() call: in the page, {0} finds the {1}, so {0}(...) no longer reaches the "
@@ -112,7 +107,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         UnnamedIconButton,
         LambdaEachRender,
         OpenedWithoutUsing,
-        SetterInAnIf,
         MemberHidesCall,
         ContainerAsElement,
         CommandTakesContext,
@@ -162,7 +156,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(context => Lambda(context, types), OperationKind.AnonymousFunction);
             start.RegisterSyntaxNodeAction(
                 context => OpenedAndDropped(context, types), SyntaxKind.ExpressionStatement);
-            start.RegisterSyntaxNodeAction(context => SetterIf(context, types), SyntaxKind.IfStatement);
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
             start.RegisterOperationAction(context => StartedInConstructor(context, types), OperationKind.Invocation);
@@ -674,126 +667,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             expression = member.Expression;
         }
     }
-
-    // GPUCS010: an if whose only statement is one setter on an element kept in a local,
-    // `if (centred) { row.Center(); }` or `if (tint.HasValue) { row.Fill(tint.Value); }`. A setter taking nothing has
-    // an overload taking a bool, and one taking a value an overload taking it as nullable, marked [SetsNothingForNone]
-    // where false or null leaves the element as it was, so the setting stays in the chain where the element is made:
-    // `.Center(centred)`, `.Fill(tint)`.
-    private static void SetterIf(SyntaxNodeAnalysisContext context, Types types)
-    {
-        var statement = (IfStatementSyntax)context.Node;
-        if (statement.Else != null)
-        {
-            return;
-        }
-
-        StatementSyntax body = statement.Statement;
-        if (body is BlockSyntax { Statements.Count: 1 } block)
-        {
-            body = block.Statements[0];
-        }
-
-        if (body is not ExpressionStatementSyntax
-            {
-                Expression: InvocationExpressionSyntax
-                {
-                    Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax } member,
-                } invocation,
-            })
-        {
-            return;
-        }
-
-        ISymbol? called = context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol;
-        if (called is not IMethodSymbol setter
-            || !types.IsElement(setter.ContainingType)
-            || !types.IsElement(setter.ReturnType))
-        {
-            return;
-        }
-
-        string name = setter.Name;
-        SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
-        if (arguments.Count == 0 && HasOverload(setter, type => type.SpecialType == SpecialType.System_Boolean))
-        {
-            string chained = "." + name + "(" + statement.Condition + ")";
-            context.ReportDiagnostic(
-                Diagnostic.Create(SetterInAnIf, statement.IfKeyword.GetLocation(), name + "()", chained, "false"));
-            return;
-        }
-
-        if (arguments.Count != 1
-            || arguments[0].Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "Value" } value
-            || !Tests(statement.Condition, value.Expression.ToString())
-            || !HasOverload(setter, type => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
-            || !ReadsFreely(context, value.Expression))
-        {
-            return;
-        }
-
-        string given = "." + name + "(" + value.Expression + ")";
-        context.ReportDiagnostic(
-            Diagnostic.Create(SetterInAnIf, statement.IfKeyword.GetLocation(), name + "(...)", given, "null"));
-    }
-
-    // Whether reading the nullable once in place of twice changes nothing: a local, a parameter, or a field reached
-    // through only fields, locals, parameters, this or a type (`_palette.Tint`, `Defaults.Tint`). A property or a call
-    // anywhere on the way may do something each time it's read, so the chain would do less than the if.
-    private static bool ReadsFreely(SyntaxNodeAnalysisContext context, ExpressionSyntax nullable)
-    {
-        ExpressionSyntax expression = nullable;
-        while (true)
-        {
-            switch (expression)
-            {
-                case ParenthesizedExpressionSyntax parenthesized:
-                    expression = parenthesized.Expression;
-                    continue;
-                case ThisExpressionSyntax or BaseExpressionSyntax:
-                    return true;
-                case IdentifierNameSyntax:
-                    return context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol
-                        is ILocalSymbol or IParameterSymbol or IFieldSymbol or INamedTypeSymbol;
-                case MemberAccessExpressionSyntax member:
-                    ISymbol? read = context.SemanticModel.GetSymbolInfo(member, context.CancellationToken).Symbol;
-                    if (read is not IFieldSymbol)
-                    {
-                        return false;
-                    }
-
-                    expression = member.Expression;
-                    continue;
-                default:
-                    return false;
-            }
-        }
-    }
-
-    // Whether the element has an overload of the setter taking one parameter of the kind asked for, marked
-    // [SetsNothingForNone]: Wrap(false) on a paragraph says something of its own, so isn't one.
-    private static bool HasOverload(IMethodSymbol setter, System.Func<ITypeSymbol, bool> kind) =>
-        setter.ContainingType.GetMembers(setter.Name)
-            .OfType<IMethodSymbol>()
-            .Any(overload => overload.Parameters.Length == 1
-                && kind(overload.Parameters[0].Type)
-                && overload.GetAttributes().Any(attribute => attribute.AttributeClass is
-                {
-                    Name: "SetsNothingForNoneAttribute",
-                    ContainingNamespace.Name: "UI",
-                }));
-
-    // Whether the condition asks only whether the nullable named has a value: `x.HasValue`, `x != null`,
-    // `x is not null`.
-    private static bool Tests(ExpressionSyntax condition, string nullable) => condition switch
-    {
-        MemberAccessExpressionSyntax { Name.Identifier.Text: "HasValue" } has => has.Expression.ToString() == nullable,
-        BinaryExpressionSyntax { RawKind: (int)SyntaxKind.NotEqualsExpression } compared =>
-            compared.Left.ToString() == nullable && compared.Right.IsKind(SyntaxKind.NullLiteralExpression),
-        IsPatternExpressionSyntax { Pattern: UnaryPatternSyntax { Pattern: ConstantPatternSyntax constant } } pattern =>
-            pattern.Expression.ToString() == nullable && constant.Expression.IsKind(SyntaxKind.NullLiteralExpression),
-        _ => false,
-    };
 
     // The call a chain starts from: Button for Button("Sort", m).Id(3).
     private static string? MadeBy(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax chain)

@@ -83,7 +83,7 @@ the state changes, so none re-runs `Render`.
   `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
   `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);
   a value worked out from state takes the long form
-  (`.AlignItems(align)`). A setting that may be absent stays in the chain: each setter takes
+  (`.AlignItems(align)`). A setting that may be absent can stay in the chain, or go in an `if` if that reads better: each setter takes
   its value as nullable too and does nothing for null (`.TextColor(invalid ? Colors.Error : null)`,
   `.OnClick(row.Open)` with a `Command?`), and each that takes nothing takes a bool too (`.Center(centred)`,
   `.Scrollbars(overflows)`). A virtual list walks the rows on screen in its using,
@@ -1483,7 +1483,6 @@ compiler and the editor report these at the line:
 | GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value, generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
 | GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
 | GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
-| GPUCS010 | warning | an `if` whose only statement is one setter on an element kept in a local, `if (centred) { row.Center(); }` or `if (tint.HasValue) { row.Fill(tint.Value); }`, where the setter takes a bool or a nullable that does nothing for false or null (marked `[SetsNothingForNone]`): chain `.Center(centred)` or `.Fill(tint)` where the element is made |
 | GPUCS011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |
 | GPUCS012 | warning | a container kept in an `Element` local, `Element list = ListBox();` or `row = Row();`: it can't go in the `using` that closes it and has no `RowsOnScreen` or `Below`. Declare it `Container`. Passing a container where an element is asked for, or returning one after its `using`, is fine |
 | GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
